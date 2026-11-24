@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="en" class="console">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appeals card — variant 1, the room</title>
+<style>
+
+
+.console {
+  
+  --field: #0d0e10;
+  --raised: #17181b;
+  --raised-hi: #1b1c20;
+  --sunk: #08090b;
+
+  
+  --hair: rgba(235, 237, 240, .09);
+  --hair2: rgba(235, 237, 240, .055);
+  --hair-strong: rgba(235, 237, 240, .18);
+  --top-hi: rgba(255, 255, 255, .055);
+  --sh1: 0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0, 0, 0, .85);
+  --sh2: 0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0, 0, 0, .9);
+
+  
+  --ink: #e8eaed;
+  --ink-soft: #a9b3c9;
+  --ink-muted: #8792ab;
+  --acc: #e8eaed;          
+  --acc-hi: #ffffff;
+  --on-acc: #101214;
+  --acc-line: rgba(232, 234, 237, .22);
+  
+  --acc-wash: #1d1f24;
+
+  
+  --on-acc-soft: rgba(16, 18, 20, .72);
+
+  
+  --seal: #46b99a;
+  --seal-text: #5fcbad;
+  --seal-wash: #0c1b18;
+  --seal-line: rgba(70, 185, 154, .3);
+  
+  --seal-deep: #46b99a;
+  --on-seal: #04140f;
+  
+  --on-seal-soft: rgba(4, 20, 15, .72);
+
+  --struct-text: #909bb4;
+  --struct-wash: #14161a;
+
+  --warn-text: #e2ab55;
+  --warn-wash: #1d1610;
+  
+  --warn-line: rgba(221, 160, 74, .3);
+
+  
+  --alarm-text: #ec8580;
+  --alarm-wash: #211112;
+
+  
+  
+  --sandbox-field: #000000;
+  --sandbox-ink: #a9b3c9;
+  --sandbox-warn: #e2ab55;
+
+  
+  --ui: 'Switzer', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', monospace;
+
+  
+  
+  --fs-brief: 21px;      
+  --fs-count: 19px;      
+  --fs-act: 18px;        
+  --fs-case: 17px;       
+  --fs-brief-m: 16.5px;  
+  --fs-body: 16px;       
+  --fs-entry-l: 15.5px;  
+  --fs-entry: 15px;      
+  --fs-btn-m: 14.5px;    
+  --fs-link: 14px;       
+  --fs-note: 13.5px;     
+  --fs-meta: 13px;       
+  --fs-caption: 12.5px;  
+  --fs-fine: 12px;       
+  --fs-mast: 11.5px;     
+  --fs-kicker: 11px;     
+  --fs-chip: 10.5px;     
+  --fs-seal: 10px;       
+  --fs-seal-m: 9px;      
+
+  
+  --r-sm: 7px;   
+  --r-md: 11px;  
+  --r-lg: 14px;  
+  --r-xl: 20px;  
+
+  
+  
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --dur-materialize: 260ms;   
+  --dur-stagger: 40ms;
+  --dur-hold-sign: 900ms;     
+  --dur-hold-drain: 450ms;    
+  --dur-freeze-cover: 180ms;  
+  --dur-freeze-throw: 3000ms; 
+  --dur-theme: 200ms;         
+  --dur-seal-tick: 320ms;     
+}
+
+
+@media (prefers-color-scheme: light) {
+  .console {
+    --field: #f1f2f4;
+    --raised: #ffffff;
+    --raised-hi: #ffffff;
+    --sunk: #e5e7ea;
+
+    --hair: rgba(23, 25, 28, .1);
+    --hair2: rgba(23, 25, 28, .06);
+    --hair-strong: rgba(23, 25, 28, .2);
+    --top-hi: rgba(255, 255, 255, .55);
+    --sh1: 0 1px 2px rgba(20, 22, 25, .06), 0 2px 8px rgba(20, 22, 25, .05);
+    --sh2: 0 4px 14px rgba(20, 22, 25, .09), 0 10px 34px rgba(20, 22, 25, .08);
+
+    --ink: #1b1d20;
+    --ink-soft: #3a4459;
+    --ink-muted: #46536e;
+    --acc: #1b1d20;
+    --acc-hi: #26282c;
+    --on-acc: #ffffff;
+    --acc-line: rgba(27, 29, 32, .24);
+    --acc-wash: #e7e9ec;
+    --on-acc-soft: rgba(255, 255, 255, .75);  
+
+    --seal: #0f6f5c;
+    --seal-text: #0f6f5c;
+    --seal-wash: #e4f4ec;
+    --seal-line: rgba(15, 111, 92, .3);
+    --seal-deep: #0d5f4f;
+    --on-seal: #ffffff;
+    --on-seal-soft: rgba(255, 255, 255, .85);  
+
+    --struct-text: #4a5670;
+    --struct-wash: #eaecee;
+
+    --warn-text: #7d590f;
+    --warn-wash: #f5ecdd;
+    --warn-line: rgba(125, 89, 15, .32);
+
+    --alarm-text: #b3362e;
+    --alarm-wash: #f8e9e7;
+
+    
+    --sandbox-field: #1b1d20;
+    --sandbox-ink: #ede9e0;
+    --sandbox-warn: #e2ab55;
+  }
+}
+
+
+
+
+.console {
+  background: var(--field);
+  color: var(--ink);
+  font: var(--fs-body) / 1.6 var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.console *, .console *::before, .console *::after { box-sizing: border-box; }
+
+
+.console .mono { font-family: var(--mono); }
+.console .meta {
+  font: 500 var(--fs-meta) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .kicker {
+  font: 500 var(--fs-kicker) / 1.6 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+
+.console .fill {
+  background: linear-gradient(var(--acc-hi), var(--acc));
+  color: var(--on-acc);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-entry) / 1.2 var(--ui);
+  padding: 13px 22px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset,
+              0 2px 6px -2px rgba(0, 0, 0, .4);
+}
+.console .fill small {
+  display: block;
+  font: 500 var(--fs-chip) / 1.4 var(--ui);
+  color: var(--on-acc-soft);
+  margin-top: 3px;
+}
+
+
+.console .ghost {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  font: 500 var(--fs-link) / 1.2 var(--ui);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+
+.console .quiet {
+  background: none;
+  border: 1px solid var(--hair-strong);
+  color: var(--ink-soft);
+  border-radius: var(--r-md);
+  font: 500 var(--fs-meta) / 1.2 var(--ui);
+  padding: 10px 14px;
+}
+
+
+.console .card {
+  background: linear-gradient(var(--raised-hi), var(--raised));
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh1);
+}
+.console .well { background: var(--sunk); border-radius: var(--r-md); }
+
+
+.console .sealchip {
+  color: var(--seal-text);
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .sealchip::before { content: "\26D3 "; }
+
+
+.console :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+
+.console .sandbox {
+  background: var(--sandbox-field);
+  color: var(--sandbox-ink);
+  text-align: center;
+  font: var(--fs-caption) / 1.6 var(--ui);
+  padding: 6px;
+}
+.console .sandbox b { color: var(--sandbox-warn); font-weight: 600; }
+.console .safety {
+  border-bottom: 1px solid var(--hair);
+  text-align: center;
+  font-size: var(--fs-link);
+  padding: 8px 14px;
+  color: var(--ink-muted);
+}
+.console .safety b { color: var(--ink-soft); font-weight: 600; }
+.console .safety .mono { font-size: var(--fs-meta); color: var(--ink); }
+
+
+.console .kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-meta);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .kv:last-child { border-bottom: none; }
+.console .kv .k { color: var(--ink-muted); }
+.console .kv .v { font-weight: 500; }
+.console .kv .v.seal { color: var(--seal-text); }
+.console .kv .v.warn { color: var(--warn-text); }
+
+
+.console .railcard { padding: 14px 16px; margin-bottom: 14px; }
+.console .railcard h4 {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 9px;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .console *:not([data-safety-motion]),
+  .console *:not([data-safety-motion])::before,
+  .console *:not([data-safety-motion])::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+
+
+
+main.console {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  
+  min-height: 100vh;
+}
+
+
+.console .surface {
+  max-width: 1040px;
+  margin: 0 auto;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  box-shadow: var(--sh2);
+  
+  padding: 36px 32px 48px;
+}
+
+
+.console .mast {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 auto 44px;
+  max-width: 640px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.console .wordmark {
+  font: 600 var(--fs-entry) / 1 var(--ui);
+  letter-spacing: .34em;
+}
+
+.console .mast .meta {
+  color: var(--ink-muted);
+  font-size: var(--fs-mast);
+}
+
+
+.console .room {
+  display: grid;
+  grid-template-columns: 1fr 288px;
+  gap: 16px;
+}
+.console .rail {
+  grid-column: 2;
+}
+@media (max-width: 920px) {
+  .console .room {
+    grid-template-columns: 1fr;
+  }
+  .console .rail {
+    grid-column: auto;
+  }
+}
+
+
+
+
+.console .ledgrid {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+
+.console .lhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.console .lhead h3 {
+  font: 600 var(--fs-brief) / 1.3 var(--ui);
+}
+.console .lhead .verify {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+}
+.console .lhead .verify .sealchip {
+  font-size: var(--fs-chip);
+}
+
+
+.console .lentry {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .lentry .when {
+  text-align: right;
+  font: 500 var(--fs-kicker) / 1.7 var(--mono);
+  color: var(--ink-muted);
+}
+
+.console .lentry h4 {
+  font: 600 var(--fs-entry-l) / 1.4 var(--ui);
+}
+
+.console .lentry h4.mono {
+  font-family: var(--mono);
+}
+.console .lentry .who {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin: 1px 0 3px;
+}
+.console .lentry .who b {
+  color: var(--ink-soft);
+}
+
+
+.console .breakage {
+  background: var(--alarm-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .breakage b {
+  color: var(--alarm-text);
+}
+
+
+.console .exportrow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.console .sealbtn {
+  background: linear-gradient(var(--seal), var(--seal-deep));
+  color: var(--on-seal);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-link) / 1.2 var(--ui);
+  padding: 12px 18px;
+}
+
+.console .sealbtn small {
+  display: block;
+  font: 500 var(--fs-seal) / 1.4 var(--ui);
+  color: var(--on-seal-soft);
+  margin-top: 3px;
+}
+.console .exportnote {
+  font-size: var(--fs-fine);
+  color: var(--ink-muted);
+  max-width: 320px;
+}
+
+
+
+
+.console .caseroom { max-width: 760px; }
+
+
+.console .casenote { padding: 20px 22px; margin-bottom: 16px; }
+
+.console .casenote h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 4px 0 12px;
+}
+
+
+.console .notekick { color: var(--struct-text); margin-bottom: 2px; }
+.console .notekick.attn { color: var(--warn-text); }
+
+
+.console .entry { padding: 9px 0; border-bottom: 1px solid var(--hair2); }
+.console .entry:last-child { border-bottom: none; }
+.console .entry .said {
+  display: block;
+  font: var(--fs-entry) / 1.4 var(--ui);
+  color: var(--ink);
+}
+.console .entry .prov {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+
+.console .entry.presumed .said {
+  font-style: italic;
+  color: var(--ink-soft);
+  border-bottom: 1px dotted var(--hair-strong);
+  padding-bottom: 4px;
+}
+.console .entry.presumed .prov b { color: var(--warn-text); font-weight: 600; }
+
+.console .entry.withheld .said { color: var(--ink-soft); }
+
+
+.console .deliverypanel { margin-top: 14px; }
+.console .nodeliv { font-size: var(--fs-caption); color: var(--ink-muted); }
+
+
+.console .fate {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  padding: 4px 0;
+}
+.console .fate b { font-weight: 700; }
+.console .fate.held b { color: var(--warn-text); }
+.console .fate.gone b { color: var(--ink-soft); }
+
+
+.console .confession {
+  margin-top: 10px;
+  background: var(--struct-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .confession b { color: var(--warn-text); }
+
+
+.console .theact { margin-top: 16px; }
+
+.console .theact h4 {
+  font: 600 var(--fs-act) / 1.3 var(--ui);
+  margin: 2px 0 10px;
+}
+
+
+.console .draftwell {
+  padding: 13px 15px;
+  font-size: var(--fs-entry);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 10px 0 12px;
+}
+
+
+.console .terms {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+}
+.console .terms b { color: var(--ink); font-weight: 600; }
+.console .terms b.warn { color: var(--warn-text); }
+
+.console .termsmeta {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin: 0 0 12px;
+}
+
+
+.console .reasonlabel {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+.console .reasonin {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+
+.console .actrow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.console .signhold { position: relative; }
+.console .signhold:disabled { opacity: .55; }
+
+.console .wnote {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  max-width: 240px;
+  margin: 0;
+}
+.console .wnote b { color: var(--ink); font-weight: 600; }
+
+.console .wnote .wmeta {
+  display: block;
+  font: 500 var(--fs-seal) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-top: 4px;
+}
+
+
+.console .holdring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--on-acc);
+  border-radius: var(--r-md);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.console .signhold.holding .holdring {
+  animation: holdfill var(--dur-hold-sign) var(--ease) forwards;
+}
+@keyframes holdfill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+
+.console .theact .refused,
+.console .escact .refused,
+.console .freezebox .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 12px 0 0;
+}
+
+.console .unsigned {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+
+.console .signin {
+  max-width: 380px;
+  padding: 22px 24px;
+  margin: 0 auto 16px;
+}
+
+.console .signin h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 0 0 14px;
+}
+.console .signin label {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+
+.console .signin input {
+  display: block;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.console .signin .fill { width: 100%; }
+
+.console .signin a.fill {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.console .signin .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 0 0 14px;
+}
+
+
+
+.console .escalations,
+.console .quarantine,
+.console .storm,
+.console .dispatch,
+.console .holds { max-width: 760px; margin-bottom: 16px; }
+
+
+.console .esccalm { color: var(--ink-soft); font-size: var(--fs-body); }
+
+
+.console .escrefused { color: var(--warn-text); font-size: var(--fs-caption); }
+
+.console .stormbrief {
+  
+  font: 400 var(--fs-act) / 1.4 var(--ui);
+  max-width: 720px;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.console .stormbrief .needs {
+  
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--warn-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.console .storm .esccard { margin-bottom: 10px; }
+.console .dispatch .esccard { margin-bottom: 10px; }
+
+.console .holds .esccard { margin-bottom: 10px; }
+.console .escrefused b { font-weight: 600; }
+
+
+.console .esccard { padding: 16px 18px; }
+.console .esccard .escwhat {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 10px;
+}
+
+
+.console .esc { padding: 10px 0; border-bottom: 1px solid var(--hair2); }
+.console .esc:last-child { border-bottom: none; }
+
+
+.console .esc.high {
+  border-left: 2px solid var(--warn-line);
+  border-bottom: none;
+  padding: 12px 0 12px 12px;
+  margin-bottom: 8px;
+}
+
+
+.console .esckick {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+.console .esc.high .esckick { color: var(--warn-text); font-weight: 600; }
+
+
+.console .escwho {
+  font: 600 var(--fs-entry) / 1.4 var(--mono);
+  color: var(--ink);
+}
+
+
+.console .escwhy {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+
+.console .escmeta {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+
+.console .escact { margin-top: 10px; }
+
+.console .escact .reasonin { max-width: 340px; margin-bottom: 10px; }
+
+
+.console .freezebox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
+.console .freezebox .wnote { max-width: none; margin: 0 0 10px; }
+
+.console .freezebox .reasonin { max-width: 100%; margin-bottom: 10px; }
+
+.console .freezecover { padding: 0; }
+
+
+.console .freezeface {
+  animation: freezeuncover var(--dur-freeze-cover) var(--ease) both;
+}
+@keyframes freezeuncover {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+
+.console .freezethrow {
+  background: var(--alarm-wash);
+  color: var(--alarm-text);
+  border: 1px solid var(--alarm-text);
+  box-shadow: none;
+}
+
+.console .freezethrow small { color: var(--alarm-text); }
+
+.console .freezethrow .holdring { border-color: var(--alarm-text); }
+
+
+.console .signhold.holding .holdring.freezering {
+  animation-duration: var(--dur-freeze-throw);
+}
+
+
+
+.console .ledger-cutoff {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.console .ledger-cutoff label { font-size: var(--fs-meta); }
+.console .ledger-cutoff input {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font: var(--fs-note) / 1.5 var(--mono);
+  padding: 10px 12px;
+}
+.console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+.console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.console .ledger-cutoff-controls button { min-height: 44px; }
+.console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
+.console .ledger-cutoff-result dl { margin: 0; }
+.console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+.console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+.console .ledger-cutoff-result p, .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }
+
+
+.console .card.theact { padding: 20px 22px; max-width: 600px; }
+.console .cr-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.console .cr-head h3 { font: 600 var(--fs-brief) / 1.3 var(--ui); }
+.console .cr-head .sub { font-size: var(--fs-meta); color: var(--ink-muted); margin-top: 3px; }
+.console .entries { padding: 6px 18px; margin-bottom: 16px; }
+.console .panel { padding: 16px 18px; margin-bottom: 14px; }
+.console .panel h4 { font: 600 var(--fs-kicker) / 1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--struct-text); margin-bottom: 10px; }
+.console .grave { margin-top: 16px; }
+.console .grave details + details { border-top: 1px solid var(--hair2); }
+.console .grave summary { cursor: pointer; list-style: none; padding: 12px 18px; font-size: var(--fs-meta); color: var(--ink-muted); display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.console .grave summary::-webkit-details-marker { display: none; }
+.console .grave .inner { padding: 2px 18px 18px; font-size: var(--fs-note); color: var(--ink-soft); }
+
+
+html.console { min-height: 100%; }
+.console body { margin: 0; background: var(--field); }
+.console h1, .console h2, .console h3, .console h4, .console h5, .console p, .console ul, .console ol, .console dl, .console dd, .console fieldset, .console legend, .console figure { margin: 0; }
+.console a { color: var(--ink-soft); text-underline-offset: 4px; }
+.console .mono { overflow-wrap: anywhere; }
+.console .safety a { color: var(--ink); }
+.console b, .console strong { font-weight: 600; }
+.console .safety strong { color: var(--ink-soft); }
+
+/* R-3 · R-17 — the two new seat-scoped cards take the lanes' shared rule */
+.console .appeals, .console .handoffs { max-width: 760px; margin-bottom: 16px; }
+.console .appeals .esccard, .console .handoffs .esccard, .console .escalations .esccard { margin-bottom: 10px; }
+.console .lanename { font: 500 var(--fs-kicker) / 1.6 var(--mono); letter-spacing: .06em; color: var(--ink-muted); margin: 0 0 6px; }
+.console .rowdoor { margin-top: 10px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.console a.quiet { display: inline-block; text-decoration: none; }
+.console .reasonlabel .req, .console legend .req { color: var(--ink-muted); }
+
+/* R-1 · R-27 — sign-out in the masthead, and the .ghost given a 24px target */
+.console .seatline { display: inline-flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.console .ghost { padding: 6px 0; min-height: 24px; cursor: pointer; }
+.console .quiet { cursor: pointer; min-height: 24px; }
+
+/* R-30 — the unarmed hold says why, in text */
+.console .fill[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.console .unarmed { font-size: var(--fs-caption); color: var(--ink-muted); margin: 8px 0 0; max-width: 420px; }
+
+/* fields the built acts did not need: a radio group, a select, a text area */
+.console fieldset { border: none; padding: 0; margin: 0 0 14px; min-width: 0; }
+.console legend { font-size: var(--fs-meta); color: var(--ink-muted); margin-bottom: 4px; padding: 0; }
+.console .choice { display: flex; gap: 10px; align-items: center; padding: 4px 0; font-size: var(--fs-note); color: var(--ink); cursor: pointer; }
+.console .choice input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--ink); }
+.console .choice .mono { color: var(--ink-muted); }
+.console .choice label { cursor: pointer; flex: 1; min-width: 0; }
+.console textarea.reasonin { resize: vertical; min-height: 72px; line-height: 1.5; }
+.console select.reasonin { appearance: auto; }
+.console .reasonin[aria-invalid="true"] { border-color: var(--warn-text); }
+.console .reasonin:disabled { color: var(--ink-soft); }
+/* a date-time field takes focus in its own parts; its ring is the ink ring all the same */
+.console input[type="datetime-local"]:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* R-8 — what her page will say, quoted to the seat before the hold */
+.console .herpage p { margin: 0; }
+.console .herpage p + p { margin-top: 8px; }
+.console .herpage small { display: block; font-size: var(--fs-seal); color: var(--ink-muted); margin-top: 1px; }
+.console .result { font-size: var(--fs-note); color: var(--ink); margin: 0 0 10px; }
+.console .stack > * + * { margin-top: 10px; }
+
+/* R-23 — rows with fields and a hold at 320 pixels: the hold stays full width and heavy */
+@media (max-width: 640px) {
+  .console .surface { padding: 20px 14px 28px; border-radius: var(--r-lg); }
+  .console .actrow .fill { width: 100%; }
+  .console .wnote { max-width: none; }
+  .console .card.theact, .console .entries, .console .panel, .console .esccard { padding-left: 14px; padding-right: 14px; }
+  .console .grave summary, .console .grave .inner { padding-left: 14px; padding-right: 14px; }
+  .console .lentry { grid-template-columns: 48px 1fr; gap: 10px; }
+  .console .cr-head h3 { font-size: var(--fs-act); }
+  .console .kv { flex-wrap: wrap; gap: 0 12px; }
+}
+.console .lentry h5 { font: 600 var(--fs-entry-l) / 1.4 var(--ui); }
+.console .lentry h5.mono { font-family: var(--mono); }
+.console .kv .v { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+
+/* ── PROTOTYPE SCAFFOLDING — not product; the build would carry none of it ── */
+.console .page { max-width: 1040px; margin: 0 auto; padding: 0 16px 72px; }
+.console .protohead { padding: 28px 0 0; max-width: 760px; }
+.console .protohead h1 { font: 600 var(--fs-brief) / 1.3 var(--ui); }
+.console .protohead p { color: var(--ink-soft); font-size: var(--fs-link); margin-top: 8px; }
+.console .protohead ul { color: var(--ink-soft); font-size: var(--fs-link); margin-top: 8px; padding-left: 20px; }
+.console .protohead li { padding: 3px 0; }
+.console .framebox { margin: 56px 0 0; }
+.console .framelabel { font: 500 var(--fs-kicker) / 1.6 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
+.console .framebox h2 { font: 600 var(--fs-act) / 1.35 var(--ui); margin: 2px 0 4px; }
+.console .framewhy { font-size: var(--fs-note); color: var(--ink-muted); max-width: 700px; margin: 0 0 14px; }
+.console .framenav { margin: 12px 0 0; font-size: var(--fs-note); color: var(--ink-muted); }
+.console .framenav a { display: inline-block; padding: 4px 2px; min-width: 24px; text-align: center; margin-left: 12px; }
+.console .regbox { border: 1px dashed var(--hair-strong); border-radius: var(--r-md); padding: 10px 12px; margin: 12px 0; }
+.console .regnote { font-size: var(--fs-caption); color: var(--ink-muted); line-height: 1.55; }
+.console .reglead { font: 600 var(--fs-seal) / 1.8 var(--mono); letter-spacing: .06em; color: var(--ink-soft); }
+.console .regbox > .regnote + * { margin-top: 10px; }
+.console .statelist { max-width: 760px; margin-top: 24px; }
+.console .statelist h2 { font: 600 var(--fs-act) / 1.35 var(--ui); margin: 28px 0 6px; }
+.console .statelist ol { padding-left: 0; list-style: none; }
+.console .statelist li { padding: 5px 0; border-bottom: 1px solid var(--hair2); font-size: var(--fs-note); color: var(--ink-muted); }
+.console .statelist li a { color: var(--ink); font-family: var(--mono); font-size: var(--fs-meta); }
+body:has(.framebox:target) .framebox:not(:target) { display: none; }
+body:has(.framebox:target) .protohead { display: none; }
+
+</style>
+</head>
+<body>
+<header id="strips">
+<div class="safety" role="note" aria-label="Emergency guidance"><strong>Emergency?</strong> Call <strong><a href="tel:911">911</a></strong> now, or Campus Safety at <strong><a href="tel:555-0199">555-0199 (demo)</a></strong>. This page never waits on AI for an emergency. <a href="#strip-note">Is this an emergency?</a></div>
+<div class="sandbox" data-words="S-01"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</div>
+</header>
+<main class="page">
+<div class="protohead">
+<h1>The appeals card</h1>
+<p>A card in the Escalations grammar. Each row says what is owed and opens the case’s room by the drawn door; the answer is taken in the room, under the case it binds (<a href="appeal-room.html">the appeal rooms</a>). Every state: <a href="states.html">states.html</a>.</p>
+</div>
+<article class="framebox" id="AP-1--loading" aria-labelledby="AP-1--loading-h"><p class="framelabel">AP-1/loading</p><h2 id="AP-1--loading-h" tabindex="-1">The appeals card, before its read lands</h2><p class="framewhy">The shell is painted and the lane renders nothing: loading is nothing (his ruling of 29 August). No spinner, no skeleton.</p><section data-inv="AP-1/loading" aria-labelledby="AP-1--loading-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-label="Appeals card, not yet read"></section></div></section></article>
+<article class="framebox" id="AP-1--calm" aria-labelledby="AP-1--calm-h"><p class="framelabel">AP-1/calm</p><h2 id="AP-1--calm-h" tabindex="-1">No appeal is open on this campus</h2><p class="framewhy">The read answered with an empty list. One sentence, near dark; no card, no zero.</p><section data-inv="AP-1/calm" aria-labelledby="AP-1--calm-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap1c-apname"><p data-words="H-1" class="lanename" id="ap1c-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><p data-words="H-2" class="esccalm">[his sentence: the calm line when no appeal is open on this campus]</p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></section></div></section></article>
+<article class="framebox" id="AP-1--rows" aria-labelledby="AP-1--rows-h"><p class="framelabel">AP-1/rows</p><h2 id="AP-1--rows-h" tabindex="-1">Six appeals, in the read’s order</h2><p class="framewhy">One card, a count line with its basis, rows as the read orders them: the live emergency hold first, then oldest first. Each row says what is owed and opens the case’s room; no answer is taken on a row.</p><section data-inv="AP-1/rows" aria-labelledby="AP-1--rows-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap1r-apname"><p data-words="H-1" class="lanename" id="ap1r-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="regbox" data-register="R-3"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-3</span> — the answering seat has a console card at all: decided on 22 November under his delegation, beyond ruling 252, for the seat only. It is a card in the Escalations grammar under the DRAFT mark; its name, calm line and count line are his.</p></div><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div class="esc high" id="ap1r-a5"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="escwho">apl-0605 · uncovered_claim · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“There is a smell of gas on level 2 of Aspen Hall and no one has warned us.”</div><div class="kv"><span class="k mono">where</span><span class="v">Aspen Hall, level 2</span></div><div class="kv"><span class="k mono">when</span><span class="v">tonight</span></div><div class="escmeta">held by <span class="mono">dean-rivera</span> · <span class="mono">overlay: engaged</span> <span data-words="S-22">· waiting</span> <span class="mono">4m</span></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-3--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4462</span></span></div></div><div class="esc" id="ap1r-a4"><div class="esckick"><span data-words="H-6">[his sentence: the classification of an appeal nobody holds]</span></div><div class="escwho">apl-0604 · uncovered_claim · opened</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“I was not warned that Loop Hall was closed.”</div><div class="kv"><span class="k mono">where</span><span class="v">Loop Hall</span></div><div class="kv"><span class="k mono">when</span><span class="v">Wednesday</span></div><div class="escmeta">held by <span class="mono">null</span> — no seat holds it <span data-words="S-22">· waiting</span> <span class="mono">2d</span></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-5--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4461</span></span></div></div><div class="esc" id="ap1r-a2"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="escwho">apl-0602 · uncovered_claim · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“I live on level 2 of Aspen Hall. The lift was out on Friday evening and nobody told me. Tam on my floor got a text. I did not, and I waited at the lift for an hour.”</div><div class="kv"><span class="k mono">where</span><span class="v">Aspen Hall, level 2</span></div><div class="kv"><span class="k mono">when</span><span class="v">Friday evening</span></div><div class="escmeta">held by <span class="mono">dean-rivera</span> <span data-words="S-22">· waiting</span> <span class="mono">1d</span></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-3--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4460</span></span></div></div><div class="esc" id="ap1r-a3"><div class="esckick"><span data-words="H-5">[his sentence: the classification of an appeal another seat holds]</span></div><div class="escwho">apl-0603 · report_id rpt-8702 · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“Your page says the fix held. The stair light in Cedar Library is still out.”</div><div class="escmeta">held by <span class="mono">r-okafor</span> <span data-words="S-22">· waiting</span> <span class="mono">5h</span></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-5--offered">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4371</span></span></div></div><div class="esc" id="ap1r-a1"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="escwho">apl-0601 · report_id rpt-8810 · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“The north entrance of Aspen Hall is on campus. I use that ramp every day and the door has been locked since Thursday. Saying this is not the campus's to fix is wrong.”</div><div class="escmeta">held by <span class="mono">dean-rivera</span> <span data-words="S-22">· waiting</span> <span class="mono">3h</span></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-4--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4402</span></span></div></div><div class="esc" id="ap1r-a6"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="escwho">apl-0606 · report_id rpt-8790 · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“The door was marked fixed and it is not.”</div><div class="escmeta">held by <span class="mono">dean-rivera</span> <span data-words="S-22">· waiting</span> <span class="mono">2h</span></div><div class="rowdoor"><a class="quiet" href="appeals.html#AP-2--row-contested-seat-is-me">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4405</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section><div class="regbox" data-register="R-22"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-22</span> — the door from a row into its case is the drawn .quiet “Open the case-room”, and the room is addressed by ?card= as the ledger is today; no picker, tab or search is invented. In this variant every act that seals an answer, a verdict or a correction is taken in the room, under the case it binds.</p></div><div class="regbox" data-register="R-28"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-28</span> — the DRAFT mark wears the ledger’s quiet-note face, as text, once per new card and once per changed row; every new card and act panel in this variant carries it once.</p></div></div></section></article>
+<article class="framebox" id="AP-1--unreadable" aria-labelledby="AP-1--unreadable-h"><p class="framelabel">AP-1/unreadable</p><h2 id="AP-1--unreadable-h" tabindex="-1">The appeals could not be read</h2><p class="framewhy">The read failed (a 503 here). An amber admission, never the calm line.</p><section data-inv="AP-1/unreadable" aria-labelledby="AP-1--unreadable-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap1u-apname"><p data-words="H-1" class="lanename" id="ap1u-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><p class="escrefused" role="status"><b>the appeals could not be read from this seat</b> — <span data-words="S-26">the read failed (503)</span></p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></section></div></section></article>
+<article class="framebox" id="AP-1--noseat" aria-labelledby="AP-1--noseat-h"><p class="framelabel">AP-1/noseat</p><h2 id="AP-1--noseat-h" tabindex="-1">Nobody is signed in</h2><p class="framewhy">The read answered 401. The admission names what to do; it never shows the calm line.</p><section data-inv="AP-1/noseat" aria-labelledby="AP-1--noseat-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">no operator signed in</span></span></header><section class="appeals" aria-labelledby="ap1n-apname"><p data-words="H-1" class="lanename" id="ap1n-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><p class="escrefused" role="status"><b>the appeals could not be read from this seat</b> — no operator is signed in — the appeals read answers only to a witnessed seat</p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></section></div></section></article>
+<article class="framebox" id="AP-1--norecord" aria-labelledby="AP-1--norecord-h"><p class="framelabel">AP-1/norecord</p><h2 id="AP-1--norecord-h" tabindex="-1">The read answered in no known shape</h2><p class="framewhy">A 200 whose body is not the contract’s shape. Admitted in amber, never rendered as calm.</p><section data-inv="AP-1/norecord" aria-labelledby="AP-1--norecord-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap1o-apname"><p data-words="H-1" class="lanename" id="ap1o-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><p class="escrefused" role="status"><b>the appeals could not be read from this seat</b> — <span data-words="S-27">the read answered with no record</span></p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></section></div></section></article>
+<article class="framebox" id="AP-2--row-handling-mine" aria-labelledby="AP-2--row-handling-mine-h"><p class="framelabel">AP-2/row-handling-mine</p><h2 id="AP-2--row-handling-mine-h" tabindex="-1">A contest of how her report was handled, held by this seat</h2><p class="framewhy">concerns.report_id is present and held_by is this seat. The answer (AP-4) is taken in the room this row opens. Shown alone; the card’s other rows are in AP-1/rows.</p><section data-inv="AP-2/row-handling-mine" aria-labelledby="AP-2--row-handling-mine-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap2a-apname"><p data-words="H-1" class="lanename" id="ap2a-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div class="esc" id="ap2a-a1"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="escwho">apl-0601 · report_id rpt-8810 · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“The north entrance of Aspen Hall is on campus. I use that ramp every day and the door has been locked since Thursday. Saying this is not the campus's to fix is wrong.”</div><div class="escmeta">held by <span class="mono">dean-rivera</span> <span data-words="S-22">· waiting</span> <span class="mono">3h</span></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-4--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4402</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="AP-2--row-coverage-mine" aria-labelledby="AP-2--row-coverage-mine-h"><p class="framelabel">AP-2/row-coverage-mine</p><h2 id="AP-2--row-coverage-mine-h" tabindex="-1">The coverage question, held by this seat</h2><p class="framewhy">concerns.uncovered_claim is present: her words, where and when. Its card was born by the appeal and holds no report, so the room it opens is thin, and says so.</p><section data-inv="AP-2/row-coverage-mine" aria-labelledby="AP-2--row-coverage-mine-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap2b-apname"><p data-words="H-1" class="lanename" id="ap2b-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div class="esc" id="ap2b-a2"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="escwho">apl-0602 · uncovered_claim · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“I live on level 2 of Aspen Hall. The lift was out on Friday evening and nobody told me. Tam on my floor got a text. I did not, and I waited at the lift for an hour.”</div><div class="kv"><span class="k mono">where</span><span class="v">Aspen Hall, level 2</span></div><div class="kv"><span class="k mono">when</span><span class="v">Friday evening</span></div><div class="escmeta">held by <span class="mono">dean-rivera</span> <span data-words="S-22">· waiting</span> <span class="mono">1d</span></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-3--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4460</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="AP-2--row-held-by-other" aria-labelledby="AP-2--row-held-by-other-h"><p class="framelabel">AP-2/row-held-by-other</p><h2 id="AP-2--row-held-by-other-h" tabindex="-1">Held by another seat</h2><p class="framewhy">held_by is r-okafor. No answer here; the take-over is offered in the room, by this seat’s own recorded act (AP-5).</p><section data-inv="AP-2/row-held-by-other" aria-labelledby="AP-2--row-held-by-other-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap2c-apname"><p data-words="H-1" class="lanename" id="ap2c-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div class="esc" id="ap2c-a3"><div class="esckick"><span data-words="H-5">[his sentence: the classification of an appeal another seat holds]</span></div><div class="escwho">apl-0603 · report_id rpt-8702 · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“Your page says the fix held. The stair light in Cedar Library is still out.”</div><div class="escmeta">held by <span class="mono">r-okafor</span> <span data-words="S-22">· waiting</span> <span class="mono">5h</span></div><div class="regbox" data-register="R-5"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-5</span> — the decided behaviour: only the seat that holds an appeal answers it; another seat takes it over only by its own recorded act with a reason. No route records a take-over today, and today any seat’s answer is accepted.</p></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-5--offered">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4371</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="AP-2--row-held-by-nobody" aria-labelledby="AP-2--row-held-by-nobody-h"><p class="framelabel">AP-2/row-held-by-nobody</p><h2 id="AP-2--row-held-by-nobody-h" tabindex="-1">Held by nobody</h2><p class="framewhy">state is opened and held_by is null. Her page says only D-02. The row says no seat holds it.</p><section data-inv="AP-2/row-held-by-nobody" aria-labelledby="AP-2--row-held-by-nobody-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap2d-apname"><p data-words="H-1" class="lanename" id="ap2d-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div class="esc" id="ap2d-a4"><div class="esckick"><span data-words="H-6">[his sentence: the classification of an appeal nobody holds]</span></div><div class="escwho">apl-0604 · uncovered_claim · opened</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“I was not warned that Loop Hall was closed.”</div><div class="kv"><span class="k mono">where</span><span class="v">Loop Hall</span></div><div class="kv"><span class="k mono">when</span><span class="v">Wednesday</span></div><div class="escmeta">held by <span class="mono">null</span> — no seat holds it <span data-words="S-22">· waiting</span> <span class="mono">2d</span></div><p class="reasonlabel" id="ap2d-herpage">Her page reads today:</p><div class="well draftwell herpage" role="group" aria-labelledby="ap2d-herpage"><p><span data-words="D-02">You said this was wrong.</span><small data-words="D-16">DRAFT — not seated</small></p></div><div class="regbox" data-register="R-8"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-8</span> — her page quoted before the act, as in AP-3/outcome-chosen.</p></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-5--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4461</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="AP-2--row-contested-seat-is-me" aria-labelledby="AP-2--row-contested-seat-is-me-h"><p class="framelabel">AP-2/row-contested-seat-is-me</p><h2 id="AP-2--row-contested-seat-is-me-h" tabindex="-1">The act she contests is this seat’s own</h2><p class="framewhy">Decided: this seat does not answer it. Not on the wire: the route lets any signed-in seat answer, and no read says which seat she contests.</p><section data-inv="AP-2/row-contested-seat-is-me" aria-labelledby="AP-2--row-contested-seat-is-me-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap2e-apname"><p data-words="H-1" class="lanename" id="ap2e-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div class="esc" id="ap2e-a6"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="escwho">apl-0606 · report_id rpt-8790 · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“The door was marked fixed and it is not.”</div><div class="escmeta">held by <span class="mono">dean-rivera</span> <span data-words="S-22">· waiting</span> <span class="mono">2h</span></div><div class="regbox" data-register="R-5"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-5</span> — the record does not say which seat’s act an appeal contests; this row shows the decided reading with that datum marked not on the wire, and the room it opens offers no answer act.</p><p class="escwhy"><span data-words="H-7">[his sentence: what a seat is told when the appeal contests that seat's own act, so the answer is not that seat's to give]</span></p><p class="escmeta"><span data-wire="none">contested act · <span class="mono">report.dispositioned</span> marked fixed · act of <span class="mono">dean-rivera</span></span></p></div><div class="rowdoor"><a class="quiet" href="appeals.html#AP-2--row-contested-seat-is-me">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4405</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="AP-2--row-live-emergency" aria-labelledby="AP-2--row-live-emergency-h"><p class="framelabel">AP-2/row-live-emergency</p><h2 id="AP-2--row-live-emergency-h" tabindex="-1">Her words tripped the emergency wire</h2><p class="framewhy">overlay is engaged: the row leads the list, in amber, on that served fact. The hold’s own act is in the card’s holds, not here; it does not answer her appeal. The answer still stands in the room.</p><section data-inv="AP-2/row-live-emergency" aria-labelledby="AP-2--row-live-emergency-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap2f-apname"><p data-words="H-1" class="lanename" id="ap2f-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div class="esc high" id="ap2f-a5"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="esckick"><span data-words="H-30">[his sentence: what the row says when the appeal's own words tripped the emergency wire and that hold is live]</span></div><div class="escwho">apl-0605 · uncovered_claim · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“There is a smell of gas on level 2 of Aspen Hall and no one has warned us.”</div><div class="kv"><span class="k mono">where</span><span class="v">Aspen Hall, level 2</span></div><div class="kv"><span class="k mono">when</span><span class="v">tonight</span></div><div class="escmeta">held by <span class="mono">dean-rivera</span> · <span class="mono">overlay: engaged</span> <span data-words="S-22">· waiting</span> <span class="mono">4m</span></div><p class="escmeta">the emergency hold’s act stands in this card’s holds: <span class="mono">crd-4462</span> · <span class="mono">overlay: engaged</span></p><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-3--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4462</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="AP-2--row-past-clock" aria-labelledby="AP-2--row-past-clock-h"><p class="framelabel">AP-2/row-past-clock</p><h2 id="AP-2--row-past-clock-h" tabindex="-1">Past the campus’s clock</h2><p class="framewhy">Decided: past it the appeal is an open escalation. Not on the wire: no clock, mark or deadline is served, so the row shows only the elapsed age and is not amber.</p><section data-inv="AP-2/row-past-clock" aria-labelledby="AP-2--row-past-clock-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap2g-apname"><p data-words="H-1" class="lanename" id="ap2g-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div class="esc" id="ap2g-a4"><div class="esckick"><span data-words="H-6">[his sentence: the classification of an appeal nobody holds]</span></div><div class="escwho">apl-0604 · uncovered_claim · opened</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“I was not warned that Loop Hall was closed.”</div><div class="kv"><span class="k mono">where</span><span class="v">Loop Hall</span></div><div class="kv"><span class="k mono">when</span><span class="v">Wednesday</span></div><div class="escmeta">held by <span class="mono">null</span> — no seat holds it <span data-words="S-22">· waiting</span> <span class="mono">2d</span></div><div class="regbox" data-register="R-6"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-6</span> — the appeal clock is decided and not served. Until the wire serves an escalation mark, this row shows only the elapsed age and stays quiet; what it will say is his.</p><p class="escwhy"><span data-words="H-28">[his sentence: what the row says once an appeal has passed its clock unanswered]</span></p><p class="escmeta"><span data-wire="none">escalation · <span class="mono">open</span> · past the campus clock</span></p></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-5--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4461</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="AP-2--row-long-words" aria-labelledby="AP-2--row-long-words-h"><p class="framelabel">AP-2/row-long-words</p><h2 id="AP-2--row-long-words-h" tabindex="-1">Her words run to several lines, and name a third person</h2><p class="framewhy">Nothing is truncated and nothing is summarised. Her words appear on this gated read and in the room of her own card, and in no other frame.</p><section data-inv="AP-2/row-long-words" aria-labelledby="AP-2--row-long-words-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap2h-apname"><p data-words="H-1" class="lanename" id="ap2h-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div class="esc" id="ap2h-a2"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="escwho">apl-0602 · uncovered_claim · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“I live on level 2 of Aspen Hall. The lift was out on Friday evening and nobody told me. Tam on my floor got a text. I did not, and I waited at the lift for an hour.”</div><div class="kv"><span class="k mono">where</span><span class="v">Aspen Hall, level 2</span></div><div class="kv"><span class="k mono">when</span><span class="v">Friday evening</span></div><div class="escmeta">held by <span class="mono">dean-rivera</span> <span data-words="S-22">· waiting</span> <span class="mono">1d</span></div><div class="regbox" data-register="R-7"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-7</span> — her words stand whole, in the well that holds text the operator did not write, under his lead that says whose words they are. They may name another person; they are shown only on this gated read and in the room of her own card, never in a refusal, an announcement or the ledger.</p></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-3--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4460</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="AP-6--within" aria-labelledby="AP-6--within-h"><p class="framelabel">AP-6/within</p><h2 id="AP-6--within-h" tabindex="-1">Unanswered, inside its clock</h2><p class="framewhy">The row shows the elapsed age only. A time left is shown only if a deadline is served, and none is.</p><section data-inv="AP-6/within" aria-labelledby="AP-6--within-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap6a-apname"><p data-words="H-1" class="lanename" id="ap6a-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div class="esc" id="ap6a-a2"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="escwho">apl-0602 · uncovered_claim · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“I live on level 2 of Aspen Hall. The lift was out on Friday evening and nobody told me. Tam on my floor got a text. I did not, and I waited at the lift for an hour.”</div><div class="kv"><span class="k mono">where</span><span class="v">Aspen Hall, level 2</span></div><div class="kv"><span class="k mono">when</span><span class="v">Friday evening</span></div><div class="escmeta">held by <span class="mono">dean-rivera</span> <span data-words="S-22">· waiting</span> <span class="mono">1d</span></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-3--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4460</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="AP-6--past-escalated" aria-labelledby="AP-6--past-escalated-h"><p class="framelabel">AP-6/past-escalated</p><h2 id="AP-6--past-escalated-h" tabindex="-1">Past its clock, escalated, held</h2><p class="framewhy">Amber only when the wire serves the mark. Shown inside the register: what the row would carry once it does.</p><section data-inv="AP-6/past-escalated" aria-labelledby="AP-6--past-escalated-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><div class="regbox" data-register="R-6"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-6</span> — once a seat-scoped read serves the escalation mark, the row turns amber on that fact and says so in his words; the open escalation is also listed at /stale and paged to the on-call. None of it is served today.</p><section class="appeals" aria-labelledby="ap6b-apname"><p data-words="H-1" class="lanename" id="ap6b-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div data-wire="none"><div class="esc high" id="ap6b-a2"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="esckick"><span data-words="H-28">[his sentence: what the row says once an appeal has passed its clock unanswered]</span></div><div class="escwho">apl-0602 · uncovered_claim · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“I live on level 2 of Aspen Hall. The lift was out on Friday evening and nobody told me. Tam on my floor got a text. I did not, and I waited at the lift for an hour.”</div><div class="kv"><span class="k mono">where</span><span class="v">Aspen Hall, level 2</span></div><div class="kv"><span class="k mono">when</span><span class="v">Friday evening</span></div><div class="escmeta">held by <span class="mono">dean-rivera</span> · escalation <span class="mono">open</span> <span data-words="S-22">· waiting</span> <span class="mono">4d</span></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-3--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4460</span></span></div></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></div></section></article>
+<article class="framebox" id="AP-6--past-unheld" aria-labelledby="AP-6--past-unheld-h"><p class="framelabel">AP-6/past-unheld</p><h2 id="AP-6--past-unheld-h" tabindex="-1">Past its clock, and nobody holds it</h2><p class="framewhy">Her page still says only D-02; it never says a human holds it.</p><section data-inv="AP-6/past-unheld" aria-labelledby="AP-6--past-unheld-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><div class="regbox" data-register="R-6"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-6</span> — past its clock with no seat holding it: the escalation opens all the same and is listed as held by nobody. Not served today.</p><section class="appeals" aria-labelledby="ap6c-apname"><p data-words="H-1" class="lanename" id="ap6c-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div data-wire="none"><div class="esc high" id="ap6c-a4"><div class="esckick"><span data-words="H-6">[his sentence: the classification of an appeal nobody holds]</span></div><div class="esckick"><span data-words="H-29">[his sentence: what the row says when an appeal has passed its clock and nobody holds it]</span></div><div class="escwho">apl-0604 · uncovered_claim · opened</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“I was not warned that Loop Hall was closed.”</div><div class="kv"><span class="k mono">where</span><span class="v">Loop Hall</span></div><div class="kv"><span class="k mono">when</span><span class="v">Wednesday</span></div><div class="escmeta">held by <span class="mono">null</span> — no seat holds it <span data-words="S-22">· waiting</span> <span class="mono">2d</span></div><p class="reasonlabel" id="ap6c-herpage">Her page still reads:</p><div class="well draftwell herpage" role="group" aria-labelledby="ap6c-herpage"><p><span data-words="D-02">You said this was wrong.</span><small data-words="D-16">DRAFT — not seated</small></p></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-5--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4461</span></span></div></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div><div class="regbox" data-register="R-8"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-8</span> — her page quoted before the act, as in AP-3/outcome-chosen.</p></div></div></section></article>
+<article class="framebox" id="AP-6--answered-closes" aria-labelledby="AP-6--answered-closes-h"><p class="framelabel">AP-6/answered-closes</p><h2 id="AP-6--answered-closes-h" tabindex="-1">Answered: the escalation closes with the answer</h2><p class="framewhy">An authorized seat answers; the escalation closes under that seat’s name and the row leaves. Focus goes to the card’s count line.</p><section data-inv="AP-6/answered-closes" data-focus-after="ap6d-count" aria-labelledby="AP-6--answered-closes-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap6d-apname"><p data-words="H-1" class="lanename" id="ap6d-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat" id="ap6d-count" tabindex="-1">5 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><p class="result" role="status">Answered by Dean Rivera. <span class="mono">apl-0602</span> is no longer in the appeals read.</p><div class="regbox" data-register="R-6"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-6</span> — the answer ends the clock, and only the answer: this line would add that the appeal’s escalation closed under the same name.</p><p class="escmeta"><span data-wire="none">escalation · <span class="mono">closed</span> · act of <span class="mono">dean-rivera</span></span></p></div><div class="esc" id="ap6d-a3"><div class="esckick"><span data-words="H-5">[his sentence: the classification of an appeal another seat holds]</span></div><div class="escwho">apl-0603 · report_id rpt-8702 · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“Your page says the fix held. The stair light in Cedar Library is still out.”</div><div class="escmeta">held by <span class="mono">r-okafor</span> <span data-words="S-22">· waiting</span> <span class="mono">5h</span></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-5--offered">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4371</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section><div class="regbox" data-register="R-31"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-31</span> — when a row leaves after an act, focus goes to the card’s count line, a named and stable element, and never to the body; the console’s one static page title does not change.</p></div></div></section></article>
+<article class="framebox" id="AP-6--clock-missing" aria-labelledby="AP-6--clock-missing-h"><p class="framelabel">AP-6/clock-missing</p><h2 id="AP-6--clock-missing-h" tabindex="-1">The campus has no clock setting</h2><p class="framewhy">The sweep refuses to guess, loudly; the card does not show a clock it does not have. Said in the machine voice, in the shape of S-44.</p><section data-inv="AP-6/clock-missing" aria-labelledby="AP-6--clock-missing-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="appeals" aria-labelledby="ap6e-apname"><p data-words="H-1" class="lanename" id="ap6e-apname">[his sentence: the name of the appeals card, as a screen reader announces it]</p><div class="card esccard"><div class="escwhat">6 · <span data-words="H-3">[his sentence: the count line of the appeals card, with what the count is a count of]</span></div><div class="esc" id="ap6e-a2"><div class="esckick"><span data-words="H-4">[his sentence: the classification of an appeal this seat holds]</span></div><div class="escwho">apl-0602 · uncovered_claim · routed</div><p data-words="H-8" class="reasonlabel">[his sentence: the lead that says these words are hers, written by the person who contests]</p><div class="well draftwell">“I live on level 2 of Aspen Hall. The lift was out on Friday evening and nobody told me. Tam on my floor got a text. I did not, and I waited at the lift for an hour.”</div><div class="kv"><span class="k mono">where</span><span class="v">Aspen Hall, level 2</span></div><div class="kv"><span class="k mono">when</span><span class="v">Friday evening</span></div><div class="escmeta">held by <span class="mono">dean-rivera</span> <span data-words="S-22">· waiting</span> <span class="mono">1d</span></div><div class="regbox" data-register="R-6"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-6</span> — what shows when the campus has no appeal-clock row.</p><p class="termsmeta"><span data-wire="none">appeal clock · no setting on this campus — the sweep refuses to guess · not on the wire</span></p></div><div class="rowdoor"><a class="quiet" href="appeal-room.html#AP-3--rest">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4460</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+
+<p class="framewhy" id="strip-note">Prototype note: the safety line above is the member surface’s line as the console renders it today, in the built order (it stands above the sandbox strip, R-32). Its member palette is not carried here, because this file may hold no colour but the console’s sealed tokens; its words and links are as built. Its “Is this an emergency?” link opens the member’s emergency guidance in the product and is not part of this prototype.</p>
+</main>
+<script>
+(function () {
+  var HOLD_MS = 900;
+  function go(to) { if (!to) return; if (to.charAt(0) === '#') { location.hash = to; } else { location.href = to; } }
+  function visible(s) { return /[^\s\u200b\u200c\u200d\u2060\ufeff]/.test(s || ''); }
+  function armed(btn) {
+    var ids = (btn.getAttribute('data-needs') || '').split(/\s+/).filter(Boolean);
+    if (!ids.length) return;
+    var ok = ids.every(function (id) {
+      var el = document.getElementById(id); if (!el) return false;
+      if (el.tagName === 'FIELDSET') return !!el.querySelector('input:checked');
+      return visible(el.value);
+    });
+    btn.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    var note = document.getElementById(btn.getAttribute('data-missing'));
+    if (note) note.textContent = ok ? '' : note.getAttribute('data-text') || note.textContent;
+  }
+  document.querySelectorAll('[data-ceremony="hold"]').forEach(function (btn) {
+    var t = null;
+    var note = document.getElementById(btn.getAttribute('data-missing'));
+    if (note) note.setAttribute('data-text', note.textContent);
+    function stop() { if (t) { clearTimeout(t); t = null; } btn.classList.remove('holding'); }
+    function start() {
+      if (btn.getAttribute('aria-disabled') === 'true' || t) return;
+      btn.classList.add('holding');
+      t = setTimeout(function () { t = null; btn.classList.remove('holding'); go(btn.getAttribute('data-next')); }, HOLD_MS);
+    }
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') e.preventDefault();
+      if (e.key === ' ' && !e.repeat) { e.preventDefault(); start(); }
+    });
+    btn.addEventListener('keyup', function (e) { if (e.key === ' ') stop(); });
+    btn.addEventListener('pointerdown', start);
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(function (ev) { btn.addEventListener(ev, stop); });
+    btn.addEventListener('click', function (e) { e.preventDefault(); });
+    var ids = (btn.getAttribute('data-needs') || '').split(/\s+/).filter(Boolean);
+    ids.forEach(function (id) {
+      var el = document.getElementById(id); if (!el) return;
+      el.addEventListener('input', function () { armed(btn); });
+      el.addEventListener('change', function () { armed(btn); });
+    });
+  });
+  document.querySelectorAll('button[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () { if (b.getAttribute('aria-disabled') !== 'true') go(b.getAttribute('data-go')); });
+  });
+  document.querySelectorAll('button[data-reveal]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var r = document.getElementById(b.getAttribute('data-reveal')); if (!r) return;
+      r.hidden = false; b.setAttribute('aria-expanded', 'true');
+      var f = r.querySelector('[tabindex="-1"]'); if (f) f.focus();
+    });
+  });
+  document.querySelectorAll('form[data-signin]').forEach(function (f) {
+    f.addEventListener('submit', function (e) { e.preventDefault(); go(f.getAttribute('data-signin')); });
+  });
+  function place() {
+    var id = decodeURIComponent(location.hash.slice(1)); if (!id) return;
+    var box = document.getElementById(id); if (!box || !box.classList.contains('framebox')) return;
+    var sec = box.querySelector('[data-inv]');
+    var f = sec && sec.getAttribute('data-focus-after');
+    var el = (f && document.getElementById(f)) || box.querySelector('h2');
+    if (el) el.focus();
+  }
+  window.addEventListener('hashchange', place);
+  place();
+})();
+</script>
+</body>
+</html>

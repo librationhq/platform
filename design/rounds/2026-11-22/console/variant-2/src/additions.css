@@ -1,0 +1,93 @@
+/* ═══ VARIANT 2 · "THE OWED LANES" · ADDITIONS ═════════════════════════════
+   Nothing below is a colour, a token, a face, a size off the ladder, a weight
+   or a tracking outside the closed sets, or a styled class the sealed sheets
+   do not hold. Every rule is listed in NOTES.md with the register point it
+   answers to; the product would take none of them without his word.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/* the page: the field is the resting state of everything (L1) */
+body.console { margin: 0; min-height: 100vh; color-scheme: dark light; }
+.console main { display: block; padding: 24px 16px 48px; }
+.console p, .console blockquote, .console fieldset, .console ul, .console h1, .console h2, .console h3, .console h4 { margin: 0; }
+.console ul { padding-left: 20px; }
+
+/* R-2 · lanes carry a visible name, in the calm voice (never uppercased) */
+.console h1 { font: 600 var(--fs-brief) / 1.3 var(--ui); margin-bottom: 8px; }
+.console h2 { font: 600 var(--fs-act) / 1.3 var(--ui); margin-bottom: 8px; }
+.console h3 { font: 600 var(--fs-case) / 1.35 var(--ui); margin-bottom: 8px; }
+.console .escalations, .console .holds, .console .storm, .console .quarantine, .console .dispatch, .console .caseroom { margin-bottom: 28px; }
+.console .esccard > .escwhat + .esc { padding-top: 0; }
+.console .esccard > p + .escwhat { margin-top: 10px; }
+
+/* A-10 · reflow: a long machine identity wraps; a grid cell may shrink */
+.console .escwho, .console .escmeta, .console .escwhy, .console .wmeta, .console .terms,
+.console .exportnote, .console .mono, .console .termsmeta, .console .meta { overflow-wrap: anywhere; }
+.console .room > div { min-width: 0; }
+.console .kv { gap: 12px; }
+.console .kv .v { text-align: right; }
+
+/* R-7 · her words stand whole in a well; R-8 · her page quoted in a well.
+   --ink on --sunk is a declared pair. */
+.console .escwhy .well, .console .escact .well { padding: 10px 13px; margin: 6px 0 8px; color: var(--ink); font-size: var(--fs-note); }
+.console .well p + p { margin-top: 6px; }
+.console .escact > * + *, .console [data-register] > * + * { margin-top: 8px; }
+.console .escact .exportnote { max-width: none; }
+
+/* an act with a choice: native radios in a fieldset, the legend in the label face */
+.console fieldset { border: none; padding: 0; margin: 0 0 12px; min-width: 0; }
+.console fieldset > div { display: flex; gap: 10px; align-items: flex-start; padding: 3px 0; font-size: var(--fs-note); color: var(--ink-soft); }
+.console fieldset > div > label { padding-top: 2px; }
+.console input[type="radio"] { inline-size: 24px; block-size: 24px; margin: 0; flex: none; accent-color: var(--ink); }
+
+/* R-27 · target size: the drawn atoms with little or no padding reach 24px */
+.console .ghost { min-block-size: 24px; padding: 4px 0; }
+.console summary { list-style: none; }
+.console summary::-webkit-details-marker { display: none; }
+.console summary { cursor: pointer; padding: 12px 18px; min-block-size: 24px; font-size: var(--fs-note); color: var(--ink-soft); }
+.console details > .escact { padding: 0 18px 16px; }
+.console a { color: var(--ink-soft); text-underline-offset: 4px; }
+.console a.quiet { display: inline-block; text-decoration: none; }
+.console nav a { display: inline-block; padding: 4px 0; margin-right: 18px; font-size: var(--fs-link); }
+.console button { cursor: pointer; }
+
+/* R-28 · the DRAFT mark and the register lines wear the ledger's quiet-note
+   face; here they take the reading column, not the export note's 320px */
+.console .exportnote { max-width: 640px; }
+.console .exportnote + .card, .console .exportnote + .escrefused, .console .exportnote + .esccalm, .console [data-register] + .card { margin-top: 10px; }
+.console .rail [data-register] { margin: 4px 2px 14px; }
+
+/* R-30 · the unarmed hold keeps the built lowered opacity, and stays focusable
+   (aria-disabled) so the line that says what is missing can be heard */
+.console .signhold[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+
+/* the masthead: the seat string, then (R-1) the sign-out beside it */
+.console .mast > span:last-child { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.console .mast + .escmeta { max-width: 640px; margin: -32px auto 28px; }
+
+/* review scaffolding, not product: frames on the review pages */
+.console section[data-inv] { max-width: 1040px; margin: 0 auto 56px; }
+.console section[data-inv] > .meta { color: var(--seal-text); margin-bottom: 4px; }
+.console section[data-inv] > .escmeta { max-width: 760px; margin: 0 0 12px; }
+.console main > .surface + section, .console main > .surface + .surface { margin-top: 32px; }
+.console main > section.card { max-width: 1040px; margin: 0 auto 14px; }
+.console aside[aria-label="Prototype controls"] { margin: 0 16px 48px; }
+.console aside[aria-label="Prototype controls"] > * + * { margin-top: 10px; }
+/* a holding frame shows the ring part-filled, held still, so a still image tells the truth */
+.console [data-inv$="/holding"] .signhold.holding .holdring { animation-delay: -450ms; animation-play-state: paused; }
+
+/* R-23 · at phone width: one column, the hold full width and heavy, the
+   weight-note under it; nothing wider than the column */
+@media (max-width: 480px) {
+  .console main { padding: 16px 8px 40px; }
+  .console .surface { padding: 24px 14px 32px; border-radius: var(--r-lg); }
+  .console .mast { margin-bottom: 24px; }
+  .console .mast + .escmeta { margin-top: -16px; }
+  .console .signhold { width: 100%; }
+  .console .wnote { max-width: none; }
+  .console .escact .reasonin, .console .reasonin { max-width: none; }
+  .console .esccard { padding: 14px 12px; }
+  .console summary { padding: 12px; }
+  .console details > .escact { padding: 0 12px 14px; }
+  .console .kv { flex-wrap: wrap; }
+  .console .kv .v { text-align: left; }
+}

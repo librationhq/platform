@@ -1,0 +1,1628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The last inch, with taking · Owed lanes</title>
+<meta name="description" content="Variant 2 frames: Who has a follow-up, the take act, and the close (FU-1 to FU-3)">
+<style>
+/* ═══ console-tokens.css, copied unchanged from web/src/console/ ═══ */
+/* ============================================================================
+   THE OPERATOR CONSOLE — token sheet. THE ONE HOME OF COLOUR.
+
+   Extracted from the founder's locked design,
+   `design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html` (locked
+   2026-08-11, "Locked — build it"). The law that reads this file is
+   `design/console/DESIGN.md`; every `L<n>` below cites the candidate.
+
+   The physics (DESIGN.md §1):
+     · darkness means all is well; illumination means deviation
+     · chroma is earned by state — teal for the sealed record, amber for
+       attention, alarm ONLY for truth-of-breakage
+     · interaction is carried by INK (fill, weight, ring) — never by hue
+     · elevation is LIGHT, never a border
+     · Switzer for every human word; JetBrains Mono for only what the
+       machine produced
+
+   DARK IS PRIMARY (the field this was composed on); light DERIVES and runs
+   the same physics (L20, L249).
+
+   ── THE SCOPING CONTRACT ────────────────────────────────────────────────
+   Everything lives under `.console`, never `:root`. This is not style: the
+   member surface at `web/src/tokens.css` already owns `:root` with the
+   `--lb-*` palette, and two palettes on one root is a collision that shows
+   up as a wrong colour in someone else's screen. The lineage does the same
+   thing for the same reason (the demo's pulse-tokens.css scopes everything
+   under `.pulse` / `.drive` "so the palette cannot leak to any other root").
+   The candidate itself uses `:root` because it is a standalone artifact
+   with one surface on the page.
+   ========================================================================= */
+
+.console {
+  /* ── the field · L24 ────────────────────────────────────────────────── */
+  --field: #0d0e10;
+  --raised: #17181b;
+  --raised-hi: #1b1c20;
+  --sunk: #08090b;
+
+  /* ── hairlines + lift · L25, L26, L34, L35 ──────────────────────────── */
+  --hair: rgba(235, 237, 240, .09);
+  --hair2: rgba(235, 237, 240, .055);
+  --hair-strong: rgba(235, 237, 240, .18);
+  --top-hi: rgba(255, 255, 255, .055);
+  --sh1: 0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0, 0, 0, .85);
+  --sh2: 0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0, 0, 0, .9);
+
+  /* ── ink · L27, L28, L29 ────────────────────────────────────────────── */
+  --ink: #e8eaed;
+  --ink-soft: #a9b3c9;
+  --ink-muted: #8792ab;
+  --acc: #e8eaed;          /* NOTE: equals --ink. The accent is not a hue. */
+  --acc-hi: #ffffff;
+  --on-acc: #101214;
+  --acc-line: rgba(232, 234, 237, .22);
+  /* DECLARED AND UNUSED in the candidate (L29). Reserved for an
+     active/selected state; kept because deleting a founder token is not
+     mine to do. DESIGN.md §11-A5. */
+  --acc-wash: #1d1f24;
+
+  /* THE A1 CURE — NOT IN THE CANDIDATE. DESIGN.md §11-A1.
+     L71 hardcodes `rgba(16,18,20,.72)` for `.fill small`. In LIGHT the fill
+     face is dark (--acc:#1b1d20) with white text, so that dark ink computes
+     to 1.08:1 — INVISIBLE. The string it hides is "signs R. Okafor · reason
+     required · sealed": the accountability line naming who signs. Its
+     sibling `.sealbtn small` (L208) has the identical shape and IS cured at
+     L268, which is the evidence this was an oversight. The name is the
+     lineage's own (`--pl-on-acc-soft`). FLAGGED for the founder. */
+  --on-acc-soft: rgba(16, 18, 20, .72);
+
+  /* ── the earned chroma · L30–L33 ────────────────────────────────────── */
+  --seal: #46b99a;
+  --seal-text: #5fcbad;
+  --seal-wash: #0c1b18;
+  --seal-line: rgba(70, 185, 154, .3);
+  /* the export fill's gradient — L206–208 (dark) / L267 (light).
+     NOTE (DESIGN.md §11-A12): in DARK the candidate draws the gradient
+     #5fcbad → #46b99a, i.e. (--seal-text → --seal); in LIGHT it draws
+     #0f6f5c → #0d5f4f, i.e. (--seal → --seal-deep). This sheet models
+     BOTH themes as (--seal → --seal-deep), which makes the dark gradient
+     FLAT and drops the founder's lighter dark top stop. Kept as recorded;
+     flagged, not decided. */
+  --seal-deep: #46b99a;
+  --on-seal: #04140f;
+  /* THE A9 CURE — DESIGN.md §11-A9. The export button's caption
+     (".sealbtn small", L208 dark / L268 light) is the seal register's twin
+     of `.fill small`, and the LIGHT half it was cited as the cure FOR is
+     itself under AA: rgba(255,255,255,.75) on the gradient's TOP stop
+     #0f6f5c computes to 4.18:1. No token expressed it at all, so a builder
+     had to hardcode the literal the §12 guard then rejects. Dark is the
+     founder's own value, as-drawn (it clears both stops at 4.64:1); light
+     is raised to the alpha that clears BOTH stops (4.88:1 / 5.99:1). */
+  --on-seal-soft: rgba(4, 20, 15, .72);
+
+  --struct-text: #909bb4;
+  --struct-wash: #14161a;
+
+  --warn-text: #e2ab55;
+  --warn-wash: #1d1610;
+  /* NOTE (DESIGN.md §11-A6): rgb(221,160,74) = #dda04a, which is NOT
+     --warn-text. --seal-line and --acc-line ARE exact. Kept as-drawn. */
+  --warn-line: rgba(221, 160, 74, .3);
+
+  /* ALARM IS FOR TRUTH-OF-BREAKAGE ONLY (L14, L358–360). Never urgency,
+     never "busy", never a refusal that worked. */
+  --alarm-text: #ec8580;
+  --alarm-wash: #211112;
+
+  /* ── the two permanent strips · L49–L55, L274–275 ───────────────────── */
+  /* The sandbox strip is an INVERTED surface in BOTH themes, so its inks are
+     theme-INDEPENDENT. THE A2 CURE (DESIGN.md §11-A2): L51 puts --warn-text
+     on it, and the light override (L266) re-darkens the background without
+     re-lighting the amber → #7d590f on #1b1d20 = 2.66:1, under AA, on the
+     word "SANDBOX" itself — the non-production marker. Pinned to the dark
+     amber, which reads 8.20:1 on the LIGHT strip (#1b1d20) and 10.19:1 on
+     the dark one (#000000). The 10.15 first recorded here was the DARK
+     strip's number quoted against the light strip's background. FLAGGED. */
+  --sandbox-field: #000000;
+  --sandbox-ink: #a9b3c9;
+  --sandbox-warn: #e2ab55;
+
+  /* ── type · L36, L37 ────────────────────────────────────────────────── */
+  --ui: 'Switzer', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', monospace;
+
+  /* ── the ladder (CLOSED SET · DESIGN.md §3.2) ───────────────────────── */
+  /* A builder uses a rung, never a new value. Recorded AS-DRAWN: the seven
+     ±0.5px clusters are almost certainly drawing artefacts, but collapsing
+     them is a judgment on the founder's drawing. DESIGN.md §11-A3. */
+  --fs-brief: 21px;      /* the calm brief · L89 */
+  --fs-count: 19px;      /* the audience number · L169 */
+  --fs-act: 18px;        /* the act title; the storm brief · L96, L116 */
+  --fs-case: 17px;       /* a case title · L126 */
+  --fs-brief-m: 16.5px;  /* the mobile brief · L220 */
+  --fs-body: 16px;       /* body; .terms b · L44, L99 */
+  --fs-entry-l: 15.5px;  /* a ledger headline · L193 */
+  --fs-entry: 15px;      /* .fill face; wells; entries; ask-well · L69, L97 */
+  --fs-btn-m: 14.5px;    /* the mobile fill · L227 */
+  --fs-link: 14px;       /* .ghost; safety line; doors; export · L72, L53 */
+  --fs-note: 13.5px;     /* grave bodies + inputs; corrections · L178, L197 */
+  --fs-meta: 13px;       /* THE MONO META VOICE; .quiet; kv; refs · L46, L75 */
+  --fs-caption: 12.5px;  /* sandbox; breakage; weight-note; who · L50, L101 */
+  --fs-fine: 12px;       /* export note; a ref's why · L209, L143 */
+  --fs-mast: 11.5px;     /* masthead meta; mobile terms · L87, L226 */
+  --fs-kicker: 11px;     /* THE KICKER VOICE; panel heads; times · L47, L133 */
+  --fs-chip: 10.5px;     /* .fill small; the verify chip · L71, L189 */
+  --fs-seal: 10px;       /* THE SEAL CHIP; provenance; labels · L79, L159 */
+  --fs-seal-m: 9px;      /* the mobile seal chip · L471 */
+
+  /* ── radius · L39 — radius means scale ──────────────────────────────── */
+  --r-sm: 7px;   /* an input inside a folded act */
+  --r-md: 11px;  /* buttons, wells, washes */
+  --r-lg: 14px;  /* cards */
+  --r-xl: 20px;  /* the page surface */
+
+  /* ── motion · L38, L493–522 ─────────────────────────────────────────── */
+  /* THE ONE EASING. Settling, never springing. No bounce exists here. */
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --dur-materialize: 260ms;   /* cases fade-rise 12px · L499 */
+  --dur-stagger: 40ms;
+  --dur-hold-sign: 900ms;     /* the ink ring fills · L503 */
+  --dur-hold-drain: 450ms;    /* early release drains at 2x · L503 */
+  --dur-freeze-cover: 180ms;  /* L507 */
+  --dur-freeze-throw: 3000ms; /* L507 — deliberation, not decoration */
+  --dur-theme: 200ms;         /* the world dims, never repaints · L510 */
+  --dur-seal-tick: 320ms;     /* the one earned animation · L522 */
+}
+
+/* ============================================================================
+   LIGHT DERIVES — the same physics · L249–L269
+   ========================================================================= */
+@media (prefers-color-scheme: light) {
+  .console {
+    --field: #f1f2f4;
+    --raised: #ffffff;
+    --raised-hi: #ffffff;
+    --sunk: #e5e7ea;
+
+    --hair: rgba(23, 25, 28, .1);
+    --hair2: rgba(23, 25, 28, .06);
+    --hair-strong: rgba(23, 25, 28, .2);
+    --top-hi: rgba(255, 255, 255, .55);
+    --sh1: 0 1px 2px rgba(20, 22, 25, .06), 0 2px 8px rgba(20, 22, 25, .05);
+    --sh2: 0 4px 14px rgba(20, 22, 25, .09), 0 10px 34px rgba(20, 22, 25, .08);
+
+    --ink: #1b1d20;
+    --ink-soft: #3a4459;
+    --ink-muted: #46536e;
+    --acc: #1b1d20;
+    --acc-hi: #26282c;
+    --on-acc: #ffffff;
+    --acc-line: rgba(27, 29, 32, .24);
+    --acc-wash: #e7e9ec;
+    --on-acc-soft: rgba(255, 255, 255, .75);  /* the A1 cure, light half */
+
+    --seal: #0f6f5c;
+    --seal-text: #0f6f5c;
+    --seal-wash: #e4f4ec;
+    --seal-line: rgba(15, 111, 92, .3);
+    --seal-deep: #0d5f4f;
+    --on-seal: #ffffff;
+    --on-seal-soft: rgba(255, 255, 255, .85);  /* the A9 cure, light half */
+
+    --struct-text: #4a5670;
+    --struct-wash: #eaecee;
+
+    --warn-text: #7d590f;
+    --warn-wash: #f5ecdd;
+    --warn-line: rgba(125, 89, 15, .32);
+
+    --alarm-text: #b3362e;
+    --alarm-wash: #f8e9e7;
+
+    /* the strip stays INVERTED; its amber stays the dark-theme amber (A2) */
+    --sandbox-field: #1b1d20;
+    --sandbox-ink: #ede9e0;
+    --sandbox-warn: #e2ab55;
+  }
+}
+
+/* ============================================================================
+   THE CONTRAST LEDGER — declared as DATA, proven by machine.
+
+   `packages/spine/tests/test_console_design.py` parses these directives and
+   computes real WCAG 2.x sRGB relative luminance for every pair, in both
+   themes, alpha-compositing translucent inks over their stated background.
+
+   The candidate claims "every text pair inside the proven set" (L11). That
+   claim was CHECKED, not taken, and the check found three defects — the
+   third of which the audit had already touched and mistaken for evidence
+   (A9). Against the candidate's ORIGINAL values, EVERY failure is in LIGHT:
+
+     the 32 pairs/theme audited first  ·  61 of 64 hold (dark 32/32, light
+       29/32) — --on-acc-soft on BOTH accent stops (A1) and --sandbox-warn
+       (A2);
+     the 34 pairs/theme declared here  ·  64 of 68 hold (dark 34/34, light
+       30/34) — the same three, plus --on-seal-soft on the seal gradient's
+       top stop (A9), whose two pairs this ledger did not have.
+
+   All three are cured above and pinned below. Tightest pair in the cured
+   palette: --on-seal-soft on --seal, 4.64:1 dark — the founder's own drawn
+   caption ink, kept as-drawn because it clears. Tightest that no cure
+   created: --alarm-text on --alarm-wash, 5.11:1 light.
+
+   SILENCE IS NEVER A PASS: the witness fails on an empty ledger, on a theme
+   that redeclares tokens with no pairs, and on a light pair missing its dark
+   mirror.
+
+   Form:
+       @contrast-dark  <fg-token> on <bg-token> >= <min>   -- why it matters
+       @contrast-light <fg-token> on <bg-token> >= <min>   -- why it matters
+
+   AA 4.5:1 for text, one flat floor, both themes — the lineage's rule.
+
+   @contrast-dark --ink on --field >= 4.5 -- the brief, headings, the field
+   @contrast-dark --ink-soft on --field >= 4.5 -- the rest-of-the-brief line
+   @contrast-dark --ink-muted on --field >= 4.5 -- attributions, meta, notes
+   @contrast-dark --ink on --raised >= 4.5 -- card headings, entry text
+   @contrast-dark --ink-soft on --raised >= 4.5 -- entry .said, corrections
+   @contrast-dark --ink-muted on --raised >= 4.5 -- kv keys, the ref why (TIGHTEST)
+   @contrast-dark --ink on --sunk >= 4.5 -- the ask-well input text
+   @contrast-dark --ink-soft on --sunk >= 4.5 -- the draft-well quote
+   @contrast-dark --ink-muted on --sunk >= 4.5 -- the ask-well placeholder
+   @contrast-dark --ink on --acc-wash >= 4.5 -- text on the active wash
+   @contrast-dark --ink-soft on --acc-wash >= 4.5 -- secondary on the wash
+   @contrast-dark --ink on --struct-wash >= 4.5 -- the caseact audience bold
+   @contrast-dark --ink-soft on --struct-wash >= 4.5 -- a correction body
+   @contrast-dark --ink-muted on --struct-wash >= 4.5 -- the caseact .aud
+   @contrast-dark --seal-text on --field >= 4.5 -- the seal chip
+   @contrast-dark --seal-text on --raised >= 4.5 -- kv .v.seal, panel heads
+   @contrast-dark --seal-text on --seal-wash >= 4.5 -- seal-register surfaces
+   @contrast-dark --warn-text on --field >= 4.5 -- a kicker on the field
+   @contrast-dark --warn-text on --raised >= 4.5 -- pcard kicker, mk.held
+   @contrast-dark --warn-text on --warn-wash >= 4.5 -- the critical band
+   @contrast-dark --alarm-text on --alarm-wash >= 4.5 -- the breakage bold
+   @contrast-dark --alarm-text on --raised >= 4.5 -- alarm text on a card
+   @contrast-dark --struct-text on --raised >= 4.5 -- rail h4, entry .prov
+   @contrast-dark --struct-text on --struct-wash >= 4.5 -- structural bands
+   @contrast-dark --on-acc on --acc >= 4.5 -- THE ACT: the fill button label
+   @contrast-dark --on-acc on --acc-hi >= 4.5 -- the fill gradient top
+   @contrast-dark --on-acc-soft on --acc >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-dark --on-acc-soft on --acc-hi >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-dark --on-seal on --seal >= 4.5 -- the export fill label
+   @contrast-dark --on-seal on --seal-deep >= 4.5 -- the export gradient
+   @contrast-dark --on-seal-soft on --seal >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-dark --on-seal-soft on --seal-deep >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-dark --sandbox-ink on --sandbox-field >= 4.5 -- the strip
+   @contrast-dark --sandbox-warn on --sandbox-field >= 4.5 -- "SANDBOX" (A2)
+
+   @contrast-light --ink on --field >= 4.5 -- the brief, headings, the field
+   @contrast-light --ink-soft on --field >= 4.5 -- the rest-of-the-brief line
+   @contrast-light --ink-muted on --field >= 4.5 -- attributions, meta, notes
+   @contrast-light --ink on --raised >= 4.5 -- card headings, entry text
+   @contrast-light --ink-soft on --raised >= 4.5 -- entry .said, corrections
+   @contrast-light --ink-muted on --raised >= 4.5 -- kv keys, the ref why
+   @contrast-light --ink on --sunk >= 4.5 -- the ask-well input text
+   @contrast-light --ink-soft on --sunk >= 4.5 -- the draft-well quote
+   @contrast-light --ink-muted on --sunk >= 4.5 -- the ask-well placeholder
+   @contrast-light --ink on --acc-wash >= 4.5 -- text on the active wash
+   @contrast-light --ink-soft on --acc-wash >= 4.5 -- secondary on the wash
+   @contrast-light --ink on --struct-wash >= 4.5 -- the caseact audience bold
+   @contrast-light --ink-soft on --struct-wash >= 4.5 -- a correction body
+   @contrast-light --ink-muted on --struct-wash >= 4.5 -- the caseact .aud
+   @contrast-light --seal-text on --field >= 4.5 -- the seal chip
+   @contrast-light --seal-text on --raised >= 4.5 -- kv .v.seal, panel heads
+   @contrast-light --seal-text on --seal-wash >= 4.5 -- seal-register surfaces
+   @contrast-light --warn-text on --field >= 4.5 -- a kicker on the field
+   @contrast-light --warn-text on --raised >= 4.5 -- pcard kicker, mk.held
+   @contrast-light --warn-text on --warn-wash >= 4.5 -- the critical band
+   @contrast-light --alarm-text on --alarm-wash >= 4.5 -- the breakage bold
+   @contrast-light --alarm-text on --raised >= 4.5 -- alarm text on a card
+   @contrast-light --struct-text on --raised >= 4.5 -- rail h4, entry .prov
+   @contrast-light --struct-text on --struct-wash >= 4.5 -- structural bands
+   @contrast-light --on-acc on --acc >= 4.5 -- THE ACT: the fill button label
+   @contrast-light --on-acc on --acc-hi >= 4.5 -- the fill gradient top
+   @contrast-light --on-acc-soft on --acc >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-light --on-acc-soft on --acc-hi >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-light --on-seal on --seal >= 4.5 -- the export fill label
+   @contrast-light --on-seal on --seal-deep >= 4.5 -- the export gradient
+   @contrast-light --on-seal-soft on --seal >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-light --on-seal-soft on --seal-deep >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-light --sandbox-ink on --sandbox-field >= 4.5 -- the strip
+   @contrast-light --sandbox-warn on --sandbox-field >= 4.5 -- "SANDBOX" (A2)
+   ========================================================================= */
+
+/* ============================================================================
+   ATOMS · DESIGN.md §5.1. Transcribed from L41–L80.
+   ========================================================================= */
+.console {
+  background: var(--field);
+  color: var(--ink);
+  font: var(--fs-body) / 1.6 var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.console *, .console *::before, .console *::after { box-sizing: border-box; }
+
+/* the two voices */
+.console .mono { font-family: var(--mono); }
+.console .meta {
+  font: 500 var(--fs-meta) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .kicker {
+  font: 500 var(--fs-kicker) / 1.6 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+/* THE ACT · L68–71 — a filled white-ink slab. No border; the fill IS the
+   weight. Its `small` names the signer and is never optional. */
+.console .fill {
+  background: linear-gradient(var(--acc-hi), var(--acc));
+  color: var(--on-acc);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-entry) / 1.2 var(--ui);
+  padding: 13px 22px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset,
+              0 2px 6px -2px rgba(0, 0, 0, .4);
+}
+.console .fill small {
+  display: block;
+  font: 500 var(--fs-chip) / 1.4 var(--ui);
+  color: var(--on-acc-soft);
+  margin-top: 3px;
+}
+
+/* the gentle alternative · L72–73 */
+.console .ghost {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  font: 500 var(--fs-link) / 1.2 var(--ui);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* a lateral move · L74–75 */
+.console .quiet {
+  background: none;
+  border: 1px solid var(--hair-strong);
+  color: var(--ink-soft);
+  border-radius: var(--r-md);
+  font: 500 var(--fs-meta) / 1.2 var(--ui);
+  padding: 10px 14px;
+}
+
+/* ELEVATION IS LIGHT, NEVER A BORDER · L76–78 */
+.console .card {
+  background: linear-gradient(var(--raised-hi), var(--raised));
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh1);
+}
+.console .well { background: var(--sunk); border-radius: var(--r-md); }
+
+/* the record's mark · L79–80 */
+.console .sealchip {
+  color: var(--seal-text);
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .sealchip::before { content: "\26D3 "; }
+
+/* FOCUS IS THE INK RING · L511–514 — 2px, offset 2px, every interactive
+   element. Never a hue. */
+.console :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* the two permanent strips · L49–55, L274–275 */
+.console .sandbox {
+  background: var(--sandbox-field);
+  color: var(--sandbox-ink);
+  text-align: center;
+  font: var(--fs-caption) / 1.6 var(--ui);
+  padding: 6px;
+}
+.console .sandbox b { color: var(--sandbox-warn); font-weight: 600; }
+.console .safety {
+  border-bottom: 1px solid var(--hair);
+  text-align: center;
+  font-size: var(--fs-link);
+  padding: 8px 14px;
+  color: var(--ink-muted);
+}
+.console .safety b { color: var(--ink-soft); font-weight: 600; }
+.console .safety .mono { font-size: var(--fs-meta); color: var(--ink); }
+
+/* the rail's key/value rows · L135–139 — teal is earned by the value being
+   the GOOD state, never by the row existing. */
+.console .kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-meta);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .kv:last-child { border-bottom: none; }
+.console .kv .k { color: var(--ink-muted); }
+.console .kv .v { font-weight: 500; }
+.console .kv .v.seal { color: var(--seal-text); }
+.console .kv .v.warn { color: var(--warn-text); }
+
+/* a rail card's heading · L133–134 */
+.console .railcard { padding: 14px 16px; margin-bottom: 14px; }
+.console .railcard h4 {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 9px;
+}
+
+/* MOTION CARRIES MEANING OR IT DOES NOT EXIST · L515–518.
+   The sign-hold (--dur-hold-sign 900ms) and the freeze throw
+   (--dur-freeze-throw 3000ms) KEEP their duration under reduced motion —
+   they are safety, not decoration (DESIGN.md §7.5).
+
+   AND THE EXEMPTION IS IN THE SELECTOR, because a comment is not a rule:
+   the cut before this one said those two survive and then cut them with a
+   blanket `.console *` at 1ms !important — the deliberation time the
+   founder drew was deleted for exactly the operator least able to afford
+   losing it. An element that spends a SAFETY duration marks itself
+   `data-safety-motion` and the override does not reach it (nor its own
+   ::before/::after — the hold ring is a pseudo-element). Everything else
+   still cuts. The marker, not a class list, and BOTH components that carry
+   it have now arrived under it without this block changing a character:
+   `.holdring` (the 900ms signature) and `.freezering` (R2's 3000ms throw,
+   which was unbuilt and unruled — §11-A7 — when this was written). Marking
+   the BEHAVIOUR invented no component name, and that is exactly why the
+   second one cost nothing. DESIGN.md §11-A10. */
+@media (prefers-reduced-motion: reduce) {
+  .console *:not([data-safety-motion]),
+  .console *:not([data-safety-motion])::before,
+  .console *:not([data-safety-motion])::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* ═══ console-shell.css, copied unchanged from web/src/console/ ═══ */
+/* ============================================================================
+   THE CONSOLE SHELL — §6's SPINE, (phase 2) THE LEDGER SCREEN (DESIGN.md
+   §5.7), AND (phase 2b) THE CASE-ROOM'S READ HALF (DESIGN.md §5.6).
+
+   **THE HEADING ABOVE SAID "THE SPINE ONLY" AND PHASE 2 MADE THAT FALSE, so
+   it was widened rather than left standing** — and phase 2b widened it again
+   for the same reason. A stylesheet whose own comment describes a smaller
+   file than it is, is the same defect as a test whose name describes a
+   smaller property than it holds. The screens' rules are in THIS file rather
+   than a sheet each because the design guard reads the whole directory either
+   way, and one sheet per screen is a file per screen.
+
+   PILOT ARC A · phase 1B. Everything here is layout, transcribed from the
+   founder's locked candidate
+   (`design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html`); every
+   `L<n>` cites it.
+
+   **NO COLOUR LIVES HERE.** The palette has exactly one home
+   (DESIGN.md §2.0 / §12) and this file may only reach it through a
+   `--token`. `packages/spine/tests/test_console_design.py` now scans this
+   file — before phase 1B it scanned zero.
+
+   **AND NO FONT SIZE THAT IS NOT A RUNG.** The ladder is a closed set
+   (§3.2): a builder uses a rung, never a new value. The candidate's raw
+   px values below are named by their rung in the comment. That sentence
+   was an assertion until the ladder and voices witnesses were pointed at
+   this file too — they read the token sheet alone, which is the one place
+   a builder never writes, so a `21.3px` here passed the design gate. They
+   read it now.
+   ========================================================================= */
+
+/* The member surface's `web/src/tokens.css` styles the bare `main` element
+   at `max-width:40rem` for the reporter's reading column — it is imported by
+   `router.tsx` for the whole app, so it reaches this page too. The console's
+   page is 1040px (§6) and its strips are full-bleed; it must not inherit a
+   member rule it never asked for. Scoped override, not an edit to a sheet
+   this phase does not own. */
+main.console {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  /* the field is the resting state of everything (L1) — it is the page,
+     not a box on one. */
+  min-height: 100vh;
+}
+
+/* THE APP FRAME · L64–65 + §6's page rule.
+   §7.6 keeps `.surface` ("the page container, and it DOES carry into the
+   product as the app frame") and discards `.frame` (L63) as artifact
+   scaffolding — so the page rule §6 states (max-width 1040px) lands here,
+   on the one container that survives.
+
+   NOT TRANSCRIBED: `.frame`'s `padding:0 24px` gutter. It is a property of
+   the discarded class, and the surface's own 32px inner padding is wider
+   than it — no content ever reaches the edge. Below 1040px the field simply
+   stops being visible beside the frame. Recorded, not decided — §11-A18. */
+.console .surface {
+  max-width: 1040px;
+  margin: 0 auto;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  box-shadow: var(--sh2);
+  /* §6: storm / case-room / ledger padding (L115). The shell carries the
+     rail, which is a storm fixture (§5.5), so it takes the storm rung. The
+     screen classes `.calm` (L83) and `.storm` (L115) arrive with the
+     screens themselves — this phase builds neither. */
+  padding: 36px 32px 48px;
+}
+
+/* THE MASTHEAD · L84–87. "The operator's name is on screen at all times"
+   (§6) — which is why it belongs to the shell and not to a screen.
+
+   AS-DRAWN, AND THE READING IS FLAGGED: the candidate draws `.mast` only on
+   the calm screen (L282) and caps it at 640px — the calm reading column's
+   width. On a shell that also carries the rail, a 640px masthead sits
+   centred above a 1040px room. The other reading is that the cap belongs to
+   the calm SCREEN and the masthead spans the frame. That is a judgment on
+   his drawing, so it is recorded here as-drawn and raised for his ruling as
+   §11-A15. */
+.console .mast {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 auto 44px;
+  max-width: 640px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* L86 — 15px is `--fs-entry`; `.34em` is the wordmark's own tracking and is
+   reserved to it alone (§3.2). */
+.console .wordmark {
+  font: 600 var(--fs-entry) / 1 var(--ui);
+  letter-spacing: .34em;
+}
+/* L87 — 11.5px is `--fs-mast`. The mono meta voice carries campus · time ·
+   the named seat. */
+.console .mast .meta {
+  color: var(--ink-muted);
+  font-size: var(--fs-mast);
+}
+
+/* THE ROOM · L119–120 — content | rail, collapsing at 920px.
+   The rail is pinned to the second column rather than given an empty
+   sibling to sit beside: this phase has no content column, and a phantom
+   `<div>` that exists only to push a grid cell is scaffolding (§7.6's
+   whole point). §7.1: nothing to do is nothing rendered — never filler. */
+.console .room {
+  display: grid;
+  grid-template-columns: 1fr 288px;
+  gap: 16px;
+}
+.console .rail {
+  grid-column: 2;
+}
+@media (max-width: 920px) {
+  .console .room {
+    grid-template-columns: 1fr;
+  }
+  .console .rail {
+    grid-column: auto;
+  }
+}
+
+/* ============================================================================
+   THE LEDGER · SCREEN 4 (DESIGN.md §5.7) — the sealed-record read surface.
+   Transcribed from L183–L209 and L144–L146; every colour a token, every size
+   a rung, per §2.0 and §3.2.
+   ========================================================================= */
+
+/* L184 — a single column, and TIME IS THE SPINE. */
+.console .ledgrid {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* L185–189. The header states the chain's condition, and §5.7 makes both
+   numbers law: "entry count and break count are BOTH shown; 'verified'
+   without '0 breaks' is a soft claim." */
+.console .lhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+/* 21px is `--fs-brief` */
+.console .lhead h3 {
+  font: 600 var(--fs-brief) / 1.3 var(--ui);
+}
+.console .lhead .verify {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+}
+.console .lhead .verify .sealchip {
+  font-size: var(--fs-chip);
+}
+
+/* L190–195 — `74px | 1fr`, the timestamp right-aligned and mono because the
+   machine minted it (§3.1). */
+.console .lentry {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .lentry .when {
+  text-align: right;
+  font: 500 var(--fs-kicker) / 1.7 var(--mono);
+  color: var(--ink-muted);
+}
+/* L193's rule, on `h4` rather than his `h5` — the level moved so the outline
+   has no hole once §7.6's `.screenhead h2` is (correctly) not built; the font
+   is his, unchanged. `Ledger.tsx` carries the full note and the axe finding
+   that forced it. */
+.console .lentry h4 {
+  font: 600 var(--fs-entry-l) / 1.4 var(--ui);
+}
+/* **§5.7'S LAW ABOUT THE FACE, MADE TRUE** — *"a mapped headline is Switzer
+   …, an unmapped one keeps `.mono`, because a machine term set in the human
+   face reads as something a person wrote."* It was INERT: `Ledger.tsx` put
+   `.mono` on faithfully and `.console .mono` (0,2,0) lost the cascade to the
+   rule above (0,2,1), so `notice.dispatched` rendered in Switzer in a real
+   browser while three witnesses read the className and passed. Only the
+   FAMILY moves — the weight, the rung and the leading are the headline's
+   either way; a mono headline is his machine's word in his machine's face,
+   not a smaller heading. `Ledger.test.tsx` computes the winning rule off
+   these sheets so inert specificity cannot come back quietly. */
+.console .lentry h4.mono {
+  font-family: var(--mono);
+}
+.console .lentry .who {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin: 1px 0 3px;
+}
+.console .lentry .who b {
+  color: var(--ink-soft);
+}
+
+/* THE BREAKAGE PANEL · L144–146 — the alarm register's one home.
+   §2.3: "truth-of-breakage ONLY"; §7.3: a refusal is NOT breakage and takes
+   ink, never alarm. The candidate ships this panel on the storm rail with
+   nothing to say; here it has something to say only when the walk found a
+   break, and `Ledger.tsx` is what refuses to render it otherwise. */
+.console .breakage {
+  background: var(--alarm-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .breakage b {
+  color: var(--alarm-text);
+}
+
+/* THE EXPORT · L205–209 — "the ONLY `.fill` in the system that is not ink"
+   (§5.7), because the act is the record proving itself.
+
+   THE GRADIENT IS THE SHEET'S TWO-TOKEN MODEL, NOT THE CANDIDATE'S FOUR
+   LITERALS: `--seal → --seal-deep` is exact in light and collapses the dark
+   gradient to one colour. That is §11-A12, recorded and unruled — naming
+   `--seal-text` as the dark top stop would fix it in one line and would be a
+   change to his drawing. */
+.console .exportrow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.console .sealbtn {
+  background: linear-gradient(var(--seal), var(--seal-deep));
+  color: var(--on-seal);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-link) / 1.2 var(--ui);
+  padding: 12px 18px;
+}
+/* L208 — the caption §11-A9 minted `--on-seal-soft` for, because no token
+   could say it and a builder had to hardcode the literal §12 then rejects. */
+.console .sealbtn small {
+  display: block;
+  font: 500 var(--fs-seal) / 1.4 var(--ui);
+  color: var(--on-seal-soft);
+  margin-top: 3px;
+}
+.console .exportnote {
+  font-size: var(--fs-fine);
+  color: var(--ink-muted);
+  max-width: 320px;
+}
+
+/* ============================================================================
+   THE CASE-ROOM · SCREEN 3 (DESIGN.md §5.6) — the notice/case READ half.
+   The grave acts are still owed; the freeze switch (§5.8) is BUILT since R2
+   and lives on the RAIL, a campus-wide act on a seat-scoped surface rather
+   than a card's. So this is still the EVIDENCE column's grammar, not the
+   `1.5fr 1fr` grid (L154-155), which lands with its act half. Every colour a
+   token, every size a rung.
+   ========================================================================= */
+
+/* the read column — the evidence side (L154); it reads at the ledger
+   column's width until its act half arrives to make the room a grid. */
+.console .caseroom { max-width: 760px; }
+
+/* a notice — a raised thing (L76-77) at the act rung's body padding (L94). */
+.console .casenote { padding: 20px 22px; margin-bottom: 16px; }
+/* a case title · L126 — 17px is `--fs-case`. */
+.console .casenote h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 4px 0 12px;
+}
+
+/* the notice's kicker · L295/L339 — the machine STATE (struct-text) by
+   default, amber only when the state earns attention (§5.4). */
+.console .notekick { color: var(--struct-text); margin-bottom: 2px; }
+.console .notekick.attn { color: var(--warn-text); }
+
+/* §5.6's EVIDENCE ENTRY · L157-164 — `.said` (15px = `--fs-entry`) over
+   `.prov` (10px mono = `--fs-seal`, uppercase, struct-text). */
+.console .entry { padding: 9px 0; border-bottom: 1px solid var(--hair2); }
+.console .entry:last-child { border-bottom: none; }
+.console .entry .said {
+  display: block;
+  font: var(--fs-entry) / 1.4 var(--ui);
+  color: var(--ink);
+}
+.console .entry .prov {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+/* .presumed — SIGNAL ONE and SIGNAL TWO (L161-163): the claim LEANS (italic)
+   on an UNFINISHED line (dotted). Signal three — `presumed` + `no human has
+   confirmed it` in amber (`.prov b`) — is minted by `Entry.tsx` on every
+   presumed entry, so no caller can drop it. */
+.console .entry.presumed .said {
+  font-style: italic;
+  color: var(--ink-soft);
+  border-bottom: 1px dotted var(--hair-strong);
+  padding-bottom: 4px;
+}
+.console .entry.presumed .prov b { color: var(--warn-text); font-weight: 600; }
+/* .withheld · L164 — ink-soft, and it says it is withheld and why. */
+.console .entry.withheld .said { color: var(--ink-soft); }
+
+/* the delivery-honesty panel · L399-403 — a required fixture of a surface
+   that sends. */
+.console .deliverypanel { margin-top: 14px; }
+.console .nodeliv { font-size: var(--fs-caption); color: var(--ink-muted); }
+
+/* the fates that did not go · §5.7 L432-435 — a mark + a count + a reason.
+   The marks are the only 700 weight in the type system (§3.2). `◦` is amber
+   (a suppression honored); `✕` is INK, never alarm — a refusal that worked
+   is the system behaving (§7.3, L204). */
+.console .fate {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  padding: 4px 0;
+}
+.console .fate b { font-weight: 700; }
+.console .fate.held b { color: var(--warn-text); }
+.console .fate.gone b { color: var(--ink-soft); }
+
+/* the confession linkage · §5.6/§5.7 L437-443 — on a structural band, the
+   `corrects …` label in amber (the founder's own correction pairing). */
+.console .confession {
+  margin-top: 10px;
+  background: var(--struct-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .confession b { color: var(--warn-text); }
+
+/* ============================================================================
+   THE ACT PANEL · §5.6 L389-397 + §5.2's ACTION ROW (L100, L306) — the
+   hold-to-sign. THIS IS DRAWN, where the freeze switch was only SPECIFIED
+   (§11-A7, blessed at R2 and built at the foot of this sheet from what §5.8
+   does specify): the candidate gives the act card's order (kicker → title →
+   terms →
+   action row), the `.fill` + its `small`, the weight-note carrying the
+   consequence IN PEOPLE, and the 900ms ink ring (§7.5 L500-503). Nothing here
+   invents a face; the `.capbar` (audience-against-cap) is NOT built because no
+   cap read exists — a proportion drawn from a cap nobody served would be the
+   invention this house refuses. Every colour a token, every size a rung.
+   ========================================================================= */
+.console .theact { margin-top: 16px; }
+/* the act title · L96 — 18px is `--fs-act`. */
+.console .theact h4 {
+  font: 600 var(--fs-act) / 1.3 var(--ui);
+  margin: 2px 0 10px;
+}
+
+/* §5.3's DRAFT WELL (`.well.draftwell`, L297-299) — THE WORDS THIS NOTICE
+   WILL SEND, in the fixed order the section names: kicker → title → DRAFT
+   WELL → terms → action row.
+
+   **PORTED FROM THE LOCKED CANDIDATE, NOT DESIGNED HERE** — L97 is
+   `padding:13px 15px; font-size:15px; line-height:1.55; color:var(--ink-soft);
+   margin:10px 0 12px`, and every one of those five carries across. The single
+   change is that `15px` is spelled as its rung: `--fs-entry` IS 15px and the
+   token sheet's own comment for it already reads "wells" (§3.2's ladder is a
+   closed set, and a raw px in a component sheet is what makes it stop being
+   one). `.well`'s sunk ground and radius are already in the token sheet, so
+   this rule adds only what `.draftwell` adds.
+
+   **THE SOFT INK AND THE TYPOGRAPHIC QUOTES ARE THE MEANING, NOT THE STYLE**
+   (DESIGN.md §5.3): they say the words are *"the machine's proposed words,
+   visibly not yet the operator's"*. That is drawn for the PRE-SIGNATURE
+   state, which is the state this well renders in — an approvable notice has
+   no approval (`record_approval` writes the pointer as it leaves those two
+   states, and `reassess` clears it on the way back), so nothing signed is
+   ever dressed in the type that means "not yours yet". **What treatment
+   signed words take is NOT drawn and is NOT decided here** — the read
+   carries them (`console/notice_read.py`, source `signed_artifact`) and this
+   sheet gives them no slot until he rules one. */
+.console .draftwell {
+  padding: 13px 15px;
+  font-size: var(--fs-entry);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 10px 0 12px;
+}
+
+/* §5.3's TERMS — the send's truth before the button; the count is BOLD INK
+   (L98-99), because the operator signs a specific set of people. */
+.console .terms {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+}
+.console .terms b { color: var(--ink); font-weight: 600; }
+.console .terms b.warn { color: var(--warn-text); }
+/* the machine's own tail (§5.3) — Voice 3, naming what this seat cannot
+   state rather than abbreviating the row silently (§5.6's withheld law). */
+.console .termsmeta {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin: 0 0 12px;
+}
+
+/* the typed reason — a sunk well, the ask-well's proven `--ink on --sunk`. */
+.console .reasonlabel {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+.console .reasonin {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+/* THE ACTION ROW · L100 — the act, and beside it the consequence in people. */
+.console .actrow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.console .signhold { position: relative; }
+.console .signhold:disabled { opacity: .55; }
+/* **THE WEIGHT-NOTE** · L101, L306 — 12.5px `--ink-muted`, max 240px, the
+   consequence in BOLD INK. §5.2: "not a count in a table — a sentence about
+   phones ringing", and it is not optional. */
+.console .wnote {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  max-width: 240px;
+  margin: 0;
+}
+.console .wnote b { color: var(--ink); font-weight: 600; }
+/* Voice 3 under it: what the number IS. Never a delivery claim (DON'T 4). */
+.console .wnote .wmeta {
+  display: block;
+  font: 500 var(--fs-seal) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-top: 4px;
+}
+
+/* THE INK RING · §7.5 L500-503 — 2px, filling over `--dur-hold-sign`, on the
+   fill face (so the ink here is `--on-acc`, the proven ink ON the accent).
+   It fills left-to-right by revealing the ring; early release simply removes
+   the class and the ring is gone — the drain is the same 2x-faster nothing.
+   **`data-safety-motion` (§11-A10) is on the element in the TSX**, so the
+   reduced-motion block in `console-tokens.css` does not reach this duration:
+   the hold is deliberation, not decoration, and the operator whose vestibular
+   disorder set the preference is exactly the one who must not lose it. */
+.console .holdring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--on-acc);
+  border-radius: var(--r-md);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.console .signhold.holding .holdring {
+  animation: holdfill var(--dur-hold-sign) var(--ease) forwards;
+}
+@keyframes holdfill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* a refused signature earns amber ATTENTION (§4 Voice 2 / §7.3), never alarm,
+   and it carries the server's own sentence. `--warn-text` on `--raised`.
+   `.escact` and `.freezebox` share the rule rather than restating it: the
+   resolve act (R4a) is the SAME ceremony on a queue row and the freeze switch
+   (R2) is the same ceremony on the rail, and a refusal that looked different
+   in any of the three would be a second contract to keep in sync. */
+.console .theact .refused,
+.console .escact .refused,
+.console .freezebox .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 12px 0 0;
+}
+/* no session, no act (DON'T 11 / §5.9's "asking is free; acting signs your
+   name") — a calm sentence, not a disabled button teasing an act. */
+.console .unsigned {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+/* ============================================================================
+   THE OPERATOR SIGN-IN · THE HUMAN'S SEAT (the auth/session foundation).
+   The login seam — rendered only when whoami answers 401 (no session), the
+   room's one offer when no one is at the seat. Every colour a token, every
+   size a rung (§2.0/§3.2; the design guard reads this file). An input is a
+   SUNK WELL (§5.1's `.well` idiom) — `--ink on --sunk` is a proven pair in the
+   contrast ledger ("the ask-well input text").
+   ========================================================================= */
+.console .signin {
+  max-width: 380px;
+  padding: 22px 24px;
+  margin: 0 auto 16px;
+}
+/* a case title's rung · --fs-case */
+.console .signin h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 0 0 14px;
+}
+.console .signin label {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+/* `inherit` pulls the console's --ui voice — a bare <input> otherwise resets
+   to the platform face, and the voice guard allows `inherit` for exactly this.
+   --ink on --sunk is the proven ask-well pair. */
+.console .signin input {
+  display: block;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.console .signin .fill { width: 100%; }
+/* THE T1 CROSSING's link, when the password door has retired (§11-A41). No
+   new visual language: the drawn `.fill` slab, laid out as an anchor — three
+   layout properties, no colour and no type of its own. */
+.console .signin a.fill {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+/* a refused sign-in earns amber ATTENTION (§4, voice 2) — never alarm; a
+   refusal that worked is the system behaving (§7.3, DON'T 2). --warn-text on
+   --raised (the card face) is a proven pair. */
+.console .signin .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 0 0 14px;
+}
+
+/* ============================================================================
+   THE LAST INCH · the unreached-person-as-task surface (safety fork #2).
+   §7.3's law — "an unreached person is a task for a named human, never a
+   dashboard number nobody works" — and CONSOLE_VISION.md job 6. NOT a drawn
+   SCREEN in the candidate: DESIGN.md §11-A26 flags this follow-up-list as
+   "real and unbuilt", so it is built in the DRAWN grammar and invents no new
+   visual language — §5.4's critical register (attention earned by state, no
+   size, no red) is the loudness a high-need unreached person earns, and
+   §7.1's calm sentence is the empty state. Every colour a token, every size
+   a rung; the design guard reads this file. Escalations.tsx carries the full
+   note; §11-A26 the flag.
+   ========================================================================= */
+/* THE QUARANTINE CARD SHARES THIS SECTION RULE AND EVERY RULE BELOW IT, and
+   that sharing is the whole of founder ruling C5-8 (the fifth council,
+   2026-08-14): *"§11-A42: the quarantine gets A CARD IN THE ESCALATIONS
+   GRAMMAR"* — reusing the last-inch surface's exact shape, inventing no
+   visual language he did not draw. `Quarantine.tsx` therefore declares no
+   STYLED class of its own — it adds exactly one class, `.qqueued`, which has
+   no rule anywhere in this sheet and exists only so its witness can tell the
+   `overflowed` note from a failed read in the DOM; a class with no rule
+   cannot fork the grammar. Its rows are `.esc` / `.esc.high`, its kicker
+   `.esckick`,
+   its MONO headline `.escwho` (which carries the machine's own composed
+   reason there — §3.1's machine voice, the same slot and the same law as the
+   last inch's member ref), its meta `.escmeta`, its act `.escact`. One rule
+   per atom, and a second dialect of §7.5's ceremony is impossible by
+   construction rather than by review. The two things this buys beyond
+   tidiness: the amber-never-alarm guard reads every `.esc*` selector in this
+   sheet, so the new surface inherits it, and a change to the ceremony can
+   never move on one of the two surfaces only. */
+.console .escalations,
+.console .quarantine,
+.console .storm,
+.console .dispatch,
+.console .holds { max-width: 760px; margin-bottom: 16px; }
+
+/* §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
+   never a zero-state card. --ink-soft on --field is a proven pair. */
+.console .esccalm { color: var(--ink-soft); font-size: var(--fs-body); }
+
+/* §7.3 / DON'T 2 — a read that FAILED is an amber ADMISSION (Voice 3, a limit
+   named), never the calm sentence and NEVER alarm: showing "no one unreached"
+   because the read failed is the false-calm posture.py refuses. --warn-text
+   on --field is proven. */
+.console .escrefused { color: var(--warn-text); font-size: var(--fs-caption); }
+/* THE STORM BRIEF — not invention but the drawing itself given its rule
+   (DESIGN.md L116 / §2.4: `--fs-act`, max 720px; the storm's one summary
+   sentence). Added R-4 with the screen the drawing reserved it for; every
+   other atom Storm uses is the shared ceremony above (C5-8's law — a
+   second dialect impossible by construction). */
+.console .stormbrief {
+  /* Voice 1: the brief narrates at 400; the needs clause alone takes
+     the 600 weight + the warn underline — L117's own drawing, added
+     with the first brief ever built (the R-4 re-door's B2). */
+  font: 400 var(--fs-act) / 1.4 var(--ui);
+  max-width: 720px;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.console .stormbrief .needs {
+  /* weight + warn-line color are L117's drawn numbers; the 2px
+     thickness and 4px offset are build-chosen, echoing the sheet's own
+     idioms (.ghost's 4px offset; the 2px warn-line rule) — said so
+     rather than claimed drawn. */
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--warn-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+/* per-case cards stack (§5.4's form) — the one-card siblings never
+   needed a gap; N shadowed cards at zero gap render fused corners. The
+   dispatcher lane stacks its three group cards for the same reason (the
+   2026-08-29 "one lane, both organs" ruling: pages · assignments · the
+   assign form, each its own standing card in this same grammar). */
+.console .storm .esccard { margin-bottom: 10px; }
+.console .dispatch .esccard { margin-bottom: 10px; }
+/* THE HOLDS lane stacks up to four group cards for the same reason (THE
+   LAST MILE, 2026-08-30: the four clauses of `terminals_unblocked`, each
+   its own standing card in this same grammar). Like the quarantine before
+   it, this lane declares no STYLED class of its own — these two lines are
+   the whole of its CSS, and every atom it renders is the shared ceremony
+   above, so a second dialect of the hold is impossible by construction. */
+.console .holds .esccard { margin-bottom: 10px; }
+.console .escrefused b { font-weight: 600; }
+
+/* the standing card + its machine-voice heading (§5.5 rail-card idiom). */
+.console .esccard { padding: 16px 18px; }
+.console .esccard .escwhat {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 10px;
+}
+
+/* one task — a person a named human is owed. Ordinary is quiet. */
+.console .esc { padding: 10px 0; border-bottom: 1px solid var(--hair2); }
+.console .esc:last-child { border-bottom: none; }
+
+/* HIGH-NEED lands LOUDLY — the AMBER attention register on the PROVEN
+   --raised ground: an amber classification + an amber left-rule, sorted
+   first by the read. No size jump, no icon, NO red (DON'T 7; §2.3 alarm is
+   truth-of-breakage ONLY — nothing broke, a person was not reached). §5.4
+   draws the critical band as a WASH + a hairline, but a per-task row carries
+   mixed voices (a mono ref, a Switzer why) and the contrast ledger proves
+   ONLY --warn-text on --warn-wash — so the loudness is amber text + the amber
+   rule on --raised, where every text pair is proven, not a wash only amber
+   ink may sit on. */
+.console .esc.high {
+  border-left: 2px solid var(--warn-line);
+  border-bottom: none;
+  padding: 12px 0 12px 12px;
+  margin-bottom: 8px;
+}
+
+/* the machine's classification · §3.1 mono, uppercase — amber when high-need
+   earns it (§5.4: attention is earned by state), struct when ordinary. Both
+   --warn-text and --struct-text on --raised are proven. */
+.console .esckick {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+.console .esc.high .esckick { color: var(--warn-text); font-weight: 600; }
+
+/* the WHO — the member ref, machine identity (mono), the row's headline. */
+.console .escwho {
+  font: 600 var(--fs-entry) / 1.4 var(--mono);
+  color: var(--ink);
+}
+
+/* the WHY — the human voice (Switzer, inherited). --ink-soft on --raised is
+   proven. */
+.console .escwhy {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+/* the notice context + age — muted; the mono refs inline via .mono.
+   --ink-muted on --raised is proven. */
+.console .escmeta {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+/* THE RESOLVE ACT · R4a — a named human closes the last inch, on the row.
+   It INVENTS NO FACE: the reason well (`.reasonlabel`/`.reasonin`), the
+   action row, the `.fill` + its `small`, the 900ms ink ring and the
+   weight-note are the act panel's drawn components, reused byte for byte,
+   because §7.5's ceremony is one ceremony and a second dialect of it would
+   be a second thing for an operator to learn under pressure. All this rule
+   does is give the act room under the row it belongs to.
+   NO --alarm- token, here or anywhere under `.esc` (§2.3: alarm is
+   truth-of-breakage only — the design guard reads this file for exactly
+   that). */
+.console .escact { margin-top: 10px; }
+/* narrower than the act card's 420px well: this sits inside a queue row, and
+   a full-width input would read as the card's field rather than the row's. */
+.console .escact .reasonin { max-width: 340px; margin-bottom: 10px; }
+
+/* ============================================================================
+   THE FREEZE SWITCH · §5.8 + §7.5's Freeze row (L504-507) — THE GRAVEST
+   CONTROL IN THE PRODUCT, and the first rule in this sheet written for a face
+   the candidate never drew. Founder ruling R2 (2026-08-12) blessed §5.8's
+   reading as the drawing, so what IS specified is built exactly: a COVER, a
+   throw face that is the one `.fill` in the alarm register, a required reason
+   above it, and the ring that is the only animated alarm in the system.
+
+   IT INVENTS NO ATOMS. The reason well (`.reasonlabel`/`.reasonin`), the
+   action row, the `.fill` + its `small`, the weight-note, the ink ring and the
+   refusal line are the act panel's own components, reused the way `.escact`
+   reuses them — §7.5's ceremony is ONE ceremony, and a second dialect of it is
+   one more thing for an operator to learn while a campus is flooding.
+
+   WHAT IS UNRULED IS FLAGGED, NOT SMUGGLED (§11-A32): the cover's affordance
+   wording, both button labels, and the LIFT's whole face. The lift stays in
+   ORDINARY ink — §2.3 lets a register speak only when its state is true, and
+   lifting a freeze is a return to normal, not a breakage.
+   ========================================================================= */
+.console .freezebox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+/* the consequence sits above a narrow rail card, not beside a wide act card,
+   so it takes the column rather than the weight-note's 240px measure. */
+.console .freezebox .wnote { max-width: none; margin: 0 0 10px; }
+/* the reason well fills the rail's column — a 420px well would overflow it. */
+.console .freezebox .reasonin { max-width: 100%; margin-bottom: 10px; }
+/* THE COVER — the deliberate second step before the act is even reachable.
+   `.ghost` (L72-73) is the gentle alternative and it is exactly right here:
+   the calm thing on this card must never look like the grave thing. */
+.console .freezecover { padding: 0; }
+
+/* THE COVER LIFTS · 180ms (L507). It is NOT marked `data-safety-motion`,
+   deliberately: §7.5 names TWO safety durations — the 900ms sign-hold and the
+   3000ms freeze throw — and this is not one of them. Reduced motion cuts this
+   reveal to a cut, which is what §7.5 asks for ("crossfades become cuts"),
+   while the deliberation time below survives intact. */
+.console .freezeface {
+  animation: freezeuncover var(--dur-freeze-cover) var(--ease) both;
+}
+@keyframes freezeuncover {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* THE THROW FACE — "the one `.fill` rendered in the alarm register" (§5.8).
+   `--alarm-text on --alarm-wash` is a PROVEN pair in the §2.5 ledger (>= 4.5
+   in both themes), so the gravest button in the product borrows no contrast
+   it has not earned. The `.fill`'s inset highlight is dropped with its
+   gradient: a raised accent bevel over a flat alarm wash reads as a different
+   material. */
+.console .freezethrow {
+  background: var(--alarm-wash);
+  color: var(--alarm-text);
+  border: 1px solid var(--alarm-text);
+  box-shadow: none;
+}
+/* the accountability line stays on the SAME proven pair rather than reaching
+   for an `--alarm-soft` that does not exist and would owe the ledger a row. */
+.console .freezethrow small { color: var(--alarm-text); }
+/* THE ONLY ANIMATED ALARM IN THE SYSTEM (§5.8, §7.5). The colour is the
+   FACE's, so the lift's identical ring stays ink. */
+.console .freezethrow .holdring { border-color: var(--alarm-text); }
+
+/* AND THE RING FILLS OVER THE DRAWN 3000ms, BOTH DIRECTIONS. `.holdring`'s
+   base rule spends `--dur-hold-sign` because it was written for the 900ms
+   signature; this is a different act with its own drawn deliberation time
+   (§7.5's Freeze row), and the ring must fill over exactly as long as the
+   timer that commits — `FREEZE_HOLD_MS` in `ConsoleShell.tsx`, held to this
+   same token by `test_console_design.py`. A ring that finished early would
+   make the ceremony theatre over an act that had not happened yet. */
+.console .signhold.holding .holdring.freezering {
+  animation-duration: var(--dur-freeze-throw);
+}
+
+
+/* PR77: the existing read's cutoff field and returned machine limits. */
+.console .ledger-cutoff {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.console .ledger-cutoff label { font-size: var(--fs-meta); }
+.console .ledger-cutoff input {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font: var(--fs-note) / 1.5 var(--mono);
+  padding: 10px 12px;
+}
+.console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+.console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.console .ledger-cutoff-controls button { min-height: 44px; }
+.console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
+.console .ledger-cutoff-result dl { margin: 0; }
+.console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+.console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+.console .ledger-cutoff-result p, .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }
+
+/* ═══ VARIANT 2 · "THE OWED LANES" · ADDITIONS ═════════════════════════════
+   Nothing below is a colour, a token, a face, a size off the ladder, a weight
+   or a tracking outside the closed sets, or a styled class the sealed sheets
+   do not hold. Every rule is listed in NOTES.md with the register point it
+   answers to; the product would take none of them without his word.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/* the page: the field is the resting state of everything (L1) */
+body.console { margin: 0; min-height: 100vh; color-scheme: dark light; }
+.console main { display: block; padding: 24px 16px 48px; }
+.console p, .console blockquote, .console fieldset, .console ul, .console h1, .console h2, .console h3, .console h4 { margin: 0; }
+.console ul { padding-left: 20px; }
+
+/* R-2 · lanes carry a visible name, in the calm voice (never uppercased) */
+.console h1 { font: 600 var(--fs-brief) / 1.3 var(--ui); margin-bottom: 8px; }
+.console h2 { font: 600 var(--fs-act) / 1.3 var(--ui); margin-bottom: 8px; }
+.console h3 { font: 600 var(--fs-case) / 1.35 var(--ui); margin-bottom: 8px; }
+.console .escalations, .console .holds, .console .storm, .console .quarantine, .console .dispatch, .console .caseroom { margin-bottom: 28px; }
+.console .esccard > .escwhat + .esc { padding-top: 0; }
+.console .esccard > p + .escwhat { margin-top: 10px; }
+
+/* A-10 · reflow: a long machine identity wraps; a grid cell may shrink */
+.console .escwho, .console .escmeta, .console .escwhy, .console .wmeta, .console .terms,
+.console .exportnote, .console .mono, .console .termsmeta, .console .meta { overflow-wrap: anywhere; }
+.console .room > div { min-width: 0; }
+.console .kv { gap: 12px; }
+.console .kv .v { text-align: right; }
+
+/* R-7 · her words stand whole in a well; R-8 · her page quoted in a well.
+   --ink on --sunk is a declared pair. */
+.console .escwhy .well, .console .escact .well { padding: 10px 13px; margin: 6px 0 8px; color: var(--ink); font-size: var(--fs-note); }
+.console .well p + p { margin-top: 6px; }
+.console .escact > * + *, .console [data-register] > * + * { margin-top: 8px; }
+.console .escact .exportnote { max-width: none; }
+
+/* an act with a choice: native radios in a fieldset, the legend in the label face */
+.console fieldset { border: none; padding: 0; margin: 0 0 12px; min-width: 0; }
+.console fieldset > div { display: flex; gap: 10px; align-items: flex-start; padding: 3px 0; font-size: var(--fs-note); color: var(--ink-soft); }
+.console fieldset > div > label { padding-top: 2px; }
+.console input[type="radio"] { inline-size: 24px; block-size: 24px; margin: 0; flex: none; accent-color: var(--ink); }
+
+/* R-27 · target size: the drawn atoms with little or no padding reach 24px */
+.console .ghost { min-block-size: 24px; padding: 4px 0; }
+.console summary { list-style: none; }
+.console summary::-webkit-details-marker { display: none; }
+.console summary { cursor: pointer; padding: 12px 18px; min-block-size: 24px; font-size: var(--fs-note); color: var(--ink-soft); }
+.console details > .escact { padding: 0 18px 16px; }
+.console a { color: var(--ink-soft); text-underline-offset: 4px; }
+.console a.quiet { display: inline-block; text-decoration: none; }
+.console nav a { display: inline-block; padding: 4px 0; margin-right: 18px; font-size: var(--fs-link); }
+.console button { cursor: pointer; }
+
+/* R-28 · the DRAFT mark and the register lines wear the ledger's quiet-note
+   face; here they take the reading column, not the export note's 320px */
+.console .exportnote { max-width: 640px; }
+.console .exportnote + .card, .console .exportnote + .escrefused, .console .exportnote + .esccalm, .console [data-register] + .card { margin-top: 10px; }
+.console .rail [data-register] { margin: 4px 2px 14px; }
+
+/* R-30 · the unarmed hold keeps the built lowered opacity, and stays focusable
+   (aria-disabled) so the line that says what is missing can be heard */
+.console .signhold[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+
+/* the masthead: the seat string, then (R-1) the sign-out beside it */
+.console .mast > span:last-child { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.console .mast + .escmeta { max-width: 640px; margin: -32px auto 28px; }
+
+/* review scaffolding, not product: frames on the review pages */
+.console section[data-inv] { max-width: 1040px; margin: 0 auto 56px; }
+.console section[data-inv] > .meta { color: var(--seal-text); margin-bottom: 4px; }
+.console section[data-inv] > .escmeta { max-width: 760px; margin: 0 0 12px; }
+.console main > .surface + section, .console main > .surface + .surface { margin-top: 32px; }
+.console main > section.card { max-width: 1040px; margin: 0 auto 14px; }
+.console aside[aria-label="Prototype controls"] { margin: 0 16px 48px; }
+.console aside[aria-label="Prototype controls"] > * + * { margin-top: 10px; }
+/* a holding frame shows the ring part-filled, held still, so a still image tells the truth */
+.console [data-inv$="/holding"] .signhold.holding .holdring { animation-delay: -450ms; animation-play-state: paused; }
+
+/* R-23 · at phone width: one column, the hold full width and heavy, the
+   weight-note under it; nothing wider than the column */
+@media (max-width: 480px) {
+  .console main { padding: 16px 8px 40px; }
+  .console .surface { padding: 24px 14px 32px; border-radius: var(--r-lg); }
+  .console .mast { margin-bottom: 24px; }
+  .console .mast + .escmeta { margin-top: -16px; }
+  .console .signhold { width: 100%; }
+  .console .wnote { max-width: none; }
+  .console .escact .reasonin, .console .reasonin { max-width: none; }
+  .console .esccard { padding: 14px 12px; }
+  .console summary { padding: 12px; }
+  .console details > .escact { padding: 0 12px 14px; }
+  .console .kv { flex-wrap: wrap; }
+  .console .kv .v { text-align: left; }
+}
+
+</style>
+</head>
+<body class="console">
+<div class="safety" role="note" aria-label="Emergency guidance"><b>Emergency?</b> Call <b><a href="tel:911">911</a></b> now, or Campus Safety at <b><a href="tel:555-0199">555-0199 (demo)</a></b>. This page never waits on AI for an emergency. <a href="emergency-help.html">Is this an emergency?</a></div>
+<div class="sandbox"><span data-words="S-01"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</span></div>
+<main id="main"><div class="surface"><h1>The last inch, with taking</h1><p class="terms">Who has a follow-up, the take act, and the close (FU-1 to FU-3). Variant 2, “the owed lanes”: everything a named human owes someone is a row in a lane, with its own ceremony. Fictional data only. 19 frames on this page.</p><nav aria-label="Prototype pages"><p><a href="index.html">The live room</a> <a href="states.html">Every state</a> <a href="frames-shell.html">The shell</a> <a href="frames-appeals.html">The appeals</a> <a href="frames-triage.html">Triage acts</a> <a href="frames-card.html">One card’s acts</a> <a href="frames-handoffs.html">Emergency handoffs</a> <a href="frames-followups.html">The last inch, with taking</a></p></nav><p class="exportnote" data-register="R-32">FOR THE FOUNDER'S REGISTER R-32 · the standing safety line is the member surface’s, as the console carries it today; its words are kept and it wears the console’s own .safety face, because this prototype may hold no palette but the console’s. The light theme under it is not this round’s to cure</p></div>
+<section data-inv="FU-1/untaken" id="fu-1-untaken" aria-labelledby="fu-1-untaken-t">
+<h2 id="fu-1-untaken-t" class="meta">FU-1/untaken</h2>
+<p class="escmeta">Nobody has taken it. The row as built, plus that fact (inside R-18) and the take act.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-1-untaken-li-name" id="fu-1-untaken-li"><h3 data-words="S-28" id="fu-1-untaken-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-1-untaken-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-1-untaken-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-untaken-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-untaken-f0-act" data-act="take" data-task="t-4105"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-untaken-f0-act" aria-describedby="fu-1-untaken-f0-who fu-1-untaken-f0-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-untaken-f0-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-1/untaken-high-need" id="fu-1-untaken-high-need" aria-labelledby="fu-1-untaken-high-need-t">
+<h2 id="fu-1-untaken-high-need-t" class="meta">FU-1/untaken-high-need</h2>
+<p class="escmeta">As built: S-18’s loud value, amber. A high-need follow-up already pages the on-call; taking is still offered.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-1-untaken-high-need-li-name" id="fu-1-untaken-high-need-li"><h3 data-words="S-28" id="fu-1-untaken-high-need-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-1-untaken-high-need-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc high" id="fu-1-untaken-high-need-f0" tabindex="-1"><div data-words="S-18" class="esckick">high need · unreached</div><div class="escwho" id="fu-1-untaken-high-need-f0-who">loop-wren</div><div data-words="S-33" class="escwhy">the channel is dead and no clock will fix it — the machine will not try again, so reaching them is a human’s walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-untaken-high-need-f0-act" data-act="take" data-task="t-4101"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-untaken-high-need-f0-act" aria-describedby="fu-1-untaken-high-need-f0-who fu-1-untaken-high-need-f0-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-untaken-high-need-f0-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-1/taken-by-me" id="fu-1-taken-by-me" aria-labelledby="fu-1-taken-by-me-t">
+<h2 id="fu-1-taken-by-me-t" class="meta">FU-1/taken-by-me</h2>
+<p class="escmeta">This seat has it, since a time shown as elapsed age. The built close act stands.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-1-taken-by-me-li-name" id="fu-1-taken-by-me-li"><h3 data-words="S-28" id="fu-1-taken-by-me-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-1-taken-by-me-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-1-taken-by-me-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-taken-by-me-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-69">[his sentence: what the row says of a follow-up a named seat has taken, and since when]</span> <span data-wire="none"><span class="mono">dean-rivera</span> · since <span class="mono">3m</span></span></p><div class="escact" data-act-root="fu-1-taken-by-me-f0-act" data-act="close" data-task="t-4105"><label class="reasonlabel" for="fu-1-taken-by-me-f0-act-reason"><span data-words="S-13">How you reached them, in your words</span></label><input id="fu-1-taken-by-me-f0-act-reason" class="reasonin" data-field="reason" value="" autocomplete="off"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-taken-by-me-f0-act" aria-describedby="fu-1-taken-by-me-f0-who fu-1-taken-by-me-f0-act-weight fu-1-taken-by-me-f0-act-miss" aria-disabled="true"><span data-words="S-14">Hold to close the last inch</span><small><span data-words="S-15">closed by Dean Rivera · reason required · sealed</span></small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-taken-by-me-f0-act-weight"><b><span data-words="S-16">One person comes off the last inch.</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta"><span data-words="S-17">your claim to have reached them — never a delivery the wire proved</span></span></p></div><div class="exportnote" data-register="R-30">FOR THE FOUNDER'S REGISTER R-30 · <span id="fu-1-taken-by-me-f0-act-miss">not armed — type how you reached them</span></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-1/taken-by-other" id="fu-1-taken-by-other" aria-labelledby="fu-1-taken-by-other-t">
+<h2 id="fu-1-taken-by-other-t" class="meta">FU-1/taken-by-other</h2>
+<p class="escmeta">A colleague has it: the handle, in mono, and since when. Whether this seat may still close or take it is his question.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-1-taken-by-other-li-name" id="fu-1-taken-by-other-li"><h3 data-words="S-28" id="fu-1-taken-by-other-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-1-taken-by-other-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-1-taken-by-other-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-taken-by-other-f0-who">loop-okafor</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-69">[his sentence: what the row says of a follow-up a named seat has taken, and since when]</span> <span data-wire="none"><span class="mono">ops-lead</span> · since <span class="mono">25m</span></span></p><div class="escact"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · whether this seat may still close or take what a colleague has is not decided; this frame shows the question and offers no act</p><p class="escmeta"><span class="mono">ops-lead</span> has this follow-up. Closing it from this seat, or taking it over, waits on his word.</p></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-1/taken-holder-left" id="fu-1-taken-holder-left" aria-labelledby="fu-1-taken-holder-left-t">
+<h2 id="fu-1-taken-holder-left-t" class="meta">FU-1/taken-holder-left</h2>
+<p class="escmeta">The seat that took it left the directory. The row does not go on saying a person has it as if they were there; taking is offered again (this variant’s reading).</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-1-taken-holder-left-li-name" id="fu-1-taken-holder-left-li"><h3 data-words="S-28" id="fu-1-taken-holder-left-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-1-taken-holder-left-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-1-taken-holder-left-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-taken-holder-left-f0-who">loop-tam</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-69">[his sentence: what the row says of a follow-up a named seat has taken, and since when]</span> <span data-wire="none"><span class="mono">loop-night</span> · since <span class="mono">30m</span> · <span class="mono">left the directory</span></span></p><p class="escmeta">The seat that took it has left the directory. Nobody present has it.</p></div><div class="escact" data-act-root="fu-1-taken-holder-left-f0-act" data-act="take" data-task="t-4104"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-taken-holder-left-f0-act" aria-describedby="fu-1-taken-holder-left-f0-who fu-1-taken-holder-left-f0-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-taken-holder-left-f0-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-1/untaken-past-time" id="fu-1-untaken-past-time" aria-labelledby="fu-1-untaken-past-time-t">
+<h2 id="fu-1-untaken-past-time-t" class="meta">FU-1/untaken-past-time</h2>
+<p class="escmeta">Untaken past the campus’s time. The stale signal fires once for the notice, not once per person; amber only on a mark the wire serves, and none is served.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-1-untaken-past-time-li-name" id="fu-1-untaken-past-time-li"><h3 data-words="S-28" id="fu-1-untaken-past-time-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-1-untaken-past-time-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-1-untaken-past-time-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-untaken-past-time-f0-who">loop-res-06</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-72">[his sentence: what the row says when a follow-up went untaken past the campus's time]</span> <span data-wire="none"><span class="mono">untaken past the campus’s time</span></span></p><div class="escact" data-act-root="fu-1-untaken-past-time-f0-act" data-act="take" data-task="t-4106"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-untaken-past-time-f0-act" aria-describedby="fu-1-untaken-past-time-f0-who fu-1-untaken-past-time-f0-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-untaken-past-time-f0-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div></div></section><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-wire="none"><span class="mono">stale signal · one per notice n-cadwell-0412 · not per person</span></span></p></div>
+</section>
+<section data-inv="FU-1/many" id="fu-1-many" aria-labelledby="fu-1-many-t">
+<h2 id="fu-1-many-t" class="meta">FU-1/many</h2>
+<p class="escmeta">Twelve opened at once on one notice. The count line is S-23. Each row stays a row; an untaken row carries one stop (the take), so the twelfth person is reached by keyboard without passing through eleven reason wells.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-1-many-li-name" id="fu-1-many-li"><h3 data-words="S-28" id="fu-1-many-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-1-many-li-count" tabindex="-1">12 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc high" id="fu-1-many-f0" tabindex="-1"><div data-words="S-18" class="esckick">high need · unreached</div><div class="escwho" id="fu-1-many-f0-who">loop-wren</div><div data-words="S-33" class="escwhy">the channel is dead and no clock will fix it — the machine will not try again, so reaching them is a human’s walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-many-f0-act" data-act="take" data-task="t-4101"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-many-f0-act" aria-describedby="fu-1-many-f0-who fu-1-many-f0-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-many-f0-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div><div class="esc" id="fu-1-many-f1" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-many-f1-who">loop-okafor</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-69">[his sentence: what the row says of a follow-up a named seat has taken, and since when]</span> <span data-wire="none"><span class="mono">ops-lead</span> · since <span class="mono">25m</span></span></p><div class="escact"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · whether this seat may still close or take what a colleague has is not decided; this frame shows the question and offers no act</p><p class="escmeta"><span class="mono">ops-lead</span> has this follow-up. Closing it from this seat, or taking it over, waits on his word.</p></div></div></div><div class="esc" id="fu-1-many-f2" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-many-f2-who">loop-nadia</div><div data-words="S-32" class="escwhy">their endpoint is suppressed, and they are still owed this notice on another handle — the obligation survives the suppression.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-many-f2-act" data-act="take" data-task="t-4103"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-many-f2-act" aria-describedby="fu-1-many-f2-who fu-1-many-f2-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-many-f2-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div><div class="esc" id="fu-1-many-f3" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-many-f3-who">loop-tam</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-69">[his sentence: what the row says of a follow-up a named seat has taken, and since when]</span> <span data-wire="none"><span class="mono">loop-night</span> · since <span class="mono">30m</span> · <span class="mono">left the directory</span></span></p><p class="escmeta">The seat that took it has left the directory. Nobody present has it.</p></div><div class="escact" data-act-root="fu-1-many-f3-act" data-act="take" data-task="t-4104"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-many-f3-act" aria-describedby="fu-1-many-f3-who fu-1-many-f3-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-many-f3-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div><div class="esc" id="fu-1-many-f4" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-many-f4-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-many-f4-act" data-act="take" data-task="t-4105"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-many-f4-act" aria-describedby="fu-1-many-f4-who fu-1-many-f4-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-many-f4-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div><div class="esc" id="fu-1-many-f5" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-many-f5-who">loop-res-06</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-many-f5-act" data-act="take" data-task="t-4106"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-many-f5-act" aria-describedby="fu-1-many-f5-who fu-1-many-f5-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-many-f5-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div><div class="esc" id="fu-1-many-f6" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-many-f6-who">loop-res-07</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-many-f6-act" data-act="take" data-task="t-4107"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-many-f6-act" aria-describedby="fu-1-many-f6-who fu-1-many-f6-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-many-f6-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div><div class="esc" id="fu-1-many-f7" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-many-f7-who">loop-res-08</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-many-f7-act" data-act="take" data-task="t-4108"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-many-f7-act" aria-describedby="fu-1-many-f7-who fu-1-many-f7-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-many-f7-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div><div class="esc" id="fu-1-many-f8" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-many-f8-who">loop-res-09</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-many-f8-act" data-act="take" data-task="t-4109"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-many-f8-act" aria-describedby="fu-1-many-f8-who fu-1-many-f8-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-many-f8-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div><div class="esc" id="fu-1-many-f9" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-many-f9-who">loop-res-10</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-many-f9-act" data-act="take" data-task="t-4110"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-many-f9-act" aria-describedby="fu-1-many-f9-who fu-1-many-f9-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-many-f9-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div><div class="esc" id="fu-1-many-f10" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-many-f10-who">loop-res-11</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-many-f10-act" data-act="take" data-task="t-4111"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-many-f10-act" aria-describedby="fu-1-many-f10-who fu-1-many-f10-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-many-f10-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div><div class="esc" id="fu-1-many-f11" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-1-many-f11-who">loop-res-12</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-1-many-f11-act" data-act="take" data-task="t-4112"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-1-many-f11-act" aria-describedby="fu-1-many-f11-who fu-1-many-f11-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-1-many-f11-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div></div></section><p class="exportnote" data-register="R-23">FOR THE FOUNDER'S REGISTER R-23 · with the close standing on a taken row, a lane of twelve is twelve single holds, not twelve wells</p></div>
+</section>
+<section data-inv="FU-2/noseat" id="fu-2-noseat" aria-labelledby="fu-2-noseat-t">
+<h2 id="fu-2-noseat-t" class="meta">FU-2/noseat</h2>
+<p class="escmeta">The built no-seat sentence S-12 already stands for the close; the take adds no second one.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">no operator signed in</span></span></header><section class="escalations" aria-labelledby="fu-2-noseat-li-name" id="fu-2-noseat-li"><h3 data-words="S-28" id="fu-2-noseat-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-2-noseat-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-2-noseat-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-2-noseat-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact"><p data-words="S-12" class="unsigned">Asking is free; acting signs your name. Sign in to close this last inch.</p></div></div></div></section></div>
+</section>
+<section data-inv="FU-2/rest" id="fu-2-rest" aria-labelledby="fu-2-rest-t">
+<h2 id="fu-2-rest-t" class="meta">FU-2/rest</h2>
+<p class="escmeta">Offered on an untaken row. Before the act: a named human has it; nobody has been reached by this.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-2-rest-li-name" id="fu-2-rest-li"><h3 data-words="S-28" id="fu-2-rest-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-2-rest-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-2-rest-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-2-rest-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-2-rest-f0-act" data-act="take" data-task="t-4105"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-2-rest-f0-act" aria-describedby="fu-2-rest-f0-who fu-2-rest-f0-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-2-rest-f0-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-2/holding" id="fu-2-holding" aria-labelledby="fu-2-holding-t">
+<h2 id="fu-2-holding-t" class="meta">FU-2/holding</h2>
+<p class="escmeta">The ring fills over 900ms (the hold binds, in this variant’s reading of R-18).</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-2-holding-li-name" id="fu-2-holding-li"><h3 data-words="S-28" id="fu-2-holding-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-2-holding-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-2-holding-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-2-holding-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-2-holding-f0-act" data-act="take" data-task="t-4105"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold holding" data-ceremony="hold" data-hold="fu-2-holding-f0-act" aria-describedby="fu-2-holding-f0-who fu-2-holding-f0-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-2-holding-f0-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-2/released-early" id="fu-2-released-early" aria-labelledby="fu-2-released-early-t">
+<h2 id="fu-2-released-early-t" class="meta">FU-2/released-early</h2>
+<p class="escmeta">Released early. Nothing was sent.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-2-released-early-li-name" id="fu-2-released-early-li"><h3 data-words="S-28" id="fu-2-released-early-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-2-released-early-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-2-released-early-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-2-released-early-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-2-released-early-f0-act" data-act="take" data-task="t-4105"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-2-released-early-f0-act" aria-describedby="fu-2-released-early-f0-who fu-2-released-early-f0-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-2-released-early-f0-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div></div></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-2/sending" id="fu-2-sending" aria-labelledby="fu-2-sending-t">
+<h2 id="fu-2-sending-t" class="meta">FU-2/sending</h2>
+<p class="escmeta">Sent; no answer yet.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-2-sending-li-name" id="fu-2-sending-li"><h3 data-words="S-28" id="fu-2-sending-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-2-sending-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-2-sending-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-2-sending-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-2-sending-f0-act" data-act="take" data-task="t-4105"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-2-sending-f0-act" aria-describedby="fu-2-sending-f0-who fu-2-sending-f0-act-weight" aria-disabled="true">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-2-sending-f0-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div><p class="terms" role="status" id="fu-2-sending-f0-act-res" tabindex="-1">Sending. No reply yet.</p></div></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-2/done" id="fu-2-done" aria-labelledby="fu-2-done-t" data-focus-after="fu-2-done-f0-act-reason">
+<h2 id="fu-2-done-t" class="meta">FU-2/done</h2>
+<p class="escmeta">The re-read shows this seat has it and since when; the close act now stands on the row. After the act, focus goes to <span class="mono">#fu-2-done-f0-act-reason</span>.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-2-done-li-name" id="fu-2-done-li"><h3 data-words="S-28" id="fu-2-done-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take has no route today</p><p class="terms" role="status" id="fu-2-done-done-res" tabindex="-1">You have <span class="mono">loop-res-05</span>’s follow-up. Nobody has been reached by this.</p></div><div class="card esccard"><div class="escwhat" id="fu-2-done-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-2-done-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-2-done-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-69">[his sentence: what the row says of a follow-up a named seat has taken, and since when]</span> <span data-wire="none"><span class="mono">dean-rivera</span> · since <span class="mono">0m</span></span></p><div class="escact" data-act-root="fu-2-done-f0-act" data-act="close" data-task="t-4105"><label class="reasonlabel" for="fu-2-done-f0-act-reason"><span data-words="S-13">How you reached them, in your words</span></label><input id="fu-2-done-f0-act-reason" class="reasonin" data-field="reason" value="" autocomplete="off"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-2-done-f0-act" aria-describedby="fu-2-done-f0-who fu-2-done-f0-act-weight fu-2-done-f0-act-miss" aria-disabled="true"><span data-words="S-14">Hold to close the last inch</span><small><span data-words="S-15">closed by Dean Rivera · reason required · sealed</span></small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-2-done-f0-act-weight"><b><span data-words="S-16">One person comes off the last inch.</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta"><span data-words="S-17">your claim to have reached them — never a delivery the wire proved</span></span></p></div><div class="exportnote" data-register="R-30">FOR THE FOUNDER'S REGISTER R-30 · <span id="fu-2-done-f0-act-miss">not armed — type how you reached them</span></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-2/refused-already-taken" id="fu-2-refused-already-taken" aria-labelledby="fu-2-refused-already-taken-t" data-focus-after="fu-2-refused-already-taken-f0-act-res">
+<h2 id="fu-2-refused-already-taken-t" class="meta">FU-2/refused-already-taken</h2>
+<p class="escmeta">A colleague took it first. The refusal names the operator, never the person. After the act, focus goes to <span class="mono">#fu-2-refused-already-taken-f0-act-res</span>.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-2-refused-already-taken-li-name" id="fu-2-refused-already-taken-li"><h3 data-words="S-28" id="fu-2-refused-already-taken-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-2-refused-already-taken-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-2-refused-already-taken-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-2-refused-already-taken-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-2-refused-already-taken-f0-act" data-act="take" data-task="t-4105"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-2-refused-already-taken-f0-act" aria-describedby="fu-2-refused-already-taken-f0-who fu-2-refused-already-taken-f0-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-2-refused-already-taken-f0-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div><p class="refused" role="status" id="fu-2-refused-already-taken-f0-act-res" tabindex="-1">A colleague took it first: <span class="mono">ops-lead</span>, <span class="mono">1m</span> ago. Nothing was recorded for this seat.</p></div></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-2/session-ended" id="fu-2-session-ended" aria-labelledby="fu-2-session-ended-t" data-focus-after="fu-2-session-ended-f0-act-si-si-h">
+<h2 id="fu-2-session-ended-t" class="meta">FU-2/session-ended</h2>
+<p class="escmeta">A 401. Nothing was recorded. After the act, focus goes to <span class="mono">#fu-2-session-ended-f0-act-si-si-h</span>.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-2-session-ended-li-name" id="fu-2-session-ended-li"><h3 data-words="S-28" id="fu-2-session-ended-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-2-session-ended-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-2-session-ended-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-2-session-ended-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-2-session-ended-f0-act" data-act="take" data-task="t-4105"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-2-session-ended-f0-act" aria-describedby="fu-2-session-ended-f0-who fu-2-session-ended-f0-act-weight">Hold to <span data-words="H-70">[his sentence: the name of the act that takes a follow-up]</span><small>taken by Dean Rivera · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-2-session-ended-f0-act-weight"><b><span data-words="H-71">[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">a name on the task — not a reach, and not a close</span></p></div><p class="refused" role="status" id="fu-2-session-ended-f0-act-res" tabindex="-1">this seat has no witnessed session — an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately. Your typed words are still here; nothing was recorded.</p><section class="card signin" aria-labelledby="fu-2-session-ended-f0-act-si-si-h"><h3 id="fu-2-session-ended-f0-act-si-si-h" tabindex="-1">Sign in to the console</h3>
+
+
+<form data-signin="fu-2-session-ended-f0-act-si"><label for="fu-2-session-ended-f0-act-si-handle">Operator handle</label><input id="fu-2-session-ended-f0-act-si-handle" name="handle" autocomplete="username" value="">
+<label for="fu-2-session-ended-f0-act-si-pw">Password</label><input id="fu-2-session-ended-f0-act-si-pw" name="password" type="password" autocomplete="current-password">
+<button type="submit" class="fill">Sign in</button></form></section></div></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-2/outcome-unknown" id="fu-2-outcome-unknown" aria-labelledby="fu-2-outcome-unknown-t" data-focus-after="fu-2-outcome-unknown-f0-act-res">
+<h2 id="fu-2-outcome-unknown-t" class="meta">FU-2/outcome-unknown</h2>
+<p class="escmeta">Sent; no answer. The screen claims neither and re-reads before offering the take again. After the act, focus goes to <span class="mono">#fu-2-outcome-unknown-f0-act-res</span>.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-2-outcome-unknown-li-name" id="fu-2-outcome-unknown-li"><h3 data-words="S-28" id="fu-2-outcome-unknown-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-2-outcome-unknown-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-2-outcome-unknown-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-2-outcome-unknown-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-68">[his sentence: what the row says of a follow-up nobody has taken]</span></p><div class="escact" data-act-root="fu-2-outcome-unknown-f0-act" data-act="take" data-task="t-4105"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take act has no route today</p><div data-wire="none"><p class="refused" role="status" id="fu-2-outcome-unknown-f0-act-res" tabindex="-1">The take was sent and no reply came, so this screen does not know whether it was recorded. It does not offer to send it again until the read below says what the record holds.</p><p><button type="button" class="quiet" data-reread="fu-2-outcome-unknown-f0-act">Read the last inch again</button></p></div></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-2/second" id="fu-2-second" aria-labelledby="fu-2-second-t" data-focus-after="fu-2-second-done-res">
+<h2 id="fu-2-second-t" class="meta">FU-2/second</h2>
+<p class="escmeta">Pressed again by the same seat: nothing changes; the row already says this seat has it, and no take is offered on a taken row. After the act, focus goes to <span class="mono">#fu-2-second-done-res</span>.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-2-second-li-name" id="fu-2-second-li"><h3 data-words="S-28" id="fu-2-second-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · the take has no route today</p><p class="terms" role="status" id="fu-2-second-done-res" tabindex="-1">Already yours: <span class="mono">loop-res-05</span>’s follow-up, since <span class="mono">1m</span>. Nothing changed.</p></div><div class="card esccard"><div class="escwhat" id="fu-2-second-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-2-second-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-2-second-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-69">[his sentence: what the row says of a follow-up a named seat has taken, and since when]</span> <span data-wire="none"><span class="mono">dean-rivera</span> · since <span class="mono">1m</span></span></p><div class="escact" data-act-root="fu-2-second-f0-act" data-act="close" data-task="t-4105"><label class="reasonlabel" for="fu-2-second-f0-act-reason"><span data-words="S-13">How you reached them, in your words</span></label><input id="fu-2-second-f0-act-reason" class="reasonin" data-field="reason" value="" autocomplete="off"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-2-second-f0-act" aria-describedby="fu-2-second-f0-who fu-2-second-f0-act-weight fu-2-second-f0-act-miss" aria-disabled="true"><span data-words="S-14">Hold to close the last inch</span><small><span data-words="S-15">closed by Dean Rivera · reason required · sealed</span></small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-2-second-f0-act-weight"><b><span data-words="S-16">One person comes off the last inch.</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta"><span data-words="S-17">your claim to have reached them — never a delivery the wire proved</span></span></p></div><div class="exportnote" data-register="R-30">FOR THE FOUNDER'S REGISTER R-30 · <span id="fu-2-second-f0-act-miss">not armed — type how you reached them</span></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-3/close-by-taker" id="fu-3-close-by-taker" aria-labelledby="fu-3-close-by-taker-t" data-inherits="FU-2">
+<h2 id="fu-3-close-by-taker-t" class="meta">FU-3/close-by-taker</h2>
+<p class="escmeta">The seat that has it closes it with the built ceremony: S-13 to S-17, unchanged. Shares the states of FU-2.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-3-close-by-taker-li-name" id="fu-3-close-by-taker-li"><h3 data-words="S-28" id="fu-3-close-by-taker-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-3-close-by-taker-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-3-close-by-taker-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-3-close-by-taker-f0-who">loop-res-05</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-69">[his sentence: what the row says of a follow-up a named seat has taken, and since when]</span> <span data-wire="none"><span class="mono">dean-rivera</span> · since <span class="mono">3m</span></span></p><div class="escact" data-act-root="fu-3-close-by-taker-f0-act" data-act="close" data-task="t-4105"><label class="reasonlabel" for="fu-3-close-by-taker-f0-act-reason"><span data-words="S-13">How you reached them, in your words</span></label><input id="fu-3-close-by-taker-f0-act-reason" class="reasonin" data-field="reason" value="Called her at the Hargrove Hall desk phone; she has the update" autocomplete="off"><div class="actrow"><button type="button" class="fill signhold" data-ceremony="hold" data-hold="fu-3-close-by-taker-f0-act" aria-describedby="fu-3-close-by-taker-f0-who fu-3-close-by-taker-f0-act-weight"><span data-words="S-14">Hold to close the last inch</span><small><span data-words="S-15">closed by Dean Rivera · reason required · sealed</span></small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="fu-3-close-by-taker-f0-act-weight"><b><span data-words="S-16">One person comes off the last inch.</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta"><span data-words="S-17">your claim to have reached them — never a delivery the wire proved</span></span></p></div></div></div></div></section></div>
+</section>
+<section data-inv="FU-3/close-by-other" id="fu-3-close-by-other" aria-labelledby="fu-3-close-by-other-t" data-inherits="FU-2">
+<h2 id="fu-3-close-by-other-t" class="meta">FU-3/close-by-other</h2>
+<p class="escmeta">Another seat would close what a colleague took. Whether that is allowed, and what the taker is told, is his: the frame shows the question, not an answer. Shares the states of FU-2.</p>
+<div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">Meridian Ridge · Dean Rivera</span></span></header><section class="escalations" aria-labelledby="fu-3-close-by-other-li-name" id="fu-3-close-by-other-li"><h3 data-words="S-28" id="fu-3-close-by-other-li-name" tabindex="-1">Unreached — the last inch</h3><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken</p><div class="card esccard"><div class="escwhat" id="fu-3-close-by-other-li-count" tabindex="-1">1 <span data-words="S-23">unreached · a named human is owed</span></div><div class="esc" id="fu-3-close-by-other-f0" tabindex="-1"><div data-words="S-18" class="esckick">unreached</div><div class="escwho" id="fu-3-close-by-other-f0-who">loop-okafor</div><div data-words="S-31" class="escwhy">the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.</div><div class="escmeta"><span data-words="S-19">notice owned by</span> <span class="mono">seat-loop-desk</span> · <span class="mono">urgent</span> <span data-words="S-22">· waiting</span> <span class="mono">40m</span></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><p class="exportnote" data-register="R-18">FOR THE FOUNDER'S REGISTER R-18 · <span data-words="H-69">[his sentence: what the row says of a follow-up a named seat has taken, and since when]</span> <span data-wire="none"><span class="mono">ops-lead</span> · since <span class="mono">25m</span></span></p><div class="escact"><div data-register="R-18"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-18 · whether this seat may still close or take what a colleague has is not decided; this frame shows the question and offers no act</p><p class="escmeta"><span class="mono">ops-lead</span> has this follow-up. Closing it from this seat, or taking it over, waits on his word.</p></div></div></div></div></section></div>
+</section></main>
+<script>
+window.SENT = {"S-01":"SANDBOX — non-production · every person and place is fictional · nothing here can reach a phone","S-02":"Emergency now? Call 911, then Campus Safety 555-0199. This console routes notices — it never rescues.","S-03":"asking is free; acting signs your name.","S-04":"signs R. Okafor · reason required · sealed","S-05":"143 phones will ring. The hold is the weight.","S-05b":"The hold is the weight.","S-06":"▸ Issue a correction — an event beside the original, never over it","S-07":"The correction reaches the same audience through the same machinery.","S-08":"what changed (required)","S-09":"Draft correction","S-10":"gateway_accepted is the most this room will claim — never “read”.","S-12":"Asking is free; acting signs your name. Sign in to close this last inch.","S-13":"How you reached them, in your words","S-14":"Hold to close the last inch","S-15":"closed by {seat.display_name} · reason required · sealed","S-16":"One person comes off the last inch.","S-17":"your claim to have reached them — never a delivery the wire proved","S-18":"{loud ? 'high need · unreached' : 'unreached'}","S-19":"notice owned by","S-20":"this notice’s context is not readable from this seat","S-21":"a harm correction: this person is owed an apology","S-22":"· waiting","S-23":"unreached · a named human is owed","S-24":"the last inch could not be read from this seat","S-25":"no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat","S-26":"the read failed (${r.status})","S-27":"the read answered with no record","S-28":"Unreached — the last inch","S-29":"No one is unreached — every notice’s audience has been reached, or its last inch is already worked.","S-30":"the close was refused (${r.status})","S-31":"the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.","S-32":"their endpoint is suppressed, and they are still owed this notice on another handle — the obligation survives the suppression.","S-33":"the channel is dead and no clock will fix it — the machine will not try again, so reaching them is a human’s walk.","S-34":"signed, not yet sent","S-35":"withdrawn before it flew","S-36":"drafted, unsigned","S-37":"awaiting signature","S-38":"Notice withdrawn","S-39":"Correction issued","S-40":"Case opened","S-42":"Approve this notice","S-43":"Why this notice, in your words","S-44":"cap · channel order withheld from this read — not yet on the wire","S-47":"Your report is not something the campus can act on.","S-48":"Your report about {place} has been given to {owner role}.","S-49":"The work you reported at {place} has been recorded as done.","S-50":"Your report about {place} is closed. The fix held.","S-52":"Thank you. A person will read this.","S-53":"If this is an emergency, call 911 or campus safety now. Campus follow-up about {place}: the work you reported has been recorded as done. Open the link in this message to tell us whether it held. Reply STOP to opt out of routine texts.","S-54":"You told us about {place}. The work has been recorded as done. One question, from where you are:","S-55":"You reported a door or entrance that could not be used. Can it be used now?","S-56":"Yes · No · I can't tell from here.","S-58":"Verification: {class} chosen by {actor}.","S-59":"Verified: the fix held, attested by {actor}.","S-60":"A harm correction on this card waits for its confession.","S-61":"A harm correction on this card waits for a person to be reached.","S-62":"A harm correction on this card is not yet made right.","S-64":"“Sign out”","S-68":"THE TYPIST IS A NAMED HUMAN. The console's draft well gains the field; the operator's seat is the author; the text is shown in the well exactly as it will render; the sign act signs it. The machine never fills it.","S-70":"A named operator approves each ask","S-71":"every episode still needs its own claim and keeps its own clock","D-01":"You said this was wrong. A named human holds that.","D-02":"You said this was wrong.","D-03":"Answered: {outcome}.","D-04":"you were covered","D-05":"you should have been covered, and a correction follows","D-06":"you were correctly not covered","D-07":"the record has expired under {policy}","D-08":"The person who checked found that our notice did reach you.","D-09":"The person who checked found that you should have been told, and that we did not tell you.","D-10":"The person who checked found the problem was not where you were, so no notice went to you.","D-11":"We no longer keep the record that would show what happened, so we cannot say more than this.","D-12":"If you think that is wrong, report it again and say why.","D-13":"Your report was opened again. We do not know yet what happens next.","D-14":"Your report was looked at again. The campus had decided it was not something the campus can act on, and that decision was wrong. It is back with the campus, and a person will look at it next. We do not know yet who will handle it. You do not need to report it again.","D-15":"DRAFT, not locked","D-16":"DRAFT — not seated","D-17":"Asking is free; acting signs your name. Sign in to {act}.","D-18":"nobody can say whether the message reached them, and the machine will not try again — the last inch is a human’s to walk.","D-19":"We received what you said, and the campus will see it too.","D-20":"We have your report. The campus has not yet decided who will handle it. A person will look at it next.","H-1":"[his sentence: the name of the appeals card, as a screen reader announces it]","H-2":"[his sentence: the calm line when no appeal is open on this campus]","H-3":"[his sentence: the count line of the appeals card, with what the count is a count of]","H-4":"[his sentence: the classification of an appeal this seat holds]","H-5":"[his sentence: the classification of an appeal another seat holds]","H-6":"[his sentence: the classification of an appeal nobody holds]","H-7":"[his sentence: what a seat is told when the appeal contests that seat's own act, so the answer is not that seat's to give]","H-8":"[his sentence: the lead that says these words are hers, written by the person who contests]","H-9":"[his sentence: the answer \"covered\", as the answering seat reads it]","H-10":"[his sentence: the answer \"should have been covered\", as the answering seat reads it]","H-11":"[his sentence: the answer \"correctly not covered\", as the answering seat reads it]","H-12":"[his sentence: the answer \"the record has expired\", as the answering seat reads it]","H-13":"[his sentence: the answer to a contested handling that the first decision stands]","H-14":"[his sentence: the answer to a contested handling that the first decision was wrong and a correction follows]","H-15":"[his sentence: the answer to a contested handling that the record has expired]","H-16":"[his sentence: what she reads on her page when the first decision stands]","H-17":"[his sentence: what she reads on her page when the first decision was wrong and a correction follows]","H-18":"[his sentence: the question above the answer's reason, in the ruled shape that ends \"in your words\"]","H-19":"[his sentence: where the typed reason goes, and that she reads a seated sentence and never the typed reason]","H-20":"[his sentence: that an answer is sealed once and cannot be amended, said before the hold]","H-21":"[his sentence: the consequence of answering, in people, beside the button]","H-22":"[his sentence: what this seat now owes after answering that she should have been covered or that the decision was wrong]","H-23":"[his sentence: the label of the retention-policy field for the record-expired answer]","H-24":"[his sentence: the hold label for answering an appeal]","H-25":"[his sentence: the accountability line of an answer, in the ruled participle-by form]","H-26":"[his sentence: the name of the act by which another seat takes an appeal over, and its reason question]","H-27":"[his sentence: the consequence of taking an appeal over from the seat that holds it]","H-28":"[his sentence: what the row says once an appeal has passed its clock unanswered]","H-29":"[his sentence: what the row says when an appeal has passed its clock and nobody holds it]","H-30":"[his sentence: what the row says when the appeal's own words tripped the emergency wire and that hold is live]","H-31":"[his sentence: the act named after \"Sign in to\" when nobody is signed in and an appeal waits]","H-32":"[his sentence: what a seat is told when the appeal was answered already and that answer stands]","H-33":"[his sentence: the question that asks whether this report is safety-adjacent, which can override a member's routine opt-out]","H-34":"[his sentence: what a seat is told when ratifying replaces an earlier named human's verdict]","H-35":"[his sentence: the name of the not-campus verdict on the console]","H-36":"[his sentence: the consequence of the not-campus verdict: the case closes, she is told, and she may contest it]","H-37":"[his sentence: the reason question for a not-campus verdict, in the ruled shape]","H-38":"[his sentence: the label of the one line a named human types for the people this notice reaches]","H-39":"[his sentence: what the well says when a line is saved and this notice's words have no place for it, so nobody will receive it]","H-40":"[his sentence: that the typed line is signed for at approval and cannot change afterwards]","H-41":"[his sentence: the consequence of withdrawing a signed notice before it is sent: nobody is reached]","H-42":"[his sentence: that attesting here weakens a person-facing check to an operator's word, and that the weakening is recorded]","H-43":"[his sentence: the consequence of attesting: the case closes as verified on this seat's word]","H-44":"[his sentence: the name of this lawful reason for attesting, as a seat reads it]","H-45":"[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]","H-46":"[his sentence: the consequence of approving the ask: one person is asked once, by text]","H-47":"[his sentence: why the reporter cannot be asked, for this refusing term]","H-48":"[his sentence: what the row says of the ask in this state]","H-49":"[his sentence: the question that asks who was harmed, answered by a human and never by the machine]","H-50":"[his sentence: that the name on this correction will stand as the approver of the apology that follows]","H-51":"[his sentence: what the screen says of a correction that is staged and not yet sealed]","H-52":"[his sentence: the hold label and accountability line for naming the harm, if the hold binds]","H-53":"[his sentence: the name of the act that authorizes the apology and sets how long it stands]","H-54":"[his sentence: the label of the apology's end time, which has no default]","H-55":"[his sentence: that the apology goes out under the name of the human who named the harm, and that this seat sets only its clock]","H-56":"[his sentence: the consequence in people: who receives the apology, and that nobody under a live STOP is sent it]","H-57":"[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]","H-58":"[his sentence: the calm line when no emergency handoff is open]","H-59":"[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]","H-60":"[his sentence: the classification of a handoff nobody has claimed]","H-61":"[his sentence: the classification of a handoff a named seat owns]","H-62":"[his sentence: the classification of a handoff whose owner has left the directory]","H-63":"[his sentence: the classification of a handoff whose first deadline was missed]","H-64":"[his sentence: the claim's reason question, hold label and accountability line]","H-65":"[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]","H-66":"[his sentence: what the card says when several emergencies wait at once]","H-67":"[his sentence: the act named after \"Sign in to\" when nobody is signed in and an emergency handoff waits]","H-68":"[his sentence: what the row says of a follow-up nobody has taken]","H-69":"[his sentence: what the row says of a follow-up a named seat has taken, and since when]","H-70":"[his sentence: the name of the act that takes a follow-up]","H-71":"[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]","H-72":"[his sentence: what the row says when a follow-up went untaken past the campus's time]","H-73":"[his sentence: what the operator is told that signing out here does and does not end]"};
+;
+/* hold.js — the hold-to-sign ceremony, as Escalations.tsx builds it, for every
+   [data-ceremony="hold"] on a page: pointer-hold or Space-hold for 900ms
+   (HOLD_MS); Enter is swallowed; release, leaving the button, cancel or blur
+   stops it and nothing is sent. An aria-disabled hold does nothing.
+   R-29: when its latch is on, one press starts the ring, the ring fills on its
+   own over the same 900ms, and a second, separate press commits; Escape, Tab
+   or a click elsewhere stops it. */
+(function (G) {
+  'use strict'
+  const HOLD_MS = 900
+  const timers = new Map()
+  const full = new Set()
+  function say(btn, words) {
+    const root = btn.closest('[data-act-root]') || btn.parentElement
+    let s = root.querySelector(':scope > [data-holdsay]')
+    if (!s) { s = document.createElement('p'); s.className = 'escmeta'; s.setAttribute('role', 'status'); s.setAttribute('data-holdsay', ''); root.appendChild(s) }
+    s.textContent = words
+  }
+  function stop(btn) {
+    const k = btn.getAttribute('data-hold')
+    if (timers.has(k)) { clearTimeout(timers.get(k)); timers.delete(k) }
+    full.delete(k)
+    btn.classList.remove('holding')
+  }
+  function start(btn, onCommit) {
+    const k = btn.getAttribute('data-hold')
+    if (btn.getAttribute('aria-disabled') === 'true' || timers.has(k)) return
+    const latched = btn.hasAttribute('data-latched')
+    btn.classList.add('holding')
+    timers.set(k, setTimeout(() => {
+      timers.delete(k)
+      if (latched) { full.add(k); say(btn, 'The ring is full. Press the hold once more to commit; Escape, Tab or a click elsewhere stops it.'); return }
+      btn.classList.remove('holding')
+      onCommit(k, btn)
+    }, HOLD_MS))
+  }
+  function wire(doc, onCommit) {
+    doc.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('[data-ceremony="hold"]')
+      document.querySelectorAll('[data-ceremony="hold"].holding').forEach((h) => { if (h !== b && h.hasAttribute('data-latched')) stop(h) })
+      if (!b || b.hasAttribute('data-latched')) return
+      start(b, onCommit)
+    })
+    for (const t of ['pointerup', 'pointerleave', 'pointercancel']) {
+      doc.addEventListener(t, (e) => { const b = e.target.closest && e.target.closest('[data-ceremony="hold"]'); if (b && !b.hasAttribute('data-latched')) stop(b) }, true)
+    }
+    doc.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ceremony="hold"]')
+      if (!b || !b.hasAttribute('data-latched')) return
+      const k = b.getAttribute('data-hold')
+      if (full.has(k)) { stop(b); onCommit(k, b) } else if (!timers.has(k)) start(b, onCommit)
+    })
+    doc.addEventListener('keydown', (e) => {
+      const b = e.target.closest && e.target.closest('[data-ceremony="hold"]')
+      if (e.key === 'Escape') { document.querySelectorAll('[data-ceremony="hold"].holding').forEach(stop); return }
+      if (!b) return
+      if (b.hasAttribute('data-latched')) return // its click handles Enter and Space alike
+      if (e.key === 'Enter') { e.preventDefault(); return }
+      if (e.key === ' ') { e.preventDefault(); if (!e.repeat) start(b, onCommit) }
+    })
+    doc.addEventListener('keyup', (e) => { const b = e.target.closest && e.target.closest('[data-ceremony="hold"]'); if (b && e.key === ' ' && !b.hasAttribute('data-latched')) stop(b) })
+    doc.addEventListener('focusout', (e) => { const b = e.target.closest && e.target.closest('[data-ceremony="hold"]'); if (b) stop(b) })
+  }
+  G.HOLD = { wire, stop, say, HOLD_MS }
+})(window)
+
+;
+
+(function(){
+  'use strict'
+  // the hold works on every frame; a completed hold here sends nothing
+  window.HOLD.wire(document, function (k, btn) {
+    window.HOLD.say(btn, 'The hold completed. Nothing is sent from this page of frames: the states that follow are drawn as their own frames below (sending, done, each refusal), and the live room sends to its pretend record.')
+  })
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t) return
+    if (t.hasAttribute('data-latch')) {
+      var on = t.getAttribute('aria-pressed') !== 'true'
+      t.setAttribute('aria-pressed', on ? 'true' : 'false')
+      var root = t.closest('[data-act-root]'); var h = root && root.querySelector('[data-ceremony="hold"]')
+      if (h) { if (on) h.setAttribute('data-latched', ''); else h.removeAttribute('data-latched') }
+      return
+    }
+    if (t.hasAttribute('data-disclose')) {
+      var open = t.getAttribute('aria-expanded') === 'true'
+      var panel = document.getElementById(t.getAttribute('aria-controls'))
+      if (panel && panel.children.length) { t.setAttribute('aria-expanded', open ? 'false' : 'true'); panel.hidden = open; return }
+      var sec = t.closest('section[data-inv]')
+      var note = sec && sec.querySelector('[data-frame-note]')
+      if (!note && sec) { note = document.createElement('p'); note.className = 'escmeta'; note.setAttribute('role', 'status'); note.setAttribute('data-frame-note', ''); t.parentElement.after(note) }
+      if (note) note.textContent = 'This door opens the act. Its open states are drawn as the frames that follow this one (rest, ready, and the rest).'
+    }
+  })
+})()
+
+</script>
+</body>
+</html>

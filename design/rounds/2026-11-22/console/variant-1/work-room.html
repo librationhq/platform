@@ -1,0 +1,1069 @@
+<!doctype html>
+<html lang="en" class="console">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work rooms — variant 1, the room</title>
+<style>
+
+
+.console {
+  
+  --field: #0d0e10;
+  --raised: #17181b;
+  --raised-hi: #1b1c20;
+  --sunk: #08090b;
+
+  
+  --hair: rgba(235, 237, 240, .09);
+  --hair2: rgba(235, 237, 240, .055);
+  --hair-strong: rgba(235, 237, 240, .18);
+  --top-hi: rgba(255, 255, 255, .055);
+  --sh1: 0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0, 0, 0, .85);
+  --sh2: 0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0, 0, 0, .9);
+
+  
+  --ink: #e8eaed;
+  --ink-soft: #a9b3c9;
+  --ink-muted: #8792ab;
+  --acc: #e8eaed;          
+  --acc-hi: #ffffff;
+  --on-acc: #101214;
+  --acc-line: rgba(232, 234, 237, .22);
+  
+  --acc-wash: #1d1f24;
+
+  
+  --on-acc-soft: rgba(16, 18, 20, .72);
+
+  
+  --seal: #46b99a;
+  --seal-text: #5fcbad;
+  --seal-wash: #0c1b18;
+  --seal-line: rgba(70, 185, 154, .3);
+  
+  --seal-deep: #46b99a;
+  --on-seal: #04140f;
+  
+  --on-seal-soft: rgba(4, 20, 15, .72);
+
+  --struct-text: #909bb4;
+  --struct-wash: #14161a;
+
+  --warn-text: #e2ab55;
+  --warn-wash: #1d1610;
+  
+  --warn-line: rgba(221, 160, 74, .3);
+
+  
+  --alarm-text: #ec8580;
+  --alarm-wash: #211112;
+
+  
+  
+  --sandbox-field: #000000;
+  --sandbox-ink: #a9b3c9;
+  --sandbox-warn: #e2ab55;
+
+  
+  --ui: 'Switzer', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', monospace;
+
+  
+  
+  --fs-brief: 21px;      
+  --fs-count: 19px;      
+  --fs-act: 18px;        
+  --fs-case: 17px;       
+  --fs-brief-m: 16.5px;  
+  --fs-body: 16px;       
+  --fs-entry-l: 15.5px;  
+  --fs-entry: 15px;      
+  --fs-btn-m: 14.5px;    
+  --fs-link: 14px;       
+  --fs-note: 13.5px;     
+  --fs-meta: 13px;       
+  --fs-caption: 12.5px;  
+  --fs-fine: 12px;       
+  --fs-mast: 11.5px;     
+  --fs-kicker: 11px;     
+  --fs-chip: 10.5px;     
+  --fs-seal: 10px;       
+  --fs-seal-m: 9px;      
+
+  
+  --r-sm: 7px;   
+  --r-md: 11px;  
+  --r-lg: 14px;  
+  --r-xl: 20px;  
+
+  
+  
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --dur-materialize: 260ms;   
+  --dur-stagger: 40ms;
+  --dur-hold-sign: 900ms;     
+  --dur-hold-drain: 450ms;    
+  --dur-freeze-cover: 180ms;  
+  --dur-freeze-throw: 3000ms; 
+  --dur-theme: 200ms;         
+  --dur-seal-tick: 320ms;     
+}
+
+
+@media (prefers-color-scheme: light) {
+  .console {
+    --field: #f1f2f4;
+    --raised: #ffffff;
+    --raised-hi: #ffffff;
+    --sunk: #e5e7ea;
+
+    --hair: rgba(23, 25, 28, .1);
+    --hair2: rgba(23, 25, 28, .06);
+    --hair-strong: rgba(23, 25, 28, .2);
+    --top-hi: rgba(255, 255, 255, .55);
+    --sh1: 0 1px 2px rgba(20, 22, 25, .06), 0 2px 8px rgba(20, 22, 25, .05);
+    --sh2: 0 4px 14px rgba(20, 22, 25, .09), 0 10px 34px rgba(20, 22, 25, .08);
+
+    --ink: #1b1d20;
+    --ink-soft: #3a4459;
+    --ink-muted: #46536e;
+    --acc: #1b1d20;
+    --acc-hi: #26282c;
+    --on-acc: #ffffff;
+    --acc-line: rgba(27, 29, 32, .24);
+    --acc-wash: #e7e9ec;
+    --on-acc-soft: rgba(255, 255, 255, .75);  
+
+    --seal: #0f6f5c;
+    --seal-text: #0f6f5c;
+    --seal-wash: #e4f4ec;
+    --seal-line: rgba(15, 111, 92, .3);
+    --seal-deep: #0d5f4f;
+    --on-seal: #ffffff;
+    --on-seal-soft: rgba(255, 255, 255, .85);  
+
+    --struct-text: #4a5670;
+    --struct-wash: #eaecee;
+
+    --warn-text: #7d590f;
+    --warn-wash: #f5ecdd;
+    --warn-line: rgba(125, 89, 15, .32);
+
+    --alarm-text: #b3362e;
+    --alarm-wash: #f8e9e7;
+
+    
+    --sandbox-field: #1b1d20;
+    --sandbox-ink: #ede9e0;
+    --sandbox-warn: #e2ab55;
+  }
+}
+
+
+
+
+.console {
+  background: var(--field);
+  color: var(--ink);
+  font: var(--fs-body) / 1.6 var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.console *, .console *::before, .console *::after { box-sizing: border-box; }
+
+
+.console .mono { font-family: var(--mono); }
+.console .meta {
+  font: 500 var(--fs-meta) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .kicker {
+  font: 500 var(--fs-kicker) / 1.6 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+
+.console .fill {
+  background: linear-gradient(var(--acc-hi), var(--acc));
+  color: var(--on-acc);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-entry) / 1.2 var(--ui);
+  padding: 13px 22px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset,
+              0 2px 6px -2px rgba(0, 0, 0, .4);
+}
+.console .fill small {
+  display: block;
+  font: 500 var(--fs-chip) / 1.4 var(--ui);
+  color: var(--on-acc-soft);
+  margin-top: 3px;
+}
+
+
+.console .ghost {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  font: 500 var(--fs-link) / 1.2 var(--ui);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+
+.console .quiet {
+  background: none;
+  border: 1px solid var(--hair-strong);
+  color: var(--ink-soft);
+  border-radius: var(--r-md);
+  font: 500 var(--fs-meta) / 1.2 var(--ui);
+  padding: 10px 14px;
+}
+
+
+.console .card {
+  background: linear-gradient(var(--raised-hi), var(--raised));
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh1);
+}
+.console .well { background: var(--sunk); border-radius: var(--r-md); }
+
+
+.console .sealchip {
+  color: var(--seal-text);
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .sealchip::before { content: "\26D3 "; }
+
+
+.console :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+
+.console .sandbox {
+  background: var(--sandbox-field);
+  color: var(--sandbox-ink);
+  text-align: center;
+  font: var(--fs-caption) / 1.6 var(--ui);
+  padding: 6px;
+}
+.console .sandbox b { color: var(--sandbox-warn); font-weight: 600; }
+.console .safety {
+  border-bottom: 1px solid var(--hair);
+  text-align: center;
+  font-size: var(--fs-link);
+  padding: 8px 14px;
+  color: var(--ink-muted);
+}
+.console .safety b { color: var(--ink-soft); font-weight: 600; }
+.console .safety .mono { font-size: var(--fs-meta); color: var(--ink); }
+
+
+.console .kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-meta);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .kv:last-child { border-bottom: none; }
+.console .kv .k { color: var(--ink-muted); }
+.console .kv .v { font-weight: 500; }
+.console .kv .v.seal { color: var(--seal-text); }
+.console .kv .v.warn { color: var(--warn-text); }
+
+
+.console .railcard { padding: 14px 16px; margin-bottom: 14px; }
+.console .railcard h4 {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 9px;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .console *:not([data-safety-motion]),
+  .console *:not([data-safety-motion])::before,
+  .console *:not([data-safety-motion])::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+
+
+
+main.console {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  
+  min-height: 100vh;
+}
+
+
+.console .surface {
+  max-width: 1040px;
+  margin: 0 auto;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  box-shadow: var(--sh2);
+  
+  padding: 36px 32px 48px;
+}
+
+
+.console .mast {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 auto 44px;
+  max-width: 640px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.console .wordmark {
+  font: 600 var(--fs-entry) / 1 var(--ui);
+  letter-spacing: .34em;
+}
+
+.console .mast .meta {
+  color: var(--ink-muted);
+  font-size: var(--fs-mast);
+}
+
+
+.console .room {
+  display: grid;
+  grid-template-columns: 1fr 288px;
+  gap: 16px;
+}
+.console .rail {
+  grid-column: 2;
+}
+@media (max-width: 920px) {
+  .console .room {
+    grid-template-columns: 1fr;
+  }
+  .console .rail {
+    grid-column: auto;
+  }
+}
+
+
+
+
+.console .ledgrid {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+
+.console .lhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.console .lhead h3 {
+  font: 600 var(--fs-brief) / 1.3 var(--ui);
+}
+.console .lhead .verify {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+}
+.console .lhead .verify .sealchip {
+  font-size: var(--fs-chip);
+}
+
+
+.console .lentry {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .lentry .when {
+  text-align: right;
+  font: 500 var(--fs-kicker) / 1.7 var(--mono);
+  color: var(--ink-muted);
+}
+
+.console .lentry h4 {
+  font: 600 var(--fs-entry-l) / 1.4 var(--ui);
+}
+
+.console .lentry h4.mono {
+  font-family: var(--mono);
+}
+.console .lentry .who {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin: 1px 0 3px;
+}
+.console .lentry .who b {
+  color: var(--ink-soft);
+}
+
+
+.console .breakage {
+  background: var(--alarm-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .breakage b {
+  color: var(--alarm-text);
+}
+
+
+.console .exportrow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.console .sealbtn {
+  background: linear-gradient(var(--seal), var(--seal-deep));
+  color: var(--on-seal);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-link) / 1.2 var(--ui);
+  padding: 12px 18px;
+}
+
+.console .sealbtn small {
+  display: block;
+  font: 500 var(--fs-seal) / 1.4 var(--ui);
+  color: var(--on-seal-soft);
+  margin-top: 3px;
+}
+.console .exportnote {
+  font-size: var(--fs-fine);
+  color: var(--ink-muted);
+  max-width: 320px;
+}
+
+
+
+
+.console .caseroom { max-width: 760px; }
+
+
+.console .casenote { padding: 20px 22px; margin-bottom: 16px; }
+
+.console .casenote h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 4px 0 12px;
+}
+
+
+.console .notekick { color: var(--struct-text); margin-bottom: 2px; }
+.console .notekick.attn { color: var(--warn-text); }
+
+
+.console .entry { padding: 9px 0; border-bottom: 1px solid var(--hair2); }
+.console .entry:last-child { border-bottom: none; }
+.console .entry .said {
+  display: block;
+  font: var(--fs-entry) / 1.4 var(--ui);
+  color: var(--ink);
+}
+.console .entry .prov {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+
+.console .entry.presumed .said {
+  font-style: italic;
+  color: var(--ink-soft);
+  border-bottom: 1px dotted var(--hair-strong);
+  padding-bottom: 4px;
+}
+.console .entry.presumed .prov b { color: var(--warn-text); font-weight: 600; }
+
+.console .entry.withheld .said { color: var(--ink-soft); }
+
+
+.console .deliverypanel { margin-top: 14px; }
+.console .nodeliv { font-size: var(--fs-caption); color: var(--ink-muted); }
+
+
+.console .fate {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  padding: 4px 0;
+}
+.console .fate b { font-weight: 700; }
+.console .fate.held b { color: var(--warn-text); }
+.console .fate.gone b { color: var(--ink-soft); }
+
+
+.console .confession {
+  margin-top: 10px;
+  background: var(--struct-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .confession b { color: var(--warn-text); }
+
+
+.console .theact { margin-top: 16px; }
+
+.console .theact h4 {
+  font: 600 var(--fs-act) / 1.3 var(--ui);
+  margin: 2px 0 10px;
+}
+
+
+.console .draftwell {
+  padding: 13px 15px;
+  font-size: var(--fs-entry);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 10px 0 12px;
+}
+
+
+.console .terms {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+}
+.console .terms b { color: var(--ink); font-weight: 600; }
+.console .terms b.warn { color: var(--warn-text); }
+
+.console .termsmeta {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin: 0 0 12px;
+}
+
+
+.console .reasonlabel {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+.console .reasonin {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+
+.console .actrow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.console .signhold { position: relative; }
+.console .signhold:disabled { opacity: .55; }
+
+.console .wnote {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  max-width: 240px;
+  margin: 0;
+}
+.console .wnote b { color: var(--ink); font-weight: 600; }
+
+.console .wnote .wmeta {
+  display: block;
+  font: 500 var(--fs-seal) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-top: 4px;
+}
+
+
+.console .holdring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--on-acc);
+  border-radius: var(--r-md);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.console .signhold.holding .holdring {
+  animation: holdfill var(--dur-hold-sign) var(--ease) forwards;
+}
+@keyframes holdfill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+
+.console .theact .refused,
+.console .escact .refused,
+.console .freezebox .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 12px 0 0;
+}
+
+.console .unsigned {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+
+.console .signin {
+  max-width: 380px;
+  padding: 22px 24px;
+  margin: 0 auto 16px;
+}
+
+.console .signin h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 0 0 14px;
+}
+.console .signin label {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+
+.console .signin input {
+  display: block;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.console .signin .fill { width: 100%; }
+
+.console .signin a.fill {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.console .signin .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 0 0 14px;
+}
+
+
+
+.console .escalations,
+.console .quarantine,
+.console .storm,
+.console .dispatch,
+.console .holds { max-width: 760px; margin-bottom: 16px; }
+
+
+.console .esccalm { color: var(--ink-soft); font-size: var(--fs-body); }
+
+
+.console .escrefused { color: var(--warn-text); font-size: var(--fs-caption); }
+
+.console .stormbrief {
+  
+  font: 400 var(--fs-act) / 1.4 var(--ui);
+  max-width: 720px;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.console .stormbrief .needs {
+  
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--warn-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.console .storm .esccard { margin-bottom: 10px; }
+.console .dispatch .esccard { margin-bottom: 10px; }
+
+.console .holds .esccard { margin-bottom: 10px; }
+.console .escrefused b { font-weight: 600; }
+
+
+.console .esccard { padding: 16px 18px; }
+.console .esccard .escwhat {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 10px;
+}
+
+
+.console .esc { padding: 10px 0; border-bottom: 1px solid var(--hair2); }
+.console .esc:last-child { border-bottom: none; }
+
+
+.console .esc.high {
+  border-left: 2px solid var(--warn-line);
+  border-bottom: none;
+  padding: 12px 0 12px 12px;
+  margin-bottom: 8px;
+}
+
+
+.console .esckick {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+.console .esc.high .esckick { color: var(--warn-text); font-weight: 600; }
+
+
+.console .escwho {
+  font: 600 var(--fs-entry) / 1.4 var(--mono);
+  color: var(--ink);
+}
+
+
+.console .escwhy {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+
+.console .escmeta {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+
+.console .escact { margin-top: 10px; }
+
+.console .escact .reasonin { max-width: 340px; margin-bottom: 10px; }
+
+
+.console .freezebox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
+.console .freezebox .wnote { max-width: none; margin: 0 0 10px; }
+
+.console .freezebox .reasonin { max-width: 100%; margin-bottom: 10px; }
+
+.console .freezecover { padding: 0; }
+
+
+.console .freezeface {
+  animation: freezeuncover var(--dur-freeze-cover) var(--ease) both;
+}
+@keyframes freezeuncover {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+
+.console .freezethrow {
+  background: var(--alarm-wash);
+  color: var(--alarm-text);
+  border: 1px solid var(--alarm-text);
+  box-shadow: none;
+}
+
+.console .freezethrow small { color: var(--alarm-text); }
+
+.console .freezethrow .holdring { border-color: var(--alarm-text); }
+
+
+.console .signhold.holding .holdring.freezering {
+  animation-duration: var(--dur-freeze-throw);
+}
+
+
+
+.console .ledger-cutoff {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.console .ledger-cutoff label { font-size: var(--fs-meta); }
+.console .ledger-cutoff input {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font: var(--fs-note) / 1.5 var(--mono);
+  padding: 10px 12px;
+}
+.console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+.console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.console .ledger-cutoff-controls button { min-height: 44px; }
+.console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
+.console .ledger-cutoff-result dl { margin: 0; }
+.console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+.console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+.console .ledger-cutoff-result p, .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }
+
+
+.console .card.theact { padding: 20px 22px; max-width: 600px; }
+.console .cr-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.console .cr-head h3 { font: 600 var(--fs-brief) / 1.3 var(--ui); }
+.console .cr-head .sub { font-size: var(--fs-meta); color: var(--ink-muted); margin-top: 3px; }
+.console .entries { padding: 6px 18px; margin-bottom: 16px; }
+.console .panel { padding: 16px 18px; margin-bottom: 14px; }
+.console .panel h4 { font: 600 var(--fs-kicker) / 1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--struct-text); margin-bottom: 10px; }
+.console .grave { margin-top: 16px; }
+.console .grave details + details { border-top: 1px solid var(--hair2); }
+.console .grave summary { cursor: pointer; list-style: none; padding: 12px 18px; font-size: var(--fs-meta); color: var(--ink-muted); display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.console .grave summary::-webkit-details-marker { display: none; }
+.console .grave .inner { padding: 2px 18px 18px; font-size: var(--fs-note); color: var(--ink-soft); }
+
+
+html.console { min-height: 100%; }
+.console body { margin: 0; background: var(--field); }
+.console h1, .console h2, .console h3, .console h4, .console h5, .console p, .console ul, .console ol, .console dl, .console dd, .console fieldset, .console legend, .console figure { margin: 0; }
+.console a { color: var(--ink-soft); text-underline-offset: 4px; }
+.console .mono { overflow-wrap: anywhere; }
+.console .safety a { color: var(--ink); }
+.console b, .console strong { font-weight: 600; }
+.console .safety strong { color: var(--ink-soft); }
+
+/* R-3 · R-17 — the two new seat-scoped cards take the lanes' shared rule */
+.console .appeals, .console .handoffs { max-width: 760px; margin-bottom: 16px; }
+.console .appeals .esccard, .console .handoffs .esccard, .console .escalations .esccard { margin-bottom: 10px; }
+.console .lanename { font: 500 var(--fs-kicker) / 1.6 var(--mono); letter-spacing: .06em; color: var(--ink-muted); margin: 0 0 6px; }
+.console .rowdoor { margin-top: 10px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.console a.quiet { display: inline-block; text-decoration: none; }
+.console .reasonlabel .req, .console legend .req { color: var(--ink-muted); }
+
+/* R-1 · R-27 — sign-out in the masthead, and the .ghost given a 24px target */
+.console .seatline { display: inline-flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.console .ghost { padding: 6px 0; min-height: 24px; cursor: pointer; }
+.console .quiet { cursor: pointer; min-height: 24px; }
+
+/* R-30 — the unarmed hold says why, in text */
+.console .fill[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.console .unarmed { font-size: var(--fs-caption); color: var(--ink-muted); margin: 8px 0 0; max-width: 420px; }
+
+/* fields the built acts did not need: a radio group, a select, a text area */
+.console fieldset { border: none; padding: 0; margin: 0 0 14px; min-width: 0; }
+.console legend { font-size: var(--fs-meta); color: var(--ink-muted); margin-bottom: 4px; padding: 0; }
+.console .choice { display: flex; gap: 10px; align-items: center; padding: 4px 0; font-size: var(--fs-note); color: var(--ink); cursor: pointer; }
+.console .choice input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--ink); }
+.console .choice .mono { color: var(--ink-muted); }
+.console .choice label { cursor: pointer; flex: 1; min-width: 0; }
+.console textarea.reasonin { resize: vertical; min-height: 72px; line-height: 1.5; }
+.console select.reasonin { appearance: auto; }
+.console .reasonin[aria-invalid="true"] { border-color: var(--warn-text); }
+.console .reasonin:disabled { color: var(--ink-soft); }
+/* a date-time field takes focus in its own parts; its ring is the ink ring all the same */
+.console input[type="datetime-local"]:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* R-8 — what her page will say, quoted to the seat before the hold */
+.console .herpage p { margin: 0; }
+.console .herpage p + p { margin-top: 8px; }
+.console .herpage small { display: block; font-size: var(--fs-seal); color: var(--ink-muted); margin-top: 1px; }
+.console .result { font-size: var(--fs-note); color: var(--ink); margin: 0 0 10px; }
+.console .stack > * + * { margin-top: 10px; }
+
+/* R-23 — rows with fields and a hold at 320 pixels: the hold stays full width and heavy */
+@media (max-width: 640px) {
+  .console .surface { padding: 20px 14px 28px; border-radius: var(--r-lg); }
+  .console .actrow .fill { width: 100%; }
+  .console .wnote { max-width: none; }
+  .console .card.theact, .console .entries, .console .panel, .console .esccard { padding-left: 14px; padding-right: 14px; }
+  .console .grave summary, .console .grave .inner { padding-left: 14px; padding-right: 14px; }
+  .console .lentry { grid-template-columns: 48px 1fr; gap: 10px; }
+  .console .cr-head h3 { font-size: var(--fs-act); }
+  .console .kv { flex-wrap: wrap; gap: 0 12px; }
+}
+.console .lentry h5 { font: 600 var(--fs-entry-l) / 1.4 var(--ui); }
+.console .lentry h5.mono { font-family: var(--mono); }
+.console .kv .v { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+
+/* ── PROTOTYPE SCAFFOLDING — not product; the build would carry none of it ── */
+.console .page { max-width: 1040px; margin: 0 auto; padding: 0 16px 72px; }
+.console .protohead { padding: 28px 0 0; max-width: 760px; }
+.console .protohead h1 { font: 600 var(--fs-brief) / 1.3 var(--ui); }
+.console .protohead p { color: var(--ink-soft); font-size: var(--fs-link); margin-top: 8px; }
+.console .protohead ul { color: var(--ink-soft); font-size: var(--fs-link); margin-top: 8px; padding-left: 20px; }
+.console .protohead li { padding: 3px 0; }
+.console .framebox { margin: 56px 0 0; }
+.console .framelabel { font: 500 var(--fs-kicker) / 1.6 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
+.console .framebox h2 { font: 600 var(--fs-act) / 1.35 var(--ui); margin: 2px 0 4px; }
+.console .framewhy { font-size: var(--fs-note); color: var(--ink-muted); max-width: 700px; margin: 0 0 14px; }
+.console .framenav { margin: 12px 0 0; font-size: var(--fs-note); color: var(--ink-muted); }
+.console .framenav a { display: inline-block; padding: 4px 2px; min-width: 24px; text-align: center; margin-left: 12px; }
+.console .regbox { border: 1px dashed var(--hair-strong); border-radius: var(--r-md); padding: 10px 12px; margin: 12px 0; }
+.console .regnote { font-size: var(--fs-caption); color: var(--ink-muted); line-height: 1.55; }
+.console .reglead { font: 600 var(--fs-seal) / 1.8 var(--mono); letter-spacing: .06em; color: var(--ink-soft); }
+.console .regbox > .regnote + * { margin-top: 10px; }
+.console .statelist { max-width: 760px; margin-top: 24px; }
+.console .statelist h2 { font: 600 var(--fs-act) / 1.35 var(--ui); margin: 28px 0 6px; }
+.console .statelist ol { padding-left: 0; list-style: none; }
+.console .statelist li { padding: 5px 0; border-bottom: 1px solid var(--hair2); font-size: var(--fs-note); color: var(--ink-muted); }
+.console .statelist li a { color: var(--ink); font-family: var(--mono); font-size: var(--fs-meta); }
+body:has(.framebox:target) .framebox:not(:target) { display: none; }
+body:has(.framebox:target) .protohead { display: none; }
+
+</style>
+</head>
+<body>
+<header id="strips">
+<div class="safety" role="note" aria-label="Emergency guidance"><strong>Emergency?</strong> Call <strong><a href="tel:911">911</a></strong> now, or Campus Safety at <strong><a href="tel:555-0199">555-0199 (demo)</a></strong>. This page never waits on AI for an emergency. <a href="#strip-note">Is this an emergency?</a></div>
+<div class="sandbox" data-words="S-01"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</div>
+</header>
+<main class="page">
+<div class="protohead">
+<h1>Work order, the reporter’s question, attestation, reopening</h1>
+<p>On the Aspen entrance card the ask stands above and attestation folds below it, because asking her is the default and attesting is the floor. <a href="states.html">Every state</a>.</p>
+</div>
+<article class="framebox" id="OA-6--absent" aria-labelledby="OA-6--absent-h"><p class="framelabel">OA-6/absent · inherits AP-3</p><h2 id="OA-6--absent-h" tabindex="-1">Already closed</h2><p class="framewhy">The work order is closed: no control.</p><section data-inv="OA-6/absent" data-inherits="AP-3" aria-labelledby="OA-6--absent-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa6a-room"><div class="cr-head"><div><h3 id="oa6a-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="Late disposition facts"><div class="card esccard"><div class="escwhat">work order</div><p class="escmeta"><span class="mono">wo-2207 · linked</span> · created <span class="mono">Fri 01:58</span> · local close causes <span class="mono">not recorded</span> · Foreign cancellation is unknown; local closure is not a vendor receipt.</p><p class="escmeta"><span class="mono">wo-2207 · closed</span> · cause <span class="mono">done</span></p></div></section></section></div></section></article>
+<article class="framebox" id="OA-6--rest" aria-labelledby="OA-6--rest-h"><p class="framelabel">OA-6/rest · inherits AP-3</p><h2 id="OA-6--rest-h" tabindex="-1">Close the work order: no cause chosen</h2><p class="framewhy">The causes do different things, and the frame says what each does.</p><section data-inv="OA-6/rest" data-inherits="AP-3" aria-labelledby="OA-6--rest-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa6r-room"><div class="cr-head"><div><h3 id="oa6r-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_in_progress</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="Late disposition facts"><div class="card esccard"><div class="escwhat">work order</div><p class="escmeta"><span class="mono">wo-2207 · linked</span> · created <span class="mono">Fri 01:58</span> · local close causes <span class="mono">not recorded</span> · Foreign cancellation is unknown; local closure is not a vendor receipt.</p><fieldset id="oa6r-cause"><legend>Cause <span class="mono">cause</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa6r-cause-0" name="oa6r-cause" value="done"><label for="oa6r-cause-0"><span class="mono">done</span> — the case moves to work done</label></div><div class="choice"><input type="radio" id="oa6r-cause-1" name="oa6r-cause" value="released"><label for="oa6r-cause-1"><span class="mono">released</span> — the lease is released; the case does not move</label></div><div class="choice"><input type="radio" id="oa6r-cause-2" name="oa6r-cause" value="cancelled"><label for="oa6r-cause-2"><span class="mono">cancelled</span> — the lease is released; the case does not move</label></div></fieldset><div class="regbox" data-register="R-15"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-15</span> — the three causes are wire words outside the lexicon’s registries; shown raw, each with what the route does with it.</p></div><label class="reasonlabel" for="oa6r-note">Note <span class="req">(optional)</span></label><textarea id="oa6r-note" class="reasonin" rows="3"></textarea><div class="actrow"><button type="button" class="fill signhold" id="oa6r-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa6r-weight oa6r-missing" data-needs="oa6r-cause" data-next="#OA-6--done" data-missing="oa6r-missing">Hold to close the work order<small>closed by Dean Rivera · cause required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa6r-weight"><b>One work order closes locally.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">workorder.closed · a local close — not the vendor’s word</span></p></div><p class="unarmed" id="oa6r-missing">Not armed: no cause is chosen.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-6--ready-done" aria-labelledby="OA-6--ready-done-h"><p class="framelabel">OA-6/ready-done · inherits AP-3</p><h2 id="OA-6--ready-done-h" tabindex="-1">Ready: done</h2><p class="framewhy">The case moves to work done; nothing is verified by this; her page will say S-49.</p><section data-inv="OA-6/ready-done" data-inherits="AP-3" aria-labelledby="OA-6--ready-done-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa6d-room"><div class="cr-head"><div><h3 id="oa6d-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_in_progress</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="Late disposition facts"><div class="card esccard"><div class="escwhat">work order</div><p class="escmeta"><span class="mono">wo-2207 · linked</span> · created <span class="mono">Fri 01:58</span> · local close causes <span class="mono">not recorded</span> · Foreign cancellation is unknown; local closure is not a vendor receipt.</p><fieldset id="oa6d-cause"><legend>Cause <span class="mono">cause</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa6d-cause-0" name="oa6d-cause" value="done" checked><label for="oa6d-cause-0"><span class="mono">done</span> — the case moves to work done</label></div><div class="choice"><input type="radio" id="oa6d-cause-1" name="oa6d-cause" value="released"><label for="oa6d-cause-1"><span class="mono">released</span> — the lease is released; the case does not move</label></div><div class="choice"><input type="radio" id="oa6d-cause-2" name="oa6d-cause" value="cancelled"><label for="oa6d-cause-2"><span class="mono">cancelled</span> — the lease is released; the case does not move</label></div></fieldset><div class="regbox" data-register="R-15"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-15</span> — the three causes are wire words outside the lexicon’s registries; shown raw, each with what the route does with it.</p></div><label class="reasonlabel" for="oa6d-note">Note <span class="req">(optional)</span></label><textarea id="oa6d-note" class="reasonin" rows="3">Door closer replaced; tested open and shut ten times.</textarea><p class="terms"><b>The case moves to work done; nothing is verified by this.</b></p><p class="reasonlabel" id="oa6d-herpage">Her page will read:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa6d-herpage"><p><span data-words="S-49">The work you reported at Aspen Hall has been recorded as done.</span></p></div><div class="actrow"><button type="button" class="fill signhold" id="oa6d-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa6d-weight" data-needs="oa6d-cause" data-next="#OA-6--done" data-missing="oa6d-missing">Hold to close the work order<small>closed by Dean Rivera · cause required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa6d-weight"><b>One work order closes locally.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">workorder.closed · a local close — not the vendor’s word</span></p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section><nav class="framenav" aria-label="Prototype: where OA-6/ready-done leads">Prototype · <a href="#OA-6--done">hold: done</a></nav></article>
+<article class="framebox" id="OA-6--ready-released" aria-labelledby="OA-6--ready-released-h"><p class="framelabel">OA-6/ready-released · inherits AP-3</p><h2 id="OA-6--ready-released-h" tabindex="-1">Ready: released</h2><p class="framewhy">The lease is released; the case does not move.</p><section data-inv="OA-6/ready-released" data-inherits="AP-3" aria-labelledby="OA-6--ready-released-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa6l-room"><div class="cr-head"><div><h3 id="oa6l-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_in_progress</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="Late disposition facts"><div class="card esccard"><div class="escwhat">work order</div><p class="escmeta"><span class="mono">wo-2207 · linked</span> · created <span class="mono">Fri 01:58</span> · local close causes <span class="mono">not recorded</span> · Foreign cancellation is unknown; local closure is not a vendor receipt.</p><fieldset id="oa6l-cause"><legend>Cause <span class="mono">cause</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa6l-cause-0" name="oa6l-cause" value="done"><label for="oa6l-cause-0"><span class="mono">done</span> — the case moves to work done</label></div><div class="choice"><input type="radio" id="oa6l-cause-1" name="oa6l-cause" value="released" checked><label for="oa6l-cause-1"><span class="mono">released</span> — the lease is released; the case does not move</label></div><div class="choice"><input type="radio" id="oa6l-cause-2" name="oa6l-cause" value="cancelled"><label for="oa6l-cause-2"><span class="mono">cancelled</span> — the lease is released; the case does not move</label></div></fieldset><div class="regbox" data-register="R-15"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-15</span> — the three causes are wire words outside the lexicon’s registries; shown raw, each with what the route does with it.</p></div><label class="reasonlabel" for="oa6l-note">Note <span class="req">(optional)</span></label><textarea id="oa6l-note" class="reasonin" rows="3"></textarea><p class="terms"><b>The lease is released; the case does not move.</b></p><div class="actrow"><button type="button" class="fill signhold" id="oa6l-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa6l-weight" data-needs="oa6l-cause" data-next="#OA-6--done" data-missing="oa6l-missing">Hold to close the work order<small>closed by Dean Rivera · cause required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa6l-weight"><b>One work order closes locally.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">workorder.closed · a local close — not the vendor’s word</span></p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-6--ready-cancelled" aria-labelledby="OA-6--ready-cancelled-h"><p class="framelabel">OA-6/ready-cancelled · inherits AP-3</p><h2 id="OA-6--ready-cancelled-h" tabindex="-1">Ready: cancelled</h2><p class="framewhy">As released.</p><section data-inv="OA-6/ready-cancelled" data-inherits="AP-3" aria-labelledby="OA-6--ready-cancelled-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa6c-room"><div class="cr-head"><div><h3 id="oa6c-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_in_progress</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="Late disposition facts"><div class="card esccard"><div class="escwhat">work order</div><p class="escmeta"><span class="mono">wo-2207 · linked</span> · created <span class="mono">Fri 01:58</span> · local close causes <span class="mono">not recorded</span> · Foreign cancellation is unknown; local closure is not a vendor receipt.</p><fieldset id="oa6c-cause"><legend>Cause <span class="mono">cause</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa6c-cause-0" name="oa6c-cause" value="done"><label for="oa6c-cause-0"><span class="mono">done</span> — the case moves to work done</label></div><div class="choice"><input type="radio" id="oa6c-cause-1" name="oa6c-cause" value="released"><label for="oa6c-cause-1"><span class="mono">released</span> — the lease is released; the case does not move</label></div><div class="choice"><input type="radio" id="oa6c-cause-2" name="oa6c-cause" value="cancelled" checked><label for="oa6c-cause-2"><span class="mono">cancelled</span> — the lease is released; the case does not move</label></div></fieldset><div class="regbox" data-register="R-15"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-15</span> — the three causes are wire words outside the lexicon’s registries; shown raw, each with what the route does with it.</p></div><label class="reasonlabel" for="oa6c-note">Note <span class="req">(optional)</span></label><textarea id="oa6c-note" class="reasonin" rows="3"></textarea><p class="terms"><b>The lease is released; the case does not move.</b></p><div class="actrow"><button type="button" class="fill signhold" id="oa6c-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa6c-weight" data-needs="oa6c-cause" data-next="#OA-6--done" data-missing="oa6c-missing">Hold to close the work order<small>closed by Dean Rivera · cause required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa6c-weight"><b>One work order closes locally.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">workorder.closed · a local close — not the vendor’s word</span></p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-6--done" aria-labelledby="OA-6--done-h"><p class="framelabel">OA-6/done · inherits AP-3</p><h2 id="OA-6--done-h" tabindex="-1">Done: closed</h2><p class="framewhy">The route returned the cause and closed_by.</p><section data-inv="OA-6/done" data-inherits="AP-3" data-focus-after="oa6o-msg" aria-labelledby="OA-6--done-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa6o-room"><div class="cr-head"><div><h3 id="oa6o-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="Late disposition facts"><div class="card esccard"><div class="escwhat">work order</div><p class="escmeta"><span class="mono">wo-2207 · linked</span> · created <span class="mono">Fri 01:58</span> · local close causes <span class="mono">not recorded</span> · Foreign cancellation is unknown; local closure is not a vendor receipt.</p><p class="result" role="status" id="oa6o-msg" tabindex="-1">The route answered: <span class="mono">wo-2207</span> <span class="mono">closed</span>, cause <span class="mono">done</span>, closed by <span class="mono">dean-rivera</span>.</p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-6--refused-already-closed" aria-labelledby="OA-6--refused-already-closed-h"><p class="framelabel">OA-6/refused-already-closed · inherits AP-3</p><h2 id="OA-6--refused-already-closed-h" tabindex="-1">Refused: already closed</h2><p class="framewhy">The server’s sentence is a state tuple; the screen says it plainly, as the re-read shows.</p><section data-inv="OA-6/refused-already-closed" data-inherits="AP-3" data-focus-after="oa6x-msg" aria-labelledby="OA-6--refused-already-closed-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa6x-room"><div class="cr-head"><div><h3 id="oa6x-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="Late disposition facts"><div class="card esccard"><div class="escwhat">work order</div><p class="escmeta"><span class="mono">wo-2207 · linked</span> · created <span class="mono">Fri 01:58</span> · local close causes <span class="mono">not recorded</span> · Foreign cancellation is unknown; local closure is not a vendor receipt.</p><fieldset id="oa6x-cause"><legend>Cause <span class="mono">cause</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa6x-cause-0" name="oa6x-cause" value="done" checked><label for="oa6x-cause-0"><span class="mono">done</span> — the case moves to work done</label></div><div class="choice"><input type="radio" id="oa6x-cause-1" name="oa6x-cause" value="released"><label for="oa6x-cause-1"><span class="mono">released</span> — the lease is released; the case does not move</label></div><div class="choice"><input type="radio" id="oa6x-cause-2" name="oa6x-cause" value="cancelled"><label for="oa6x-cause-2"><span class="mono">cancelled</span> — the lease is released; the case does not move</label></div></fieldset><div class="regbox" data-register="R-15"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-15</span> — the three causes are wire words outside the lexicon’s registries; shown raw, each with what the route does with it.</p></div><label class="reasonlabel" for="oa6x-note">Note <span class="req">(optional)</span></label><textarea id="oa6x-note" class="reasonin" rows="3"></textarea><p class="terms"><b>The case moves to work done; nothing is verified by this.</b></p><p class="reasonlabel" id="oa6x-herpage">Her page will read:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa6x-herpage"><p><span data-words="S-49">The work you reported at Aspen Hall has been recorded as done.</span></p></div><div class="actrow"><button type="button" class="fill signhold" id="oa6x-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa6x-weight" data-needs="oa6x-cause" data-next="#OA-6--done" data-missing="oa6x-missing">Hold to close the work order<small>closed by Dean Rivera · cause required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa6x-weight"><b>One work order closes locally.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">workorder.closed · a local close — not the vendor’s word</span></p></div><p class="refused" role="status" id="oa6x-msg" tabindex="-1">Not closed again: read again, <span class="mono">wo-2207</span> is already <span class="mono">closed</span>.</p><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-7--absent" aria-labelledby="OA-7--absent-h"><p class="framelabel">OA-7/absent · inherits AP-3</p><h2 id="OA-7--absent-h" tabindex="-1">Not at work done</h2><p class="framewhy">No fold: the card is not at work done.</p><section data-inv="OA-7/absent" data-inherits="AP-3" aria-labelledby="OA-7--absent-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa7a-room"><div class="cr-head"><div><h3 id="oa7a-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_in_progress</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><p class="escmeta">resolve <span class="mono">work_in_progress</span></p></section></div></section></article>
+<article class="framebox" id="OA-7--rest" aria-labelledby="OA-7--rest-h"><p class="framelabel">OA-7/rest · inherits AP-3</p><h2 id="OA-7--rest-h" tabindex="-1">Attest, folded below the ask</h2><p class="framewhy">Attesting is the floor, never the default where a person can be asked: so it folds lowest, under the reporter’s question above it.</p><section data-inv="OA-7/rest" data-inherits="AP-3" aria-labelledby="OA-7--rest-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa7r-room"><div class="cr-head"><div><h3 id="oa7r-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">not askable</span></div><div class="escmeta">term <span class="mono">number_unmatched</span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa7r-attest"><summary>▸ Attest that the fix held — the floor, when nobody affected can be asked</summary><div class="inner"><fieldset id="oa7r-code"><legend>Lawful reason <span class="mono">reason_code</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa7r-code-0" name="oa7r-code" value="no_affected_person_identified"><label for="oa7r-code-0"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">no_affected_person_identified</span></label></div><div class="choice"><input type="radio" id="oa7r-code-1" name="oa7r-code" value="affected_people_unreachable"><label for="oa7r-code-1"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">affected_people_unreachable</span></label></div><div class="choice"><input type="radio" id="oa7r-code-2" name="oa7r-code" value="contact_would_create_safety_or_privacy_risk"><label for="oa7r-code-2"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">contact_would_create_safety_or_privacy_risk</span></label></div><div class="choice"><input type="radio" id="oa7r-code-3" name="oa7r-code" value="effect_requires_instrumented_or_regulated_test"><label for="oa7r-code-3"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">effect_requires_instrumented_or_regulated_test</span></label></div><div class="choice"><input type="radio" id="oa7r-code-4" name="oa7r-code" value="pre_service_no_person_yet"><label for="oa7r-code-4"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">pre_service_no_person_yet</span></label></div><div class="choice"><input type="radio" id="oa7r-code-5" name="oa7r-code" value="reporter_declined_and_no_sample_population"><label for="oa7r-code-5"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">reporter_declined_and_no_sample_population</span></label></div></fieldset><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — no read serves the six codes or their names, nor whether this card needs an override reason; today the operator learns that from the refusal.</p></div><label class="reasonlabel" for="oa7r-reason">What you tested, how, and what you saw, in your words <span class="req">(required)</span></label><textarea id="oa7r-reason" class="reasonin" aria-required="true" rows="3"></textarea><div class="actrow"><button type="button" class="fill signhold" id="oa7r-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa7r-weight oa7r-missing" data-needs="oa7r-code oa7r-reason" data-next="#OA-7--done" data-missing="oa7r-missing">Hold to attest<small>attested by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa7r-weight"><b><span data-words="H-43">[his sentence: the consequence of attesting: the case closes as verified on this seat's word]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">verification.confirmed · on this seat’s word · not the reporter’s</span></p></div><p class="unarmed" id="oa7r-missing">Not armed: a code and the evidence are both required.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+<article class="framebox" id="OA-7--ready" aria-labelledby="OA-7--ready-h"><p class="framelabel">OA-7/ready · inherits AP-3</p><h2 id="OA-7--ready-h" tabindex="-1">Ready: closes as verified on this seat’s word</h2><p class="framewhy">Code and evidence present. Before the hold: his consequence (H-43) and her page (S-50).</p><section data-inv="OA-7/ready" data-inherits="AP-3" aria-labelledby="OA-7--ready-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa7y-room"><div class="cr-head"><div><h3 id="oa7y-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">not askable</span></div><div class="escmeta">term <span class="mono">number_unmatched</span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa7y-attest"><summary>▸ Attest that the fix held — the floor, when nobody affected can be asked</summary><div class="inner"><fieldset id="oa7y-code"><legend>Lawful reason <span class="mono">reason_code</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa7y-code-0" name="oa7y-code" value="no_affected_person_identified"><label for="oa7y-code-0"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">no_affected_person_identified</span></label></div><div class="choice"><input type="radio" id="oa7y-code-1" name="oa7y-code" value="affected_people_unreachable" checked><label for="oa7y-code-1"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">affected_people_unreachable</span></label></div><div class="choice"><input type="radio" id="oa7y-code-2" name="oa7y-code" value="contact_would_create_safety_or_privacy_risk"><label for="oa7y-code-2"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">contact_would_create_safety_or_privacy_risk</span></label></div><div class="choice"><input type="radio" id="oa7y-code-3" name="oa7y-code" value="effect_requires_instrumented_or_regulated_test"><label for="oa7y-code-3"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">effect_requires_instrumented_or_regulated_test</span></label></div><div class="choice"><input type="radio" id="oa7y-code-4" name="oa7y-code" value="pre_service_no_person_yet"><label for="oa7y-code-4"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">pre_service_no_person_yet</span></label></div><div class="choice"><input type="radio" id="oa7y-code-5" name="oa7y-code" value="reporter_declined_and_no_sample_population"><label for="oa7y-code-5"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">reporter_declined_and_no_sample_population</span></label></div></fieldset><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — no read serves the six codes or their names, nor whether this card needs an override reason; today the operator learns that from the refusal.</p></div><label class="reasonlabel" for="oa7y-reason">What you tested, how, and what you saw, in your words <span class="req">(required)</span></label><textarea id="oa7y-reason" class="reasonin" aria-required="true" rows="3">Opened and closed the north door twenty times at 01:40 with the push plate and by hand; it opened fully each time.</textarea><p class="terms"><b><span data-words="H-43">[his sentence: the consequence of attesting: the case closes as verified on this seat's word]</span></b></p><p class="reasonlabel" id="oa7y-herpage">Her page will read:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa7y-herpage"><p><span data-words="S-50">Your report about Aspen Hall is closed. The fix held.</span></p></div><div class="actrow"><button type="button" class="fill signhold" id="oa7y-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa7y-weight" data-needs="oa7y-code oa7y-reason" data-next="#OA-7--done" data-missing="oa7y-missing">Hold to attest<small>attested by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa7y-weight"><b><span data-words="H-43">[his sentence: the consequence of attesting: the case closes as verified on this seat's word]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">verification.confirmed · on this seat’s word · not the reporter’s</span></p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section><nav class="framenav" aria-label="Prototype: where OA-7/ready leads">Prototype · <a href="#OA-7--done">hold: done</a><a href="#OA-7--weakening">409 needs override</a></nav></article>
+<article class="framebox" id="OA-7--weakening" aria-labelledby="OA-7--weakening-h"><p class="framelabel">OA-7/weakening · inherits AP-3</p><h2 id="OA-7--weakening-h" tabindex="-1">A person-facing check is being weakened</h2><p class="framewhy">The store requires an override reason for this card’s kind. Before the hold the frame says a person-facing check is weakened to an operator’s word and that the weakening is recorded (H-42).</p><section data-inv="OA-7/weakening" data-inherits="AP-3" data-focus-after="oa7w-msg" aria-labelledby="OA-7--weakening-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa7w-room"><div class="cr-head"><div><h3 id="oa7w-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">not askable</span></div><div class="escmeta">term <span class="mono">number_unmatched</span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa7w-attest"><summary>▸ Attest that the fix held — the floor, when nobody affected can be asked</summary><div class="inner"><fieldset id="oa7w-code"><legend>Lawful reason <span class="mono">reason_code</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa7w-code-0" name="oa7w-code" value="no_affected_person_identified"><label for="oa7w-code-0"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">no_affected_person_identified</span></label></div><div class="choice"><input type="radio" id="oa7w-code-1" name="oa7w-code" value="affected_people_unreachable" checked><label for="oa7w-code-1"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">affected_people_unreachable</span></label></div><div class="choice"><input type="radio" id="oa7w-code-2" name="oa7w-code" value="contact_would_create_safety_or_privacy_risk"><label for="oa7w-code-2"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">contact_would_create_safety_or_privacy_risk</span></label></div><div class="choice"><input type="radio" id="oa7w-code-3" name="oa7w-code" value="effect_requires_instrumented_or_regulated_test"><label for="oa7w-code-3"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">effect_requires_instrumented_or_regulated_test</span></label></div><div class="choice"><input type="radio" id="oa7w-code-4" name="oa7w-code" value="pre_service_no_person_yet"><label for="oa7w-code-4"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">pre_service_no_person_yet</span></label></div><div class="choice"><input type="radio" id="oa7w-code-5" name="oa7w-code" value="reporter_declined_and_no_sample_population"><label for="oa7w-code-5"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">reporter_declined_and_no_sample_population</span></label></div></fieldset><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — no read serves the six codes or their names, nor whether this card needs an override reason; today the operator learns that from the refusal.</p></div><p class="terms"><b><span data-words="H-42">[his sentence: that attesting here weakens a person-facing check to an operator's word, and that the weakening is recorded]</span></b></p><label class="reasonlabel" for="oa7w-override">Why a person-facing check is weakened here, in your words <span class="req">(required)</span></label><textarea id="oa7w-override" class="reasonin" aria-required="true" rows="3"></textarea><label class="reasonlabel" for="oa7w-reason">What you tested, how, and what you saw, in your words <span class="req">(required)</span></label><textarea id="oa7w-reason" class="reasonin" aria-required="true" rows="3">Opened and closed the north door twenty times at 01:40 with the push plate and by hand; it opened fully each time.</textarea><div class="actrow"><button type="button" class="fill signhold" id="oa7w-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa7w-weight oa7w-missing" data-needs="oa7w-code oa7w-override oa7w-reason" data-next="#OA-7--done" data-missing="oa7w-missing">Hold to attest<small>attested by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa7w-weight"><b><span data-words="H-43">[his sentence: the consequence of attesting: the case closes as verified on this seat's word]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">verification.confirmed · on this seat’s word · not the reporter’s</span></p></div><p class="unarmed" id="oa7w-missing">Not armed: a code, the evidence and the override reason are all required.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><p class="refused" role="status" id="oa7w-msg" tabindex="-1">This card’s kind is verified by asking a person, so attesting here needs an override reason too. Nothing was written; your code and evidence are kept.</p><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+<article class="framebox" id="OA-7--done" aria-labelledby="OA-7--done-h"><p class="framelabel">OA-7/done · inherits AP-3</p><h2 id="OA-7--done-h" tabindex="-1">Done: verified_resolved</h2><p class="framewhy">The route returned the card at verified_resolved. Her page says S-50; the ledger headlines S-58 and S-59 are seated and not yet wired.</p><section data-inv="OA-7/done" data-inherits="AP-3" data-focus-after="oa7d-msg" aria-labelledby="OA-7--done-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa7d-room"><div class="cr-head"><div><h3 id="oa7d-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">verified_resolved</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa7d-attest"><summary>▸ Attest that the fix held — the floor, when nobody affected can be asked</summary><div class="inner"><p class="result" role="status" id="oa7d-msg" tabindex="-1">The route answered: <span class="mono">crd-4398</span> is <span class="mono">verified_resolved</span>, attested by <span class="mono">dean-rivera</span>.</p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+<article class="framebox" id="OA-7--refused-ask-stands" aria-labelledby="OA-7--refused-ask-stands-h"><p class="framelabel">OA-7/refused-ask-stands · inherits AP-3</p><h2 id="OA-7--refused-ask-stands-h" tabindex="-1">Refused: the reporter can still be asked</h2><p class="framewhy">The lever is the ask above. The frame says so plainly and leads there.</p><section data-inv="OA-7/refused-ask-stands" data-inherits="AP-3" data-focus-after="oa7s-msg" aria-labelledby="OA-7--refused-ask-stands-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa7s-room"><div class="cr-head"><div><h3 id="oa7s-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">no ask yet</span></div><div class="escmeta">the reporter can be asked · <span class="mono">work_done</span></div><p class="escwhy"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span></p><p class="reasonlabel" id="oa7s-ask-herpage">The words she would receive, with the place filled at approval:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa7s-ask-herpage"><p><span data-words="S-53">If this is an emergency, call 911 or campus safety now. Campus follow-up about {place}: the work you reported has been recorded as done. Open the link in this message to tell us whether it held. Reply STOP to opt out of routine texts.</span></p><p><span data-words="S-54">You told us about {place}. The work has been recorded as done. One question, from where you are:</span></p><p><span data-words="S-55">You reported a door or entrance that could not be used. Can it be used now?</span></p><p><span data-words="S-56">Yes · No · I can't tell from here.</span></p></div><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — no read serves the rendered words before the approval; they are shown here as seated, with {place} unfilled, and the place is filled and its hash bound when the hold lands.</p></div><label class="reasonlabel" for="oa7s-ask-reason"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span> <span class="req">(required)</span></label><textarea id="oa7s-ask-reason" class="reasonin" aria-required="true" rows="3"></textarea><div class="actrow"><button type="button" class="fill signhold" id="oa7s-ask-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa7s-ask-weight oa7s-ask-missing" data-needs="oa7s-ask-reason" data-next="#OA-8--done" data-missing="oa7s-ask-missing"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span><small>approved by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa7s-ask-weight"><b><span data-words="H-46">[his sentence: the consequence of approving the ask: one person is asked once, by text]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">approved is not sent · sent is not answered</span></p></div><p class="unarmed" id="oa7s-ask-missing">Not armed: no reason is typed.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa7s-attest"><summary>▸ Attest that the fix held — the floor, when nobody affected can be asked</summary><div class="inner"><fieldset id="oa7s-code"><legend>Lawful reason <span class="mono">reason_code</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa7s-code-0" name="oa7s-code" value="no_affected_person_identified" checked><label for="oa7s-code-0"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">no_affected_person_identified</span></label></div><div class="choice"><input type="radio" id="oa7s-code-1" name="oa7s-code" value="affected_people_unreachable"><label for="oa7s-code-1"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">affected_people_unreachable</span></label></div><div class="choice"><input type="radio" id="oa7s-code-2" name="oa7s-code" value="contact_would_create_safety_or_privacy_risk"><label for="oa7s-code-2"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">contact_would_create_safety_or_privacy_risk</span></label></div><div class="choice"><input type="radio" id="oa7s-code-3" name="oa7s-code" value="effect_requires_instrumented_or_regulated_test"><label for="oa7s-code-3"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">effect_requires_instrumented_or_regulated_test</span></label></div><div class="choice"><input type="radio" id="oa7s-code-4" name="oa7s-code" value="pre_service_no_person_yet"><label for="oa7s-code-4"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">pre_service_no_person_yet</span></label></div><div class="choice"><input type="radio" id="oa7s-code-5" name="oa7s-code" value="reporter_declined_and_no_sample_population"><label for="oa7s-code-5"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">reporter_declined_and_no_sample_population</span></label></div></fieldset><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — no read serves the six codes or their names, nor whether this card needs an override reason; today the operator learns that from the refusal.</p></div><label class="reasonlabel" for="oa7s-reason">What you tested, how, and what you saw, in your words <span class="req">(required)</span></label><textarea id="oa7s-reason" class="reasonin" aria-required="true" rows="3">Opened and closed the north door twenty times at 01:40 with the push plate and by hand; it opened fully each time.</textarea><p class="terms"><b><span data-words="H-43">[his sentence: the consequence of attesting: the case closes as verified on this seat's word]</span></b></p><p class="reasonlabel" id="oa7s-herpage">Her page will read:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa7s-herpage"><p><span data-words="S-50">Your report about Aspen Hall is closed. The fix held.</span></p></div><div class="actrow"><button type="button" class="fill signhold" id="oa7s-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa7s-weight" data-needs="oa7s-code oa7s-reason" data-next="#OA-7--done" data-missing="oa7s-missing">Hold to attest<small>attested by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa7s-weight"><b><span data-words="H-43">[his sentence: the consequence of attesting: the case closes as verified on this seat's word]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">verification.confirmed · on this seat’s word · not the reporter’s</span></p></div><p class="refused" role="status" id="oa7s-msg" tabindex="-1">Not attested: the reporter can still be asked whether the fix held. Ask her first: the question is in this card’s holds, above.</p><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+<article class="framebox" id="OA-7--refused-not-work-done" aria-labelledby="OA-7--refused-not-work-done-h"><p class="framelabel">OA-7/refused-not-work-done · inherits AP-3</p><h2 id="OA-7--refused-not-work-done-h" tabindex="-1">Refused: the card moved</h2><p class="framewhy">The card is no longer at work done.</p><section data-inv="OA-7/refused-not-work-done" data-inherits="AP-3" data-focus-after="oa7m-msg" aria-labelledby="OA-7--refused-not-work-done-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa7m-room"><div class="cr-head"><div><h3 id="oa7m-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa7m-attest"><summary>▸ Attest that the fix held — the floor, when nobody affected can be asked</summary><div class="inner"><fieldset id="oa7m-code"><legend>Lawful reason <span class="mono">reason_code</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa7m-code-0" name="oa7m-code" value="no_affected_person_identified"><label for="oa7m-code-0"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">no_affected_person_identified</span></label></div><div class="choice"><input type="radio" id="oa7m-code-1" name="oa7m-code" value="affected_people_unreachable" checked><label for="oa7m-code-1"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">affected_people_unreachable</span></label></div><div class="choice"><input type="radio" id="oa7m-code-2" name="oa7m-code" value="contact_would_create_safety_or_privacy_risk"><label for="oa7m-code-2"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">contact_would_create_safety_or_privacy_risk</span></label></div><div class="choice"><input type="radio" id="oa7m-code-3" name="oa7m-code" value="effect_requires_instrumented_or_regulated_test"><label for="oa7m-code-3"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">effect_requires_instrumented_or_regulated_test</span></label></div><div class="choice"><input type="radio" id="oa7m-code-4" name="oa7m-code" value="pre_service_no_person_yet"><label for="oa7m-code-4"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">pre_service_no_person_yet</span></label></div><div class="choice"><input type="radio" id="oa7m-code-5" name="oa7m-code" value="reporter_declined_and_no_sample_population"><label for="oa7m-code-5"><span data-words="H-44">[his sentence: the name of this lawful reason for attesting, as a seat reads it]</span> <span class="mono">reporter_declined_and_no_sample_population</span></label></div></fieldset><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — no read serves the six codes or their names, nor whether this card needs an override reason; today the operator learns that from the refusal.</p></div><label class="reasonlabel" for="oa7m-reason">What you tested, how, and what you saw, in your words <span class="req">(required)</span></label><textarea id="oa7m-reason" class="reasonin" aria-required="true" rows="3">Opened and closed the north door twenty times at 01:40 with the push plate and by hand; it opened fully each time.</textarea><p class="terms"><b><span data-words="H-43">[his sentence: the consequence of attesting: the case closes as verified on this seat's word]</span></b></p><p class="reasonlabel" id="oa7m-herpage">Her page will read:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa7m-herpage"><p><span data-words="S-50">Your report about Aspen Hall is closed. The fix held.</span></p></div><div class="actrow"><button type="button" class="fill signhold" id="oa7m-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa7m-weight" data-needs="oa7m-code oa7m-reason" data-next="#OA-7--done" data-missing="oa7m-missing">Hold to attest<small>attested by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa7m-weight"><b><span data-words="H-43">[his sentence: the consequence of attesting: the case closes as verified on this seat's word]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">verification.confirmed · on this seat’s word · not the reporter’s</span></p></div><p class="refused" role="status" id="oa7m-msg" tabindex="-1">Not attested: read again, the card is <span class="mono">work_in_progress</span>, no longer at work done.</p><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+<article class="framebox" id="OA-8--no-ask-askable" aria-labelledby="OA-8--no-ask-askable-h"><p class="framelabel">OA-8/no-ask-askable · inherits AP-3</p><h2 id="OA-8--no-ask-askable-h" tabindex="-1">Work done, no ask yet, she can be asked</h2><p class="framewhy">The ask is offered: his name for the act and its question (H-45).</p><section data-inv="OA-8/no-ask-askable" data-inherits="AP-3" aria-labelledby="OA-8--no-ask-askable-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8noaskaskable-room"><div class="cr-head"><div><h3 id="oa8noaskaskable-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">no ask yet</span></div><div class="escmeta">the reporter can be asked · <span class="mono">work_done</span></div><p class="escwhy"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span></p><p class="reasonlabel" id="oa8noaskaskable-herpage">The words she would receive, with the place filled at approval:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa8noaskaskable-herpage"><p><span data-words="S-53">If this is an emergency, call 911 or campus safety now. Campus follow-up about {place}: the work you reported has been recorded as done. Open the link in this message to tell us whether it held. Reply STOP to opt out of routine texts.</span></p><p><span data-words="S-54">You told us about {place}. The work has been recorded as done. One question, from where you are:</span></p><p><span data-words="S-55">You reported a door or entrance that could not be used. Can it be used now?</span></p><p><span data-words="S-56">Yes · No · I can't tell from here.</span></p></div><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — no read serves the rendered words before the approval; they are shown here as seated, with {place} unfilled, and the place is filled and its hash bound when the hold lands.</p></div><label class="reasonlabel" for="oa8noaskaskable-reason"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span> <span class="req">(required)</span></label><textarea id="oa8noaskaskable-reason" class="reasonin" aria-required="true" rows="3"></textarea><div class="actrow"><button type="button" class="fill signhold" id="oa8noaskaskable-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa8noaskaskable-weight oa8noaskaskable-missing" data-needs="oa8noaskaskable-reason" data-next="#OA-8--done" data-missing="oa8noaskaskable-missing"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span><small>approved by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa8noaskaskable-weight"><b><span data-words="H-46">[his sentence: the consequence of approving the ask: one person is asked once, by text]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">approved is not sent · sent is not answered</span></p></div><p class="unarmed" id="oa8noaskaskable-missing">Not armed: no reason is typed.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-8--not-askable" aria-labelledby="OA-8--not-askable-h"><p class="framelabel">OA-8/not-askable · inherits AP-3</p><h2 id="OA-8--not-askable-h" tabindex="-1">She cannot be asked</h2><p class="framewhy">One of the five terms holds: no act. His sentence for the term, beside the raw term (H-47).</p><section data-inv="OA-8/not-askable" data-inherits="AP-3" aria-labelledby="OA-8--not-askable-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8notaskable-room"><div class="cr-head"><div><h3 id="oa8notaskable-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">not askable</span></div><div class="escmeta"><span data-words="H-47">[his sentence: why the reporter cannot be asked, for this refusing term]</span> <span class="mono">number_unmatched</span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-8--ask-approved-unsent" aria-labelledby="OA-8--ask-approved-unsent-h"><p class="framelabel">OA-8/ask-approved-unsent · inherits AP-3</p><h2 id="OA-8--ask-approved-unsent-h" tabindex="-1">Approved, not yet sent</h2><p class="framewhy">state approved; unsent_until may hold a time. Nobody has been asked yet.</p><section data-inv="OA-8/ask-approved-unsent" data-inherits="AP-3" aria-labelledby="OA-8--ask-approved-unsent-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8askapprovedunsent-room"><div class="cr-head"><div><h3 id="oa8askapprovedunsent-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">approved</span></div><div class="escmeta">approved by <span class="mono">dean-rivera</span> · unsent until <span class="mono">07:00</span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-8--ask-sent-window-open" aria-labelledby="OA-8--ask-sent-window-open-h"><p class="framelabel">OA-8/ask-sent-window-open · inherits AP-3</p><h2 id="OA-8--ask-sent-window-open-h" tabindex="-1">Sent; the window is open</h2><p class="framewhy">“Sent” here is at most the gateway’s acceptance (S-10).</p><section data-inv="OA-8/ask-sent-window-open" data-inherits="AP-3" aria-labelledby="OA-8--ask-sent-window-open-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8asksentwindowopen-room"><div class="cr-head"><div><h3 id="oa8asksentwindowopen-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">sent</span></div><div class="escmeta">sent <span class="mono">3h</span> ago · window ends <span class="mono">Mon 02:10</span> · in <span class="mono">21h</span></div><p class="escmeta"><span data-words="S-10">gateway_accepted is the most this room will claim — never “read”.</span></p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-8--answered-yes" aria-labelledby="OA-8--answered-yes-h"><p class="framelabel">OA-8/answered-yes · inherits AP-3</p><h2 id="OA-8--answered-yes-h" tabindex="-1">She said the fix held</h2><p class="framewhy">answer yes.</p><section data-inv="OA-8/answered-yes" data-inherits="AP-3" aria-labelledby="OA-8--answered-yes-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8answeredyes-room"><div class="cr-head"><div><h3 id="oa8answeredyes-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">answered</span></div><div class="escmeta">answer <span class="mono">yes</span> · <span class="mono">1h</span> ago</div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-8--answered-no" aria-labelledby="OA-8--answered-no-h"><p class="framelabel">OA-8/answered-no · inherits AP-3</p><h2 id="OA-8--answered-no-h" tabindex="-1">She said it did not</h2><p class="framewhy">answer no; the work reopens (ruling 134).</p><section data-inv="OA-8/answered-no" data-inherits="AP-3" aria-labelledby="OA-8--answered-no-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8answeredno-room"><div class="cr-head"><div><h3 id="oa8answeredno-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">answered</span></div><div class="escmeta">answer <span class="mono">no</span> · the work reopens · resolve <span class="mono">work_in_progress</span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-8--answered-cant-tell" aria-labelledby="OA-8--answered-cant-tell-h"><p class="framelabel">OA-8/answered-cant-tell · inherits AP-3</p><h2 id="OA-8--answered-cant-tell-h" tabindex="-1">She could not tell from there</h2><p class="framewhy">The third answer of S-56. Nothing is sealed; the window runs on.</p><section data-inv="OA-8/answered-cant-tell" data-inherits="AP-3" aria-labelledby="OA-8--answered-cant-tell-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8answeredcanttell-room"><div class="cr-head"><div><h3 id="oa8answeredcanttell-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">answered</span></div><div class="escmeta">answer <span class="mono">cant_tell</span> · window ends <span class="mono">Mon 02:10</span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-8--lapsed" aria-labelledby="OA-8--lapsed-h"><p class="framelabel">OA-8/lapsed · inherits AP-3</p><h2 id="OA-8--lapsed-h" tabindex="-1">The window ended unanswered</h2><p class="framewhy">A new ask is refused with the term lapsed, and attestation is refused too. What ends such a card is not this screen’s act.</p><section data-inv="OA-8/lapsed" data-inherits="AP-3" aria-labelledby="OA-8--lapsed-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8lapsed-room"><div class="cr-head"><div><h3 id="oa8lapsed-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">lapsed</span></div><div class="escmeta">window ended <span class="mono">Sat 23:00</span> · a new ask: term <span class="mono">lapsed</span> · attest: refused</div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-8--second-no-escalated" aria-labelledby="OA-8--second-no-escalated-h"><p class="framelabel">OA-8/second-no-escalated · inherits AP-3</p><h2 id="OA-8--second-no-escalated-h" tabindex="-1">A second No; an escalation waits</h2><p class="framewhy">An escalation waits for a named human.</p><section data-inv="OA-8/second-no-escalated" data-inherits="AP-3" data-focus-after="oa8sne-row" aria-labelledby="OA-8--second-no-escalated-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8secondnoescalated-room"><div class="cr-head"><div><h3 id="oa8secondnoescalated-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc" id="oa8sne-row" tabindex="-1"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">answered</span></div><div class="escmeta">answer <span class="mono">no</span> · second · escalation <span class="mono">open</span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-8--rest" aria-labelledby="OA-8--rest-h"><p class="framelabel">OA-8/rest · inherits AP-3</p><h2 id="OA-8--rest-h" tabindex="-1">The ask at rest</h2><p class="framewhy">A reason is asked: why the reporter is the one to ask.</p><section data-inv="OA-8/rest" data-inherits="AP-3" aria-labelledby="OA-8--rest-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8rest-room"><div class="cr-head"><div><h3 id="oa8rest-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">no ask yet</span></div><div class="escmeta">the reporter can be asked · <span class="mono">work_done</span></div><p class="escwhy"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span></p><p class="reasonlabel" id="oa8rest-herpage">The words she would receive, with the place filled at approval:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa8rest-herpage"><p><span data-words="S-53">If this is an emergency, call 911 or campus safety now. Campus follow-up about {place}: the work you reported has been recorded as done. Open the link in this message to tell us whether it held. Reply STOP to opt out of routine texts.</span></p><p><span data-words="S-54">You told us about {place}. The work has been recorded as done. One question, from where you are:</span></p><p><span data-words="S-55">You reported a door or entrance that could not be used. Can it be used now?</span></p><p><span data-words="S-56">Yes · No · I can't tell from here.</span></p></div><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — no read serves the rendered words before the approval; they are shown here as seated, with {place} unfilled, and the place is filled and its hash bound when the hold lands.</p></div><label class="reasonlabel" for="oa8rest-reason"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span> <span class="req">(required)</span></label><textarea id="oa8rest-reason" class="reasonin" aria-required="true" rows="3"></textarea><div class="actrow"><button type="button" class="fill signhold" id="oa8rest-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa8rest-weight oa8rest-missing" data-needs="oa8rest-reason" data-next="#OA-8--done" data-missing="oa8rest-missing"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span><small>approved by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa8rest-weight"><b><span data-words="H-46">[his sentence: the consequence of approving the ask: one person is asked once, by text]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">approved is not sent · sent is not answered</span></p></div><p class="unarmed" id="oa8rest-missing">Not armed: no reason is typed.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-8--ready" aria-labelledby="OA-8--ready-h"><p class="framelabel">OA-8/ready · inherits AP-3</p><h2 id="OA-8--ready-h" tabindex="-1">Ready: one person is asked once, by text</h2><p class="framewhy">Before the hold: his consequence (H-46); the words shown are the words sent, the place filled at approval.</p><section data-inv="OA-8/ready" data-inherits="AP-3" aria-labelledby="OA-8--ready-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8ready-room"><div class="cr-head"><div><h3 id="oa8ready-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">no ask yet</span></div><div class="escmeta">the reporter can be asked · <span class="mono">work_done</span></div><p class="escwhy"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span></p><p class="reasonlabel" id="oa8ready-herpage">The words she would receive, with the place filled at approval:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa8ready-herpage"><p><span data-words="S-53">If this is an emergency, call 911 or campus safety now. Campus follow-up about {place}: the work you reported has been recorded as done. Open the link in this message to tell us whether it held. Reply STOP to opt out of routine texts.</span></p><p><span data-words="S-54">You told us about {place}. The work has been recorded as done. One question, from where you are:</span></p><p><span data-words="S-55">You reported a door or entrance that could not be used. Can it be used now?</span></p><p><span data-words="S-56">Yes · No · I can't tell from here.</span></p></div><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — no read serves the rendered words before the approval; they are shown here as seated, with {place} unfilled, and the place is filled and its hash bound when the hold lands.</p></div><label class="reasonlabel" for="oa8ready-reason"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span> <span class="req">(required)</span></label><textarea id="oa8ready-reason" class="reasonin" aria-required="true" rows="3">She reported the door and uses it daily; she is the one who can say whether it opens.</textarea><p class="terms"><b><span data-words="H-46">[his sentence: the consequence of approving the ask: one person is asked once, by text]</span></b></p><div class="actrow"><button type="button" class="fill signhold" id="oa8ready-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa8ready-weight" data-needs="oa8ready-reason" data-next="#OA-8--done" data-missing="oa8ready-missing"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span><small>approved by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa8ready-weight"><b><span data-words="H-46">[his sentence: the consequence of approving the ask: one person is asked once, by text]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">approved is not sent · sent is not answered</span></p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section><nav class="framenav" aria-label="Prototype: where OA-8/ready leads">Prototype · <a href="#OA-8--done">hold: done</a></nav></article>
+<article class="framebox" id="OA-8--done" aria-labelledby="OA-8--done-h"><p class="framelabel">OA-8/done · inherits AP-3</p><h2 id="OA-8--done-h" tabindex="-1">Done: approved by this seat</h2><p class="framewhy">The ask is approved; the worker sends it. Approved is not sent.</p><section data-inv="OA-8/done" data-inherits="AP-3" data-focus-after="oa8done-msg" aria-labelledby="OA-8--done-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8done-room"><div class="cr-head"><div><h3 id="oa8done-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">approved</span></div><div class="escmeta">approved by <span class="mono">dean-rivera</span></div><p class="result" role="status" id="oa8done-msg" tabindex="-1">The route answered: ask <span class="mono">rb-0312</span> <span class="mono">approved</span> by <span class="mono">dean-rivera</span>. The worker sends it; nobody has been asked yet.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-8--refused-open-ask" aria-labelledby="OA-8--refused-open-ask-h"><p class="framelabel">OA-8/refused-open-ask · inherits AP-3</p><h2 id="OA-8--refused-open-ask-h" tabindex="-1">Refused: an ask is already open</h2><p class="framewhy">The server’s sentence ends in a constraint’s name; the screen says it plainly.</p><section data-inv="OA-8/refused-open-ask" data-inherits="AP-3" data-focus-after="oa8roa-msg" aria-labelledby="OA-8--refused-open-ask-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa8refusedopenask-room"><div class="cr-head"><div><h3 id="oa8refusedopenask-room">Case <span class="mono">crd-4398</span></h3><div class="sub"><span class="mono">work_done</span> · Aspen Hall north entrance · work order <span class="mono">wo-2207</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The north entrance door of Aspen Hall will not open.”</span><span class="prov">report <span class="mono">rpt-8790</span> · <span class="mono">member_web</span> · received <span class="mono">Thu 17:02</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><section class="holds" aria-label="What holds this card open"><div class="card esccard"><div class="escwhat">the reporter’s question · <span class="mono">ride_back</span></div><div class="esc"><div class="esckick"><span data-words="H-48">[his sentence: what the row says of the ask in this state]</span> <span class="mono">no ask yet</span></div><div class="escmeta">the reporter can be asked · <span class="mono">work_done</span></div><p class="escwhy"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span></p><p class="reasonlabel" id="oa8refusedopenask-herpage">The words she would receive, with the place filled at approval:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa8refusedopenask-herpage"><p><span data-words="S-53">If this is an emergency, call 911 or campus safety now. Campus follow-up about {place}: the work you reported has been recorded as done. Open the link in this message to tell us whether it held. Reply STOP to opt out of routine texts.</span></p><p><span data-words="S-54">You told us about {place}. The work has been recorded as done. One question, from where you are:</span></p><p><span data-words="S-55">You reported a door or entrance that could not be used. Can it be used now?</span></p><p><span data-words="S-56">Yes · No · I can't tell from here.</span></p></div><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — no read serves the rendered words before the approval; they are shown here as seated, with {place} unfilled, and the place is filled and its hash bound when the hold lands.</p></div><label class="reasonlabel" for="oa8refusedopenask-reason"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span> <span class="req">(required)</span></label><textarea id="oa8refusedopenask-reason" class="reasonin" aria-required="true" rows="3">She reported the door and uses it daily; she is the one who can say whether it opens.</textarea><p class="terms"><b><span data-words="H-46">[his sentence: the consequence of approving the ask: one person is asked once, by text]</span></b></p><div class="actrow"><button type="button" class="fill signhold" id="oa8refusedopenask-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa8refusedopenask-weight" data-needs="oa8refusedopenask-reason" data-next="#OA-8--done" data-missing="oa8refusedopenask-missing"><span data-words="H-45">[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]</span><small>approved by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa8refusedopenask-weight"><b><span data-words="H-46">[his sentence: the consequence of approving the ask: one person is asked once, by text]</span></b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">approved is not sent · sent is not answered</span></p></div><p class="refused" role="status" id="oa8roa-msg" tabindex="-1">Not approved: an ask is already open on this card, so a second one cannot be.</p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></section></div></section></article>
+<article class="framebox" id="OA-9--absent" aria-labelledby="OA-9--absent-h"><p class="framelabel">OA-9/absent · inherits OA-10</p><h2 id="OA-9--absent-h" tabindex="-1">The card is not closed</h2><p class="framewhy">No fold.</p><section data-inv="OA-9/absent" data-inherits="OA-10" aria-labelledby="OA-9--absent-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa9a-room"><div class="cr-head"><div><h3 id="oa9a-room">Case <span class="mono">crd-4371</span></h3><div class="sub"><span class="mono">work_in_progress</span> · Cedar Library stair light</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The stair light on the east stairs of Cedar Library is out.”</span><span class="prov">report <span class="mono">rpt-8702</span> · <span class="mono">member_web</span> · received <span class="mono">Tue</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card panel" role="group" aria-labelledby="oa9a-led"><div class="lhead"><h4 id="oa9a-led">The ledger</h4></div><article class="lentry"><time class="when">Wed 09:12</time><div><h5 class="mono">workorder.closed</h5><div class="who">act of <b>r-okafor</b></div><span class="sealchip">e-7c44 · sealed Wed 09:12</span></div></article><article class="lentry"><time class="when">Thu 10:02</time><div><h5 class="mono">verification.confirmed</h5><div class="who">act of <b>r-okafor</b></div><span class="sealchip">e-7c51 · sealed Thu 10:02</span></div></article></div></section></div></section></article>
+<article class="framebox" id="OA-9--rest" aria-labelledby="OA-9--rest-h"><p class="framelabel">OA-9/rest · inherits OA-10</p><h2 id="OA-9--rest-h" tabindex="-1">Reopen, folded lowest</h2><p class="framewhy">The closed case and its record stand above.</p><section data-inv="OA-9/rest" data-inherits="OA-10" aria-labelledby="OA-9--rest-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa9r-room"><div class="cr-head"><div><h3 id="oa9r-room">Case <span class="mono">crd-4371</span></h3><div class="sub"><span class="mono">resolved</span> · Cedar Library stair light</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The stair light on the east stairs of Cedar Library is out.”</span><span class="prov">report <span class="mono">rpt-8702</span> · <span class="mono">member_web</span> · received <span class="mono">Tue</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card panel" role="group" aria-labelledby="oa9r-led"><div class="lhead"><h4 id="oa9r-led">The ledger</h4></div><article class="lentry"><time class="when">Wed 09:12</time><div><h5 class="mono">workorder.closed</h5><div class="who">act of <b>r-okafor</b></div><span class="sealchip">e-7c44 · sealed Wed 09:12</span></div></article><article class="lentry"><time class="when">Thu 10:02</time><div><h5 class="mono">verification.confirmed</h5><div class="who">act of <b>r-okafor</b></div><span class="sealchip">e-7c51 · sealed Thu 10:02</span></div></article></div><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa9r-re"><summary>▸ Reopen for correction — the closed case opens again under your name</summary><div class="inner"><label class="reasonlabel" for="oa9r-reason">What was found after it closed, in your words <span class="req">(required)</span></label><textarea id="oa9r-reason" class="reasonin" aria-required="true" rows="3"></textarea><div class="actrow"><button type="button" class="fill signhold" id="oa9r-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa9r-weight oa9r-missing" data-needs="oa9r-reason" data-next="#OA-9--done" data-missing="oa9r-missing">Hold to reopen<small>reopened by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa9r-weight"><b>One closed case opens again.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">card.reopened · reopened_for_correction · not a correction</span></p></div><p class="unarmed" id="oa9r-missing">Not armed: no reason is typed.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+<article class="framebox" id="OA-9--ready" aria-labelledby="OA-9--ready-h"><p class="framelabel">OA-9/ready · inherits OA-10</p><h2 id="OA-9--ready-h" tabindex="-1">Ready: opens again under this seat’s name</h2><p class="framewhy">Before the hold: nothing is corrected by this alone; her page will say D-13, under its mark.</p><section data-inv="OA-9/ready" data-inherits="OA-10" aria-labelledby="OA-9--ready-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa9y-room"><div class="cr-head"><div><h3 id="oa9y-room">Case <span class="mono">crd-4371</span></h3><div class="sub"><span class="mono">resolved</span> · Cedar Library stair light</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The stair light on the east stairs of Cedar Library is out.”</span><span class="prov">report <span class="mono">rpt-8702</span> · <span class="mono">member_web</span> · received <span class="mono">Tue</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card panel" role="group" aria-labelledby="oa9y-led"><div class="lhead"><h4 id="oa9y-led">The ledger</h4></div><article class="lentry"><time class="when">Wed 09:12</time><div><h5 class="mono">workorder.closed</h5><div class="who">act of <b>r-okafor</b></div><span class="sealchip">e-7c44 · sealed Wed 09:12</span></div></article><article class="lentry"><time class="when">Thu 10:02</time><div><h5 class="mono">verification.confirmed</h5><div class="who">act of <b>r-okafor</b></div><span class="sealchip">e-7c51 · sealed Thu 10:02</span></div></article></div><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa9y-re"><summary>▸ Reopen for correction — the closed case opens again under your name</summary><div class="inner"><label class="reasonlabel" for="oa9y-reason">What was found after it closed, in your words <span class="req">(required)</span></label><textarea id="oa9y-reason" class="reasonin" aria-required="true" rows="3">A member reports the stair light is still out after it was verified.</textarea><p class="terms"><b>The closed case opens again under your name;</b> nothing is corrected by this alone.</p><p class="reasonlabel" id="oa9y-herpage">Her page will read:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa9y-herpage"><p><span data-words="D-13">Your report was opened again. We do not know yet what happens next.</span><small data-words="D-16">DRAFT — not seated</small></p></div><div class="regbox" data-register="R-8"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-8</span> — her page quoted before the act, as in AP-3/outcome-chosen.</p></div><div class="actrow"><button type="button" class="fill signhold" id="oa9y-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa9y-weight" data-needs="oa9y-reason" data-next="#OA-9--done" data-missing="oa9y-missing">Hold to reopen<small>reopened by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa9y-weight"><b>One closed case opens again.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">card.reopened · reopened_for_correction · not a correction</span></p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section><nav class="framenav" aria-label="Prototype: where OA-9/ready leads">Prototype · <a href="#OA-9--done">hold: done</a></nav></article>
+<article class="framebox" id="OA-9--done" aria-labelledby="OA-9--done-h"><p class="framelabel">OA-9/done · inherits OA-10</p><h2 id="OA-9--done-h" tabindex="-1">Done: reopened for correction</h2><p class="framewhy">The card is reopened_for_correction. Focus goes to the result; the correction fold is the next act in this room.</p><section data-inv="OA-9/done" data-inherits="OA-10" data-focus-after="oa9d-msg" aria-labelledby="OA-9--done-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa9d-room"><div class="cr-head"><div><h3 id="oa9d-room">Case <span class="mono">crd-4371</span></h3><div class="sub"><span class="mono">reopened_for_correction</span> · Cedar Library stair light</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The stair light on the east stairs of Cedar Library is out.”</span><span class="prov">report <span class="mono">rpt-8702</span> · <span class="mono">member_web</span> · received <span class="mono">Tue</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card panel" role="group" aria-labelledby="oa9d-led"><div class="lhead"><h4 id="oa9d-led">The ledger</h4></div><article class="lentry"><time class="when">Wed 09:12</time><div><h5 class="mono">workorder.closed</h5><div class="who">act of <b>r-okafor</b></div><span class="sealchip">e-7c44 · sealed Wed 09:12</span></div></article><article class="lentry"><time class="when">Thu 10:02</time><div><h5 class="mono">verification.confirmed</h5><div class="who">act of <b>r-okafor</b></div><span class="sealchip">e-7c51 · sealed Thu 10:02</span></div></article></div><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa9d-re"><summary>▸ Reopen for correction — the closed case opens again under your name</summary><div class="inner"><p class="result" role="status" id="oa9d-msg" tabindex="-1">The route answered: <span class="mono">crd-4371</span> is <span class="mono">reopened_for_correction</span>. Nothing has been corrected yet.</p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+<article class="framebox" id="OA-9--refused-state" aria-labelledby="OA-9--refused-state-h"><p class="framelabel">OA-9/refused-state · inherits OA-10</p><h2 id="OA-9--refused-state-h" tabindex="-1">Refused: the card is not in a state to reopen</h2><p class="framewhy">The store’s refusal, said plainly.</p><section data-inv="OA-9/refused-state" data-inherits="OA-10" data-focus-after="oa9s-msg" aria-labelledby="OA-9--refused-state-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa9s-room"><div class="cr-head"><div><h3 id="oa9s-room">Case <span class="mono">crd-4371</span></h3><div class="sub"><span class="mono">resolved</span> · Cedar Library stair light</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The stair light on the east stairs of Cedar Library is out.”</span><span class="prov">report <span class="mono">rpt-8702</span> · <span class="mono">member_web</span> · received <span class="mono">Tue</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card panel" role="group" aria-labelledby="oa9s-led"><div class="lhead"><h4 id="oa9s-led">The ledger</h4></div><article class="lentry"><time class="when">Wed 09:12</time><div><h5 class="mono">workorder.closed</h5><div class="who">act of <b>r-okafor</b></div><span class="sealchip">e-7c44 · sealed Wed 09:12</span></div></article><article class="lentry"><time class="when">Thu 10:02</time><div><h5 class="mono">verification.confirmed</h5><div class="who">act of <b>r-okafor</b></div><span class="sealchip">e-7c51 · sealed Thu 10:02</span></div></article></div><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa9s-re"><summary>▸ Reopen for correction — the closed case opens again under your name</summary><div class="inner"><label class="reasonlabel" for="oa9s-reason">What was found after it closed, in your words <span class="req">(required)</span></label><textarea id="oa9s-reason" class="reasonin" aria-required="true" rows="3">A member reports the stair light is still out after it was verified.</textarea><p class="terms"><b>The closed case opens again under your name;</b> nothing is corrected by this alone.</p><p class="reasonlabel" id="oa9s-herpage">Her page will read:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa9s-herpage"><p><span data-words="D-13">Your report was opened again. We do not know yet what happens next.</span><small data-words="D-16">DRAFT — not seated</small></p></div><div class="regbox" data-register="R-8"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-8</span> — her page quoted before the act, as in AP-3/outcome-chosen.</p></div><div class="actrow"><button type="button" class="fill signhold" id="oa9s-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa9s-weight" data-needs="oa9s-reason" data-next="#OA-9--done" data-missing="oa9s-missing">Hold to reopen<small>reopened by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa9s-weight"><b>One closed case opens again.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">card.reopened · reopened_for_correction · not a correction</span></p></div><p class="refused" role="status" id="oa9s-msg" tabindex="-1">the store refused this act — the card is not in a state where it is lawful. Nothing was written.</p><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+
+<p class="framewhy" id="strip-note">Prototype note: the safety line above is the member surface’s line as the console renders it today, in the built order (it stands above the sandbox strip, R-32). Its member palette is not carried here, because this file may hold no colour but the console’s sealed tokens; its words and links are as built. Its “Is this an emergency?” link opens the member’s emergency guidance in the product and is not part of this prototype.</p>
+</main>
+<script>
+(function () {
+  var HOLD_MS = 900;
+  function go(to) { if (!to) return; if (to.charAt(0) === '#') { location.hash = to; } else { location.href = to; } }
+  function visible(s) { return /[^\s\u200b\u200c\u200d\u2060\ufeff]/.test(s || ''); }
+  function armed(btn) {
+    var ids = (btn.getAttribute('data-needs') || '').split(/\s+/).filter(Boolean);
+    if (!ids.length) return;
+    var ok = ids.every(function (id) {
+      var el = document.getElementById(id); if (!el) return false;
+      if (el.tagName === 'FIELDSET') return !!el.querySelector('input:checked');
+      return visible(el.value);
+    });
+    btn.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    var note = document.getElementById(btn.getAttribute('data-missing'));
+    if (note) note.textContent = ok ? '' : note.getAttribute('data-text') || note.textContent;
+  }
+  document.querySelectorAll('[data-ceremony="hold"]').forEach(function (btn) {
+    var t = null;
+    var note = document.getElementById(btn.getAttribute('data-missing'));
+    if (note) note.setAttribute('data-text', note.textContent);
+    function stop() { if (t) { clearTimeout(t); t = null; } btn.classList.remove('holding'); }
+    function start() {
+      if (btn.getAttribute('aria-disabled') === 'true' || t) return;
+      btn.classList.add('holding');
+      t = setTimeout(function () { t = null; btn.classList.remove('holding'); go(btn.getAttribute('data-next')); }, HOLD_MS);
+    }
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') e.preventDefault();
+      if (e.key === ' ' && !e.repeat) { e.preventDefault(); start(); }
+    });
+    btn.addEventListener('keyup', function (e) { if (e.key === ' ') stop(); });
+    btn.addEventListener('pointerdown', start);
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(function (ev) { btn.addEventListener(ev, stop); });
+    btn.addEventListener('click', function (e) { e.preventDefault(); });
+    var ids = (btn.getAttribute('data-needs') || '').split(/\s+/).filter(Boolean);
+    ids.forEach(function (id) {
+      var el = document.getElementById(id); if (!el) return;
+      el.addEventListener('input', function () { armed(btn); });
+      el.addEventListener('change', function () { armed(btn); });
+    });
+  });
+  document.querySelectorAll('button[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () { if (b.getAttribute('aria-disabled') !== 'true') go(b.getAttribute('data-go')); });
+  });
+  document.querySelectorAll('button[data-reveal]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var r = document.getElementById(b.getAttribute('data-reveal')); if (!r) return;
+      r.hidden = false; b.setAttribute('aria-expanded', 'true');
+      var f = r.querySelector('[tabindex="-1"]'); if (f) f.focus();
+    });
+  });
+  document.querySelectorAll('form[data-signin]').forEach(function (f) {
+    f.addEventListener('submit', function (e) { e.preventDefault(); go(f.getAttribute('data-signin')); });
+  });
+  function place() {
+    var id = decodeURIComponent(location.hash.slice(1)); if (!id) return;
+    var box = document.getElementById(id); if (!box || !box.classList.contains('framebox')) return;
+    var sec = box.querySelector('[data-inv]');
+    var f = sec && sec.getAttribute('data-focus-after');
+    var el = (f && document.getElementById(f)) || box.querySelector('h2');
+    if (el) el.focus();
+  }
+  window.addEventListener('hashchange', place);
+  place();
+})();
+</script>
+</body>
+</html>

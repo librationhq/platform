@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SELF-TEST OF THE CHECK SCRIPT · not a variant, not a design</title>
+<!-- Generated once on 2026-11-22 to prove check-variant.mjs runs and tells a kept rule
+     from a broken one. Two frames only. The first keeps every machine-checked rule.
+     The second carries eight seeded defects, named in its own text. Fictional data. -->
+<style>
+.console {
+  
+  --field: #0d0e10;
+  --raised: #17181b;
+  --raised-hi: #1b1c20;
+  --sunk: #08090b;
+
+  
+  --hair: rgba(235, 237, 240, .09);
+  --hair2: rgba(235, 237, 240, .055);
+  --hair-strong: rgba(235, 237, 240, .18);
+  --top-hi: rgba(255, 255, 255, .055);
+  --sh1: 0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0, 0, 0, .85);
+  --sh2: 0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0, 0, 0, .9);
+
+  
+  --ink: #e8eaed;
+  --ink-soft: #a9b3c9;
+  --ink-muted: #8792ab;
+  --acc: #e8eaed;          
+  --acc-hi: #ffffff;
+  --on-acc: #101214;
+  --acc-line: rgba(232, 234, 237, .22);
+  
+  --acc-wash: #1d1f24;
+
+  
+  --on-acc-soft: rgba(16, 18, 20, .72);
+
+  
+  --seal: #46b99a;
+  --seal-text: #5fcbad;
+  --seal-wash: #0c1b18;
+  --seal-line: rgba(70, 185, 154, .3);
+  
+  --seal-deep: #46b99a;
+  --on-seal: #04140f;
+  
+  --on-seal-soft: rgba(4, 20, 15, .72);
+
+  --struct-text: #909bb4;
+  --struct-wash: #14161a;
+
+  --warn-text: #e2ab55;
+  --warn-wash: #1d1610;
+  
+  --warn-line: rgba(221, 160, 74, .3);
+
+  
+  --alarm-text: #ec8580;
+  --alarm-wash: #211112;
+
+  
+  
+  --sandbox-field: #000000;
+  --sandbox-ink: #a9b3c9;
+  --sandbox-warn: #e2ab55;
+
+  
+  --ui: 'Switzer', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', monospace;
+
+  
+  
+  --fs-brief: 21px;      
+  --fs-count: 19px;      
+  --fs-act: 18px;        
+  --fs-case: 17px;       
+  --fs-brief-m: 16.5px;  
+  --fs-body: 16px;       
+  --fs-entry-l: 15.5px;  
+  --fs-entry: 15px;      
+  --fs-btn-m: 14.5px;    
+  --fs-link: 14px;       
+  --fs-note: 13.5px;     
+  --fs-meta: 13px;       
+  --fs-caption: 12.5px;  
+  --fs-fine: 12px;       
+  --fs-mast: 11.5px;     
+  --fs-kicker: 11px;     
+  --fs-chip: 10.5px;     
+  --fs-seal: 10px;       
+  --fs-seal-m: 9px;      
+
+  
+  --r-sm: 7px;   
+  --r-md: 11px;  
+  --r-lg: 14px;  
+  --r-xl: 20px;  
+
+  
+  
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --dur-materialize: 260ms;   
+  --dur-stagger: 40ms;
+  --dur-hold-sign: 900ms;     
+  --dur-hold-drain: 450ms;    
+  --dur-freeze-cover: 180ms;  
+  --dur-freeze-throw: 3000ms; 
+  --dur-theme: 200ms;         
+  --dur-seal-tick: 320ms;     
+}
+@media (prefers-color-scheme: light) {
+  .console {
+    --field: #f1f2f4;
+    --raised: #ffffff;
+    --raised-hi: #ffffff;
+    --sunk: #e5e7ea;
+
+    --hair: rgba(23, 25, 28, .1);
+    --hair2: rgba(23, 25, 28, .06);
+    --hair-strong: rgba(23, 25, 28, .2);
+    --top-hi: rgba(255, 255, 255, .55);
+    --sh1: 0 1px 2px rgba(20, 22, 25, .06), 0 2px 8px rgba(20, 22, 25, .05);
+    --sh2: 0 4px 14px rgba(20, 22, 25, .09), 0 10px 34px rgba(20, 22, 25, .08);
+
+    --ink: #1b1d20;
+    --ink-soft: #3a4459;
+    --ink-muted: #46536e;
+    --acc: #1b1d20;
+    --acc-hi: #26282c;
+    --on-acc: #ffffff;
+    --acc-line: rgba(27, 29, 32, .24);
+    --acc-wash: #e7e9ec;
+    --on-acc-soft: rgba(255, 255, 255, .75);  
+
+    --seal: #0f6f5c;
+    --seal-text: #0f6f5c;
+    --seal-wash: #e4f4ec;
+    --seal-line: rgba(15, 111, 92, .3);
+    --seal-deep: #0d5f4f;
+    --on-seal: #ffffff;
+    --on-seal-soft: rgba(255, 255, 255, .85);  
+
+    --struct-text: #4a5670;
+    --struct-wash: #eaecee;
+
+    --warn-text: #7d590f;
+    --warn-wash: #f5ecdd;
+    --warn-line: rgba(125, 89, 15, .32);
+
+    --alarm-text: #b3362e;
+    --alarm-wash: #f8e9e7;
+
+    
+    --sandbox-field: #1b1d20;
+    --sandbox-ink: #ede9e0;
+    --sandbox-warn: #e2ab55;
+  }
+}
+.console { background: var(--field); color: var(--ink); font: var(--fs-body) / 1.6 var(--ui); }
+.console .mono { font-family: var(--mono); }
+.console .fill { background: linear-gradient(var(--acc-hi), var(--acc)); color: var(--on-acc); border: none; border-radius: var(--r-md); font: 600 var(--fs-entry) / 1.2 var(--ui); padding: 13px 22px; }
+.console .fill small { display: block; font: 500 var(--fs-chip) / 1.4 var(--ui); color: var(--on-acc-soft); }
+.console :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.console .seeded { color: #ff0000; font-size: 15.3px; }
+@media (prefers-reduced-motion: reduce) {
+  .console *:not([data-safety-motion]), .console *:not([data-safety-motion])::before { animation-duration: 1ms !important; }
+}
+</style>
+</head>
+<body>
+<main class="console">
+<section data-inv="AP-3/ready" aria-label="self-test, kept">
+  <p class="exportnote" data-words="D-15">DRAFT, not locked</p>
+  <p data-words="H-18">[his sentence: the question above the answer's reason, in the ruled shape that ends "in your words"]</p>
+  <label for="st-why">Reason</label>
+  <input id="st-why" value="The roster shows she lives on level 2.">
+  <p>What she will read: <span data-words="D-01">You said this was wrong. A named human holds that.</span> <small data-words="D-16">DRAFT — not seated</small></p>
+  <button type="button" class="fill" data-ceremony="hold" aria-describedby="st-weight">Hold<small>by Dean Rivera · reason required · sealed</small><span data-safety-motion aria-hidden="true"></span></button>
+  <p id="st-weight"><span data-words="H-21">[his sentence: the consequence of answering, in people, beside the button]</span> The hold is the weight.</p>
+  <div data-register="R-16">FOR THE FOUNDER'S REGISTER · R-16 · <span data-wire="none">policy list</span></div>
+</section>
+<section data-inv="OA-5/rest" aria-label="self-test, eight seeded defects">
+  <p class="seeded">Seeded: no data-inherits; no mark; a seated sentence reworded and marked; a seated sentence reworded and unmarked; a field with only a placeholder; an address outside the fictional register; a datum off the wire outside any register mark; a colour and a size outside the sheet.</p>
+  <p data-words="S-16">One person leaves the last inch.</p>
+  <p>Asking is free; acting signs your name, so sign in first.</p>
+  <input placeholder="reason (required)">
+  <p>Write to wren@example.org</p>
+  <p data-wire="none">taken by ops-lead</p>
+</section>
+</main>
+</body>
+</html>

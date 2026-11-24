@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- TOOL FIXTURE. Not a design and not a variant: the plainest page that
+     stands on the floor, kept only to show that floor-check.cjs runs clean on
+     one and to give its companion (fixture-fail) something to differ from. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report status: given to an owner</title>
+<style>
+/* @contrast-dark --ink on --field >= 4.5
+   @contrast-dark --ink-soft on --field >= 4.5
+   @contrast-dark --on-acc on --acc >= 4.5
+   @contrast-dark --ink-muted on --field >= 3
+   @contrast-light --ink on --field >= 4.5
+   @contrast-light --ink-soft on --field >= 4.5
+   @contrast-light --on-acc on --acc >= 4.5
+   @contrast-light --ink-muted on --field >= 3 */
+.member{--field:#0d0e10;--ink:#e8eaed;--ink-soft:#a9b3c9;--ink-muted:#8792ab;
+  --acc:#e8eaed;--on-acc:#101214;
+  --ui:'Switzer',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',monospace}
+@media (prefers-color-scheme: light){
+  .member{--field:#f1f2f4;--ink:#1b1d20;--ink-soft:#3a4459;--ink-muted:#46536e;
+    --acc:#1b1d20;--on-acc:#ffffff}
+}
+.member{margin:0;background:var(--field);color:var(--ink);font:16px/1.6 var(--ui)}
+header,main{max-width:640px;margin-inline:auto;padding-inline:16px}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+small,.note{font:500 11px/1.6 var(--mono);color:var(--ink-soft)}
+label{display:block;font-weight:600}
+textarea{font:inherit;color:inherit;background:transparent;box-sizing:border-box;
+  inline-size:100%;border:1px solid var(--ink-muted);border-radius:11px;padding:13px}
+button{font:600 15px/1.2 var(--ui);background:var(--acc);color:var(--on-acc);
+  border:0;border-radius:11px;padding:13px 22px;min-height:44px}
+</style>
+</head>
+<body class="member">
+<header>
+  <p><span data-w="S-SAFE">If this is an emergency, call <a href="tel:911">911</a> or campus safety now.</span></p>
+  <p class="note" data-register="R-14">FOR THE FOUNDER'S REGISTER · R-14 · which standing sentence is first on every page</p>
+  <p><small>DRAFT, not locked</small></p>
+</header>
+<main>
+  <h1 data-w="B-RC-TITLE">Report status</h1>
+  <p data-w="S-ST-routed">Your report about Aspen Hall has been given to Doors and access duty desk.</p>
+  <p><span data-w="D-11">You do not need to report it again.</span> <small>DRAFT — not seated</small></p>
+  <p><span data-w="D-12">Anyone with this link can see this page and contest in your name, so keep it to yourself.</span> <small>DRAFT — not seated</small></p>
+  <form method="post">
+    <label for="why" data-w="D-CT-LABEL">What is wrong with how this was handled?</label>
+    <small>DRAFT — not seated</small>
+    <textarea id="why" name="why" required maxlength="20000" rows="3"></textarea>
+    <button type="submit" data-w="D-CT-BUTTON">Say this is wrong</button>
+  </form>
+</main>
+</body>
+</html>

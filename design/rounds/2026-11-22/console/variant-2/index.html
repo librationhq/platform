@@ -1,0 +1,2528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owed lanes · Console</title>
+<meta name="description" content="Variant 2 of the console’s missing screens: the owed lanes, live on fictional data">
+<style>
+/* ═══ console-tokens.css, copied unchanged from web/src/console/ ═══ */
+/* ============================================================================
+   THE OPERATOR CONSOLE — token sheet. THE ONE HOME OF COLOUR.
+
+   Extracted from the founder's locked design,
+   `design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html` (locked
+   2026-08-11, "Locked — build it"). The law that reads this file is
+   `design/console/DESIGN.md`; every `L<n>` below cites the candidate.
+
+   The physics (DESIGN.md §1):
+     · darkness means all is well; illumination means deviation
+     · chroma is earned by state — teal for the sealed record, amber for
+       attention, alarm ONLY for truth-of-breakage
+     · interaction is carried by INK (fill, weight, ring) — never by hue
+     · elevation is LIGHT, never a border
+     · Switzer for every human word; JetBrains Mono for only what the
+       machine produced
+
+   DARK IS PRIMARY (the field this was composed on); light DERIVES and runs
+   the same physics (L20, L249).
+
+   ── THE SCOPING CONTRACT ────────────────────────────────────────────────
+   Everything lives under `.console`, never `:root`. This is not style: the
+   member surface at `web/src/tokens.css` already owns `:root` with the
+   `--lb-*` palette, and two palettes on one root is a collision that shows
+   up as a wrong colour in someone else's screen. The lineage does the same
+   thing for the same reason (the demo's pulse-tokens.css scopes everything
+   under `.pulse` / `.drive` "so the palette cannot leak to any other root").
+   The candidate itself uses `:root` because it is a standalone artifact
+   with one surface on the page.
+   ========================================================================= */
+
+.console {
+  /* ── the field · L24 ────────────────────────────────────────────────── */
+  --field: #0d0e10;
+  --raised: #17181b;
+  --raised-hi: #1b1c20;
+  --sunk: #08090b;
+
+  /* ── hairlines + lift · L25, L26, L34, L35 ──────────────────────────── */
+  --hair: rgba(235, 237, 240, .09);
+  --hair2: rgba(235, 237, 240, .055);
+  --hair-strong: rgba(235, 237, 240, .18);
+  --top-hi: rgba(255, 255, 255, .055);
+  --sh1: 0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0, 0, 0, .85);
+  --sh2: 0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0, 0, 0, .9);
+
+  /* ── ink · L27, L28, L29 ────────────────────────────────────────────── */
+  --ink: #e8eaed;
+  --ink-soft: #a9b3c9;
+  --ink-muted: #8792ab;
+  --acc: #e8eaed;          /* NOTE: equals --ink. The accent is not a hue. */
+  --acc-hi: #ffffff;
+  --on-acc: #101214;
+  --acc-line: rgba(232, 234, 237, .22);
+  /* DECLARED AND UNUSED in the candidate (L29). Reserved for an
+     active/selected state; kept because deleting a founder token is not
+     mine to do. DESIGN.md §11-A5. */
+  --acc-wash: #1d1f24;
+
+  /* THE A1 CURE — NOT IN THE CANDIDATE. DESIGN.md §11-A1.
+     L71 hardcodes `rgba(16,18,20,.72)` for `.fill small`. In LIGHT the fill
+     face is dark (--acc:#1b1d20) with white text, so that dark ink computes
+     to 1.08:1 — INVISIBLE. The string it hides is "signs R. Okafor · reason
+     required · sealed": the accountability line naming who signs. Its
+     sibling `.sealbtn small` (L208) has the identical shape and IS cured at
+     L268, which is the evidence this was an oversight. The name is the
+     lineage's own (`--pl-on-acc-soft`). FLAGGED for the founder. */
+  --on-acc-soft: rgba(16, 18, 20, .72);
+
+  /* ── the earned chroma · L30–L33 ────────────────────────────────────── */
+  --seal: #46b99a;
+  --seal-text: #5fcbad;
+  --seal-wash: #0c1b18;
+  --seal-line: rgba(70, 185, 154, .3);
+  /* the export fill's gradient — L206–208 (dark) / L267 (light).
+     NOTE (DESIGN.md §11-A12): in DARK the candidate draws the gradient
+     #5fcbad → #46b99a, i.e. (--seal-text → --seal); in LIGHT it draws
+     #0f6f5c → #0d5f4f, i.e. (--seal → --seal-deep). This sheet models
+     BOTH themes as (--seal → --seal-deep), which makes the dark gradient
+     FLAT and drops the founder's lighter dark top stop. Kept as recorded;
+     flagged, not decided. */
+  --seal-deep: #46b99a;
+  --on-seal: #04140f;
+  /* THE A9 CURE — DESIGN.md §11-A9. The export button's caption
+     (".sealbtn small", L208 dark / L268 light) is the seal register's twin
+     of `.fill small`, and the LIGHT half it was cited as the cure FOR is
+     itself under AA: rgba(255,255,255,.75) on the gradient's TOP stop
+     #0f6f5c computes to 4.18:1. No token expressed it at all, so a builder
+     had to hardcode the literal the §12 guard then rejects. Dark is the
+     founder's own value, as-drawn (it clears both stops at 4.64:1); light
+     is raised to the alpha that clears BOTH stops (4.88:1 / 5.99:1). */
+  --on-seal-soft: rgba(4, 20, 15, .72);
+
+  --struct-text: #909bb4;
+  --struct-wash: #14161a;
+
+  --warn-text: #e2ab55;
+  --warn-wash: #1d1610;
+  /* NOTE (DESIGN.md §11-A6): rgb(221,160,74) = #dda04a, which is NOT
+     --warn-text. --seal-line and --acc-line ARE exact. Kept as-drawn. */
+  --warn-line: rgba(221, 160, 74, .3);
+
+  /* ALARM IS FOR TRUTH-OF-BREAKAGE ONLY (L14, L358–360). Never urgency,
+     never "busy", never a refusal that worked. */
+  --alarm-text: #ec8580;
+  --alarm-wash: #211112;
+
+  /* ── the two permanent strips · L49–L55, L274–275 ───────────────────── */
+  /* The sandbox strip is an INVERTED surface in BOTH themes, so its inks are
+     theme-INDEPENDENT. THE A2 CURE (DESIGN.md §11-A2): L51 puts --warn-text
+     on it, and the light override (L266) re-darkens the background without
+     re-lighting the amber → #7d590f on #1b1d20 = 2.66:1, under AA, on the
+     word "SANDBOX" itself — the non-production marker. Pinned to the dark
+     amber, which reads 8.20:1 on the LIGHT strip (#1b1d20) and 10.19:1 on
+     the dark one (#000000). The 10.15 first recorded here was the DARK
+     strip's number quoted against the light strip's background. FLAGGED. */
+  --sandbox-field: #000000;
+  --sandbox-ink: #a9b3c9;
+  --sandbox-warn: #e2ab55;
+
+  /* ── type · L36, L37 ────────────────────────────────────────────────── */
+  --ui: 'Switzer', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', monospace;
+
+  /* ── the ladder (CLOSED SET · DESIGN.md §3.2) ───────────────────────── */
+  /* A builder uses a rung, never a new value. Recorded AS-DRAWN: the seven
+     ±0.5px clusters are almost certainly drawing artefacts, but collapsing
+     them is a judgment on the founder's drawing. DESIGN.md §11-A3. */
+  --fs-brief: 21px;      /* the calm brief · L89 */
+  --fs-count: 19px;      /* the audience number · L169 */
+  --fs-act: 18px;        /* the act title; the storm brief · L96, L116 */
+  --fs-case: 17px;       /* a case title · L126 */
+  --fs-brief-m: 16.5px;  /* the mobile brief · L220 */
+  --fs-body: 16px;       /* body; .terms b · L44, L99 */
+  --fs-entry-l: 15.5px;  /* a ledger headline · L193 */
+  --fs-entry: 15px;      /* .fill face; wells; entries; ask-well · L69, L97 */
+  --fs-btn-m: 14.5px;    /* the mobile fill · L227 */
+  --fs-link: 14px;       /* .ghost; safety line; doors; export · L72, L53 */
+  --fs-note: 13.5px;     /* grave bodies + inputs; corrections · L178, L197 */
+  --fs-meta: 13px;       /* THE MONO META VOICE; .quiet; kv; refs · L46, L75 */
+  --fs-caption: 12.5px;  /* sandbox; breakage; weight-note; who · L50, L101 */
+  --fs-fine: 12px;       /* export note; a ref's why · L209, L143 */
+  --fs-mast: 11.5px;     /* masthead meta; mobile terms · L87, L226 */
+  --fs-kicker: 11px;     /* THE KICKER VOICE; panel heads; times · L47, L133 */
+  --fs-chip: 10.5px;     /* .fill small; the verify chip · L71, L189 */
+  --fs-seal: 10px;       /* THE SEAL CHIP; provenance; labels · L79, L159 */
+  --fs-seal-m: 9px;      /* the mobile seal chip · L471 */
+
+  /* ── radius · L39 — radius means scale ──────────────────────────────── */
+  --r-sm: 7px;   /* an input inside a folded act */
+  --r-md: 11px;  /* buttons, wells, washes */
+  --r-lg: 14px;  /* cards */
+  --r-xl: 20px;  /* the page surface */
+
+  /* ── motion · L38, L493–522 ─────────────────────────────────────────── */
+  /* THE ONE EASING. Settling, never springing. No bounce exists here. */
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --dur-materialize: 260ms;   /* cases fade-rise 12px · L499 */
+  --dur-stagger: 40ms;
+  --dur-hold-sign: 900ms;     /* the ink ring fills · L503 */
+  --dur-hold-drain: 450ms;    /* early release drains at 2x · L503 */
+  --dur-freeze-cover: 180ms;  /* L507 */
+  --dur-freeze-throw: 3000ms; /* L507 — deliberation, not decoration */
+  --dur-theme: 200ms;         /* the world dims, never repaints · L510 */
+  --dur-seal-tick: 320ms;     /* the one earned animation · L522 */
+}
+
+/* ============================================================================
+   LIGHT DERIVES — the same physics · L249–L269
+   ========================================================================= */
+@media (prefers-color-scheme: light) {
+  .console {
+    --field: #f1f2f4;
+    --raised: #ffffff;
+    --raised-hi: #ffffff;
+    --sunk: #e5e7ea;
+
+    --hair: rgba(23, 25, 28, .1);
+    --hair2: rgba(23, 25, 28, .06);
+    --hair-strong: rgba(23, 25, 28, .2);
+    --top-hi: rgba(255, 255, 255, .55);
+    --sh1: 0 1px 2px rgba(20, 22, 25, .06), 0 2px 8px rgba(20, 22, 25, .05);
+    --sh2: 0 4px 14px rgba(20, 22, 25, .09), 0 10px 34px rgba(20, 22, 25, .08);
+
+    --ink: #1b1d20;
+    --ink-soft: #3a4459;
+    --ink-muted: #46536e;
+    --acc: #1b1d20;
+    --acc-hi: #26282c;
+    --on-acc: #ffffff;
+    --acc-line: rgba(27, 29, 32, .24);
+    --acc-wash: #e7e9ec;
+    --on-acc-soft: rgba(255, 255, 255, .75);  /* the A1 cure, light half */
+
+    --seal: #0f6f5c;
+    --seal-text: #0f6f5c;
+    --seal-wash: #e4f4ec;
+    --seal-line: rgba(15, 111, 92, .3);
+    --seal-deep: #0d5f4f;
+    --on-seal: #ffffff;
+    --on-seal-soft: rgba(255, 255, 255, .85);  /* the A9 cure, light half */
+
+    --struct-text: #4a5670;
+    --struct-wash: #eaecee;
+
+    --warn-text: #7d590f;
+    --warn-wash: #f5ecdd;
+    --warn-line: rgba(125, 89, 15, .32);
+
+    --alarm-text: #b3362e;
+    --alarm-wash: #f8e9e7;
+
+    /* the strip stays INVERTED; its amber stays the dark-theme amber (A2) */
+    --sandbox-field: #1b1d20;
+    --sandbox-ink: #ede9e0;
+    --sandbox-warn: #e2ab55;
+  }
+}
+
+/* ============================================================================
+   THE CONTRAST LEDGER — declared as DATA, proven by machine.
+
+   `packages/spine/tests/test_console_design.py` parses these directives and
+   computes real WCAG 2.x sRGB relative luminance for every pair, in both
+   themes, alpha-compositing translucent inks over their stated background.
+
+   The candidate claims "every text pair inside the proven set" (L11). That
+   claim was CHECKED, not taken, and the check found three defects — the
+   third of which the audit had already touched and mistaken for evidence
+   (A9). Against the candidate's ORIGINAL values, EVERY failure is in LIGHT:
+
+     the 32 pairs/theme audited first  ·  61 of 64 hold (dark 32/32, light
+       29/32) — --on-acc-soft on BOTH accent stops (A1) and --sandbox-warn
+       (A2);
+     the 34 pairs/theme declared here  ·  64 of 68 hold (dark 34/34, light
+       30/34) — the same three, plus --on-seal-soft on the seal gradient's
+       top stop (A9), whose two pairs this ledger did not have.
+
+   All three are cured above and pinned below. Tightest pair in the cured
+   palette: --on-seal-soft on --seal, 4.64:1 dark — the founder's own drawn
+   caption ink, kept as-drawn because it clears. Tightest that no cure
+   created: --alarm-text on --alarm-wash, 5.11:1 light.
+
+   SILENCE IS NEVER A PASS: the witness fails on an empty ledger, on a theme
+   that redeclares tokens with no pairs, and on a light pair missing its dark
+   mirror.
+
+   Form:
+       @contrast-dark  <fg-token> on <bg-token> >= <min>   -- why it matters
+       @contrast-light <fg-token> on <bg-token> >= <min>   -- why it matters
+
+   AA 4.5:1 for text, one flat floor, both themes — the lineage's rule.
+
+   @contrast-dark --ink on --field >= 4.5 -- the brief, headings, the field
+   @contrast-dark --ink-soft on --field >= 4.5 -- the rest-of-the-brief line
+   @contrast-dark --ink-muted on --field >= 4.5 -- attributions, meta, notes
+   @contrast-dark --ink on --raised >= 4.5 -- card headings, entry text
+   @contrast-dark --ink-soft on --raised >= 4.5 -- entry .said, corrections
+   @contrast-dark --ink-muted on --raised >= 4.5 -- kv keys, the ref why (TIGHTEST)
+   @contrast-dark --ink on --sunk >= 4.5 -- the ask-well input text
+   @contrast-dark --ink-soft on --sunk >= 4.5 -- the draft-well quote
+   @contrast-dark --ink-muted on --sunk >= 4.5 -- the ask-well placeholder
+   @contrast-dark --ink on --acc-wash >= 4.5 -- text on the active wash
+   @contrast-dark --ink-soft on --acc-wash >= 4.5 -- secondary on the wash
+   @contrast-dark --ink on --struct-wash >= 4.5 -- the caseact audience bold
+   @contrast-dark --ink-soft on --struct-wash >= 4.5 -- a correction body
+   @contrast-dark --ink-muted on --struct-wash >= 4.5 -- the caseact .aud
+   @contrast-dark --seal-text on --field >= 4.5 -- the seal chip
+   @contrast-dark --seal-text on --raised >= 4.5 -- kv .v.seal, panel heads
+   @contrast-dark --seal-text on --seal-wash >= 4.5 -- seal-register surfaces
+   @contrast-dark --warn-text on --field >= 4.5 -- a kicker on the field
+   @contrast-dark --warn-text on --raised >= 4.5 -- pcard kicker, mk.held
+   @contrast-dark --warn-text on --warn-wash >= 4.5 -- the critical band
+   @contrast-dark --alarm-text on --alarm-wash >= 4.5 -- the breakage bold
+   @contrast-dark --alarm-text on --raised >= 4.5 -- alarm text on a card
+   @contrast-dark --struct-text on --raised >= 4.5 -- rail h4, entry .prov
+   @contrast-dark --struct-text on --struct-wash >= 4.5 -- structural bands
+   @contrast-dark --on-acc on --acc >= 4.5 -- THE ACT: the fill button label
+   @contrast-dark --on-acc on --acc-hi >= 4.5 -- the fill gradient top
+   @contrast-dark --on-acc-soft on --acc >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-dark --on-acc-soft on --acc-hi >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-dark --on-seal on --seal >= 4.5 -- the export fill label
+   @contrast-dark --on-seal on --seal-deep >= 4.5 -- the export gradient
+   @contrast-dark --on-seal-soft on --seal >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-dark --on-seal-soft on --seal-deep >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-dark --sandbox-ink on --sandbox-field >= 4.5 -- the strip
+   @contrast-dark --sandbox-warn on --sandbox-field >= 4.5 -- "SANDBOX" (A2)
+
+   @contrast-light --ink on --field >= 4.5 -- the brief, headings, the field
+   @contrast-light --ink-soft on --field >= 4.5 -- the rest-of-the-brief line
+   @contrast-light --ink-muted on --field >= 4.5 -- attributions, meta, notes
+   @contrast-light --ink on --raised >= 4.5 -- card headings, entry text
+   @contrast-light --ink-soft on --raised >= 4.5 -- entry .said, corrections
+   @contrast-light --ink-muted on --raised >= 4.5 -- kv keys, the ref why
+   @contrast-light --ink on --sunk >= 4.5 -- the ask-well input text
+   @contrast-light --ink-soft on --sunk >= 4.5 -- the draft-well quote
+   @contrast-light --ink-muted on --sunk >= 4.5 -- the ask-well placeholder
+   @contrast-light --ink on --acc-wash >= 4.5 -- text on the active wash
+   @contrast-light --ink-soft on --acc-wash >= 4.5 -- secondary on the wash
+   @contrast-light --ink on --struct-wash >= 4.5 -- the caseact audience bold
+   @contrast-light --ink-soft on --struct-wash >= 4.5 -- a correction body
+   @contrast-light --ink-muted on --struct-wash >= 4.5 -- the caseact .aud
+   @contrast-light --seal-text on --field >= 4.5 -- the seal chip
+   @contrast-light --seal-text on --raised >= 4.5 -- kv .v.seal, panel heads
+   @contrast-light --seal-text on --seal-wash >= 4.5 -- seal-register surfaces
+   @contrast-light --warn-text on --field >= 4.5 -- a kicker on the field
+   @contrast-light --warn-text on --raised >= 4.5 -- pcard kicker, mk.held
+   @contrast-light --warn-text on --warn-wash >= 4.5 -- the critical band
+   @contrast-light --alarm-text on --alarm-wash >= 4.5 -- the breakage bold
+   @contrast-light --alarm-text on --raised >= 4.5 -- alarm text on a card
+   @contrast-light --struct-text on --raised >= 4.5 -- rail h4, entry .prov
+   @contrast-light --struct-text on --struct-wash >= 4.5 -- structural bands
+   @contrast-light --on-acc on --acc >= 4.5 -- THE ACT: the fill button label
+   @contrast-light --on-acc on --acc-hi >= 4.5 -- the fill gradient top
+   @contrast-light --on-acc-soft on --acc >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-light --on-acc-soft on --acc-hi >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-light --on-seal on --seal >= 4.5 -- the export fill label
+   @contrast-light --on-seal on --seal-deep >= 4.5 -- the export gradient
+   @contrast-light --on-seal-soft on --seal >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-light --on-seal-soft on --seal-deep >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-light --sandbox-ink on --sandbox-field >= 4.5 -- the strip
+   @contrast-light --sandbox-warn on --sandbox-field >= 4.5 -- "SANDBOX" (A2)
+   ========================================================================= */
+
+/* ============================================================================
+   ATOMS · DESIGN.md §5.1. Transcribed from L41–L80.
+   ========================================================================= */
+.console {
+  background: var(--field);
+  color: var(--ink);
+  font: var(--fs-body) / 1.6 var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.console *, .console *::before, .console *::after { box-sizing: border-box; }
+
+/* the two voices */
+.console .mono { font-family: var(--mono); }
+.console .meta {
+  font: 500 var(--fs-meta) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .kicker {
+  font: 500 var(--fs-kicker) / 1.6 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+/* THE ACT · L68–71 — a filled white-ink slab. No border; the fill IS the
+   weight. Its `small` names the signer and is never optional. */
+.console .fill {
+  background: linear-gradient(var(--acc-hi), var(--acc));
+  color: var(--on-acc);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-entry) / 1.2 var(--ui);
+  padding: 13px 22px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset,
+              0 2px 6px -2px rgba(0, 0, 0, .4);
+}
+.console .fill small {
+  display: block;
+  font: 500 var(--fs-chip) / 1.4 var(--ui);
+  color: var(--on-acc-soft);
+  margin-top: 3px;
+}
+
+/* the gentle alternative · L72–73 */
+.console .ghost {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  font: 500 var(--fs-link) / 1.2 var(--ui);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* a lateral move · L74–75 */
+.console .quiet {
+  background: none;
+  border: 1px solid var(--hair-strong);
+  color: var(--ink-soft);
+  border-radius: var(--r-md);
+  font: 500 var(--fs-meta) / 1.2 var(--ui);
+  padding: 10px 14px;
+}
+
+/* ELEVATION IS LIGHT, NEVER A BORDER · L76–78 */
+.console .card {
+  background: linear-gradient(var(--raised-hi), var(--raised));
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh1);
+}
+.console .well { background: var(--sunk); border-radius: var(--r-md); }
+
+/* the record's mark · L79–80 */
+.console .sealchip {
+  color: var(--seal-text);
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .sealchip::before { content: "\26D3 "; }
+
+/* FOCUS IS THE INK RING · L511–514 — 2px, offset 2px, every interactive
+   element. Never a hue. */
+.console :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* the two permanent strips · L49–55, L274–275 */
+.console .sandbox {
+  background: var(--sandbox-field);
+  color: var(--sandbox-ink);
+  text-align: center;
+  font: var(--fs-caption) / 1.6 var(--ui);
+  padding: 6px;
+}
+.console .sandbox b { color: var(--sandbox-warn); font-weight: 600; }
+.console .safety {
+  border-bottom: 1px solid var(--hair);
+  text-align: center;
+  font-size: var(--fs-link);
+  padding: 8px 14px;
+  color: var(--ink-muted);
+}
+.console .safety b { color: var(--ink-soft); font-weight: 600; }
+.console .safety .mono { font-size: var(--fs-meta); color: var(--ink); }
+
+/* the rail's key/value rows · L135–139 — teal is earned by the value being
+   the GOOD state, never by the row existing. */
+.console .kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-meta);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .kv:last-child { border-bottom: none; }
+.console .kv .k { color: var(--ink-muted); }
+.console .kv .v { font-weight: 500; }
+.console .kv .v.seal { color: var(--seal-text); }
+.console .kv .v.warn { color: var(--warn-text); }
+
+/* a rail card's heading · L133–134 */
+.console .railcard { padding: 14px 16px; margin-bottom: 14px; }
+.console .railcard h4 {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 9px;
+}
+
+/* MOTION CARRIES MEANING OR IT DOES NOT EXIST · L515–518.
+   The sign-hold (--dur-hold-sign 900ms) and the freeze throw
+   (--dur-freeze-throw 3000ms) KEEP their duration under reduced motion —
+   they are safety, not decoration (DESIGN.md §7.5).
+
+   AND THE EXEMPTION IS IN THE SELECTOR, because a comment is not a rule:
+   the cut before this one said those two survive and then cut them with a
+   blanket `.console *` at 1ms !important — the deliberation time the
+   founder drew was deleted for exactly the operator least able to afford
+   losing it. An element that spends a SAFETY duration marks itself
+   `data-safety-motion` and the override does not reach it (nor its own
+   ::before/::after — the hold ring is a pseudo-element). Everything else
+   still cuts. The marker, not a class list, and BOTH components that carry
+   it have now arrived under it without this block changing a character:
+   `.holdring` (the 900ms signature) and `.freezering` (R2's 3000ms throw,
+   which was unbuilt and unruled — §11-A7 — when this was written). Marking
+   the BEHAVIOUR invented no component name, and that is exactly why the
+   second one cost nothing. DESIGN.md §11-A10. */
+@media (prefers-reduced-motion: reduce) {
+  .console *:not([data-safety-motion]),
+  .console *:not([data-safety-motion])::before,
+  .console *:not([data-safety-motion])::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* ═══ console-shell.css, copied unchanged from web/src/console/ ═══ */
+/* ============================================================================
+   THE CONSOLE SHELL — §6's SPINE, (phase 2) THE LEDGER SCREEN (DESIGN.md
+   §5.7), AND (phase 2b) THE CASE-ROOM'S READ HALF (DESIGN.md §5.6).
+
+   **THE HEADING ABOVE SAID "THE SPINE ONLY" AND PHASE 2 MADE THAT FALSE, so
+   it was widened rather than left standing** — and phase 2b widened it again
+   for the same reason. A stylesheet whose own comment describes a smaller
+   file than it is, is the same defect as a test whose name describes a
+   smaller property than it holds. The screens' rules are in THIS file rather
+   than a sheet each because the design guard reads the whole directory either
+   way, and one sheet per screen is a file per screen.
+
+   PILOT ARC A · phase 1B. Everything here is layout, transcribed from the
+   founder's locked candidate
+   (`design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html`); every
+   `L<n>` cites it.
+
+   **NO COLOUR LIVES HERE.** The palette has exactly one home
+   (DESIGN.md §2.0 / §12) and this file may only reach it through a
+   `--token`. `packages/spine/tests/test_console_design.py` now scans this
+   file — before phase 1B it scanned zero.
+
+   **AND NO FONT SIZE THAT IS NOT A RUNG.** The ladder is a closed set
+   (§3.2): a builder uses a rung, never a new value. The candidate's raw
+   px values below are named by their rung in the comment. That sentence
+   was an assertion until the ladder and voices witnesses were pointed at
+   this file too — they read the token sheet alone, which is the one place
+   a builder never writes, so a `21.3px` here passed the design gate. They
+   read it now.
+   ========================================================================= */
+
+/* The member surface's `web/src/tokens.css` styles the bare `main` element
+   at `max-width:40rem` for the reporter's reading column — it is imported by
+   `router.tsx` for the whole app, so it reaches this page too. The console's
+   page is 1040px (§6) and its strips are full-bleed; it must not inherit a
+   member rule it never asked for. Scoped override, not an edit to a sheet
+   this phase does not own. */
+main.console {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  /* the field is the resting state of everything (L1) — it is the page,
+     not a box on one. */
+  min-height: 100vh;
+}
+
+/* THE APP FRAME · L64–65 + §6's page rule.
+   §7.6 keeps `.surface` ("the page container, and it DOES carry into the
+   product as the app frame") and discards `.frame` (L63) as artifact
+   scaffolding — so the page rule §6 states (max-width 1040px) lands here,
+   on the one container that survives.
+
+   NOT TRANSCRIBED: `.frame`'s `padding:0 24px` gutter. It is a property of
+   the discarded class, and the surface's own 32px inner padding is wider
+   than it — no content ever reaches the edge. Below 1040px the field simply
+   stops being visible beside the frame. Recorded, not decided — §11-A18. */
+.console .surface {
+  max-width: 1040px;
+  margin: 0 auto;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  box-shadow: var(--sh2);
+  /* §6: storm / case-room / ledger padding (L115). The shell carries the
+     rail, which is a storm fixture (§5.5), so it takes the storm rung. The
+     screen classes `.calm` (L83) and `.storm` (L115) arrive with the
+     screens themselves — this phase builds neither. */
+  padding: 36px 32px 48px;
+}
+
+/* THE MASTHEAD · L84–87. "The operator's name is on screen at all times"
+   (§6) — which is why it belongs to the shell and not to a screen.
+
+   AS-DRAWN, AND THE READING IS FLAGGED: the candidate draws `.mast` only on
+   the calm screen (L282) and caps it at 640px — the calm reading column's
+   width. On a shell that also carries the rail, a 640px masthead sits
+   centred above a 1040px room. The other reading is that the cap belongs to
+   the calm SCREEN and the masthead spans the frame. That is a judgment on
+   his drawing, so it is recorded here as-drawn and raised for his ruling as
+   §11-A15. */
+.console .mast {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 auto 44px;
+  max-width: 640px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* L86 — 15px is `--fs-entry`; `.34em` is the wordmark's own tracking and is
+   reserved to it alone (§3.2). */
+.console .wordmark {
+  font: 600 var(--fs-entry) / 1 var(--ui);
+  letter-spacing: .34em;
+}
+/* L87 — 11.5px is `--fs-mast`. The mono meta voice carries campus · time ·
+   the named seat. */
+.console .mast .meta {
+  color: var(--ink-muted);
+  font-size: var(--fs-mast);
+}
+
+/* THE ROOM · L119–120 — content | rail, collapsing at 920px.
+   The rail is pinned to the second column rather than given an empty
+   sibling to sit beside: this phase has no content column, and a phantom
+   `<div>` that exists only to push a grid cell is scaffolding (§7.6's
+   whole point). §7.1: nothing to do is nothing rendered — never filler. */
+.console .room {
+  display: grid;
+  grid-template-columns: 1fr 288px;
+  gap: 16px;
+}
+.console .rail {
+  grid-column: 2;
+}
+@media (max-width: 920px) {
+  .console .room {
+    grid-template-columns: 1fr;
+  }
+  .console .rail {
+    grid-column: auto;
+  }
+}
+
+/* ============================================================================
+   THE LEDGER · SCREEN 4 (DESIGN.md §5.7) — the sealed-record read surface.
+   Transcribed from L183–L209 and L144–L146; every colour a token, every size
+   a rung, per §2.0 and §3.2.
+   ========================================================================= */
+
+/* L184 — a single column, and TIME IS THE SPINE. */
+.console .ledgrid {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* L185–189. The header states the chain's condition, and §5.7 makes both
+   numbers law: "entry count and break count are BOTH shown; 'verified'
+   without '0 breaks' is a soft claim." */
+.console .lhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+/* 21px is `--fs-brief` */
+.console .lhead h3 {
+  font: 600 var(--fs-brief) / 1.3 var(--ui);
+}
+.console .lhead .verify {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+}
+.console .lhead .verify .sealchip {
+  font-size: var(--fs-chip);
+}
+
+/* L190–195 — `74px | 1fr`, the timestamp right-aligned and mono because the
+   machine minted it (§3.1). */
+.console .lentry {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .lentry .when {
+  text-align: right;
+  font: 500 var(--fs-kicker) / 1.7 var(--mono);
+  color: var(--ink-muted);
+}
+/* L193's rule, on `h4` rather than his `h5` — the level moved so the outline
+   has no hole once §7.6's `.screenhead h2` is (correctly) not built; the font
+   is his, unchanged. `Ledger.tsx` carries the full note and the axe finding
+   that forced it. */
+.console .lentry h4 {
+  font: 600 var(--fs-entry-l) / 1.4 var(--ui);
+}
+/* **§5.7'S LAW ABOUT THE FACE, MADE TRUE** — *"a mapped headline is Switzer
+   …, an unmapped one keeps `.mono`, because a machine term set in the human
+   face reads as something a person wrote."* It was INERT: `Ledger.tsx` put
+   `.mono` on faithfully and `.console .mono` (0,2,0) lost the cascade to the
+   rule above (0,2,1), so `notice.dispatched` rendered in Switzer in a real
+   browser while three witnesses read the className and passed. Only the
+   FAMILY moves — the weight, the rung and the leading are the headline's
+   either way; a mono headline is his machine's word in his machine's face,
+   not a smaller heading. `Ledger.test.tsx` computes the winning rule off
+   these sheets so inert specificity cannot come back quietly. */
+.console .lentry h4.mono {
+  font-family: var(--mono);
+}
+.console .lentry .who {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin: 1px 0 3px;
+}
+.console .lentry .who b {
+  color: var(--ink-soft);
+}
+
+/* THE BREAKAGE PANEL · L144–146 — the alarm register's one home.
+   §2.3: "truth-of-breakage ONLY"; §7.3: a refusal is NOT breakage and takes
+   ink, never alarm. The candidate ships this panel on the storm rail with
+   nothing to say; here it has something to say only when the walk found a
+   break, and `Ledger.tsx` is what refuses to render it otherwise. */
+.console .breakage {
+  background: var(--alarm-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .breakage b {
+  color: var(--alarm-text);
+}
+
+/* THE EXPORT · L205–209 — "the ONLY `.fill` in the system that is not ink"
+   (§5.7), because the act is the record proving itself.
+
+   THE GRADIENT IS THE SHEET'S TWO-TOKEN MODEL, NOT THE CANDIDATE'S FOUR
+   LITERALS: `--seal → --seal-deep` is exact in light and collapses the dark
+   gradient to one colour. That is §11-A12, recorded and unruled — naming
+   `--seal-text` as the dark top stop would fix it in one line and would be a
+   change to his drawing. */
+.console .exportrow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.console .sealbtn {
+  background: linear-gradient(var(--seal), var(--seal-deep));
+  color: var(--on-seal);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-link) / 1.2 var(--ui);
+  padding: 12px 18px;
+}
+/* L208 — the caption §11-A9 minted `--on-seal-soft` for, because no token
+   could say it and a builder had to hardcode the literal §12 then rejects. */
+.console .sealbtn small {
+  display: block;
+  font: 500 var(--fs-seal) / 1.4 var(--ui);
+  color: var(--on-seal-soft);
+  margin-top: 3px;
+}
+.console .exportnote {
+  font-size: var(--fs-fine);
+  color: var(--ink-muted);
+  max-width: 320px;
+}
+
+/* ============================================================================
+   THE CASE-ROOM · SCREEN 3 (DESIGN.md §5.6) — the notice/case READ half.
+   The grave acts are still owed; the freeze switch (§5.8) is BUILT since R2
+   and lives on the RAIL, a campus-wide act on a seat-scoped surface rather
+   than a card's. So this is still the EVIDENCE column's grammar, not the
+   `1.5fr 1fr` grid (L154-155), which lands with its act half. Every colour a
+   token, every size a rung.
+   ========================================================================= */
+
+/* the read column — the evidence side (L154); it reads at the ledger
+   column's width until its act half arrives to make the room a grid. */
+.console .caseroom { max-width: 760px; }
+
+/* a notice — a raised thing (L76-77) at the act rung's body padding (L94). */
+.console .casenote { padding: 20px 22px; margin-bottom: 16px; }
+/* a case title · L126 — 17px is `--fs-case`. */
+.console .casenote h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 4px 0 12px;
+}
+
+/* the notice's kicker · L295/L339 — the machine STATE (struct-text) by
+   default, amber only when the state earns attention (§5.4). */
+.console .notekick { color: var(--struct-text); margin-bottom: 2px; }
+.console .notekick.attn { color: var(--warn-text); }
+
+/* §5.6's EVIDENCE ENTRY · L157-164 — `.said` (15px = `--fs-entry`) over
+   `.prov` (10px mono = `--fs-seal`, uppercase, struct-text). */
+.console .entry { padding: 9px 0; border-bottom: 1px solid var(--hair2); }
+.console .entry:last-child { border-bottom: none; }
+.console .entry .said {
+  display: block;
+  font: var(--fs-entry) / 1.4 var(--ui);
+  color: var(--ink);
+}
+.console .entry .prov {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+/* .presumed — SIGNAL ONE and SIGNAL TWO (L161-163): the claim LEANS (italic)
+   on an UNFINISHED line (dotted). Signal three — `presumed` + `no human has
+   confirmed it` in amber (`.prov b`) — is minted by `Entry.tsx` on every
+   presumed entry, so no caller can drop it. */
+.console .entry.presumed .said {
+  font-style: italic;
+  color: var(--ink-soft);
+  border-bottom: 1px dotted var(--hair-strong);
+  padding-bottom: 4px;
+}
+.console .entry.presumed .prov b { color: var(--warn-text); font-weight: 600; }
+/* .withheld · L164 — ink-soft, and it says it is withheld and why. */
+.console .entry.withheld .said { color: var(--ink-soft); }
+
+/* the delivery-honesty panel · L399-403 — a required fixture of a surface
+   that sends. */
+.console .deliverypanel { margin-top: 14px; }
+.console .nodeliv { font-size: var(--fs-caption); color: var(--ink-muted); }
+
+/* the fates that did not go · §5.7 L432-435 — a mark + a count + a reason.
+   The marks are the only 700 weight in the type system (§3.2). `◦` is amber
+   (a suppression honored); `✕` is INK, never alarm — a refusal that worked
+   is the system behaving (§7.3, L204). */
+.console .fate {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  padding: 4px 0;
+}
+.console .fate b { font-weight: 700; }
+.console .fate.held b { color: var(--warn-text); }
+.console .fate.gone b { color: var(--ink-soft); }
+
+/* the confession linkage · §5.6/§5.7 L437-443 — on a structural band, the
+   `corrects …` label in amber (the founder's own correction pairing). */
+.console .confession {
+  margin-top: 10px;
+  background: var(--struct-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .confession b { color: var(--warn-text); }
+
+/* ============================================================================
+   THE ACT PANEL · §5.6 L389-397 + §5.2's ACTION ROW (L100, L306) — the
+   hold-to-sign. THIS IS DRAWN, where the freeze switch was only SPECIFIED
+   (§11-A7, blessed at R2 and built at the foot of this sheet from what §5.8
+   does specify): the candidate gives the act card's order (kicker → title →
+   terms →
+   action row), the `.fill` + its `small`, the weight-note carrying the
+   consequence IN PEOPLE, and the 900ms ink ring (§7.5 L500-503). Nothing here
+   invents a face; the `.capbar` (audience-against-cap) is NOT built because no
+   cap read exists — a proportion drawn from a cap nobody served would be the
+   invention this house refuses. Every colour a token, every size a rung.
+   ========================================================================= */
+.console .theact { margin-top: 16px; }
+/* the act title · L96 — 18px is `--fs-act`. */
+.console .theact h4 {
+  font: 600 var(--fs-act) / 1.3 var(--ui);
+  margin: 2px 0 10px;
+}
+
+/* §5.3's DRAFT WELL (`.well.draftwell`, L297-299) — THE WORDS THIS NOTICE
+   WILL SEND, in the fixed order the section names: kicker → title → DRAFT
+   WELL → terms → action row.
+
+   **PORTED FROM THE LOCKED CANDIDATE, NOT DESIGNED HERE** — L97 is
+   `padding:13px 15px; font-size:15px; line-height:1.55; color:var(--ink-soft);
+   margin:10px 0 12px`, and every one of those five carries across. The single
+   change is that `15px` is spelled as its rung: `--fs-entry` IS 15px and the
+   token sheet's own comment for it already reads "wells" (§3.2's ladder is a
+   closed set, and a raw px in a component sheet is what makes it stop being
+   one). `.well`'s sunk ground and radius are already in the token sheet, so
+   this rule adds only what `.draftwell` adds.
+
+   **THE SOFT INK AND THE TYPOGRAPHIC QUOTES ARE THE MEANING, NOT THE STYLE**
+   (DESIGN.md §5.3): they say the words are *"the machine's proposed words,
+   visibly not yet the operator's"*. That is drawn for the PRE-SIGNATURE
+   state, which is the state this well renders in — an approvable notice has
+   no approval (`record_approval` writes the pointer as it leaves those two
+   states, and `reassess` clears it on the way back), so nothing signed is
+   ever dressed in the type that means "not yours yet". **What treatment
+   signed words take is NOT drawn and is NOT decided here** — the read
+   carries them (`console/notice_read.py`, source `signed_artifact`) and this
+   sheet gives them no slot until he rules one. */
+.console .draftwell {
+  padding: 13px 15px;
+  font-size: var(--fs-entry);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 10px 0 12px;
+}
+
+/* §5.3's TERMS — the send's truth before the button; the count is BOLD INK
+   (L98-99), because the operator signs a specific set of people. */
+.console .terms {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+}
+.console .terms b { color: var(--ink); font-weight: 600; }
+.console .terms b.warn { color: var(--warn-text); }
+/* the machine's own tail (§5.3) — Voice 3, naming what this seat cannot
+   state rather than abbreviating the row silently (§5.6's withheld law). */
+.console .termsmeta {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin: 0 0 12px;
+}
+
+/* the typed reason — a sunk well, the ask-well's proven `--ink on --sunk`. */
+.console .reasonlabel {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+.console .reasonin {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+/* THE ACTION ROW · L100 — the act, and beside it the consequence in people. */
+.console .actrow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.console .signhold { position: relative; }
+.console .signhold:disabled { opacity: .55; }
+/* **THE WEIGHT-NOTE** · L101, L306 — 12.5px `--ink-muted`, max 240px, the
+   consequence in BOLD INK. §5.2: "not a count in a table — a sentence about
+   phones ringing", and it is not optional. */
+.console .wnote {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  max-width: 240px;
+  margin: 0;
+}
+.console .wnote b { color: var(--ink); font-weight: 600; }
+/* Voice 3 under it: what the number IS. Never a delivery claim (DON'T 4). */
+.console .wnote .wmeta {
+  display: block;
+  font: 500 var(--fs-seal) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-top: 4px;
+}
+
+/* THE INK RING · §7.5 L500-503 — 2px, filling over `--dur-hold-sign`, on the
+   fill face (so the ink here is `--on-acc`, the proven ink ON the accent).
+   It fills left-to-right by revealing the ring; early release simply removes
+   the class and the ring is gone — the drain is the same 2x-faster nothing.
+   **`data-safety-motion` (§11-A10) is on the element in the TSX**, so the
+   reduced-motion block in `console-tokens.css` does not reach this duration:
+   the hold is deliberation, not decoration, and the operator whose vestibular
+   disorder set the preference is exactly the one who must not lose it. */
+.console .holdring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--on-acc);
+  border-radius: var(--r-md);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.console .signhold.holding .holdring {
+  animation: holdfill var(--dur-hold-sign) var(--ease) forwards;
+}
+@keyframes holdfill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* a refused signature earns amber ATTENTION (§4 Voice 2 / §7.3), never alarm,
+   and it carries the server's own sentence. `--warn-text` on `--raised`.
+   `.escact` and `.freezebox` share the rule rather than restating it: the
+   resolve act (R4a) is the SAME ceremony on a queue row and the freeze switch
+   (R2) is the same ceremony on the rail, and a refusal that looked different
+   in any of the three would be a second contract to keep in sync. */
+.console .theact .refused,
+.console .escact .refused,
+.console .freezebox .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 12px 0 0;
+}
+/* no session, no act (DON'T 11 / §5.9's "asking is free; acting signs your
+   name") — a calm sentence, not a disabled button teasing an act. */
+.console .unsigned {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+/* ============================================================================
+   THE OPERATOR SIGN-IN · THE HUMAN'S SEAT (the auth/session foundation).
+   The login seam — rendered only when whoami answers 401 (no session), the
+   room's one offer when no one is at the seat. Every colour a token, every
+   size a rung (§2.0/§3.2; the design guard reads this file). An input is a
+   SUNK WELL (§5.1's `.well` idiom) — `--ink on --sunk` is a proven pair in the
+   contrast ledger ("the ask-well input text").
+   ========================================================================= */
+.console .signin {
+  max-width: 380px;
+  padding: 22px 24px;
+  margin: 0 auto 16px;
+}
+/* a case title's rung · --fs-case */
+.console .signin h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 0 0 14px;
+}
+.console .signin label {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+/* `inherit` pulls the console's --ui voice — a bare <input> otherwise resets
+   to the platform face, and the voice guard allows `inherit` for exactly this.
+   --ink on --sunk is the proven ask-well pair. */
+.console .signin input {
+  display: block;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.console .signin .fill { width: 100%; }
+/* THE T1 CROSSING's link, when the password door has retired (§11-A41). No
+   new visual language: the drawn `.fill` slab, laid out as an anchor — three
+   layout properties, no colour and no type of its own. */
+.console .signin a.fill {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+/* a refused sign-in earns amber ATTENTION (§4, voice 2) — never alarm; a
+   refusal that worked is the system behaving (§7.3, DON'T 2). --warn-text on
+   --raised (the card face) is a proven pair. */
+.console .signin .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 0 0 14px;
+}
+
+/* ============================================================================
+   THE LAST INCH · the unreached-person-as-task surface (safety fork #2).
+   §7.3's law — "an unreached person is a task for a named human, never a
+   dashboard number nobody works" — and CONSOLE_VISION.md job 6. NOT a drawn
+   SCREEN in the candidate: DESIGN.md §11-A26 flags this follow-up-list as
+   "real and unbuilt", so it is built in the DRAWN grammar and invents no new
+   visual language — §5.4's critical register (attention earned by state, no
+   size, no red) is the loudness a high-need unreached person earns, and
+   §7.1's calm sentence is the empty state. Every colour a token, every size
+   a rung; the design guard reads this file. Escalations.tsx carries the full
+   note; §11-A26 the flag.
+   ========================================================================= */
+/* THE QUARANTINE CARD SHARES THIS SECTION RULE AND EVERY RULE BELOW IT, and
+   that sharing is the whole of founder ruling C5-8 (the fifth council,
+   2026-08-14): *"§11-A42: the quarantine gets A CARD IN THE ESCALATIONS
+   GRAMMAR"* — reusing the last-inch surface's exact shape, inventing no
+   visual language he did not draw. `Quarantine.tsx` therefore declares no
+   STYLED class of its own — it adds exactly one class, `.qqueued`, which has
+   no rule anywhere in this sheet and exists only so its witness can tell the
+   `overflowed` note from a failed read in the DOM; a class with no rule
+   cannot fork the grammar. Its rows are `.esc` / `.esc.high`, its kicker
+   `.esckick`,
+   its MONO headline `.escwho` (which carries the machine's own composed
+   reason there — §3.1's machine voice, the same slot and the same law as the
+   last inch's member ref), its meta `.escmeta`, its act `.escact`. One rule
+   per atom, and a second dialect of §7.5's ceremony is impossible by
+   construction rather than by review. The two things this buys beyond
+   tidiness: the amber-never-alarm guard reads every `.esc*` selector in this
+   sheet, so the new surface inherits it, and a change to the ceremony can
+   never move on one of the two surfaces only. */
+.console .escalations,
+.console .quarantine,
+.console .storm,
+.console .dispatch,
+.console .holds { max-width: 760px; margin-bottom: 16px; }
+
+/* §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
+   never a zero-state card. --ink-soft on --field is a proven pair. */
+.console .esccalm { color: var(--ink-soft); font-size: var(--fs-body); }
+
+/* §7.3 / DON'T 2 — a read that FAILED is an amber ADMISSION (Voice 3, a limit
+   named), never the calm sentence and NEVER alarm: showing "no one unreached"
+   because the read failed is the false-calm posture.py refuses. --warn-text
+   on --field is proven. */
+.console .escrefused { color: var(--warn-text); font-size: var(--fs-caption); }
+/* THE STORM BRIEF — not invention but the drawing itself given its rule
+   (DESIGN.md L116 / §2.4: `--fs-act`, max 720px; the storm's one summary
+   sentence). Added R-4 with the screen the drawing reserved it for; every
+   other atom Storm uses is the shared ceremony above (C5-8's law — a
+   second dialect impossible by construction). */
+.console .stormbrief {
+  /* Voice 1: the brief narrates at 400; the needs clause alone takes
+     the 600 weight + the warn underline — L117's own drawing, added
+     with the first brief ever built (the R-4 re-door's B2). */
+  font: 400 var(--fs-act) / 1.4 var(--ui);
+  max-width: 720px;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.console .stormbrief .needs {
+  /* weight + warn-line color are L117's drawn numbers; the 2px
+     thickness and 4px offset are build-chosen, echoing the sheet's own
+     idioms (.ghost's 4px offset; the 2px warn-line rule) — said so
+     rather than claimed drawn. */
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--warn-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+/* per-case cards stack (§5.4's form) — the one-card siblings never
+   needed a gap; N shadowed cards at zero gap render fused corners. The
+   dispatcher lane stacks its three group cards for the same reason (the
+   2026-08-29 "one lane, both organs" ruling: pages · assignments · the
+   assign form, each its own standing card in this same grammar). */
+.console .storm .esccard { margin-bottom: 10px; }
+.console .dispatch .esccard { margin-bottom: 10px; }
+/* THE HOLDS lane stacks up to four group cards for the same reason (THE
+   LAST MILE, 2026-08-30: the four clauses of `terminals_unblocked`, each
+   its own standing card in this same grammar). Like the quarantine before
+   it, this lane declares no STYLED class of its own — these two lines are
+   the whole of its CSS, and every atom it renders is the shared ceremony
+   above, so a second dialect of the hold is impossible by construction. */
+.console .holds .esccard { margin-bottom: 10px; }
+.console .escrefused b { font-weight: 600; }
+
+/* the standing card + its machine-voice heading (§5.5 rail-card idiom). */
+.console .esccard { padding: 16px 18px; }
+.console .esccard .escwhat {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 10px;
+}
+
+/* one task — a person a named human is owed. Ordinary is quiet. */
+.console .esc { padding: 10px 0; border-bottom: 1px solid var(--hair2); }
+.console .esc:last-child { border-bottom: none; }
+
+/* HIGH-NEED lands LOUDLY — the AMBER attention register on the PROVEN
+   --raised ground: an amber classification + an amber left-rule, sorted
+   first by the read. No size jump, no icon, NO red (DON'T 7; §2.3 alarm is
+   truth-of-breakage ONLY — nothing broke, a person was not reached). §5.4
+   draws the critical band as a WASH + a hairline, but a per-task row carries
+   mixed voices (a mono ref, a Switzer why) and the contrast ledger proves
+   ONLY --warn-text on --warn-wash — so the loudness is amber text + the amber
+   rule on --raised, where every text pair is proven, not a wash only amber
+   ink may sit on. */
+.console .esc.high {
+  border-left: 2px solid var(--warn-line);
+  border-bottom: none;
+  padding: 12px 0 12px 12px;
+  margin-bottom: 8px;
+}
+
+/* the machine's classification · §3.1 mono, uppercase — amber when high-need
+   earns it (§5.4: attention is earned by state), struct when ordinary. Both
+   --warn-text and --struct-text on --raised are proven. */
+.console .esckick {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+.console .esc.high .esckick { color: var(--warn-text); font-weight: 600; }
+
+/* the WHO — the member ref, machine identity (mono), the row's headline. */
+.console .escwho {
+  font: 600 var(--fs-entry) / 1.4 var(--mono);
+  color: var(--ink);
+}
+
+/* the WHY — the human voice (Switzer, inherited). --ink-soft on --raised is
+   proven. */
+.console .escwhy {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+/* the notice context + age — muted; the mono refs inline via .mono.
+   --ink-muted on --raised is proven. */
+.console .escmeta {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+/* THE RESOLVE ACT · R4a — a named human closes the last inch, on the row.
+   It INVENTS NO FACE: the reason well (`.reasonlabel`/`.reasonin`), the
+   action row, the `.fill` + its `small`, the 900ms ink ring and the
+   weight-note are the act panel's drawn components, reused byte for byte,
+   because §7.5's ceremony is one ceremony and a second dialect of it would
+   be a second thing for an operator to learn under pressure. All this rule
+   does is give the act room under the row it belongs to.
+   NO --alarm- token, here or anywhere under `.esc` (§2.3: alarm is
+   truth-of-breakage only — the design guard reads this file for exactly
+   that). */
+.console .escact { margin-top: 10px; }
+/* narrower than the act card's 420px well: this sits inside a queue row, and
+   a full-width input would read as the card's field rather than the row's. */
+.console .escact .reasonin { max-width: 340px; margin-bottom: 10px; }
+
+/* ============================================================================
+   THE FREEZE SWITCH · §5.8 + §7.5's Freeze row (L504-507) — THE GRAVEST
+   CONTROL IN THE PRODUCT, and the first rule in this sheet written for a face
+   the candidate never drew. Founder ruling R2 (2026-08-12) blessed §5.8's
+   reading as the drawing, so what IS specified is built exactly: a COVER, a
+   throw face that is the one `.fill` in the alarm register, a required reason
+   above it, and the ring that is the only animated alarm in the system.
+
+   IT INVENTS NO ATOMS. The reason well (`.reasonlabel`/`.reasonin`), the
+   action row, the `.fill` + its `small`, the weight-note, the ink ring and the
+   refusal line are the act panel's own components, reused the way `.escact`
+   reuses them — §7.5's ceremony is ONE ceremony, and a second dialect of it is
+   one more thing for an operator to learn while a campus is flooding.
+
+   WHAT IS UNRULED IS FLAGGED, NOT SMUGGLED (§11-A32): the cover's affordance
+   wording, both button labels, and the LIFT's whole face. The lift stays in
+   ORDINARY ink — §2.3 lets a register speak only when its state is true, and
+   lifting a freeze is a return to normal, not a breakage.
+   ========================================================================= */
+.console .freezebox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+/* the consequence sits above a narrow rail card, not beside a wide act card,
+   so it takes the column rather than the weight-note's 240px measure. */
+.console .freezebox .wnote { max-width: none; margin: 0 0 10px; }
+/* the reason well fills the rail's column — a 420px well would overflow it. */
+.console .freezebox .reasonin { max-width: 100%; margin-bottom: 10px; }
+/* THE COVER — the deliberate second step before the act is even reachable.
+   `.ghost` (L72-73) is the gentle alternative and it is exactly right here:
+   the calm thing on this card must never look like the grave thing. */
+.console .freezecover { padding: 0; }
+
+/* THE COVER LIFTS · 180ms (L507). It is NOT marked `data-safety-motion`,
+   deliberately: §7.5 names TWO safety durations — the 900ms sign-hold and the
+   3000ms freeze throw — and this is not one of them. Reduced motion cuts this
+   reveal to a cut, which is what §7.5 asks for ("crossfades become cuts"),
+   while the deliberation time below survives intact. */
+.console .freezeface {
+  animation: freezeuncover var(--dur-freeze-cover) var(--ease) both;
+}
+@keyframes freezeuncover {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* THE THROW FACE — "the one `.fill` rendered in the alarm register" (§5.8).
+   `--alarm-text on --alarm-wash` is a PROVEN pair in the §2.5 ledger (>= 4.5
+   in both themes), so the gravest button in the product borrows no contrast
+   it has not earned. The `.fill`'s inset highlight is dropped with its
+   gradient: a raised accent bevel over a flat alarm wash reads as a different
+   material. */
+.console .freezethrow {
+  background: var(--alarm-wash);
+  color: var(--alarm-text);
+  border: 1px solid var(--alarm-text);
+  box-shadow: none;
+}
+/* the accountability line stays on the SAME proven pair rather than reaching
+   for an `--alarm-soft` that does not exist and would owe the ledger a row. */
+.console .freezethrow small { color: var(--alarm-text); }
+/* THE ONLY ANIMATED ALARM IN THE SYSTEM (§5.8, §7.5). The colour is the
+   FACE's, so the lift's identical ring stays ink. */
+.console .freezethrow .holdring { border-color: var(--alarm-text); }
+
+/* AND THE RING FILLS OVER THE DRAWN 3000ms, BOTH DIRECTIONS. `.holdring`'s
+   base rule spends `--dur-hold-sign` because it was written for the 900ms
+   signature; this is a different act with its own drawn deliberation time
+   (§7.5's Freeze row), and the ring must fill over exactly as long as the
+   timer that commits — `FREEZE_HOLD_MS` in `ConsoleShell.tsx`, held to this
+   same token by `test_console_design.py`. A ring that finished early would
+   make the ceremony theatre over an act that had not happened yet. */
+.console .signhold.holding .holdring.freezering {
+  animation-duration: var(--dur-freeze-throw);
+}
+
+
+/* PR77: the existing read's cutoff field and returned machine limits. */
+.console .ledger-cutoff {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.console .ledger-cutoff label { font-size: var(--fs-meta); }
+.console .ledger-cutoff input {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font: var(--fs-note) / 1.5 var(--mono);
+  padding: 10px 12px;
+}
+.console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+.console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.console .ledger-cutoff-controls button { min-height: 44px; }
+.console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
+.console .ledger-cutoff-result dl { margin: 0; }
+.console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+.console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+.console .ledger-cutoff-result p, .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }
+
+/* ═══ VARIANT 2 · "THE OWED LANES" · ADDITIONS ═════════════════════════════
+   Nothing below is a colour, a token, a face, a size off the ladder, a weight
+   or a tracking outside the closed sets, or a styled class the sealed sheets
+   do not hold. Every rule is listed in NOTES.md with the register point it
+   answers to; the product would take none of them without his word.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/* the page: the field is the resting state of everything (L1) */
+body.console { margin: 0; min-height: 100vh; color-scheme: dark light; }
+.console main { display: block; padding: 24px 16px 48px; }
+.console p, .console blockquote, .console fieldset, .console ul, .console h1, .console h2, .console h3, .console h4 { margin: 0; }
+.console ul { padding-left: 20px; }
+
+/* R-2 · lanes carry a visible name, in the calm voice (never uppercased) */
+.console h1 { font: 600 var(--fs-brief) / 1.3 var(--ui); margin-bottom: 8px; }
+.console h2 { font: 600 var(--fs-act) / 1.3 var(--ui); margin-bottom: 8px; }
+.console h3 { font: 600 var(--fs-case) / 1.35 var(--ui); margin-bottom: 8px; }
+.console .escalations, .console .holds, .console .storm, .console .quarantine, .console .dispatch, .console .caseroom { margin-bottom: 28px; }
+.console .esccard > .escwhat + .esc { padding-top: 0; }
+.console .esccard > p + .escwhat { margin-top: 10px; }
+
+/* A-10 · reflow: a long machine identity wraps; a grid cell may shrink */
+.console .escwho, .console .escmeta, .console .escwhy, .console .wmeta, .console .terms,
+.console .exportnote, .console .mono, .console .termsmeta, .console .meta { overflow-wrap: anywhere; }
+.console .room > div { min-width: 0; }
+.console .kv { gap: 12px; }
+.console .kv .v { text-align: right; }
+
+/* R-7 · her words stand whole in a well; R-8 · her page quoted in a well.
+   --ink on --sunk is a declared pair. */
+.console .escwhy .well, .console .escact .well { padding: 10px 13px; margin: 6px 0 8px; color: var(--ink); font-size: var(--fs-note); }
+.console .well p + p { margin-top: 6px; }
+.console .escact > * + *, .console [data-register] > * + * { margin-top: 8px; }
+.console .escact .exportnote { max-width: none; }
+
+/* an act with a choice: native radios in a fieldset, the legend in the label face */
+.console fieldset { border: none; padding: 0; margin: 0 0 12px; min-width: 0; }
+.console fieldset > div { display: flex; gap: 10px; align-items: flex-start; padding: 3px 0; font-size: var(--fs-note); color: var(--ink-soft); }
+.console fieldset > div > label { padding-top: 2px; }
+.console input[type="radio"] { inline-size: 24px; block-size: 24px; margin: 0; flex: none; accent-color: var(--ink); }
+
+/* R-27 · target size: the drawn atoms with little or no padding reach 24px */
+.console .ghost { min-block-size: 24px; padding: 4px 0; }
+.console summary { list-style: none; }
+.console summary::-webkit-details-marker { display: none; }
+.console summary { cursor: pointer; padding: 12px 18px; min-block-size: 24px; font-size: var(--fs-note); color: var(--ink-soft); }
+.console details > .escact { padding: 0 18px 16px; }
+.console a { color: var(--ink-soft); text-underline-offset: 4px; }
+.console a.quiet { display: inline-block; text-decoration: none; }
+.console nav a { display: inline-block; padding: 4px 0; margin-right: 18px; font-size: var(--fs-link); }
+.console button { cursor: pointer; }
+
+/* R-28 · the DRAFT mark and the register lines wear the ledger's quiet-note
+   face; here they take the reading column, not the export note's 320px */
+.console .exportnote { max-width: 640px; }
+.console .exportnote + .card, .console .exportnote + .escrefused, .console .exportnote + .esccalm, .console [data-register] + .card { margin-top: 10px; }
+.console .rail [data-register] { margin: 4px 2px 14px; }
+
+/* R-30 · the unarmed hold keeps the built lowered opacity, and stays focusable
+   (aria-disabled) so the line that says what is missing can be heard */
+.console .signhold[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+
+/* the masthead: the seat string, then (R-1) the sign-out beside it */
+.console .mast > span:last-child { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.console .mast + .escmeta { max-width: 640px; margin: -32px auto 28px; }
+
+/* review scaffolding, not product: frames on the review pages */
+.console section[data-inv] { max-width: 1040px; margin: 0 auto 56px; }
+.console section[data-inv] > .meta { color: var(--seal-text); margin-bottom: 4px; }
+.console section[data-inv] > .escmeta { max-width: 760px; margin: 0 0 12px; }
+.console main > .surface + section, .console main > .surface + .surface { margin-top: 32px; }
+.console main > section.card { max-width: 1040px; margin: 0 auto 14px; }
+.console aside[aria-label="Prototype controls"] { margin: 0 16px 48px; }
+.console aside[aria-label="Prototype controls"] > * + * { margin-top: 10px; }
+/* a holding frame shows the ring part-filled, held still, so a still image tells the truth */
+.console [data-inv$="/holding"] .signhold.holding .holdring { animation-delay: -450ms; animation-play-state: paused; }
+
+/* R-23 · at phone width: one column, the hold full width and heavy, the
+   weight-note under it; nothing wider than the column */
+@media (max-width: 480px) {
+  .console main { padding: 16px 8px 40px; }
+  .console .surface { padding: 24px 14px 32px; border-radius: var(--r-lg); }
+  .console .mast { margin-bottom: 24px; }
+  .console .mast + .escmeta { margin-top: -16px; }
+  .console .signhold { width: 100%; }
+  .console .wnote { max-width: none; }
+  .console .escact .reasonin, .console .reasonin { max-width: none; }
+  .console .esccard { padding: 14px 12px; }
+  .console summary { padding: 12px; }
+  .console details > .escact { padding: 0 12px 14px; }
+  .console .kv { flex-wrap: wrap; }
+  .console .kv .v { text-align: left; }
+}
+
+</style>
+</head>
+<body class="console">
+<div class="safety" role="note" aria-label="Emergency guidance"><b>Emergency?</b> Call <b><a href="tel:911">911</a></b> now, or Campus Safety at <b><a href="tel:555-0199">555-0199 (demo)</a></b>. This page never waits on AI for an emergency. <a href="emergency-help.html">Is this an emergency?</a></div>
+<div class="sandbox"><span data-words="S-01"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</span></div>
+<main id="main"><div class="surface"><div id="shell"></div><p class="exportnote" data-register="R-1">FOR THE FOUNDER'S REGISTER R-1 · the masthead draws one seat string and no control; a quiet “Sign out” stands right after the seat’s name, the next Tab stop</p><div class="room"><div id="lanes"></div><aside class="rail" aria-label="This seat"><div class="card railcard"><h4>This seat</h4><div class="kv"><span class="k">Sends</span><span class="v seal">open</span></div><div class="kv"><span class="k">Last beat</span><span class="v mono">1m ago</span></div></div><div data-register="R-2"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-2 · the order of the room: emergency handoffs, then the last inch, then the appeals, then the built quarantine, queue and dispatcher lane</p><p class="escmeta" id="L-order">A person who may be in danger now comes first; then a person a notice did not reach; then a person waiting for an answer about what already happened; then the work that waits on a judgment. Each lane has a visible name, so a screen reader can move lane to lane by heading.</p></div><p class="exportnote" data-register="R-31">FOR THE FOUNDER'S REGISTER R-31 · the page keeps one title; after each act, focus goes to the lane’s result line, the next row, or the field it names</p></aside></div></div></main>
+<aside aria-label="Prototype controls" class="surface"><h2>Prototype controls</h2><p class="terms">Not part of the console. The pretend server answers every act with the reply chosen here.</p><label class="reasonlabel" for="reply">What the next reply will be</label><select class="reasonin" id="reply"><option value="ok">It answers: the act is recorded (2xx)</option><option value="409">It refuses: the state does not allow it (409)</option><option value="422">It refuses a field (422)</option><option value="404">It misses flat (404)</option><option value="session">The session has ended (401)</option><option value="lost">No reply comes (a lost reply)</option></select><nav aria-label="Prototype pages"><p><a href="index.html">The live room</a> <a href="states.html">Every state</a> <a href="frames-shell.html">The shell</a> <a href="frames-appeals.html">The appeals</a> <a href="frames-triage.html">Triage acts</a> <a href="frames-card.html">One card’s acts</a> <a href="frames-handoffs.html">Emergency handoffs</a> <a href="frames-followups.html">The last inch, with taking</a></p></nav><p class="exportnote" data-register="R-32">FOR THE FOUNDER'S REGISTER R-32 · the standing safety line is the member surface’s, as the console carries it today; its words are kept and it wears the console’s own .safety face, because this prototype may hold no palette but the console’s. The light theme under it is not this round’s to cure</p></aside>
+<script>
+window.SENT = {"S-01":"SANDBOX — non-production · every person and place is fictional · nothing here can reach a phone","S-02":"Emergency now? Call 911, then Campus Safety 555-0199. This console routes notices — it never rescues.","S-03":"asking is free; acting signs your name.","S-04":"signs R. Okafor · reason required · sealed","S-05":"143 phones will ring. The hold is the weight.","S-05b":"The hold is the weight.","S-06":"▸ Issue a correction — an event beside the original, never over it","S-07":"The correction reaches the same audience through the same machinery.","S-08":"what changed (required)","S-09":"Draft correction","S-10":"gateway_accepted is the most this room will claim — never “read”.","S-12":"Asking is free; acting signs your name. Sign in to close this last inch.","S-13":"How you reached them, in your words","S-14":"Hold to close the last inch","S-15":"closed by {seat.display_name} · reason required · sealed","S-16":"One person comes off the last inch.","S-17":"your claim to have reached them — never a delivery the wire proved","S-18":"{loud ? 'high need · unreached' : 'unreached'}","S-19":"notice owned by","S-20":"this notice’s context is not readable from this seat","S-21":"a harm correction: this person is owed an apology","S-22":"· waiting","S-23":"unreached · a named human is owed","S-24":"the last inch could not be read from this seat","S-25":"no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat","S-26":"the read failed (${r.status})","S-27":"the read answered with no record","S-28":"Unreached — the last inch","S-29":"No one is unreached — every notice’s audience has been reached, or its last inch is already worked.","S-30":"the close was refused (${r.status})","S-31":"the channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.","S-32":"their endpoint is suppressed, and they are still owed this notice on another handle — the obligation survives the suppression.","S-33":"the channel is dead and no clock will fix it — the machine will not try again, so reaching them is a human’s walk.","S-34":"signed, not yet sent","S-35":"withdrawn before it flew","S-36":"drafted, unsigned","S-37":"awaiting signature","S-38":"Notice withdrawn","S-39":"Correction issued","S-40":"Case opened","S-42":"Approve this notice","S-43":"Why this notice, in your words","S-44":"cap · channel order withheld from this read — not yet on the wire","S-47":"Your report is not something the campus can act on.","S-48":"Your report about {place} has been given to {owner role}.","S-49":"The work you reported at {place} has been recorded as done.","S-50":"Your report about {place} is closed. The fix held.","S-52":"Thank you. A person will read this.","S-53":"If this is an emergency, call 911 or campus safety now. Campus follow-up about {place}: the work you reported has been recorded as done. Open the link in this message to tell us whether it held. Reply STOP to opt out of routine texts.","S-54":"You told us about {place}. The work has been recorded as done. One question, from where you are:","S-55":"You reported a door or entrance that could not be used. Can it be used now?","S-56":"Yes · No · I can't tell from here.","S-58":"Verification: {class} chosen by {actor}.","S-59":"Verified: the fix held, attested by {actor}.","S-60":"A harm correction on this card waits for its confession.","S-61":"A harm correction on this card waits for a person to be reached.","S-62":"A harm correction on this card is not yet made right.","S-64":"“Sign out”","S-68":"THE TYPIST IS A NAMED HUMAN. The console's draft well gains the field; the operator's seat is the author; the text is shown in the well exactly as it will render; the sign act signs it. The machine never fills it.","S-70":"A named operator approves each ask","S-71":"every episode still needs its own claim and keeps its own clock","D-01":"You said this was wrong. A named human holds that.","D-02":"You said this was wrong.","D-03":"Answered: {outcome}.","D-04":"you were covered","D-05":"you should have been covered, and a correction follows","D-06":"you were correctly not covered","D-07":"the record has expired under {policy}","D-08":"The person who checked found that our notice did reach you.","D-09":"The person who checked found that you should have been told, and that we did not tell you.","D-10":"The person who checked found the problem was not where you were, so no notice went to you.","D-11":"We no longer keep the record that would show what happened, so we cannot say more than this.","D-12":"If you think that is wrong, report it again and say why.","D-13":"Your report was opened again. We do not know yet what happens next.","D-14":"Your report was looked at again. The campus had decided it was not something the campus can act on, and that decision was wrong. It is back with the campus, and a person will look at it next. We do not know yet who will handle it. You do not need to report it again.","D-15":"DRAFT, not locked","D-16":"DRAFT — not seated","D-17":"Asking is free; acting signs your name. Sign in to {act}.","D-18":"nobody can say whether the message reached them, and the machine will not try again — the last inch is a human’s to walk.","D-19":"We received what you said, and the campus will see it too.","D-20":"We have your report. The campus has not yet decided who will handle it. A person will look at it next.","H-1":"[his sentence: the name of the appeals card, as a screen reader announces it]","H-2":"[his sentence: the calm line when no appeal is open on this campus]","H-3":"[his sentence: the count line of the appeals card, with what the count is a count of]","H-4":"[his sentence: the classification of an appeal this seat holds]","H-5":"[his sentence: the classification of an appeal another seat holds]","H-6":"[his sentence: the classification of an appeal nobody holds]","H-7":"[his sentence: what a seat is told when the appeal contests that seat's own act, so the answer is not that seat's to give]","H-8":"[his sentence: the lead that says these words are hers, written by the person who contests]","H-9":"[his sentence: the answer \"covered\", as the answering seat reads it]","H-10":"[his sentence: the answer \"should have been covered\", as the answering seat reads it]","H-11":"[his sentence: the answer \"correctly not covered\", as the answering seat reads it]","H-12":"[his sentence: the answer \"the record has expired\", as the answering seat reads it]","H-13":"[his sentence: the answer to a contested handling that the first decision stands]","H-14":"[his sentence: the answer to a contested handling that the first decision was wrong and a correction follows]","H-15":"[his sentence: the answer to a contested handling that the record has expired]","H-16":"[his sentence: what she reads on her page when the first decision stands]","H-17":"[his sentence: what she reads on her page when the first decision was wrong and a correction follows]","H-18":"[his sentence: the question above the answer's reason, in the ruled shape that ends \"in your words\"]","H-19":"[his sentence: where the typed reason goes, and that she reads a seated sentence and never the typed reason]","H-20":"[his sentence: that an answer is sealed once and cannot be amended, said before the hold]","H-21":"[his sentence: the consequence of answering, in people, beside the button]","H-22":"[his sentence: what this seat now owes after answering that she should have been covered or that the decision was wrong]","H-23":"[his sentence: the label of the retention-policy field for the record-expired answer]","H-24":"[his sentence: the hold label for answering an appeal]","H-25":"[his sentence: the accountability line of an answer, in the ruled participle-by form]","H-26":"[his sentence: the name of the act by which another seat takes an appeal over, and its reason question]","H-27":"[his sentence: the consequence of taking an appeal over from the seat that holds it]","H-28":"[his sentence: what the row says once an appeal has passed its clock unanswered]","H-29":"[his sentence: what the row says when an appeal has passed its clock and nobody holds it]","H-30":"[his sentence: what the row says when the appeal's own words tripped the emergency wire and that hold is live]","H-31":"[his sentence: the act named after \"Sign in to\" when nobody is signed in and an appeal waits]","H-32":"[his sentence: what a seat is told when the appeal was answered already and that answer stands]","H-33":"[his sentence: the question that asks whether this report is safety-adjacent, which can override a member's routine opt-out]","H-34":"[his sentence: what a seat is told when ratifying replaces an earlier named human's verdict]","H-35":"[his sentence: the name of the not-campus verdict on the console]","H-36":"[his sentence: the consequence of the not-campus verdict: the case closes, she is told, and she may contest it]","H-37":"[his sentence: the reason question for a not-campus verdict, in the ruled shape]","H-38":"[his sentence: the label of the one line a named human types for the people this notice reaches]","H-39":"[his sentence: what the well says when a line is saved and this notice's words have no place for it, so nobody will receive it]","H-40":"[his sentence: that the typed line is signed for at approval and cannot change afterwards]","H-41":"[his sentence: the consequence of withdrawing a signed notice before it is sent: nobody is reached]","H-42":"[his sentence: that attesting here weakens a person-facing check to an operator's word, and that the weakening is recorded]","H-43":"[his sentence: the consequence of attesting: the case closes as verified on this seat's word]","H-44":"[his sentence: the name of this lawful reason for attesting, as a seat reads it]","H-45":"[his sentence: the name of the act that approves asking the reporter whether the fix held, and its reason question]","H-46":"[his sentence: the consequence of approving the ask: one person is asked once, by text]","H-47":"[his sentence: why the reporter cannot be asked, for this refusing term]","H-48":"[his sentence: what the row says of the ask in this state]","H-49":"[his sentence: the question that asks who was harmed, answered by a human and never by the machine]","H-50":"[his sentence: that the name on this correction will stand as the approver of the apology that follows]","H-51":"[his sentence: what the screen says of a correction that is staged and not yet sealed]","H-52":"[his sentence: the hold label and accountability line for naming the harm, if the hold binds]","H-53":"[his sentence: the name of the act that authorizes the apology and sets how long it stands]","H-54":"[his sentence: the label of the apology's end time, which has no default]","H-55":"[his sentence: that the apology goes out under the name of the human who named the harm, and that this seat sets only its clock]","H-56":"[his sentence: the consequence in people: who receives the apology, and that nobody under a live STOP is sent it]","H-57":"[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]","H-58":"[his sentence: the calm line when no emergency handoff is open]","H-59":"[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]","H-60":"[his sentence: the classification of a handoff nobody has claimed]","H-61":"[his sentence: the classification of a handoff a named seat owns]","H-62":"[his sentence: the classification of a handoff whose owner has left the directory]","H-63":"[his sentence: the classification of a handoff whose first deadline was missed]","H-64":"[his sentence: the claim's reason question, hold label and accountability line]","H-65":"[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]","H-66":"[his sentence: what the card says when several emergencies wait at once]","H-67":"[his sentence: the act named after \"Sign in to\" when nobody is signed in and an emergency handoff waits]","H-68":"[his sentence: what the row says of a follow-up nobody has taken]","H-69":"[his sentence: what the row says of a follow-up a named seat has taken, and since when]","H-70":"[his sentence: the name of the act that takes a follow-up]","H-71":"[his sentence: the consequence of taking it: a named human has it, and nobody has yet been reached]","H-72":"[his sentence: what the row says when a follow-up went untaken past the campus's time]","H-73":"[his sentence: what the operator is told that signing out here does and does not end]"};
+;
+/* ui.js — variant 2, "the owed lanes". One set of pure render functions
+   (data -> HTML string), used twice: by build.mjs to write every frame of
+   appendix A, and by the live room (index.html) in the browser. One source,
+   so a frame and the live room cannot say two different things.
+
+   Every sentence about safety, consent, privacy, a right, an appeal or a
+   promise comes from SENT (read out of BRIEF.md at build time, verbatim) or
+   is a placeholder H-n. Words written here are BUILDER'S: routine labels,
+   confirmations and errors, each inside a card that wears "DRAFT, not locked".
+   Fictional data only (appendix C of the brief). */
+(function (G) {
+  'use strict'
+  const SENT = G.SENT
+  const ME = { handle: 'dean-rivera', display_name: 'Dean Rivera', seat: 'Meridian Ridge · Dean Rivera' }
+  const OTHER = { handle: 'ops-lead', display_name: 'Operations Lead', seat: 'Meridian Ridge · Operations Lead' }
+
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const mono = (s) => `<span class="mono">${esc(s)}</span>`
+  const raw = (html) => ({ html })
+
+  // a seated (S) or draft (D) sentence, verbatim, slots filled from the record
+  function W(key, vals, tag, attrs) {
+    const t = SENT[key]
+    if (t == null) throw new Error('no sentence ' + key)
+    const parts = t.split(/\$\{[^}]*\}|\{[^}]*\}/)
+    let out = esc(parts[0])
+    for (let i = 1; i < parts.length; i++) {
+      const v = (vals || [])[i - 1]
+      out += v && v.html !== undefined ? v.html : esc(v)
+      out += esc(parts[i])
+    }
+    tag = tag || 'span'
+    return `<${tag} data-words="${key}"${attrs ? ' ' + attrs : ''}>${out}</${tag}>`
+  }
+  // a seated value that is one of a code expression's literals (S-18)
+  const lit = (key, text, tag, attrs) => `<${tag || 'span'} data-words="${key}"${attrs ? ' ' + attrs : ''}>${esc(text)}</${tag || 'span'}>`
+  // his sentence, not yet written: the placeholder exactly, then an optional raw wire word
+  function H(n, extra, tag, attrs) {
+    const key = 'H-' + n
+    const t = SENT[key]
+    if (t == null) throw new Error('no placeholder ' + key)
+    tag = tag || 'span'
+    return `<${tag} data-words="${key}"${attrs ? ' ' + attrs : ''}>${esc(t)}${extra ? ' ' + extra : ''}</${tag}>`
+  }
+  const MARK = () => `<p class="exportnote" data-words="D-15">${esc(SENT['D-15'])}</p>`
+  const SEAL_D16 = () => ` <small data-words="D-16">${esc(SENT['D-16'])}</small>`
+  // a register point met in place: one quiet line, or a block that holds what it marks
+  const REG = (n, lead) => `<p class="exportnote" data-register="R-${n}">FOR THE FOUNDER'S REGISTER R-${n} · ${lead}</p>`
+  const REGBLOCK = (n, lead, inner) => `<div data-register="R-${n}"><p class="exportnote">FOR THE FOUNDER'S REGISTER R-${n} · ${lead}</p>${inner}</div>`
+  const NOWIRE = (inner, tag) => `<${tag || 'span'} data-wire="none">${inner}</${tag || 'span'}>`
+
+  // ───────────────────────── the shell ─────────────────────────
+  // The member surface's standing line, as the console carries it today
+  // (router.tsx renders <SafetyLine/> above every route). Its words are the
+  // member's, verbatim from SafetyLine.tsx; its face here is the console's
+  // own .safety rule, because a prototype may hold no palette but the
+  // console's (R-32).
+  function strips() {
+    return `<div class="safety" role="note" aria-label="Emergency guidance"><b>Emergency?</b> Call <b><a href="tel:911">911</a></b> now, or Campus Safety at <b><a href="tel:555-0199">555-0199 (demo)</a></b>. This page never waits on AI for an emergency. <a href="emergency-help.html">Is this an emergency?</a></div>
+<div class="sandbox">${W('S-01', [], 'span').replace('SANDBOX', '<b>SANDBOX</b>')}</div>`
+  }
+
+  // the masthead: wordmark, the seat string the server states, and (R-1) the
+  // sign-out control reachable by keyboard from the seat's name
+  function mast(seat, o) {
+    o = o || {}
+    const label = seat === 'error' ? 'the seat could not be read' : seat ? seat.seat : 'no operator signed in'
+    const out = seat && seat !== 'error' && o.signout
+      ? ` <button type="button" class="ghost" data-signout${o.sending ? ' aria-disabled="true"' : ''} aria-describedby="${o.p || 'm'}-so-note">${o.sending ? 'Signing out…' : 'Sign out'}</button>`
+      : ''
+    const note = out ? `<p class="escmeta" id="${o.p || 'm'}-so-note">${H(73)}</p>` : ''
+    return `<header class="mast"><span class="wordmark">LIBRATION</span><span><span class="meta">${esc(label)}</span>${out}</span></header>${note}`
+  }
+
+  // the built sign-in card (ConsoleShell.tsx SignIn), unchanged
+  function signin(p, o) {
+    o = o || {}
+    const st = o.state || 'idle'
+    return `<section class="card signin" aria-labelledby="${p}-si-h"><h3 id="${p}-si-h" tabindex="-1">Sign in to the console</h3>
+${st === 'refused' ? '<p class="refused" role="status">The handle and password did not match an active seat.</p>' : ''}
+${st === 'failed' ? '<p class="refused" role="status">The sign-in could not be sent. Please try again.</p>' : ''}
+<form data-signin="${p}"><label for="${p}-handle">Operator handle</label><input id="${p}-handle" name="handle" autocomplete="username" value="${esc(o.handle || '')}"${st === 'sending' ? ' disabled' : ''}>
+<label for="${p}-pw">Password</label><input id="${p}-pw" name="password" type="password" autocomplete="current-password"${st === 'sending' ? ' disabled' : ''}>
+<button type="submit" class="fill">${st === 'sending' ? 'Signing in…' : 'Sign in'}</button></form></section>`
+  }
+
+  // ───────────────────────── the ceremony ─────────────────────────
+  // The hold, structured exactly as Escalations.tsx builds it, with one
+  // change marked R-30: an unarmed hold is aria-disabled (still focusable)
+  // and a line tied to it says, in text, what is missing.
+  function hold(o) {
+    const wid = `${o.p}-weight`, mid = `${o.p}-miss`
+    const unarmed = !o.armed || o.sending
+    const desc = [o.whoId, wid, !o.armed && !o.sending ? mid : null].filter(Boolean).join(' ')
+    const btn = `<button type="button" class="fill signhold${o.holding ? ' holding' : ''}" data-ceremony="hold" data-hold="${o.p}" aria-describedby="${desc}"${unarmed ? ' aria-disabled="true"' : ''}${o.latchOn ? ' data-latched' : ''}>${o.label}<small>${o.small}</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button>`
+    const note = `<p class="wnote" id="${wid}"><b>${o.cons}</b> ${W('S-05b')}<span class="wmeta">${o.wmeta}</span></p>`
+    const miss = !o.armed && !o.sending
+      ? `<div class="exportnote" data-register="R-30">FOR THE FOUNDER'S REGISTER R-30 · <span id="${mid}">not armed — ${esc(o.missing)}</span></div>`
+      : ''
+    const latch = o.latchOffer ? latchToggle(o.p, o.latchOn) : ''
+    return `<div class="actrow">${btn}${note}</div>${miss}${latch}`
+  }
+  // R-29: one equally deliberate route for an operator who cannot sustain a
+  // press. It never removes the hold: the ring still runs its 900ms, and a
+  // second, separate activation is still needed to commit.
+  function latchToggle(p, on) {
+    return REGBLOCK(29, 'a second route through the same hold, for an operator who cannot keep a key or a pointer pressed',
+      `<p><button type="button" class="ghost" data-latch="${p}" aria-pressed="${on ? 'true' : 'false'}" aria-describedby="${p}-latch-how">Hold without keeping a key pressed</button></p>
+<p class="escmeta" id="${p}-latch-how">When this is on, one press starts the ring and it fills over the same 900ms on its own. When it is full, the hold asks for one more press to commit. Escape, Tab or a click elsewhere stops it, and nothing is sent.</p>`)
+  }
+  const status = (p, html, cls) => `<p class="${cls || 'terms'}" role="status" id="${p}-res" tabindex="-1">${html}</p>`
+  const refusal = (p, html) => `<p class="refused" role="status" id="${p}-res" tabindex="-1">${html}</p>`
+
+  const SESSION_SENTENCE = 'this seat has no witnessed session — an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately.'
+  function sessionEnded(p) {
+    return refusal(p, `${esc(SESSION_SENTENCE)} Your typed words are still here; nothing was recorded.`) + signin(p + '-si')
+  }
+  function unknownOutcome(p, what, reread) {
+    return status(p, `${esc(what)} was sent and no reply came, so this screen does not know whether it was recorded. It does not offer to send it again until the read below says what the record holds.`, 'refused')
+      + `<p><button type="button" class="quiet" data-reread="${p}">${esc(reread)}</button></p>`
+  }
+
+  // a field: a visible label tied by for, required said in text, refusal tied by describedby
+  function field(p, f) {
+    const id = `${p}-${f.name}`
+    const inv = f.invalid ? ` aria-invalid="true" aria-describedby="${f.invalid}"` : ''
+    const dis = f.disabled ? ' disabled' : ''
+    const req = f.required === false ? ' (optional)' : ' (required)'
+    let ctl
+    if (f.type === 'select') {
+      ctl = `<select class="reasonin" id="${id}" name="${f.name}" data-field="${f.name}"${inv}${dis}><option value="">${esc(f.empty || 'Choose one')}</option>${f.options.map((o) => `<option value="${esc(o)}"${f.value === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+    } else {
+      ctl = `<input class="reasonin${f.monoIn ? ' mono' : ''}" id="${id}" name="${f.name}" data-field="${f.name}"${f.type ? ` type="${f.type}"` : ''} value="${esc(f.value || '')}" autocomplete="off"${f.max ? ` maxlength="${f.max}"` : ''}${inv}${dis}>`
+    }
+    return `<label class="reasonlabel" for="${id}">${f.label}${req}</label>${ctl}${f.after || ''}`
+  }
+  function radios(p, name, legend, opts, value, disabled) {
+    return `<fieldset><legend class="reasonlabel">${legend}</legend>${opts.map((o) => {
+      const id = `${p}-${name}-${o.v}`
+      return `<div><input type="radio" id="${id}" name="${p}-${name}" value="${esc(o.v)}" data-field="${name}"${value === o.v ? ' checked' : ''}${disabled ? ' disabled' : ''}><label for="${id}">${o.label}</label></div>`
+    }).join('')}</fieldset>`
+  }
+
+  // what the act's phase does to its fields and its hold
+  const sending = (ph) => ph === 'sending'
+  const visible = (s) => /\S/.test(s || '')
+
+  // ───────────────────────── FIXTURES (appendix C) ─────────────────────────
+  const APPEALS = [
+    { id: 'ap-0105', kind: 'coverage', card: 'c-ap-0105', held: 'dean-rivera', state: 'routed', age: '4m', overlay: 'engaged',
+      words: 'There is a smell of gas on level 2 of Aspen Hall and no one has warned us.', where: 'Aspen Hall, level 2', when: 'now' },
+    { id: 'ap-0104', kind: 'coverage', card: 'c-ap-0104', held: null, state: 'opened', age: '2d', overlay: 'none',
+      words: 'I was not warned that Loop Hall was closed.', where: 'Loop Hall', when: 'Thursday' },
+    { id: 'ap-0102', kind: 'coverage', card: 'c-ap-0102', held: 'dean-rivera', state: 'routed', age: '1d', overlay: 'none',
+      words: 'I live on level 2 of Aspen Hall. The lift was out on Friday evening and nobody told me. Tam on my floor got a text. I did not, and I waited at the lift for an hour.', where: 'Aspen Hall, level 2', when: 'Friday evening' },
+    { id: 'ap-0103', kind: 'handling', card: 'c-cedar-stair', report: 'rpt-2188', held: 'r-okafor', state: 'routed', age: '5h', overlay: 'none',
+      words: 'Your page says the fix held. The stair light in Cedar Library is still out.' },
+    { id: 'ap-0101', kind: 'handling', card: 'c-aspen-north', report: 'rpt-2207', held: 'dean-rivera', state: 'routed', age: '3h', overlay: 'none',
+      words: 'The north entrance of Aspen Hall is on campus. I use that ramp every day and the door has been locked since Thursday. Saying this is not the campus’s to fix is wrong.' },
+    { id: 'ap-0106', kind: 'handling', card: 'c-aspen-door2', report: 'rpt-2231', held: 'dean-rivera', state: 'routed', age: '2h', overlay: 'none', contestsMe: true,
+      words: 'The door was marked fixed and it is not.' },
+  ]
+  const HANDOFFS = [
+    { id: 'he-0203', card: 'c-loop-0203', origin: '50m', due: '01:35', owner: 'loop-night', status: 'disabled', phase: 'awaiting_human', next: '02:20' },
+    { id: 'he-0204', card: 'c-loop-0204', origin: '40m', due: '01:46', owner: null, status: 'unassigned', phase: 'manual_required', missed: '12m', page: 'unconfigured_contact' },
+    { id: 'he-0202', card: 'c-loop-0202', origin: '31m', due: '01:54', owner: 'r-okafor', status: 'active', phase: 'awaiting_human' },
+    { id: 'he-0201', card: 'c-loop-0201', origin: '6m', due: '02:14', owner: null, status: 'unassigned', phase: 'awaiting_human' },
+  ]
+  const FOLLOWUPS = [
+    { ref: 'loop-wren', high: true, reason: 'channel_failed' },
+    { ref: 'loop-okafor', reason: 'unreached_timeout', taken: 'ops-lead', since: '25m' },
+    { ref: 'loop-nadia', reason: 'endpoint_suppressed' },
+    { ref: 'loop-tam', reason: 'unreached_timeout', taken: 'loop-night', since: '30m', left: true },
+  ].concat([5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({ ref: `loop-res-${String(n).padStart(2, '0')}`, reason: 'unreached_timeout' })))
+  FOLLOWUPS.forEach((f, i) => { f.task = `t-${4101 + i}`; f.age = '40m' })
+  const NOTICE = { id: 'n-cadwell-0412', desk: 'seat-loop-desk', urgency: 'urgent' }
+
+  // ───────────────────────── a lane ─────────────────────────
+  // a card in the Escalations grammar: the section, its name (visible in this
+  // variant: R-2), the mark, its register lines, the count line, its rows.
+  function lane(o) {
+    const name = o.nameHtml
+    let body = ''
+    if (o.loading) return '' // LOADING IS NOTHING
+    if (o.unreadable) body = `<p class="escrefused" role="status" id="${o.p}-res" tabindex="-1"><b>${o.unreadable.lead}</b> — ${o.unreadable.why}</p>`
+    else if (o.calm) body = `<p class="esccalm">${o.calm}</p>`
+    else body = `<div class="card esccard">${o.top || ''}<div class="escwhat" id="${o.p}-count" tabindex="-1">${o.count}</div>${o.rows.join('')}</div>`
+    return `<section class="escalations" aria-labelledby="${o.p}-name" id="${o.p}"><h3 id="${o.p}-name" tabindex="-1">${name}</h3>${o.bare ? '' : MARK()}${o.bare ? '' : (o.regs || []).join('')}${o.result || ''}${body}</section>`
+  }
+
+  // ───────────────────────── (a) THE APPEALS ─────────────────────────
+  const OUTCOMES = [['covered', 9, 'D-04', 'D-08'], ['should_have_been', 10, 'D-05', 'D-09'], ['correctly_not_covered', 11, 'D-06', 'D-10'], ['record_expired', 12, 'D-07', 'D-11']]
+  function appealCard(o) {
+    const regs = [REG(3, 'this card is a screen for the answering seat, decided on 22 November beyond ruling 252; he may strike it'),
+      REG(7, 'her words stand whole in a well, with his lead saying whose they are; nothing summarises them'),
+      REG(22, 'each row keeps the drawn door, “Open the case-room”, and the ?card= address')]
+    return lane({
+      p: o.p, nameHtml: H(1), regs, result: o.result, loading: o.loading, unreadable: o.unreadable, bare: o.bare,
+      calm: o.calm ? H(2) : null,
+      count: `${mono(String(o.rows ? o.rows.length : 0))} ${H(3)} ${mono('· live emergency holds lead, then oldest first')}`,
+      rows: o.rows || [],
+    })
+  }
+  function kickFor(a, me) {
+    if (!me) return H(6)
+    if (a.held === me.handle) return H(4)
+    if (a.held) return H(5)
+    return H(6)
+  }
+  function appealRow(a, o) {
+    const p = o.p, me = o.me
+    const loud = a.overlay !== 'none'
+    const who = `<div class="escwho" id="${p}-who">${esc(a.id)} · ${a.kind === 'handling' ? `concerns.report_id ${esc(a.report)}` : 'concerns.uncovered_claim'}</div>`
+    const why = `<div class="escwhy">${H(8, '', 'p')}<blockquote class="well"><p>${esc(a.words)}</p></blockquote>${a.kind === 'coverage'
+      ? `<div class="kv"><span class="k mono">where</span><span class="v">${esc(a.where)}</span></div><div class="kv"><span class="k mono">when</span><span class="v">${esc(a.when)}</span></div>` : ''}</div>`
+    const meta = `<div class="escmeta">${a.held ? `held by ${mono(a.held)}` : `held by nobody · ${mono('held_by: null')}`} · state ${mono(a.state)} ${W('S-22')} ${mono(a.age)}${loud ? ` · ${mono('overlay: ' + a.overlay)}` : ''}</div>`
+    const emergency = loud ? H(30, '', 'p', 'class="escwhy"') : ''
+    const clock = o.clock || ''
+    const door = `<p class="escmeta"><a class="quiet" href="index.html?card=${esc(a.card)}#card">Open the case-room</a> ${mono(a.card)}</p>`
+    return `<div class="esc${loud ? ' high' : ''}" id="${p}" tabindex="-1">${`<div class="esckick">${kickFor(a, me)}${loud ? ' · ' + mono('overlay: ' + a.overlay) : ''}</div>`}${who}${why}${emergency}${meta}${clock}${o.extra || ''}${door}${o.act || ''}</div>`
+  }
+
+  // her page, quoted as she reads it (R-8), for a coverage outcome
+  function herPage(a, outcome, policy) {
+    const row = OUTCOMES.find((x) => x[0] === outcome)
+    if (!row) return ''
+    const first = a.held ? W('D-01') : W('D-02')
+    const fillOutcome = row[2] === 'D-07' ? W('D-07', [raw(policy ? mono(policy) : mono('{policy}'))]) : W(row[2])
+    return REGBLOCK(8, 'what her page will say for this answer, quoted as her page shows it; the typed reason never appears there',
+      `<div class="well herpage"><p>${first}${SEAL_D16()}</p><p>${W('D-03', [raw(fillOutcome)])}${SEAL_D16()}</p><p>${W(row[3])}${SEAL_D16()}</p></div>`)
+  }
+
+  // AP-3 · the answer to the coverage question
+  function answerAct(a, st) {
+    const p = st.p
+    if (st.phase === 'noseat') return `<div class="escact">${W('D-17', [raw(H(31))], 'p', 'class="unsigned"')}</div>`
+    const ph = st.phase, v = st.values || {}
+    const dis = sending(ph)
+    const opts = OUTCOMES.map(([w, h]) => ({ v: w, label: H(h, mono(w)) }))
+    let html = radios(p, 'outcome', `${mono('outcome')} (required — nothing is chosen for you)`, opts, v.outcome, dis)
+    if (v.outcome === 'record_expired') {
+      html += field(p, { name: 'policy', label: H(23), value: v.policy, disabled: dis, monoIn: true, invalid: ph === 'refused-policy' ? `${p}-res` : null })
+      html += REG(16, `${mono('retention policies · no read lists them on this seat — not yet on the wire')}; the name is typed and the store checks it`)
+    }
+    if (v.outcome) html += herPage(a, v.outcome, v.policy)
+    html += field(p, { name: 'reason', label: H(18), value: v.reason, disabled: dis })
+    if (v.outcome) html += `${H(19, '', 'p', 'class="terms"')}${H(20, '', 'p', 'class="terms"')}`
+    const missing = !v.outcome && !visible(v.reason) ? 'choose an outcome and type the reason'
+      : !v.outcome ? 'choose an outcome' : v.outcome === 'record_expired' && !visible(v.policy) ? (visible(v.reason) ? 'type the policy name' : 'type the policy name and the reason')
+        : !visible(v.reason) ? 'type the reason' : null
+    if (ph === 'unknown') return `<div class="escact" data-act-root="${p}" data-act="answer" data-appeal="${a.id}">${html}${unknownOutcome(p, 'The answer', 'Read the appeals again')}</div>`
+    html += hold({ p, whoId: `${st.rowP}-who`, label: H(24), small: H(25), cons: H(21), wmeta: `${esc('appeal.answered · staged under the session’s seat · the body carries no name')}`,
+      armed: !missing, missing, holding: ph === 'holding', sending: dis, latchOffer: st.latchOffer, latchOn: st.latchOn })
+    if (ph === 'sending') html += status(p, 'Sending the answer. No reply yet; nothing is shown as recorded until the reply comes.')
+    if (ph === 'refused-answered') html += refusal(p, H(32))
+    if (ph === 'refused-policy') html += refusal(p, esc(st.msg))
+    if (ph === 'refused-list') html += refusal(p, 'the answer was refused (422)')
+    if (ph === 'flat-miss') html += refusal(p, esc('no appeal is readable for that id from this seat — it may not exist or may belong to another campus. This refusal does not say which, deliberately.'))
+    if (ph === 'session-ended') html += sessionEnded(p)
+    return `<div class="escact" data-act-root="${p}" data-act="answer" data-appeal="${a.id}">${html}</div>`
+  }
+
+  // AP-4 · a contested handling: three answers decided in substance, not on the wire (R-4)
+  function handlingAct(a, st) {
+    const p = st.p, v = st.values || {}, ph = st.phase
+    if (ph === 'noseat') return `<div class="escact">${W('D-17', [raw(H(31))], 'p', 'class="unsigned"')}</div>`
+    const opts = [['stands', 13], ['wrong', 14], ['expired', 15]].map(([w, h]) => ({ v: w, label: H(h) }))
+    let inner = NOWIRE(radios(p, 'answer', 'the three answers decided in substance (required — nothing is chosen for you)', opts, v.answer), 'div')
+    if (v.answer === 'expired') inner += field(p, { name: 'policy', label: H(23), value: v.policy, monoIn: true })
+    if (v.answer) {
+      const her = v.answer === 'stands' ? `<p>${H(16)}</p>` : v.answer === 'wrong' ? `<p>${H(17)}</p>`
+        : `<p>${W('D-03', [raw(W('D-07', [raw(v.policy ? mono(v.policy) : mono('{policy}'))]))])}${SEAL_D16()}</p><p>${W('D-11')}${SEAL_D16()}</p>`
+      inner += REGBLOCK(8, 'what her page will say for this answer, quoted as her page will show it', `<div class="well herpage"><p>${W('D-01')}${SEAL_D16()}</p>${her}</div>`)
+    }
+    inner += field(p, { name: 'reason', label: H(18), value: v.reason })
+    if (v.answer) inner += `${H(19, '', 'p', 'class="terms"')}${H(20, '', 'p', 'class="terms"')}`
+    const missing = !v.answer ? (visible(v.reason) ? 'choose an answer' : 'choose an answer and type the reason') : v.answer === 'expired' && !visible(v.policy) ? 'type the policy name' : !visible(v.reason) ? 'type the reason' : null
+    inner += hold({ p, whoId: `${st.rowP}-who`, label: H(24), small: H(25), cons: H(21), wmeta: 'appeal.answered · an answer the route does not admit today', armed: !missing, missing, holding: ph === 'holding' })
+    return `<div class="escact" data-act-root="${p}" data-act="handling" data-appeal="${a.id}">${REGBLOCK(4, `the route admits the four coverage outcomes and no other (${mono('console_api.py 2930-2931')}); these three are decided in substance and their words are his`, inner)}</div>`
+  }
+
+  // AP-5 · taking over an appeal another seat holds (R-5: no route records it)
+  function takeoverAct(a, st) {
+    const p = st.p, v = st.values || {}, ph = st.phase
+    if (ph === 'offered') {
+      return `<div class="escact">${REGBLOCK(5, 'no route records a take-over today; any seat’s answer is accepted', `<p><button type="button" class="quiet" aria-expanded="false" aria-controls="${p}-panel" data-disclose="${p}">${H(26, mono('act'))}</button></p>`)}</div>`
+    }
+    let inner = `<p><button type="button" class="quiet" aria-expanded="true" aria-controls="${p}-panel" data-disclose="${p}">${H(26, mono('act'))}</button></p><div id="${p}-panel">`
+    inner += field(p, { name: 'reason', label: H(26, mono('reason question')), value: v.reason, disabled: ph === 'sending' })
+    if (visible(v.reason) || ph === 'ready') {
+      inner += `<p class="terms">${a.held ? `The seat that holds it now, ${mono(a.held)}, would no longer hold it.` : 'Nobody holds it now.'} Her page names no seat, before or after:</p>`
+      inner += REGBLOCK(8, 'her page, as it reads before and after', `<div class="well herpage"><p>${a.held ? W('D-01') : W('D-02')}${SEAL_D16()}</p></div>`)
+    }
+    const missing = visible(v.reason) ? null : 'type the reason'
+    inner += hold({ p, whoId: `${st.rowP}-who`, label: H(26, mono('hold')), small: `taken by ${esc(ME.display_name)} · reason required · sealed`, cons: H(27), wmeta: 'appeal.held_by · not on the wire today', armed: !missing, missing })
+    if (ph === 'refused-contested') inner += refusal(p, H(7))
+    if (ph === 'refused-meanwhile') inner += refusal(p, 'This appeal was answered while you were typing, so the re-read no longer lists it. Your reason was not sent anywhere.')
+    inner += '</div>'
+    return `<div class="escact" data-act-root="${p}" data-act="takeover">${REGBLOCK(5, 'no route records a take-over today; any seat’s answer is accepted', NOWIRE(inner, 'div'))}</div>`
+  }
+
+  // ───────────────────────── OA-12 · the emergency handoffs ─────────────────────────
+  function handoffCard(o) {
+    const regs = [REG(17, 'this card, its place in the room, and when a row may be amber, are not ruled; refusals arrive as {code, message} objects and the build needs a reader for them')]
+    return lane({
+      p: o.p, nameHtml: H(57), regs, result: o.result, loading: o.loading, unreadable: o.unreadable, bare: o.bare,
+      calm: o.calm ? H(58) : null,
+      top: o.many ? `${H(66, '', 'p', 'class="escwhy"')}<p class="escmeta">${W('S-71')} (ruling 128)</p>` : '',
+      count: `${mono(String((o.rows || []).length))} ${H(59)} ${mono(o.more ? '· first page of 50 · next_cursor present · more exist' : '· oldest first · this page holds all')}`,
+      rows: (o.rows || []).concat(o.more ? [`<p class="escmeta">The read says there are more than this page holds. ${'<button type="button" class="quiet" data-more>Read the next page</button>'}</p>`] : []),
+    })
+  }
+  function handoffRow(h, o) {
+    const p = o.p
+    const loud = !!h.missed
+    const kick = h.missed ? H(63) : h.status === 'disabled' ? H(62) : h.status === 'active' ? H(61) : H(60)
+    const who = `<div class="escwho" id="${p}-who">${esc(h.id)} · ${esc(h.card)}</div>`
+    const phase = `<div class="escwhy">${mono('phase: ' + h.phase)}${h.page ? ' · ' + mono('page_status: ' + h.page) : ''}${h.recovery ? ' · ' + mono('recovery_pending: true') : ''}</div>`
+    const owner = h.owner ? `owner ${mono(h.owner)} · ${mono('owner_status: ' + h.status)}` : `owner ${mono('owner_status: unassigned')}`
+    const meta = `<div class="escmeta">${owner} · origin ${mono(h.origin)} ago · first due ${mono(h.due)}${h.missed ? ` · first deadline missed ${mono(h.missed)} ago` : ''}</div>`
+    const recov = h.recovery ? `<p class="escmeta">A human had confirmed this handoff; the record now marks ${mono('recovery_pending: true')}, so it is open again.</p>` : ''
+    return `<div class="esc${loud ? ' high' : ''}" id="${p}" tabindex="-1">${`<div class="esckick">${kick}${loud ? ' · ' + mono('first_deadline_missed_at') : ''}</div>`}${who}${phase}${meta}${recov}${o.act || ''}</div>`
+  }
+  function claimAct(h, st) {
+    const p = st.p, ph = st.phase, v = st.values || {}
+    if (ph === 'noseat') return `<div class="escact">${W('D-17', [raw(H(67))], 'p', 'class="unsigned"')}</div>`
+    const dis = sending(ph)
+    let html = field(p, { name: 'reason', label: H(64, mono('reason question')), value: v.reason, disabled: dis, max: 512 })
+    const missing = visible(v.reason) ? null : 'type the reason'
+    if (ph === 'result-not-confirmed') {
+      return `<div class="escact" data-act-root="${p}" data-act="claim" data-episode="${h.id}">${html}${refusal(p, `The claim’s result is not confirmed. The same request, ${mono(st.rid || 'rq-7d41')}, can be sent again: the record applies it once, however many times it arrives.`)}<p><button type="button" class="quiet" data-replay="${p}">Send the same request again</button> <button type="button" class="ghost" data-reread="${p}">Read the handoffs again</button></p></div>`
+    }
+    html += hold({ p, whoId: `${st.rowP}-who`, label: H(64, mono('hold label')), small: H(64, mono('accountability line')), cons: H(65), wmeta: `emergency_handoff.claim · request id ${esc(st.rid || 'rq-7d41')} kept for a retry`,
+      armed: !missing, missing, holding: ph === 'holding', sending: dis })
+    if (ph === 'sending') html += status(p, 'Sending the claim. No reply yet.')
+    if (ph === 'refused-owned') html += refusal(p, `${esc('This handoff already has an active owner.')} The re-read shows ${mono(st.owner || 'r-okafor')} owns it.`)
+    if (ph === 'refused-no-task') html += refusal(p, esc('This handoff no longer has an open task to claim.'))
+    if (ph === 'flat-miss') html += refusal(p, esc('No handoff record is available.'))
+    if (ph === 'session-ended') html += sessionEnded(p)
+    return `<div class="escact" data-act-root="${p}" data-act="claim" data-episode="${h.id}">${html}</div>`
+  }
+
+  // ───────────────────────── (c) THE LAST INCH, with taking ─────────────────────────
+  // The built surface, unchanged in every sentence it has. What this variant
+  // adds (R-18, not on the wire): who has a follow-up and since when, the
+  // take act, and its reading that the close stands on a row this seat has
+  // taken (so an outage of many is a list of single takes, not many wells).
+  function lastInch(o) {
+    if (o.loading) return ''
+    const p = o.p
+    const regs = [REG(18, 'who has a follow-up, since when, and the take act are not on the wire; this variant reads the close as standing on a row the seat has taken')]
+    let body
+    if (o.unreadable) body = `<p class="escrefused" role="status" id="${p}-res" tabindex="-1"><b>${W('S-24', [], 'span')}</b> — ${o.unreadable}</p>`
+    else if (o.calm) body = W('S-29', [], 'p', 'class="esccalm"')
+    else body = `<div class="card esccard"><div class="escwhat" id="${p}-count" tabindex="-1">${esc(String(o.rows.length))} ${W('S-23')}</div>${o.rows.join('')}</div>`
+    return `<section class="escalations" aria-labelledby="${p}-name" id="${p}">${W('S-28', [], 'h3', `id="${p}-name" tabindex="-1"`)}${o.calm || o.unreadable ? '' : MARK()}${o.calm || o.unreadable ? '' : regs.join('')}${o.result || ''}${body}</section>`
+  }
+  function fuRow(f, o) {
+    const p = o.p
+    const whyKey = 'S-' + { unreached_timeout: 31, endpoint_suppressed: 32, channel_failed: 33 }[f.reason]
+    let holder
+    if (f.taken && f.left) holder = REGBLOCK(18, H(69) + ' ' + NOWIRE(`${mono(f.taken)} · since ${mono(f.since)} · ${mono('left the directory')}`), '<p class="escmeta">The seat that took it has left the directory. Nobody present has it.</p>')
+    else if (f.taken) holder = REG(18, H(69) + ' ' + NOWIRE(`${mono(f.taken)} · since ${mono(f.since)}`))
+    else if (o.pastTime) holder = REG(18, H(72) + ' ' + NOWIRE(mono('untaken past the campus’s time')))
+    else holder = REG(18, H(68))
+    return `<div class="esc${f.high ? ' high' : ''}" id="${p}" tabindex="-1">${lit('S-18', f.high ? 'high need · unreached' : 'unreached', 'div', 'class="esckick"')}<div class="escwho" id="${p}-who">${esc(f.ref)}</div>${W(whyKey, [], 'div', 'class="escwhy"')}<div class="escmeta">${W('S-19')} ${mono(NOTICE.desk)} · ${mono(NOTICE.urgency)} ${W('S-22')} ${mono(f.age)}</div>${MARK()}${holder}${o.act || ''}</div>`
+  }
+  // FU-2 · the take act: one recorded act, the hold alone (the built precedent
+  // for an act with no reason: Dispatch.tsx 241-245)
+  function takeAct(f, st) {
+    const p = st.p, ph = st.phase
+    if (ph === 'noseat') return `<div class="escact">${W('S-12', [], 'p', 'class="unsigned"')}</div>`
+    let inner = hold({ p, whoId: `${st.rowP}-who`, label: `Hold to ${H(70)}`, small: `taken by ${esc(ME.display_name)} · sealed`, cons: H(71), wmeta: 'a name on the task — not a reach, and not a close',
+      armed: true, holding: ph === 'holding', sending: sending(ph) })
+    if (ph === 'sending') inner += status(p, 'Sending. No reply yet.')
+    if (ph === 'refused-taken') inner += refusal(p, `A colleague took it first: ${mono(st.by || 'ops-lead')}, ${mono('1m')} ago. Nothing was recorded for this seat.`)
+    if (ph === 'session-ended') inner += sessionEnded(p)
+    if (ph === 'unknown') inner = unknownOutcome(p, 'The take', 'Read the last inch again')
+    return `<div class="escact" data-act-root="${p}" data-act="take" data-task="${f.task}">${REGBLOCK(18, 'the take act has no route today', NOWIRE(inner, 'div'))}</div>`
+  }
+  // FU-3 / the built close act, every word as Escalations.tsx renders it
+  function closeAct(f, st) {
+    const p = st.p, ph = st.phase, v = st.values || {}
+    if (ph === 'noseat') return `<div class="escact">${W('S-12', [], 'p', 'class="unsigned"')}</div>`
+    const dis = sending(ph)
+    let html = `<label class="reasonlabel" for="${p}-reason">${W('S-13')}</label><input id="${p}-reason" class="reasonin" data-field="reason" value="${esc(v.reason || '')}" autocomplete="off"${dis ? ' disabled' : ''}>`
+    const missing = visible(v.reason) ? null : 'type how you reached them'
+    html += hold({ p, whoId: `${st.rowP}-who`, label: W('S-14'), small: W('S-15', [ME.display_name]), cons: W('S-16'), wmeta: W('S-17'), armed: !missing, missing, holding: ph === 'holding', sending: dis })
+    if (ph === 'refused') html += refusal(p, W('S-30', ['409']))
+    return `<div class="escact" data-act-root="${p}" data-act="close" data-task="${f.task}">${html}</div>`
+  }
+
+  G.UI = { SENT, ME, OTHER, esc, mono, raw, W, lit, H, MARK, SEAL_D16, REG, REGBLOCK, NOWIRE, strips, mast, signin, hold, status, refusal, sessionEnded, unknownOutcome, field, radios, visible,
+    APPEALS, HANDOFFS, FOLLOWUPS, NOTICE, OUTCOMES, lane, appealCard, appealRow, herPage, answerAct, handlingAct, takeoverAct, handoffCard, handoffRow, claimAct, lastInch, fuRow, takeAct, closeAct, SESSION_SENTENCE }
+})(typeof window !== 'undefined' ? window : globalThis)
+
+;
+/* ui2.js — variant 2, the second half of the components: the triage acts on
+   the queue's rows (OA-1 to OA-3), the acts that belong to one card (OA-4 to
+   OA-11), and the room. Same law as ui.js: SENT verbatim, H placeholders,
+   BUILDER'S words only for routine labels, confirmations and errors. */
+(function (G) {
+  'use strict'
+  const U = G.UI
+  const { esc, mono, raw, W, H, MARK, SEAL_D16, REG, REGBLOCK, NOWIRE, hold, status, refusal, sessionEnded, unknownOutcome, field, radios, visible, ME } = U
+
+  // ───────────────────────── the queue, as built, with its triage acts ─────────────────────────
+  const QUEUE = [
+    { card: 'c-aspen-north', base: 'triage_review', assist: 'assist_incomplete', prio: 'standard', overlay: 'none', source: 'member_web', tier: 'unverified', age: '22m',
+      words: 'The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.' },
+    { card: 'c-ridge-shelter', base: 'triage_review', assist: 'classified', prio: 'standard', overlay: 'none', source: 'member_web', tier: 'unverified', age: '14m',
+      words: 'The bus shelter on Ridge Road has no light.' },
+    { card: 'c-aspen-0917', base: 'routing_exception', assist: 'classified', prio: 'standard', overlay: 'none', source: 'member_web', tier: 'unverified', age: '9m',
+      words: 'The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.' },
+  ]
+  function queueRow(r, o) {
+    const words = r.withheld ? 'content withheld — elevated shield' : r.words
+    return `<div class="card esccard" id="${o.p}"><div class="esc"><div class="esckick">${esc(r.prio)}${r.overlay !== 'none' ? ' · overlay: ' + esc(r.overlay) : ''}</div><div class="escwho" id="${o.p}-who">${esc(r.base)} · ${esc(r.assist)}</div><div class="escwhy">${esc(words)}</div><div class="escmeta">${mono(r.source)} · ${mono(r.age)} · ${mono(r.card)}</div>${o.acts || ''}</div></div>`
+  }
+  function queue(o) {
+    const rows = o.rows || []
+    const brief = `<p class="stormbrief" id="${o.p}-brief" tabindex="-1"><span class="needs">${rows.length} card${rows.length === 1 ? '' : 's'} waiting for a person</span>.</p>`
+    const regs = o.regs === false ? '' : MARK() + REG(13, 'the queue is locked as a screen and its rows offer no acts; this variant puts the triage acts on the row that waits for them, each behind a lateral door')
+    return `<section class="storm" aria-label="The queue — Screen 2, storm" id="${o.p}">${regs}${o.result || ''}${o.calm ? '<p class="esccalm">no cards waiting</p>' : brief + rows.join('')}</section>`
+  }
+  const door = (p, open, labelHtml, panel) => `<p><button type="button" class="quiet" aria-expanded="${open ? 'true' : 'false'}" aria-controls="${p}-panel" data-disclose="${p}">${labelHtml}</button></p>${open ? `<div id="${p}-panel">${panel}</div>` : `<div id="${p}-panel" hidden></div>`}`
+
+  // OA-1 · ratify
+  function ratifyAct(r, st) {
+    const p = st.p, v = st.values || {}, ph = st.phase
+    if (ph === 'noseat') return `<div class="escact">${W('D-17', ['ratify this card'], 'p', 'class="unsigned"')}</div>`
+    if (ph === 'offered') return `<div class="escact">${door(p, false, 'Ratify the claims')}</div>`
+    const dis = ph === 'sending'
+    let f = field(p, { name: 'issue_class', label: `Issue class ${mono('issue_class')}`, value: v.issue_class, max: 200, disabled: dis })
+    f += field(p, { name: 'entity_ref', label: `Place ${mono('entity_ref')}`, value: v.entity_ref, max: 200, monoIn: true, disabled: dis })
+    f += field(p, { name: 'urgency', type: 'select', label: `Urgency ${mono('urgency')}`, empty: 'Choose one — none is preset', options: ['routine', 'elevated', 'urgent', 'critical'], value: v.urgency, disabled: dis })
+    f += radios(p, 'safety', `${H(33)} (required — nothing is chosen for you)`, [{ v: 'true', label: `Yes ${mono('true')}` }, { v: 'false', label: `No ${mono('false')}` }], v.safety, dis)
+    f += REG(14, mono('the machine’s proposed class · place · urgency — not served to this act; nothing here is prefilled from it'))
+    if (st.rerat) f += `<p class="terms">${H(34)} ${mono('claim.ratified')} by ${mono('ops-lead')}, ${mono('9m')} ago, from this card’s ledger.</p>`
+    f += field(p, { name: 'reason', label: 'Why these claims, in your words', value: v.reason, max: 512, disabled: dis })
+    const need = []
+    if (!visible(v.issue_class)) need.push('the issue class')
+    if (!visible(v.entity_ref)) need.push('the place')
+    if (!v.urgency) need.push('the urgency')
+    if (!v.safety) need.push('an answer to the safety question')
+    if (!visible(v.reason)) need.push('the reason')
+    const missing = need.length ? 'still needs ' + need.join(', ') : null
+    if (!missing) f += `<p class="terms">Seals ${mono('claim.ratified')} under ${esc(ME.display_name)}. It stays on the record; a later ratification by a named seat would stand beside it, not erase it. Nothing is sent to the reporter by this act.</p>`
+    f += hold({ p, whoId: `${o_(st)}-who`, label: 'Hold to ratify these claims', small: `ratified by ${esc(ME.display_name)} · reason required · sealed`,
+      cons: 'You become the named owner of the class, the place and the urgency.', wmeta: 'the machine routes next and may still find no seat — this is not a route',
+      armed: !missing, missing, holding: ph === 'holding', sending: dis, latchOffer: false })
+    if (ph === 'sending') f += status(p, 'Sending the ratification. No reply yet.')
+    if (ph === 'refused-state') f += refusal(p, esc('the store refused this act — the card is not in a state where it is lawful. Nothing was written.'))
+    return `<div class="escact" data-act-root="${p}" data-act="ratify">${door(p, true, 'Ratify the claims', f)}</div>`
+  }
+  const o_ = (st) => st.rowP
+
+  // OA-2 · route by hand
+  function routeAct(r, st) {
+    const p = st.p, v = st.values || {}, ph = st.phase
+    if (ph === 'offered') return `<div class="escact">${door(p, false, 'Route by hand')}</div>`
+    let f = `<p class="terms">${mono('route.exception')} · an owning desk was reached and no seat in its chain answers the window.</p>`
+    f += REG(16, mono('why routing found no seat · the duty seats this card could go to — withheld from this read, not yet on the wire'))
+    f += field(p, { name: 'owner_ref', label: `Duty seat ${mono('owner_ref')}`, value: v.owner_ref, max: 200, monoIn: true, after: '<p class="escmeta">A desk, never a person. Typed, as the dispatcher lane types a seat.</p>' })
+    if (ph === 'no-seat-answers') f += `<p class="refused" role="status" id="${p}-res" tabindex="-1">Routing by hand names a desk; it does not make anyone present at it. Whether a seat of ${mono(v.owner_ref || 'seat-loop-desk')} answers is not served to this screen. If you know it has nobody, name another desk.</p>`
+    f += field(p, { name: 'reason', label: 'Why this desk, in your words', value: v.reason, max: 512 })
+    const missing = !visible(v.owner_ref) ? (visible(v.reason) ? 'type the duty seat' : 'type the duty seat and the reason') : !visible(v.reason) ? 'type the reason' : null
+    if (!missing) f += REGBLOCK(8, 'what her page says once the card is routed, slots filled by the route', `<div class="well herpage"><p>${W('S-48', [raw(mono('{place}')), raw(mono('{owner role}'))])}</p></div>`)
+    f += hold({ p, whoId: `${st.rowP}-who`, label: 'Hold to route by hand', small: `routed by ${esc(ME.display_name)} · reason required · sealed`, cons: 'This overrides the routing graph by your word.', wmeta: 'route.manual · the override is recorded with its reason',
+      armed: !missing, missing, holding: ph === 'holding' })
+    if (ph === 'refused-state') f += refusal(p, esc('the store refused this act — the card is not in a state where it is lawful. Nothing was written.'))
+    return `<div class="escact" data-act-root="${p}" data-act="route">${door(p, true, 'Route by hand', f)}</div>`
+  }
+
+  // OA-3 · not the campus's
+  function notCampusAct(r, st) {
+    const p = st.p, v = st.values || {}, ph = st.phase
+    if (ph === 'offered') return `<div class="escact">${door(p, false, H(35))}</div>`
+    let f = field(p, { name: 'reason', label: H(37), value: v.reason, max: 512 })
+    const missing = visible(v.reason) ? null : 'type the reason'
+    if (!missing) f += REGBLOCK(8, 'what her page will say, quoted as she reads it; your typed reason never appears there', `<div class="well herpage"><p>${W('S-47')}</p><p>${W('D-12')}${SEAL_D16()}</p></div>`)
+    f += hold({ p, whoId: `${st.rowP}-who`, label: `Hold to ${H(35)}`, small: `decided by ${esc(ME.display_name)} · reason required · sealed`, cons: H(36), wmeta: `${mono('report.dispositioned · not_campus')} · can be reopened for correction`,
+      armed: !missing, missing, holding: ph === 'holding' })
+    if (ph === 'refused-hold-live') f += refusal(p, 'Refused. An open escalation holds this card: the clock noticed silence, and its task must be answered before the card can close. Its act is in the holds on this card.')
+    return `<div class="escact" data-act-root="${p}" data-act="notcampus">${door(p, true, H(35), f)}</div>`
+  }
+
+  // ───────────────────────── the case-room's notice: OA-4 and OA-5 ─────────────────────────
+  const BODY = 'Water service to Cadwell Commons is interrupted while a main is repaired. Kitchens close at 21:00 tonight; breakfast moves to Hargrove Hall. Updates follow here. — Meridian Ridge Facilities'
+  const LINE = 'Fill bottles at the Hargrove Hall taps before 21:00.'
+  function signPanel(st) {
+    // where the instruction line stands: with the draft well (S-68), above the terms
+    const p = st.p, ph = st.phase, v = st.values || {}
+    const state = st.signed ? 'S-34' : 'S-37'
+    const inBody = st.saved && st.inBody
+    const body = inBody ? BODY.replace(' Updates follow here.', ' ' + st.saved + ' Updates follow here.') : BODY
+    let html = `<div class="kicker notekick attn">${W(state)} · urgent</div>${W('S-42', [], 'h4')}<div class="well draftwell" id="${p}-well">“${esc(body)}”</div>`
+    let line = ''
+    if (ph === 'noseat') line = W('D-17', ['save the instruction line'], 'p', 'class="unsigned"')
+    else if (st.signed) line = `<p class="terms">${H(40)}</p>`
+    else {
+      const inv = /^refused-(blank|person-data|unwordable)$/.test(ph) ? `${p}-res` : null
+      line = `<label class="reasonlabel" for="${p}-line">${H(38)} (optional · one line · up to 512 characters)</label><input class="reasonin" id="${p}-line" data-field="line" maxlength="512" autocomplete="off" value="${esc(v.line || '')}"${inv ? ` aria-invalid="true" aria-describedby="${inv}"` : ''}${ph === 'saving' ? ' disabled' : ''}>`
+      line += `<p class="terms">${H(40)}</p>`
+      line += `<p class="actrow"><button type="button" class="quiet" data-saveline="${p}"${ph === 'saving' ? ' aria-disabled="true"' : ''}>${ph === 'saving' ? 'Saving the line…' : 'Save the line'}</button>${st.saved ? ` <button type="button" class="ghost" data-clearline="${p}">Clear the saved line</button>` : ''}</p>`
+      if (ph === 'typed-unsaved') line += `<p class="escmeta">Typed, not saved. The well above still shows the words as saved.</p>`
+      if (ph === 'saving') line += status(p, 'Saving the line. No reply yet; the well shows the words as last saved.')
+      if (ph === 'saved-in-body') line += status(p, `Line saved by ${mono('dean-rivera')}. The well shows it in the body, exactly as it will be sent.`)
+      if (ph === 'saved-not-in-body') line += `${status(p, `Line saved by ${mono('dean-rivera')}, and it is not in the body above.`)}<p class="terms">${H(39)} ${mono('notice-templates/v1')}</p>`
+      if (ph === 'cleared') line += status(p, 'Line cleared. The well reads as it did before any line.')
+      if (ph === 'refused-blank') line += refusal(p, 'A line with nothing visible in it would be signed for and read by nobody, so it was not saved. Type the line, or clear it to have none.')
+      if (ph === 'refused-person-data') line += refusal(p, esc("non-fictional person-data (phone) in the operator's typed line of a member-facing notice; this is a fictional-only system (@example.edu / 555-01xx only) and a real person's contact details must never be sent to a campus as campus news"))
+      if (ph === 'refused-signed') line += refusal(p, 'The notice was signed while you typed, so its words can no longer change. The line was not saved; the signed words are in the well above.')
+      if (ph === 'refused-unwordable') line += refusal(p, 'With this line in it, the notice’s words no longer render, so nothing was written. Your line is still in the field.')
+      if (ph === 'flat-miss') line += refusal(p, esc('no notice record is readable for that card from this seat — it may not exist, may belong to another campus, or may carry no notice yet. This refusal does not say which, deliberately.'))
+      if (ph === 'session-ended') line += sessionEnded(p)
+      if (ph === 'unknown') line += unknownOutcome(p, 'The line', 'Read the notice again')
+    }
+    html += REGBLOCK(19, 'the instruction line stands with the draft well, saving it is a plain act with no hold (it is not a send), and the sign act below signs it', `<p class="escmeta">The law of this act, as the route quotes it: ${W('S-68')}</p>` + line)
+    html += `<p class="terms"><b>143</b> people in the bound audience · no expiry set yet</p>${W('S-44', [], 'p', 'class="termsmeta"')}`
+    if (!st.signed && ph !== 'noseat') {
+      html += `<label class="reasonlabel" for="${p}-why">${W('S-43')}</label><input id="${p}-why" class="reasonin" data-field="why" autocomplete="off" value="${esc(v.why || '')}">`
+      const lineOpen = ph === 'saving' || ph === 'unknown' || ph === 'session-ended'
+      html += hold({ p: p + '-sign', label: 'Hold to sign', small: `signs ${esc(ME.display_name)} · reason required · sealed`, cons: '143 phones will ring.', wmeta: 'a to-be-reached count — the audience this signature binds, never a delivery',
+        armed: visible(v.why) && !lineOpen, missing: lineOpen ? 'the instruction line’s save has no answer yet, so what would be signed is not known; the notice is read again first' : 'type why this notice' })
+    }
+    return `<div class="card casenote theact" id="${p}" data-act-root="${p}">${MARK()}${html}</div>`
+  }
+
+  // a folded grave act (the drawn grave stack's shape, L404-413)
+  const fold = (p, open, summaryHtml, inner) => `<details class="card esccard" id="${p}-fold" data-act-root="${p}"${open ? ' open' : ''}><summary>${summaryHtml}</summary><div class="escact">${inner}</div></details>`
+
+  function withdrawAct(st) {
+    const p = st.p, ph = st.phase, v = st.values || {}
+    let f = field(p, { name: 'reason', label: 'Why withdraw it, in your words', value: v.reason, max: 2000 })
+    f += `<p class="terms"><b>143</b> people would have been reached · ${mono('recipient_count')} from the notice read · signed by ${mono('dean-rivera')} ${mono('6m')} ago</p>`
+    const missing = visible(v.reason) ? null : 'type the reason'
+    f += hold({ p, label: 'Hold to withdraw this notice', small: `withdrawn by ${esc(ME.display_name)} · reason required · sealed`, cons: H(41), wmeta: 'notice.withdrawn · it cannot be sent afterwards · not a correction', armed: !missing, missing, holding: ph === 'holding' })
+    if (ph === 'refused-already-flew') f += refusal(p, `Not withdrawn. The notice left ${W('S-34')} before the hold landed, so it was sent. The re-read shows it as ${mono('going out now')}.`)
+    return fold(p, ph !== 'folded', '▸ Withdraw this notice before it is sent', f)
+  }
+
+  // ───────────────────────── the holds lane: what still holds this card open ─────────────────────────
+  function holdsLane(o) {
+    return `<section class="holds" aria-labelledby="${o.p}-name" id="${o.p}"><h3 id="${o.p}-name" tabindex="-1">What holds this card open · ${mono(o.card)}</h3>${MARK()}${REG(2, 'the acts this card still owes stand as rows here, beside the holds the read already serves, each with its own ceremony')}${o.result || ''}${o.rows.join('')}</section>`
+  }
+  const holdRow = (p, kickHtml, whoHtml, whyHtml, metaHtml, act, loud) => `<div class="card esccard" id="${p}" tabindex="-1"><div class="esc${loud ? ' high' : ''}"><div class="esckick">${kickHtml}</div><div class="escwho" id="${p}-who">${whoHtml}</div>${whyHtml ? `<div class="escwhy">${whyHtml}</div>` : ''}<div class="escmeta">${metaHtml}</div>${act || ''}</div></div>`
+
+  // OA-8 · the question to the reporter
+  const ASK_WORDS = () => REGBLOCK(8, 'what she will receive if this is approved: his seated words, the place filled at approval (the rendered words are not served before it)',
+    `<div class="well herpage"><p>${W('S-53', [raw(mono('{place}'))])}</p><p>${W('S-54', [raw(mono('{place}'))])}</p><p>${W('S-55')}</p><p>${W('S-56')}</p></div>`)
+  function rideBackRow(st) {
+    const p = st.p, ph = st.phase, v = st.values || {}
+    const STATES = {
+      'ask-approved-unsent': ['approved', `${mono('unsent_until')} ${mono('02:40')} · nobody has been asked yet`],
+      'ask-sent-window-open': ['sent', `sent ${mono('3h')} ago · ${mono('window_ends_at')} ${mono('23:10')} · ${W('S-10')}`],
+      'answered-yes': ['answered · answer: yes', `${mono('answer: yes')}`],
+      'answered-no': ['answered · answer: no', `${mono('answer: no')} · the work reopens (ruling 134)`],
+      'answered-cant-tell': ['answered · answer: cant_tell', `${mono('answer: cant_tell')} · nothing is sealed; the window runs on to ${mono('23:10')}`],
+      'lapsed': ['lapsed', `the window ended unanswered · a new ask is refused with ${mono('lapsed')}; attesting is refused too`],
+      'second-no-escalated': ['answered · answer: no · escalation open', `a second ${mono('no')} · an escalation waits for a named human`],
+    }
+    if (STATES[ph]) {
+      const [stw, meta] = STATES[ph]
+      return holdRow(p, H(48, mono(stw)), `ride_back ${esc('ask-3307')} · ${esc('c-aspen-north')}`, '', meta, '', ph === 'second-no-escalated')
+    }
+    if (ph === 'not-askable') {
+      const terms = ['not_fictional', 'not_work_done', 'number_unmatched', 'lapsed', 'ride_back_negatives']
+      return holdRow(p, H(47, mono('number_unmatched')), 'ride_back · c-aspen-north', `${W('S-70')}. This reporter cannot be asked on this card:`, `${REGBLOCK(15, 'the five terms the store refuses an ask with, each his to word', `<ul>${terms.map((t) => `<li>${H(47, mono(t))}</li>`).join('')}</ul>`)}`, `<p class="escmeta">No ask can be approved. Attesting below is the floor.</p>`)
+    }
+    if (ph === 'done') return holdRow(p, H(48, mono('approved')), 'ride_back ask-3307 · c-aspen-north', '', `approved by ${mono('dean-rivera')} · ${mono('approval apv-5520')}`, status(p, `Approved by ${mono('dean-rivera')}. Approved is not sent: the worker sends it, and sent is not answered.`))
+    // no-ask-askable, rest, ready, refused-open-ask
+    let act = ''
+    if (ph === 'no-ask-askable') act = `<div class="escact">${door(p, false, H(45, mono('act')))}</div>`
+    else {
+      let f = field(p, { name: 'reason', label: H(45, mono('reason question')), value: v.reason, max: 2000 })
+      const missing = visible(v.reason) ? null : 'type the reason'
+      f += ASK_WORDS()
+      f += hold({ p, whoId: `${p}-who`, label: `Hold to ${H(45, mono('hold'))}`, small: `approved by ${esc(ME.display_name)} · reason required · sealed`, cons: H(46), wmeta: 'the words shown are the words sent · approved is not sent, and sent is not answered', armed: !missing, missing })
+      if (ph === 'refused-open-ask') f += refusal(p, 'Refused: an ask is already open on this card, so a second one was not approved. The open ask is the row above.')
+      act = `<div class="escact" data-act-root="${p}" data-act="rideback">${door(p, true, H(45, mono('act')), f)}</div>`
+    }
+    return holdRow(p, `${W('S-70')}`, 'ride_back · c-aspen-north · no ask yet', '', `the card is at ${mono('work_done')} · the reporter can be asked`, act)
+  }
+
+  // OA-7 · attest that the fix held (the floor)
+  const CODES = ['no_affected_person_identified', 'affected_people_unreachable', 'contact_would_create_safety_or_privacy_risk', 'effect_requires_instrumented_or_regulated_test', 'pre_service_no_person_yet', 'reporter_declined_and_no_sample_population']
+  function attestRow(st) {
+    const p = st.p, ph = st.phase, v = st.values || {}
+    if (ph === 'done') return holdRow(p, mono('verified_resolved'), 'c-aspen-north', '', `attested by ${mono('dean-rivera')}`, status(p, `Attested. The card reads ${mono('resolve: verified_resolved')}.`) + REGBLOCK(8, 'what her page now says', `<div class="well herpage"><p>${W('S-50', [raw(mono('{place}'))])}</p></div>`))
+    let f = REGBLOCK(16, 'the six lawful reasons come from the store’s own check; no read serves them or their names', NOWIRE(radios(p, 'code', `${mono('reason_code')} (required — nothing is chosen for you)`, CODES.map((c) => ({ v: c, label: H(44, mono(c)) })), v.code), 'div'))
+    f += field(p, { name: 'evidence', label: 'What was tested, how, and what was observed', value: v.evidence, max: 2000 })
+    if (ph === 'weakening') {
+      f += `<p class="terms">${H(42)}</p>`
+      f += field(p, { name: 'override', label: `Override reason ${mono('override_reason')}`, value: v.override, max: 2000 })
+    } else f += REG(16, mono('whether this card needs an override reason · not served before the act — the store says so if it does'))
+    const need = []
+    if (!v.code) need.push('a reason code')
+    if (!visible(v.evidence)) need.push('the evidence')
+    if (ph === 'weakening' && !visible(v.override)) need.push('the override reason')
+    const missing = need.length ? 'still needs ' + need.join(', ') : null
+    if (!missing) f += REGBLOCK(8, 'what her page will say', `<div class="well herpage"><p>${W('S-50', [raw(mono('{place}'))])}</p></div>`)
+    f += hold({ p, whoId: `${p}-who`, label: 'Hold to attest that the fix held', small: `attested by ${esc(ME.display_name)} · reason required · sealed`, cons: H(43), wmeta: 'verification.confirmed on an operator’s word · the floor, never the default where a person can be asked', armed: !missing, missing })
+    if (ph === 'refused-ask-stands') f += refusal(p, 'Refused: the reporter can still be asked, or her ask is still open, so this card cannot be attested on your word. The question to the reporter is the row above.')
+    if (ph === 'refused-not-work-done') f += refusal(p, `Refused: the card moved and is no longer at work done. The re-read shows it at ${mono('reopened_for_correction')}.`)
+    const act = `<div class="escact" data-act-root="${p}" data-act="attest">${door(p, ph !== 'offered', 'Attest that the fix held', f)}</div>`
+    return holdRow(p, mono('verification · the floor'), 'c-aspen-north · at work_done', 'When nobody affected can be asked, a named operator may attest.', `${mono('resolve: work_done')}`, act)
+  }
+
+  // OA-11 · the apology and its clock
+  function apologyRow(st) {
+    const p = st.p, ph = st.phase, v = st.values || {}
+    const reasonWord = mono('reason: awaiting_confession')
+    const line = `${W('S-60')} ${reasonWord}`
+    if (ph === 'waiting-fold') return holdRow(p, mono('correction staged'), 'correction cx-0610 · c-aspen-route', `${H(51)}`, `staged by ${mono('ops-lead')} ${mono('1m')} ago · it cannot be authorized until the next beat folds it`, '')
+    const names = (after) => REGBLOCK(26, 'two names: the apology goes out under the correction’s human; this seat sets only how long it stands',
+      `<p class="terms">${H(55)}</p><div class="kv"><span class="k">Correction, and the apology’s approver</span><span class="v mono">ops-lead</span></div><div class="kv"><span class="k">${after ? 'End time set by' : 'End time to be set by'}</span><span class="v mono">dean-rivera</span></div>`)
+    const meta = `${mono('people: 2')} · ${mono('correction_event_id e-7c19')} · ${mono('notice n-aspen-0388')}`
+    if (ph === 'done') return holdRow(p, W('S-34'), 'apology n-aspen-0411 · c-aspen-route', line, meta, status(p, `Authorized. Notice ${mono('n-aspen-0411')} is ${mono('approved')}: approved is not sent.`) + names(true))
+    let f = names(false)
+    f += field(p, { name: 'expiry', type: 'datetime-local', label: `${H(54)} · campus time`, value: v.expiry, invalid: ph === 'refused-expiry-past' ? `${p}-res` : null })
+    f += `<p class="terms"><b>2</b> people named as harmed in the correction · ${H(56)}</p>`
+    f += REG(16, mono('the apology’s words · made by this act, not readable before it'))
+    const missing = v.expiry ? null : 'set the end time; it has no default'
+    f += hold({ p, whoId: `${p}-who`, label: `Hold to ${H(53)}`, small: `authorized by ${esc(ME.display_name)} · end time required · sealed`, cons: H(56), wmeta: 'a notice in state approved · the approver is the correction’s human, not this seat', armed: !missing, missing })
+    if (ph === 'refused-already-confessed') f += refusal(p, 'This correction already has its apology, so nothing new was authorized.')
+    if (ph === 'refused-freeze') f += refusal(p, 'Sends are frozen on this campus, so the apology was not authorized. The rail’s Sends row says who froze them and why.')
+    if (ph === 'refused-card-closed') f += refusal(p, 'Refused: this case is closed. Reopen it for correction first, in the folded acts at the foot of the case-room, then authorize the apology.')
+    if (ph === 'refused-expiry-past') f += refusal(p, 'That end time has already passed. An apology’s end time is in the future; choose a later time.')
+    const act = `<div class="escact" data-act-root="${p}" data-act="apology">${door(p, ph !== 'offered', `${H(53)}`, f)}</div>`
+    return holdRow(p, mono('correction_holds'), 'correction cx-0610 · c-aspen-route', `${line}${REG(15, 'which of S-60, S-61 and S-62 goes with which reason is read from ruling 267’s renders at the landing; this frame shows S-60 beside the raw reason')}`, meta, act)
+  }
+
+  // OA-6 · close a work order (where it already is: the late-disposition facts)
+  function workOrder(st) {
+    const p = st.p, ph = st.phase, v = st.values || {}
+    let act = ''
+    if (ph === 'absent') act = ''
+    else if (ph === 'done') act = status(p, `Closed: ${mono('wo-8812')} · cause ${mono(v.cause || 'done')} · closed by ${mono('dean-rivera')}.`)
+    else {
+      let f = radios(p, 'cause', `${mono('cause')} (required — nothing is chosen for you)`, [{ v: 'done', label: mono('done') }, { v: 'released', label: mono('released') }, { v: 'cancelled', label: mono('cancelled') }], v.cause)
+      f += REG(15, 'the three causes are wire words outside the lexicon; shown raw')
+      f += field(p, { name: 'note', label: `Note ${mono('note')}`, value: v.note, max: 2000, required: false })
+      let cons = 'Choose a cause to see what it does.'
+      if (v.cause === 'done') { cons = 'The case moves to work done. Nothing is verified by this.'; f += REGBLOCK(8, 'what her page will say', `<div class="well herpage"><p>${W('S-49', [raw(mono('{place}'))])}</p></div>`) }
+      if (v.cause === 'released' || v.cause === 'cancelled') cons = 'The card’s lease is released. The case does not move.'
+      const missing = v.cause ? null : 'choose a cause'
+      f += hold({ p, label: 'Hold to close this work order', small: `closed by ${esc(ME.display_name)} · sealed`, cons, wmeta: 'workorder.closed · a local close · local closure is not a vendor receipt', armed: !missing, missing })
+      if (ph === 'refused-already-closed') f += refusal(p, `Refused: this work order is already closed. The re-read shows ${mono('wo-8812 · closed')}.`)
+      act = `<div class="escact" data-act-root="${p}" data-act="wo">${f}</div>`
+    }
+    const state = ph === 'absent' || ph === 'done' ? 'closed' : 'linked'
+    return `<section class="holds" aria-label="Late disposition facts" id="${p}-sec"><div class="card esccard">${ph === 'absent' ? '' : MARK()}<h3>Work-order history</h3><ul><li><span class="mono">wo-8812 · ${state}</span> · created <span class="mono">2d</span> ago. Local close causes: <span class="mono">${ph === 'absent' ? 'done' : 'not recorded'}</span>. Foreign cancellation is unknown; local closure is not a vendor receipt.</li></ul>${act}</div></section>`
+  }
+
+  // OA-9 · reopen and OA-10 · the correction: the grave stack at the case-room's foot
+  function reopenAct(st) {
+    const p = st.p, ph = st.phase, v = st.values || {}
+    if (ph === 'done') return fold(p, true, '▸ Reopen this closed case for correction', status(p, `Reopened. ${mono('c-cedar-stair')} is ${mono('reopened_for_correction')}. Nothing is corrected yet; the correction is the next act.`))
+    let f = field(p, { name: 'reason', label: 'What was found after it closed, in your words', value: v.reason, max: 2000 })
+    const missing = visible(v.reason) ? null : 'type what was found'
+    if (!missing) f += REGBLOCK(8, 'what her page will say', `<div class="well herpage"><p>${W('D-13')}${SEAL_D16()}</p></div>`)
+    f += hold({ p, label: 'Hold to reopen for correction', small: `reopened by ${esc(ME.display_name)} · reason required · sealed`, cons: 'The closed case opens again under your name. Nothing is corrected by this alone.', wmeta: `${mono('card.reopened')} · the first step, not the correction`, armed: !missing, missing })
+    if (ph === 'refused-state') f += refusal(p, `Refused by the store: the card is not closed now. The re-read shows ${mono('base: reopened_for_correction')}.`)
+    return fold(p, true, '▸ Reopen this closed case for correction', f)
+  }
+  const EVENTS = [['e-7b02', 'notice.dispatched'], ['e-7a95', 'notice.approved'], ['e-7a40', 'claim.ratified']]
+  function correctionAct(st) {
+    const p = st.p, ph = st.phase, v = st.values || {}
+    const summary = W('S-06')
+    if (ph === 'folded-shut') return fold(p, false, summary, '')
+    if (ph === 'noseat') return fold(p, true, summary, W('D-17', ['issue a correction'], 'p', 'class="unsigned"'))
+    if (ph === 'done-staged' || ph === 'second') {
+      const s = ph === 'second'
+        ? `${status(p, `You staged a correction ${mono('1m')} ago (${mono('staged: true · harm_correction: true · issued_by dean-rivera')}). Staging another is a second correction, not a retry; it starts empty.`)}<p><button type="button" class="quiet" data-disclose="${p}-again" aria-expanded="false" aria-controls="${p}-again-panel">Draft another correction</button></p><div id="${p}-again-panel" hidden></div>`
+        : status(p, `Staged: ${mono('staged: true · harm_correction: true · issued_by dean-rivera')}. It is not sealed yet.`)
+      return fold(p, true, summary, `${s}<p class="terms">${H(51)}</p><p class="escmeta">The ledger shows it once the next beat folds it, under the headline ${W('S-39')}.</p>`)
+    }
+    const dis = ph === 'sending'
+    let f = REGBLOCK(11, 'his drawn sentence, kept where he drew it; the built act names the harmed people and sends nothing through a live STOP', W('S-07', [], 'p', 'class="terms"'))
+    f += REGBLOCK(10, 'the drawn commit is the quiet “Draft correction”; the round decided every grave act keeps the hold. This reading keeps both: the quiet button opens the draft, the hold commits it. No chooser for the corrected event is drawn; this one lists the card’s ledger entries',
+      field(p, { name: 'event', type: 'select', label: `The event this corrects ${mono('corrects_event_id')}`, options: EVENTS.map(([id, w]) => `${id} · ${w}`), value: v.event, disabled: dis }) +
+      field(p, { name: 'notice', type: 'select', label: `The notice it concerns ${mono('corrects_notice_id')}`, options: ['n-aspen-0388'], value: v.notice, required: false, disabled: dis }))
+    f += field(p, { name: 'harmed', label: H(49), value: v.harmed, monoIn: true, disabled: dis, required: false, invalid: ph === 'refused-list' ? `${p}-res` : null, after: '<p class="escmeta">Member refs, separated by spaces. The machine never proposes them.</p>' })
+    const refs = (v.harmed || '').split(/\s+/).filter(Boolean)
+    const bad = refs.filter((r) => !/^[\x21-\x7e]{1,64}$/.test(r))
+    if (refs.length) f += `<p class="terms">${mono('harm_correction: true')} · ${mono(`harmed_recipients: ${refs.length}`)}</p>`
+    else f += `<p class="terms">${mono('harm_correction: false')} · a routine correction: nobody is named as harmed.</p>`
+    f += REGBLOCK(12, 'his drawn placeholder is used as the visible label, so the field is not labelled by a placeholder alone',
+      `<label class="reasonlabel" for="${p}-reason">${W('S-08')}</label><input class="reasonin" id="${p}-reason" data-field="reason" value="${esc(v.reason || '')}" autocomplete="off" maxlength="2000"${dis ? ' disabled' : ''}>`)
+    const need = []
+    if (!v.event) need.push('the event it corrects')
+    if (!visible(v.reason)) need.push('what changed')
+    if (bad.length) need.push('a member ref of the right shape')
+    const missing = need.length ? 'still needs ' + need.join(', ') : null
+    const drafted = ph !== 'rest' && ph !== 'harmed-named' && ph !== 'nobody-harmed'
+    f += `<p><button type="button" class="quiet" data-draft="${p}" aria-expanded="${drafted ? 'true' : 'false'}">${W('S-09')}</button></p>`
+    if (drafted && ph !== 'unknown') {
+      f += hold({ p, label: H(52, mono('hold label')), small: H(52, mono('accountability line')), cons: refs.length ? `${mono(`${refs.length} named`)} ${H(50)}` : `${mono('0 named')} ${H(50)}`, wmeta: 'correction.staged · folded into the chain on the next beat',
+        armed: !missing, missing, holding: ph === 'holding', sending: dis })
+    }
+    if (ph === 'sending') f += status(p, 'Sending the correction. No reply yet.')
+    if (ph === 'refused-list') f += refusal(p, 'the correction was refused (422)')
+    if (ph === 'flat-miss') f += refusal(p, esc('no sealed correction is readable for that id on that card from this seat — it may not exist, may belong to another campus, may not be a correction, or may still be staged and unfolded. This refusal does not say which, deliberately.'))
+    if (ph === 'session-ended') f += sessionEnded(p)
+    if (ph === 'unknown') f += unknownOutcome(p, 'The correction', 'Read this card again')
+    return fold(p, true, summary, f)
+  }
+
+  const rail = (extra) => `<aside class="rail" aria-label="This seat"><div class="card railcard"><h4>This seat</h4><div class="kv"><span class="k">Sends</span><span class="v seal">open</span></div><div class="kv"><span class="k">Last beat</span><span class="v mono">1m ago</span></div></div>${extra || ''}</aside>`
+  const quarantineCalm = (p) => `<section class="quarantine" aria-label="Destroyed — what the machine could not process" id="${p}"><p class="esccalm">The machine has destroyed nothing that is still unreconciled.</p></section>`
+  const dispatchCalm = (p) => `<section class="dispatch" aria-label="Dispatch — pages and assignments" id="${p}"><p class="esccalm">Nothing waits on this lane — every page answered, every assignment acknowledged.</p></section>`
+  const room = (inner, extra) => `<div class="room"><div>${inner}</div>${rail(extra)}</div>`
+  const ORDER = (s) => REGBLOCK(2, 'the order of the room: emergency handoffs, then the last inch, then the appeals, then the built quarantine, queue and dispatcher lane', `<p class="escmeta" id="${s}-order">A person who may be in danger now comes first; then a person a notice did not reach; then a person waiting for an answer about what already happened; then the work that waits on a judgment. Each lane has a visible name, so a screen reader can move lane to lane by heading.</p>`)
+  Object.assign(U, { rail, quarantineCalm, dispatchCalm, room, ORDER })
+  U.QUEUE = QUEUE
+  Object.assign(U, { queue, queueRow, ratifyAct, routeAct, notCampusAct, signPanel, withdrawAct, holdsLane, holdRow, rideBackRow, attestRow, apologyRow, workOrder, reopenAct, correctionAct, fold, door, BODY, LINE })
+})(typeof window !== 'undefined' ? window : globalThis)
+
+;
+/* hold.js — the hold-to-sign ceremony, as Escalations.tsx builds it, for every
+   [data-ceremony="hold"] on a page: pointer-hold or Space-hold for 900ms
+   (HOLD_MS); Enter is swallowed; release, leaving the button, cancel or blur
+   stops it and nothing is sent. An aria-disabled hold does nothing.
+   R-29: when its latch is on, one press starts the ring, the ring fills on its
+   own over the same 900ms, and a second, separate press commits; Escape, Tab
+   or a click elsewhere stops it. */
+(function (G) {
+  'use strict'
+  const HOLD_MS = 900
+  const timers = new Map()
+  const full = new Set()
+  function say(btn, words) {
+    const root = btn.closest('[data-act-root]') || btn.parentElement
+    let s = root.querySelector(':scope > [data-holdsay]')
+    if (!s) { s = document.createElement('p'); s.className = 'escmeta'; s.setAttribute('role', 'status'); s.setAttribute('data-holdsay', ''); root.appendChild(s) }
+    s.textContent = words
+  }
+  function stop(btn) {
+    const k = btn.getAttribute('data-hold')
+    if (timers.has(k)) { clearTimeout(timers.get(k)); timers.delete(k) }
+    full.delete(k)
+    btn.classList.remove('holding')
+  }
+  function start(btn, onCommit) {
+    const k = btn.getAttribute('data-hold')
+    if (btn.getAttribute('aria-disabled') === 'true' || timers.has(k)) return
+    const latched = btn.hasAttribute('data-latched')
+    btn.classList.add('holding')
+    timers.set(k, setTimeout(() => {
+      timers.delete(k)
+      if (latched) { full.add(k); say(btn, 'The ring is full. Press the hold once more to commit; Escape, Tab or a click elsewhere stops it.'); return }
+      btn.classList.remove('holding')
+      onCommit(k, btn)
+    }, HOLD_MS))
+  }
+  function wire(doc, onCommit) {
+    doc.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('[data-ceremony="hold"]')
+      document.querySelectorAll('[data-ceremony="hold"].holding').forEach((h) => { if (h !== b && h.hasAttribute('data-latched')) stop(h) })
+      if (!b || b.hasAttribute('data-latched')) return
+      start(b, onCommit)
+    })
+    for (const t of ['pointerup', 'pointerleave', 'pointercancel']) {
+      doc.addEventListener(t, (e) => { const b = e.target.closest && e.target.closest('[data-ceremony="hold"]'); if (b && !b.hasAttribute('data-latched')) stop(b) }, true)
+    }
+    doc.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ceremony="hold"]')
+      if (!b || !b.hasAttribute('data-latched')) return
+      const k = b.getAttribute('data-hold')
+      if (full.has(k)) { stop(b); onCommit(k, b) } else if (!timers.has(k)) start(b, onCommit)
+    })
+    doc.addEventListener('keydown', (e) => {
+      const b = e.target.closest && e.target.closest('[data-ceremony="hold"]')
+      if (e.key === 'Escape') { document.querySelectorAll('[data-ceremony="hold"].holding').forEach(stop); return }
+      if (!b) return
+      if (b.hasAttribute('data-latched')) return // its click handles Enter and Space alike
+      if (e.key === 'Enter') { e.preventDefault(); return }
+      if (e.key === ' ') { e.preventDefault(); if (!e.repeat) start(b, onCommit) }
+    })
+    doc.addEventListener('keyup', (e) => { const b = e.target.closest && e.target.closest('[data-ceremony="hold"]'); if (b && e.key === ' ' && !b.hasAttribute('data-latched')) stop(b) })
+    doc.addEventListener('focusout', (e) => { const b = e.target.closest && e.target.closest('[data-ceremony="hold"]'); if (b) stop(b) })
+  }
+  G.HOLD = { wire, stop, say, HOLD_MS }
+})(window)
+
+;
+/* app.js — the live room (index.html). A small state machine over the same
+   components the frames use, with a pretend server whose next reply the
+   reviewer chooses. After every act the lane re-reads from that pretend
+   record and never patches its own memory; typed words live in state, so a
+   re-read never takes a word from an act the operator has not sent. */
+(function () {
+  'use strict'
+  const U = window.UI
+  const { esc, mono, H, W, MARK, REG, REGBLOCK, NOWIRE, ME, OTHER } = U
+  const params = new URLSearchParams(location.search)
+  const S = {
+    seat: ME, signout: 'idle', confirm: false, shellNote: '',
+    appeals: U.APPEALS.map((a) => ({ ...a })),
+    handoffs: U.HANDOFFS.map((h) => ({ ...h })),
+    followups: U.FOLLOWUPS.map((f) => ({ ...f })),
+    queue: U.QUEUE.map((q) => ({ ...q })),
+    acts: {}, results: {}, card: params.get('card'),
+    notice: { signed: false, saved: null, inBody: true, withdrawn: false },
+  }
+  const act = (p, init) => (S.acts[p] = S.acts[p] || { phase: init || 'rest', values: {} })
+  const REPLY = () => document.getElementById('reply').value
+  const builders = {} // act root id -> () => html, filled at render
+
+  // ── one act, registered so it can re-render alone ──
+  function A(p, fn, init) { const st = act(p, init); builders[p] = () => fn(st); return fn(st) }
+
+  function lanes() {
+    const seat = S.seat
+    const out = []
+    if (!seat) {
+      const admit = (lead) => ({ lead, why: 'no operator is signed in — this read answers only to a witnessed seat' })
+      out.push(U.handoffCard({ p: 'L-ho', unreadable: admit('the emergency handoffs could not be read from this seat') }))
+      out.push(U.lastInch({ p: 'L-li', rows: [], unreadable: W('S-25') }))
+      out.push(U.appealCard({ p: 'L-ap', unreadable: admit('the appeals could not be read from this seat') }))
+    } else {
+      // OA-12
+      const hrows = S.handoffs.map((h) => U.handoffRow(h, { p: `L-${h.id}`, act: h.status === 'active' ? '' : A(`L-${h.id}-act`, (st) => U.claimAct(h, { ...st, p: `L-${h.id}-act`, rowP: `L-${h.id}`, rid: st.rid || (st.rid = 'rq-' + h.id.slice(3) + 'a') })) }))
+      out.push(U.handoffCard({ p: 'L-ho', rows: hrows, many: hrows.length > 1, calm: !hrows.length, result: S.results.ho }))
+      // the last inch
+      const frows = S.followups.map((f) => {
+        let a = ''
+        if (f.taken === seat.handle) a = A(`L-${f.task}-close`, (st) => U.closeAct(f, { ...st, p: `L-${f.task}-close`, rowP: `L-${f.task}` }))
+        else if (f.taken && !f.left) a = `<div class="escact">${REGBLOCK(18, 'whether this seat may still close or take what a colleague has is not decided; no act is offered', `<p class="escmeta">${mono(f.taken)} has this follow-up.</p>`)}</div>`
+        else a = A(`L-${f.task}-take`, (st) => U.takeAct(f, { ...st, p: `L-${f.task}-take`, rowP: `L-${f.task}` }))
+        return U.fuRow(f, { p: `L-${f.task}`, me: seat, act: a })
+      })
+      out.push(U.lastInch({ p: 'L-li', rows: frows, calm: !frows.length, result: S.results.li }))
+      // the appeals
+      const arows = S.appeals.map((a) => {
+        let x = ''
+        if (a.contestsMe) x = `<div class="escact">${REGBLOCK(5, 'the record does not say which seat’s act an appeal contests', NOWIRE(`<p class="terms">${H(7)}</p>`, 'div'))}</div>`
+        else if (a.held === seat.handle && a.kind === 'coverage') x = A(`L-${a.id}-act`, (st) => U.answerAct(a, { ...st, p: `L-${a.id}-act`, rowP: `L-${a.id}`, latchOffer: true, latchOn: !!S.latch }))
+        else if (a.held === seat.handle) x = A(`L-${a.id}-act`, (st) => U.handlingAct(a, { ...st, p: `L-${a.id}-act`, rowP: `L-${a.id}` }))
+        else x = A(`L-${a.id}-act`, (st) => U.takeoverAct(a, { ...st, p: `L-${a.id}-act`, rowP: `L-${a.id}` }), 'offered')
+        const extra = a.takenNow ? REG(5, NOWIRE(`held by ${mono(a.held)} · since ${mono('0m')}`)) : ''
+        return U.appealRow(a, { p: `L-${a.id}`, me: seat, act: x, extra })
+      })
+      out.push(U.appealCard({ p: 'L-ap', rows: arows, calm: !arows.length, result: S.results.ap }))
+    }
+    out.push(U.quarantineCalm('L-qa'))
+    if (seat) {
+      const qrows = S.queue.map((r) => U.queueRow(r, { p: `L-${r.card}`, acts: r.base === 'routing_exception'
+        ? A(`L-${r.card}-route`, (st) => U.routeAct(r, { ...st, p: `L-${r.card}-route`, rowP: `L-${r.card}` }), 'offered')
+        : r.base === 'triage_review' ? A(`L-${r.card}-ratify`, (st) => U.ratifyAct(r, { ...st, p: `L-${r.card}-ratify`, rowP: `L-${r.card}` }), 'offered') + A(`L-${r.card}-nc`, (st) => U.notCampusAct(r, { ...st, p: `L-${r.card}-nc`, rowP: `L-${r.card}` }), 'offered') : '' }))
+      out.push(U.queue({ p: 'L-qu', rows: qrows, calm: !qrows.length, result: S.results.qu }))
+      out.push(U.dispatchCalm('L-di'))
+    } else {
+      out.push(U.queue({ p: 'L-qu', rows: S.queue.map((r) => U.queueRow(r, { p: `L-${r.card}` })), regs: false }))
+      out.push(`<section class="dispatch" aria-label="Dispatch — pages and assignments"><p class="escrefused" role="status"><b>the dispatcher lane could not be read from this seat</b> — no operator is signed in</p></section>`)
+      out.push(U.signin('L-si', { state: S.signinState }))
+    }
+    if (S.card) out.push(cardArea())
+    return out.join('')
+  }
+
+  function cardArea() {
+    const c = S.card
+    let inner = ''
+    const n = S.notice
+    if (!S.seat) inner = `<p class="escrefused" role="status"><b>this card could not be read from this seat</b> — no operator is signed in</p>`
+    else if (c === 'c-cadwell-main') {
+      inner = n.withdrawn
+        ? `<div class="card casenote theact">${MARK()}<div class="kicker notekick">${W('S-35')} · urgent</div>${W('S-42', [], 'h4')}<p class="terms">The ledger’s new entry reads ${W('S-38')}.</p></div>`
+        : A('L-n', (st) => U.signPanel({ ...st, p: 'L-n', signed: n.signed, saved: n.saved, inBody: n.inBody }), 'empty') + (n.signed ? A('L-w', (st) => U.withdrawAct({ ...st, p: 'L-w' })) : '')
+    } else if (c === 'c-aspen-north') {
+      inner = U.holdsLane({ p: 'L-hl', card: c, rows: [A('L-rb', (st) => U.rideBackRow({ ...st, p: 'L-rb' }), 'no-ask-askable'), A('L-at', (st) => U.attestRow({ ...st, p: 'L-at' }), 'offered')] }) +
+        A('L-wo', (st) => U.workOrder({ ...st, p: 'L-wo' })) + A('L-cx', (st) => U.correctionAct({ ...st, p: 'L-cx' }), 'folded-shut')
+    } else if (c === 'c-aspen-route') {
+      inner = U.holdsLane({ p: 'L-hl', card: c, rows: [A('L-apo', (st) => U.apologyRow({ ...st, p: 'L-apo' }), 'offered')] }) + A('L-cx', (st) => U.correctionAct({ ...st, p: 'L-cx' }), 'folded-shut')
+    } else if (c === 'c-cedar-stair') {
+      inner = A('L-re', (st) => U.reopenAct({ ...st, p: 'L-re' })) + A('L-cx', (st) => U.correctionAct({ ...st, p: 'L-cx' }), 'folded-shut')
+    } else {
+      inner = `<p class="esccalm">This prototype draws no case-room for ${mono(c)}. Every card act is drawn in its frames: <a href="states.html">the list of states</a>.</p>`
+    }
+    return `<section class="caseroom" aria-labelledby="card-h" id="card"><h3 id="card-h" tabindex="-1">The case-room · ${mono(c)}</h3>${REG(22, 'reached by the ?card= address and the drawn door; no picker')}${inner}</section>`
+  }
+
+  function shell() {
+    const so = S.signout
+    let note = ''
+    if (S.confirm) {
+      const n = Object.values(S.acts).filter((a) => Object.values(a.values || {}).some((v) => /\S/.test(v || ''))).length
+      note = `<div class="card esccard" role="alert" id="L-confirm" tabindex="-1"><p class="terms"><b>Words you typed in ${n} act${n === 1 ? '' : 's'} are not sent.</b> Signing out drops them.</p><p class="actrow"><button type="button" class="quiet" data-so-drop>Sign out and drop them</button> <button type="button" class="ghost" data-so-stay>Stay signed in</button></p></div>`
+    }
+    return U.mast(S.seat, { p: 'L', signout: true, sending: so === 'sending' }) + note + (S.shellNote || '')
+  }
+
+  function render(focusSel) {
+    for (const k in builders) delete builders[k]
+    document.getElementById('shell').innerHTML = shell()
+    document.getElementById('lanes').innerHTML = lanes()
+    if (focusSel) { const el = document.querySelector(focusSel); if (el) el.focus() }
+  }
+  function rerenderAct(p, focusId, sel) {
+    if (!builders[p]) return render(focusId ? '#' + CSS.escape(focusId) : null)
+    const wrap = document.createElement('div')
+    wrap.innerHTML = builders[p]()
+    const fresh = wrap.firstElementChild
+    const target = fresh.id ? document.getElementById(fresh.id) : document.querySelector(`[data-act-root="${CSS.escape(p)}"]`)
+    if (!target) return render(focusId ? '#' + CSS.escape(focusId) : null)
+    target.replaceWith(fresh)
+    if (focusId) {
+      const f = document.getElementById(focusId) || document.querySelector(`[data-hold="${CSS.escape(p)}"]`)
+      if (f) { f.focus(); if (sel && f.setSelectionRange) try { f.setSelectionRange(sel[0], sel[1]) } catch (e) { /* not a text field */ } }
+    }
+  }
+
+  // ── typing and choosing: state first, then the act alone ──
+  document.addEventListener('input', (e) => {
+    const f = e.target.closest('[data-field]'); if (!f) return
+    const root = f.closest('[data-act-root]'); if (!root) return
+    const p = root.getAttribute('data-act-root')
+    const st = act(p)
+    st.values[f.getAttribute('data-field')] = f.value
+    if (p === 'L-n' && f.getAttribute('data-field') === 'line' && st.phase !== 'saving') st.phase = 'typed-unsaved'
+    if (f.type === 'radio' || f.tagName === 'SELECT') rerenderAct(p, f.id)
+    else rerenderAct(p, f.id, [f.selectionStart, f.selectionEnd])
+  })
+
+  // ── the pretend server ──
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+  async function reply() { await wait(700); return REPLY() }
+
+  async function commit(p) {
+    const st = act(p)
+    const rootEl = document.querySelector(`[data-act-root="${CSS.escape(p)}"]`)
+    const kind = rootEl ? rootEl.getAttribute('data-act') : null
+    if (p === 'L-n-sign') { HOLD.say(document.querySelector('[data-hold="L-n-sign"]'), 'The signature is not one of this round’s acts; nothing was signed in this prototype.'); return }
+    st.phase = 'sending'
+    rerenderAct(p, null)
+    const r = await reply()
+    const ok = r === 'ok'
+    const at = (id) => ({ ap: () => S.appeals.find((a) => `L-${a.id}-act` === p), fu: () => S.followups.find((f) => p.startsWith(`L-${f.task}-`)), ho: () => S.handoffs.find((h) => `L-${h.id}-act` === p), q: () => S.queue.find((q) => p.startsWith(`L-${q.card}-`)) })[id]()
+    if (r === 'session') {
+      st.phase = 'session-ended'; S.seatLost = true
+      rerenderAct(p, `${p}-si-si-h`)
+      if (!document.getElementById(`${p}-si-si-h`)) return generic(p, st, r)
+      return
+    }
+    switch (kind) {
+      case 'answer': {
+        const a = at('ap')
+        if (ok) { S.appeals = S.appeals.filter((x) => x !== a); S.results.ap = U.status('L-ap-done', `Answer recorded for ${mono(a.id)}: ${mono('outcome: ' + st.values.outcome)} · ${mono('answered_by: ' + S.seat.handle)}. The appeals were read again and no longer list it.` + (st.values.outcome === 'should_have_been' ? `</p><p class="terms">${H(22)}` : '')); delete S.acts[p]; return render('#L-ap-done-res') }
+        st.phase = r === '409' ? (st.values.outcome === 'record_expired' ? 'refused-policy' : 'refused-answered') : r === '422' ? 'refused-list' : r === '404' ? 'flat-miss' : 'unknown'
+        st.msg = 'this campus runs no retention policy by that name, so no record expired under it'
+        return rerenderAct(p, `${p}-res`)
+      }
+      case 'handling': {
+        const a = at('ap')
+        if (!ok) return generic(p, st, r)
+        S.appeals = S.appeals.filter((x) => x !== a)
+        S.results.ap = REGBLOCK(4, 'answers the route does not admit today', U.status('L-ap-done', `Answer recorded for ${mono(a.id)}: ${H({ stands: 13, wrong: 14, expired: 15 }[st.values.answer])}. The appeals were read again and no longer list it.`))
+        delete S.acts[p]; return render('#L-ap-done-res')
+      }
+      case 'takeover': {
+        const a = at('ap')
+        if (r === '409') { st.phase = 'refused-contested'; return rerenderAct(p, `${p}-res`) }
+        if (!ok) return generic(p, st, r)
+        const from = a.held; a.held = S.seat.handle; a.takenNow = true; a.state = 'routed'
+        delete S.acts[p]
+        S.results.ap = REGBLOCK(5, 'a take-over has no route today', U.status('L-ap-done', `You hold ${mono(a.id)} now.${from ? ` ${mono(from)} no longer does.` : ''}`))
+        return render('#L-ap-done-res')
+      }
+      case 'claim': {
+        const h = at('ho')
+        if (ok) { h.owner = S.seat.handle; h.status = 'active'; h.missed = null; delete S.acts[p]; S.results.ho = U.status('L-ho-done', `Claimed: ${mono(h.id)} now has owner ${mono(h.owner)} · ${mono('owner_status: active')}.`); return render('#L-ho-done-res') }
+        st.phase = r === '409' ? 'refused-owned' : r === '404' ? 'flat-miss' : 'result-not-confirmed'
+        return rerenderAct(p, `${p}-res`)
+      }
+      case 'take': {
+        const f = at('fu')
+        if (ok) { f.taken = S.seat.handle; f.since = '0m'; f.left = false; delete S.acts[p]; S.results.li = REGBLOCK(18, 'the take has no route today', U.status('L-li-done', `You have ${mono(f.ref)}’s follow-up. Nobody has been reached by this.`)); return render(`#L-${f.task}-close-reason`) }
+        st.phase = r === '409' ? 'refused-taken' : 'unknown'
+        return rerenderAct(p, `${p}-res`)
+      }
+      case 'close': {
+        const f = at('fu')
+        if (ok) { S.followups = S.followups.filter((x) => x !== f); delete S.acts[p]; S.results.li = U.status('L-li-done', `Closed by ${mono(S.seat.handle)}: ${mono(f.ref)}’s follow-up. The last inch was read again.`); return render('#L-li-done-res') }
+        st.phase = 'refused'; return rerenderAct(p, `${p}-res`)
+      }
+      case 'ratify': {
+        const q = at('q')
+        if (ok) { q.base = 'triaged'; q.assist = 'ratified'; delete S.acts[p]; S.results.qu = U.status('L-qu-done', `Ratified: ${mono(q.card)} is ${mono('triaged')}. It is not routed yet; the machine routes next.`); return render('#L-qu-done-res') }
+        st.phase = 'refused-state'; return rerenderAct(p, `${p}-res`)
+      }
+      case 'route': case 'notcampus': {
+        const q = at('q')
+        if (ok) { S.queue = S.queue.filter((x) => x !== q); delete S.acts[p]; S.results.qu = U.status('L-qu-done', kind === 'route' ? `Routed by hand: ${mono(q.card)} → ${mono(st.values.owner_ref)}. The row leaves the queue.` : `Decided: ${mono(q.card)} is closed as ${mono('not_campus')}. The row leaves the queue.`); return render('#L-qu-done-res') }
+        st.phase = kind === 'route' ? 'refused-state' : 'refused-hold-live'; return rerenderAct(p, `${p}-res`)
+      }
+      case 'attest': if (r === '409' || ok) { st.phase = ok ? 'done' : 'refused-ask-stands'; return rerenderAct(p, `${p}-res`) } return generic(p, st, r)
+      case 'rideback': if (r === '409' || ok) { st.phase = ok ? 'done' : 'refused-open-ask'; return rerenderAct(p, `${p}-res`) } return generic(p, st, r)
+      case 'apology': if (r === '409' || ok) { st.phase = ok ? 'done' : 'refused-freeze'; return rerenderAct(p, `${p}-res`) } return generic(p, st, r)
+      case 'wo': if (r === '409' || ok) { st.phase = ok ? 'done' : 'refused-already-closed'; return rerenderAct(p, `${p}-res`) } return generic(p, st, r)
+      default: {
+        // the folded grave acts: the fold is the act root
+        if (p === 'L-w') { if (ok) { S.notice.withdrawn = true; return render('#card-h') } if (r !== '409') return generic(p, st, r); st.phase = 'refused-already-flew'; return render(`#${p}-res`) }
+        if (p === 'L-re') { if (!ok && r !== '409') return generic(p, st, r); st.phase = ok ? 'done' : 'refused-state'; return render(`#${p}-res`) }
+        if (p === 'L-cx') { if (r === '409') return generic(p, st, r); st.phase = ok ? 'done-staged' : r === '404' ? 'flat-miss' : r === '422' ? 'refused-list' : 'unknown'; return render(`#${p}-res`) }
+        return render()
+      }
+    }
+  }
+
+  // an act whose own renderer draws no frame for this reply: the 2.0 shared
+  // states, said under the act, the typed words kept
+  function generic(p, st, r) {
+    st.phase = st.phase === 'sending' ? 'rest' : st.phase
+    rerenderAct(p, null)
+    const root = document.querySelector(`[data-act-root="${CSS.escape(p)}"]`)
+    if (!root) return
+    const html = r === 'session' ? U.sessionEnded(p) : r === 'lost' ? U.unknownOutcome(p, 'The act', 'Read this card again') : U.refusal(p, `the act was refused (${r})`)
+    root.insertAdjacentHTML('beforeend', html)
+    const f = document.getElementById(r === 'session' ? `${p}-si-si-h` : `${p}-res`); if (f) f.focus()
+  }
+
+  // ── doors, drafts, the line, the latch, sign-out, sign-in, re-reads ──
+  document.addEventListener('click', async (e) => {
+    const t = e.target.closest('button'); if (!t) return
+    if (t.hasAttribute('data-disclose')) {
+      const p = t.getAttribute('data-disclose')
+      const st = act(p)
+      st.phase = t.getAttribute('aria-expanded') === 'true' ? 'offered' : (p === 'L-at' ? 'rest' : 'rest')
+      if (p === 'L-rb') st.phase = st.phase === 'offered' ? 'no-ask-askable' : 'rest'
+      if (builders[p]) rerenderAct(p, null)
+      else render()
+      const again = document.querySelector(`[data-disclose="${CSS.escape(p)}"]`); if (again) again.focus()
+      return
+    }
+    if (t.hasAttribute('data-draft')) { const p = t.getAttribute('data-draft'); act(p).phase = 'ready'; render(`[data-hold="${p}"]`); return }
+    if (t.hasAttribute('data-latch')) { S.latch = !S.latch; const p = t.getAttribute('data-latch'); rerenderAct(p, null); const b = document.querySelector(`[data-latch="${p}"]`); if (b) b.focus(); return }
+    if (t.hasAttribute('data-reread')) { const p = t.getAttribute('data-reread'); act(p).phase = 'rest'; rerenderAct(p, null); const h = document.querySelector(`[data-hold="${p}"]`) || document.getElementById(`${p}-reason`); if (h) h.focus(); return }
+    if (t.hasAttribute('data-replay')) { const p = t.getAttribute('data-replay'); commit(p); return }
+    if (t.hasAttribute('data-saveline')) {
+      const st = act('L-n'); const v = st.values.line
+      if (!/\S/.test(v || '')) { st.phase = 'refused-blank'; return rerenderAct('L-n', 'L-n-res') }
+      st.phase = 'saving'; rerenderAct('L-n', null)
+      const r = await reply()
+      if (r === 'ok') { S.notice.saved = v; S.notice.inBody = true; st.phase = 'saved-in-body' } else if (r === '409') st.phase = 'refused-signed'; else if (r === '422') st.phase = 'refused-unwordable'; else if (r === '404') st.phase = 'flat-miss'; else if (r === 'session') st.phase = 'session-ended'; else st.phase = 'unknown'
+      return render('#L-n-res')
+    }
+    if (t.hasAttribute('data-clearline')) { S.notice.saved = null; const st = act('L-n'); st.values.line = ''; st.phase = 'cleared'; return render('#L-n-res') }
+    if (t.hasAttribute('data-signout')) {
+      const unsent = Object.values(S.acts).some((a) => Object.values(a.values || {}).some((v) => /\S/.test(v || '')))
+      if (unsent && !S.confirm) { S.confirm = true; return render('#L-confirm') }
+      return signOut()
+    }
+    if (t.hasAttribute('data-so-drop')) return signOut()
+    if (t.hasAttribute('data-so-stay')) { S.confirm = false; return render('[data-signout]') }
+    if (t.hasAttribute('data-more')) return
+  })
+  async function signOut() {
+    S.confirm = false; S.signout = 'sending'; S.shellNote = U.status('L-so', 'Signing out this browser. No reply yet; nothing changes until it comes.'); render('[data-signout]')
+    const r = await reply()
+    S.signout = 'idle'
+    if (r === 'ok' || r === '401' || r === 'session') {
+      S.prevSeat = S.seat; S.seat = null
+      S.shellNote = U.status('L-so', `This browser is signed out. ${H(73)}`)
+      return render('#L-si-si-h')
+    }
+    S.shellNote = `<p class="refused" role="status" id="L-so-res" tabindex="-1">${r === 'lost' ? 'There is no network, so this browser is still signed in. Sign out again when the network returns.' : `This browser could not be signed out: the server answered with an error (${r}). You may still be signed in here. Try again.`}</p>`
+    render('#L-so-res')
+  }
+  document.addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-signin]'); if (!f) return
+    e.preventDefault()
+    const handle = f.querySelector('[name=handle]').value.trim(), pw = f.querySelector('[name=password]').value
+    if (!handle || !pw) { S.signinState = 'refused'; return render('#L-si-si-h') }
+    S.signinState = 'sending'; render()
+    await wait(500)
+    const who = handle === ME.handle ? ME : handle === OTHER.handle ? OTHER : null
+    if (!who) { S.signinState = 'refused'; return render('#L-si-si-h') }
+    S.signinState = 'idle'
+    // SE-1: the same operator keeps their typed words; another operator never inherits them
+    const same = (S.prevSeat || ME).handle === who.handle
+    if (!same) for (const k in S.acts) S.acts[k].values = {}
+    for (const k in S.acts) if (S.acts[k].phase === 'session-ended') S.acts[k].phase = 'rest'
+    S.seat = who; S.seatLost = false
+    S.shellNote = U.status('L-so', `Signed in as ${esc(who.display_name)}. The lanes were read again.${same ? ' Words you had typed and not sent are still in their fields.' : ''}`)
+    render('#L-so-res')
+  })
+
+  window.HOLD.wire(document, (p) => commit(p))
+  render()
+  if (S.card) { const c = document.getElementById('card-h'); if (c) c.focus() }
+})()
+
+</script>
+</body>
+</html>

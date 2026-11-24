@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="en" class="console">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every state — console variant 1</title>
+<style>
+
+
+.console {
+  
+  --field: #0d0e10;
+  --raised: #17181b;
+  --raised-hi: #1b1c20;
+  --sunk: #08090b;
+
+  
+  --hair: rgba(235, 237, 240, .09);
+  --hair2: rgba(235, 237, 240, .055);
+  --hair-strong: rgba(235, 237, 240, .18);
+  --top-hi: rgba(255, 255, 255, .055);
+  --sh1: 0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0, 0, 0, .85);
+  --sh2: 0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0, 0, 0, .9);
+
+  
+  --ink: #e8eaed;
+  --ink-soft: #a9b3c9;
+  --ink-muted: #8792ab;
+  --acc: #e8eaed;          
+  --acc-hi: #ffffff;
+  --on-acc: #101214;
+  --acc-line: rgba(232, 234, 237, .22);
+  
+  --acc-wash: #1d1f24;
+
+  
+  --on-acc-soft: rgba(16, 18, 20, .72);
+
+  
+  --seal: #46b99a;
+  --seal-text: #5fcbad;
+  --seal-wash: #0c1b18;
+  --seal-line: rgba(70, 185, 154, .3);
+  
+  --seal-deep: #46b99a;
+  --on-seal: #04140f;
+  
+  --on-seal-soft: rgba(4, 20, 15, .72);
+
+  --struct-text: #909bb4;
+  --struct-wash: #14161a;
+
+  --warn-text: #e2ab55;
+  --warn-wash: #1d1610;
+  
+  --warn-line: rgba(221, 160, 74, .3);
+
+  
+  --alarm-text: #ec8580;
+  --alarm-wash: #211112;
+
+  
+  
+  --sandbox-field: #000000;
+  --sandbox-ink: #a9b3c9;
+  --sandbox-warn: #e2ab55;
+
+  
+  --ui: 'Switzer', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', monospace;
+
+  
+  
+  --fs-brief: 21px;      
+  --fs-count: 19px;      
+  --fs-act: 18px;        
+  --fs-case: 17px;       
+  --fs-brief-m: 16.5px;  
+  --fs-body: 16px;       
+  --fs-entry-l: 15.5px;  
+  --fs-entry: 15px;      
+  --fs-btn-m: 14.5px;    
+  --fs-link: 14px;       
+  --fs-note: 13.5px;     
+  --fs-meta: 13px;       
+  --fs-caption: 12.5px;  
+  --fs-fine: 12px;       
+  --fs-mast: 11.5px;     
+  --fs-kicker: 11px;     
+  --fs-chip: 10.5px;     
+  --fs-seal: 10px;       
+  --fs-seal-m: 9px;      
+
+  
+  --r-sm: 7px;   
+  --r-md: 11px;  
+  --r-lg: 14px;  
+  --r-xl: 20px;  
+
+  
+  
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --dur-materialize: 260ms;   
+  --dur-stagger: 40ms;
+  --dur-hold-sign: 900ms;     
+  --dur-hold-drain: 450ms;    
+  --dur-freeze-cover: 180ms;  
+  --dur-freeze-throw: 3000ms; 
+  --dur-theme: 200ms;         
+  --dur-seal-tick: 320ms;     
+}
+
+
+@media (prefers-color-scheme: light) {
+  .console {
+    --field: #f1f2f4;
+    --raised: #ffffff;
+    --raised-hi: #ffffff;
+    --sunk: #e5e7ea;
+
+    --hair: rgba(23, 25, 28, .1);
+    --hair2: rgba(23, 25, 28, .06);
+    --hair-strong: rgba(23, 25, 28, .2);
+    --top-hi: rgba(255, 255, 255, .55);
+    --sh1: 0 1px 2px rgba(20, 22, 25, .06), 0 2px 8px rgba(20, 22, 25, .05);
+    --sh2: 0 4px 14px rgba(20, 22, 25, .09), 0 10px 34px rgba(20, 22, 25, .08);
+
+    --ink: #1b1d20;
+    --ink-soft: #3a4459;
+    --ink-muted: #46536e;
+    --acc: #1b1d20;
+    --acc-hi: #26282c;
+    --on-acc: #ffffff;
+    --acc-line: rgba(27, 29, 32, .24);
+    --acc-wash: #e7e9ec;
+    --on-acc-soft: rgba(255, 255, 255, .75);  
+
+    --seal: #0f6f5c;
+    --seal-text: #0f6f5c;
+    --seal-wash: #e4f4ec;
+    --seal-line: rgba(15, 111, 92, .3);
+    --seal-deep: #0d5f4f;
+    --on-seal: #ffffff;
+    --on-seal-soft: rgba(255, 255, 255, .85);  
+
+    --struct-text: #4a5670;
+    --struct-wash: #eaecee;
+
+    --warn-text: #7d590f;
+    --warn-wash: #f5ecdd;
+    --warn-line: rgba(125, 89, 15, .32);
+
+    --alarm-text: #b3362e;
+    --alarm-wash: #f8e9e7;
+
+    
+    --sandbox-field: #1b1d20;
+    --sandbox-ink: #ede9e0;
+    --sandbox-warn: #e2ab55;
+  }
+}
+
+
+
+
+.console {
+  background: var(--field);
+  color: var(--ink);
+  font: var(--fs-body) / 1.6 var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.console *, .console *::before, .console *::after { box-sizing: border-box; }
+
+
+.console .mono { font-family: var(--mono); }
+.console .meta {
+  font: 500 var(--fs-meta) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .kicker {
+  font: 500 var(--fs-kicker) / 1.6 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+
+.console .fill {
+  background: linear-gradient(var(--acc-hi), var(--acc));
+  color: var(--on-acc);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-entry) / 1.2 var(--ui);
+  padding: 13px 22px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset,
+              0 2px 6px -2px rgba(0, 0, 0, .4);
+}
+.console .fill small {
+  display: block;
+  font: 500 var(--fs-chip) / 1.4 var(--ui);
+  color: var(--on-acc-soft);
+  margin-top: 3px;
+}
+
+
+.console .ghost {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  font: 500 var(--fs-link) / 1.2 var(--ui);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+
+.console .quiet {
+  background: none;
+  border: 1px solid var(--hair-strong);
+  color: var(--ink-soft);
+  border-radius: var(--r-md);
+  font: 500 var(--fs-meta) / 1.2 var(--ui);
+  padding: 10px 14px;
+}
+
+
+.console .card {
+  background: linear-gradient(var(--raised-hi), var(--raised));
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh1);
+}
+.console .well { background: var(--sunk); border-radius: var(--r-md); }
+
+
+.console .sealchip {
+  color: var(--seal-text);
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .sealchip::before { content: "\26D3 "; }
+
+
+.console :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+
+.console .sandbox {
+  background: var(--sandbox-field);
+  color: var(--sandbox-ink);
+  text-align: center;
+  font: var(--fs-caption) / 1.6 var(--ui);
+  padding: 6px;
+}
+.console .sandbox b { color: var(--sandbox-warn); font-weight: 600; }
+.console .safety {
+  border-bottom: 1px solid var(--hair);
+  text-align: center;
+  font-size: var(--fs-link);
+  padding: 8px 14px;
+  color: var(--ink-muted);
+}
+.console .safety b { color: var(--ink-soft); font-weight: 600; }
+.console .safety .mono { font-size: var(--fs-meta); color: var(--ink); }
+
+
+.console .kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-meta);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .kv:last-child { border-bottom: none; }
+.console .kv .k { color: var(--ink-muted); }
+.console .kv .v { font-weight: 500; }
+.console .kv .v.seal { color: var(--seal-text); }
+.console .kv .v.warn { color: var(--warn-text); }
+
+
+.console .railcard { padding: 14px 16px; margin-bottom: 14px; }
+.console .railcard h4 {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 9px;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .console *:not([data-safety-motion]),
+  .console *:not([data-safety-motion])::before,
+  .console *:not([data-safety-motion])::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+
+
+
+main.console {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  
+  min-height: 100vh;
+}
+
+
+.console .surface {
+  max-width: 1040px;
+  margin: 0 auto;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  box-shadow: var(--sh2);
+  
+  padding: 36px 32px 48px;
+}
+
+
+.console .mast {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 auto 44px;
+  max-width: 640px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.console .wordmark {
+  font: 600 var(--fs-entry) / 1 var(--ui);
+  letter-spacing: .34em;
+}
+
+.console .mast .meta {
+  color: var(--ink-muted);
+  font-size: var(--fs-mast);
+}
+
+
+.console .room {
+  display: grid;
+  grid-template-columns: 1fr 288px;
+  gap: 16px;
+}
+.console .rail {
+  grid-column: 2;
+}
+@media (max-width: 920px) {
+  .console .room {
+    grid-template-columns: 1fr;
+  }
+  .console .rail {
+    grid-column: auto;
+  }
+}
+
+
+
+
+.console .ledgrid {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+
+.console .lhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.console .lhead h3 {
+  font: 600 var(--fs-brief) / 1.3 var(--ui);
+}
+.console .lhead .verify {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+}
+.console .lhead .verify .sealchip {
+  font-size: var(--fs-chip);
+}
+
+
+.console .lentry {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .lentry .when {
+  text-align: right;
+  font: 500 var(--fs-kicker) / 1.7 var(--mono);
+  color: var(--ink-muted);
+}
+
+.console .lentry h4 {
+  font: 600 var(--fs-entry-l) / 1.4 var(--ui);
+}
+
+.console .lentry h4.mono {
+  font-family: var(--mono);
+}
+.console .lentry .who {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin: 1px 0 3px;
+}
+.console .lentry .who b {
+  color: var(--ink-soft);
+}
+
+
+.console .breakage {
+  background: var(--alarm-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .breakage b {
+  color: var(--alarm-text);
+}
+
+
+.console .exportrow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.console .sealbtn {
+  background: linear-gradient(var(--seal), var(--seal-deep));
+  color: var(--on-seal);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-link) / 1.2 var(--ui);
+  padding: 12px 18px;
+}
+
+.console .sealbtn small {
+  display: block;
+  font: 500 var(--fs-seal) / 1.4 var(--ui);
+  color: var(--on-seal-soft);
+  margin-top: 3px;
+}
+.console .exportnote {
+  font-size: var(--fs-fine);
+  color: var(--ink-muted);
+  max-width: 320px;
+}
+
+
+
+
+.console .caseroom { max-width: 760px; }
+
+
+.console .casenote { padding: 20px 22px; margin-bottom: 16px; }
+
+.console .casenote h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 4px 0 12px;
+}
+
+
+.console .notekick { color: var(--struct-text); margin-bottom: 2px; }
+.console .notekick.attn { color: var(--warn-text); }
+
+
+.console .entry { padding: 9px 0; border-bottom: 1px solid var(--hair2); }
+.console .entry:last-child { border-bottom: none; }
+.console .entry .said {
+  display: block;
+  font: var(--fs-entry) / 1.4 var(--ui);
+  color: var(--ink);
+}
+.console .entry .prov {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+
+.console .entry.presumed .said {
+  font-style: italic;
+  color: var(--ink-soft);
+  border-bottom: 1px dotted var(--hair-strong);
+  padding-bottom: 4px;
+}
+.console .entry.presumed .prov b { color: var(--warn-text); font-weight: 600; }
+
+.console .entry.withheld .said { color: var(--ink-soft); }
+
+
+.console .deliverypanel { margin-top: 14px; }
+.console .nodeliv { font-size: var(--fs-caption); color: var(--ink-muted); }
+
+
+.console .fate {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  padding: 4px 0;
+}
+.console .fate b { font-weight: 700; }
+.console .fate.held b { color: var(--warn-text); }
+.console .fate.gone b { color: var(--ink-soft); }
+
+
+.console .confession {
+  margin-top: 10px;
+  background: var(--struct-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .confession b { color: var(--warn-text); }
+
+
+.console .theact { margin-top: 16px; }
+
+.console .theact h4 {
+  font: 600 var(--fs-act) / 1.3 var(--ui);
+  margin: 2px 0 10px;
+}
+
+
+.console .draftwell {
+  padding: 13px 15px;
+  font-size: var(--fs-entry);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 10px 0 12px;
+}
+
+
+.console .terms {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+}
+.console .terms b { color: var(--ink); font-weight: 600; }
+.console .terms b.warn { color: var(--warn-text); }
+
+.console .termsmeta {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin: 0 0 12px;
+}
+
+
+.console .reasonlabel {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+.console .reasonin {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+
+.console .actrow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.console .signhold { position: relative; }
+.console .signhold:disabled { opacity: .55; }
+
+.console .wnote {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  max-width: 240px;
+  margin: 0;
+}
+.console .wnote b { color: var(--ink); font-weight: 600; }
+
+.console .wnote .wmeta {
+  display: block;
+  font: 500 var(--fs-seal) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-top: 4px;
+}
+
+
+.console .holdring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--on-acc);
+  border-radius: var(--r-md);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.console .signhold.holding .holdring {
+  animation: holdfill var(--dur-hold-sign) var(--ease) forwards;
+}
+@keyframes holdfill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+
+.console .theact .refused,
+.console .escact .refused,
+.console .freezebox .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 12px 0 0;
+}
+
+.console .unsigned {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+
+.console .signin {
+  max-width: 380px;
+  padding: 22px 24px;
+  margin: 0 auto 16px;
+}
+
+.console .signin h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 0 0 14px;
+}
+.console .signin label {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+
+.console .signin input {
+  display: block;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.console .signin .fill { width: 100%; }
+
+.console .signin a.fill {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.console .signin .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 0 0 14px;
+}
+
+
+
+.console .escalations,
+.console .quarantine,
+.console .storm,
+.console .dispatch,
+.console .holds { max-width: 760px; margin-bottom: 16px; }
+
+
+.console .esccalm { color: var(--ink-soft); font-size: var(--fs-body); }
+
+
+.console .escrefused { color: var(--warn-text); font-size: var(--fs-caption); }
+
+.console .stormbrief {
+  
+  font: 400 var(--fs-act) / 1.4 var(--ui);
+  max-width: 720px;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.console .stormbrief .needs {
+  
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--warn-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.console .storm .esccard { margin-bottom: 10px; }
+.console .dispatch .esccard { margin-bottom: 10px; }
+
+.console .holds .esccard { margin-bottom: 10px; }
+.console .escrefused b { font-weight: 600; }
+
+
+.console .esccard { padding: 16px 18px; }
+.console .esccard .escwhat {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 10px;
+}
+
+
+.console .esc { padding: 10px 0; border-bottom: 1px solid var(--hair2); }
+.console .esc:last-child { border-bottom: none; }
+
+
+.console .esc.high {
+  border-left: 2px solid var(--warn-line);
+  border-bottom: none;
+  padding: 12px 0 12px 12px;
+  margin-bottom: 8px;
+}
+
+
+.console .esckick {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+.console .esc.high .esckick { color: var(--warn-text); font-weight: 600; }
+
+
+.console .escwho {
+  font: 600 var(--fs-entry) / 1.4 var(--mono);
+  color: var(--ink);
+}
+
+
+.console .escwhy {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+
+.console .escmeta {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+
+.console .escact { margin-top: 10px; }
+
+.console .escact .reasonin { max-width: 340px; margin-bottom: 10px; }
+
+
+.console .freezebox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
+.console .freezebox .wnote { max-width: none; margin: 0 0 10px; }
+
+.console .freezebox .reasonin { max-width: 100%; margin-bottom: 10px; }
+
+.console .freezecover { padding: 0; }
+
+
+.console .freezeface {
+  animation: freezeuncover var(--dur-freeze-cover) var(--ease) both;
+}
+@keyframes freezeuncover {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+
+.console .freezethrow {
+  background: var(--alarm-wash);
+  color: var(--alarm-text);
+  border: 1px solid var(--alarm-text);
+  box-shadow: none;
+}
+
+.console .freezethrow small { color: var(--alarm-text); }
+
+.console .freezethrow .holdring { border-color: var(--alarm-text); }
+
+
+.console .signhold.holding .holdring.freezering {
+  animation-duration: var(--dur-freeze-throw);
+}
+
+
+
+.console .ledger-cutoff {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.console .ledger-cutoff label { font-size: var(--fs-meta); }
+.console .ledger-cutoff input {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font: var(--fs-note) / 1.5 var(--mono);
+  padding: 10px 12px;
+}
+.console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+.console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.console .ledger-cutoff-controls button { min-height: 44px; }
+.console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
+.console .ledger-cutoff-result dl { margin: 0; }
+.console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+.console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+.console .ledger-cutoff-result p, .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }
+
+
+.console .card.theact { padding: 20px 22px; max-width: 600px; }
+.console .cr-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.console .cr-head h3 { font: 600 var(--fs-brief) / 1.3 var(--ui); }
+.console .cr-head .sub { font-size: var(--fs-meta); color: var(--ink-muted); margin-top: 3px; }
+.console .entries { padding: 6px 18px; margin-bottom: 16px; }
+.console .panel { padding: 16px 18px; margin-bottom: 14px; }
+.console .panel h4 { font: 600 var(--fs-kicker) / 1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--struct-text); margin-bottom: 10px; }
+.console .grave { margin-top: 16px; }
+.console .grave details + details { border-top: 1px solid var(--hair2); }
+.console .grave summary { cursor: pointer; list-style: none; padding: 12px 18px; font-size: var(--fs-meta); color: var(--ink-muted); display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.console .grave summary::-webkit-details-marker { display: none; }
+.console .grave .inner { padding: 2px 18px 18px; font-size: var(--fs-note); color: var(--ink-soft); }
+
+
+html.console { min-height: 100%; }
+.console body { margin: 0; background: var(--field); }
+.console h1, .console h2, .console h3, .console h4, .console h5, .console p, .console ul, .console ol, .console dl, .console dd, .console fieldset, .console legend, .console figure { margin: 0; }
+.console a { color: var(--ink-soft); text-underline-offset: 4px; }
+.console .mono { overflow-wrap: anywhere; }
+.console .safety a { color: var(--ink); }
+.console b, .console strong { font-weight: 600; }
+.console .safety strong { color: var(--ink-soft); }
+
+/* R-3 · R-17 — the two new seat-scoped cards take the lanes' shared rule */
+.console .appeals, .console .handoffs { max-width: 760px; margin-bottom: 16px; }
+.console .appeals .esccard, .console .handoffs .esccard, .console .escalations .esccard { margin-bottom: 10px; }
+.console .lanename { font: 500 var(--fs-kicker) / 1.6 var(--mono); letter-spacing: .06em; color: var(--ink-muted); margin: 0 0 6px; }
+.console .rowdoor { margin-top: 10px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.console a.quiet { display: inline-block; text-decoration: none; }
+.console .reasonlabel .req, .console legend .req { color: var(--ink-muted); }
+
+/* R-1 · R-27 — sign-out in the masthead, and the .ghost given a 24px target */
+.console .seatline { display: inline-flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.console .ghost { padding: 6px 0; min-height: 24px; cursor: pointer; }
+.console .quiet { cursor: pointer; min-height: 24px; }
+
+/* R-30 — the unarmed hold says why, in text */
+.console .fill[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.console .unarmed { font-size: var(--fs-caption); color: var(--ink-muted); margin: 8px 0 0; max-width: 420px; }
+
+/* fields the built acts did not need: a radio group, a select, a text area */
+.console fieldset { border: none; padding: 0; margin: 0 0 14px; min-width: 0; }
+.console legend { font-size: var(--fs-meta); color: var(--ink-muted); margin-bottom: 4px; padding: 0; }
+.console .choice { display: flex; gap: 10px; align-items: center; padding: 4px 0; font-size: var(--fs-note); color: var(--ink); cursor: pointer; }
+.console .choice input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--ink); }
+.console .choice .mono { color: var(--ink-muted); }
+.console .choice label { cursor: pointer; flex: 1; min-width: 0; }
+.console textarea.reasonin { resize: vertical; min-height: 72px; line-height: 1.5; }
+.console select.reasonin { appearance: auto; }
+.console .reasonin[aria-invalid="true"] { border-color: var(--warn-text); }
+.console .reasonin:disabled { color: var(--ink-soft); }
+/* a date-time field takes focus in its own parts; its ring is the ink ring all the same */
+.console input[type="datetime-local"]:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* R-8 — what her page will say, quoted to the seat before the hold */
+.console .herpage p { margin: 0; }
+.console .herpage p + p { margin-top: 8px; }
+.console .herpage small { display: block; font-size: var(--fs-seal); color: var(--ink-muted); margin-top: 1px; }
+.console .result { font-size: var(--fs-note); color: var(--ink); margin: 0 0 10px; }
+.console .stack > * + * { margin-top: 10px; }
+
+/* R-23 — rows with fields and a hold at 320 pixels: the hold stays full width and heavy */
+@media (max-width: 640px) {
+  .console .surface { padding: 20px 14px 28px; border-radius: var(--r-lg); }
+  .console .actrow .fill { width: 100%; }
+  .console .wnote { max-width: none; }
+  .console .card.theact, .console .entries, .console .panel, .console .esccard { padding-left: 14px; padding-right: 14px; }
+  .console .grave summary, .console .grave .inner { padding-left: 14px; padding-right: 14px; }
+  .console .lentry { grid-template-columns: 48px 1fr; gap: 10px; }
+  .console .cr-head h3 { font-size: var(--fs-act); }
+  .console .kv { flex-wrap: wrap; gap: 0 12px; }
+}
+.console .lentry h5 { font: 600 var(--fs-entry-l) / 1.4 var(--ui); }
+.console .lentry h5.mono { font-family: var(--mono); }
+.console .kv .v { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+
+/* ── PROTOTYPE SCAFFOLDING — not product; the build would carry none of it ── */
+.console .page { max-width: 1040px; margin: 0 auto; padding: 0 16px 72px; }
+.console .protohead { padding: 28px 0 0; max-width: 760px; }
+.console .protohead h1 { font: 600 var(--fs-brief) / 1.3 var(--ui); }
+.console .protohead p { color: var(--ink-soft); font-size: var(--fs-link); margin-top: 8px; }
+.console .protohead ul { color: var(--ink-soft); font-size: var(--fs-link); margin-top: 8px; padding-left: 20px; }
+.console .protohead li { padding: 3px 0; }
+.console .framebox { margin: 56px 0 0; }
+.console .framelabel { font: 500 var(--fs-kicker) / 1.6 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
+.console .framebox h2 { font: 600 var(--fs-act) / 1.35 var(--ui); margin: 2px 0 4px; }
+.console .framewhy { font-size: var(--fs-note); color: var(--ink-muted); max-width: 700px; margin: 0 0 14px; }
+.console .framenav { margin: 12px 0 0; font-size: var(--fs-note); color: var(--ink-muted); }
+.console .framenav a { display: inline-block; padding: 4px 2px; min-width: 24px; text-align: center; margin-left: 12px; }
+.console .regbox { border: 1px dashed var(--hair-strong); border-radius: var(--r-md); padding: 10px 12px; margin: 12px 0; }
+.console .regnote { font-size: var(--fs-caption); color: var(--ink-muted); line-height: 1.55; }
+.console .reglead { font: 600 var(--fs-seal) / 1.8 var(--mono); letter-spacing: .06em; color: var(--ink-soft); }
+.console .regbox > .regnote + * { margin-top: 10px; }
+.console .statelist { max-width: 760px; margin-top: 24px; }
+.console .statelist h2 { font: 600 var(--fs-act) / 1.35 var(--ui); margin: 28px 0 6px; }
+.console .statelist ol { padding-left: 0; list-style: none; }
+.console .statelist li { padding: 5px 0; border-bottom: 1px solid var(--hair2); font-size: var(--fs-note); color: var(--ink-muted); }
+.console .statelist li a { color: var(--ink); font-family: var(--mono); font-size: var(--fs-meta); }
+body:has(.framebox:target) .framebox:not(:target) { display: none; }
+body:has(.framebox:target) .protohead { display: none; }
+
+</style>
+</head>
+<body>
+<header id="strips">
+<div class="safety" role="note" aria-label="Emergency guidance"><strong>Emergency?</strong> Call <strong><a href="tel:911">911</a></strong> now, or Campus Safety at <strong><a href="tel:555-0199">555-0199 (demo)</a></strong>. This page never waits on AI for an emergency. <a href="#strip-note">Is this an emergency?</a></div>
+<div class="sandbox" data-words="S-01"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</div>
+</header>
+<main class="page">
+<div class="protohead">
+<h1>Every state of the brief: 197 frames</h1>
+<p>Each link opens one frame alone (the page shows only the frame its address names). Back to <a href="index.html">the room</a>. The frames are grouped by the brief’s inventory, in appendix A’s order.</p>
+</div>
+
+<div class="statelist"><h2 id="list-SO-1">SO-1 · Sign out</h2><ol><li><a href="shell.html#SO-1--rest">SO-1/rest</a> — Sign out: reachable from the seat’s name</li><li><a href="shell.html#SO-1--sending">SO-1/sending</a> — Signing out</li><li><a href="shell.html#SO-1--done">SO-1/done</a> — Signed out</li><li><a href="shell.html#SO-1--failed">SO-1/failed</a> — Sign-out failed</li><li><a href="shell.html#SO-1--second">SO-1/second</a> — Pressed when already signed out</li><li><a href="shell.html#SO-1--unsent-text">SO-1/unsent-text</a> — A reason is typed and not sent</li><li><a href="shell.html#SO-1--offline">SO-1/offline</a> — Offline</li></ol><h2 id="list-SE-1">SE-1 · A session that ends while the console is open</h2><ol><li><a href="shell.html#SE-1--room-after-expiry">SE-1/room-after-expiry</a> — The session ended while the console was open</li><li><a href="shell.html#SE-1--signed-in-again">SE-1/signed-in-again</a> — The same operator signs in again</li></ol><h2 id="list-RM-1">RM-1 · The room with the new cards in it</h2><ol><li><a href="index.html#RM-1--calm-all">RM-1/calm-all</a> — The room at rest: near dark</li><li><a href="index.html#RM-1--storm-all">RM-1/storm-all</a> — The room, with every lane holding rows</li></ol><h2 id="list-AP-1">AP-1 · The appeals card (the read)</h2><ol><li><a href="appeals.html#AP-1--loading">AP-1/loading</a> — The appeals card, before its read lands</li><li><a href="appeals.html#AP-1--calm">AP-1/calm</a> — No appeal is open on this campus</li><li><a href="appeals.html#AP-1--rows">AP-1/rows</a> — Six appeals, in the read’s order</li><li><a href="appeals.html#AP-1--unreadable">AP-1/unreadable</a> — The appeals could not be read</li><li><a href="appeals.html#AP-1--noseat">AP-1/noseat</a> — Nobody is signed in</li><li><a href="appeals.html#AP-1--norecord">AP-1/norecord</a> — The read answered in no known shape</li></ol><h2 id="list-AP-2">AP-2 · One appeal (the row)</h2><ol><li><a href="appeals.html#AP-2--row-handling-mine">AP-2/row-handling-mine</a> — A contest of how her report was handled, held by this seat</li><li><a href="appeals.html#AP-2--row-coverage-mine">AP-2/row-coverage-mine</a> — The coverage question, held by this seat</li><li><a href="appeals.html#AP-2--row-held-by-other">AP-2/row-held-by-other</a> — Held by another seat</li><li><a href="appeals.html#AP-2--row-held-by-nobody">AP-2/row-held-by-nobody</a> — Held by nobody</li><li><a href="appeals.html#AP-2--row-contested-seat-is-me">AP-2/row-contested-seat-is-me</a> — The act she contests is this seat’s own</li><li><a href="appeals.html#AP-2--row-live-emergency">AP-2/row-live-emergency</a> — Her words tripped the emergency wire</li><li><a href="appeals.html#AP-2--row-past-clock">AP-2/row-past-clock</a> — Past the campus’s clock</li><li><a href="appeals.html#AP-2--row-long-words">AP-2/row-long-words</a> — Her words run to several lines, and name a third person</li></ol><h2 id="list-AP-3">AP-3 · Answering the coverage question · reference ceremony</h2><ol><li><a href="appeal-room.html#AP-3--noseat">AP-3/noseat</a> — Nobody is signed in: the room reads, and offers no answer</li><li><a href="appeal-room.html#AP-3--rest">AP-3/rest</a> — The room, and the answer at rest</li><li><a href="appeal-room.html#AP-3--outcome-chosen">AP-3/outcome-chosen</a> — An outcome chosen: what her page will say</li><li><a href="appeal-room.html#AP-3--expired-needs-policy">AP-3/expired-needs-policy</a> — Record expired: a policy is required</li><li><a href="appeal-room.html#AP-3--ready">AP-3/ready</a> — Ready: everything it seals is on screen</li><li><a href="appeal-room.html#AP-3--holding">AP-3/holding</a> — Holding: the ink ring fills over 900ms</li><li><a href="appeal-room.html#AP-3--released-early">AP-3/released-early</a> — Released early: nothing was sent</li><li><a href="appeal-room.html#AP-3--sending">AP-3/sending</a> — Sending: the request left, no answer yet</li><li><a href="appeal-room.html#AP-3--done">AP-3/done</a> — Done: the route answered</li><li><a href="appeal-room.html#AP-3--done-should-have-been">AP-3/done-should-have-been</a> — Done: “should have been” — and what this seat now owes</li><li><a href="appeal-room.html#AP-3--refused-already-answered">AP-3/refused-already-answered</a> — Refused: answered already</li><li><a href="appeal-room.html#AP-3--refused-policy">AP-3/refused-policy</a> — Refused: no retention policy by that name</li><li><a href="appeal-room.html#AP-3--refused-list">AP-3/refused-list</a> — Refused with a list</li><li><a href="appeal-room.html#AP-3--flat-miss">AP-3/flat-miss</a> — Flat miss</li><li><a href="appeal-room.html#AP-3--session-ended">AP-3/session-ended</a> — The session ended during the act</li><li><a href="appeal-room.html#AP-3--outcome-unknown">AP-3/outcome-unknown</a> — No answer came back</li><li><a href="appeal-room.html#AP-3--second">AP-3/second</a> — Pressed again after the answer landed</li></ol><h2 id="list-AP-4">AP-4 · Answering a contested handling</h2><ol><li><a href="appeal-room.html#AP-4--rest">AP-4/rest</a> — A contested handling: the room, and three answers</li><li><a href="appeal-room.html#AP-4--ready">AP-4/ready</a> — Ready: “the first decision was wrong”</li><li><a href="appeal-room.html#AP-4--done-stands">AP-4/done-stands</a> — Done: the first decision stands</li><li><a href="appeal-room.html#AP-4--done-wrong">AP-4/done-wrong</a> — Done: it was wrong — the correction is owed, and its act is right below</li><li><a href="appeal-room.html#AP-4--done-expired">AP-4/done-expired</a> — Done: the record has expired</li></ol><h2 id="list-AP-5">AP-5 · Taking over an appeal another seat holds</h2><ol><li><a href="appeal-room.html#AP-5--offered">AP-5/offered</a> — Offered: the row shows who holds it now</li><li><a href="appeal-room.html#AP-5--rest">AP-5/rest</a> — The take-over at rest, in the room</li><li><a href="appeal-room.html#AP-5--ready">AP-5/ready</a> — Ready: what changes for the holder and for her page</li><li><a href="appeal-room.html#AP-5--done">AP-5/done</a> — Done: the row shows the new holder and since when</li><li><a href="appeal-room.html#AP-5--refused-contested-seat">AP-5/refused-contested-seat</a> — Refused: the taking seat is the one she contests</li><li><a href="appeal-room.html#AP-5--refused-answered-meanwhile">AP-5/refused-answered-meanwhile</a> — Refused: answered while this seat was typing</li></ol><h2 id="list-AP-6">AP-6 · The clock on an unanswered appeal</h2><ol><li><a href="appeals.html#AP-6--within">AP-6/within</a> — Unanswered, inside its clock</li><li><a href="appeals.html#AP-6--past-escalated">AP-6/past-escalated</a> — Past its clock, escalated, held</li><li><a href="appeals.html#AP-6--past-unheld">AP-6/past-unheld</a> — Past its clock, and nobody holds it</li><li><a href="appeals.html#AP-6--answered-closes">AP-6/answered-closes</a> — Answered: the escalation closes with the answer</li><li><a href="appeals.html#AP-6--clock-missing">AP-6/clock-missing</a> — The campus has no clock setting</li></ol><h2 id="list-OA-1">OA-1 · Ratify a card that waits for a person’s judgment</h2><ol><li><a href="triage-room.html#OA-1--absent">OA-1/absent</a> — Not waiting for a judgment</li><li><a href="triage-room.html#OA-1--rest">OA-1/rest</a> — Ratify: five fields, nothing preselected</li><li><a href="triage-room.html#OA-1--ready">OA-1/ready</a> — Ready: a named human now owns three claims</li><li><a href="triage-room.html#OA-1--done">OA-1/done</a> — Done: ratified — not yet routed</li><li><a href="triage-room.html#OA-1--re-ratify">OA-1/re-ratify</a> — Ratifying again replaces a named human’s verdict</li><li><a href="triage-room.html#OA-1--content-withheld">OA-1/content-withheld</a> — The report’s words are withheld from this seat</li><li><a href="triage-room.html#OA-1--refused-state">OA-1/refused-state</a> — Refused: the card moved</li></ol><h2 id="list-OA-2">OA-2 · Route a card by hand</h2><ol><li><a href="triage-room.html#OA-2--absent">OA-2/absent</a> — Routing did not fail</li><li><a href="triage-room.html#OA-2--rest">OA-2/rest</a> — Route by hand: a duty seat and a reason</li><li><a href="triage-room.html#OA-2--ready">OA-2/ready</a> — Ready: an override, recorded</li><li><a href="triage-room.html#OA-2--done">OA-2/done</a> — Done: routed by hand</li><li><a href="triage-room.html#OA-2--no-seat-answers">OA-2/no-seat-answers</a> — The desk you would name has nobody answering either</li><li><a href="triage-room.html#OA-2--refused-state">OA-2/refused-state</a> — Refused: the card moved</li></ol><h2 id="list-OA-3">OA-3 · Say a report is not the campus’s</h2><ol><li><a href="triage-room.html#OA-3--absent">OA-3/absent</a> — Not a state the store allows the verdict from</li><li><a href="triage-room.html#OA-3--rest">OA-3/rest</a> — The verdict, folded lowest</li><li><a href="triage-room.html#OA-3--ready">OA-3/ready</a> — Ready: the case closes, she is told, she may contest it</li><li><a href="triage-room.html#OA-3--done">OA-3/done</a> — Done: disposed as not the campus’s</li><li><a href="triage-room.html#OA-3--refused-hold-live">OA-3/refused-hold-live</a> — Refused: a hold still stands on this card</li><li><a href="triage-room.html#OA-3--on-bare-appeal-card">OA-3/on-bare-appeal-card</a> — The only exit of a card born by a coverage question</li></ol><h2 id="list-OA-4">OA-4 · Type the one instruction line a notice carries</h2><ol><li><a href="notice-room.html#OA-4--noseat">OA-4/noseat</a> — Nobody is signed in: no field</li><li><a href="notice-room.html#OA-4--absent">OA-4/absent</a> — The notice is signed: its words cannot move</li><li><a href="notice-room.html#OA-4--empty">OA-4/empty</a> — No line saved</li><li><a href="notice-room.html#OA-4--typed-unsaved">OA-4/typed-unsaved</a> — Typed, not saved</li><li><a href="notice-room.html#OA-4--saving">OA-4/saving</a> — Saving</li><li><a href="notice-room.html#OA-4--saved-in-body">OA-4/saved-in-body</a> — Saved, and in the words that will be sent</li><li><a href="notice-room.html#OA-4--saved-not-in-body">OA-4/saved-not-in-body</a> — Saved, and nobody will receive it</li><li><a href="notice-room.html#OA-4--cleared">OA-4/cleared</a> — Cleared</li><li><a href="notice-room.html#OA-4--refused-blank">OA-4/refused-blank</a> — Refused: nothing visible in the line</li><li><a href="notice-room.html#OA-4--refused-person-data">OA-4/refused-person-data</a> — Refused: person-data in the line</li><li><a href="notice-room.html#OA-4--refused-signed">OA-4/refused-signed</a> — Refused: the notice was signed while you typed</li><li><a href="notice-room.html#OA-4--refused-unwordable">OA-4/refused-unwordable</a> — Refused: the words would no longer render</li><li><a href="notice-room.html#OA-4--flat-miss">OA-4/flat-miss</a> — Flat miss</li><li><a href="notice-room.html#OA-4--session-ended">OA-4/session-ended</a> — The session ended while saving</li><li><a href="notice-room.html#OA-4--outcome-unknown">OA-4/outcome-unknown</a> — No answer came back</li></ol><h2 id="list-OA-5">OA-5 · Withdraw an approved notice before it is sent</h2><ol><li><a href="notice-room.html#OA-5--absent">OA-5/absent</a> — The notice is not approved</li><li><a href="notice-room.html#OA-5--rest">OA-5/rest</a> — Withdraw, folded lowest</li><li><a href="notice-room.html#OA-5--ready">OA-5/ready</a> — Ready: nobody is reached</li><li><a href="notice-room.html#OA-5--done">OA-5/done</a> — Done: withdrawn before it flew</li><li><a href="notice-room.html#OA-5--refused-already-flew">OA-5/refused-already-flew</a> — Refused: it was sent first</li></ol><h2 id="list-OA-6">OA-6 · Close a work order with its typed cause</h2><ol><li><a href="work-room.html#OA-6--absent">OA-6/absent</a> — Already closed</li><li><a href="work-room.html#OA-6--rest">OA-6/rest</a> — Close the work order: no cause chosen</li><li><a href="work-room.html#OA-6--ready-done">OA-6/ready-done</a> — Ready: done</li><li><a href="work-room.html#OA-6--ready-released">OA-6/ready-released</a> — Ready: released</li><li><a href="work-room.html#OA-6--ready-cancelled">OA-6/ready-cancelled</a> — Ready: cancelled</li><li><a href="work-room.html#OA-6--done">OA-6/done</a> — Done: closed</li><li><a href="work-room.html#OA-6--refused-already-closed">OA-6/refused-already-closed</a> — Refused: already closed</li></ol><h2 id="list-OA-7">OA-7 · Attest that the fix held</h2><ol><li><a href="work-room.html#OA-7--absent">OA-7/absent</a> — Not at work done</li><li><a href="work-room.html#OA-7--rest">OA-7/rest</a> — Attest, folded below the ask</li><li><a href="work-room.html#OA-7--ready">OA-7/ready</a> — Ready: closes as verified on this seat’s word</li><li><a href="work-room.html#OA-7--weakening">OA-7/weakening</a> — A person-facing check is being weakened</li><li><a href="work-room.html#OA-7--done">OA-7/done</a> — Done: verified_resolved</li><li><a href="work-room.html#OA-7--refused-ask-stands">OA-7/refused-ask-stands</a> — Refused: the reporter can still be asked</li><li><a href="work-room.html#OA-7--refused-not-work-done">OA-7/refused-not-work-done</a> — Refused: the card moved</li></ol><h2 id="list-OA-8">OA-8 · Approve the question to the reporter</h2><ol><li><a href="work-room.html#OA-8--no-ask-askable">OA-8/no-ask-askable</a> — Work done, no ask yet, she can be asked</li><li><a href="work-room.html#OA-8--not-askable">OA-8/not-askable</a> — She cannot be asked</li><li><a href="work-room.html#OA-8--ask-approved-unsent">OA-8/ask-approved-unsent</a> — Approved, not yet sent</li><li><a href="work-room.html#OA-8--ask-sent-window-open">OA-8/ask-sent-window-open</a> — Sent; the window is open</li><li><a href="work-room.html#OA-8--answered-yes">OA-8/answered-yes</a> — She said the fix held</li><li><a href="work-room.html#OA-8--answered-no">OA-8/answered-no</a> — She said it did not</li><li><a href="work-room.html#OA-8--answered-cant-tell">OA-8/answered-cant-tell</a> — She could not tell from there</li><li><a href="work-room.html#OA-8--lapsed">OA-8/lapsed</a> — The window ended unanswered</li><li><a href="work-room.html#OA-8--second-no-escalated">OA-8/second-no-escalated</a> — A second No; an escalation waits</li><li><a href="work-room.html#OA-8--rest">OA-8/rest</a> — The ask at rest</li><li><a href="work-room.html#OA-8--ready">OA-8/ready</a> — Ready: one person is asked once, by text</li><li><a href="work-room.html#OA-8--done">OA-8/done</a> — Done: approved by this seat</li><li><a href="work-room.html#OA-8--refused-open-ask">OA-8/refused-open-ask</a> — Refused: an ask is already open</li></ol><h2 id="list-OA-9">OA-9 · Reopen a closed card for correction</h2><ol><li><a href="work-room.html#OA-9--absent">OA-9/absent</a> — The card is not closed</li><li><a href="work-room.html#OA-9--rest">OA-9/rest</a> — Reopen, folded lowest</li><li><a href="work-room.html#OA-9--ready">OA-9/ready</a> — Ready: opens again under this seat’s name</li><li><a href="work-room.html#OA-9--done">OA-9/done</a> — Done: reopened for correction</li><li><a href="work-room.html#OA-9--refused-state">OA-9/refused-state</a> — Refused: the card is not in a state to reopen</li></ol><h2 id="list-OA-10">OA-10 · Say our guidance harmed people · reference ceremony</h2><ol><li><a href="correction-room.html#OA-10--folded-shut">OA-10/folded-shut</a> — The correction, folded shut, lowest in the room</li><li><a href="correction-room.html#OA-10--noseat">OA-10/noseat</a> — Nobody is signed in</li><li><a href="correction-room.html#OA-10--rest">OA-10/rest</a> — Opened: what is corrected, who was harmed, what changed</li><li><a href="correction-room.html#OA-10--harmed-named">OA-10/harmed-named</a> — Harmed people named</li><li><a href="correction-room.html#OA-10--nobody-harmed">OA-10/nobody-harmed</a> — Nobody named as harmed</li><li><a href="correction-room.html#OA-10--ready">OA-10/ready</a> — Ready: beside the original, under this name, which will stand as the apology’s approver</li><li><a href="correction-room.html#OA-10--holding">OA-10/holding</a> — Holding</li><li><a href="correction-room.html#OA-10--released-early">OA-10/released-early</a> — Released early</li><li><a href="correction-room.html#OA-10--sending">OA-10/sending</a> — Sending</li><li><a href="correction-room.html#OA-10--done-staged">OA-10/done-staged</a> — Staged, not sealed</li><li><a href="correction-room.html#OA-10--refused-list">OA-10/refused-list</a> — Refused with a list</li><li><a href="correction-room.html#OA-10--flat-miss">OA-10/flat-miss</a> — Flat miss</li><li><a href="correction-room.html#OA-10--session-ended">OA-10/session-ended</a> — The session ended during the act</li><li><a href="correction-room.html#OA-10--outcome-unknown">OA-10/outcome-unknown</a> — No answer came back</li><li><a href="correction-room.html#OA-10--second">OA-10/second</a> — Pressed again after staging</li></ol><h2 id="list-OA-11">OA-11 · Authorize the apology and set its clock</h2><ol><li><a href="correction-room.html#OA-11--absent">OA-11/absent</a> — No correction with harmed people on this card</li><li><a href="correction-room.html#OA-11--waiting-fold">OA-11/waiting-fold</a> — Staged, not yet folded</li><li><a href="correction-room.html#OA-11--rest">OA-11/rest</a> — Folded: the apology waits for its clock</li><li><a href="correction-room.html#OA-11--ready">OA-11/ready</a> — Ready: under whose name, how many, and who is not sent it</li><li><a href="correction-room.html#OA-11--done">OA-11/done</a> — Done: approved, not sent — both names shown</li><li><a href="correction-room.html#OA-11--refused-already-confessed">OA-11/refused-already-confessed</a> — Refused: this correction already has its apology</li><li><a href="correction-room.html#OA-11--refused-freeze">OA-11/refused-freeze</a> — Refused: sends are frozen on this campus</li><li><a href="correction-room.html#OA-11--refused-card-closed">OA-11/refused-card-closed</a> — Refused: the case is closed</li><li><a href="correction-room.html#OA-11--refused-expiry-past">OA-11/refused-expiry-past</a> — Refused: the end time has passed</li></ol><h2 id="list-OA-12">OA-12 · The open emergency handoffs, and taking one · reference ceremony</h2><ol><li><a href="handoffs.html#OA-12--loading">OA-12/loading</a> — Before the read lands</li><li><a href="handoffs.html#OA-12--calm">OA-12/calm</a> — No emergency handoff is open</li><li><a href="handoffs.html#OA-12--rows">OA-12/rows</a> — Four open handoffs, oldest first</li><li><a href="handoffs.html#OA-12--unreadable">OA-12/unreadable</a> — The handoffs could not be read</li><li><a href="handoffs.html#OA-12--noseat-read">OA-12/noseat-read</a> — Nobody is signed in: the read answered 401</li><li><a href="handoffs.html#OA-12--more">OA-12/more</a> — More than this page holds</li><li><a href="handoffs.html#OA-12--row-unowned">OA-12/row-unowned</a> — Nobody has claimed it</li><li><a href="handoffs.html#OA-12--row-owned-active">OA-12/row-owned-active</a> — A named seat owns it</li><li><a href="handoffs.html#OA-12--row-owner-left">OA-12/row-owner-left</a> — Its owner left the directory</li><li><a href="handoffs.html#OA-12--row-deadline-missed">OA-12/row-deadline-missed</a> — Its first deadline was missed</li><li><a href="handoffs.html#OA-12--row-recovery-pending">OA-12/row-recovery-pending</a> — Open again: a human had confirmed it</li><li><a href="handoffs.html#OA-12--row-many">OA-12/row-many</a> — Several at once</li><li><a href="handoffs.html#OA-12--noseat">OA-12/noseat</a> — Nobody is signed in: no claim</li><li><a href="handoffs.html#OA-12--rest">OA-12/rest</a> — The claim at rest</li><li><a href="handoffs.html#OA-12--ready">OA-12/ready</a> — Ready: ownership, and what it is not</li><li><a href="handoffs.html#OA-12--holding">OA-12/holding</a> — Holding</li><li><a href="handoffs.html#OA-12--released-early">OA-12/released-early</a> — Released early</li><li><a href="handoffs.html#OA-12--sending">OA-12/sending</a> — Sending</li><li><a href="handoffs.html#OA-12--done">OA-12/done</a> — Done: the returned episode names this seat</li><li><a href="handoffs.html#OA-12--refused-already-owned">OA-12/refused-already-owned</a> — Refused: it already has an active owner</li><li><a href="handoffs.html#OA-12--refused-no-open-task">OA-12/refused-no-open-task</a> — Refused: no open task to claim</li><li><a href="handoffs.html#OA-12--flat-miss">OA-12/flat-miss</a> — Flat miss</li><li><a href="handoffs.html#OA-12--session-ended">OA-12/session-ended</a> — The session ended during the claim</li><li><a href="handoffs.html#OA-12--result-not-confirmed">OA-12/result-not-confirmed</a> — The result is not confirmed</li><li><a href="handoffs.html#OA-12--second">OA-12/second</a> — The same request, replayed</li></ol><h2 id="list-FU-1">FU-1 · The follow-up row, with taking</h2><ol><li><a href="lastinch.html#FU-1--untaken">FU-1/untaken</a> — Nobody has taken it</li><li><a href="lastinch.html#FU-1--untaken-high-need">FU-1/untaken-high-need</a> — High need, untaken</li><li><a href="lastinch.html#FU-1--taken-by-me">FU-1/taken-by-me</a> — This seat has it</li><li><a href="lastinch.html#FU-1--taken-by-other">FU-1/taken-by-other</a> — A colleague has it</li><li><a href="lastinch.html#FU-1--taken-holder-left">FU-1/taken-holder-left</a> — The seat that took it has left</li><li><a href="lastinch.html#FU-1--untaken-past-time">FU-1/untaken-past-time</a> — Untaken past the campus’s time</li><li><a href="lastinch.html#FU-1--many">FU-1/many</a> — Twelve at once, on one notice</li></ol><h2 id="list-FU-2">FU-2 · The take act · reference ceremony</h2><ol><li><a href="lastinch.html#FU-2--noseat">FU-2/noseat</a> — Nobody is signed in</li><li><a href="lastinch.html#FU-2--rest">FU-2/rest</a> — The take, offered</li><li><a href="lastinch.html#FU-2--holding">FU-2/holding</a> — Holding</li><li><a href="lastinch.html#FU-2--released-early">FU-2/released-early</a> — Released early</li><li><a href="lastinch.html#FU-2--sending">FU-2/sending</a> — Sending</li><li><a href="lastinch.html#FU-2--done">FU-2/done</a> — Done: the row shows this seat has it</li><li><a href="lastinch.html#FU-2--refused-already-taken">FU-2/refused-already-taken</a> — Refused: a colleague took it first</li><li><a href="lastinch.html#FU-2--session-ended">FU-2/session-ended</a> — The session ended during the take</li><li><a href="lastinch.html#FU-2--outcome-unknown">FU-2/outcome-unknown</a> — No answer came back</li><li><a href="lastinch.html#FU-2--second">FU-2/second</a> — Pressed again by the same seat</li></ol><h2 id="list-FU-3">FU-3 · Closing a follow-up that someone has taken</h2><ol><li><a href="lastinch.html#FU-3--close-by-taker">FU-3/close-by-taker</a> — The seat that has it closes it</li><li><a href="lastinch.html#FU-3--close-by-other">FU-3/close-by-other</a> — Another seat closes what a colleague has</li></ol></div>
+<p class="framewhy" id="strip-note">Prototype note: the safety line above is the member surface’s line as the console renders it today, in the built order (it stands above the sandbox strip, R-32). Its member palette is not carried here, because this file may hold no colour but the console’s sealed tokens; its words and links are as built. Its “Is this an emergency?” link opens the member’s emergency guidance in the product and is not part of this prototype.</p>
+</main>
+<script>
+(function () {
+  var HOLD_MS = 900;
+  function go(to) { if (!to) return; if (to.charAt(0) === '#') { location.hash = to; } else { location.href = to; } }
+  function visible(s) { return /[^\s\u200b\u200c\u200d\u2060\ufeff]/.test(s || ''); }
+  function armed(btn) {
+    var ids = (btn.getAttribute('data-needs') || '').split(/\s+/).filter(Boolean);
+    if (!ids.length) return;
+    var ok = ids.every(function (id) {
+      var el = document.getElementById(id); if (!el) return false;
+      if (el.tagName === 'FIELDSET') return !!el.querySelector('input:checked');
+      return visible(el.value);
+    });
+    btn.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    var note = document.getElementById(btn.getAttribute('data-missing'));
+    if (note) note.textContent = ok ? '' : note.getAttribute('data-text') || note.textContent;
+  }
+  document.querySelectorAll('[data-ceremony="hold"]').forEach(function (btn) {
+    var t = null;
+    var note = document.getElementById(btn.getAttribute('data-missing'));
+    if (note) note.setAttribute('data-text', note.textContent);
+    function stop() { if (t) { clearTimeout(t); t = null; } btn.classList.remove('holding'); }
+    function start() {
+      if (btn.getAttribute('aria-disabled') === 'true' || t) return;
+      btn.classList.add('holding');
+      t = setTimeout(function () { t = null; btn.classList.remove('holding'); go(btn.getAttribute('data-next')); }, HOLD_MS);
+    }
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') e.preventDefault();
+      if (e.key === ' ' && !e.repeat) { e.preventDefault(); start(); }
+    });
+    btn.addEventListener('keyup', function (e) { if (e.key === ' ') stop(); });
+    btn.addEventListener('pointerdown', start);
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(function (ev) { btn.addEventListener(ev, stop); });
+    btn.addEventListener('click', function (e) { e.preventDefault(); });
+    var ids = (btn.getAttribute('data-needs') || '').split(/\s+/).filter(Boolean);
+    ids.forEach(function (id) {
+      var el = document.getElementById(id); if (!el) return;
+      el.addEventListener('input', function () { armed(btn); });
+      el.addEventListener('change', function () { armed(btn); });
+    });
+  });
+  document.querySelectorAll('button[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () { if (b.getAttribute('aria-disabled') !== 'true') go(b.getAttribute('data-go')); });
+  });
+  document.querySelectorAll('button[data-reveal]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var r = document.getElementById(b.getAttribute('data-reveal')); if (!r) return;
+      r.hidden = false; b.setAttribute('aria-expanded', 'true');
+      var f = r.querySelector('[tabindex="-1"]'); if (f) f.focus();
+    });
+  });
+  document.querySelectorAll('form[data-signin]').forEach(function (f) {
+    f.addEventListener('submit', function (e) { e.preventDefault(); go(f.getAttribute('data-signin')); });
+  });
+  function place() {
+    var id = decodeURIComponent(location.hash.slice(1)); if (!id) return;
+    var box = document.getElementById(id); if (!box || !box.classList.contains('framebox')) return;
+    var sec = box.querySelector('[data-inv]');
+    var f = sec && sec.getAttribute('data-focus-after');
+    var el = (f && document.getElementById(f)) || box.querySelector('h2');
+    if (el) el.focus();
+  }
+  window.addEventListener('hashchange', place);
+  place();
+})();
+</script>
+</body>
+</html>

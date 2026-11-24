@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="en" class="console">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emergency handoffs — variant 1, the room</title>
+<style>
+
+
+.console {
+  
+  --field: #0d0e10;
+  --raised: #17181b;
+  --raised-hi: #1b1c20;
+  --sunk: #08090b;
+
+  
+  --hair: rgba(235, 237, 240, .09);
+  --hair2: rgba(235, 237, 240, .055);
+  --hair-strong: rgba(235, 237, 240, .18);
+  --top-hi: rgba(255, 255, 255, .055);
+  --sh1: 0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0, 0, 0, .85);
+  --sh2: 0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0, 0, 0, .9);
+
+  
+  --ink: #e8eaed;
+  --ink-soft: #a9b3c9;
+  --ink-muted: #8792ab;
+  --acc: #e8eaed;          
+  --acc-hi: #ffffff;
+  --on-acc: #101214;
+  --acc-line: rgba(232, 234, 237, .22);
+  
+  --acc-wash: #1d1f24;
+
+  
+  --on-acc-soft: rgba(16, 18, 20, .72);
+
+  
+  --seal: #46b99a;
+  --seal-text: #5fcbad;
+  --seal-wash: #0c1b18;
+  --seal-line: rgba(70, 185, 154, .3);
+  
+  --seal-deep: #46b99a;
+  --on-seal: #04140f;
+  
+  --on-seal-soft: rgba(4, 20, 15, .72);
+
+  --struct-text: #909bb4;
+  --struct-wash: #14161a;
+
+  --warn-text: #e2ab55;
+  --warn-wash: #1d1610;
+  
+  --warn-line: rgba(221, 160, 74, .3);
+
+  
+  --alarm-text: #ec8580;
+  --alarm-wash: #211112;
+
+  
+  
+  --sandbox-field: #000000;
+  --sandbox-ink: #a9b3c9;
+  --sandbox-warn: #e2ab55;
+
+  
+  --ui: 'Switzer', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', monospace;
+
+  
+  
+  --fs-brief: 21px;      
+  --fs-count: 19px;      
+  --fs-act: 18px;        
+  --fs-case: 17px;       
+  --fs-brief-m: 16.5px;  
+  --fs-body: 16px;       
+  --fs-entry-l: 15.5px;  
+  --fs-entry: 15px;      
+  --fs-btn-m: 14.5px;    
+  --fs-link: 14px;       
+  --fs-note: 13.5px;     
+  --fs-meta: 13px;       
+  --fs-caption: 12.5px;  
+  --fs-fine: 12px;       
+  --fs-mast: 11.5px;     
+  --fs-kicker: 11px;     
+  --fs-chip: 10.5px;     
+  --fs-seal: 10px;       
+  --fs-seal-m: 9px;      
+
+  
+  --r-sm: 7px;   
+  --r-md: 11px;  
+  --r-lg: 14px;  
+  --r-xl: 20px;  
+
+  
+  
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --dur-materialize: 260ms;   
+  --dur-stagger: 40ms;
+  --dur-hold-sign: 900ms;     
+  --dur-hold-drain: 450ms;    
+  --dur-freeze-cover: 180ms;  
+  --dur-freeze-throw: 3000ms; 
+  --dur-theme: 200ms;         
+  --dur-seal-tick: 320ms;     
+}
+
+
+@media (prefers-color-scheme: light) {
+  .console {
+    --field: #f1f2f4;
+    --raised: #ffffff;
+    --raised-hi: #ffffff;
+    --sunk: #e5e7ea;
+
+    --hair: rgba(23, 25, 28, .1);
+    --hair2: rgba(23, 25, 28, .06);
+    --hair-strong: rgba(23, 25, 28, .2);
+    --top-hi: rgba(255, 255, 255, .55);
+    --sh1: 0 1px 2px rgba(20, 22, 25, .06), 0 2px 8px rgba(20, 22, 25, .05);
+    --sh2: 0 4px 14px rgba(20, 22, 25, .09), 0 10px 34px rgba(20, 22, 25, .08);
+
+    --ink: #1b1d20;
+    --ink-soft: #3a4459;
+    --ink-muted: #46536e;
+    --acc: #1b1d20;
+    --acc-hi: #26282c;
+    --on-acc: #ffffff;
+    --acc-line: rgba(27, 29, 32, .24);
+    --acc-wash: #e7e9ec;
+    --on-acc-soft: rgba(255, 255, 255, .75);  
+
+    --seal: #0f6f5c;
+    --seal-text: #0f6f5c;
+    --seal-wash: #e4f4ec;
+    --seal-line: rgba(15, 111, 92, .3);
+    --seal-deep: #0d5f4f;
+    --on-seal: #ffffff;
+    --on-seal-soft: rgba(255, 255, 255, .85);  
+
+    --struct-text: #4a5670;
+    --struct-wash: #eaecee;
+
+    --warn-text: #7d590f;
+    --warn-wash: #f5ecdd;
+    --warn-line: rgba(125, 89, 15, .32);
+
+    --alarm-text: #b3362e;
+    --alarm-wash: #f8e9e7;
+
+    
+    --sandbox-field: #1b1d20;
+    --sandbox-ink: #ede9e0;
+    --sandbox-warn: #e2ab55;
+  }
+}
+
+
+
+
+.console {
+  background: var(--field);
+  color: var(--ink);
+  font: var(--fs-body) / 1.6 var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.console *, .console *::before, .console *::after { box-sizing: border-box; }
+
+
+.console .mono { font-family: var(--mono); }
+.console .meta {
+  font: 500 var(--fs-meta) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .kicker {
+  font: 500 var(--fs-kicker) / 1.6 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+
+.console .fill {
+  background: linear-gradient(var(--acc-hi), var(--acc));
+  color: var(--on-acc);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-entry) / 1.2 var(--ui);
+  padding: 13px 22px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset,
+              0 2px 6px -2px rgba(0, 0, 0, .4);
+}
+.console .fill small {
+  display: block;
+  font: 500 var(--fs-chip) / 1.4 var(--ui);
+  color: var(--on-acc-soft);
+  margin-top: 3px;
+}
+
+
+.console .ghost {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  font: 500 var(--fs-link) / 1.2 var(--ui);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+
+.console .quiet {
+  background: none;
+  border: 1px solid var(--hair-strong);
+  color: var(--ink-soft);
+  border-radius: var(--r-md);
+  font: 500 var(--fs-meta) / 1.2 var(--ui);
+  padding: 10px 14px;
+}
+
+
+.console .card {
+  background: linear-gradient(var(--raised-hi), var(--raised));
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh1);
+}
+.console .well { background: var(--sunk); border-radius: var(--r-md); }
+
+
+.console .sealchip {
+  color: var(--seal-text);
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .sealchip::before { content: "\26D3 "; }
+
+
+.console :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+
+.console .sandbox {
+  background: var(--sandbox-field);
+  color: var(--sandbox-ink);
+  text-align: center;
+  font: var(--fs-caption) / 1.6 var(--ui);
+  padding: 6px;
+}
+.console .sandbox b { color: var(--sandbox-warn); font-weight: 600; }
+.console .safety {
+  border-bottom: 1px solid var(--hair);
+  text-align: center;
+  font-size: var(--fs-link);
+  padding: 8px 14px;
+  color: var(--ink-muted);
+}
+.console .safety b { color: var(--ink-soft); font-weight: 600; }
+.console .safety .mono { font-size: var(--fs-meta); color: var(--ink); }
+
+
+.console .kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-meta);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .kv:last-child { border-bottom: none; }
+.console .kv .k { color: var(--ink-muted); }
+.console .kv .v { font-weight: 500; }
+.console .kv .v.seal { color: var(--seal-text); }
+.console .kv .v.warn { color: var(--warn-text); }
+
+
+.console .railcard { padding: 14px 16px; margin-bottom: 14px; }
+.console .railcard h4 {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 9px;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .console *:not([data-safety-motion]),
+  .console *:not([data-safety-motion])::before,
+  .console *:not([data-safety-motion])::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+
+
+
+main.console {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  
+  min-height: 100vh;
+}
+
+
+.console .surface {
+  max-width: 1040px;
+  margin: 0 auto;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  box-shadow: var(--sh2);
+  
+  padding: 36px 32px 48px;
+}
+
+
+.console .mast {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 auto 44px;
+  max-width: 640px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.console .wordmark {
+  font: 600 var(--fs-entry) / 1 var(--ui);
+  letter-spacing: .34em;
+}
+
+.console .mast .meta {
+  color: var(--ink-muted);
+  font-size: var(--fs-mast);
+}
+
+
+.console .room {
+  display: grid;
+  grid-template-columns: 1fr 288px;
+  gap: 16px;
+}
+.console .rail {
+  grid-column: 2;
+}
+@media (max-width: 920px) {
+  .console .room {
+    grid-template-columns: 1fr;
+  }
+  .console .rail {
+    grid-column: auto;
+  }
+}
+
+
+
+
+.console .ledgrid {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+
+.console .lhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.console .lhead h3 {
+  font: 600 var(--fs-brief) / 1.3 var(--ui);
+}
+.console .lhead .verify {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+}
+.console .lhead .verify .sealchip {
+  font-size: var(--fs-chip);
+}
+
+
+.console .lentry {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .lentry .when {
+  text-align: right;
+  font: 500 var(--fs-kicker) / 1.7 var(--mono);
+  color: var(--ink-muted);
+}
+
+.console .lentry h4 {
+  font: 600 var(--fs-entry-l) / 1.4 var(--ui);
+}
+
+.console .lentry h4.mono {
+  font-family: var(--mono);
+}
+.console .lentry .who {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin: 1px 0 3px;
+}
+.console .lentry .who b {
+  color: var(--ink-soft);
+}
+
+
+.console .breakage {
+  background: var(--alarm-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .breakage b {
+  color: var(--alarm-text);
+}
+
+
+.console .exportrow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.console .sealbtn {
+  background: linear-gradient(var(--seal), var(--seal-deep));
+  color: var(--on-seal);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-link) / 1.2 var(--ui);
+  padding: 12px 18px;
+}
+
+.console .sealbtn small {
+  display: block;
+  font: 500 var(--fs-seal) / 1.4 var(--ui);
+  color: var(--on-seal-soft);
+  margin-top: 3px;
+}
+.console .exportnote {
+  font-size: var(--fs-fine);
+  color: var(--ink-muted);
+  max-width: 320px;
+}
+
+
+
+
+.console .caseroom { max-width: 760px; }
+
+
+.console .casenote { padding: 20px 22px; margin-bottom: 16px; }
+
+.console .casenote h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 4px 0 12px;
+}
+
+
+.console .notekick { color: var(--struct-text); margin-bottom: 2px; }
+.console .notekick.attn { color: var(--warn-text); }
+
+
+.console .entry { padding: 9px 0; border-bottom: 1px solid var(--hair2); }
+.console .entry:last-child { border-bottom: none; }
+.console .entry .said {
+  display: block;
+  font: var(--fs-entry) / 1.4 var(--ui);
+  color: var(--ink);
+}
+.console .entry .prov {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+
+.console .entry.presumed .said {
+  font-style: italic;
+  color: var(--ink-soft);
+  border-bottom: 1px dotted var(--hair-strong);
+  padding-bottom: 4px;
+}
+.console .entry.presumed .prov b { color: var(--warn-text); font-weight: 600; }
+
+.console .entry.withheld .said { color: var(--ink-soft); }
+
+
+.console .deliverypanel { margin-top: 14px; }
+.console .nodeliv { font-size: var(--fs-caption); color: var(--ink-muted); }
+
+
+.console .fate {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  padding: 4px 0;
+}
+.console .fate b { font-weight: 700; }
+.console .fate.held b { color: var(--warn-text); }
+.console .fate.gone b { color: var(--ink-soft); }
+
+
+.console .confession {
+  margin-top: 10px;
+  background: var(--struct-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .confession b { color: var(--warn-text); }
+
+
+.console .theact { margin-top: 16px; }
+
+.console .theact h4 {
+  font: 600 var(--fs-act) / 1.3 var(--ui);
+  margin: 2px 0 10px;
+}
+
+
+.console .draftwell {
+  padding: 13px 15px;
+  font-size: var(--fs-entry);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 10px 0 12px;
+}
+
+
+.console .terms {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+}
+.console .terms b { color: var(--ink); font-weight: 600; }
+.console .terms b.warn { color: var(--warn-text); }
+
+.console .termsmeta {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin: 0 0 12px;
+}
+
+
+.console .reasonlabel {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+.console .reasonin {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+
+.console .actrow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.console .signhold { position: relative; }
+.console .signhold:disabled { opacity: .55; }
+
+.console .wnote {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  max-width: 240px;
+  margin: 0;
+}
+.console .wnote b { color: var(--ink); font-weight: 600; }
+
+.console .wnote .wmeta {
+  display: block;
+  font: 500 var(--fs-seal) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-top: 4px;
+}
+
+
+.console .holdring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--on-acc);
+  border-radius: var(--r-md);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.console .signhold.holding .holdring {
+  animation: holdfill var(--dur-hold-sign) var(--ease) forwards;
+}
+@keyframes holdfill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+
+.console .theact .refused,
+.console .escact .refused,
+.console .freezebox .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 12px 0 0;
+}
+
+.console .unsigned {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+
+.console .signin {
+  max-width: 380px;
+  padding: 22px 24px;
+  margin: 0 auto 16px;
+}
+
+.console .signin h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 0 0 14px;
+}
+.console .signin label {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+
+.console .signin input {
+  display: block;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.console .signin .fill { width: 100%; }
+
+.console .signin a.fill {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.console .signin .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 0 0 14px;
+}
+
+
+
+.console .escalations,
+.console .quarantine,
+.console .storm,
+.console .dispatch,
+.console .holds { max-width: 760px; margin-bottom: 16px; }
+
+
+.console .esccalm { color: var(--ink-soft); font-size: var(--fs-body); }
+
+
+.console .escrefused { color: var(--warn-text); font-size: var(--fs-caption); }
+
+.console .stormbrief {
+  
+  font: 400 var(--fs-act) / 1.4 var(--ui);
+  max-width: 720px;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.console .stormbrief .needs {
+  
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--warn-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.console .storm .esccard { margin-bottom: 10px; }
+.console .dispatch .esccard { margin-bottom: 10px; }
+
+.console .holds .esccard { margin-bottom: 10px; }
+.console .escrefused b { font-weight: 600; }
+
+
+.console .esccard { padding: 16px 18px; }
+.console .esccard .escwhat {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 10px;
+}
+
+
+.console .esc { padding: 10px 0; border-bottom: 1px solid var(--hair2); }
+.console .esc:last-child { border-bottom: none; }
+
+
+.console .esc.high {
+  border-left: 2px solid var(--warn-line);
+  border-bottom: none;
+  padding: 12px 0 12px 12px;
+  margin-bottom: 8px;
+}
+
+
+.console .esckick {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+.console .esc.high .esckick { color: var(--warn-text); font-weight: 600; }
+
+
+.console .escwho {
+  font: 600 var(--fs-entry) / 1.4 var(--mono);
+  color: var(--ink);
+}
+
+
+.console .escwhy {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+
+.console .escmeta {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+
+.console .escact { margin-top: 10px; }
+
+.console .escact .reasonin { max-width: 340px; margin-bottom: 10px; }
+
+
+.console .freezebox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
+.console .freezebox .wnote { max-width: none; margin: 0 0 10px; }
+
+.console .freezebox .reasonin { max-width: 100%; margin-bottom: 10px; }
+
+.console .freezecover { padding: 0; }
+
+
+.console .freezeface {
+  animation: freezeuncover var(--dur-freeze-cover) var(--ease) both;
+}
+@keyframes freezeuncover {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+
+.console .freezethrow {
+  background: var(--alarm-wash);
+  color: var(--alarm-text);
+  border: 1px solid var(--alarm-text);
+  box-shadow: none;
+}
+
+.console .freezethrow small { color: var(--alarm-text); }
+
+.console .freezethrow .holdring { border-color: var(--alarm-text); }
+
+
+.console .signhold.holding .holdring.freezering {
+  animation-duration: var(--dur-freeze-throw);
+}
+
+
+
+.console .ledger-cutoff {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.console .ledger-cutoff label { font-size: var(--fs-meta); }
+.console .ledger-cutoff input {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font: var(--fs-note) / 1.5 var(--mono);
+  padding: 10px 12px;
+}
+.console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+.console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.console .ledger-cutoff-controls button { min-height: 44px; }
+.console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
+.console .ledger-cutoff-result dl { margin: 0; }
+.console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+.console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+.console .ledger-cutoff-result p, .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }
+
+
+.console .card.theact { padding: 20px 22px; max-width: 600px; }
+.console .cr-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.console .cr-head h3 { font: 600 var(--fs-brief) / 1.3 var(--ui); }
+.console .cr-head .sub { font-size: var(--fs-meta); color: var(--ink-muted); margin-top: 3px; }
+.console .entries { padding: 6px 18px; margin-bottom: 16px; }
+.console .panel { padding: 16px 18px; margin-bottom: 14px; }
+.console .panel h4 { font: 600 var(--fs-kicker) / 1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--struct-text); margin-bottom: 10px; }
+.console .grave { margin-top: 16px; }
+.console .grave details + details { border-top: 1px solid var(--hair2); }
+.console .grave summary { cursor: pointer; list-style: none; padding: 12px 18px; font-size: var(--fs-meta); color: var(--ink-muted); display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.console .grave summary::-webkit-details-marker { display: none; }
+.console .grave .inner { padding: 2px 18px 18px; font-size: var(--fs-note); color: var(--ink-soft); }
+
+
+html.console { min-height: 100%; }
+.console body { margin: 0; background: var(--field); }
+.console h1, .console h2, .console h3, .console h4, .console h5, .console p, .console ul, .console ol, .console dl, .console dd, .console fieldset, .console legend, .console figure { margin: 0; }
+.console a { color: var(--ink-soft); text-underline-offset: 4px; }
+.console .mono { overflow-wrap: anywhere; }
+.console .safety a { color: var(--ink); }
+.console b, .console strong { font-weight: 600; }
+.console .safety strong { color: var(--ink-soft); }
+
+/* R-3 · R-17 — the two new seat-scoped cards take the lanes' shared rule */
+.console .appeals, .console .handoffs { max-width: 760px; margin-bottom: 16px; }
+.console .appeals .esccard, .console .handoffs .esccard, .console .escalations .esccard { margin-bottom: 10px; }
+.console .lanename { font: 500 var(--fs-kicker) / 1.6 var(--mono); letter-spacing: .06em; color: var(--ink-muted); margin: 0 0 6px; }
+.console .rowdoor { margin-top: 10px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.console a.quiet { display: inline-block; text-decoration: none; }
+.console .reasonlabel .req, .console legend .req { color: var(--ink-muted); }
+
+/* R-1 · R-27 — sign-out in the masthead, and the .ghost given a 24px target */
+.console .seatline { display: inline-flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.console .ghost { padding: 6px 0; min-height: 24px; cursor: pointer; }
+.console .quiet { cursor: pointer; min-height: 24px; }
+
+/* R-30 — the unarmed hold says why, in text */
+.console .fill[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.console .unarmed { font-size: var(--fs-caption); color: var(--ink-muted); margin: 8px 0 0; max-width: 420px; }
+
+/* fields the built acts did not need: a radio group, a select, a text area */
+.console fieldset { border: none; padding: 0; margin: 0 0 14px; min-width: 0; }
+.console legend { font-size: var(--fs-meta); color: var(--ink-muted); margin-bottom: 4px; padding: 0; }
+.console .choice { display: flex; gap: 10px; align-items: center; padding: 4px 0; font-size: var(--fs-note); color: var(--ink); cursor: pointer; }
+.console .choice input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--ink); }
+.console .choice .mono { color: var(--ink-muted); }
+.console .choice label { cursor: pointer; flex: 1; min-width: 0; }
+.console textarea.reasonin { resize: vertical; min-height: 72px; line-height: 1.5; }
+.console select.reasonin { appearance: auto; }
+.console .reasonin[aria-invalid="true"] { border-color: var(--warn-text); }
+.console .reasonin:disabled { color: var(--ink-soft); }
+/* a date-time field takes focus in its own parts; its ring is the ink ring all the same */
+.console input[type="datetime-local"]:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* R-8 — what her page will say, quoted to the seat before the hold */
+.console .herpage p { margin: 0; }
+.console .herpage p + p { margin-top: 8px; }
+.console .herpage small { display: block; font-size: var(--fs-seal); color: var(--ink-muted); margin-top: 1px; }
+.console .result { font-size: var(--fs-note); color: var(--ink); margin: 0 0 10px; }
+.console .stack > * + * { margin-top: 10px; }
+
+/* R-23 — rows with fields and a hold at 320 pixels: the hold stays full width and heavy */
+@media (max-width: 640px) {
+  .console .surface { padding: 20px 14px 28px; border-radius: var(--r-lg); }
+  .console .actrow .fill { width: 100%; }
+  .console .wnote { max-width: none; }
+  .console .card.theact, .console .entries, .console .panel, .console .esccard { padding-left: 14px; padding-right: 14px; }
+  .console .grave summary, .console .grave .inner { padding-left: 14px; padding-right: 14px; }
+  .console .lentry { grid-template-columns: 48px 1fr; gap: 10px; }
+  .console .cr-head h3 { font-size: var(--fs-act); }
+  .console .kv { flex-wrap: wrap; gap: 0 12px; }
+}
+.console .lentry h5 { font: 600 var(--fs-entry-l) / 1.4 var(--ui); }
+.console .lentry h5.mono { font-family: var(--mono); }
+.console .kv .v { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+
+/* ── PROTOTYPE SCAFFOLDING — not product; the build would carry none of it ── */
+.console .page { max-width: 1040px; margin: 0 auto; padding: 0 16px 72px; }
+.console .protohead { padding: 28px 0 0; max-width: 760px; }
+.console .protohead h1 { font: 600 var(--fs-brief) / 1.3 var(--ui); }
+.console .protohead p { color: var(--ink-soft); font-size: var(--fs-link); margin-top: 8px; }
+.console .protohead ul { color: var(--ink-soft); font-size: var(--fs-link); margin-top: 8px; padding-left: 20px; }
+.console .protohead li { padding: 3px 0; }
+.console .framebox { margin: 56px 0 0; }
+.console .framelabel { font: 500 var(--fs-kicker) / 1.6 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
+.console .framebox h2 { font: 600 var(--fs-act) / 1.35 var(--ui); margin: 2px 0 4px; }
+.console .framewhy { font-size: var(--fs-note); color: var(--ink-muted); max-width: 700px; margin: 0 0 14px; }
+.console .framenav { margin: 12px 0 0; font-size: var(--fs-note); color: var(--ink-muted); }
+.console .framenav a { display: inline-block; padding: 4px 2px; min-width: 24px; text-align: center; margin-left: 12px; }
+.console .regbox { border: 1px dashed var(--hair-strong); border-radius: var(--r-md); padding: 10px 12px; margin: 12px 0; }
+.console .regnote { font-size: var(--fs-caption); color: var(--ink-muted); line-height: 1.55; }
+.console .reglead { font: 600 var(--fs-seal) / 1.8 var(--mono); letter-spacing: .06em; color: var(--ink-soft); }
+.console .regbox > .regnote + * { margin-top: 10px; }
+.console .statelist { max-width: 760px; margin-top: 24px; }
+.console .statelist h2 { font: 600 var(--fs-act) / 1.35 var(--ui); margin: 28px 0 6px; }
+.console .statelist ol { padding-left: 0; list-style: none; }
+.console .statelist li { padding: 5px 0; border-bottom: 1px solid var(--hair2); font-size: var(--fs-note); color: var(--ink-muted); }
+.console .statelist li a { color: var(--ink); font-family: var(--mono); font-size: var(--fs-meta); }
+body:has(.framebox:target) .framebox:not(:target) { display: none; }
+body:has(.framebox:target) .protohead { display: none; }
+
+</style>
+</head>
+<body>
+<header id="strips">
+<div class="safety" role="note" aria-label="Emergency guidance"><strong>Emergency?</strong> Call <strong><a href="tel:911">911</a></strong> now, or Campus Safety at <strong><a href="tel:555-0199">555-0199 (demo)</a></strong>. This page never waits on AI for an emergency. <a href="#strip-note">Is this an emergency?</a></div>
+<div class="sandbox" data-words="S-01"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</div>
+</header>
+<main class="page">
+<div class="protohead">
+<h1>The emergency handoffs card</h1>
+<p>The nearest thing in this round to the person in harm’s way. The claim stands on the row, under the handoff’s own record; the door opens the card’s room for everything else. <a href="states.html">Every state</a>.</p>
+</div>
+<article class="framebox" id="OA-12--loading" aria-labelledby="OA-12--loading-h"><p class="framelabel">OA-12/loading · reference ceremony</p><h2 id="OA-12--loading-h" tabindex="-1">Before the read lands</h2><p class="framewhy">Nothing renders. No spinner.</p><section data-inv="OA-12/loading" aria-labelledby="OA-12--loading-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-label="Emergency handoffs, not yet read"></section></div></section></article>
+<article class="framebox" id="OA-12--calm" aria-labelledby="OA-12--calm-h"><p class="framelabel">OA-12/calm · reference ceremony</p><h2 id="OA-12--calm-h" tabindex="-1">No emergency handoff is open</h2><p class="framewhy">One sentence in the calm voice, his to write (H-58).</p><section data-inv="OA-12/calm" aria-labelledby="OA-12--calm-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12c-hname"><p data-words="H-57" class="lanename" id="o12c-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><p data-words="H-58" class="esccalm">[his sentence: the calm line when no emergency handoff is open]</p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></section></div></section></article>
+<article class="framebox" id="OA-12--rows" aria-labelledby="OA-12--rows-h"><p class="framelabel">OA-12/rows · reference ceremony</p><h2 id="OA-12--rows-h" tabindex="-1">Four open handoffs, oldest first</h2><p class="framewhy">A count line with its basis; rows in the read’s order. Each row carries its own record and its own claim; the one whose first deadline was missed is amber on that recorded fact.</p><section data-inv="OA-12/rows" aria-labelledby="OA-12--rows-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12r-hname"><p data-words="H-57" class="lanename" id="o12r-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12r-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc high" id="o12r-0-row"><div class="esckick"><span data-words="H-63">[his sentence: the classification of a handoff whose first deadline was missed]</span> <span class="mono">first_deadline_missed_at</span></div><div class="escwho">ep-0094 · crd-4473</div><div class="escwhy"><span class="mono">phase: manual_required</span> · <span class="mono">page_status: unconfigured_contact</span></div><div class="escmeta">origin <span class="mono">01:04</span> · <span class="mono">1h</span> ago · first due <span class="mono">01:14</span> · first deadline missed <span class="mono">01:58</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">failed</span> · <span class="mono">c-1</span> · <span class="mono">01:05</span></li><li>attempt 2 · <span class="mono">failed</span> · <span class="mono">c-2</span> · <span class="mono">01:33</span></li></ul><div class="escact"><label class="reasonlabel" for="o12r-0-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12r-0-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0094-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12r-0-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12r-0-weight o12r-0-missing" data-needs="o12r-0-reason" data-next="#OA-12--sending" data-missing="o12r-0-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12r-0-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12r-0-missing">Not armed: no reason is typed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4473</span></span></div></div><div class="esc" id="o12r-1-row"><div class="esckick"><span data-words="H-62">[his sentence: the classification of a handoff whose owner has left the directory]</span> <span class="mono">disabled</span></div><div class="escwho">ep-0093 · crd-4472</div><div class="escwhy"><span class="mono">phase: owner_engaged</span></div><div class="escmeta">origin <span class="mono">01:20</span> · <span class="mono">50m</span> ago · first due <span class="mono">01:30</span> · owner <span class="mono">loop-night (disabled)</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">observed</span> · <span class="mono">c-1</span> · <span class="mono">01:22</span></li></ul><div class="escact"><label class="reasonlabel" for="o12r-1-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12r-1-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0093-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12r-1-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12r-1-weight o12r-1-missing" data-needs="o12r-1-reason" data-next="#OA-12--sending" data-missing="o12r-1-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12r-1-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12r-1-missing">Not armed: no reason is typed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4472</span></span></div></div><div class="esc" id="o12r-2-row"><div class="esckick"><span data-words="H-61">[his sentence: the classification of a handoff a named seat owns]</span> <span class="mono">active</span></div><div class="escwho">ep-0092 · crd-4471</div><div class="escwhy"><span class="mono">phase: owner_engaged</span></div><div class="escmeta">origin <span class="mono">01:39</span> · <span class="mono">31m</span> ago · first due <span class="mono">01:49</span> · owner <span class="mono">r-okafor (active)</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">observed</span> · <span class="mono">c-1</span> · <span class="mono">01:40</span></li></ul><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4471</span></span></div></div><div class="esc" id="o12r-3-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12r-3-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12r-3-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12r-3-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12r-3-weight o12r-3-missing" data-needs="o12r-3-reason" data-next="#OA-12--sending" data-missing="o12r-3-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12r-3-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12r-3-missing">Not armed: no reason is typed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--unreadable" aria-labelledby="OA-12--unreadable-h"><p class="framelabel">OA-12/unreadable · reference ceremony</p><h2 id="OA-12--unreadable-h" tabindex="-1">The handoffs could not be read</h2><p class="framewhy">An amber admission, never calm.</p><section data-inv="OA-12/unreadable" aria-labelledby="OA-12--unreadable-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12u-hname"><p data-words="H-57" class="lanename" id="o12u-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><p class="escrefused" role="status"><b>the emergency handoffs could not be read from this seat</b> — <span data-words="S-26">the read failed (502)</span></p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></section></div></section></article>
+<article class="framebox" id="OA-12--noseat-read" aria-labelledby="OA-12--noseat-read-h"><p class="framelabel">OA-12/noseat-read · reference ceremony</p><h2 id="OA-12--noseat-read-h" tabindex="-1">Nobody is signed in: the read answered 401</h2><p class="framewhy">Said as the last inch says it, in its shape (S-25).</p><section data-inv="OA-12/noseat-read" aria-labelledby="OA-12--noseat-read-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">no operator signed in</span></span></header><section class="handoffs" aria-labelledby="o12n-hname"><p data-words="H-57" class="lanename" id="o12n-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><p class="escrefused" role="status"><b>the emergency handoffs could not be read from this seat</b> — no operator is signed in — this read answers only to a witnessed seat</p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></section></div></section></article>
+<article class="framebox" id="OA-12--more" aria-labelledby="OA-12--more-h"><p class="framelabel">OA-12/more · reference ceremony</p><h2 id="OA-12--more-h" tabindex="-1">More than this page holds</h2><p class="framewhy">next_cursor is present. The count line says what this page holds and that more exist; it does not claim a total.</p><section data-inv="OA-12/more" aria-labelledby="OA-12--more-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12m-hname"><p data-words="H-57" class="lanename" id="o12m-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12m-count" tabindex="-1">first 50 on this page · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span> · the read holds more beyond this page</div><div class="rowdoor"><button type="button" class="quiet" data-go="#OA-12--rows">Read the next page</button><span class="escmeta"><span class="mono">next_cursor</span> present</span></div><div class="esc" id="o12m-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12m-0-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12m-0-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12m-0-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12m-0-weight o12m-0-missing" data-needs="o12m-0-reason" data-next="#OA-12--sending" data-missing="o12m-0-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12m-0-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12m-0-missing">Not armed: no reason is typed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--row-unowned" aria-labelledby="OA-12--row-unowned-h"><p class="framelabel">OA-12/row-unowned · reference ceremony</p><h2 id="OA-12--row-unowned-h" tabindex="-1">Nobody has claimed it</h2><p class="framewhy">owner_status is unassigned. The claim is offered on the row, under its record.</p><section data-inv="OA-12/row-unowned" aria-labelledby="OA-12--row-unowned-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12a-hname"><p data-words="H-57" class="lanename" id="o12a-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12a-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12a-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12a-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12a-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12a-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12a-weight o12a-missing" data-needs="o12a-reason" data-next="#OA-12--sending" data-missing="o12a-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12a-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12a-missing">Not armed: no reason is typed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--row-owned-active" aria-labelledby="OA-12--row-owned-active-h"><p class="framelabel">OA-12/row-owned-active · reference ceremony</p><h2 id="OA-12--row-owned-active-h" tabindex="-1">A named seat owns it</h2><p class="framewhy">An active operator owns it; the handle is shown. No claim.</p><section data-inv="OA-12/row-owned-active" aria-labelledby="OA-12--row-owned-active-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12b-hname"><p data-words="H-57" class="lanename" id="o12b-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12b-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12b-0-row"><div class="esckick"><span data-words="H-61">[his sentence: the classification of a handoff a named seat owns]</span> <span class="mono">active</span></div><div class="escwho">ep-0092 · crd-4471</div><div class="escwhy"><span class="mono">phase: owner_engaged</span></div><div class="escmeta">origin <span class="mono">01:39</span> · <span class="mono">31m</span> ago · first due <span class="mono">01:49</span> · owner <span class="mono">r-okafor (active)</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">observed</span> · <span class="mono">c-1</span> · <span class="mono">01:40</span></li></ul><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4471</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--row-owner-left" aria-labelledby="OA-12--row-owner-left-h"><p class="framelabel">OA-12/row-owner-left · reference ceremony</p><h2 id="OA-12--row-owner-left-h" tabindex="-1">Its owner left the directory</h2><p class="framewhy">owner_status is disabled: the row does not read as owned by someone present, and the claim is offered again.</p><section data-inv="OA-12/row-owner-left" aria-labelledby="OA-12--row-owner-left-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12d-hname"><p data-words="H-57" class="lanename" id="o12d-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12d-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12d-0-row"><div class="esckick"><span data-words="H-62">[his sentence: the classification of a handoff whose owner has left the directory]</span> <span class="mono">disabled</span></div><div class="escwho">ep-0093 · crd-4472</div><div class="escwhy"><span class="mono">phase: owner_engaged</span></div><div class="escmeta">origin <span class="mono">01:20</span> · <span class="mono">50m</span> ago · first due <span class="mono">01:30</span> · owner <span class="mono">loop-night (disabled)</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">observed</span> · <span class="mono">c-1</span> · <span class="mono">01:22</span></li></ul><div class="escact"><label class="reasonlabel" for="o12d-0-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12d-0-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0093-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12d-0-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12d-0-weight o12d-0-missing" data-needs="o12d-0-reason" data-next="#OA-12--sending" data-missing="o12d-0-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12d-0-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12d-0-missing">Not armed: no reason is typed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4472</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--row-deadline-missed" aria-labelledby="OA-12--row-deadline-missed-h"><p class="framelabel">OA-12/row-deadline-missed · reference ceremony</p><h2 id="OA-12--row-deadline-missed-h" tabindex="-1">Its first deadline was missed</h2><p class="framewhy">first_deadline_missed_at holds a time: amber, on that recorded fact, with the word that says why. page_status is shown raw.</p><section data-inv="OA-12/row-deadline-missed" aria-labelledby="OA-12--row-deadline-missed-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12e-hname"><p data-words="H-57" class="lanename" id="o12e-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12e-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc high" id="o12e-0-row"><div class="esckick"><span data-words="H-63">[his sentence: the classification of a handoff whose first deadline was missed]</span> <span class="mono">first_deadline_missed_at</span></div><div class="escwho">ep-0094 · crd-4473</div><div class="escwhy"><span class="mono">phase: manual_required</span> · <span class="mono">page_status: unconfigured_contact</span></div><div class="escmeta">origin <span class="mono">01:04</span> · <span class="mono">1h</span> ago · first due <span class="mono">01:14</span> · first deadline missed <span class="mono">01:58</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">failed</span> · <span class="mono">c-1</span> · <span class="mono">01:05</span></li><li>attempt 2 · <span class="mono">failed</span> · <span class="mono">c-2</span> · <span class="mono">01:33</span></li></ul><div class="escact"><label class="reasonlabel" for="o12e-0-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12e-0-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0094-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12e-0-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12e-0-weight o12e-0-missing" data-needs="o12e-0-reason" data-next="#OA-12--sending" data-missing="o12e-0-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12e-0-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12e-0-missing">Not armed: no reason is typed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4473</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--row-recovery-pending" aria-labelledby="OA-12--row-recovery-pending-h"><p class="framelabel">OA-12/row-recovery-pending · reference ceremony</p><h2 id="OA-12--row-recovery-pending-h" tabindex="-1">Open again: a human had confirmed it</h2><p class="framewhy">recovery_pending is true on a handoff a human had confirmed. Raw words; nothing composed.</p><section data-inv="OA-12/row-recovery-pending" aria-labelledby="OA-12--row-recovery-pending-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12p-hname"><p data-words="H-57" class="lanename" id="o12p-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12p-count" tabindex="-1">5 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12p-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0088 · crd-4466</div><div class="escwhy"><span class="mono">phase: human_confirmed</span> · <span class="mono">recovery_pending: true</span> · open again</div><div class="escmeta">origin <span class="mono">00:02</span> · <span class="mono">2h</span> ago · first due <span class="mono">00:12</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">observed</span> · <span class="mono">c-1</span> · <span class="mono">00:03</span></li></ul><div class="escact"><label class="reasonlabel" for="o12p-0-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12p-0-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0088-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12p-0-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12p-0-weight o12p-0-missing" data-needs="o12p-0-reason" data-next="#OA-12--sending" data-missing="o12p-0-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12p-0-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12p-0-missing">Not armed: no reason is typed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4466</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--row-many" aria-labelledby="OA-12--row-many-h"><p class="framelabel">OA-12/row-many · reference ceremony</p><h2 id="OA-12--row-many-h" tabindex="-1">Several at once</h2><p class="framewhy">Four at once: the count is said once, his line for it stands above (H-66), and each episode keeps its own claim and its own clock.</p><section data-inv="OA-12/row-many" aria-labelledby="OA-12--row-many-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12y-hname"><p data-words="H-57" class="lanename" id="o12y-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12y-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><p data-words="H-66" class="escwhy">[his sentence: what the card says when several emergencies wait at once]</p><div class="esc high" id="o12y-0-row"><div class="esckick"><span data-words="H-63">[his sentence: the classification of a handoff whose first deadline was missed]</span> <span class="mono">first_deadline_missed_at</span></div><div class="escwho">ep-0094 · crd-4473</div><div class="escwhy"><span class="mono">phase: manual_required</span> · <span class="mono">page_status: unconfigured_contact</span></div><div class="escmeta">origin <span class="mono">01:04</span> · <span class="mono">1h</span> ago · first due <span class="mono">01:14</span> · first deadline missed <span class="mono">01:58</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">failed</span> · <span class="mono">c-1</span> · <span class="mono">01:05</span></li><li>attempt 2 · <span class="mono">failed</span> · <span class="mono">c-2</span> · <span class="mono">01:33</span></li></ul><div class="escact"><label class="reasonlabel" for="o12y-0-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12y-0-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0094-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12y-0-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12y-0-weight o12y-0-missing" data-needs="o12y-0-reason" data-next="#OA-12--sending" data-missing="o12y-0-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12y-0-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12y-0-missing">Not armed: no reason is typed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4473</span></span></div></div><div class="esc" id="o12y-1-row"><div class="esckick"><span data-words="H-62">[his sentence: the classification of a handoff whose owner has left the directory]</span> <span class="mono">disabled</span></div><div class="escwho">ep-0093 · crd-4472</div><div class="escwhy"><span class="mono">phase: owner_engaged</span></div><div class="escmeta">origin <span class="mono">01:20</span> · <span class="mono">50m</span> ago · first due <span class="mono">01:30</span> · owner <span class="mono">loop-night (disabled)</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">observed</span> · <span class="mono">c-1</span> · <span class="mono">01:22</span></li></ul><div class="escact"><label class="reasonlabel" for="o12y-1-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12y-1-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0093-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12y-1-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12y-1-weight o12y-1-missing" data-needs="o12y-1-reason" data-next="#OA-12--sending" data-missing="o12y-1-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12y-1-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12y-1-missing">Not armed: no reason is typed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4472</span></span></div></div><div class="esc" id="o12y-2-row"><div class="esckick"><span data-words="H-61">[his sentence: the classification of a handoff a named seat owns]</span> <span class="mono">active</span></div><div class="escwho">ep-0092 · crd-4471</div><div class="escwhy"><span class="mono">phase: owner_engaged</span></div><div class="escmeta">origin <span class="mono">01:39</span> · <span class="mono">31m</span> ago · first due <span class="mono">01:49</span> · owner <span class="mono">r-okafor (active)</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">observed</span> · <span class="mono">c-1</span> · <span class="mono">01:40</span></li></ul><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4471</span></span></div></div><div class="esc" id="o12y-3-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12y-3-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12y-3-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12y-3-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12y-3-weight o12y-3-missing" data-needs="o12y-3-reason" data-next="#OA-12--sending" data-missing="o12y-3-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12y-3-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12y-3-missing">Not armed: no reason is typed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--noseat" aria-labelledby="OA-12--noseat-h"><p class="framelabel">OA-12/noseat · reference ceremony</p><h2 id="OA-12--noseat-h" tabindex="-1">Nobody is signed in: no claim</h2><p class="framewhy">No act, and no disabled button in its place: his lead clause, then his imperative (H-67).</p><section data-inv="OA-12/noseat" aria-labelledby="OA-12--noseat-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">no operator signed in</span></span></header><section class="handoffs" aria-labelledby="o12s-hname"><p data-words="H-57" class="lanename" id="o12s-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12s-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12s-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><p data-words="D-17" class="unsigned">Asking is free; acting signs your name. Sign in to <span data-words="H-67">[his sentence: the act named after &quot;Sign in to&quot; when nobody is signed in and an emergency handoff waits]</span>.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--rest" aria-labelledby="OA-12--rest-h"><p class="framelabel">OA-12/rest · reference ceremony</p><h2 id="OA-12--rest-h" tabindex="-1">The claim at rest</h2><p class="framewhy">A reason is asked. The hold is not armed and says what is missing.</p><section data-inv="OA-12/rest" aria-labelledby="OA-12--rest-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12t-hname"><p data-words="H-57" class="lanename" id="o12t-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12t-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12t-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12t-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12t-reason" class="reasonin" aria-required="true" type="text" value="" autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12t-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12t-weight o12t-missing" data-needs="o12t-reason" data-next="#OA-12--sending" data-missing="o12t-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12t-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12t-missing">Not armed: no reason is typed.</p></div><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--ready" aria-labelledby="OA-12--ready-h"><p class="framelabel">OA-12/ready · reference ceremony</p><h2 id="OA-12--ready-h" tabindex="-1">Ready: ownership, and what it is not</h2><p class="framewhy">Before the hold: this seat owns the follow-through (H-65); the line under it says it is never a reach and never a person safe; the name is the session’s.</p><section data-inv="OA-12/ready" aria-labelledby="OA-12--ready-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12y2-hname"><p data-words="H-57" class="lanename" id="o12y2-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12y2-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12y2-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12y2-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12y2-reason" class="reasonin" aria-required="true" type="text" value="On duty at the Campus Safety desk; I will call the contact on the card now." autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12y2-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="o12y2-weight" data-needs="o12y2-reason" data-next="#OA-12--sending" data-missing="o12y2-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12y2-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section><nav class="framenav" aria-label="Prototype: where OA-12/ready leads">Prototype · <a href="#OA-12--sending">hold: sending</a><a href="#OA-12--released-early">let go early</a></nav></article>
+<article class="framebox" id="OA-12--holding" aria-labelledby="OA-12--holding-h"><p class="framelabel">OA-12/holding · reference ceremony</p><h2 id="OA-12--holding-h" tabindex="-1">Holding</h2><p class="framewhy">The ink ring fills over 900ms; nothing is sent until it completes.</p><section data-inv="OA-12/holding" aria-labelledby="OA-12--holding-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12h-hname"><p data-words="H-57" class="lanename" id="o12h-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12h-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12h-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12h-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12h-reason" class="reasonin" aria-required="true" type="text" value="On duty at the Campus Safety desk; I will call the contact on the card now." autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold holding" id="o12h-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="o12h-weight" data-needs="o12h-reason" data-next="#OA-12--sending" data-missing="o12h-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12h-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--released-early" aria-labelledby="OA-12--released-early-h"><p class="framelabel">OA-12/released-early · reference ceremony</p><h2 id="OA-12--released-early-h" tabindex="-1">Released early</h2><p class="framewhy">Nothing was sent; the reason stays typed.</p><section data-inv="OA-12/released-early" aria-labelledby="OA-12--released-early-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12x-hname"><p data-words="H-57" class="lanename" id="o12x-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12x-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12x-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12x-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12x-reason" class="reasonin" aria-required="true" type="text" value="On duty at the Campus Safety desk; I will call the contact on the card now." autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12x-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="o12x-weight" data-needs="o12x-reason" data-next="#OA-12--sending" data-missing="o12x-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12x-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--sending" aria-labelledby="OA-12--sending-h"><p class="framelabel">OA-12/sending · reference ceremony</p><h2 id="OA-12--sending-h" tabindex="-1">Sending</h2><p class="framewhy">The request left with its request_id; the field is disabled; one status line.</p><section data-inv="OA-12/sending" aria-labelledby="OA-12--sending-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12g-hname"><p data-words="H-57" class="lanename" id="o12g-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12g-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12g-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12g-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12g-reason" class="reasonin" disabled aria-required="true" type="text" value="On duty at the Campus Safety desk; I will call the contact on the card now." autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12g-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12g-weight" data-needs="o12g-reason" data-next="#OA-12--sending" data-missing="o12g-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12g-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" role="status">Sent. Nothing more is shown until the route answers.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section><nav class="framenav" aria-label="Prototype: where OA-12/sending leads">Prototype · <a href="#OA-12--done">200</a><a href="#OA-12--refused-already-owned">409 owned</a><a href="#OA-12--refused-no-open-task">409 no task</a><a href="#OA-12--flat-miss">404</a><a href="#OA-12--session-ended">401</a><a href="#OA-12--result-not-confirmed">503 not confirmed</a></nav></article>
+<article class="framebox" id="OA-12--done" aria-labelledby="OA-12--done-h"><p class="framelabel">OA-12/done · reference ceremony</p><h2 id="OA-12--done-h" tabindex="-1">Done: the returned episode names this seat</h2><p class="framewhy">The row re-reads: owned by this seat, active. It says nothing about the person’s safety. Focus goes to the result on the row.</p><section data-inv="OA-12/done" data-focus-after="o12o-msg" aria-labelledby="OA-12--done-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12o-hname"><p data-words="H-57" class="lanename" id="o12o-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12o-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12o-0-row"><div class="esckick"><span data-words="H-61">[his sentence: the classification of a handoff a named seat owns]</span> <span class="mono">active</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">dean-rivera (active)</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><p class="result" role="status" id="o12o-msg" tabindex="-1">The claim landed: the route returned <span class="mono">ep-0091</span> with owner <span class="mono">dean-rivera</span>, <span class="mono">active</span>.</p><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--refused-already-owned" aria-labelledby="OA-12--refused-already-owned-h"><p class="framelabel">OA-12/refused-already-owned · reference ceremony</p><h2 id="OA-12--refused-already-owned-h" tabindex="-1">Refused: it already has an active owner</h2><p class="framewhy">SERVER 409, its message shown whole. The re-read shows who: r-okafor claimed it first.</p><section data-inv="OA-12/refused-already-owned" data-focus-after="o12q-msg" aria-labelledby="OA-12--refused-already-owned-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12q-hname"><p data-words="H-57" class="lanename" id="o12q-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12q-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12q-0-row"><div class="esckick"><span data-words="H-61">[his sentence: the classification of a handoff a named seat owns]</span> <span class="mono">active</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">r-okafor (active)</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><p class="refused" role="status" id="o12q-msg" tabindex="-1">This handoff already has an active owner.</p><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--refused-no-open-task" aria-labelledby="OA-12--refused-no-open-task-h"><p class="framelabel">OA-12/refused-no-open-task · reference ceremony</p><h2 id="OA-12--refused-no-open-task-h" tabindex="-1">Refused: no open task to claim</h2><p class="framewhy">SERVER 409, message shown whole. The row stays as the re-read shows it.</p><section data-inv="OA-12/refused-no-open-task" data-focus-after="o12w-msg" aria-labelledby="OA-12--refused-no-open-task-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12w-hname"><p data-words="H-57" class="lanename" id="o12w-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12w-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12w-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12w-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12w-reason" class="reasonin" aria-required="true" type="text" value="On duty at the Campus Safety desk; I will call the contact on the card now." autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12w-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="o12w-weight" data-needs="o12w-reason" data-next="#OA-12--sending" data-missing="o12w-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12w-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="refused" role="status" id="o12w-msg" tabindex="-1">This handoff no longer has an open task to claim.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--flat-miss" aria-labelledby="OA-12--flat-miss-h"><p class="framelabel">OA-12/flat-miss · reference ceremony</p><h2 id="OA-12--flat-miss-h" tabindex="-1">Flat miss</h2><p class="framewhy">SERVER 404, message shown whole.</p><section data-inv="OA-12/flat-miss" data-focus-after="o12f-msg" aria-labelledby="OA-12--flat-miss-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12f-hname"><p data-words="H-57" class="lanename" id="o12f-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12f-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12f-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12f-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12f-reason" class="reasonin" aria-required="true" type="text" value="On duty at the Campus Safety desk; I will call the contact on the card now." autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12f-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="o12f-weight" data-needs="o12f-reason" data-next="#OA-12--sending" data-missing="o12f-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12f-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="refused" role="status" id="o12f-msg" tabindex="-1">No handoff record is available.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--session-ended" aria-labelledby="OA-12--session-ended-h"><p class="framelabel">OA-12/session-ended · reference ceremony</p><h2 id="OA-12--session-ended-h" tabindex="-1">The session ended during the claim</h2><p class="framewhy">SERVER 401. Nothing was recorded; the reason is kept; the sign-in card is offered. The same request_id survives for the replay after sign-in.</p><section data-inv="OA-12/session-ended" data-focus-after="o12z-msg" aria-labelledby="OA-12--session-ended-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">no operator signed in</span></span></header><section class="handoffs" aria-labelledby="o12z-hname"><p data-words="H-57" class="lanename" id="o12z-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12z-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12z-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12z-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12z-reason" class="reasonin" aria-required="true" type="text" value="On duty at the Campus Safety desk; I will call the contact on the card now." autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12z-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="o12z-weight o12z-missing" data-needs="o12z-reason" data-next="#OA-12--sending" data-missing="o12z-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12z-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="unarmed" id="o12z-missing">Not armed: no operator is signed in. Sign in below; your reason and this request stay here.</p><p class="refused" role="status" id="o12z-msg" tabindex="-1">this seat has no witnessed session — an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately.</p><section class="card signin" aria-label="Operator sign-in"><h3 id="o12z-signin">Sign in to the console</h3><form action="#" data-signin="#SE-1--signed-in-again"><label for="o12z-h">Operator handle</label><input id="o12z-h" autocomplete="username" value=""><label for="o12z-p">Password</label><input id="o12z-p" type="password" autocomplete="current-password" value=""><button type="submit" class="fill">Sign in</button></form></section></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--result-not-confirmed" aria-labelledby="OA-12--result-not-confirmed-h"><p class="framelabel">OA-12/result-not-confirmed · reference ceremony</p><h2 id="OA-12--result-not-confirmed-h" tabindex="-1">The result is not confirmed</h2><p class="framewhy">SERVER 503. The screen re-reads, keeps the same request_id and offers the same request again, through the same hold; it never mints a new one for the same press.</p><section data-inv="OA-12/result-not-confirmed" data-focus-after="o12k-msg" aria-labelledby="OA-12--result-not-confirmed-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12k-hname"><p data-words="H-57" class="lanename" id="o12k-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12k-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12k-0-row"><div class="esckick"><span data-words="H-60">[his sentence: the classification of a handoff nobody has claimed]</span> <span class="mono">unassigned</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">none</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><div class="escact"><label class="reasonlabel" for="o12k-reason"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> <span class="req">(required)</span></label><input id="o12k-reason" class="reasonin" aria-required="true" type="text" value="On duty at the Campus Safety desk; I will call the contact on the card now." autocomplete="off"><p class="termsmeta">request_id rq-0091-7c2e · made by this screen · kept for a retry</p><div class="actrow"><button type="button" class="fill signhold" id="o12k-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="o12k-weight" data-needs="o12k-reason" data-next="#OA-12--second" data-missing="o12k-missing"><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span><small><span data-words="H-64">[his sentence: the claim's reason question, hold label and accountability line]</span> · Dean Rivera</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="o12k-weight"><b data-words="H-65">[his sentence: the consequence of claiming: this seat owns the follow-through, and it is not a claim that the person is safe]</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">ownership of the follow-through · never a reach, never a person safe</span></p></div><p class="refused" role="status" id="o12k-msg" tabindex="-1">The claim’s result is not confirmed. The handoffs were read again and this one still shows no owner. Hold again to replay the same request, <span class="mono">rq-0091-7c2e</span>; a replay changes nothing if the first one landed.</p></div><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-12--second" aria-labelledby="OA-12--second-h"><p class="framelabel">OA-12/second · reference ceremony</p><h2 id="OA-12--second-h" tabindex="-1">The same request, replayed</h2><p class="framewhy">The same episode comes back and nothing changes. A different seat’s later claim would be refused-already-owned.</p><section data-inv="OA-12/second" data-focus-after="o12v-msg" aria-labelledby="OA-12--second-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="handoffs" aria-labelledby="o12v-hname"><p data-words="H-57" class="lanename" id="o12v-hname">[his sentence: the name of the emergency-handoffs card, as a screen reader announces it]</p><div class="regbox" data-register="R-17"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-17</span> — the emergency-handoffs card exists, in the Escalations grammar, and stands first in the room (R-2). A row is amber only on first_deadline_missed_at, a recorded fact. A refusal arrives as {code, message}; this card shows the message, and the build needs a reader for that object. Each claim stands on its row, under the handoff’s own record (its attempts and deadlines), with the door to the card’s room beside it.</p></div><div class="card esccard"><div class="escwhat" id="o12v-count" tabindex="-1">4 · <span data-words="H-59">[his sentence: the count line of the emergency-handoffs card, with what the count is a count of]</span></div><div class="esc" id="o12v-0-row"><div class="esckick"><span data-words="H-61">[his sentence: the classification of a handoff a named seat owns]</span> <span class="mono">active</span></div><div class="escwho">ep-0091 · crd-4470</div><div class="escwhy"><span class="mono">phase: awaiting_human</span></div><div class="escmeta">origin <span class="mono">02:04</span> · <span class="mono">6m</span> ago · first due <span class="mono">02:14</span> · owner <span class="mono">dean-rivera (active)</span></div><ul class="escmeta"><li>attempt 1 · <span class="mono">queued</span> · <span class="mono">c-1</span> · <span class="mono">02:04</span></li></ul><p class="result" role="status" id="o12v-msg" tabindex="-1">Replayed <span class="mono">rq-0091-7c2e</span>: the same episode came back, owner <span class="mono">dean-rivera</span>. Nothing changed.</p><div class="rowdoor"><a class="quiet" href="#OA-12--rows">Open the case-room</a><span class="escmeta"><span class="mono">?card=crd-4470</span></span></div></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+
+<p class="framewhy" id="strip-note">Prototype note: the safety line above is the member surface’s line as the console renders it today, in the built order (it stands above the sandbox strip, R-32). Its member palette is not carried here, because this file may hold no colour but the console’s sealed tokens; its words and links are as built. Its “Is this an emergency?” link opens the member’s emergency guidance in the product and is not part of this prototype.</p>
+</main>
+<script>
+(function () {
+  var HOLD_MS = 900;
+  function go(to) { if (!to) return; if (to.charAt(0) === '#') { location.hash = to; } else { location.href = to; } }
+  function visible(s) { return /[^\s\u200b\u200c\u200d\u2060\ufeff]/.test(s || ''); }
+  function armed(btn) {
+    var ids = (btn.getAttribute('data-needs') || '').split(/\s+/).filter(Boolean);
+    if (!ids.length) return;
+    var ok = ids.every(function (id) {
+      var el = document.getElementById(id); if (!el) return false;
+      if (el.tagName === 'FIELDSET') return !!el.querySelector('input:checked');
+      return visible(el.value);
+    });
+    btn.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    var note = document.getElementById(btn.getAttribute('data-missing'));
+    if (note) note.textContent = ok ? '' : note.getAttribute('data-text') || note.textContent;
+  }
+  document.querySelectorAll('[data-ceremony="hold"]').forEach(function (btn) {
+    var t = null;
+    var note = document.getElementById(btn.getAttribute('data-missing'));
+    if (note) note.setAttribute('data-text', note.textContent);
+    function stop() { if (t) { clearTimeout(t); t = null; } btn.classList.remove('holding'); }
+    function start() {
+      if (btn.getAttribute('aria-disabled') === 'true' || t) return;
+      btn.classList.add('holding');
+      t = setTimeout(function () { t = null; btn.classList.remove('holding'); go(btn.getAttribute('data-next')); }, HOLD_MS);
+    }
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') e.preventDefault();
+      if (e.key === ' ' && !e.repeat) { e.preventDefault(); start(); }
+    });
+    btn.addEventListener('keyup', function (e) { if (e.key === ' ') stop(); });
+    btn.addEventListener('pointerdown', start);
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(function (ev) { btn.addEventListener(ev, stop); });
+    btn.addEventListener('click', function (e) { e.preventDefault(); });
+    var ids = (btn.getAttribute('data-needs') || '').split(/\s+/).filter(Boolean);
+    ids.forEach(function (id) {
+      var el = document.getElementById(id); if (!el) return;
+      el.addEventListener('input', function () { armed(btn); });
+      el.addEventListener('change', function () { armed(btn); });
+    });
+  });
+  document.querySelectorAll('button[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () { if (b.getAttribute('aria-disabled') !== 'true') go(b.getAttribute('data-go')); });
+  });
+  document.querySelectorAll('button[data-reveal]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var r = document.getElementById(b.getAttribute('data-reveal')); if (!r) return;
+      r.hidden = false; b.setAttribute('aria-expanded', 'true');
+      var f = r.querySelector('[tabindex="-1"]'); if (f) f.focus();
+    });
+  });
+  document.querySelectorAll('form[data-signin]').forEach(function (f) {
+    f.addEventListener('submit', function (e) { e.preventDefault(); go(f.getAttribute('data-signin')); });
+  });
+  function place() {
+    var id = decodeURIComponent(location.hash.slice(1)); if (!id) return;
+    var box = document.getElementById(id); if (!box || !box.classList.contains('framebox')) return;
+    var sec = box.querySelector('[data-inv]');
+    var f = sec && sec.getAttribute('data-focus-after');
+    var el = (f && document.getElementById(f)) || box.querySelector('h2');
+    if (el) el.focus();
+  }
+  window.addEventListener('hashchange', place);
+  place();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" class="member">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report a campus issue — words not taken</title>
+<link rel="stylesheet" href="../member.css">
+</head>
+<body>
+<header class="standing">
+<div class="band" role="note" aria-label="Emergency guidance"><div class="col">
+<p data-w="P-SAFE-WEB" class="line"><strong>Emergency?</strong> Call <a class="tel" dir="ltr" href="tel:911">911</a> now, or Campus Safety at <span class="nb"><a class="tel" dir="ltr" href="tel:555-0199">555-0199 (demo)</a>.</span> This page never waits on AI for an emergency.</p>
+<p class="helplink"><a data-w="P-SAFE-WEB-LINK" href="M-08.a.html">Is this an emergency?</a></p>
+</div></div>
+<div class="col markrow"><small class="pagemark" data-w="MARK-PAGE">DRAFT, not locked</small><p class="helpstatus" role="status" aria-live="polite" data-standing-help-status></p></div>
+
+</header>
+<main class="col">
+<h1><span data-w="B-RP-TITLE">Report a campus issue</span></h1>
+<p data-w="P-RP-ID" class="who">Reporting as member-demo@example.edu (local dev session — fictional).</p>
+<section class="one card arrive" id="report-status" role="status" tabindex="-1">
+<p data-w="P-RP-ADMITTED" class="said"><strong>Received.</strong> Your report is on the record.</p>
+<p><span data-w="D-RP-KEEP">Keep this link to see what happens to your report. We cannot give it to you again.</span> <small class="mark">DRAFT — not seated</small></p>
+<p><a class="waylink" data-receipt-link href="M-11.a.html"><span data-w="B-RP-LINK">Your report's status</span><span class="go" aria-hidden="true">→</span></a></p>
+<p class="copyrow" hidden data-copy><button type="button" class="quiet" data-copy-btn><span data-w="NEW">Copy the link</span></button> <span role="status" data-copy-status></span></p>
+
+</section>
+<section class="rest" aria-labelledby="rest-h">
+<h2 id="rest-h"><span data-w="NEW">More on this page</span></h2>
+<section class="actfold" aria-labelledby="ct-label">
+<details class="fold" open>
+<summary><span id="ct-label" data-w="D-CT-LABEL">What is wrong with how this was handled?</span> <small class="mark">DRAFT — not seated</small></summary>
+<div class="inner">
+<form method="get" action="M-07.b.html">
+
+<p class="err" id="ct-err"><span data-w="NEW">These words could not be taken as they stand. Change them, then send again.</span></p>
+<textarea class="field" id="contest-why" required maxlength="20000" rows="4" aria-labelledby="ct-label" aria-describedby="ct-err" aria-invalid="true" autofocus>The door was marked fixed but it still will not open from outside.</textarea>
+<p class="his fieldgap" data-his="H-07">[his sentence, if he wants one: what she is told, before she sends a report or a contest, about what is kept and that it cannot be taken back]</p>
+
+<div class="act"><button class="fill" type="submit"><span data-w="D-CT-BUTTON">Say this is wrong</span></button> <small class="mark">DRAFT — not seated</small></div>
+</form>
+</div>
+</details>
+
+</section>
+</section>
+</main>
+<footer class="route col">
+<p><a class="his" data-his="H-29" href="M-28.b.html">[his sentence: the words of the route by which a person asks a named human about what the system holds on her]</a></p>
+</footer>
+<nav class="proto col" aria-labelledby="proto-h">
+<p><span data-w="NEW" class="kickp">Prototype scaffolding, not a page of the product.</span> <span id="proto-h" data-w="NEW">State</span> <span data-w="NEW">M-07.f</span>: <span data-w="NEW">Her words were refused as they stand. Builder's error words, tied to the field; her words kept.</span></p>
+<p><span data-w="NEW">Leads to:</span> <a href="M-07.b.html">M-07.b</a></p>
+<p><a href="../index.html"><span data-w="NEW">The board</span></a><a href="../states.html"><span data-w="NEW">Every state</span></a></p>
+</nav>
+<script>
+/* R-17: copying her link collects nothing; without script the control is not shown. Nothing is stored. */
+(function(){var row=document.querySelector('[data-copy]');var a=document.querySelector('[data-receipt-link]');
+if(!row||!a||!navigator.clipboard)return;row.hidden=false;var s=row.querySelector('[data-copy-status]');
+row.querySelector('[data-copy-btn]').addEventListener('click',function(){navigator.clipboard.writeText(a.href).then(
+function(){s.textContent='Copied.'},function(){s.textContent='This browser did not allow copying. Press and hold the link instead.'})})})();
+</script>
+</body>
+</html>

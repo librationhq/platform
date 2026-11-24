@@ -1,0 +1,1453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every state · Owed lanes</title>
+<meta name="description" content="Every state of variant 2, linked">
+<style>
+/* ═══ console-tokens.css, copied unchanged from web/src/console/ ═══ */
+/* ============================================================================
+   THE OPERATOR CONSOLE — token sheet. THE ONE HOME OF COLOUR.
+
+   Extracted from the founder's locked design,
+   `design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html` (locked
+   2026-08-11, "Locked — build it"). The law that reads this file is
+   `design/console/DESIGN.md`; every `L<n>` below cites the candidate.
+
+   The physics (DESIGN.md §1):
+     · darkness means all is well; illumination means deviation
+     · chroma is earned by state — teal for the sealed record, amber for
+       attention, alarm ONLY for truth-of-breakage
+     · interaction is carried by INK (fill, weight, ring) — never by hue
+     · elevation is LIGHT, never a border
+     · Switzer for every human word; JetBrains Mono for only what the
+       machine produced
+
+   DARK IS PRIMARY (the field this was composed on); light DERIVES and runs
+   the same physics (L20, L249).
+
+   ── THE SCOPING CONTRACT ────────────────────────────────────────────────
+   Everything lives under `.console`, never `:root`. This is not style: the
+   member surface at `web/src/tokens.css` already owns `:root` with the
+   `--lb-*` palette, and two palettes on one root is a collision that shows
+   up as a wrong colour in someone else's screen. The lineage does the same
+   thing for the same reason (the demo's pulse-tokens.css scopes everything
+   under `.pulse` / `.drive` "so the palette cannot leak to any other root").
+   The candidate itself uses `:root` because it is a standalone artifact
+   with one surface on the page.
+   ========================================================================= */
+
+.console {
+  /* ── the field · L24 ────────────────────────────────────────────────── */
+  --field: #0d0e10;
+  --raised: #17181b;
+  --raised-hi: #1b1c20;
+  --sunk: #08090b;
+
+  /* ── hairlines + lift · L25, L26, L34, L35 ──────────────────────────── */
+  --hair: rgba(235, 237, 240, .09);
+  --hair2: rgba(235, 237, 240, .055);
+  --hair-strong: rgba(235, 237, 240, .18);
+  --top-hi: rgba(255, 255, 255, .055);
+  --sh1: 0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0, 0, 0, .85);
+  --sh2: 0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0, 0, 0, .9);
+
+  /* ── ink · L27, L28, L29 ────────────────────────────────────────────── */
+  --ink: #e8eaed;
+  --ink-soft: #a9b3c9;
+  --ink-muted: #8792ab;
+  --acc: #e8eaed;          /* NOTE: equals --ink. The accent is not a hue. */
+  --acc-hi: #ffffff;
+  --on-acc: #101214;
+  --acc-line: rgba(232, 234, 237, .22);
+  /* DECLARED AND UNUSED in the candidate (L29). Reserved for an
+     active/selected state; kept because deleting a founder token is not
+     mine to do. DESIGN.md §11-A5. */
+  --acc-wash: #1d1f24;
+
+  /* THE A1 CURE — NOT IN THE CANDIDATE. DESIGN.md §11-A1.
+     L71 hardcodes `rgba(16,18,20,.72)` for `.fill small`. In LIGHT the fill
+     face is dark (--acc:#1b1d20) with white text, so that dark ink computes
+     to 1.08:1 — INVISIBLE. The string it hides is "signs R. Okafor · reason
+     required · sealed": the accountability line naming who signs. Its
+     sibling `.sealbtn small` (L208) has the identical shape and IS cured at
+     L268, which is the evidence this was an oversight. The name is the
+     lineage's own (`--pl-on-acc-soft`). FLAGGED for the founder. */
+  --on-acc-soft: rgba(16, 18, 20, .72);
+
+  /* ── the earned chroma · L30–L33 ────────────────────────────────────── */
+  --seal: #46b99a;
+  --seal-text: #5fcbad;
+  --seal-wash: #0c1b18;
+  --seal-line: rgba(70, 185, 154, .3);
+  /* the export fill's gradient — L206–208 (dark) / L267 (light).
+     NOTE (DESIGN.md §11-A12): in DARK the candidate draws the gradient
+     #5fcbad → #46b99a, i.e. (--seal-text → --seal); in LIGHT it draws
+     #0f6f5c → #0d5f4f, i.e. (--seal → --seal-deep). This sheet models
+     BOTH themes as (--seal → --seal-deep), which makes the dark gradient
+     FLAT and drops the founder's lighter dark top stop. Kept as recorded;
+     flagged, not decided. */
+  --seal-deep: #46b99a;
+  --on-seal: #04140f;
+  /* THE A9 CURE — DESIGN.md §11-A9. The export button's caption
+     (".sealbtn small", L208 dark / L268 light) is the seal register's twin
+     of `.fill small`, and the LIGHT half it was cited as the cure FOR is
+     itself under AA: rgba(255,255,255,.75) on the gradient's TOP stop
+     #0f6f5c computes to 4.18:1. No token expressed it at all, so a builder
+     had to hardcode the literal the §12 guard then rejects. Dark is the
+     founder's own value, as-drawn (it clears both stops at 4.64:1); light
+     is raised to the alpha that clears BOTH stops (4.88:1 / 5.99:1). */
+  --on-seal-soft: rgba(4, 20, 15, .72);
+
+  --struct-text: #909bb4;
+  --struct-wash: #14161a;
+
+  --warn-text: #e2ab55;
+  --warn-wash: #1d1610;
+  /* NOTE (DESIGN.md §11-A6): rgb(221,160,74) = #dda04a, which is NOT
+     --warn-text. --seal-line and --acc-line ARE exact. Kept as-drawn. */
+  --warn-line: rgba(221, 160, 74, .3);
+
+  /* ALARM IS FOR TRUTH-OF-BREAKAGE ONLY (L14, L358–360). Never urgency,
+     never "busy", never a refusal that worked. */
+  --alarm-text: #ec8580;
+  --alarm-wash: #211112;
+
+  /* ── the two permanent strips · L49–L55, L274–275 ───────────────────── */
+  /* The sandbox strip is an INVERTED surface in BOTH themes, so its inks are
+     theme-INDEPENDENT. THE A2 CURE (DESIGN.md §11-A2): L51 puts --warn-text
+     on it, and the light override (L266) re-darkens the background without
+     re-lighting the amber → #7d590f on #1b1d20 = 2.66:1, under AA, on the
+     word "SANDBOX" itself — the non-production marker. Pinned to the dark
+     amber, which reads 8.20:1 on the LIGHT strip (#1b1d20) and 10.19:1 on
+     the dark one (#000000). The 10.15 first recorded here was the DARK
+     strip's number quoted against the light strip's background. FLAGGED. */
+  --sandbox-field: #000000;
+  --sandbox-ink: #a9b3c9;
+  --sandbox-warn: #e2ab55;
+
+  /* ── type · L36, L37 ────────────────────────────────────────────────── */
+  --ui: 'Switzer', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', monospace;
+
+  /* ── the ladder (CLOSED SET · DESIGN.md §3.2) ───────────────────────── */
+  /* A builder uses a rung, never a new value. Recorded AS-DRAWN: the seven
+     ±0.5px clusters are almost certainly drawing artefacts, but collapsing
+     them is a judgment on the founder's drawing. DESIGN.md §11-A3. */
+  --fs-brief: 21px;      /* the calm brief · L89 */
+  --fs-count: 19px;      /* the audience number · L169 */
+  --fs-act: 18px;        /* the act title; the storm brief · L96, L116 */
+  --fs-case: 17px;       /* a case title · L126 */
+  --fs-brief-m: 16.5px;  /* the mobile brief · L220 */
+  --fs-body: 16px;       /* body; .terms b · L44, L99 */
+  --fs-entry-l: 15.5px;  /* a ledger headline · L193 */
+  --fs-entry: 15px;      /* .fill face; wells; entries; ask-well · L69, L97 */
+  --fs-btn-m: 14.5px;    /* the mobile fill · L227 */
+  --fs-link: 14px;       /* .ghost; safety line; doors; export · L72, L53 */
+  --fs-note: 13.5px;     /* grave bodies + inputs; corrections · L178, L197 */
+  --fs-meta: 13px;       /* THE MONO META VOICE; .quiet; kv; refs · L46, L75 */
+  --fs-caption: 12.5px;  /* sandbox; breakage; weight-note; who · L50, L101 */
+  --fs-fine: 12px;       /* export note; a ref's why · L209, L143 */
+  --fs-mast: 11.5px;     /* masthead meta; mobile terms · L87, L226 */
+  --fs-kicker: 11px;     /* THE KICKER VOICE; panel heads; times · L47, L133 */
+  --fs-chip: 10.5px;     /* .fill small; the verify chip · L71, L189 */
+  --fs-seal: 10px;       /* THE SEAL CHIP; provenance; labels · L79, L159 */
+  --fs-seal-m: 9px;      /* the mobile seal chip · L471 */
+
+  /* ── radius · L39 — radius means scale ──────────────────────────────── */
+  --r-sm: 7px;   /* an input inside a folded act */
+  --r-md: 11px;  /* buttons, wells, washes */
+  --r-lg: 14px;  /* cards */
+  --r-xl: 20px;  /* the page surface */
+
+  /* ── motion · L38, L493–522 ─────────────────────────────────────────── */
+  /* THE ONE EASING. Settling, never springing. No bounce exists here. */
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --dur-materialize: 260ms;   /* cases fade-rise 12px · L499 */
+  --dur-stagger: 40ms;
+  --dur-hold-sign: 900ms;     /* the ink ring fills · L503 */
+  --dur-hold-drain: 450ms;    /* early release drains at 2x · L503 */
+  --dur-freeze-cover: 180ms;  /* L507 */
+  --dur-freeze-throw: 3000ms; /* L507 — deliberation, not decoration */
+  --dur-theme: 200ms;         /* the world dims, never repaints · L510 */
+  --dur-seal-tick: 320ms;     /* the one earned animation · L522 */
+}
+
+/* ============================================================================
+   LIGHT DERIVES — the same physics · L249–L269
+   ========================================================================= */
+@media (prefers-color-scheme: light) {
+  .console {
+    --field: #f1f2f4;
+    --raised: #ffffff;
+    --raised-hi: #ffffff;
+    --sunk: #e5e7ea;
+
+    --hair: rgba(23, 25, 28, .1);
+    --hair2: rgba(23, 25, 28, .06);
+    --hair-strong: rgba(23, 25, 28, .2);
+    --top-hi: rgba(255, 255, 255, .55);
+    --sh1: 0 1px 2px rgba(20, 22, 25, .06), 0 2px 8px rgba(20, 22, 25, .05);
+    --sh2: 0 4px 14px rgba(20, 22, 25, .09), 0 10px 34px rgba(20, 22, 25, .08);
+
+    --ink: #1b1d20;
+    --ink-soft: #3a4459;
+    --ink-muted: #46536e;
+    --acc: #1b1d20;
+    --acc-hi: #26282c;
+    --on-acc: #ffffff;
+    --acc-line: rgba(27, 29, 32, .24);
+    --acc-wash: #e7e9ec;
+    --on-acc-soft: rgba(255, 255, 255, .75);  /* the A1 cure, light half */
+
+    --seal: #0f6f5c;
+    --seal-text: #0f6f5c;
+    --seal-wash: #e4f4ec;
+    --seal-line: rgba(15, 111, 92, .3);
+    --seal-deep: #0d5f4f;
+    --on-seal: #ffffff;
+    --on-seal-soft: rgba(255, 255, 255, .85);  /* the A9 cure, light half */
+
+    --struct-text: #4a5670;
+    --struct-wash: #eaecee;
+
+    --warn-text: #7d590f;
+    --warn-wash: #f5ecdd;
+    --warn-line: rgba(125, 89, 15, .32);
+
+    --alarm-text: #b3362e;
+    --alarm-wash: #f8e9e7;
+
+    /* the strip stays INVERTED; its amber stays the dark-theme amber (A2) */
+    --sandbox-field: #1b1d20;
+    --sandbox-ink: #ede9e0;
+    --sandbox-warn: #e2ab55;
+  }
+}
+
+/* ============================================================================
+   THE CONTRAST LEDGER — declared as DATA, proven by machine.
+
+   `packages/spine/tests/test_console_design.py` parses these directives and
+   computes real WCAG 2.x sRGB relative luminance for every pair, in both
+   themes, alpha-compositing translucent inks over their stated background.
+
+   The candidate claims "every text pair inside the proven set" (L11). That
+   claim was CHECKED, not taken, and the check found three defects — the
+   third of which the audit had already touched and mistaken for evidence
+   (A9). Against the candidate's ORIGINAL values, EVERY failure is in LIGHT:
+
+     the 32 pairs/theme audited first  ·  61 of 64 hold (dark 32/32, light
+       29/32) — --on-acc-soft on BOTH accent stops (A1) and --sandbox-warn
+       (A2);
+     the 34 pairs/theme declared here  ·  64 of 68 hold (dark 34/34, light
+       30/34) — the same three, plus --on-seal-soft on the seal gradient's
+       top stop (A9), whose two pairs this ledger did not have.
+
+   All three are cured above and pinned below. Tightest pair in the cured
+   palette: --on-seal-soft on --seal, 4.64:1 dark — the founder's own drawn
+   caption ink, kept as-drawn because it clears. Tightest that no cure
+   created: --alarm-text on --alarm-wash, 5.11:1 light.
+
+   SILENCE IS NEVER A PASS: the witness fails on an empty ledger, on a theme
+   that redeclares tokens with no pairs, and on a light pair missing its dark
+   mirror.
+
+   Form:
+       @contrast-dark  <fg-token> on <bg-token> >= <min>   -- why it matters
+       @contrast-light <fg-token> on <bg-token> >= <min>   -- why it matters
+
+   AA 4.5:1 for text, one flat floor, both themes — the lineage's rule.
+
+   @contrast-dark --ink on --field >= 4.5 -- the brief, headings, the field
+   @contrast-dark --ink-soft on --field >= 4.5 -- the rest-of-the-brief line
+   @contrast-dark --ink-muted on --field >= 4.5 -- attributions, meta, notes
+   @contrast-dark --ink on --raised >= 4.5 -- card headings, entry text
+   @contrast-dark --ink-soft on --raised >= 4.5 -- entry .said, corrections
+   @contrast-dark --ink-muted on --raised >= 4.5 -- kv keys, the ref why (TIGHTEST)
+   @contrast-dark --ink on --sunk >= 4.5 -- the ask-well input text
+   @contrast-dark --ink-soft on --sunk >= 4.5 -- the draft-well quote
+   @contrast-dark --ink-muted on --sunk >= 4.5 -- the ask-well placeholder
+   @contrast-dark --ink on --acc-wash >= 4.5 -- text on the active wash
+   @contrast-dark --ink-soft on --acc-wash >= 4.5 -- secondary on the wash
+   @contrast-dark --ink on --struct-wash >= 4.5 -- the caseact audience bold
+   @contrast-dark --ink-soft on --struct-wash >= 4.5 -- a correction body
+   @contrast-dark --ink-muted on --struct-wash >= 4.5 -- the caseact .aud
+   @contrast-dark --seal-text on --field >= 4.5 -- the seal chip
+   @contrast-dark --seal-text on --raised >= 4.5 -- kv .v.seal, panel heads
+   @contrast-dark --seal-text on --seal-wash >= 4.5 -- seal-register surfaces
+   @contrast-dark --warn-text on --field >= 4.5 -- a kicker on the field
+   @contrast-dark --warn-text on --raised >= 4.5 -- pcard kicker, mk.held
+   @contrast-dark --warn-text on --warn-wash >= 4.5 -- the critical band
+   @contrast-dark --alarm-text on --alarm-wash >= 4.5 -- the breakage bold
+   @contrast-dark --alarm-text on --raised >= 4.5 -- alarm text on a card
+   @contrast-dark --struct-text on --raised >= 4.5 -- rail h4, entry .prov
+   @contrast-dark --struct-text on --struct-wash >= 4.5 -- structural bands
+   @contrast-dark --on-acc on --acc >= 4.5 -- THE ACT: the fill button label
+   @contrast-dark --on-acc on --acc-hi >= 4.5 -- the fill gradient top
+   @contrast-dark --on-acc-soft on --acc >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-dark --on-acc-soft on --acc-hi >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-dark --on-seal on --seal >= 4.5 -- the export fill label
+   @contrast-dark --on-seal on --seal-deep >= 4.5 -- the export gradient
+   @contrast-dark --on-seal-soft on --seal >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-dark --on-seal-soft on --seal-deep >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-dark --sandbox-ink on --sandbox-field >= 4.5 -- the strip
+   @contrast-dark --sandbox-warn on --sandbox-field >= 4.5 -- "SANDBOX" (A2)
+
+   @contrast-light --ink on --field >= 4.5 -- the brief, headings, the field
+   @contrast-light --ink-soft on --field >= 4.5 -- the rest-of-the-brief line
+   @contrast-light --ink-muted on --field >= 4.5 -- attributions, meta, notes
+   @contrast-light --ink on --raised >= 4.5 -- card headings, entry text
+   @contrast-light --ink-soft on --raised >= 4.5 -- entry .said, corrections
+   @contrast-light --ink-muted on --raised >= 4.5 -- kv keys, the ref why
+   @contrast-light --ink on --sunk >= 4.5 -- the ask-well input text
+   @contrast-light --ink-soft on --sunk >= 4.5 -- the draft-well quote
+   @contrast-light --ink-muted on --sunk >= 4.5 -- the ask-well placeholder
+   @contrast-light --ink on --acc-wash >= 4.5 -- text on the active wash
+   @contrast-light --ink-soft on --acc-wash >= 4.5 -- secondary on the wash
+   @contrast-light --ink on --struct-wash >= 4.5 -- the caseact audience bold
+   @contrast-light --ink-soft on --struct-wash >= 4.5 -- a correction body
+   @contrast-light --ink-muted on --struct-wash >= 4.5 -- the caseact .aud
+   @contrast-light --seal-text on --field >= 4.5 -- the seal chip
+   @contrast-light --seal-text on --raised >= 4.5 -- kv .v.seal, panel heads
+   @contrast-light --seal-text on --seal-wash >= 4.5 -- seal-register surfaces
+   @contrast-light --warn-text on --field >= 4.5 -- a kicker on the field
+   @contrast-light --warn-text on --raised >= 4.5 -- pcard kicker, mk.held
+   @contrast-light --warn-text on --warn-wash >= 4.5 -- the critical band
+   @contrast-light --alarm-text on --alarm-wash >= 4.5 -- the breakage bold
+   @contrast-light --alarm-text on --raised >= 4.5 -- alarm text on a card
+   @contrast-light --struct-text on --raised >= 4.5 -- rail h4, entry .prov
+   @contrast-light --struct-text on --struct-wash >= 4.5 -- structural bands
+   @contrast-light --on-acc on --acc >= 4.5 -- THE ACT: the fill button label
+   @contrast-light --on-acc on --acc-hi >= 4.5 -- the fill gradient top
+   @contrast-light --on-acc-soft on --acc >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-light --on-acc-soft on --acc-hi >= 4.5 -- THE SIGNER'S NAME (A1)
+   @contrast-light --on-seal on --seal >= 4.5 -- the export fill label
+   @contrast-light --on-seal on --seal-deep >= 4.5 -- the export gradient
+   @contrast-light --on-seal-soft on --seal >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-light --on-seal-soft on --seal-deep >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-light --sandbox-ink on --sandbox-field >= 4.5 -- the strip
+   @contrast-light --sandbox-warn on --sandbox-field >= 4.5 -- "SANDBOX" (A2)
+   ========================================================================= */
+
+/* ============================================================================
+   ATOMS · DESIGN.md §5.1. Transcribed from L41–L80.
+   ========================================================================= */
+.console {
+  background: var(--field);
+  color: var(--ink);
+  font: var(--fs-body) / 1.6 var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.console *, .console *::before, .console *::after { box-sizing: border-box; }
+
+/* the two voices */
+.console .mono { font-family: var(--mono); }
+.console .meta {
+  font: 500 var(--fs-meta) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .kicker {
+  font: 500 var(--fs-kicker) / 1.6 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+/* THE ACT · L68–71 — a filled white-ink slab. No border; the fill IS the
+   weight. Its `small` names the signer and is never optional. */
+.console .fill {
+  background: linear-gradient(var(--acc-hi), var(--acc));
+  color: var(--on-acc);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-entry) / 1.2 var(--ui);
+  padding: 13px 22px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset,
+              0 2px 6px -2px rgba(0, 0, 0, .4);
+}
+.console .fill small {
+  display: block;
+  font: 500 var(--fs-chip) / 1.4 var(--ui);
+  color: var(--on-acc-soft);
+  margin-top: 3px;
+}
+
+/* the gentle alternative · L72–73 */
+.console .ghost {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  font: 500 var(--fs-link) / 1.2 var(--ui);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* a lateral move · L74–75 */
+.console .quiet {
+  background: none;
+  border: 1px solid var(--hair-strong);
+  color: var(--ink-soft);
+  border-radius: var(--r-md);
+  font: 500 var(--fs-meta) / 1.2 var(--ui);
+  padding: 10px 14px;
+}
+
+/* ELEVATION IS LIGHT, NEVER A BORDER · L76–78 */
+.console .card {
+  background: linear-gradient(var(--raised-hi), var(--raised));
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh1);
+}
+.console .well { background: var(--sunk); border-radius: var(--r-md); }
+
+/* the record's mark · L79–80 */
+.console .sealchip {
+  color: var(--seal-text);
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .sealchip::before { content: "\26D3 "; }
+
+/* FOCUS IS THE INK RING · L511–514 — 2px, offset 2px, every interactive
+   element. Never a hue. */
+.console :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* the two permanent strips · L49–55, L274–275 */
+.console .sandbox {
+  background: var(--sandbox-field);
+  color: var(--sandbox-ink);
+  text-align: center;
+  font: var(--fs-caption) / 1.6 var(--ui);
+  padding: 6px;
+}
+.console .sandbox b { color: var(--sandbox-warn); font-weight: 600; }
+.console .safety {
+  border-bottom: 1px solid var(--hair);
+  text-align: center;
+  font-size: var(--fs-link);
+  padding: 8px 14px;
+  color: var(--ink-muted);
+}
+.console .safety b { color: var(--ink-soft); font-weight: 600; }
+.console .safety .mono { font-size: var(--fs-meta); color: var(--ink); }
+
+/* the rail's key/value rows · L135–139 — teal is earned by the value being
+   the GOOD state, never by the row existing. */
+.console .kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-meta);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .kv:last-child { border-bottom: none; }
+.console .kv .k { color: var(--ink-muted); }
+.console .kv .v { font-weight: 500; }
+.console .kv .v.seal { color: var(--seal-text); }
+.console .kv .v.warn { color: var(--warn-text); }
+
+/* a rail card's heading · L133–134 */
+.console .railcard { padding: 14px 16px; margin-bottom: 14px; }
+.console .railcard h4 {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 9px;
+}
+
+/* MOTION CARRIES MEANING OR IT DOES NOT EXIST · L515–518.
+   The sign-hold (--dur-hold-sign 900ms) and the freeze throw
+   (--dur-freeze-throw 3000ms) KEEP their duration under reduced motion —
+   they are safety, not decoration (DESIGN.md §7.5).
+
+   AND THE EXEMPTION IS IN THE SELECTOR, because a comment is not a rule:
+   the cut before this one said those two survive and then cut them with a
+   blanket `.console *` at 1ms !important — the deliberation time the
+   founder drew was deleted for exactly the operator least able to afford
+   losing it. An element that spends a SAFETY duration marks itself
+   `data-safety-motion` and the override does not reach it (nor its own
+   ::before/::after — the hold ring is a pseudo-element). Everything else
+   still cuts. The marker, not a class list, and BOTH components that carry
+   it have now arrived under it without this block changing a character:
+   `.holdring` (the 900ms signature) and `.freezering` (R2's 3000ms throw,
+   which was unbuilt and unruled — §11-A7 — when this was written). Marking
+   the BEHAVIOUR invented no component name, and that is exactly why the
+   second one cost nothing. DESIGN.md §11-A10. */
+@media (prefers-reduced-motion: reduce) {
+  .console *:not([data-safety-motion]),
+  .console *:not([data-safety-motion])::before,
+  .console *:not([data-safety-motion])::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* ═══ console-shell.css, copied unchanged from web/src/console/ ═══ */
+/* ============================================================================
+   THE CONSOLE SHELL — §6's SPINE, (phase 2) THE LEDGER SCREEN (DESIGN.md
+   §5.7), AND (phase 2b) THE CASE-ROOM'S READ HALF (DESIGN.md §5.6).
+
+   **THE HEADING ABOVE SAID "THE SPINE ONLY" AND PHASE 2 MADE THAT FALSE, so
+   it was widened rather than left standing** — and phase 2b widened it again
+   for the same reason. A stylesheet whose own comment describes a smaller
+   file than it is, is the same defect as a test whose name describes a
+   smaller property than it holds. The screens' rules are in THIS file rather
+   than a sheet each because the design guard reads the whole directory either
+   way, and one sheet per screen is a file per screen.
+
+   PILOT ARC A · phase 1B. Everything here is layout, transcribed from the
+   founder's locked candidate
+   (`design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html`); every
+   `L<n>` cites it.
+
+   **NO COLOUR LIVES HERE.** The palette has exactly one home
+   (DESIGN.md §2.0 / §12) and this file may only reach it through a
+   `--token`. `packages/spine/tests/test_console_design.py` now scans this
+   file — before phase 1B it scanned zero.
+
+   **AND NO FONT SIZE THAT IS NOT A RUNG.** The ladder is a closed set
+   (§3.2): a builder uses a rung, never a new value. The candidate's raw
+   px values below are named by their rung in the comment. That sentence
+   was an assertion until the ladder and voices witnesses were pointed at
+   this file too — they read the token sheet alone, which is the one place
+   a builder never writes, so a `21.3px` here passed the design gate. They
+   read it now.
+   ========================================================================= */
+
+/* The member surface's `web/src/tokens.css` styles the bare `main` element
+   at `max-width:40rem` for the reporter's reading column — it is imported by
+   `router.tsx` for the whole app, so it reaches this page too. The console's
+   page is 1040px (§6) and its strips are full-bleed; it must not inherit a
+   member rule it never asked for. Scoped override, not an edit to a sheet
+   this phase does not own. */
+main.console {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  /* the field is the resting state of everything (L1) — it is the page,
+     not a box on one. */
+  min-height: 100vh;
+}
+
+/* THE APP FRAME · L64–65 + §6's page rule.
+   §7.6 keeps `.surface` ("the page container, and it DOES carry into the
+   product as the app frame") and discards `.frame` (L63) as artifact
+   scaffolding — so the page rule §6 states (max-width 1040px) lands here,
+   on the one container that survives.
+
+   NOT TRANSCRIBED: `.frame`'s `padding:0 24px` gutter. It is a property of
+   the discarded class, and the surface's own 32px inner padding is wider
+   than it — no content ever reaches the edge. Below 1040px the field simply
+   stops being visible beside the frame. Recorded, not decided — §11-A18. */
+.console .surface {
+  max-width: 1040px;
+  margin: 0 auto;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  box-shadow: var(--sh2);
+  /* §6: storm / case-room / ledger padding (L115). The shell carries the
+     rail, which is a storm fixture (§5.5), so it takes the storm rung. The
+     screen classes `.calm` (L83) and `.storm` (L115) arrive with the
+     screens themselves — this phase builds neither. */
+  padding: 36px 32px 48px;
+}
+
+/* THE MASTHEAD · L84–87. "The operator's name is on screen at all times"
+   (§6) — which is why it belongs to the shell and not to a screen.
+
+   AS-DRAWN, AND THE READING IS FLAGGED: the candidate draws `.mast` only on
+   the calm screen (L282) and caps it at 640px — the calm reading column's
+   width. On a shell that also carries the rail, a 640px masthead sits
+   centred above a 1040px room. The other reading is that the cap belongs to
+   the calm SCREEN and the masthead spans the frame. That is a judgment on
+   his drawing, so it is recorded here as-drawn and raised for his ruling as
+   §11-A15. */
+.console .mast {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 auto 44px;
+  max-width: 640px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* L86 — 15px is `--fs-entry`; `.34em` is the wordmark's own tracking and is
+   reserved to it alone (§3.2). */
+.console .wordmark {
+  font: 600 var(--fs-entry) / 1 var(--ui);
+  letter-spacing: .34em;
+}
+/* L87 — 11.5px is `--fs-mast`. The mono meta voice carries campus · time ·
+   the named seat. */
+.console .mast .meta {
+  color: var(--ink-muted);
+  font-size: var(--fs-mast);
+}
+
+/* THE ROOM · L119–120 — content | rail, collapsing at 920px.
+   The rail is pinned to the second column rather than given an empty
+   sibling to sit beside: this phase has no content column, and a phantom
+   `<div>` that exists only to push a grid cell is scaffolding (§7.6's
+   whole point). §7.1: nothing to do is nothing rendered — never filler. */
+.console .room {
+  display: grid;
+  grid-template-columns: 1fr 288px;
+  gap: 16px;
+}
+.console .rail {
+  grid-column: 2;
+}
+@media (max-width: 920px) {
+  .console .room {
+    grid-template-columns: 1fr;
+  }
+  .console .rail {
+    grid-column: auto;
+  }
+}
+
+/* ============================================================================
+   THE LEDGER · SCREEN 4 (DESIGN.md §5.7) — the sealed-record read surface.
+   Transcribed from L183–L209 and L144–L146; every colour a token, every size
+   a rung, per §2.0 and §3.2.
+   ========================================================================= */
+
+/* L184 — a single column, and TIME IS THE SPINE. */
+.console .ledgrid {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* L185–189. The header states the chain's condition, and §5.7 makes both
+   numbers law: "entry count and break count are BOTH shown; 'verified'
+   without '0 breaks' is a soft claim." */
+.console .lhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+/* 21px is `--fs-brief` */
+.console .lhead h3 {
+  font: 600 var(--fs-brief) / 1.3 var(--ui);
+}
+.console .lhead .verify {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+}
+.console .lhead .verify .sealchip {
+  font-size: var(--fs-chip);
+}
+
+/* L190–195 — `74px | 1fr`, the timestamp right-aligned and mono because the
+   machine minted it (§3.1). */
+.console .lentry {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .lentry .when {
+  text-align: right;
+  font: 500 var(--fs-kicker) / 1.7 var(--mono);
+  color: var(--ink-muted);
+}
+/* L193's rule, on `h4` rather than his `h5` — the level moved so the outline
+   has no hole once §7.6's `.screenhead h2` is (correctly) not built; the font
+   is his, unchanged. `Ledger.tsx` carries the full note and the axe finding
+   that forced it. */
+.console .lentry h4 {
+  font: 600 var(--fs-entry-l) / 1.4 var(--ui);
+}
+/* **§5.7'S LAW ABOUT THE FACE, MADE TRUE** — *"a mapped headline is Switzer
+   …, an unmapped one keeps `.mono`, because a machine term set in the human
+   face reads as something a person wrote."* It was INERT: `Ledger.tsx` put
+   `.mono` on faithfully and `.console .mono` (0,2,0) lost the cascade to the
+   rule above (0,2,1), so `notice.dispatched` rendered in Switzer in a real
+   browser while three witnesses read the className and passed. Only the
+   FAMILY moves — the weight, the rung and the leading are the headline's
+   either way; a mono headline is his machine's word in his machine's face,
+   not a smaller heading. `Ledger.test.tsx` computes the winning rule off
+   these sheets so inert specificity cannot come back quietly. */
+.console .lentry h4.mono {
+  font-family: var(--mono);
+}
+.console .lentry .who {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin: 1px 0 3px;
+}
+.console .lentry .who b {
+  color: var(--ink-soft);
+}
+
+/* THE BREAKAGE PANEL · L144–146 — the alarm register's one home.
+   §2.3: "truth-of-breakage ONLY"; §7.3: a refusal is NOT breakage and takes
+   ink, never alarm. The candidate ships this panel on the storm rail with
+   nothing to say; here it has something to say only when the walk found a
+   break, and `Ledger.tsx` is what refuses to render it otherwise. */
+.console .breakage {
+  background: var(--alarm-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .breakage b {
+  color: var(--alarm-text);
+}
+
+/* THE EXPORT · L205–209 — "the ONLY `.fill` in the system that is not ink"
+   (§5.7), because the act is the record proving itself.
+
+   THE GRADIENT IS THE SHEET'S TWO-TOKEN MODEL, NOT THE CANDIDATE'S FOUR
+   LITERALS: `--seal → --seal-deep` is exact in light and collapses the dark
+   gradient to one colour. That is §11-A12, recorded and unruled — naming
+   `--seal-text` as the dark top stop would fix it in one line and would be a
+   change to his drawing. */
+.console .exportrow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.console .sealbtn {
+  background: linear-gradient(var(--seal), var(--seal-deep));
+  color: var(--on-seal);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-link) / 1.2 var(--ui);
+  padding: 12px 18px;
+}
+/* L208 — the caption §11-A9 minted `--on-seal-soft` for, because no token
+   could say it and a builder had to hardcode the literal §12 then rejects. */
+.console .sealbtn small {
+  display: block;
+  font: 500 var(--fs-seal) / 1.4 var(--ui);
+  color: var(--on-seal-soft);
+  margin-top: 3px;
+}
+.console .exportnote {
+  font-size: var(--fs-fine);
+  color: var(--ink-muted);
+  max-width: 320px;
+}
+
+/* ============================================================================
+   THE CASE-ROOM · SCREEN 3 (DESIGN.md §5.6) — the notice/case READ half.
+   The grave acts are still owed; the freeze switch (§5.8) is BUILT since R2
+   and lives on the RAIL, a campus-wide act on a seat-scoped surface rather
+   than a card's. So this is still the EVIDENCE column's grammar, not the
+   `1.5fr 1fr` grid (L154-155), which lands with its act half. Every colour a
+   token, every size a rung.
+   ========================================================================= */
+
+/* the read column — the evidence side (L154); it reads at the ledger
+   column's width until its act half arrives to make the room a grid. */
+.console .caseroom { max-width: 760px; }
+
+/* a notice — a raised thing (L76-77) at the act rung's body padding (L94). */
+.console .casenote { padding: 20px 22px; margin-bottom: 16px; }
+/* a case title · L126 — 17px is `--fs-case`. */
+.console .casenote h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 4px 0 12px;
+}
+
+/* the notice's kicker · L295/L339 — the machine STATE (struct-text) by
+   default, amber only when the state earns attention (§5.4). */
+.console .notekick { color: var(--struct-text); margin-bottom: 2px; }
+.console .notekick.attn { color: var(--warn-text); }
+
+/* §5.6's EVIDENCE ENTRY · L157-164 — `.said` (15px = `--fs-entry`) over
+   `.prov` (10px mono = `--fs-seal`, uppercase, struct-text). */
+.console .entry { padding: 9px 0; border-bottom: 1px solid var(--hair2); }
+.console .entry:last-child { border-bottom: none; }
+.console .entry .said {
+  display: block;
+  font: var(--fs-entry) / 1.4 var(--ui);
+  color: var(--ink);
+}
+.console .entry .prov {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+/* .presumed — SIGNAL ONE and SIGNAL TWO (L161-163): the claim LEANS (italic)
+   on an UNFINISHED line (dotted). Signal three — `presumed` + `no human has
+   confirmed it` in amber (`.prov b`) — is minted by `Entry.tsx` on every
+   presumed entry, so no caller can drop it. */
+.console .entry.presumed .said {
+  font-style: italic;
+  color: var(--ink-soft);
+  border-bottom: 1px dotted var(--hair-strong);
+  padding-bottom: 4px;
+}
+.console .entry.presumed .prov b { color: var(--warn-text); font-weight: 600; }
+/* .withheld · L164 — ink-soft, and it says it is withheld and why. */
+.console .entry.withheld .said { color: var(--ink-soft); }
+
+/* the delivery-honesty panel · L399-403 — a required fixture of a surface
+   that sends. */
+.console .deliverypanel { margin-top: 14px; }
+.console .nodeliv { font-size: var(--fs-caption); color: var(--ink-muted); }
+
+/* the fates that did not go · §5.7 L432-435 — a mark + a count + a reason.
+   The marks are the only 700 weight in the type system (§3.2). `◦` is amber
+   (a suppression honored); `✕` is INK, never alarm — a refusal that worked
+   is the system behaving (§7.3, L204). */
+.console .fate {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  padding: 4px 0;
+}
+.console .fate b { font-weight: 700; }
+.console .fate.held b { color: var(--warn-text); }
+.console .fate.gone b { color: var(--ink-soft); }
+
+/* the confession linkage · §5.6/§5.7 L437-443 — on a structural band, the
+   `corrects …` label in amber (the founder's own correction pairing). */
+.console .confession {
+  margin-top: 10px;
+  background: var(--struct-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .confession b { color: var(--warn-text); }
+
+/* ============================================================================
+   THE ACT PANEL · §5.6 L389-397 + §5.2's ACTION ROW (L100, L306) — the
+   hold-to-sign. THIS IS DRAWN, where the freeze switch was only SPECIFIED
+   (§11-A7, blessed at R2 and built at the foot of this sheet from what §5.8
+   does specify): the candidate gives the act card's order (kicker → title →
+   terms →
+   action row), the `.fill` + its `small`, the weight-note carrying the
+   consequence IN PEOPLE, and the 900ms ink ring (§7.5 L500-503). Nothing here
+   invents a face; the `.capbar` (audience-against-cap) is NOT built because no
+   cap read exists — a proportion drawn from a cap nobody served would be the
+   invention this house refuses. Every colour a token, every size a rung.
+   ========================================================================= */
+.console .theact { margin-top: 16px; }
+/* the act title · L96 — 18px is `--fs-act`. */
+.console .theact h4 {
+  font: 600 var(--fs-act) / 1.3 var(--ui);
+  margin: 2px 0 10px;
+}
+
+/* §5.3's DRAFT WELL (`.well.draftwell`, L297-299) — THE WORDS THIS NOTICE
+   WILL SEND, in the fixed order the section names: kicker → title → DRAFT
+   WELL → terms → action row.
+
+   **PORTED FROM THE LOCKED CANDIDATE, NOT DESIGNED HERE** — L97 is
+   `padding:13px 15px; font-size:15px; line-height:1.55; color:var(--ink-soft);
+   margin:10px 0 12px`, and every one of those five carries across. The single
+   change is that `15px` is spelled as its rung: `--fs-entry` IS 15px and the
+   token sheet's own comment for it already reads "wells" (§3.2's ladder is a
+   closed set, and a raw px in a component sheet is what makes it stop being
+   one). `.well`'s sunk ground and radius are already in the token sheet, so
+   this rule adds only what `.draftwell` adds.
+
+   **THE SOFT INK AND THE TYPOGRAPHIC QUOTES ARE THE MEANING, NOT THE STYLE**
+   (DESIGN.md §5.3): they say the words are *"the machine's proposed words,
+   visibly not yet the operator's"*. That is drawn for the PRE-SIGNATURE
+   state, which is the state this well renders in — an approvable notice has
+   no approval (`record_approval` writes the pointer as it leaves those two
+   states, and `reassess` clears it on the way back), so nothing signed is
+   ever dressed in the type that means "not yours yet". **What treatment
+   signed words take is NOT drawn and is NOT decided here** — the read
+   carries them (`console/notice_read.py`, source `signed_artifact`) and this
+   sheet gives them no slot until he rules one. */
+.console .draftwell {
+  padding: 13px 15px;
+  font-size: var(--fs-entry);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 10px 0 12px;
+}
+
+/* §5.3's TERMS — the send's truth before the button; the count is BOLD INK
+   (L98-99), because the operator signs a specific set of people. */
+.console .terms {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+}
+.console .terms b { color: var(--ink); font-weight: 600; }
+.console .terms b.warn { color: var(--warn-text); }
+/* the machine's own tail (§5.3) — Voice 3, naming what this seat cannot
+   state rather than abbreviating the row silently (§5.6's withheld law). */
+.console .termsmeta {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin: 0 0 12px;
+}
+
+/* the typed reason — a sunk well, the ask-well's proven `--ink on --sunk`. */
+.console .reasonlabel {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+.console .reasonin {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+/* THE ACTION ROW · L100 — the act, and beside it the consequence in people. */
+.console .actrow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.console .signhold { position: relative; }
+.console .signhold:disabled { opacity: .55; }
+/* **THE WEIGHT-NOTE** · L101, L306 — 12.5px `--ink-muted`, max 240px, the
+   consequence in BOLD INK. §5.2: "not a count in a table — a sentence about
+   phones ringing", and it is not optional. */
+.console .wnote {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  max-width: 240px;
+  margin: 0;
+}
+.console .wnote b { color: var(--ink); font-weight: 600; }
+/* Voice 3 under it: what the number IS. Never a delivery claim (DON'T 4). */
+.console .wnote .wmeta {
+  display: block;
+  font: 500 var(--fs-seal) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-top: 4px;
+}
+
+/* THE INK RING · §7.5 L500-503 — 2px, filling over `--dur-hold-sign`, on the
+   fill face (so the ink here is `--on-acc`, the proven ink ON the accent).
+   It fills left-to-right by revealing the ring; early release simply removes
+   the class and the ring is gone — the drain is the same 2x-faster nothing.
+   **`data-safety-motion` (§11-A10) is on the element in the TSX**, so the
+   reduced-motion block in `console-tokens.css` does not reach this duration:
+   the hold is deliberation, not decoration, and the operator whose vestibular
+   disorder set the preference is exactly the one who must not lose it. */
+.console .holdring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--on-acc);
+  border-radius: var(--r-md);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.console .signhold.holding .holdring {
+  animation: holdfill var(--dur-hold-sign) var(--ease) forwards;
+}
+@keyframes holdfill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* a refused signature earns amber ATTENTION (§4 Voice 2 / §7.3), never alarm,
+   and it carries the server's own sentence. `--warn-text` on `--raised`.
+   `.escact` and `.freezebox` share the rule rather than restating it: the
+   resolve act (R4a) is the SAME ceremony on a queue row and the freeze switch
+   (R2) is the same ceremony on the rail, and a refusal that looked different
+   in any of the three would be a second contract to keep in sync. */
+.console .theact .refused,
+.console .escact .refused,
+.console .freezebox .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 12px 0 0;
+}
+/* no session, no act (DON'T 11 / §5.9's "asking is free; acting signs your
+   name") — a calm sentence, not a disabled button teasing an act. */
+.console .unsigned {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+/* ============================================================================
+   THE OPERATOR SIGN-IN · THE HUMAN'S SEAT (the auth/session foundation).
+   The login seam — rendered only when whoami answers 401 (no session), the
+   room's one offer when no one is at the seat. Every colour a token, every
+   size a rung (§2.0/§3.2; the design guard reads this file). An input is a
+   SUNK WELL (§5.1's `.well` idiom) — `--ink on --sunk` is a proven pair in the
+   contrast ledger ("the ask-well input text").
+   ========================================================================= */
+.console .signin {
+  max-width: 380px;
+  padding: 22px 24px;
+  margin: 0 auto 16px;
+}
+/* a case title's rung · --fs-case */
+.console .signin h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 0 0 14px;
+}
+.console .signin label {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+/* `inherit` pulls the console's --ui voice — a bare <input> otherwise resets
+   to the platform face, and the voice guard allows `inherit` for exactly this.
+   --ink on --sunk is the proven ask-well pair. */
+.console .signin input {
+  display: block;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.console .signin .fill { width: 100%; }
+/* THE T1 CROSSING's link, when the password door has retired (§11-A41). No
+   new visual language: the drawn `.fill` slab, laid out as an anchor — three
+   layout properties, no colour and no type of its own. */
+.console .signin a.fill {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+/* a refused sign-in earns amber ATTENTION (§4, voice 2) — never alarm; a
+   refusal that worked is the system behaving (§7.3, DON'T 2). --warn-text on
+   --raised (the card face) is a proven pair. */
+.console .signin .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 0 0 14px;
+}
+
+/* ============================================================================
+   THE LAST INCH · the unreached-person-as-task surface (safety fork #2).
+   §7.3's law — "an unreached person is a task for a named human, never a
+   dashboard number nobody works" — and CONSOLE_VISION.md job 6. NOT a drawn
+   SCREEN in the candidate: DESIGN.md §11-A26 flags this follow-up-list as
+   "real and unbuilt", so it is built in the DRAWN grammar and invents no new
+   visual language — §5.4's critical register (attention earned by state, no
+   size, no red) is the loudness a high-need unreached person earns, and
+   §7.1's calm sentence is the empty state. Every colour a token, every size
+   a rung; the design guard reads this file. Escalations.tsx carries the full
+   note; §11-A26 the flag.
+   ========================================================================= */
+/* THE QUARANTINE CARD SHARES THIS SECTION RULE AND EVERY RULE BELOW IT, and
+   that sharing is the whole of founder ruling C5-8 (the fifth council,
+   2026-08-14): *"§11-A42: the quarantine gets A CARD IN THE ESCALATIONS
+   GRAMMAR"* — reusing the last-inch surface's exact shape, inventing no
+   visual language he did not draw. `Quarantine.tsx` therefore declares no
+   STYLED class of its own — it adds exactly one class, `.qqueued`, which has
+   no rule anywhere in this sheet and exists only so its witness can tell the
+   `overflowed` note from a failed read in the DOM; a class with no rule
+   cannot fork the grammar. Its rows are `.esc` / `.esc.high`, its kicker
+   `.esckick`,
+   its MONO headline `.escwho` (which carries the machine's own composed
+   reason there — §3.1's machine voice, the same slot and the same law as the
+   last inch's member ref), its meta `.escmeta`, its act `.escact`. One rule
+   per atom, and a second dialect of §7.5's ceremony is impossible by
+   construction rather than by review. The two things this buys beyond
+   tidiness: the amber-never-alarm guard reads every `.esc*` selector in this
+   sheet, so the new surface inherits it, and a change to the ceremony can
+   never move on one of the two surfaces only. */
+.console .escalations,
+.console .quarantine,
+.console .storm,
+.console .dispatch,
+.console .holds { max-width: 760px; margin-bottom: 16px; }
+
+/* §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
+   never a zero-state card. --ink-soft on --field is a proven pair. */
+.console .esccalm { color: var(--ink-soft); font-size: var(--fs-body); }
+
+/* §7.3 / DON'T 2 — a read that FAILED is an amber ADMISSION (Voice 3, a limit
+   named), never the calm sentence and NEVER alarm: showing "no one unreached"
+   because the read failed is the false-calm posture.py refuses. --warn-text
+   on --field is proven. */
+.console .escrefused { color: var(--warn-text); font-size: var(--fs-caption); }
+/* THE STORM BRIEF — not invention but the drawing itself given its rule
+   (DESIGN.md L116 / §2.4: `--fs-act`, max 720px; the storm's one summary
+   sentence). Added R-4 with the screen the drawing reserved it for; every
+   other atom Storm uses is the shared ceremony above (C5-8's law — a
+   second dialect impossible by construction). */
+.console .stormbrief {
+  /* Voice 1: the brief narrates at 400; the needs clause alone takes
+     the 600 weight + the warn underline — L117's own drawing, added
+     with the first brief ever built (the R-4 re-door's B2). */
+  font: 400 var(--fs-act) / 1.4 var(--ui);
+  max-width: 720px;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.console .stormbrief .needs {
+  /* weight + warn-line color are L117's drawn numbers; the 2px
+     thickness and 4px offset are build-chosen, echoing the sheet's own
+     idioms (.ghost's 4px offset; the 2px warn-line rule) — said so
+     rather than claimed drawn. */
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--warn-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+/* per-case cards stack (§5.4's form) — the one-card siblings never
+   needed a gap; N shadowed cards at zero gap render fused corners. The
+   dispatcher lane stacks its three group cards for the same reason (the
+   2026-08-29 "one lane, both organs" ruling: pages · assignments · the
+   assign form, each its own standing card in this same grammar). */
+.console .storm .esccard { margin-bottom: 10px; }
+.console .dispatch .esccard { margin-bottom: 10px; }
+/* THE HOLDS lane stacks up to four group cards for the same reason (THE
+   LAST MILE, 2026-08-30: the four clauses of `terminals_unblocked`, each
+   its own standing card in this same grammar). Like the quarantine before
+   it, this lane declares no STYLED class of its own — these two lines are
+   the whole of its CSS, and every atom it renders is the shared ceremony
+   above, so a second dialect of the hold is impossible by construction. */
+.console .holds .esccard { margin-bottom: 10px; }
+.console .escrefused b { font-weight: 600; }
+
+/* the standing card + its machine-voice heading (§5.5 rail-card idiom). */
+.console .esccard { padding: 16px 18px; }
+.console .esccard .escwhat {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 10px;
+}
+
+/* one task — a person a named human is owed. Ordinary is quiet. */
+.console .esc { padding: 10px 0; border-bottom: 1px solid var(--hair2); }
+.console .esc:last-child { border-bottom: none; }
+
+/* HIGH-NEED lands LOUDLY — the AMBER attention register on the PROVEN
+   --raised ground: an amber classification + an amber left-rule, sorted
+   first by the read. No size jump, no icon, NO red (DON'T 7; §2.3 alarm is
+   truth-of-breakage ONLY — nothing broke, a person was not reached). §5.4
+   draws the critical band as a WASH + a hairline, but a per-task row carries
+   mixed voices (a mono ref, a Switzer why) and the contrast ledger proves
+   ONLY --warn-text on --warn-wash — so the loudness is amber text + the amber
+   rule on --raised, where every text pair is proven, not a wash only amber
+   ink may sit on. */
+.console .esc.high {
+  border-left: 2px solid var(--warn-line);
+  border-bottom: none;
+  padding: 12px 0 12px 12px;
+  margin-bottom: 8px;
+}
+
+/* the machine's classification · §3.1 mono, uppercase — amber when high-need
+   earns it (§5.4: attention is earned by state), struct when ordinary. Both
+   --warn-text and --struct-text on --raised are proven. */
+.console .esckick {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+.console .esc.high .esckick { color: var(--warn-text); font-weight: 600; }
+
+/* the WHO — the member ref, machine identity (mono), the row's headline. */
+.console .escwho {
+  font: 600 var(--fs-entry) / 1.4 var(--mono);
+  color: var(--ink);
+}
+
+/* the WHY — the human voice (Switzer, inherited). --ink-soft on --raised is
+   proven. */
+.console .escwhy {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+/* the notice context + age — muted; the mono refs inline via .mono.
+   --ink-muted on --raised is proven. */
+.console .escmeta {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+/* THE RESOLVE ACT · R4a — a named human closes the last inch, on the row.
+   It INVENTS NO FACE: the reason well (`.reasonlabel`/`.reasonin`), the
+   action row, the `.fill` + its `small`, the 900ms ink ring and the
+   weight-note are the act panel's drawn components, reused byte for byte,
+   because §7.5's ceremony is one ceremony and a second dialect of it would
+   be a second thing for an operator to learn under pressure. All this rule
+   does is give the act room under the row it belongs to.
+   NO --alarm- token, here or anywhere under `.esc` (§2.3: alarm is
+   truth-of-breakage only — the design guard reads this file for exactly
+   that). */
+.console .escact { margin-top: 10px; }
+/* narrower than the act card's 420px well: this sits inside a queue row, and
+   a full-width input would read as the card's field rather than the row's. */
+.console .escact .reasonin { max-width: 340px; margin-bottom: 10px; }
+
+/* ============================================================================
+   THE FREEZE SWITCH · §5.8 + §7.5's Freeze row (L504-507) — THE GRAVEST
+   CONTROL IN THE PRODUCT, and the first rule in this sheet written for a face
+   the candidate never drew. Founder ruling R2 (2026-08-12) blessed §5.8's
+   reading as the drawing, so what IS specified is built exactly: a COVER, a
+   throw face that is the one `.fill` in the alarm register, a required reason
+   above it, and the ring that is the only animated alarm in the system.
+
+   IT INVENTS NO ATOMS. The reason well (`.reasonlabel`/`.reasonin`), the
+   action row, the `.fill` + its `small`, the weight-note, the ink ring and the
+   refusal line are the act panel's own components, reused the way `.escact`
+   reuses them — §7.5's ceremony is ONE ceremony, and a second dialect of it is
+   one more thing for an operator to learn while a campus is flooding.
+
+   WHAT IS UNRULED IS FLAGGED, NOT SMUGGLED (§11-A32): the cover's affordance
+   wording, both button labels, and the LIFT's whole face. The lift stays in
+   ORDINARY ink — §2.3 lets a register speak only when its state is true, and
+   lifting a freeze is a return to normal, not a breakage.
+   ========================================================================= */
+.console .freezebox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+/* the consequence sits above a narrow rail card, not beside a wide act card,
+   so it takes the column rather than the weight-note's 240px measure. */
+.console .freezebox .wnote { max-width: none; margin: 0 0 10px; }
+/* the reason well fills the rail's column — a 420px well would overflow it. */
+.console .freezebox .reasonin { max-width: 100%; margin-bottom: 10px; }
+/* THE COVER — the deliberate second step before the act is even reachable.
+   `.ghost` (L72-73) is the gentle alternative and it is exactly right here:
+   the calm thing on this card must never look like the grave thing. */
+.console .freezecover { padding: 0; }
+
+/* THE COVER LIFTS · 180ms (L507). It is NOT marked `data-safety-motion`,
+   deliberately: §7.5 names TWO safety durations — the 900ms sign-hold and the
+   3000ms freeze throw — and this is not one of them. Reduced motion cuts this
+   reveal to a cut, which is what §7.5 asks for ("crossfades become cuts"),
+   while the deliberation time below survives intact. */
+.console .freezeface {
+  animation: freezeuncover var(--dur-freeze-cover) var(--ease) both;
+}
+@keyframes freezeuncover {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* THE THROW FACE — "the one `.fill` rendered in the alarm register" (§5.8).
+   `--alarm-text on --alarm-wash` is a PROVEN pair in the §2.5 ledger (>= 4.5
+   in both themes), so the gravest button in the product borrows no contrast
+   it has not earned. The `.fill`'s inset highlight is dropped with its
+   gradient: a raised accent bevel over a flat alarm wash reads as a different
+   material. */
+.console .freezethrow {
+  background: var(--alarm-wash);
+  color: var(--alarm-text);
+  border: 1px solid var(--alarm-text);
+  box-shadow: none;
+}
+/* the accountability line stays on the SAME proven pair rather than reaching
+   for an `--alarm-soft` that does not exist and would owe the ledger a row. */
+.console .freezethrow small { color: var(--alarm-text); }
+/* THE ONLY ANIMATED ALARM IN THE SYSTEM (§5.8, §7.5). The colour is the
+   FACE's, so the lift's identical ring stays ink. */
+.console .freezethrow .holdring { border-color: var(--alarm-text); }
+
+/* AND THE RING FILLS OVER THE DRAWN 3000ms, BOTH DIRECTIONS. `.holdring`'s
+   base rule spends `--dur-hold-sign` because it was written for the 900ms
+   signature; this is a different act with its own drawn deliberation time
+   (§7.5's Freeze row), and the ring must fill over exactly as long as the
+   timer that commits — `FREEZE_HOLD_MS` in `ConsoleShell.tsx`, held to this
+   same token by `test_console_design.py`. A ring that finished early would
+   make the ceremony theatre over an act that had not happened yet. */
+.console .signhold.holding .holdring.freezering {
+  animation-duration: var(--dur-freeze-throw);
+}
+
+
+/* PR77: the existing read's cutoff field and returned machine limits. */
+.console .ledger-cutoff {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.console .ledger-cutoff label { font-size: var(--fs-meta); }
+.console .ledger-cutoff input {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font: var(--fs-note) / 1.5 var(--mono);
+  padding: 10px 12px;
+}
+.console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+.console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.console .ledger-cutoff-controls button { min-height: 44px; }
+.console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
+.console .ledger-cutoff-result dl { margin: 0; }
+.console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+.console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+.console .ledger-cutoff-result p, .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }
+
+/* ═══ VARIANT 2 · "THE OWED LANES" · ADDITIONS ═════════════════════════════
+   Nothing below is a colour, a token, a face, a size off the ladder, a weight
+   or a tracking outside the closed sets, or a styled class the sealed sheets
+   do not hold. Every rule is listed in NOTES.md with the register point it
+   answers to; the product would take none of them without his word.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/* the page: the field is the resting state of everything (L1) */
+body.console { margin: 0; min-height: 100vh; color-scheme: dark light; }
+.console main { display: block; padding: 24px 16px 48px; }
+.console p, .console blockquote, .console fieldset, .console ul, .console h1, .console h2, .console h3, .console h4 { margin: 0; }
+.console ul { padding-left: 20px; }
+
+/* R-2 · lanes carry a visible name, in the calm voice (never uppercased) */
+.console h1 { font: 600 var(--fs-brief) / 1.3 var(--ui); margin-bottom: 8px; }
+.console h2 { font: 600 var(--fs-act) / 1.3 var(--ui); margin-bottom: 8px; }
+.console h3 { font: 600 var(--fs-case) / 1.35 var(--ui); margin-bottom: 8px; }
+.console .escalations, .console .holds, .console .storm, .console .quarantine, .console .dispatch, .console .caseroom { margin-bottom: 28px; }
+.console .esccard > .escwhat + .esc { padding-top: 0; }
+.console .esccard > p + .escwhat { margin-top: 10px; }
+
+/* A-10 · reflow: a long machine identity wraps; a grid cell may shrink */
+.console .escwho, .console .escmeta, .console .escwhy, .console .wmeta, .console .terms,
+.console .exportnote, .console .mono, .console .termsmeta, .console .meta { overflow-wrap: anywhere; }
+.console .room > div { min-width: 0; }
+.console .kv { gap: 12px; }
+.console .kv .v { text-align: right; }
+
+/* R-7 · her words stand whole in a well; R-8 · her page quoted in a well.
+   --ink on --sunk is a declared pair. */
+.console .escwhy .well, .console .escact .well { padding: 10px 13px; margin: 6px 0 8px; color: var(--ink); font-size: var(--fs-note); }
+.console .well p + p { margin-top: 6px; }
+.console .escact > * + *, .console [data-register] > * + * { margin-top: 8px; }
+.console .escact .exportnote { max-width: none; }
+
+/* an act with a choice: native radios in a fieldset, the legend in the label face */
+.console fieldset { border: none; padding: 0; margin: 0 0 12px; min-width: 0; }
+.console fieldset > div { display: flex; gap: 10px; align-items: flex-start; padding: 3px 0; font-size: var(--fs-note); color: var(--ink-soft); }
+.console fieldset > div > label { padding-top: 2px; }
+.console input[type="radio"] { inline-size: 24px; block-size: 24px; margin: 0; flex: none; accent-color: var(--ink); }
+
+/* R-27 · target size: the drawn atoms with little or no padding reach 24px */
+.console .ghost { min-block-size: 24px; padding: 4px 0; }
+.console summary { list-style: none; }
+.console summary::-webkit-details-marker { display: none; }
+.console summary { cursor: pointer; padding: 12px 18px; min-block-size: 24px; font-size: var(--fs-note); color: var(--ink-soft); }
+.console details > .escact { padding: 0 18px 16px; }
+.console a { color: var(--ink-soft); text-underline-offset: 4px; }
+.console a.quiet { display: inline-block; text-decoration: none; }
+.console nav a { display: inline-block; padding: 4px 0; margin-right: 18px; font-size: var(--fs-link); }
+.console button { cursor: pointer; }
+
+/* R-28 · the DRAFT mark and the register lines wear the ledger's quiet-note
+   face; here they take the reading column, not the export note's 320px */
+.console .exportnote { max-width: 640px; }
+.console .exportnote + .card, .console .exportnote + .escrefused, .console .exportnote + .esccalm, .console [data-register] + .card { margin-top: 10px; }
+.console .rail [data-register] { margin: 4px 2px 14px; }
+
+/* R-30 · the unarmed hold keeps the built lowered opacity, and stays focusable
+   (aria-disabled) so the line that says what is missing can be heard */
+.console .signhold[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+
+/* the masthead: the seat string, then (R-1) the sign-out beside it */
+.console .mast > span:last-child { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.console .mast + .escmeta { max-width: 640px; margin: -32px auto 28px; }
+
+/* review scaffolding, not product: frames on the review pages */
+.console section[data-inv] { max-width: 1040px; margin: 0 auto 56px; }
+.console section[data-inv] > .meta { color: var(--seal-text); margin-bottom: 4px; }
+.console section[data-inv] > .escmeta { max-width: 760px; margin: 0 0 12px; }
+.console main > .surface + section, .console main > .surface + .surface { margin-top: 32px; }
+.console main > section.card { max-width: 1040px; margin: 0 auto 14px; }
+.console aside[aria-label="Prototype controls"] { margin: 0 16px 48px; }
+.console aside[aria-label="Prototype controls"] > * + * { margin-top: 10px; }
+/* a holding frame shows the ring part-filled, held still, so a still image tells the truth */
+.console [data-inv$="/holding"] .signhold.holding .holdring { animation-delay: -450ms; animation-play-state: paused; }
+
+/* R-23 · at phone width: one column, the hold full width and heavy, the
+   weight-note under it; nothing wider than the column */
+@media (max-width: 480px) {
+  .console main { padding: 16px 8px 40px; }
+  .console .surface { padding: 24px 14px 32px; border-radius: var(--r-lg); }
+  .console .mast { margin-bottom: 24px; }
+  .console .mast + .escmeta { margin-top: -16px; }
+  .console .signhold { width: 100%; }
+  .console .wnote { max-width: none; }
+  .console .escact .reasonin, .console .reasonin { max-width: none; }
+  .console .esccard { padding: 14px 12px; }
+  .console summary { padding: 12px; }
+  .console details > .escact { padding: 0 12px 14px; }
+  .console .kv { flex-wrap: wrap; }
+  .console .kv .v { text-align: left; }
+}
+
+</style>
+</head>
+<body class="console">
+<div class="safety" role="note" aria-label="Emergency guidance"><b>Emergency?</b> Call <b><a href="tel:911">911</a></b> now, or Campus Safety at <b><a href="tel:555-0199">555-0199 (demo)</a></b>. This page never waits on AI for an emergency. <a href="emergency-help.html">Is this an emergency?</a></div>
+<div class="sandbox"><span data-words="S-01"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</span></div>
+<main id="main"><div class="surface"><h1>Every state of the round</h1><p class="terms">197 frames, each linked to where it is drawn. The live room is <a href="index.html">index.html</a>; it opens the case-room of a card with <span class="mono">?card=</span>, for example <a href="index.html?card=c-aspen-north#card">c-aspen-north</a>, <a href="index.html?card=c-cadwell-main#card">c-cadwell-main</a>, <a href="index.html?card=c-aspen-route#card">c-aspen-route</a> and <a href="index.html?card=c-cedar-stair#card">c-cedar-stair</a>.</p><nav aria-label="Prototype pages"><p><a href="index.html">The live room</a> <a href="states.html">Every state</a> <a href="frames-shell.html">The shell</a> <a href="frames-appeals.html">The appeals</a> <a href="frames-triage.html">Triage acts</a> <a href="frames-card.html">One card’s acts</a> <a href="frames-handoffs.html">Emergency handoffs</a> <a href="frames-followups.html">The last inch, with taking</a></p></nav></div><section aria-labelledby="st-so-1" class="card esccard"><h2 id="st-so-1">SO-1</h2><ul><li><a href="frames-shell.html#so-1-rest"><span class="mono">rest</span></a> — Signed in. The control is reachable by keyboard from the seat’s name: it is the next Tab stop. Nothing is sealed by signing out and no ledger entry is written.</li><li><a href="frames-shell.html#so-1-sending"><span class="mono">sending</span></a> — The request left. No answer yet.</li><li><a href="frames-shell.html#so-1-done"><span class="mono">done</span></a> — whoami now answers 401. The masthead says no operator is signed in; the sign-in card stands; every gated read shows its own admission (S-25 for the last inch). Focus goes to the sign-in card’s heading.</li><li><a href="frames-shell.html#so-1-failed"><span class="mono">failed</span></a> — The request could not be completed: the server answered an error. The cookie may still be live, so the screen does not say signed out.</li><li><a href="frames-shell.html#so-1-second"><span class="mono">second</span></a> — Pressed in a second tab after the first had signed out. The route still answers signed_out: true; the outcome is the same as done.</li><li><a href="frames-shell.html#so-1-unsent-text"><span class="mono">unsent-text</span></a> — A reason is typed in the answer act of ap-0102 and not sent. Signing out drops it, because the gated lanes remount when the seat changes. The operator is told before it is lost.</li><li><a href="frames-shell.html#so-1-offline"><span class="mono">offline</span></a> — No network. Same as failed: the cookie is still in the browser.</li></ul></section>
+<section aria-labelledby="st-se-1" class="card esccard"><h2 id="st-se-1">SE-1</h2><ul><li><a href="frames-shell.html#se-1-room-after-expiry"><span class="mono">room-after-expiry</span></a> — The twelve hours ran out mid-act. The masthead says nobody is signed in; the gated lanes show their admissions, never their calm lines; the words typed before the 401 are still in the act that was refused.</li><li><a href="frames-shell.html#se-1-signed-in-again"><span class="mono">signed-in-again</span></a> — The same operator signed in again. The lanes re-read. The refused act is shown as the record holds it, not done, with the typed words kept so they are not asked for twice.</li></ul></section>
+<section aria-labelledby="st-rm-1" class="card esccard"><h2 id="st-rm-1">RM-1</h2><ul><li><a href="frames-shell.html#rm-1-calm-all"><span class="mono">calm-all</span></a> — Every seat-scoped lane answered and is empty. Near dark: one calm sentence per lane, no cards, no counts of zero. Lanes keep their names, so each calm is said by whose calm it is.</li><li><a href="frames-shell.html#rm-1-storm-all"><span class="mono">storm-all</span></a> — Every lane holds the rows of appendix C at once. What an operator meets first: the emergency handoff nobody has claimed whose first deadline was missed, then the high-need person nobody has taken, then her live-emergency appeal.</li></ul></section>
+<section aria-labelledby="st-ap-1" class="card esccard"><h2 id="st-ap-1">AP-1</h2><ul><li><a href="frames-appeals.html#ap-1-loading"><span class="mono">loading</span></a> — The shell is painted and the lane renders nothing: no spinner, no skeleton.</li><li><a href="frames-appeals.html#ap-1-calm"><span class="mono">calm</span></a> — The read answered with an empty list. One sentence, near dark. It does not say everyone was answered well.</li><li><a href="frames-appeals.html#ap-1-rows"><span class="mono">rows</span></a> — One card, a count line with its basis, the rows in the read’s order: live emergency holds lead, then oldest first. Who asked is never on the card.</li><li><a href="frames-appeals.html#ap-1-unreadable"><span class="mono">unreadable</span></a> — The read failed (a 503). An amber admission, never the calm line.</li><li><a href="frames-appeals.html#ap-1-noseat"><span class="mono">noseat</span></a> — The read answered 401: no operator is signed in.</li><li><a href="frames-appeals.html#ap-1-norecord"><span class="mono">norecord</span></a> — A 200 whose body is not the contract’s shape. Admitted, never rendered as calm.</li></ul></section>
+<section aria-labelledby="st-ap-2" class="card esccard"><h2 id="st-ap-2">AP-2</h2><ul><li><a href="frames-appeals.html#ap-2-row-handling-mine"><span class="mono">row-handling-mine</span></a> — concerns.report_id is present and this seat holds it: a contest of how her report was handled. The answer stands on the row (AP-4).</li><li><a href="frames-appeals.html#ap-2-row-coverage-mine"><span class="mono">row-coverage-mine</span></a> — concerns.uncovered_claim is present and this seat holds it: the coverage question. Its card was born by the appeal and holds no report, so its room has no report and no notice.</li><li><a href="frames-appeals.html#ap-2-row-held-by-other"><span class="mono">row-held-by-other</span></a> — held_by is another seat’s handle, shown in mono. No answer act. The take-over is offered, marked R-5.</li><li><a href="frames-appeals.html#ap-2-row-held-by-nobody"><span class="mono">row-held-by-nobody</span></a> — state is opened and held_by is null. Her page says only D-02. The row says nobody holds it.</li><li><a href="frames-appeals.html#ap-2-row-contested-seat-is-me"><span class="mono">row-contested-seat-is-me</span></a> — Decided: this seat’s own act is what she contests, so this seat does not answer. Not on the wire today: the route lets any signed-in seat answer.</li><li><a href="frames-appeals.html#ap-2-row-live-emergency"><span class="mono">row-live-emergency</span></a> — overlay is engaged: her words tripped the emergency wire. The row leads the list, amber on that served fact. The hold’s own act is in the card’s holds; the answer act still stands.</li><li><a href="frames-appeals.html#ap-2-row-past-clock"><span class="mono">row-past-clock</span></a> — Decided: past the campus’s clock the appeal is an open escalation. Not on the wire: the row shows the elapsed age, and the clock only inside the mark.</li><li><a href="frames-appeals.html#ap-2-row-long-words"><span class="mono">row-long-words</span></a> — Her words run to several lines and name a third person. Nothing is truncated or summarised; this gated read is the only place they appear in the round.</li></ul></section>
+<section aria-labelledby="st-ap-3" class="card esccard"><h2 id="st-ap-3">AP-3 · a reference ceremony</h2><ul><li><a href="frames-appeals.html#ap-3-noseat"><span class="mono">noseat</span></a> — The seat went while the page was open. No act is offered and no disabled button stands in for one.</li><li><a href="frames-appeals.html#ap-3-rest"><span class="mono">rest</span></a> — No outcome chosen, no reason typed. The hold is not armed and says in text what is missing.</li><li><a href="frames-appeals.html#ap-3-outcome-chosen"><span class="mono">outcome-chosen</span></a> — One outcome is chosen. The frame shows what she will read for it. The reason is blank, so the hold is unarmed and says so.</li><li><a href="frames-appeals.html#ap-3-expired-needs-policy"><span class="mono">expired-needs-policy</span></a> — record_expired is chosen. A policy field appears, labelled and required. No read lists the policies.</li><li><a href="frames-appeals.html#ap-3-ready"><span class="mono">ready</span></a> — Outcome and reason present. Before the hold: sealed once, where the reason goes, under whose name, what she will read. The R-29 route for an operator who cannot sustain a press is offered here.</li><li><a href="frames-appeals.html#ap-3-holding"><span class="mono">holding</span></a> — Space or the pointer is down; the ink ring fills over 900ms. Nothing is sent until it completes. The ring is aria-hidden; progress is not announced.</li><li><a href="frames-appeals.html#ap-3-released-early"><span class="mono">released-early</span></a> — The press ended before 900ms. Nothing was sent. Nothing changes except the ring is gone; the typed words remain.</li><li><a href="frames-appeals.html#ap-3-sending"><span class="mono">sending</span></a> — The request left; no answer yet. The inputs are disabled. No spinner.</li><li><a href="frames-appeals.html#ap-3-done"><span class="mono">done</span></a> — The route returned the outcome and answered_by. The re-read no longer lists the appeal. The frame says what was returned; it does not say her page has changed or that she was told.</li><li><a href="frames-appeals.html#ap-3-done-should-have-been"><span class="mono">done-should-have-been</span></a> — As done, for should_have_been. The correction is this seat’s next act, through OA-9 then OA-10; it has not happened.</li><li><a href="frames-appeals.html#ap-3-refused-already-answered"><span class="mono">refused-already-answered</span></a> — The store answered 409: this appeal is answered already, and an answer is sealed. Its sentence carries a migration number, so his placeholder stands instead. The store does not name who answered; neither does the screen.</li><li><a href="frames-appeals.html#ap-3-refused-policy"><span class="mono">refused-policy</span></a> — The store answered 409 with a plain sentence about the policy; it is shown whole, tied to the policy field, and the typed name is kept for correction.</li><li><a href="frames-appeals.html#ap-3-refused-list"><span class="mono">refused-list</span></a> — A 422 with a list (a model validation). The fallback class, in S-30’s shape. The screen had checked the shape before the hold armed, so this is rare.</li><li><a href="frames-appeals.html#ap-3-flat-miss"><span class="mono">flat-miss</span></a> — A 404: absent, another campus’s, or not readable; the answer does not say which. The server’s sentence, whole.</li><li><a href="frames-appeals.html#ap-3-session-ended"><span class="mono">session-ended</span></a> — A 401 during the act. Nothing was recorded. The typed words are kept; the sign-in card is offered.</li><li><a href="frames-appeals.html#ap-3-outcome-unknown"><span class="mono">outcome-unknown</span></a> — Sent and no answer came. The screen claims neither outcome and offers no blind second send: the re-read decides (still listed means not answered; gone means answered by someone).</li><li><a href="frames-appeals.html#ap-3-second"><span class="mono">second</span></a> — The same seat pressed again after its answer landed: the store refuses as already answered. Her page keeps the first answer.</li></ul></section>
+<section aria-labelledby="st-ap-4" class="card esccard"><h2 id="st-ap-4">AP-4 · shares the states of AP-3</h2><ul><li><a href="frames-appeals.html#ap-4-rest"><span class="mono">rest</span></a> — Three answers decided in substance, none chosen, all inside R-4: the route does not admit them today.</li><li><a href="frames-appeals.html#ap-4-ready"><span class="mono">ready</span></a> — One chosen (the first decision was wrong), reason typed. The seat is shown what she will read.</li><li><a href="frames-appeals.html#ap-4-done-stands"><span class="mono">done-stands</span></a> — Answered: the first decision stands. Nothing further is owed by this seat.</li><li><a href="frames-appeals.html#ap-4-done-wrong"><span class="mono">done-wrong</span></a> — Answered: it was wrong. The correction that follows is owed and has not happened: for a wrong not-campus verdict the card returns to triage when reopened, and her page then says D-14.</li><li><a href="frames-appeals.html#ap-4-done-expired"><span class="mono">done-expired</span></a> — Answered: the record has expired, citing a policy.</li></ul></section>
+<section aria-labelledby="st-ap-5" class="card esccard"><h2 id="st-ap-5">AP-5 · shares the states of AP-3</h2><ul><li><a href="frames-appeals.html#ap-5-offered"><span class="mono">offered</span></a> — On a row another seat holds. The row shows who holds it now; the take-over is a lateral door.</li><li><a href="frames-appeals.html#ap-5-rest"><span class="mono">rest</span></a> — Opened. A reason is required.</li><li><a href="frames-appeals.html#ap-5-ready"><span class="mono">ready</span></a> — Before the hold: what changes for the seat that held it, and for her page (it names no seat, before or after).</li><li><a href="frames-appeals.html#ap-5-done"><span class="mono">done</span></a> — The row shows the new holder and since when. Not on the wire.</li><li><a href="frames-appeals.html#ap-5-refused-contested-seat"><span class="mono">refused-contested-seat</span></a> — The taking seat is the one she contests (in this frame, the notice she says missed her was signed by this seat). Refused.</li><li><a href="frames-appeals.html#ap-5-refused-answered-meanwhile"><span class="mono">refused-answered-meanwhile</span></a> — The holder answered while this seat was typing. The row is gone on re-read; the refusal stays where the person was.</li></ul></section>
+<section aria-labelledby="st-ap-6" class="card esccard"><h2 id="st-ap-6">AP-6</h2><ul><li><a href="frames-appeals.html#ap-6-within"><span class="mono">within</span></a> — Unanswered, inside its clock. The row shows elapsed age. No time left is shown: no deadline is served.</li><li><a href="frames-appeals.html#ap-6-past-escalated"><span class="mono">past-escalated</span></a> — Past its clock; an escalation is open; a seat holds it. Amber only when the wire serves the mark, and today it serves none.</li><li><a href="frames-appeals.html#ap-6-past-unheld"><span class="mono">past-unheld</span></a> — Past its clock and nobody holds it. Her page still says only D-02, never that a human holds it.</li><li><a href="frames-appeals.html#ap-6-answered-closes"><span class="mono">answered-closes</span></a> — An authorized seat answers: the escalation closes under that seat’s name and the row leaves.</li><li><a href="frames-appeals.html#ap-6-clock-missing"><span class="mono">clock-missing</span></a> — The campus has no clock setting. The sweep refuses to guess; the card shows no clock it does not have.</li></ul></section>
+<section aria-labelledby="st-oa-1" class="card esccard"><h2 id="st-oa-1">OA-1 · shares the states of AP-3</h2><ul><li><a href="frames-triage.html#oa-1-absent"><span class="mono">absent</span></a> — The card’s base is routed, not triage_review or triaged. No ratify control.</li><li><a href="frames-triage.html#oa-1-rest"><span class="mono">rest</span></a> — Five fields, all empty, nothing preselected. The safety question has no default and is not derived from urgency.</li><li><a href="frames-triage.html#oa-1-ready"><span class="mono">ready</span></a> — All five present. Before the hold: a named human owns these three claims; the machine routes next and may still find no seat.</li><li><a href="frames-triage.html#oa-1-done"><span class="mono">done</span></a> — The route returned ratified: true. The card is triaged. It is not routed yet; the frame does not say it is.</li><li><a href="frames-triage.html#oa-1-re-ratify"><span class="mono">re-ratify</span></a> — The ledger already holds claim.ratified by ops-lead, 9m ago. A second ratification is lawful and seals a supersession; the frame says whose verdict will be replaced.</li><li><a href="frames-triage.html#oa-1-content-withheld"><span class="mono">content-withheld</span></a> — content_withheld is true. The report’s words are not on this seat; the row says so and why. Whether a seat may ratify what it cannot read is his question.</li><li><a href="frames-triage.html#oa-1-refused-state"><span class="mono">refused-state</span></a> — The store answered 409 with its own plain sentence. Shown whole.</li></ul></section>
+<section aria-labelledby="st-oa-2" class="card esccard"><h2 id="st-oa-2">OA-2 · shares the states of AP-3</h2><ul><li><a href="frames-triage.html#oa-2-absent"><span class="mono">absent</span></a> — The card’s base is triage_review, not routing_exception. No route control.</li><li><a href="frames-triage.html#oa-2-rest"><span class="mono">rest</span></a> — Two fields. Why routing found no seat, and which desks could take it, are not served.</li><li><a href="frames-triage.html#oa-2-ready"><span class="mono">ready</span></a> — Before the hold: this overrides the routing graph by this seat’s word, recorded with its reason.</li><li><a href="frames-triage.html#oa-2-done"><span class="mono">done</span></a> — The route returned the owner. Her page says S-48 once the card is routed.</li><li><a href="frames-triage.html#oa-2-no-seat-answers"><span class="mono">no-seat-answers</span></a> — The desk the operator would name has nobody answering either. The frame shows what can still be done (name another desk) and does not pretend a seat is present.</li><li><a href="frames-triage.html#oa-2-refused-state"><span class="mono">refused-state</span></a> — The store answered 409. Shown whole.</li></ul></section>
+<section aria-labelledby="st-oa-3" class="card esccard"><h2 id="st-oa-3">OA-3 · shares the states of AP-3</h2><ul><li><a href="frames-triage.html#oa-3-absent"><span class="mono">absent</span></a> — The card’s base is not one the store allows this act from; the screen reads base and does not restate the rule.</li><li><a href="frames-triage.html#oa-3-rest"><span class="mono">rest</span></a> — The verdict is named; a reason is asked.</li><li><a href="frames-triage.html#oa-3-ready"><span class="mono">ready</span></a> — Before the hold: the case closes as not the campus’s; she is told; she may contest it; it can be reopened. Her page’s words quoted.</li><li><a href="frames-triage.html#oa-3-done"><span class="mono">done</span></a> — The route returned disposed: not_campus.</li><li><a href="frames-triage.html#oa-3-refused-hold-live"><span class="mono">refused-hold-live</span></a> — The store answered 409 with a sentence that ends in a constraint’s name. The screen says in plain words which hold refuses and where its act is.</li><li><a href="frames-triage.html#oa-3-on-bare-appeal-card"><span class="mono">on-bare-appeal-card</span></a> — The card was born by a coverage question and holds no report. This act is its only exit, and its name is wrong for such a matter.</li></ul></section>
+<section aria-labelledby="st-oa-4" class="card esccard"><h2 id="st-oa-4">OA-4</h2><ul><li><a href="frames-card.html#oa-4-noseat"><span class="mono">noseat</span></a> — No field: the seat went.</li><li><a href="frames-card.html#oa-4-absent"><span class="mono">absent</span></a> — The notice is signed; its words cannot move. The line is shown inside the signed body; no field.</li><li><a href="frames-card.html#oa-4-empty"><span class="mono">empty</span></a> — No line saved. The well shows the body without one.</li><li><a href="frames-card.html#oa-4-typed-unsaved"><span class="mono">typed-unsaved</span></a> — Typed, not saved. The well still shows the saved body, not the typed text.</li><li><a href="frames-card.html#oa-4-saving"><span class="mono">saving</span></a> — Sent, no answer yet.</li><li><a href="frames-card.html#oa-4-saved-in-body"><span class="mono">saved-in-body</span></a> — The re-read’s words.body contains the line. typed_by is shown as the handle the server returned.</li><li><a href="frames-card.html#oa-4-saved-not-in-body"><span class="mono">saved-not-in-body</span></a> — The re-read’s words.instruction holds the line and words.body does not: a notice-templates/v1 notice never substitutes it, so nobody will receive it.</li><li><a href="frames-card.html#oa-4-cleared"><span class="mono">cleared</span></a> — null was sent; the body reads as before any line.</li><li><a href="frames-card.html#oa-4-refused-blank"><span class="mono">refused-blank</span></a> — A 422: a line with nothing visible. The server’s last four words are an instruction to a program, so the screen says the same in plain words.</li><li><a href="frames-card.html#oa-4-refused-person-data"><span class="mono">refused-person-data</span></a> — A 422 naming the kind (a phone number) and never the value. Shown whole; the typed text stays for the operator to fix. (In this frame the field stands in for the contact the operator typed.)</li><li><a href="frames-card.html#oa-4-refused-signed"><span class="mono">refused-signed</span></a> — A 409 from the store: the notice was signed while the operator typed.</li><li><a href="frames-card.html#oa-4-refused-unwordable"><span class="mono">refused-unwordable</span></a> — A 422: with this line the notice’s words no longer render; nothing was written.</li><li><a href="frames-card.html#oa-4-flat-miss"><span class="mono">flat-miss</span></a> — A 404, flat.</li><li><a href="frames-card.html#oa-4-session-ended"><span class="mono">session-ended</span></a> — A 401 during the save. The typed line is kept; the sign-in card is offered.</li><li><a href="frames-card.html#oa-4-outcome-unknown"><span class="mono">outcome-unknown</span></a> — Sent and no answer came. The typed line is kept; the notice is read again before anything else.</li></ul></section>
+<section aria-labelledby="st-oa-5" class="card esccard"><h2 id="st-oa-5">OA-5 · shares the states of OA-10</h2><ul><li><a href="frames-card.html#oa-5-absent"><span class="mono">absent</span></a> — The notice is not approved (it awaits signature). No withdraw act.</li><li><a href="frames-card.html#oa-5-rest"><span class="mono">rest</span></a> — The notice is signed, not yet sent. The withdraw act is folded open; the reason is empty.</li><li><a href="frames-card.html#oa-5-ready"><span class="mono">ready</span></a> — Before the hold: nobody is reached; the notice ends and cannot be sent afterwards; the count it would have reached, with its basis.</li><li><a href="frames-card.html#oa-5-done"><span class="mono">done</span></a> — The re-read shows the notice withdrawn before it flew; the ledger headline is S-38.</li><li><a href="frames-card.html#oa-5-refused-already-flew"><span class="mono">refused-already-flew</span></a> — The worker sent between the read and the hold: a 409 naming the state it found. The screen says it was not withdrawn and never says nobody was reached.</li></ul></section>
+<section aria-labelledby="st-oa-6" class="card esccard"><h2 id="st-oa-6">OA-6 · shares the states of AP-3</h2><ul><li><a href="frames-card.html#oa-6-absent"><span class="mono">absent</span></a> — The work order is already closed. No control.</li><li><a href="frames-card.html#oa-6-rest"><span class="mono">rest</span></a> — No cause chosen; nothing preselected.</li><li><a href="frames-card.html#oa-6-ready-done"><span class="mono">ready-done</span></a> — Cause done: the case moves to work done; nothing is verified by this; her page will say S-49.</li><li><a href="frames-card.html#oa-6-ready-released"><span class="mono">ready-released</span></a> — Cause released: the lease is released; the case does not move.</li><li><a href="frames-card.html#oa-6-ready-cancelled"><span class="mono">ready-cancelled</span></a> — Cause cancelled: as released.</li><li><a href="frames-card.html#oa-6-done"><span class="mono">done</span></a> — The route returned the cause and closed_by.</li><li><a href="frames-card.html#oa-6-refused-already-closed"><span class="mono">refused-already-closed</span></a> — A 409 whose sentence is a state tuple. The screen says in plain words that it is already closed, as the re-read shows.</li></ul></section>
+<section aria-labelledby="st-oa-7" class="card esccard"><h2 id="st-oa-7">OA-7 · shares the states of AP-3</h2><ul><li><a href="frames-card.html#oa-7-absent"><span class="mono">absent</span></a> — The card is not at work done. No attestation is offered; one sentence says the record’s state.</li><li><a href="frames-card.html#oa-7-rest"><span class="mono">rest</span></a> — No code chosen; evidence empty. Each of the six codes shows his placeholder beside the raw code.</li><li><a href="frames-card.html#oa-7-ready"><span class="mono">ready</span></a> — Code and evidence present. Before the hold: the case closes as verified on this seat’s word.</li><li><a href="frames-card.html#oa-7-weakening"><span class="mono">weakening</span></a> — The store requires an override reason (the operator learned it from the refusal: no read serves the card’s kind). Before the hold: a person-facing check is being weakened to an operator’s word, and it is recorded.</li><li><a href="frames-card.html#oa-7-done"><span class="mono">done</span></a> — verified_resolved.</li><li><a href="frames-card.html#oa-7-refused-ask-stands"><span class="mono">refused-ask-stands</span></a> — A 409: the reporter’s ask stands, or she can be asked and has not been. The lever is the question to her; the frame leads there.</li><li><a href="frames-card.html#oa-7-refused-not-work-done"><span class="mono">refused-not-work-done</span></a> — A 409: the card moved.</li></ul></section>
+<section aria-labelledby="st-oa-8" class="card esccard"><h2 id="st-oa-8">OA-8 · shares the states of AP-3</h2><ul><li><a href="frames-card.html#oa-8-no-ask-askable"><span class="mono">no-ask-askable</span></a> — Work done; no ask yet; she can be asked. The act is a lateral door on the row.</li><li><a href="frames-card.html#oa-8-not-askable"><span class="mono">not-askable</span></a> — One of the five terms holds. No act. Each term would show his placeholder beside the raw term.</li><li><a href="frames-card.html#oa-8-ask-approved-unsent"><span class="mono">ask-approved-unsent</span></a> — state approved; unsent_until holds a time. Nobody has been asked yet.</li><li><a href="frames-card.html#oa-8-ask-sent-window-open"><span class="mono">ask-sent-window-open</span></a> — Sent; window_ends_at holds the end. Sent is at most S-10’s ceiling.</li><li><a href="frames-card.html#oa-8-answered-yes"><span class="mono">answered-yes</span></a> — She said the fix held.</li><li><a href="frames-card.html#oa-8-answered-no"><span class="mono">answered-no</span></a> — She said it did not. The work reopens (ruling 134).</li><li><a href="frames-card.html#oa-8-answered-cant-tell"><span class="mono">answered-cant-tell</span></a> — She chose the third answer. Nothing is sealed; the window runs on.</li><li><a href="frames-card.html#oa-8-lapsed"><span class="mono">lapsed</span></a> — The window ended unanswered. A new ask is refused with the term lapsed, and attestation is refused too. What ends such a card is not this screen’s act.</li><li><a href="frames-card.html#oa-8-second-no-escalated"><span class="mono">second-no-escalated</span></a> — A second No; an escalation waits for a named human. Amber on that served fact.</li><li><a href="frames-card.html#oa-8-rest"><span class="mono">rest</span></a> — A reason is asked: why the reporter is the one to ask. The words she would receive are shown, the place unfilled.</li><li><a href="frames-card.html#oa-8-ready"><span class="mono">ready</span></a> — Before the hold: one person is asked once, by text; the words shown are the words sent.</li><li><a href="frames-card.html#oa-8-done"><span class="mono">done</span></a> — The ask is approved by this seat. The worker sends it.</li><li><a href="frames-card.html#oa-8-refused-open-ask"><span class="mono">refused-open-ask</span></a> — A 409 ending in a constraint’s name. The screen says it plainly.</li></ul></section>
+<section aria-labelledby="st-oa-9" class="card esccard"><h2 id="st-oa-9">OA-9 · shares the states of OA-10</h2><ul><li><a href="frames-card.html#oa-9-absent"><span class="mono">absent</span></a> — The card is not closed. No reopen act; the correction stays folded below.</li><li><a href="frames-card.html#oa-9-rest"><span class="mono">rest</span></a> — Opened on the closed Cedar Library card. Before the hold, once a reason is typed: the closed case opens again under this seat’s name; nothing is corrected by this alone.</li><li><a href="frames-card.html#oa-9-ready"><span class="mono">ready</span></a> — Reason typed. Her page’s words quoted.</li><li><a href="frames-card.html#oa-9-done"><span class="mono">done</span></a> — reopened_for_correction.</li><li><a href="frames-card.html#oa-9-refused-state"><span class="mono">refused-state</span></a> — A 409 from the store.</li></ul></section>
+<section aria-labelledby="st-oa-10" class="card esccard"><h2 id="st-oa-10">OA-10 · a reference ceremony</h2><ul><li><a href="frames-card.html#oa-10-folded-shut"><span class="mono">folded-shut</span></a> — The fold is closed, lower than everything else in the room. His drawn summary.</li><li><a href="frames-card.html#oa-10-noseat"><span class="mono">noseat</span></a> — The fold opens to the no-seat sentence.</li><li><a href="frames-card.html#oa-10-rest"><span class="mono">rest</span></a> — Opened. The event to correct is chosen from this card’s ledger (no chooser is drawn: R-10). Nothing typed.</li><li><a href="frames-card.html#oa-10-harmed-named"><span class="mono">harmed-named</span></a> — Two refs typed, each checked for shape before the act arms. An apology will be owed.</li><li><a href="frames-card.html#oa-10-nobody-harmed"><span class="mono">nobody-harmed</span></a> — No ref typed. A routine correction; no apology follows. The frame says which of the two this is.</li><li><a href="frames-card.html#oa-10-ready"><span class="mono">ready</span></a> — Draft opened by his drawn “Draft correction” (S-09). Before the hold: what S-06 promises of a correction, under this seat’s name, and that this name will stand as the apology’s approver.</li><li><a href="frames-card.html#oa-10-holding"><span class="mono">holding</span></a> — The ring fills over 900ms.</li><li><a href="frames-card.html#oa-10-released-early"><span class="mono">released-early</span></a> — Released before 900ms. Nothing was sent; the typed refs and reason remain.</li><li><a href="frames-card.html#oa-10-sending"><span class="mono">sending</span></a> — Sent; no answer yet; the inputs are disabled.</li><li><a href="frames-card.html#oa-10-done-staged"><span class="mono">done-staged</span></a> — staged: true. Not yet sealed; the ledger does not show it until the beat folds it, and then its headline is S-39.</li><li><a href="frames-card.html#oa-10-refused-list"><span class="mono">refused-list</span></a> — A 422 list reached the server (the screen’s own shape check should have caught it). The fallback class.</li><li><a href="frames-card.html#oa-10-flat-miss"><span class="mono">flat-miss</span></a> — A 404, flat, shown whole.</li><li><a href="frames-card.html#oa-10-session-ended"><span class="mono">session-ended</span></a> — A 401 during the act. The typed refs and reason are kept.</li><li><a href="frames-card.html#oa-10-outcome-unknown"><span class="mono">outcome-unknown</span></a> — Sent; no answer came. The screen claims neither; it reads the card again before offering anything.</li><li><a href="frames-card.html#oa-10-second"><span class="mono">second</span></a> — Pressed again after staging. A second press is a deliberate second correction that starts empty, never a retry of the first.</li></ul></section>
+<section aria-labelledby="st-oa-11" class="card esccard"><h2 id="st-oa-11">OA-11 · shares the states of OA-10</h2><ul><li><a href="frames-card.html#oa-11-absent"><span class="mono">absent</span></a> — No correction with harmed people on this card. No act; one sentence says so.</li><li><a href="frames-card.html#oa-11-waiting-fold"><span class="mono">waiting-fold</span></a> — A correction is staged and not yet folded. The apology cannot be authorized yet.</li><li><a href="frames-card.html#oa-11-rest"><span class="mono">rest</span></a> — The correction is folded. The row shows his seated line beside the raw reason, the count with its basis, and the name on the correction from the ledger.</li><li><a href="frames-card.html#oa-11-ready"><span class="mono">ready</span></a> — An end time is set. Before the hold: under whose name it goes; how many people; that people under a live STOP are not sent it and are owed a human.</li><li><a href="frames-card.html#oa-11-done"><span class="mono">done</span></a> — Both names returned and a notice in state approved. Approved is not sent.</li><li><a href="frames-card.html#oa-11-refused-already-confessed"><span class="mono">refused-already-confessed</span></a> — A 409: this correction already has its apology.</li><li><a href="frames-card.html#oa-11-refused-freeze"><span class="mono">refused-freeze</span></a> — A 409: sends are frozen on this campus.</li><li><a href="frames-card.html#oa-11-refused-card-closed"><span class="mono">refused-card-closed</span></a> — A 409 whose sentence names a route path. The screen says the case must be reopened first and leads to OA-9.</li><li><a href="frames-card.html#oa-11-refused-expiry-past"><span class="mono">refused-expiry-past</span></a> — A 422 carrying a section sign; the screen says it plainly, beside the field.</li></ul></section>
+<section aria-labelledby="st-oa-12" class="card esccard"><h2 id="st-oa-12">OA-12 · a reference ceremony</h2><ul><li><a href="frames-handoffs.html#oa-12-loading"><span class="mono">loading</span></a> — Nothing renders.</li><li><a href="frames-handoffs.html#oa-12-calm"><span class="mono">calm</span></a> — The read answered, and no handoff is open.</li><li><a href="frames-handoffs.html#oa-12-rows"><span class="mono">rows</span></a> — A count line with its basis; rows oldest first, as the read orders them. Claimable rows carry the claim; an owned row carries none.</li><li><a href="frames-handoffs.html#oa-12-unreadable"><span class="mono">unreadable</span></a> — The read failed. Amber admission, never calm.</li><li><a href="frames-handoffs.html#oa-12-noseat-read"><span class="mono">noseat-read</span></a> — The read answered 401.</li><li><a href="frames-handoffs.html#oa-12-more"><span class="mono">more</span></a> — next_cursor is present: there are more than this page holds. The count line claims no total it does not have.</li><li><a href="frames-handoffs.html#oa-12-row-unowned"><span class="mono">row-unowned</span></a> — owner_status is unassigned. The claim is offered.</li><li><a href="frames-handoffs.html#oa-12-row-owned-active"><span class="mono">row-owned-active</span></a> — An active operator owns it; the handle is shown. No claim.</li><li><a href="frames-handoffs.html#oa-12-row-owner-left"><span class="mono">row-owner-left</span></a> — owner_status is disabled: the owner left the directory. Shown as that, never as the good case. The claim is offered again.</li><li><a href="frames-handoffs.html#oa-12-row-deadline-missed"><span class="mono">row-deadline-missed</span></a> — first_deadline_missed_at holds a time. Amber, on that recorded fact; the kicker says why.</li><li><a href="frames-handoffs.html#oa-12-row-recovery-pending"><span class="mono">row-recovery-pending</span></a> — recovery_pending is true on a handoff a human had confirmed. It is open again; raw words.</li><li><a href="frames-handoffs.html#oa-12-row-many"><span class="mono">row-many</span></a> — Four at once. Each has its own claim and its own clock; the count is said once.</li><li><a href="frames-handoffs.html#oa-12-noseat"><span class="mono">noseat</span></a> — Rows from a read before the seat went. No act.</li><li><a href="frames-handoffs.html#oa-12-rest"><span class="mono">rest</span></a> — A reason is asked.</li><li><a href="frames-handoffs.html#oa-12-ready"><span class="mono">ready</span></a> — Before the hold: this seat owns the follow-through; it is not a claim that the person is safe.</li><li><a href="frames-handoffs.html#oa-12-holding"><span class="mono">holding</span></a> — The ring fills over 900ms.</li><li><a href="frames-handoffs.html#oa-12-released-early"><span class="mono">released-early</span></a> — Released early. Nothing was sent.</li><li><a href="frames-handoffs.html#oa-12-sending"><span class="mono">sending</span></a> — The request left with its request_id; no answer yet.</li><li><a href="frames-handoffs.html#oa-12-done"><span class="mono">done</span></a> — The returned episode names this seat as owner.</li><li><a href="frames-handoffs.html#oa-12-refused-already-owned"><span class="mono">refused-already-owned</span></a> — A 409 with its message. The re-read shows who.</li><li><a href="frames-handoffs.html#oa-12-refused-no-open-task"><span class="mono">refused-no-open-task</span></a> — A 409 with its message.</li><li><a href="frames-handoffs.html#oa-12-flat-miss"><span class="mono">flat-miss</span></a> — A 404 with its message.</li><li><a href="frames-handoffs.html#oa-12-session-ended"><span class="mono">session-ended</span></a> — A 401. The typed reason is kept.</li><li><a href="frames-handoffs.html#oa-12-result-not-confirmed"><span class="mono">result-not-confirmed</span></a> — A 503: the result is not confirmed. The screen keeps the same request_id, re-reads, and offers the same request again; it never mints a new one for the same press.</li><li><a href="frames-handoffs.html#oa-12-second"><span class="mono">second</span></a> — The same request replayed: the same episode comes back, and nothing changes.</li></ul></section>
+<section aria-labelledby="st-fu-1" class="card esccard"><h2 id="st-fu-1">FU-1</h2><ul><li><a href="frames-followups.html#fu-1-untaken"><span class="mono">untaken</span></a> — Nobody has taken it. The row as built, plus that fact (inside R-18) and the take act.</li><li><a href="frames-followups.html#fu-1-untaken-high-need"><span class="mono">untaken-high-need</span></a> — As built: S-18’s loud value, amber. A high-need follow-up already pages the on-call; taking is still offered.</li><li><a href="frames-followups.html#fu-1-taken-by-me"><span class="mono">taken-by-me</span></a> — This seat has it, since a time shown as elapsed age. The built close act stands.</li><li><a href="frames-followups.html#fu-1-taken-by-other"><span class="mono">taken-by-other</span></a> — A colleague has it: the handle, in mono, and since when. Whether this seat may still close or take it is his question.</li><li><a href="frames-followups.html#fu-1-taken-holder-left"><span class="mono">taken-holder-left</span></a> — The seat that took it left the directory. The row does not go on saying a person has it as if they were there; taking is offered again (this variant’s reading).</li><li><a href="frames-followups.html#fu-1-untaken-past-time"><span class="mono">untaken-past-time</span></a> — Untaken past the campus’s time. The stale signal fires once for the notice, not once per person; amber only on a mark the wire serves, and none is served.</li><li><a href="frames-followups.html#fu-1-many"><span class="mono">many</span></a> — Twelve opened at once on one notice. The count line is S-23. Each row stays a row; an untaken row carries one stop (the take), so the twelfth person is reached by keyboard without passing through eleven reason wells.</li></ul></section>
+<section aria-labelledby="st-fu-2" class="card esccard"><h2 id="st-fu-2">FU-2 · a reference ceremony</h2><ul><li><a href="frames-followups.html#fu-2-noseat"><span class="mono">noseat</span></a> — The built no-seat sentence S-12 already stands for the close; the take adds no second one.</li><li><a href="frames-followups.html#fu-2-rest"><span class="mono">rest</span></a> — Offered on an untaken row. Before the act: a named human has it; nobody has been reached by this.</li><li><a href="frames-followups.html#fu-2-holding"><span class="mono">holding</span></a> — The ring fills over 900ms (the hold binds, in this variant’s reading of R-18).</li><li><a href="frames-followups.html#fu-2-released-early"><span class="mono">released-early</span></a> — Released early. Nothing was sent.</li><li><a href="frames-followups.html#fu-2-sending"><span class="mono">sending</span></a> — Sent; no answer yet.</li><li><a href="frames-followups.html#fu-2-done"><span class="mono">done</span></a> — The re-read shows this seat has it and since when; the close act now stands on the row.</li><li><a href="frames-followups.html#fu-2-refused-already-taken"><span class="mono">refused-already-taken</span></a> — A colleague took it first. The refusal names the operator, never the person.</li><li><a href="frames-followups.html#fu-2-session-ended"><span class="mono">session-ended</span></a> — A 401. Nothing was recorded.</li><li><a href="frames-followups.html#fu-2-outcome-unknown"><span class="mono">outcome-unknown</span></a> — Sent; no answer. The screen claims neither and re-reads before offering the take again.</li><li><a href="frames-followups.html#fu-2-second"><span class="mono">second</span></a> — Pressed again by the same seat: nothing changes; the row already says this seat has it, and no take is offered on a taken row.</li></ul></section>
+<section aria-labelledby="st-fu-3" class="card esccard"><h2 id="st-fu-3">FU-3 · shares the states of FU-2</h2><ul><li><a href="frames-followups.html#fu-3-close-by-taker"><span class="mono">close-by-taker</span></a> — The seat that has it closes it with the built ceremony: S-13 to S-17, unchanged.</li><li><a href="frames-followups.html#fu-3-close-by-other"><span class="mono">close-by-other</span></a> — Another seat would close what a colleague took. Whether that is allowed, and what the taker is told, is his: the frame shows the question, not an answer.</li></ul></section></main>
+
+</body>
+</html>

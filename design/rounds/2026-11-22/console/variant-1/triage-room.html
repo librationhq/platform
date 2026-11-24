@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="en" class="console">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triage rooms — variant 1, the room</title>
+<style>
+
+
+.console {
+  
+  --field: #0d0e10;
+  --raised: #17181b;
+  --raised-hi: #1b1c20;
+  --sunk: #08090b;
+
+  
+  --hair: rgba(235, 237, 240, .09);
+  --hair2: rgba(235, 237, 240, .055);
+  --hair-strong: rgba(235, 237, 240, .18);
+  --top-hi: rgba(255, 255, 255, .055);
+  --sh1: 0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0, 0, 0, .85);
+  --sh2: 0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0, 0, 0, .9);
+
+  
+  --ink: #e8eaed;
+  --ink-soft: #a9b3c9;
+  --ink-muted: #8792ab;
+  --acc: #e8eaed;          
+  --acc-hi: #ffffff;
+  --on-acc: #101214;
+  --acc-line: rgba(232, 234, 237, .22);
+  
+  --acc-wash: #1d1f24;
+
+  
+  --on-acc-soft: rgba(16, 18, 20, .72);
+
+  
+  --seal: #46b99a;
+  --seal-text: #5fcbad;
+  --seal-wash: #0c1b18;
+  --seal-line: rgba(70, 185, 154, .3);
+  
+  --seal-deep: #46b99a;
+  --on-seal: #04140f;
+  
+  --on-seal-soft: rgba(4, 20, 15, .72);
+
+  --struct-text: #909bb4;
+  --struct-wash: #14161a;
+
+  --warn-text: #e2ab55;
+  --warn-wash: #1d1610;
+  
+  --warn-line: rgba(221, 160, 74, .3);
+
+  
+  --alarm-text: #ec8580;
+  --alarm-wash: #211112;
+
+  
+  
+  --sandbox-field: #000000;
+  --sandbox-ink: #a9b3c9;
+  --sandbox-warn: #e2ab55;
+
+  
+  --ui: 'Switzer', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', monospace;
+
+  
+  
+  --fs-brief: 21px;      
+  --fs-count: 19px;      
+  --fs-act: 18px;        
+  --fs-case: 17px;       
+  --fs-brief-m: 16.5px;  
+  --fs-body: 16px;       
+  --fs-entry-l: 15.5px;  
+  --fs-entry: 15px;      
+  --fs-btn-m: 14.5px;    
+  --fs-link: 14px;       
+  --fs-note: 13.5px;     
+  --fs-meta: 13px;       
+  --fs-caption: 12.5px;  
+  --fs-fine: 12px;       
+  --fs-mast: 11.5px;     
+  --fs-kicker: 11px;     
+  --fs-chip: 10.5px;     
+  --fs-seal: 10px;       
+  --fs-seal-m: 9px;      
+
+  
+  --r-sm: 7px;   
+  --r-md: 11px;  
+  --r-lg: 14px;  
+  --r-xl: 20px;  
+
+  
+  
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --dur-materialize: 260ms;   
+  --dur-stagger: 40ms;
+  --dur-hold-sign: 900ms;     
+  --dur-hold-drain: 450ms;    
+  --dur-freeze-cover: 180ms;  
+  --dur-freeze-throw: 3000ms; 
+  --dur-theme: 200ms;         
+  --dur-seal-tick: 320ms;     
+}
+
+
+@media (prefers-color-scheme: light) {
+  .console {
+    --field: #f1f2f4;
+    --raised: #ffffff;
+    --raised-hi: #ffffff;
+    --sunk: #e5e7ea;
+
+    --hair: rgba(23, 25, 28, .1);
+    --hair2: rgba(23, 25, 28, .06);
+    --hair-strong: rgba(23, 25, 28, .2);
+    --top-hi: rgba(255, 255, 255, .55);
+    --sh1: 0 1px 2px rgba(20, 22, 25, .06), 0 2px 8px rgba(20, 22, 25, .05);
+    --sh2: 0 4px 14px rgba(20, 22, 25, .09), 0 10px 34px rgba(20, 22, 25, .08);
+
+    --ink: #1b1d20;
+    --ink-soft: #3a4459;
+    --ink-muted: #46536e;
+    --acc: #1b1d20;
+    --acc-hi: #26282c;
+    --on-acc: #ffffff;
+    --acc-line: rgba(27, 29, 32, .24);
+    --acc-wash: #e7e9ec;
+    --on-acc-soft: rgba(255, 255, 255, .75);  
+
+    --seal: #0f6f5c;
+    --seal-text: #0f6f5c;
+    --seal-wash: #e4f4ec;
+    --seal-line: rgba(15, 111, 92, .3);
+    --seal-deep: #0d5f4f;
+    --on-seal: #ffffff;
+    --on-seal-soft: rgba(255, 255, 255, .85);  
+
+    --struct-text: #4a5670;
+    --struct-wash: #eaecee;
+
+    --warn-text: #7d590f;
+    --warn-wash: #f5ecdd;
+    --warn-line: rgba(125, 89, 15, .32);
+
+    --alarm-text: #b3362e;
+    --alarm-wash: #f8e9e7;
+
+    
+    --sandbox-field: #1b1d20;
+    --sandbox-ink: #ede9e0;
+    --sandbox-warn: #e2ab55;
+  }
+}
+
+
+
+
+.console {
+  background: var(--field);
+  color: var(--ink);
+  font: var(--fs-body) / 1.6 var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.console *, .console *::before, .console *::after { box-sizing: border-box; }
+
+
+.console .mono { font-family: var(--mono); }
+.console .meta {
+  font: 500 var(--fs-meta) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .kicker {
+  font: 500 var(--fs-kicker) / 1.6 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+
+.console .fill {
+  background: linear-gradient(var(--acc-hi), var(--acc));
+  color: var(--on-acc);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-entry) / 1.2 var(--ui);
+  padding: 13px 22px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset,
+              0 2px 6px -2px rgba(0, 0, 0, .4);
+}
+.console .fill small {
+  display: block;
+  font: 500 var(--fs-chip) / 1.4 var(--ui);
+  color: var(--on-acc-soft);
+  margin-top: 3px;
+}
+
+
+.console .ghost {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  font: 500 var(--fs-link) / 1.2 var(--ui);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+
+.console .quiet {
+  background: none;
+  border: 1px solid var(--hair-strong);
+  color: var(--ink-soft);
+  border-radius: var(--r-md);
+  font: 500 var(--fs-meta) / 1.2 var(--ui);
+  padding: 10px 14px;
+}
+
+
+.console .card {
+  background: linear-gradient(var(--raised-hi), var(--raised));
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh1);
+}
+.console .well { background: var(--sunk); border-radius: var(--r-md); }
+
+
+.console .sealchip {
+  color: var(--seal-text);
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.console .sealchip::before { content: "\26D3 "; }
+
+
+.console :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+
+.console .sandbox {
+  background: var(--sandbox-field);
+  color: var(--sandbox-ink);
+  text-align: center;
+  font: var(--fs-caption) / 1.6 var(--ui);
+  padding: 6px;
+}
+.console .sandbox b { color: var(--sandbox-warn); font-weight: 600; }
+.console .safety {
+  border-bottom: 1px solid var(--hair);
+  text-align: center;
+  font-size: var(--fs-link);
+  padding: 8px 14px;
+  color: var(--ink-muted);
+}
+.console .safety b { color: var(--ink-soft); font-weight: 600; }
+.console .safety .mono { font-size: var(--fs-meta); color: var(--ink); }
+
+
+.console .kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-meta);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .kv:last-child { border-bottom: none; }
+.console .kv .k { color: var(--ink-muted); }
+.console .kv .v { font-weight: 500; }
+.console .kv .v.seal { color: var(--seal-text); }
+.console .kv .v.warn { color: var(--warn-text); }
+
+
+.console .railcard { padding: 14px 16px; margin-bottom: 14px; }
+.console .railcard h4 {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 9px;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .console *:not([data-safety-motion]),
+  .console *:not([data-safety-motion])::before,
+  .console *:not([data-safety-motion])::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+
+
+
+main.console {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  
+  min-height: 100vh;
+}
+
+
+.console .surface {
+  max-width: 1040px;
+  margin: 0 auto;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  box-shadow: var(--sh2);
+  
+  padding: 36px 32px 48px;
+}
+
+
+.console .mast {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 auto 44px;
+  max-width: 640px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.console .wordmark {
+  font: 600 var(--fs-entry) / 1 var(--ui);
+  letter-spacing: .34em;
+}
+
+.console .mast .meta {
+  color: var(--ink-muted);
+  font-size: var(--fs-mast);
+}
+
+
+.console .room {
+  display: grid;
+  grid-template-columns: 1fr 288px;
+  gap: 16px;
+}
+.console .rail {
+  grid-column: 2;
+}
+@media (max-width: 920px) {
+  .console .room {
+    grid-template-columns: 1fr;
+  }
+  .console .rail {
+    grid-column: auto;
+  }
+}
+
+
+
+
+.console .ledgrid {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+
+.console .lhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.console .lhead h3 {
+  font: 600 var(--fs-brief) / 1.3 var(--ui);
+}
+.console .lhead .verify {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+}
+.console .lhead .verify .sealchip {
+  font-size: var(--fs-chip);
+}
+
+
+.console .lentry {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .lentry .when {
+  text-align: right;
+  font: 500 var(--fs-kicker) / 1.7 var(--mono);
+  color: var(--ink-muted);
+}
+
+.console .lentry h4 {
+  font: 600 var(--fs-entry-l) / 1.4 var(--ui);
+}
+
+.console .lentry h4.mono {
+  font-family: var(--mono);
+}
+.console .lentry .who {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin: 1px 0 3px;
+}
+.console .lentry .who b {
+  color: var(--ink-soft);
+}
+
+
+.console .breakage {
+  background: var(--alarm-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .breakage b {
+  color: var(--alarm-text);
+}
+
+
+.console .exportrow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.console .sealbtn {
+  background: linear-gradient(var(--seal), var(--seal-deep));
+  color: var(--on-seal);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-link) / 1.2 var(--ui);
+  padding: 12px 18px;
+}
+
+.console .sealbtn small {
+  display: block;
+  font: 500 var(--fs-seal) / 1.4 var(--ui);
+  color: var(--on-seal-soft);
+  margin-top: 3px;
+}
+.console .exportnote {
+  font-size: var(--fs-fine);
+  color: var(--ink-muted);
+  max-width: 320px;
+}
+
+
+
+
+.console .caseroom { max-width: 760px; }
+
+
+.console .casenote { padding: 20px 22px; margin-bottom: 16px; }
+
+.console .casenote h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 4px 0 12px;
+}
+
+
+.console .notekick { color: var(--struct-text); margin-bottom: 2px; }
+.console .notekick.attn { color: var(--warn-text); }
+
+
+.console .entry { padding: 9px 0; border-bottom: 1px solid var(--hair2); }
+.console .entry:last-child { border-bottom: none; }
+.console .entry .said {
+  display: block;
+  font: var(--fs-entry) / 1.4 var(--ui);
+  color: var(--ink);
+}
+.console .entry .prov {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+
+.console .entry.presumed .said {
+  font-style: italic;
+  color: var(--ink-soft);
+  border-bottom: 1px dotted var(--hair-strong);
+  padding-bottom: 4px;
+}
+.console .entry.presumed .prov b { color: var(--warn-text); font-weight: 600; }
+
+.console .entry.withheld .said { color: var(--ink-soft); }
+
+
+.console .deliverypanel { margin-top: 14px; }
+.console .nodeliv { font-size: var(--fs-caption); color: var(--ink-muted); }
+
+
+.console .fate {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  padding: 4px 0;
+}
+.console .fate b { font-weight: 700; }
+.console .fate.held b { color: var(--warn-text); }
+.console .fate.gone b { color: var(--ink-soft); }
+
+
+.console .confession {
+  margin-top: 10px;
+  background: var(--struct-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .confession b { color: var(--warn-text); }
+
+
+.console .theact { margin-top: 16px; }
+
+.console .theact h4 {
+  font: 600 var(--fs-act) / 1.3 var(--ui);
+  margin: 2px 0 10px;
+}
+
+
+.console .draftwell {
+  padding: 13px 15px;
+  font-size: var(--fs-entry);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 10px 0 12px;
+}
+
+
+.console .terms {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+}
+.console .terms b { color: var(--ink); font-weight: 600; }
+.console .terms b.warn { color: var(--warn-text); }
+
+.console .termsmeta {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin: 0 0 12px;
+}
+
+
+.console .reasonlabel {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+.console .reasonin {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+
+.console .actrow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.console .signhold { position: relative; }
+.console .signhold:disabled { opacity: .55; }
+
+.console .wnote {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  max-width: 240px;
+  margin: 0;
+}
+.console .wnote b { color: var(--ink); font-weight: 600; }
+
+.console .wnote .wmeta {
+  display: block;
+  font: 500 var(--fs-seal) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-top: 4px;
+}
+
+
+.console .holdring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--on-acc);
+  border-radius: var(--r-md);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.console .signhold.holding .holdring {
+  animation: holdfill var(--dur-hold-sign) var(--ease) forwards;
+}
+@keyframes holdfill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+
+.console .theact .refused,
+.console .escact .refused,
+.console .freezebox .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 12px 0 0;
+}
+
+.console .unsigned {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+
+.console .signin {
+  max-width: 380px;
+  padding: 22px 24px;
+  margin: 0 auto 16px;
+}
+
+.console .signin h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 0 0 14px;
+}
+.console .signin label {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+
+.console .signin input {
+  display: block;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.console .signin .fill { width: 100%; }
+
+.console .signin a.fill {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.console .signin .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 0 0 14px;
+}
+
+
+
+.console .escalations,
+.console .quarantine,
+.console .storm,
+.console .dispatch,
+.console .holds { max-width: 760px; margin-bottom: 16px; }
+
+
+.console .esccalm { color: var(--ink-soft); font-size: var(--fs-body); }
+
+
+.console .escrefused { color: var(--warn-text); font-size: var(--fs-caption); }
+
+.console .stormbrief {
+  
+  font: 400 var(--fs-act) / 1.4 var(--ui);
+  max-width: 720px;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.console .stormbrief .needs {
+  
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--warn-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.console .storm .esccard { margin-bottom: 10px; }
+.console .dispatch .esccard { margin-bottom: 10px; }
+
+.console .holds .esccard { margin-bottom: 10px; }
+.console .escrefused b { font-weight: 600; }
+
+
+.console .esccard { padding: 16px 18px; }
+.console .esccard .escwhat {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 10px;
+}
+
+
+.console .esc { padding: 10px 0; border-bottom: 1px solid var(--hair2); }
+.console .esc:last-child { border-bottom: none; }
+
+
+.console .esc.high {
+  border-left: 2px solid var(--warn-line);
+  border-bottom: none;
+  padding: 12px 0 12px 12px;
+  margin-bottom: 8px;
+}
+
+
+.console .esckick {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+.console .esc.high .esckick { color: var(--warn-text); font-weight: 600; }
+
+
+.console .escwho {
+  font: 600 var(--fs-entry) / 1.4 var(--mono);
+  color: var(--ink);
+}
+
+
+.console .escwhy {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+
+.console .escmeta {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+
+.console .escact { margin-top: 10px; }
+
+.console .escact .reasonin { max-width: 340px; margin-bottom: 10px; }
+
+
+.console .freezebox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
+.console .freezebox .wnote { max-width: none; margin: 0 0 10px; }
+
+.console .freezebox .reasonin { max-width: 100%; margin-bottom: 10px; }
+
+.console .freezecover { padding: 0; }
+
+
+.console .freezeface {
+  animation: freezeuncover var(--dur-freeze-cover) var(--ease) both;
+}
+@keyframes freezeuncover {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+
+.console .freezethrow {
+  background: var(--alarm-wash);
+  color: var(--alarm-text);
+  border: 1px solid var(--alarm-text);
+  box-shadow: none;
+}
+
+.console .freezethrow small { color: var(--alarm-text); }
+
+.console .freezethrow .holdring { border-color: var(--alarm-text); }
+
+
+.console .signhold.holding .holdring.freezering {
+  animation-duration: var(--dur-freeze-throw);
+}
+
+
+
+.console .ledger-cutoff {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.console .ledger-cutoff label { font-size: var(--fs-meta); }
+.console .ledger-cutoff input {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font: var(--fs-note) / 1.5 var(--mono);
+  padding: 10px 12px;
+}
+.console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+.console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.console .ledger-cutoff-controls button { min-height: 44px; }
+.console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
+.console .ledger-cutoff-result dl { margin: 0; }
+.console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+.console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+.console .ledger-cutoff-result p, .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }
+
+
+.console .card.theact { padding: 20px 22px; max-width: 600px; }
+.console .cr-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.console .cr-head h3 { font: 600 var(--fs-brief) / 1.3 var(--ui); }
+.console .cr-head .sub { font-size: var(--fs-meta); color: var(--ink-muted); margin-top: 3px; }
+.console .entries { padding: 6px 18px; margin-bottom: 16px; }
+.console .panel { padding: 16px 18px; margin-bottom: 14px; }
+.console .panel h4 { font: 600 var(--fs-kicker) / 1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--struct-text); margin-bottom: 10px; }
+.console .grave { margin-top: 16px; }
+.console .grave details + details { border-top: 1px solid var(--hair2); }
+.console .grave summary { cursor: pointer; list-style: none; padding: 12px 18px; font-size: var(--fs-meta); color: var(--ink-muted); display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.console .grave summary::-webkit-details-marker { display: none; }
+.console .grave .inner { padding: 2px 18px 18px; font-size: var(--fs-note); color: var(--ink-soft); }
+
+
+html.console { min-height: 100%; }
+.console body { margin: 0; background: var(--field); }
+.console h1, .console h2, .console h3, .console h4, .console h5, .console p, .console ul, .console ol, .console dl, .console dd, .console fieldset, .console legend, .console figure { margin: 0; }
+.console a { color: var(--ink-soft); text-underline-offset: 4px; }
+.console .mono { overflow-wrap: anywhere; }
+.console .safety a { color: var(--ink); }
+.console b, .console strong { font-weight: 600; }
+.console .safety strong { color: var(--ink-soft); }
+
+/* R-3 · R-17 — the two new seat-scoped cards take the lanes' shared rule */
+.console .appeals, .console .handoffs { max-width: 760px; margin-bottom: 16px; }
+.console .appeals .esccard, .console .handoffs .esccard, .console .escalations .esccard { margin-bottom: 10px; }
+.console .lanename { font: 500 var(--fs-kicker) / 1.6 var(--mono); letter-spacing: .06em; color: var(--ink-muted); margin: 0 0 6px; }
+.console .rowdoor { margin-top: 10px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.console a.quiet { display: inline-block; text-decoration: none; }
+.console .reasonlabel .req, .console legend .req { color: var(--ink-muted); }
+
+/* R-1 · R-27 — sign-out in the masthead, and the .ghost given a 24px target */
+.console .seatline { display: inline-flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.console .ghost { padding: 6px 0; min-height: 24px; cursor: pointer; }
+.console .quiet { cursor: pointer; min-height: 24px; }
+
+/* R-30 — the unarmed hold says why, in text */
+.console .fill[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.console .unarmed { font-size: var(--fs-caption); color: var(--ink-muted); margin: 8px 0 0; max-width: 420px; }
+
+/* fields the built acts did not need: a radio group, a select, a text area */
+.console fieldset { border: none; padding: 0; margin: 0 0 14px; min-width: 0; }
+.console legend { font-size: var(--fs-meta); color: var(--ink-muted); margin-bottom: 4px; padding: 0; }
+.console .choice { display: flex; gap: 10px; align-items: center; padding: 4px 0; font-size: var(--fs-note); color: var(--ink); cursor: pointer; }
+.console .choice input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--ink); }
+.console .choice .mono { color: var(--ink-muted); }
+.console .choice label { cursor: pointer; flex: 1; min-width: 0; }
+.console textarea.reasonin { resize: vertical; min-height: 72px; line-height: 1.5; }
+.console select.reasonin { appearance: auto; }
+.console .reasonin[aria-invalid="true"] { border-color: var(--warn-text); }
+.console .reasonin:disabled { color: var(--ink-soft); }
+/* a date-time field takes focus in its own parts; its ring is the ink ring all the same */
+.console input[type="datetime-local"]:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* R-8 — what her page will say, quoted to the seat before the hold */
+.console .herpage p { margin: 0; }
+.console .herpage p + p { margin-top: 8px; }
+.console .herpage small { display: block; font-size: var(--fs-seal); color: var(--ink-muted); margin-top: 1px; }
+.console .result { font-size: var(--fs-note); color: var(--ink); margin: 0 0 10px; }
+.console .stack > * + * { margin-top: 10px; }
+
+/* R-23 — rows with fields and a hold at 320 pixels: the hold stays full width and heavy */
+@media (max-width: 640px) {
+  .console .surface { padding: 20px 14px 28px; border-radius: var(--r-lg); }
+  .console .actrow .fill { width: 100%; }
+  .console .wnote { max-width: none; }
+  .console .card.theact, .console .entries, .console .panel, .console .esccard { padding-left: 14px; padding-right: 14px; }
+  .console .grave summary, .console .grave .inner { padding-left: 14px; padding-right: 14px; }
+  .console .lentry { grid-template-columns: 48px 1fr; gap: 10px; }
+  .console .cr-head h3 { font-size: var(--fs-act); }
+  .console .kv { flex-wrap: wrap; gap: 0 12px; }
+}
+.console .lentry h5 { font: 600 var(--fs-entry-l) / 1.4 var(--ui); }
+.console .lentry h5.mono { font-family: var(--mono); }
+.console .kv .v { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+
+/* ── PROTOTYPE SCAFFOLDING — not product; the build would carry none of it ── */
+.console .page { max-width: 1040px; margin: 0 auto; padding: 0 16px 72px; }
+.console .protohead { padding: 28px 0 0; max-width: 760px; }
+.console .protohead h1 { font: 600 var(--fs-brief) / 1.3 var(--ui); }
+.console .protohead p { color: var(--ink-soft); font-size: var(--fs-link); margin-top: 8px; }
+.console .protohead ul { color: var(--ink-soft); font-size: var(--fs-link); margin-top: 8px; padding-left: 20px; }
+.console .protohead li { padding: 3px 0; }
+.console .framebox { margin: 56px 0 0; }
+.console .framelabel { font: 500 var(--fs-kicker) / 1.6 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
+.console .framebox h2 { font: 600 var(--fs-act) / 1.35 var(--ui); margin: 2px 0 4px; }
+.console .framewhy { font-size: var(--fs-note); color: var(--ink-muted); max-width: 700px; margin: 0 0 14px; }
+.console .framenav { margin: 12px 0 0; font-size: var(--fs-note); color: var(--ink-muted); }
+.console .framenav a { display: inline-block; padding: 4px 2px; min-width: 24px; text-align: center; margin-left: 12px; }
+.console .regbox { border: 1px dashed var(--hair-strong); border-radius: var(--r-md); padding: 10px 12px; margin: 12px 0; }
+.console .regnote { font-size: var(--fs-caption); color: var(--ink-muted); line-height: 1.55; }
+.console .reglead { font: 600 var(--fs-seal) / 1.8 var(--mono); letter-spacing: .06em; color: var(--ink-soft); }
+.console .regbox > .regnote + * { margin-top: 10px; }
+.console .statelist { max-width: 760px; margin-top: 24px; }
+.console .statelist h2 { font: 600 var(--fs-act) / 1.35 var(--ui); margin: 28px 0 6px; }
+.console .statelist ol { padding-left: 0; list-style: none; }
+.console .statelist li { padding: 5px 0; border-bottom: 1px solid var(--hair2); font-size: var(--fs-note); color: var(--ink-muted); }
+.console .statelist li a { color: var(--ink); font-family: var(--mono); font-size: var(--fs-meta); }
+body:has(.framebox:target) .framebox:not(:target) { display: none; }
+body:has(.framebox:target) .protohead { display: none; }
+
+</style>
+</head>
+<body>
+<header id="strips">
+<div class="safety" role="note" aria-label="Emergency guidance"><strong>Emergency?</strong> Call <strong><a href="tel:911">911</a></strong> now, or Campus Safety at <strong><a href="tel:555-0199">555-0199 (demo)</a></strong>. This page never waits on AI for an emergency. <a href="#strip-note">Is this an emergency?</a></div>
+<div class="sandbox" data-words="S-01"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</div>
+</header>
+<main class="page">
+<div class="protohead">
+<h1>Ratify, route, and the not-campus verdict</h1>
+<p>Each act is taken in the card’s room, under the report it judges. <a href="states.html">Every state</a>.</p>
+</div>
+<article class="framebox" id="OA-1--absent" aria-labelledby="OA-1--absent-h"><p class="framelabel">OA-1/absent · inherits AP-3</p><h2 id="OA-1--absent-h" tabindex="-1">Not waiting for a judgment</h2><p class="framewhy">The card’s base is not triage_review or triaged: no control. One line says the record’s state, raw.</p><section data-inv="OA-1/absent" data-inherits="AP-3" aria-labelledby="OA-1--absent-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa1a-room"><div class="cr-head"><div><h3 id="oa1a-room">Case <span class="mono">crd-4410</span></h3><div class="sub"><span class="mono">routed</span> · report <span class="mono">rpt-8841</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.”</span><span class="prov">report <span class="mono">rpt-8841</span> · <span class="mono">member_web</span> · <span class="mono">unverified</span> · received <span class="mono">01:48</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><p class="escmeta">base <span class="mono">routed</span> · nothing here waits for a ratification</p></section></div></section></article>
+<article class="framebox" id="OA-1--rest" aria-labelledby="OA-1--rest-h"><p class="framelabel">OA-1/rest · inherits AP-3</p><h2 id="OA-1--rest-h" tabindex="-1">Ratify: five fields, nothing preselected</h2><p class="framewhy">The report and the machine’s reading stand above the act. The safety question has no default: a machine default would silently un-reach the person the carve-out exists for.</p><section data-inv="OA-1/rest" data-inherits="AP-3" aria-labelledby="OA-1--rest-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa1r-room"><div class="cr-head"><div><h3 id="oa1r-room">Case <span class="mono">crd-4410</span></h3><div class="sub"><span class="mono">triage_review</span> · report <span class="mono">rpt-8841</span> · received <span class="mono">22m</span> ago</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.”</span><span class="prov">report <span class="mono">rpt-8841</span> · <span class="mono">member_web</span> · <span class="mono">unverified</span> · received <span class="mono">01:48</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="regbox" data-register="R-14"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-14</span> — the machine’s own reading beside the fields of a ratification. Whether any read serves these proposals to this screen is not established; if served, each is a presumed entry with all three signals, and none of them fills a field.</p><div data-wire="none"><div class="card entries" role="group" aria-label="What the machine proposed"><div class="entry presumed"><span class="said">class <span class="mono">access_door_failure</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">place <span class="mono">bldg-aspen</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">urgency <span class="mono">elevated</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div></div></div></div><div class="card panel" role="group" aria-labelledby="oa1r-led"><div class="lhead"><h4 id="oa1r-led">The ledger</h4></div><article class="lentry"><time class="when">01:48</time><div><h5 class="">Case opened</h5><div class="who">by <b class="mono">system</b> · intake</div><span class="sealchip">e-91a0 · sealed 01:48</span></div></article><article class="lentry"><time class="when">01:49</time><div><h5 class="mono">understand.abstained</h5><div class="who">by <b class="mono">system</b> · a model run</div><span class="sealchip">e-91a3 · sealed 01:49</span></div></article></div><div class="card theact" role="group" aria-labelledby="oa1r-acttitle"><div class="kicker notekick"><span class="mono">triage_review</span> · <span class="mono">understand.abstained</span></div><h4 id="oa1r-acttitle">Ratify the claims</h4><label class="reasonlabel" for="oa1r-class">Issue class <span class="mono">issue_class</span> <span class="req">(required)</span></label><input id="oa1r-class" class="reasonin mono" aria-required="true" type="text" value="" autocomplete="off"><label class="reasonlabel" for="oa1r-place">Place <span class="mono">entity_ref</span> <span class="req">(required)</span></label><input id="oa1r-place" class="reasonin mono" aria-required="true" type="text" value="" autocomplete="off"><label class="reasonlabel" for="oa1r-urgency">Urgency <span class="mono">urgency</span> <span class="req">(required)</span></label><select id="oa1r-urgency" class="reasonin" aria-required="true"><option value="">Choose one</option><option>routine</option><option>elevated</option><option>urgent</option><option>critical</option></select><fieldset id="oa1r-safety"><legend><span data-words="H-33">[his sentence: the question that asks whether this report is safety-adjacent, which can override a member's routine opt-out]</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa1r-safety-0" name="oa1r-safety" value="true"><label for="oa1r-safety-0">Yes <span class="mono">true</span></label></div><div class="choice"><input type="radio" id="oa1r-safety-1" name="oa1r-safety" value="false"><label for="oa1r-safety-1">No <span class="mono">false</span></label></div></fieldset><p class="termsmeta">safety_adjacent · not derived from urgency · not defaulted</p><label class="reasonlabel" for="oa1r-reason">Why these claims, in your words <span class="req">(required)</span></label><textarea id="oa1r-reason" class="reasonin" aria-required="true" rows="3"></textarea><div class="actrow"><button type="button" class="fill signhold" id="oa1r-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa1r-weight oa1r-missing" data-needs="oa1r-class oa1r-place oa1r-urgency oa1r-safety oa1r-reason" data-next="#OA-1--done" data-missing="oa1r-missing">Hold to ratify<small>ratified by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa1r-weight"><b>The report moves to routing on your word.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">claim.ratified · not routed yet · routing may find no seat</span></p></div><p class="unarmed" id="oa1r-missing">Not armed: issue class, place, urgency, the safety question and a reason are all required.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div><div class="regbox" data-register="R-13"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-13</span> — the triage acts stand in the card’s room, under the report and the machine’s reading; the storm queue’s rows stay as built, with no acts, and open the room by the drawn door.</p></div></section></div></section></article>
+<article class="framebox" id="OA-1--ready" aria-labelledby="OA-1--ready-h"><p class="framelabel">OA-1/ready · inherits AP-3</p><h2 id="OA-1--ready-h" tabindex="-1">Ready: a named human now owns three claims</h2><p class="framewhy">All five present. Before the hold: whose name, that the machine routes next and may find no seat, and that this act does not route.</p><section data-inv="OA-1/ready" data-inherits="AP-3" aria-labelledby="OA-1--ready-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa1y-room"><div class="cr-head"><div><h3 id="oa1y-room">Case <span class="mono">crd-4410</span></h3><div class="sub"><span class="mono">triage_review</span> · report <span class="mono">rpt-8841</span> · received <span class="mono">22m</span> ago</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.”</span><span class="prov">report <span class="mono">rpt-8841</span> · <span class="mono">member_web</span> · <span class="mono">unverified</span> · received <span class="mono">01:48</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="regbox" data-register="R-14"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-14</span> — the machine’s own reading beside the fields of a ratification. Whether any read serves these proposals to this screen is not established; if served, each is a presumed entry with all three signals, and none of them fills a field.</p><div data-wire="none"><div class="card entries" role="group" aria-label="What the machine proposed"><div class="entry presumed"><span class="said">class <span class="mono">access_door_failure</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">place <span class="mono">bldg-aspen</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">urgency <span class="mono">elevated</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div></div></div></div><div class="card panel" role="group" aria-labelledby="oa1y-led"><div class="lhead"><h4 id="oa1y-led">The ledger</h4></div><article class="lentry"><time class="when">01:48</time><div><h5 class="">Case opened</h5><div class="who">by <b class="mono">system</b> · intake</div><span class="sealchip">e-91a0 · sealed 01:48</span></div></article><article class="lentry"><time class="when">01:49</time><div><h5 class="mono">understand.abstained</h5><div class="who">by <b class="mono">system</b> · a model run</div><span class="sealchip">e-91a3 · sealed 01:49</span></div></article></div><div class="card theact" role="group" aria-labelledby="oa1y-acttitle"><div class="kicker notekick"><span class="mono">triage_review</span> · <span class="mono">understand.abstained</span></div><h4 id="oa1y-acttitle">Ratify the claims</h4><label class="reasonlabel" for="oa1y-class">Issue class <span class="mono">issue_class</span> <span class="req">(required)</span></label><input id="oa1y-class" class="reasonin mono" aria-required="true" type="text" value="access_door_failure" autocomplete="off"><label class="reasonlabel" for="oa1y-place">Place <span class="mono">entity_ref</span> <span class="req">(required)</span></label><input id="oa1y-place" class="reasonin mono" aria-required="true" type="text" value="bldg-aspen" autocomplete="off"><label class="reasonlabel" for="oa1y-urgency">Urgency <span class="mono">urgency</span> <span class="req">(required)</span></label><select id="oa1y-urgency" class="reasonin" aria-required="true"><option value="">Choose one</option><option>routine</option><option>elevated</option><option selected>urgent</option><option>critical</option></select><fieldset id="oa1y-safety"><legend><span data-words="H-33">[his sentence: the question that asks whether this report is safety-adjacent, which can override a member's routine opt-out]</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa1y-safety-0" name="oa1y-safety" value="true" checked><label for="oa1y-safety-0">Yes <span class="mono">true</span></label></div><div class="choice"><input type="radio" id="oa1y-safety-1" name="oa1y-safety" value="false"><label for="oa1y-safety-1">No <span class="mono">false</span></label></div></fieldset><p class="termsmeta">safety_adjacent · not derived from urgency · not defaulted</p><label class="reasonlabel" for="oa1y-reason">Why these claims, in your words <span class="req">(required)</span></label><textarea id="oa1y-reason" class="reasonin" aria-required="true" rows="3">A wheelchair user cannot enter Aspen Hall; the north door is the step-free entrance.</textarea><p class="terms"><b>Your name will stand on these three claims.</b> The machine routes next, and it may still find no seat; the card is not routed by this act.</p><div class="actrow"><button type="button" class="fill signhold" id="oa1y-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa1y-weight" data-needs="oa1y-class oa1y-place oa1y-urgency oa1y-safety oa1y-reason" data-next="#OA-1--done" data-missing="oa1y-missing">Hold to ratify<small>ratified by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa1y-weight"><b>The report moves to routing on your word.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">claim.ratified · not routed yet · routing may find no seat</span></p></div><div class="regbox" data-register="R-23"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-23</span> — a row or card with several fields and a hold at 320 pixels: under 640 pixels this variant lets the surface’s padding drop to 20px 14px, sets every hold in an action row to full width and the weight-note to the column, and stacks the ledger’s time column to 48px. The sign act stays full width and heavy; nothing honest is removed.</p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div><div class="regbox" data-register="R-13"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-13</span> — the triage acts stand in the card’s room, under the report and the machine’s reading; the storm queue’s rows stay as built, with no acts, and open the room by the drawn door.</p></div></section></div></section><nav class="framenav" aria-label="Prototype: where OA-1/ready leads">Prototype · <a href="#OA-1--done">hold: done</a></nav></article>
+<article class="framebox" id="OA-1--re-ratify" aria-labelledby="OA-1--re-ratify-h"><p class="framelabel">OA-1/re-ratify · inherits AP-3</p><h2 id="OA-1--re-ratify-h" tabindex="-1">Ratifying again replaces a named human’s verdict</h2><p class="framewhy">The ledger already holds claim.ratified by ops-lead, 9m ago. A second ratification is lawful and seals a supersession; before the hold the frame says whose verdict is replaced (his sentence, H-34) and names that seat from the ledger.</p><section data-inv="OA-1/re-ratify" data-inherits="AP-3" aria-labelledby="OA-1--re-ratify-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa1x-room"><div class="cr-head"><div><h3 id="oa1x-room">Case <span class="mono">crd-4410</span></h3><div class="sub"><span class="mono">triaged</span> · report <span class="mono">rpt-8841</span> · received <span class="mono">22m</span> ago</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.”</span><span class="prov">report <span class="mono">rpt-8841</span> · <span class="mono">member_web</span> · <span class="mono">unverified</span> · received <span class="mono">01:48</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="regbox" data-register="R-14"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-14</span> — the machine’s own reading beside the fields of a ratification. Whether any read serves these proposals to this screen is not established; if served, each is a presumed entry with all three signals, and none of them fills a field.</p><div data-wire="none"><div class="card entries" role="group" aria-label="What the machine proposed"><div class="entry presumed"><span class="said">class <span class="mono">access_door_failure</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">place <span class="mono">bldg-aspen</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">urgency <span class="mono">elevated</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div></div></div></div><div class="card panel" role="group" aria-labelledby="oa1x-led"><div class="lhead"><h4 id="oa1x-led">The ledger</h4></div><article class="lentry"><time class="when">01:48</time><div><h5 class="">Case opened</h5><div class="who">by <b class="mono">system</b> · intake</div><span class="sealchip">e-91a0 · sealed 01:48</span></div></article><article class="lentry"><time class="when">01:49</time><div><h5 class="mono">understand.abstained</h5><div class="who">by <b class="mono">system</b> · a model run</div><span class="sealchip">e-91a3 · sealed 01:49</span></div></article><article class="lentry"><time class="when">02:01</time><div><h5 class="mono">claim.ratified</h5><div class="who">act of <b>ops-lead</b></div><span class="sealchip">e-91b6 · sealed 02:01</span></div></article></div><div class="card theact" role="group" aria-labelledby="oa1x-acttitle"><div class="kicker notekick"><span class="mono">triaged</span> · <span class="mono">understand.abstained</span></div><h4 id="oa1x-acttitle">Ratify the claims</h4><label class="reasonlabel" for="oa1x-class">Issue class <span class="mono">issue_class</span> <span class="req">(required)</span></label><input id="oa1x-class" class="reasonin mono" aria-required="true" type="text" value="access_door_failure" autocomplete="off"><label class="reasonlabel" for="oa1x-place">Place <span class="mono">entity_ref</span> <span class="req">(required)</span></label><input id="oa1x-place" class="reasonin mono" aria-required="true" type="text" value="bldg-aspen" autocomplete="off"><label class="reasonlabel" for="oa1x-urgency">Urgency <span class="mono">urgency</span> <span class="req">(required)</span></label><select id="oa1x-urgency" class="reasonin" aria-required="true"><option value="">Choose one</option><option>routine</option><option>elevated</option><option selected>urgent</option><option>critical</option></select><fieldset id="oa1x-safety"><legend><span data-words="H-33">[his sentence: the question that asks whether this report is safety-adjacent, which can override a member's routine opt-out]</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa1x-safety-0" name="oa1x-safety" value="true" checked><label for="oa1x-safety-0">Yes <span class="mono">true</span></label></div><div class="choice"><input type="radio" id="oa1x-safety-1" name="oa1x-safety" value="false"><label for="oa1x-safety-1">No <span class="mono">false</span></label></div></fieldset><p class="termsmeta">safety_adjacent · not derived from urgency · not defaulted</p><label class="reasonlabel" for="oa1x-reason">Why these claims, in your words <span class="req">(required)</span></label><textarea id="oa1x-reason" class="reasonin" aria-required="true" rows="3">A wheelchair user cannot enter Aspen Hall; the north door is the step-free entrance.</textarea><p class="terms"><b>Your name will stand on these three claims.</b> The machine routes next, and it may still find no seat; the card is not routed by this act.</p><p class="terms"><span data-words="H-34">[his sentence: what a seat is told when ratifying replaces an earlier named human's verdict]</span> <span class="mono">ops-lead</span> · <span class="mono">claim.ratified</span> · <span class="mono">9m</span></p><div class="actrow"><button type="button" class="fill signhold" id="oa1x-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa1x-weight" data-needs="oa1x-class oa1x-place oa1x-urgency oa1x-safety oa1x-reason" data-next="#OA-1--done" data-missing="oa1x-missing">Hold to ratify<small>ratified by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa1x-weight"><b>The report moves to routing on your word.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">claim.ratified · not routed yet · routing may find no seat</span></p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div><div class="regbox" data-register="R-13"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-13</span> — the triage acts stand in the card’s room, under the report and the machine’s reading; the storm queue’s rows stay as built, with no acts, and open the room by the drawn door.</p></div></section></div></section></article>
+<article class="framebox" id="OA-1--done" aria-labelledby="OA-1--done-h"><p class="framelabel">OA-1/done · inherits AP-3</p><h2 id="OA-1--done-h" tabindex="-1">Done: ratified — not yet routed</h2><p class="framewhy">The route returned {ratified: true}. The card is triaged; the frame does not say it is routed. Focus goes to the result.</p><section data-inv="OA-1/done" data-inherits="AP-3" data-focus-after="oa1d-msg" aria-labelledby="OA-1--done-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa1d-room"><div class="cr-head"><div><h3 id="oa1d-room">Case <span class="mono">crd-4410</span></h3><div class="sub"><span class="mono">triaged</span> · report <span class="mono">rpt-8841</span> · received <span class="mono">22m</span> ago</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.”</span><span class="prov">report <span class="mono">rpt-8841</span> · <span class="mono">member_web</span> · <span class="mono">unverified</span> · received <span class="mono">01:48</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="regbox" data-register="R-14"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-14</span> — the machine’s own reading beside the fields of a ratification. Whether any read serves these proposals to this screen is not established; if served, each is a presumed entry with all three signals, and none of them fills a field.</p><div data-wire="none"><div class="card entries" role="group" aria-label="What the machine proposed"><div class="entry presumed"><span class="said">class <span class="mono">access_door_failure</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">place <span class="mono">bldg-aspen</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">urgency <span class="mono">elevated</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div></div></div></div><div class="card panel" role="group" aria-labelledby="oa1d-led"><div class="lhead"><h4 id="oa1d-led">The ledger</h4></div><article class="lentry"><time class="when">01:48</time><div><h5 class="">Case opened</h5><div class="who">by <b class="mono">system</b> · intake</div><span class="sealchip">e-91a0 · sealed 01:48</span></div></article><article class="lentry"><time class="when">01:49</time><div><h5 class="mono">understand.abstained</h5><div class="who">by <b class="mono">system</b> · a model run</div><span class="sealchip">e-91a3 · sealed 01:49</span></div></article></div><div class="card theact" role="group" aria-labelledby="oa1d-acttitle"><div class="kicker notekick"><span class="mono">triaged</span></div><h4 id="oa1d-acttitle">Ratify the claims</h4><p class="result" role="status" id="oa1d-msg" tabindex="-1">The route answered: <span class="mono">ratified: true</span> for <span class="mono">crd-4410</span>. The card is now <span class="mono">triaged</span>; routing has not happened yet.</p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div><div class="regbox" data-register="R-13"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-13</span> — the triage acts stand in the card’s room, under the report and the machine’s reading; the storm queue’s rows stay as built, with no acts, and open the room by the drawn door.</p></div></section></div></section></article>
+<article class="framebox" id="OA-1--content-withheld" aria-labelledby="OA-1--content-withheld-h"><p class="framelabel">OA-1/content-withheld · inherits AP-3</p><h2 id="OA-1--content-withheld-h" tabindex="-1">The report’s words are withheld from this seat</h2><p class="framewhy">content_withheld is true: the report is not on this seat, and it says so, never a blank. Whether a seat may ratify what it cannot read is his question; the act is shown as the route permits it, inside the question.</p><section data-inv="OA-1/content-withheld" data-inherits="AP-3" aria-labelledby="OA-1--content-withheld-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa1w-room"><div class="cr-head"><div><h3 id="oa1w-room">Case <span class="mono">crd-4410</span></h3><div class="sub"><span class="mono">triage_review</span> · report <span class="mono">rpt-8841</span> · received <span class="mono">22m</span> ago</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry withheld"><span class="said">content withheld — elevated shield</span><span class="prov">the report’s words are not served to this seat · elevated shield</span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="regbox" data-register="R-14"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-14</span> — the machine’s own reading beside the fields of a ratification. Whether any read serves these proposals to this screen is not established; if served, each is a presumed entry with all three signals, and none of them fills a field.</p><div data-wire="none"><div class="card entries" role="group" aria-label="What the machine proposed"><div class="entry presumed"><span class="said">class <span class="mono">access_door_failure</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">place <span class="mono">bldg-aspen</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">urgency <span class="mono">elevated</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div></div></div></div><div class="card panel" role="group" aria-labelledby="oa1w-led"><div class="lhead"><h4 id="oa1w-led">The ledger</h4></div><article class="lentry"><time class="when">01:48</time><div><h5 class="">Case opened</h5><div class="who">by <b class="mono">system</b> · intake</div><span class="sealchip">e-91a0 · sealed 01:48</span></div></article><article class="lentry"><time class="when">01:49</time><div><h5 class="mono">understand.abstained</h5><div class="who">by <b class="mono">system</b> · a model run</div><span class="sealchip">e-91a3 · sealed 01:49</span></div></article></div><div class="regbox" data-register="R-13"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-13</span> — may a seat ratify a report whose words are withheld from it? The route does not refuse it today. This frame shows the act as the route permits it, and does not answer the question.</p><div class="card theact" role="group" aria-labelledby="oa1w-acttitle"><div class="kicker notekick"><span class="mono">triage_review</span> · <span class="mono">understand.abstained</span></div><h4 id="oa1w-acttitle">Ratify the claims</h4><label class="reasonlabel" for="oa1w-class">Issue class <span class="mono">issue_class</span> <span class="req">(required)</span></label><input id="oa1w-class" class="reasonin mono" aria-required="true" type="text" value="" autocomplete="off"><label class="reasonlabel" for="oa1w-place">Place <span class="mono">entity_ref</span> <span class="req">(required)</span></label><input id="oa1w-place" class="reasonin mono" aria-required="true" type="text" value="" autocomplete="off"><label class="reasonlabel" for="oa1w-urgency">Urgency <span class="mono">urgency</span> <span class="req">(required)</span></label><select id="oa1w-urgency" class="reasonin" aria-required="true"><option value="">Choose one</option><option>routine</option><option>elevated</option><option>urgent</option><option>critical</option></select><fieldset id="oa1w-safety"><legend><span data-words="H-33">[his sentence: the question that asks whether this report is safety-adjacent, which can override a member's routine opt-out]</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa1w-safety-0" name="oa1w-safety" value="true"><label for="oa1w-safety-0">Yes <span class="mono">true</span></label></div><div class="choice"><input type="radio" id="oa1w-safety-1" name="oa1w-safety" value="false"><label for="oa1w-safety-1">No <span class="mono">false</span></label></div></fieldset><p class="termsmeta">safety_adjacent · not derived from urgency · not defaulted</p><label class="reasonlabel" for="oa1w-reason">Why these claims, in your words <span class="req">(required)</span></label><textarea id="oa1w-reason" class="reasonin" aria-required="true" rows="3"></textarea><div class="actrow"><button type="button" class="fill signhold" id="oa1w-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa1w-weight oa1w-missing" data-needs="oa1w-class oa1w-place oa1w-urgency oa1w-safety oa1w-reason" data-next="#OA-1--done" data-missing="oa1w-missing">Hold to ratify<small>ratified by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa1w-weight"><b>The report moves to routing on your word.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">claim.ratified · not routed yet · routing may find no seat</span></p></div><p class="unarmed" id="oa1w-missing">Not armed: issue class, place, urgency, the safety question and a reason are all required.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></div><div class="regbox" data-register="R-13"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-13</span> — the triage acts stand in the card’s room, under the report and the machine’s reading; the storm queue’s rows stay as built, with no acts, and open the room by the drawn door.</p></div></section></div></section></article>
+<article class="framebox" id="OA-1--refused-state" aria-labelledby="OA-1--refused-state-h"><p class="framelabel">OA-1/refused-state · inherits AP-3</p><h2 id="OA-1--refused-state-h" tabindex="-1">Refused: the card moved</h2><p class="framewhy">SERVER 409, shown whole: it is a plain sentence. The typed fields stay.</p><section data-inv="OA-1/refused-state" data-inherits="AP-3" data-focus-after="oa1s-msg" aria-labelledby="OA-1--refused-state-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa1s-room"><div class="cr-head"><div><h3 id="oa1s-room">Case <span class="mono">crd-4410</span></h3><div class="sub"><span class="mono">triage_review</span> · report <span class="mono">rpt-8841</span> · received <span class="mono">22m</span> ago</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.”</span><span class="prov">report <span class="mono">rpt-8841</span> · <span class="mono">member_web</span> · <span class="mono">unverified</span> · received <span class="mono">01:48</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="regbox" data-register="R-14"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-14</span> — the machine’s own reading beside the fields of a ratification. Whether any read serves these proposals to this screen is not established; if served, each is a presumed entry with all three signals, and none of them fills a field.</p><div data-wire="none"><div class="card entries" role="group" aria-label="What the machine proposed"><div class="entry presumed"><span class="said">class <span class="mono">access_door_failure</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">place <span class="mono">bldg-aspen</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div><div class="entry presumed"><span class="said">urgency <span class="mono">elevated</span></span><span class="prov"><b>presumed</b> · model reading of the report · <b>no human has confirmed it</b></span></div></div></div></div><div class="card panel" role="group" aria-labelledby="oa1s-led"><div class="lhead"><h4 id="oa1s-led">The ledger</h4></div><article class="lentry"><time class="when">01:48</time><div><h5 class="">Case opened</h5><div class="who">by <b class="mono">system</b> · intake</div><span class="sealchip">e-91a0 · sealed 01:48</span></div></article><article class="lentry"><time class="when">01:49</time><div><h5 class="mono">understand.abstained</h5><div class="who">by <b class="mono">system</b> · a model run</div><span class="sealchip">e-91a3 · sealed 01:49</span></div></article></div><div class="card theact" role="group" aria-labelledby="oa1s-acttitle"><div class="kicker notekick"><span class="mono">triage_review</span> · <span class="mono">understand.abstained</span></div><h4 id="oa1s-acttitle">Ratify the claims</h4><label class="reasonlabel" for="oa1s-class">Issue class <span class="mono">issue_class</span> <span class="req">(required)</span></label><input id="oa1s-class" class="reasonin mono" aria-required="true" type="text" value="access_door_failure" autocomplete="off"><label class="reasonlabel" for="oa1s-place">Place <span class="mono">entity_ref</span> <span class="req">(required)</span></label><input id="oa1s-place" class="reasonin mono" aria-required="true" type="text" value="bldg-aspen" autocomplete="off"><label class="reasonlabel" for="oa1s-urgency">Urgency <span class="mono">urgency</span> <span class="req">(required)</span></label><select id="oa1s-urgency" class="reasonin" aria-required="true"><option value="">Choose one</option><option>routine</option><option>elevated</option><option selected>urgent</option><option>critical</option></select><fieldset id="oa1s-safety"><legend><span data-words="H-33">[his sentence: the question that asks whether this report is safety-adjacent, which can override a member's routine opt-out]</span> <span class="req">(required)</span></legend><div class="choice"><input type="radio" id="oa1s-safety-0" name="oa1s-safety" value="true" checked><label for="oa1s-safety-0">Yes <span class="mono">true</span></label></div><div class="choice"><input type="radio" id="oa1s-safety-1" name="oa1s-safety" value="false"><label for="oa1s-safety-1">No <span class="mono">false</span></label></div></fieldset><p class="termsmeta">safety_adjacent · not derived from urgency · not defaulted</p><label class="reasonlabel" for="oa1s-reason">Why these claims, in your words <span class="req">(required)</span></label><textarea id="oa1s-reason" class="reasonin" aria-required="true" rows="3">A wheelchair user cannot enter Aspen Hall; the north door is the step-free entrance.</textarea><p class="terms"><b>Your name will stand on these three claims.</b> The machine routes next, and it may still find no seat; the card is not routed by this act.</p><div class="actrow"><button type="button" class="fill signhold" id="oa1s-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa1s-weight" data-needs="oa1s-class oa1s-place oa1s-urgency oa1s-safety oa1s-reason" data-next="#OA-1--done" data-missing="oa1s-missing">Hold to ratify<small>ratified by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa1s-weight"><b>The report moves to routing on your word.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">claim.ratified · not routed yet · routing may find no seat</span></p></div><p class="refused" role="status" id="oa1s-msg" tabindex="-1">the store refused this act — the card is not in a state where it is lawful. Nothing was written.</p><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div><div class="regbox" data-register="R-13"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-13</span> — the triage acts stand in the card’s room, under the report and the machine’s reading; the storm queue’s rows stay as built, with no acts, and open the room by the drawn door.</p></div></section></div></section></article>
+<article class="framebox" id="OA-2--absent" aria-labelledby="OA-2--absent-h"><p class="framelabel">OA-2/absent · inherits AP-3</p><h2 id="OA-2--absent-h" tabindex="-1">Routing did not fail</h2><p class="framewhy">base is not routing_exception: no control.</p><section data-inv="OA-2/absent" data-inherits="AP-3" aria-labelledby="OA-2--absent-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa2a-room"><div class="cr-head"><div><h3 id="oa2a-room">Case <span class="mono">crd-4412</span></h3><div class="sub"><span class="mono">routed</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><p class="escmeta">base <span class="mono">routed</span> · owner <span class="mono">seat-loop-desk</span></p></section></div></section></article>
+<article class="framebox" id="OA-2--rest" aria-labelledby="OA-2--rest-h"><p class="framelabel">OA-2/rest · inherits AP-3</p><h2 id="OA-2--rest-h" tabindex="-1">Route by hand: a duty seat and a reason</h2><p class="framewhy">Her page meanwhile says D-20. Why routing found no seat is withheld, and the screen says so rather than leaving a gap.</p><section data-inv="OA-2/rest" data-inherits="AP-3" aria-labelledby="OA-2--rest-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa2r-room"><div class="cr-head"><div><h3 id="oa2r-room">Case <span class="mono">crd-4412</span></h3><div class="sub"><span class="mono">routing_exception</span> · report <span class="mono">rpt-8852</span> · Aspen Hall north entrance</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.”</span><span class="prov">report <span class="mono">rpt-8852</span> · <span class="mono">member_web</span> · received <span class="mono">Fri 23:10</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card panel" role="group" aria-labelledby="oa2r-led"><div class="lhead"><h4 id="oa2r-led">The ledger</h4></div><article class="lentry"><time class="when">Fri 23:11</time><div><h5 class="mono">claim.ratified</h5><div class="who">act of <b>ops-lead</b></div><span class="sealchip">e-8f21 · sealed Fri 23:11</span></div></article><article class="lentry"><time class="when">Fri 23:12</time><div><h5 class="mono">route.exception</h5><div class="who">by <b class="mono">system</b> · a system job</div><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — why routing found no seat for this card is withheld: the ledger lists route.exception and withholds its payload.</p><p class="termsmeta"><span data-wire="none">why no seat answered · withheld from this read — not yet on the wire</span></p></div><span class="sealchip">e-8f22 · sealed Fri 23:12</span></div></article></div><p class="reasonlabel" id="oa2r-herpage-now">Her page reads while no seat holds it:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa2r-herpage-now"><p><span data-words="D-20">We have your report. The campus has not yet decided who will handle it. A person will look at it next.</span><small data-words="D-16">DRAFT — not seated</small></p></div><div class="regbox" data-register="R-8"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-8</span> — her page quoted before the act, as in AP-3/outcome-chosen.</p></div><div class="card theact" role="group" aria-labelledby="oa2r-acttitle"><div class="kicker notekick"><span class="mono">routing_exception</span></div><h4 id="oa2r-acttitle">Route by hand</h4><label class="reasonlabel" for="oa2r-seat">Duty seat <span class="mono">owner_ref</span> <span class="req">(required)</span></label><input id="oa2r-seat" class="reasonin mono" aria-required="true" type="text" value="" autocomplete="off"><p class="escmeta">A duty seat, never a person.</p><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — the duty seats this card could be routed to are not served, so the seat is typed, as the dispatcher lane types one today.</p></div><label class="reasonlabel" for="oa2r-reason">Why this seat, in your words <span class="req">(required)</span></label><textarea id="oa2r-reason" class="reasonin" aria-required="true" rows="3"></textarea><div class="actrow"><button type="button" class="fill signhold" id="oa2r-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa2r-weight oa2r-missing" data-needs="oa2r-seat oa2r-reason" data-next="#OA-2--done" data-missing="oa2r-missing">Hold to route<small>routed by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa2r-weight"><b>One desk is handed this report.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">route.resolved · manual · not an acknowledgment by the desk</span></p></div><p class="unarmed" id="oa2r-missing">Not armed: a duty seat and a reason are both required.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-2--ready" aria-labelledby="OA-2--ready-h"><p class="framelabel">OA-2/ready · inherits AP-3</p><h2 id="OA-2--ready-h" tabindex="-1">Ready: an override, recorded</h2><p class="framewhy">Before the hold: this overrides the routing graph by this seat’s word, with its reason; what her page will say once routed (S-48).</p><section data-inv="OA-2/ready" data-inherits="AP-3" aria-labelledby="OA-2--ready-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa2y-room"><div class="cr-head"><div><h3 id="oa2y-room">Case <span class="mono">crd-4412</span></h3><div class="sub"><span class="mono">routing_exception</span> · report <span class="mono">rpt-8852</span> · Aspen Hall north entrance</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.”</span><span class="prov">report <span class="mono">rpt-8852</span> · <span class="mono">member_web</span> · received <span class="mono">Fri 23:10</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card panel" role="group" aria-labelledby="oa2y-led"><div class="lhead"><h4 id="oa2y-led">The ledger</h4></div><article class="lentry"><time class="when">Fri 23:11</time><div><h5 class="mono">claim.ratified</h5><div class="who">act of <b>ops-lead</b></div><span class="sealchip">e-8f21 · sealed Fri 23:11</span></div></article><article class="lentry"><time class="when">Fri 23:12</time><div><h5 class="mono">route.exception</h5><div class="who">by <b class="mono">system</b> · a system job</div><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — why routing found no seat for this card is withheld: the ledger lists route.exception and withholds its payload.</p><p class="termsmeta"><span data-wire="none">why no seat answered · withheld from this read — not yet on the wire</span></p></div><span class="sealchip">e-8f22 · sealed Fri 23:12</span></div></article></div><p class="reasonlabel" id="oa2y-herpage-now">Her page reads while no seat holds it:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa2y-herpage-now"><p><span data-words="D-20">We have your report. The campus has not yet decided who will handle it. A person will look at it next.</span><small data-words="D-16">DRAFT — not seated</small></p></div><div class="regbox" data-register="R-8"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-8</span> — her page quoted before the act, as in AP-3/outcome-chosen.</p></div><div class="card theact" role="group" aria-labelledby="oa2y-acttitle"><div class="kicker notekick"><span class="mono">routing_exception</span></div><h4 id="oa2y-acttitle">Route by hand</h4><label class="reasonlabel" for="oa2y-seat">Duty seat <span class="mono">owner_ref</span> <span class="req">(required)</span></label><input id="oa2y-seat" class="reasonin mono" aria-required="true" type="text" value="seat-loop-desk" autocomplete="off"><p class="escmeta">A duty seat, never a person.</p><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — the duty seats this card could be routed to are not served, so the seat is typed, as the dispatcher lane types one today.</p></div><label class="reasonlabel" for="oa2y-reason">Why this seat, in your words <span class="req">(required)</span></label><textarea id="oa2y-reason" class="reasonin" aria-required="true" rows="3">Loop Facilities holds the Aspen Hall doors; their night rota had a gap at 23:10.</textarea><p class="terms"><b>This overrides the routing graph on your word,</b> and the override is recorded with its reason.</p><p class="reasonlabel" id="oa2y-herpage">Once routed, her page will read:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa2y-herpage"><p><span data-words="S-48">Your report about Aspen Hall has been given to Loop Facilities.</span></p></div><div class="actrow"><button type="button" class="fill signhold" id="oa2y-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa2y-weight" data-needs="oa2y-seat oa2y-reason" data-next="#OA-2--done" data-missing="oa2y-missing">Hold to route<small>routed by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa2y-weight"><b>One desk is handed this report.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">route.resolved · manual · not an acknowledgment by the desk</span></p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section><nav class="framenav" aria-label="Prototype: where OA-2/ready leads">Prototype · <a href="#OA-2--done">hold: done</a></nav></article>
+<article class="framebox" id="OA-2--done" aria-labelledby="OA-2--done-h"><p class="framelabel">OA-2/done · inherits AP-3</p><h2 id="OA-2--done-h" tabindex="-1">Done: routed by hand</h2><p class="framewhy">The route returned the owner. Focus goes to the result.</p><section data-inv="OA-2/done" data-inherits="AP-3" data-focus-after="oa2d-msg" aria-labelledby="OA-2--done-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa2d-room"><div class="cr-head"><div><h3 id="oa2d-room">Case <span class="mono">crd-4412</span></h3><div class="sub"><span class="mono">routed</span> · report <span class="mono">rpt-8852</span> · Aspen Hall north entrance</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.”</span><span class="prov">report <span class="mono">rpt-8852</span> · <span class="mono">member_web</span> · received <span class="mono">Fri 23:10</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card panel" role="group" aria-labelledby="oa2d-led"><div class="lhead"><h4 id="oa2d-led">The ledger</h4></div><article class="lentry"><time class="when">Fri 23:11</time><div><h5 class="mono">claim.ratified</h5><div class="who">act of <b>ops-lead</b></div><span class="sealchip">e-8f21 · sealed Fri 23:11</span></div></article><article class="lentry"><time class="when">Fri 23:12</time><div><h5 class="mono">route.exception</h5><div class="who">by <b class="mono">system</b> · a system job</div><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — why routing found no seat for this card is withheld: the ledger lists route.exception and withholds its payload.</p><p class="termsmeta"><span data-wire="none">why no seat answered · withheld from this read — not yet on the wire</span></p></div><span class="sealchip">e-8f22 · sealed Fri 23:12</span></div></article></div><p class="reasonlabel" id="oa2d-herpage-now">Her page reads while no seat holds it:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa2d-herpage-now"><p><span data-words="D-20">We have your report. The campus has not yet decided who will handle it. A person will look at it next.</span><small data-words="D-16">DRAFT — not seated</small></p></div><div class="regbox" data-register="R-8"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-8</span> — her page quoted before the act, as in AP-3/outcome-chosen.</p></div><div class="card theact" role="group" aria-labelledby="oa2d-acttitle"><div class="kicker notekick"><span class="mono">routed</span></div><h4 id="oa2d-acttitle">Route by hand</h4><p class="result" role="status" id="oa2d-msg" tabindex="-1">The route answered: <span class="mono">routed: manual</span>, owner <span class="mono">seat-loop-desk</span>. Her page says S-48 once the card reads as routed; it is not re-read here.</p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-2--no-seat-answers" aria-labelledby="OA-2--no-seat-answers-h"><p class="framelabel">OA-2/no-seat-answers · inherits AP-3</p><h2 id="OA-2--no-seat-answers-h" tabindex="-1">The desk you would name has nobody answering either</h2><p class="framewhy">The unavailable-staff case. The screen does not pretend a seat is present: routing already found no seat answering, and the reason is withheld, so it says what the operator can still do.</p><section data-inv="OA-2/no-seat-answers" data-inherits="AP-3" data-focus-after="oa2n-msg" aria-labelledby="OA-2--no-seat-answers-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa2n-room"><div class="cr-head"><div><h3 id="oa2n-room">Case <span class="mono">crd-4412</span></h3><div class="sub"><span class="mono">routing_exception</span> · report <span class="mono">rpt-8852</span> · Aspen Hall north entrance</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.”</span><span class="prov">report <span class="mono">rpt-8852</span> · <span class="mono">member_web</span> · received <span class="mono">Fri 23:10</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card panel" role="group" aria-labelledby="oa2n-led"><div class="lhead"><h4 id="oa2n-led">The ledger</h4></div><article class="lentry"><time class="when">Fri 23:11</time><div><h5 class="mono">claim.ratified</h5><div class="who">act of <b>ops-lead</b></div><span class="sealchip">e-8f21 · sealed Fri 23:11</span></div></article><article class="lentry"><time class="when">Fri 23:12</time><div><h5 class="mono">route.exception</h5><div class="who">by <b class="mono">system</b> · a system job</div><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — why routing found no seat for this card is withheld: the ledger lists route.exception and withholds its payload.</p><p class="termsmeta"><span data-wire="none">why no seat answered · withheld from this read — not yet on the wire</span></p></div><span class="sealchip">e-8f22 · sealed Fri 23:12</span></div></article></div><p class="reasonlabel" id="oa2n-herpage-now">Her page reads while no seat holds it:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa2n-herpage-now"><p><span data-words="D-20">We have your report. The campus has not yet decided who will handle it. A person will look at it next.</span><small data-words="D-16">DRAFT — not seated</small></p></div><div class="regbox" data-register="R-8"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-8</span> — her page quoted before the act, as in AP-3/outcome-chosen.</p></div><div class="card theact" role="group" aria-labelledby="oa2n-acttitle"><div class="kicker notekick"><span class="mono">routing_exception</span></div><h4 id="oa2n-acttitle">Route by hand</h4><label class="reasonlabel" for="oa2n-seat">Duty seat <span class="mono">owner_ref</span> <span class="req">(required)</span></label><input id="oa2n-seat" class="reasonin mono" aria-required="true" type="text" value="seat-loop-desk" autocomplete="off"><p class="escmeta">A duty seat, never a person.</p><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — the duty seats this card could be routed to are not served, so the seat is typed, as the dispatcher lane types one today.</p></div><label class="reasonlabel" for="oa2n-reason">Why this seat, in your words <span class="req">(required)</span></label><textarea id="oa2n-reason" class="reasonin" aria-required="true" rows="3">Loop Facilities holds the Aspen Hall doors; their night rota had a gap at 23:10.</textarea><p class="terms"><b>This overrides the routing graph on your word,</b> and the override is recorded with its reason.</p><p class="reasonlabel" id="oa2n-herpage">Once routed, her page will read:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa2n-herpage"><p><span data-words="S-48">Your report about Aspen Hall has been given to Loop Facilities.</span></p></div><div class="actrow"><button type="button" class="fill signhold" id="oa2n-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa2n-weight" data-needs="oa2n-seat oa2n-reason" data-next="#OA-2--done" data-missing="oa2n-missing">Hold to route<small>routed by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa2n-weight"><b>One desk is handed this report.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">route.resolved · manual · not an acknowledgment by the desk</span></p></div><p class="refused" role="status" id="oa2n-msg" tabindex="-1">Routing already found no seat answering for this card, and this read does not say which desk’s window was empty. If <span class="mono">seat-loop-desk</span> is that desk, nobody may answer there either. You can name another duty seat; nothing is routed until you hold.</p><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-2--refused-state" aria-labelledby="OA-2--refused-state-h"><p class="framelabel">OA-2/refused-state · inherits AP-3</p><h2 id="OA-2--refused-state-h" tabindex="-1">Refused: the card moved</h2><p class="framewhy">SERVER 409, shown whole.</p><section data-inv="OA-2/refused-state" data-inherits="AP-3" data-focus-after="oa2s-msg" aria-labelledby="OA-2--refused-state-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa2s-room"><div class="cr-head"><div><h3 id="oa2s-room">Case <span class="mono">crd-4412</span></h3><div class="sub"><span class="mono">routing_exception</span> · report <span class="mono">rpt-8852</span> · Aspen Hall north entrance</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The automatic door at the north entrance of Aspen Hall will not open. I use a wheelchair and cannot get in.”</span><span class="prov">report <span class="mono">rpt-8852</span> · <span class="mono">member_web</span> · received <span class="mono">Fri 23:10</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card panel" role="group" aria-labelledby="oa2s-led"><div class="lhead"><h4 id="oa2s-led">The ledger</h4></div><article class="lentry"><time class="when">Fri 23:11</time><div><h5 class="mono">claim.ratified</h5><div class="who">act of <b>ops-lead</b></div><span class="sealchip">e-8f21 · sealed Fri 23:11</span></div></article><article class="lentry"><time class="when">Fri 23:12</time><div><h5 class="mono">route.exception</h5><div class="who">by <b class="mono">system</b> · a system job</div><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — why routing found no seat for this card is withheld: the ledger lists route.exception and withholds its payload.</p><p class="termsmeta"><span data-wire="none">why no seat answered · withheld from this read — not yet on the wire</span></p></div><span class="sealchip">e-8f22 · sealed Fri 23:12</span></div></article></div><p class="reasonlabel" id="oa2s-herpage-now">Her page reads while no seat holds it:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa2s-herpage-now"><p><span data-words="D-20">We have your report. The campus has not yet decided who will handle it. A person will look at it next.</span><small data-words="D-16">DRAFT — not seated</small></p></div><div class="regbox" data-register="R-8"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-8</span> — her page quoted before the act, as in AP-3/outcome-chosen.</p></div><div class="card theact" role="group" aria-labelledby="oa2s-acttitle"><div class="kicker notekick"><span class="mono">routing_exception</span></div><h4 id="oa2s-acttitle">Route by hand</h4><label class="reasonlabel" for="oa2s-seat">Duty seat <span class="mono">owner_ref</span> <span class="req">(required)</span></label><input id="oa2s-seat" class="reasonin mono" aria-required="true" type="text" value="seat-loop-desk" autocomplete="off"><p class="escmeta">A duty seat, never a person.</p><div class="regbox" data-register="R-16"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-16</span> — the duty seats this card could be routed to are not served, so the seat is typed, as the dispatcher lane types one today.</p></div><label class="reasonlabel" for="oa2s-reason">Why this seat, in your words <span class="req">(required)</span></label><textarea id="oa2s-reason" class="reasonin" aria-required="true" rows="3">Loop Facilities holds the Aspen Hall doors; their night rota had a gap at 23:10.</textarea><p class="terms"><b>This overrides the routing graph on your word,</b> and the override is recorded with its reason.</p><p class="reasonlabel" id="oa2s-herpage">Once routed, her page will read:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa2s-herpage"><p><span data-words="S-48">Your report about Aspen Hall has been given to Loop Facilities.</span></p></div><div class="actrow"><button type="button" class="fill signhold" id="oa2s-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa2s-weight" data-needs="oa2s-seat oa2s-reason" data-next="#OA-2--done" data-missing="oa2s-missing">Hold to route<small>routed by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa2s-weight"><b>One desk is handed this report.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">route.resolved · manual · not an acknowledgment by the desk</span></p></div><p class="refused" role="status" id="oa2s-msg" tabindex="-1">the store refused this act — the card is not in a state where it is lawful. Nothing was written.</p><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></section></div></section></article>
+<article class="framebox" id="OA-3--absent" aria-labelledby="OA-3--absent-h"><p class="framelabel">OA-3/absent · inherits AP-3</p><h2 id="OA-3--absent-h" tabindex="-1">Not a state the store allows the verdict from</h2><p class="framewhy">The screen reads base and does not restate the store’s rule: the fold is not rendered.</p><section data-inv="OA-3/absent" data-inherits="AP-3" aria-labelledby="OA-3--absent-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa3a-room"><div class="cr-head"><div><h3 id="oa3a-room">Case <span class="mono">crd-4415</span></h3><div class="sub"><span class="mono">resolved</span></div></div><span class="sealchip">every entry sealed as it lands</span></div><p class="escmeta">base <span class="mono">resolved</span></p></section></div></section></article>
+<article class="framebox" id="OA-3--rest" aria-labelledby="OA-3--rest-h"><p class="framelabel">OA-3/rest · inherits AP-3</p><h2 id="OA-3--rest-h" tabindex="-1">The verdict, folded lowest</h2><p class="framewhy">Gravity folds down: the verdict that closes a case sits at the foot of the room, under the report. Its name and its reason question are his.</p><section data-inv="OA-3/rest" data-inherits="AP-3" aria-labelledby="OA-3--rest-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa3r-room"><div class="cr-head"><div><h3 id="oa3r-room">Case <span class="mono">crd-4415</span></h3><div class="sub"><span class="mono">triage_review</span> · report <span class="mono">rpt-8860</span> · received <span class="mono">40m</span> ago</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The bus shelter on Ridge Road has no light.”</span><span class="prov">report <span class="mono">rpt-8860</span> · <span class="mono">member_web</span> · received <span class="mono">01:30</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa3r-nc"><summary>▸ <span data-words="H-35">[his sentence: the name of the not-campus verdict on the console]</span></summary><div class="inner"><label class="reasonlabel" for="oa3r-reason"><span data-words="H-37">[his sentence: the reason question for a not-campus verdict, in the ruled shape]</span> <span class="req">(required)</span></label><textarea id="oa3r-reason" class="reasonin" aria-required="true" rows="3"></textarea><div class="actrow"><button type="button" class="fill signhold" id="oa3r-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa3r-weight oa3r-missing" data-needs="oa3r-reason" data-next="#OA-3--done" data-missing="oa3r-missing">Hold to give this verdict<small>given by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa3r-weight"><b>The case closes as not the campus’s.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">report.dispositioned · not_campus · can be reopened for correction</span></p></div><p class="unarmed" id="oa3r-missing">Not armed: no reason is typed.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+<article class="framebox" id="OA-3--ready" aria-labelledby="OA-3--ready-h"><p class="framelabel">OA-3/ready · inherits AP-3</p><h2 id="OA-3--ready-h" tabindex="-1">Ready: the case closes, she is told, she may contest it</h2><p class="framewhy">Before the hold: his consequence (H-36), and her page quoted as she reads it (S-47, then D-12 under its mark). No typed reason reaches her.</p><section data-inv="OA-3/ready" data-inherits="AP-3" aria-labelledby="OA-3--ready-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa3y-room"><div class="cr-head"><div><h3 id="oa3y-room">Case <span class="mono">crd-4415</span></h3><div class="sub"><span class="mono">triage_review</span> · report <span class="mono">rpt-8860</span> · received <span class="mono">40m</span> ago</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The bus shelter on Ridge Road has no light.”</span><span class="prov">report <span class="mono">rpt-8860</span> · <span class="mono">member_web</span> · received <span class="mono">01:30</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa3y-nc"><summary>▸ <span data-words="H-35">[his sentence: the name of the not-campus verdict on the console]</span></summary><div class="inner"><p class="reasonlabel" id="oa3y-herpage">Her page will read, and shows no reason a human typed:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa3y-herpage"><p><span data-words="S-47">Your report is not something the campus can act on.</span></p><p><span data-words="D-12">If you think that is wrong, report it again and say why.</span><small data-words="D-16">DRAFT — not seated</small></p></div><div class="regbox" data-register="R-8"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-8</span> — her page quoted before the act, as in AP-3/outcome-chosen.</p></div><label class="reasonlabel" for="oa3y-reason"><span data-words="H-37">[his sentence: the reason question for a not-campus verdict, in the ruled shape]</span> <span class="req">(required)</span></label><textarea id="oa3y-reason" class="reasonin" aria-required="true" rows="3">Ridge Road is a city street; its shelters are the city transit authority’s.</textarea><p class="terms"><b><span data-words="H-36">[his sentence: the consequence of the not-campus verdict: the case closes, she is told, and she may contest it]</span></b></p><div class="actrow"><button type="button" class="fill signhold" id="oa3y-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa3y-weight" data-needs="oa3y-reason" data-next="#OA-3--done" data-missing="oa3y-missing">Hold to give this verdict<small>given by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa3y-weight"><b>The case closes as not the campus’s.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">report.dispositioned · not_campus · can be reopened for correction</span></p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section><nav class="framenav" aria-label="Prototype: where OA-3/ready leads">Prototype · <a href="#OA-3--done">hold: done</a></nav></article>
+<article class="framebox" id="OA-3--done" aria-labelledby="OA-3--done-h"><p class="framelabel">OA-3/done · inherits AP-3</p><h2 id="OA-3--done-h" tabindex="-1">Done: disposed as not the campus’s</h2><p class="framewhy">The route returned {disposed: "not_campus"}. Focus goes to the result.</p><section data-inv="OA-3/done" data-inherits="AP-3" data-focus-after="oa3d-msg" aria-labelledby="OA-3--done-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa3d-room"><div class="cr-head"><div><h3 id="oa3d-room">Case <span class="mono">crd-4415</span></h3><div class="sub"><span class="mono">closed_not_campus</span> · report <span class="mono">rpt-8860</span> · received <span class="mono">40m</span> ago</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The bus shelter on Ridge Road has no light.”</span><span class="prov">report <span class="mono">rpt-8860</span> · <span class="mono">member_web</span> · received <span class="mono">01:30</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa3d-nc"><summary>▸ <span data-words="H-35">[his sentence: the name of the not-campus verdict on the console]</span></summary><div class="inner"><p class="result" role="status" id="oa3d-msg" tabindex="-1">The route answered: <span class="mono">disposed: not_campus</span> for <span class="mono">crd-4415</span>.</p><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+<article class="framebox" id="OA-3--refused-hold-live" aria-labelledby="OA-3--refused-hold-live-h"><p class="framelabel">OA-3/refused-hold-live · inherits AP-3</p><h2 id="OA-3--refused-hold-live-h" tabindex="-1">Refused: a hold still stands on this card</h2><p class="framewhy">The server’s sentence carries a constraint’s name, so the screen says in plain words which hold refuses and where its act is.</p><section data-inv="OA-3/refused-hold-live" data-inherits="AP-3" data-focus-after="oa3h-msg" aria-labelledby="OA-3--refused-hold-live-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa3h-room"><div class="cr-head"><div><h3 id="oa3h-room">Case <span class="mono">crd-4415</span></h3><div class="sub"><span class="mono">triage_review</span> · report <span class="mono">rpt-8860</span> · received <span class="mono">40m</span> ago</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="The report"><div class="entry"><span class="said">“The bus shelter on Ridge Road has no light.”</span><span class="prov">report <span class="mono">rpt-8860</span> · <span class="mono">member_web</span> · received <span class="mono">01:30</span></span></div><div class="entry withheld"><span class="said">Reporter identities withheld from this seat.</span><span class="prov">you act on the incident, not the person · the sealed record binds for everyone</span></div></div><div class="card grave" role="group" aria-label="Grave acts on this card"><details open id="oa3h-nc"><summary>▸ <span data-words="H-35">[his sentence: the name of the not-campus verdict on the console]</span></summary><div class="inner"><p class="reasonlabel" id="oa3h-herpage">Her page will read, and shows no reason a human typed:</p><div class="well draftwell herpage" role="group" aria-labelledby="oa3h-herpage"><p><span data-words="S-47">Your report is not something the campus can act on.</span></p><p><span data-words="D-12">If you think that is wrong, report it again and say why.</span><small data-words="D-16">DRAFT — not seated</small></p></div><div class="regbox" data-register="R-8"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-8</span> — her page quoted before the act, as in AP-3/outcome-chosen.</p></div><label class="reasonlabel" for="oa3h-reason"><span data-words="H-37">[his sentence: the reason question for a not-campus verdict, in the ruled shape]</span> <span class="req">(required)</span></label><textarea id="oa3h-reason" class="reasonin" aria-required="true" rows="3">Ridge Road is a city street; its shelters are the city transit authority’s.</textarea><p class="terms"><b><span data-words="H-36">[his sentence: the consequence of the not-campus verdict: the case closes, she is told, and she may contest it]</span></b></p><div class="actrow"><button type="button" class="fill signhold" id="oa3h-hold" data-ceremony="hold" aria-disabled="false" aria-describedby="oa3h-weight" data-needs="oa3h-reason" data-next="#OA-3--done" data-missing="oa3h-missing">Hold to give this verdict<small>given by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa3h-weight"><b>The case closes as not the campus’s.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">report.dispositioned · not_campus · can be reopened for correction</span></p></div><p class="refused" role="status" id="oa3h-msg" tabindex="-1">Not closed: a clock is still open on this card. Its stale escalation must be answered first; that act is in this card’s holds, above the grave acts.</p><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+<article class="framebox" id="OA-3--on-bare-appeal-card" aria-labelledby="OA-3--on-bare-appeal-card-h"><p class="framelabel">OA-3/on-bare-appeal-card · inherits AP-3</p><h2 id="OA-3--on-bare-appeal-card-h" tabindex="-1">The only exit of a card born by a coverage question</h2><p class="framewhy">The card holds no report; this verdict is its only exit, and its name is wrong for such a matter. Marked, not settled.</p><section data-inv="OA-3/on-bare-appeal-card" data-inherits="AP-3" aria-labelledby="OA-3--on-bare-appeal-card-h"><div class="surface"><header class="mast"><span class="wordmark">LIBRATION</span><span class="seatline"><span class="meta">Meridian Ridge University (synthetic) · Dean Rivera</span></span></header><section class="caseroom" aria-labelledby="oa3b-room"><div class="cr-head"><div><h3 id="oa3b-room">Case <span class="mono">crd-4461</span></h3><div class="sub"><span class="mono">opened</span> · report <span class="mono">rpt-8860</span> · received <span class="mono">40m</span> ago</div></div><span class="sealchip">every entry sealed as it lands</span></div><div class="card entries" role="group" aria-label="What this card holds"><div class="entry"><span class="said">This card holds no report and no notice.</span><span class="prov">born by the appeal <span class="mono">apl-0604</span></span></div></div><div class="regbox" data-register="R-25"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-25</span> — on a card born by a coverage question the not-campus verdict is the only exit, and its name does not fit; the fold below stands as on any card, and its name is left for him.</p></div><div class="card grave" role="group" aria-label="Grave acts on this card"><details id="oa3b-nc"><summary>▸ <span data-words="H-35">[his sentence: the name of the not-campus verdict on the console]</span></summary><div class="inner"><label class="reasonlabel" for="oa3b-reason"><span data-words="H-37">[his sentence: the reason question for a not-campus verdict, in the ruled shape]</span> <span class="req">(required)</span></label><textarea id="oa3b-reason" class="reasonin" aria-required="true" rows="3"></textarea><div class="actrow"><button type="button" class="fill signhold" id="oa3b-hold" data-ceremony="hold" aria-disabled="true" aria-describedby="oa3b-weight oa3b-missing" data-needs="oa3b-reason" data-next="#OA-3--done" data-missing="oa3b-missing">Hold to give this verdict<small>given by Dean Rivera · reason required · sealed</small><span class="holdring" data-safety-motion aria-hidden="true"></span></button><p class="wnote" id="oa3b-weight"><b>The case closes as not the campus’s.</b> <span data-words="S-05b">The hold is the weight.</span><span class="wmeta">report.dispositioned · not_campus · can be reopened for correction</span></p></div><p class="unarmed" id="oa3b-missing">Not armed: no reason is typed.</p><div class="regbox" data-register="R-30"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-30</span> — the unarmed hold says in text what is missing, tied to the button by aria-describedby; it stays focusable (aria-disabled) so a keyboard or screen-reader user can reach it and hear why, where the built hold is disabled and explained by opacity alone.</p></div><div class="regbox" data-register="R-24"><p class="regnote"><span class="reglead">FOR THE FOUNDER’S REGISTER · R-24</span> — the reason question, the hold label and the accountability line of this act are new instances of his ruled classes (“…, in your words”; “Hold to …”; the participle-by form), written by the builder under the DRAFT mark; each owes his cite.</p></div><p class="exportnote" data-words="D-15">DRAFT, not locked</p></div></details></div></section></div></section></article>
+
+<p class="framewhy" id="strip-note">Prototype note: the safety line above is the member surface’s line as the console renders it today, in the built order (it stands above the sandbox strip, R-32). Its member palette is not carried here, because this file may hold no colour but the console’s sealed tokens; its words and links are as built. Its “Is this an emergency?” link opens the member’s emergency guidance in the product and is not part of this prototype.</p>
+</main>
+<script>
+(function () {
+  var HOLD_MS = 900;
+  function go(to) { if (!to) return; if (to.charAt(0) === '#') { location.hash = to; } else { location.href = to; } }
+  function visible(s) { return /[^\s\u200b\u200c\u200d\u2060\ufeff]/.test(s || ''); }
+  function armed(btn) {
+    var ids = (btn.getAttribute('data-needs') || '').split(/\s+/).filter(Boolean);
+    if (!ids.length) return;
+    var ok = ids.every(function (id) {
+      var el = document.getElementById(id); if (!el) return false;
+      if (el.tagName === 'FIELDSET') return !!el.querySelector('input:checked');
+      return visible(el.value);
+    });
+    btn.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    var note = document.getElementById(btn.getAttribute('data-missing'));
+    if (note) note.textContent = ok ? '' : note.getAttribute('data-text') || note.textContent;
+  }
+  document.querySelectorAll('[data-ceremony="hold"]').forEach(function (btn) {
+    var t = null;
+    var note = document.getElementById(btn.getAttribute('data-missing'));
+    if (note) note.setAttribute('data-text', note.textContent);
+    function stop() { if (t) { clearTimeout(t); t = null; } btn.classList.remove('holding'); }
+    function start() {
+      if (btn.getAttribute('aria-disabled') === 'true' || t) return;
+      btn.classList.add('holding');
+      t = setTimeout(function () { t = null; btn.classList.remove('holding'); go(btn.getAttribute('data-next')); }, HOLD_MS);
+    }
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') e.preventDefault();
+      if (e.key === ' ' && !e.repeat) { e.preventDefault(); start(); }
+    });
+    btn.addEventListener('keyup', function (e) { if (e.key === ' ') stop(); });
+    btn.addEventListener('pointerdown', start);
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(function (ev) { btn.addEventListener(ev, stop); });
+    btn.addEventListener('click', function (e) { e.preventDefault(); });
+    var ids = (btn.getAttribute('data-needs') || '').split(/\s+/).filter(Boolean);
+    ids.forEach(function (id) {
+      var el = document.getElementById(id); if (!el) return;
+      el.addEventListener('input', function () { armed(btn); });
+      el.addEventListener('change', function () { armed(btn); });
+    });
+  });
+  document.querySelectorAll('button[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () { if (b.getAttribute('aria-disabled') !== 'true') go(b.getAttribute('data-go')); });
+  });
+  document.querySelectorAll('button[data-reveal]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var r = document.getElementById(b.getAttribute('data-reveal')); if (!r) return;
+      r.hidden = false; b.setAttribute('aria-expanded', 'true');
+      var f = r.querySelector('[tabindex="-1"]'); if (f) f.focus();
+    });
+  });
+  document.querySelectorAll('form[data-signin]').forEach(function (f) {
+    f.addEventListener('submit', function (e) { e.preventDefault(); go(f.getAttribute('data-signin')); });
+  });
+  function place() {
+    var id = decodeURIComponent(location.hash.slice(1)); if (!id) return;
+    var box = document.getElementById(id); if (!box || !box.classList.contains('framebox')) return;
+    var sec = box.querySelector('[data-inv]');
+    var f = sec && sec.getAttribute('data-focus-after');
+    var el = (f && document.getElementById(f)) || box.querySelector('h2');
+    if (el) el.focus();
+  }
+  window.addEventListener('hashchange', place);
+  place();
+})();
+</script>
+</body>
+</html>
