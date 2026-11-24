@@ -233,12 +233,12 @@ class SuppressionMint(unittest.TestCase):
         self.assertIsNone(self._sealed_plan(notice)["deferred_until"],
                           "the routine notice was held for quiet hours: "
                           "sent == [] would witness the hold, not the STOP")
-        self.assertEqual((out["deferred"], out["suppressed"]), (0, 1), out)
         self.assertEqual(adapter.sent, [],
                          "a routine notice reached an endpoint that said "
                          "STOP — the unmatched opt-out was dropped")
         self.assertEqual(self._state(notice), ("endpoint_suppressed",
                                                "opted_out"))
+        self.assertEqual((out["deferred"], out["suppressed"]), (0, 1), out)
 
     def test_an_URGENT_notice_OVERRIDES_the_endpoint_suppression(self):
         notice, outbox = self._notice("urgent", "urgent",
