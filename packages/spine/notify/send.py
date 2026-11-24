@@ -666,10 +666,9 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             tenant_timezone=tenant_tz,
             quiet_hours=policy["quiet_hours"],
             cascade_window_minutes=int(
-                policy["fallback_cascade_window"]["minutes"]),
-            now=send_clock)
-        plan = {pl.channel: pl
-                for pl in plan_channels(channels=channels, **planning)}
+                policy["fallback_cascade_window"]["minutes"]))
+        plan = {pl.channel: pl for pl in plan_channels(
+            channels=channels, now=send_clock, **planning)}
         if any(pl.refused for pl in plan.values()):
             # **Q-31'S RUNTIME BACKSTOP, LOUD ON PURPOSE.** The founder
             # ruled the campus clock an ACTIVATION constraint, so a live
@@ -716,7 +715,7 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                              if consent[(m, ch)][1] is None)
             if sendable not in by_set:
                 by_set[sendable] = {pl.channel: pl for pl in plan_channels(
-                    channels=list(sendable), **planning)}
+                    channels=list(sendable), now=send_clock, **planning)}
             her_plan[m] = by_set[sendable]
         # The seal records the notice's plan (true of every person with
         # every channel) and, only when some person's clock differs from
