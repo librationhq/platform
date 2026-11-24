@@ -83,7 +83,7 @@ class DeflectionChannel(unittest.TestCase):
     def _sms(self):
         words = "There is a fire near the fictional stairwell " + suffix()
         response = self.client.post("/webhooks/sms/inbound", json={
-            "from_number": "+15550142", "body": words})
+            "from_number": "+12015550142", "body": words})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json(), {
             "reply": self.api.SMS_EMERGENCY_REDIRECT + " Your report was received.",

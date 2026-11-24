@@ -170,7 +170,7 @@ class CascadeCancel(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
-                "receipt_ref) VALUES (%s,%s,%s,'sms','+15550153',"
+                "receipt_ref) VALUES (%s,%s,%s,'sms','+12015550153',"
                 "'dispatched',%s)", (T1, notice, ref, receipt))
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
@@ -205,7 +205,7 @@ class CascadeCancel(unittest.TestCase):
                 cur.execute(
                     "INSERT INTO spine.delivery_projections (tenant_id, "
                     "notice_id, recipient_ref, channel, endpoint, state, "
-                    "deferred_until) VALUES (%s,%s,%s,'sms','+15550153',"
+                    "deferred_until) VALUES (%s,%s,%s,'sms','+12015550153',"
                     "%s,now()+interval '10 minutes')",
                     (T1, notice, ref, sms_state))
         return notice, ref, receipt
@@ -428,7 +428,7 @@ class CascadeCancel(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
-                "receipt_ref) VALUES (%s,%s,%s,'sms','+15550151',"
+                "receipt_ref) VALUES (%s,%s,%s,'sms','+12015550151',"
                 "'gateway_accepted','SM-smscmp')", (T1, notice, ref))
         with self.assertRaises(ValueError) as caught:
             record_dlr(self.conn, tenant_id=T1, provider_ref="SM-smscmp",
@@ -438,7 +438,7 @@ class CascadeCancel(unittest.TestCase):
         # stays behind it as the second belt)
         self.assertIn("no email delivery carries ref", str(caught.exception))
         self.assertEqual(
-            self._live_suppression("+15550151", channel="sms"), [],
+            self._live_suppression("+12015550151", channel="sms"), [],
             "an ESP-shaped complaint stopped a PHONE — no ruling covers "
             "that, and the store cannot be un-written")
         self.assertEqual(self._state(notice, ref, "sms"), "gateway_accepted",
@@ -518,7 +518,7 @@ class CascadeCancel(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
-                "receipt_ref) VALUES (%s,%s,%s,'sms','+15550153',"
+                "receipt_ref) VALUES (%s,%s,%s,'sms','+12015550153',"
                 "'carrier_delivered','SM-cd')", (T1, notice, ref))
         with self.assertRaises(psycopg.errors.RaiseException) as caught:
             with self.conn.cursor() as cur:

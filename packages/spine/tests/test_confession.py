@@ -1635,7 +1635,7 @@ class Confession(unittest.TestCase):
         of a correction already confessed is REFUSED, and the refusal names
         the notice that already carries it."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550175")
+        self._seed_contact(harmed, "+12015550175")
         ev = self._sealed_correction(card, notice, [harmed])
         first = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
@@ -1715,7 +1715,7 @@ class Confession(unittest.TestCase):
         is then a matter of which happened first — a race deciding whether
         we over-apologise or cannot apologise."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550176")
+        self._seed_contact(harmed, "+12015550176")
         ev = self._sealed_correction(card, notice, [harmed])
         orphan = self._a_stranded_orphan(card, ev)
 
@@ -1762,7 +1762,7 @@ class Confession(unittest.TestCase):
         # below is scoped to the correction's own lineage rather than to the
         # endpoint. What must be ONE is the number of times we apologise for
         # one harm, and the one must be the human's act, never the orphan.
-        self.assertEqual(sms.sent, ["+15550176"],
+        self.assertEqual(sms.sent, ["+12015550176"],
                          "the retry did not carry EXACTLY ONE text to the "
                          "harmed person")
         # **THE DOUBLE-TEXT SHAPE, COUNTED WHERE IT IS UNAMBIGUOUS.** Across
@@ -1821,7 +1821,7 @@ class Confession(unittest.TestCase):
         cure that only narrowed the window would sail past the held lease
         and mint; this one stops dead at it and touches NOTHING."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550177")
+        self._seed_contact(harmed, "+12015550177")
         ev = self._sealed_correction(card, notice, [harmed])
         # The key the act builds, rebuilt here rather than imported: if the
         # two ever drift apart, this connection locks a DIFFERENT key, the
@@ -1959,7 +1959,7 @@ class Confession(unittest.TestCase):
         snapshot) sees the committed arming and refuses BY NAME whichever
         order the scheduler picked."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550179")
+        self._seed_contact(harmed, "+12015550179")
         ev = self._sealed_correction(card, notice, [harmed])
         before = self._mint_counts(card)
         out = []
@@ -2012,7 +2012,7 @@ class Confession(unittest.TestCase):
         run_send(self.conn, tenant_id=T,
                  outbox_id=self._armed_outbox(armed[0]),
                  claimant="c1c-threads", adapter=sms)
-        self.assertEqual(sms.sent, ["+15550179"],
+        self.assertEqual(sms.sent, ["+12015550179"],
                          "the harmed person did not get EXACTLY ONE text")
 
     def test_a_CONNECTION_INSIDE_A_TRANSACTION_is_REFUSED_at_the_door(self):
@@ -2115,7 +2115,7 @@ class Confession(unittest.TestCase):
         is listed, never counted (that distinction is
         `test_a_STRANDED_first_attempt...` one witness up)."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550178")
+        self._seed_contact(harmed, "+12015550178")
         ev = self._sealed_correction(card, notice, [harmed])
         orphan = self._a_stranded_orphan(card, ev)
         flown = authorize_confession_send(
@@ -2239,8 +2239,8 @@ class Confession(unittest.TestCase):
         tell that person first' cannot wait for morning."*"""
         card, notice, _snap, harmed = self._a_signed_notice(bystanders=1)
         bystander = f"{harmed}-b0"
-        self._seed_contact(harmed, "+15550170")
-        self._seed_contact(bystander, "+15550171")
+        self._seed_contact(harmed, "+12015550170")
+        self._seed_contact(bystander, "+12015550171")
         self._quiet_hours_cover_now()
         ev = self._sealed_correction(card, notice, [harmed])
         cnotice = authorize_confession_send(
@@ -2250,7 +2250,7 @@ class Confession(unittest.TestCase):
         out = run_send(self.conn, tenant_id=T,
                        outbox_id=self._armed_outbox(cnotice),
                        claimant="c1c-wire", adapter=sms)
-        self.assertEqual(sms.sent, ["+15550170"],
+        self.assertEqual(sms.sent, ["+12015550170"],
                          "the confession did not reach exactly the harmed "
                          "person's phone, now — either it was held for "
                          "morning or it texted a bystander")
@@ -2277,7 +2277,7 @@ class Confession(unittest.TestCase):
         past or clockless one rather than sealing a notice that is over
         before it is sent."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550172")
+        self._seed_contact(harmed, "+12015550172")
         ev = self._sealed_correction(card, notice, [harmed])
         cnotice = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
@@ -2356,15 +2356,15 @@ class Confession(unittest.TestCase):
         wire, and the restore-reach chain it opens — are the two below."""
         card, notice, _snap, clean = self._a_signed_notice(bystanders=2)
         stopped, unreachable = f"{clean}-b0", f"{clean}-b1"
-        self._seed_contact(clean, "+15550173")
-        self._seed_contact(stopped, "+15550174")
+        self._seed_contact(clean, "+12015550173")
+        self._seed_contact(stopped, "+12015550174")
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.channel_suppressions (tenant_id, channel, "
                 "endpoint, suppressed, source, as_of) VALUES "
-                "(%s,'sms','+15550174',true,'sms_stop',%s)",
+                "(%s,'sms','+12015550174',true,'sms_stop',%s)",
                 (T, NOW - timedelta(hours=2)))
-        self._the_stop_really_stops("+15550174", stopped, card)
+        self._the_stop_really_stops("+12015550174", stopped, card)
         harmed = [clean, stopped, unreachable]
         ev = self._sealed_correction(card, notice, harmed)
         cnotice = authorize_confession_send(
@@ -2409,7 +2409,7 @@ class Confession(unittest.TestCase):
                          "the tally is not tied back to the correction event "
                          "that named these people")
         self.assertEqual(tally["notice_id"], str(cnotice))
-        self.assertEqual(sorted(sms.sent), ["+15550173"],
+        self.assertEqual(sorted(sms.sent), ["+12015550173"],
                          "the wire and the tally disagree about who was "
                          "reached — and the STOPPED endpoint must not be on "
                          "the wire at all (R1)")
@@ -2431,7 +2431,7 @@ class Confession(unittest.TestCase):
         `channel_suppressions` STOP is keyed on (tenant, channel, endpoint)
         and lives for the whole class's shared database, so reusing a number
         another witness texts silently suppresses THAT test instead. Measured
-        the hard way: the first cut of this helper borrowed `+15550176` and
+        the hard way: the first cut of this helper borrowed `+12015550176` and
         turned `test_a_STRANDED_first_attempt…` red.
 
         Returns `(card, cnotice, clean, stopped, sms)` with the wire driven."""
@@ -2510,11 +2510,11 @@ class Confession(unittest.TestCase):
         `emergency_override`): the stopped endpoint is back on the wire and
         both the wire assertion and the row assertion go RED."""
         _card, cnotice, clean, stopped, sms = self._confession_over_a_live_STOP(
-            "fork3", "+15550180", "+15550181")
+            "fork3", "+12015550180", "+12015550181")
         # ① THE WIRE — the bytes never left for the person who said STOP,
         #    and DID leave for the clean person (so this is not a dead send).
         self.assertEqual(
-            sms.sent, ["+15550180"],
+            sms.sent, ["+12015550180"],
             "R1 VIOLATED: the harm_correction transmitted through a live "
             "STOP. A person who revoked consent was messaged anyway by the "
             "one class that feels most righteous about doing it")
@@ -2570,8 +2570,8 @@ class Confession(unittest.TestCase):
         inherits the class (R6 puts `high_need == declared` until
         criteria-engine v2, so nothing here decides it)."""
         _card, cnotice, clean, stopped, _sms = (
-            self._confession_over_a_live_STOP("chain", "+15550182",
-                                              "+15550183"))
+            self._confession_over_a_live_STOP("chain", "+12015550182",
+                                              "+12015550183"))
         opened = {o["member_ref"]: o for o in open_restore_reach_tasks(
             self.conn, tenant_id=T, notice_id=cnotice)}
         self.assertIn(
@@ -2667,7 +2667,7 @@ class Confession(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, detail) "
-                "VALUES (%s,%s,%s,'sms','+15550178','queued',%s)",
+                "VALUES (%s,%s,%s,'sms','+12015550178','queued',%s)",
                 (T, cnotice, stranger, "a reach nobody signed for"))
         tally = confession_reach(self.conn, tenant_id=T, notice_id=cnotice)
         self.assertEqual(sorted(tally["harmed"]), [harmed],
@@ -2692,7 +2692,7 @@ class Confession(unittest.TestCase):
         sealed correction it is — exactly, and without asking the harmed
         set anything."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550179")
+        self._seed_contact(harmed, "+12015550179")
         first = self._sealed_correction(card, notice, [harmed],
                                         reason="the room range was wrong")
         n1 = authorize_confession_send(

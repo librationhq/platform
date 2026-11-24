@@ -118,7 +118,7 @@ class ConsentCarveout(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
                 "channel, endpoint, source, as_of, mirrored_at, opted_out) "
-                "VALUES (%s,%s,'sms','+15550150','member_sms_stop',%s,%s,"
+                "VALUES (%s,%s,'sms','+12015550150','member_sms_stop',%s,%s,"
                 "true)", (T1, ref, NOW - timedelta(hours=1), NOW))
         drafted = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
                                    entities=[space], owner_ref="ops-lead",
@@ -148,7 +148,7 @@ class ConsentCarveout(unittest.TestCase):
         adapter = Adapter()
         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                  claimant="w-co-u", adapter=adapter)
-        self.assertEqual(adapter.sent, ["+15550150"],
+        self.assertEqual(adapter.sent, ["+12015550150"],
                          "an URGENT notice was suppressed by a consent "
                          "opt-out — a member missed an evacuation alert "
                          "they were on the list for")

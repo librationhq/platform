@@ -150,7 +150,7 @@ class Lifecycle(unittest.TestCase):
     def tearDownClass(cls):
         cls.conn.close()
 
-    def _drafted(self, sfx, phone="+15550190", routed=False):
+    def _drafted(self, sfx, phone="+12015550190", routed=False):
         space = f"space-d6-{sfx}"
         with self.conn.cursor() as cur:
             base, resolve, protect = (
@@ -179,7 +179,7 @@ class Lifecycle(unittest.TestCase):
                                    now=NOW)
         return drafted["notice_id"], card, ref
 
-    def _active(self, sfx, phone="+15550190", held_until=None, routed=False):
+    def _active(self, sfx, phone="+12015550190", held_until=None, routed=False):
         """A notice_active notice, optionally with one still-held row."""
         notice, card, ref = self._drafted(sfx, phone, routed=routed)
         record_approval(self.conn, tenant_id=T1, notice_id=notice,
@@ -201,7 +201,7 @@ class Lifecycle(unittest.TestCase):
                         "WHERE notice_id = %s", (notice,))
         return notice, card, ref
 
-    def _approved(self, sfx, phone="+15550190"):
+    def _approved(self, sfx, phone="+12015550190"):
         """A notice sitting at 'approved' — drafted, then a named human's
         approval recorded (record_approval moves draft→approved and seals
         the approval_id). UNDISPATCHED: the state the whole safety fork is
@@ -253,7 +253,7 @@ class Lifecycle(unittest.TestCase):
         # and the sweeper has NOTHING to skip: the rows are ended.
         adapter = Adapter()
         swept = release_deferred(self.conn, tenant_id=T1, adapter=adapter)
-        self.assertNotIn("+15550190", adapter.sent,
+        self.assertNotIn("+12015550190", adapter.sent,
                          "a resolved notice's row was driven to the wire")
 
     def test_the_PAGE_finally_meets_a_REAL_resolved_notice(self):
@@ -264,7 +264,7 @@ class Lifecycle(unittest.TestCase):
         from packages.spine.api.app import app
         client = TestClient(app)
         notice, card, ref = self._active(
-            "page", phone="+15550191",
+            "page", phone="+12015550191",
             held_until=datetime.now(timezone.utc) + timedelta(hours=6))
         with self.conn.cursor() as cur:
             cur.execute("SELECT page_token FROM spine.delivery_projections "
@@ -290,7 +290,7 @@ class Lifecycle(unittest.TestCase):
         fold and reads `spine.events.actor_type` off the chain."""
         from packages.spine.store.fold import fold_staging
         notice, card, ref = self._active(
-            "res", phone="+15550197",
+            "res", phone="+12015550197",
             held_until=datetime.now(timezone.utc) + timedelta(hours=6))
         resolve_notice(self.conn, tenant_id=T1, notice_id=notice,
                        actor_ref="ops-lead", reason="incident closed")
@@ -316,7 +316,7 @@ class Lifecycle(unittest.TestCase):
                                 "reconstruct the rows still queued")
 
     def test_EXPIRE_is_the_same_act_shape(self):
-        notice, card, ref = self._active("exp", phone="+15550192")
+        notice, card, ref = self._active("exp", phone="+12015550192")
         expire_notice(self.conn, tenant_id=T1, notice_id=notice,
                       actor_ref="ops-lead",
                       reason="the notice window ended with the incident "
@@ -335,7 +335,7 @@ class Lifecycle(unittest.TestCase):
         cannot reach. The first version's name claimed a refusal it never
         witnessed.)"""
         # withdraw from draft: lawful.
-        notice, card, ref = self._drafted("wd", phone="+15550193")
+        notice, card, ref = self._drafted("wd", phone="+12015550193")
         withdraw_notice(self.conn, tenant_id=T1, notice_id=notice,
                         actor_ref="ops-lead", reason="superseded draft")
         with self.conn.cursor() as cur:
@@ -344,7 +344,7 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], "withdrawn")
         self.assertEqual(len(self._seal_of(card, "notice.withdrawn")), 1)
         # reject from pending_approval: lawful.
-        notice2, card2, _ = self._drafted("rej", phone="+15550194")
+        notice2, card2, _ = self._drafted("rej", phone="+12015550194")
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.notices SET state = "
                         "'pending_approval' WHERE notice_id = %s",
@@ -355,7 +355,7 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(len(self._seal_of(card2, "notice.rejected")), 1)
 
     def test_UNLAWFUL_moves_and_BLANK_actors_refuse(self):
-        notice, card, ref = self._active("guard", phone="+15550195")
+        notice, card, ref = self._active("guard", phone="+12015550195")
         # resolve twice: the second must refuse (no re-resolution).
         resolve_notice(self.conn, tenant_id=T1, notice_id=notice,
                        actor_ref="ops-lead", reason="done")
@@ -363,7 +363,7 @@ class Lifecycle(unittest.TestCase):
             resolve_notice(self.conn, tenant_id=T1, notice_id=notice,
                            actor_ref="ops-lead", reason="done again")
         # withdraw an ACTIVE notice: draft-side only.
-        notice2, _, _ = self._active("res", phone="+15550196")
+        notice2, _, _ = self._active("res", phone="+12015550196")
         with self.assertRaises(ValueError):
             withdraw_notice(self.conn, tenant_id=T1, notice_id=notice2,
                             actor_ref="ops-lead", reason="no")
@@ -382,7 +382,7 @@ class Lifecycle(unittest.TestCase):
         sealed approval is SUPERSEDED (approval_id cleared, the superseded id
         carried into the withdrawal event), and the approval event STANDS —
         the record reads 'approved by X, then withdrawn by Y for reason Z'."""
-        notice, card, ref, approval_id = self._approved("wfa", "+15550198")
+        notice, card, ref, approval_id = self._approved("wfa", "+12015550198")
         with self.conn.cursor() as cur:
             cur.execute("SELECT state, approval_id FROM spine.notices "
                         "WHERE notice_id = %s", (notice,))
@@ -422,7 +422,7 @@ class Lifecycle(unittest.TestCase):
         to 'dispatching' ONLY `WHERE state = 'approved'` — a withdrawn notice
         matches nothing, so it can never dispatch. This exercises the fence's
         own CAS against the withdrawn row."""
-        notice, card, ref, _ = self._approved("fly", "+15550199")
+        notice, card, ref, _ = self._approved("fly", "+12015550199")
         withdraw_from_approved_notice(
             self.conn, tenant_id=T1, notice_id=notice, actor_ref="dean-rivera",
             reason="recalled")
@@ -444,19 +444,19 @@ class Lifecycle(unittest.TestCase):
         """The CAS: withdraw-from-approved moves ONLY from 'approved'. A draft
         (that is the draft-side withdraw's job) and a live notice both refuse,
         with the actual state in the error."""
-        draft, _, _ = self._drafted("cas1", "+15550150")
+        draft, _, _ = self._drafted("cas1", "+12015550150")
         with self.assertRaises(ValueError):
             withdraw_from_approved_notice(
                 self.conn, tenant_id=T1, notice_id=draft,
                 actor_ref="dean-rivera", reason="not approved yet")
-        live, _, _ = self._active("cas2", "+15550151")
+        live, _, _ = self._active("cas2", "+12015550151")
         with self.assertRaises(ValueError):
             withdraw_from_approved_notice(
                 self.conn, tenant_id=T1, notice_id=live,
                 actor_ref="dean-rivera", reason="already flew")
 
     def test_withdraw_from_approved_REFUSES_blank_reason_and_actor(self):
-        notice, _, _, _ = self._approved("blank", "+15550152")
+        notice, _, _, _ = self._approved("blank", "+12015550152")
         with self.assertRaises(ValueError):
             withdraw_from_approved_notice(
                 self.conn, tenant_id=T1, notice_id=notice,
@@ -491,7 +491,7 @@ class Lifecycle(unittest.TestCase):
         """POST /api/console/notices/{id}/withdraw behind require_operator:
         the withdrawer is the SESSION's witnessed operator (dean-rivera), the
         reason is the body's, and the seal names the session name."""
-        notice, card, ref, approval_id = self._approved("route", "+15550153")
+        notice, card, ref, approval_id = self._approved("route", "+12015550153")
         self.assertEqual(self._sign_in().status_code, 200)
         r = self.client.post(
             f"/api/console/notices/{notice}/withdraw",
@@ -507,7 +507,7 @@ class Lifecycle(unittest.TestCase):
     def test_route_REFUSES_without_a_session(self):
         """No cookie → the acting-plane guard's flat 401, before any notice
         lookup. A read stays open; this ACT does not."""
-        notice, _, _, _ = self._approved("noauth", "+15550154")
+        notice, _, _, _ = self._approved("noauth", "+12015550154")
         self.client.cookies.clear()
         r = self.client.post(f"/api/console/notices/{notice}/withdraw",
                              json={"reason": "no session"})
@@ -522,7 +522,7 @@ class Lifecycle(unittest.TestCase):
         """A reason-only body + the session → the seal names the SESSION
         operator. The withdrawer comes from the signed cookie; there is no
         body field it can come from."""
-        notice, card, ref, _ = self._approved("bodyname", "+15550155")
+        notice, card, ref, _ = self._approved("bodyname", "+12015550155")
         self.assertEqual(self._sign_in(handle="ops-lead").status_code, 200)
         r = self.client.post(
             f"/api/console/notices/{notice}/withdraw",
@@ -540,7 +540,7 @@ class Lifecycle(unittest.TestCase):
         reinterpretation the covenant distrusts — the request is refused
         outright. RED at be70bdf (extra ignored → 200 with the drop); GREEN
         with WithdrawIn's extra=forbid, matching LoginIn."""
-        notice, card, ref, _ = self._approved("forbidbody", "+15550156")
+        notice, card, ref, _ = self._approved("forbidbody", "+12015550156")
         self.assertEqual(self._sign_in(handle="ops-lead").status_code, 200)
         r = self.client.post(
             f"/api/console/notices/{notice}/withdraw",
@@ -563,12 +563,12 @@ class Lifecycle(unittest.TestCase):
     def test_route_409_for_a_non_approved_notice_and_422_for_blank_reason(self):
         """The wrong-state CAS refusal is a 409 (distinct from the 404 miss);
         a blank reason is a 422 — each refusal its own honest answer."""
-        live, _, _ = self._active("route409", "+15550156")
+        live, _, _ = self._active("route409", "+12015550156")
         self.assertEqual(self._sign_in().status_code, 200)
         r = self.client.post(f"/api/console/notices/{live}/withdraw",
                              json={"reason": "already flew"})
         self.assertEqual(r.status_code, 409, r.text)
-        appr, _, _, _ = self._approved("route422", "+15550157")
+        appr, _, _, _ = self._approved("route422", "+12015550157")
         blank = self.client.post(f"/api/console/notices/{appr}/withdraw",
                                 json={"reason": "   "})
         self.assertEqual(blank.status_code, 422, blank.text)
@@ -606,7 +606,7 @@ class Lifecycle(unittest.TestCase):
         Approved and flown, it HOLDS at guiding (a notice is live). A named
         human resolves it: the audience is SERVED and, in the same act, the
         card reaches protect_complete — the resolve its only new seal."""
-        notice, card, _ = self._active("served", phone="+15550180",
+        notice, card, _ = self._active("served", phone="+12015550180",
                                        routed=True)
         self.assertEqual(self._protect(card), ("guiding", ["unserved"]),
                          "the draft did not move the protect track to "
@@ -645,7 +645,7 @@ class Lifecycle(unittest.TestCase):
         **AND IT IS NOT VACUOUS.** The same card's obligation, ended
         honestly — a fourth draft, approved, flown and resolved — completes
         the track, so a completion that never fires cannot pass here."""
-        first, card, _ = self._drafted("fx1", phone="+15550181", routed=True)
+        first, card, _ = self._drafted("fx1", phone="+12015550181", routed=True)
         owed = ("guiding", ["unserved"])
         self.assertEqual(self._protect(card), owed)
         reject_notice(self.conn, tenant_id=T1, notice_id=first,
@@ -718,7 +718,7 @@ class Lifecycle(unittest.TestCase):
                          "a zero-audience estimate did not rest at "
                          "impact_estimated")
         self.assertEqual(self._staged(card), ["impact.assessed"])
-        _, triaged, _ = self._drafted("offtrack", phone="+15550182")
+        _, triaged, _ = self._drafted("offtrack", phone="+12015550182")
         self.assertEqual(self._protect(triaged), ("none", ["unserved"]),
                          "the mover wrote over a card it had no edge from")
 
@@ -816,7 +816,7 @@ class Lifecycle(unittest.TestCase):
         draft was approvable and would have flown under `protect_complete`
         (I6). Refused now, in the store's own ValueError (the console's 409),
         with nothing written; and disposal stays lawful."""
-        first, card, _ = self._active("apprv", phone="+15550183",
+        first, card, _ = self._active("apprv", phone="+12015550183",
                                       routed=True)
         second = self._redraft(card, "apprv")
         resolve_notice(self.conn, tenant_id=T1, notice_id=first,
@@ -859,7 +859,7 @@ class Lifecycle(unittest.TestCase):
         A2)**. The confession flies and resolves: complete
         again, every step lawful — and no `impact.expanded` row exists in
         the staging table or the folded chain."""
-        notice, card, ref = self._active("conf", phone="+15550184",
+        notice, card, ref = self._active("conf", phone="+12015550184",
                                          routed=True)
         resolve_notice(self.conn, tenant_id=T1, notice_id=notice,
                        actor_ref="ops-lead", reason="the lifts are back")
@@ -939,7 +939,7 @@ class Lifecycle(unittest.TestCase):
             self):
         """The other half of the edge: `guiding` stays `guiding` — the
         confession's slot is owed beside the one still being served."""
-        notice, card, ref = self._active("confg", phone="+15550185",
+        notice, card, ref = self._active("confg", phone="+12015550185",
                                          routed=True)
         self.assertEqual(self._protect(card), ("guiding", ["unserved"]))
         snapshot = mint_correction_audience(
@@ -958,7 +958,7 @@ class Lifecycle(unittest.TestCase):
         """Door 4450 A5 (i): `_estimate_and_guide` is a compare-and-swap on
         (active, impact_assessing), so a second `assess_and_draft` on a
         completed card drafts (F4's named residual) and moves nothing."""
-        notice, card, _ = self._active("rerun", phone="+15550186",
+        notice, card, _ = self._active("rerun", phone="+12015550186",
                                        routed=True)
         resolve_notice(self.conn, tenant_id=T1, notice_id=notice,
                        actor_ref="ops-lead", reason="the lifts are back")
@@ -1008,7 +1008,7 @@ class Lifecycle(unittest.TestCase):
         `record_approval`, which refuses only (active, protect_complete),
         approved a notice the model forbids off `active`. Refused now, BY
         NAME with the route, and the whole act rolls back."""
-        notice, card, ref = self._completed("offspan", "+15550187")
+        notice, card, ref = self._completed("offspan", "+12015550187")
         self._leave_active(card, "resolved_pending_proof")
         snapshot = mint_correction_audience(
             self.conn, tenant_id=T1, card_id=card,
@@ -1045,7 +1045,7 @@ class Lifecycle(unittest.TestCase):
         `impact.expanded`, the track untouched — flies, and resolves with
         every invariant holding and nothing blocking the terminal gate."""
         from packages.spine.statespec.model import terminals_unblocked
-        notice, card, ref = self._completed("reopen", "+15550188")
+        notice, card, ref = self._completed("reopen", "+12015550188")
         self._leave_active(card, "resolved")
         out = reopen_for_correction(
             self.conn, tenant_id=T1, card_id=card, actor_ref="dean-rivera",
@@ -1097,7 +1097,7 @@ class Lifecycle(unittest.TestCase):
         — and that was the last notice in flight over ended obligations, so
         the track completes in the same act; before U11g it stranded at
         `guiding`, law met. The re-approval U11f's rule then refuses."""
-        first, card, _ = self._active("reas", phone="+15550189", routed=True)
+        first, card, _ = self._active("reas", phone="+12015550189", routed=True)
         second = self._redraft(card, "reas")
         record_approval(self.conn, tenant_id=T1, notice_id=second,
                         approver_ref="dean-rivera",
@@ -1160,13 +1160,13 @@ class Lifecycle(unittest.TestCase):
         (I5 broken on `resolved`). Refused now by name, in the store and at
         the console's door; the same door still approves a live card."""
         self.assertEqual(self._sign_in().status_code, 200)
-        live, _, _ = self._drafted("livectl", phone="+15550160", routed=True)
+        live, _, _ = self._drafted("livectl", phone="+12015550160", routed=True)
         r = self.client.post(f"/api/console/notices/{live}/approve",
                              json={"reason": "the outage affects the hall"})
         self.assertEqual(r.status_code, 200, r.text)
         for i, base in enumerate(("resolved_pending_proof", "resolved")):
             draft, card, _ = self._drafted(
-                f"left{i}", phone=f"+1555016{i + 1}", routed=True)
+                f"left{i}", phone="+1201" + f"555016{i + 1}", routed=True)
             self.assertEqual(self._protect(card), ("guiding", ["unserved"]))
             discharge_audience(self.conn, tenant_id=T1, card_id=card,
                                audience_idx=0, actor_ref="dean-rivera",
@@ -1224,7 +1224,7 @@ class Lifecycle(unittest.TestCase):
         irreversible row, so every refused attempt left an orphan
         `impact_snapshots` row and a staged `impact.assessed`. The read now
         sits above the mint: 409 with the route, and neither count moves."""
-        notice, card, ref = self._completed("orphan", "+15550163")
+        notice, card, ref = self._completed("orphan", "+12015550163")
         fold_staging(self.conn, tenant_id=T1)
         with self.conn.cursor() as cur:
             cur.execute("SELECT event_id FROM spine.events WHERE "
@@ -1267,7 +1267,7 @@ class Lifecycle(unittest.TestCase):
         approved a notice on a terminal — I5 broken. The confession's own
         refusal now covers every terminal, by name with the route, before
         any slot is seated (not merely `record_approval`'s later belt)."""
-        notice, card, ref = self._completed("p6", "+15550164")
+        notice, card, ref = self._completed("p6", "+12015550164")
         snapshot = mint_correction_audience(
             self.conn, tenant_id=T1, card_id=card,
             corrected_notice_id=notice, harmed_recipients=[ref])
@@ -1311,12 +1311,12 @@ class Lifecycle(unittest.TestCase):
         resolves (U11g's frozen path), and the stale draft still takes the
         end its sentence names."""
         self.assertEqual(self._sign_in().status_code, 200)
-        stale0, card0, _ = self._drafted("reop0", phone="+15550170",
+        stale0, card0, _ = self._drafted("reop0", phone="+12015550170",
                                          routed=True)
         discharge_audience(self.conn, tenant_id=T1, card_id=card0,
                            audience_idx=0, actor_ref="dean-rivera",
                            reason="the wing emptied before anyone was told")
-        signed, card1, ref = self._completed("reop1", "+15550171")
+        signed, card1, ref = self._completed("reop1", "+12015550171")
         stale1 = self._redraft(card1, "reop1")
         for stale, card in ((stale0, card0), (stale1, card1)):
             self._leave_active(card, "resolved")
@@ -1470,7 +1470,7 @@ class Lifecycle(unittest.TestCase):
         discharge says it will never be told. The discharge now takes the
         card lock before its CAS: it waits, then meets the approved notice
         in flight and refuses by name, writing nothing."""
-        out = self._race("race0", "+15550172", approve_first=True)
+        out = self._race("race0", "+12015550172", approve_first=True)
         self.assertIsInstance(out["discharge"], ValueError,
                               f"BOTH acts passed on one slot: {out}")
         self.assertIsInstance(out["approve"], str, out)
@@ -1490,7 +1490,7 @@ class Lifecycle(unittest.TestCase):
         CAS; the approval waits at the same lock, then reads the slot — now
         discharged — and refuses by name: no approval row, the draft rests,
         nothing armed. Without the slot read it approved over the seal."""
-        out = self._race("race1", "+15550173", approve_first=False)
+        out = self._race("race1", "+12015550173", approve_first=False)
         self.assertIsInstance(out["approve"], ValueError,
                               f"BOTH acts passed on one slot: {out}")
         self.assertIsInstance(out["discharge"], dict, out)
@@ -1521,7 +1521,7 @@ class Lifecycle(unittest.TestCase):
         it, the shape a second writer of `approved` or of the base would
         leave. The rail refuses it for every off-span base, by the same
         `OFF_SPAN` set `record_approval` reads. RED on the base: armed 1."""
-        draft, card, _ = self._drafted("r1arm", phone="+15550165",
+        draft, card, _ = self._drafted("r1arm", phone="+12015550165",
                                        routed=True)
         record_approval(self.conn, tenant_id=T1, notice_id=draft,
                         approver_ref="dean-rivera",

@@ -354,7 +354,7 @@ class SendClock(unittest.TestCase):
                 "'sis.housing',%s,%s)",
                 (T1, ref, space, ac10.NOW - timedelta(days=30),
                  ac10.NOW - timedelta(hours=1), ac10.NOW))
-            for channel, endpoint in (("sms", "+15550100"),
+            for channel, endpoint in (("sms", "+12015550100"),
                                       ("email", f"clock-{uid}@example.edu")):
                 cur.execute(
                     "INSERT INTO spine.member_contacts (tenant_id, "
@@ -447,8 +447,40 @@ class SendClock(unittest.TestCase):
             cur.execute("UPDATE spine.send_policy SET value = %s "
                         "WHERE policy_key = 'quiet_hours'",
                         (json.dumps(window),))
-        # the window's end, from `instant` (a whole minute)
-        return instant + timedelta(minutes=60)
+        # the window's end as the campus clock reads it (a whole minute):
+        # on a daylight-saving change that is not `instant + 60 min` on the
+        # UTC timeline, and the product releases at the local end (#884).
+        return (local + timedelta(minutes=60)).astimezone(timezone.utc)
+
+    def test_h_the_window_end_is_the_campus_clocks_on_a_fall_back_day(self):
+        """#884: `_quiet_over`'s end is what tests b and c expect the
+        product to release at, so it must be the window's end as the
+        campus clock reads it, on every day. Q = 01:30 PDT on 1 Nov 2026
+        (the first pass through the repeated hour): the window ends at
+        02:30 local, which is PST, two UTC hours after Q, not one. Tests b
+        and c draw Q from the real time, so a wrong end fails them on the
+        fall-back Sunday's hour; this fixes Q so the claim is checked on
+        every run."""
+        from packages.spine.notify.cascade import plan_channels
+        q = datetime(2026, 11, 1, 8, 30, tzinfo=timezone.utc)
+        end = self._quiet_over(q)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT policy_key, value FROM spine.send_policy "
+                        "WHERE policy_key IN ('fallback_cascade_window',"
+                        "'quiet_hours')")
+            policy = dict(cur.fetchall())
+            cur.execute("SELECT timezone FROM spine.tenants "
+                        "WHERE tenant_id = %s", (T1,))
+            tz = cur.fetchone()[0]
+        [plan] = plan_channels(
+            urgency="routine", safety_adjacent=False, channels=["sms"],
+            tenant_timezone=tz, quiet_hours=policy["quiet_hours"],
+            cascade_window_minutes=int(
+                policy["fallback_cascade_window"]["minutes"]),
+            now=q)
+        self.assertEqual(plan.deferred_until, end,
+                         "the helper's window end is not the campus "
+                         "clock's: tests b and c fail on the fall-back hour")
 
     # ── the window walk ────────────────────────────────────────────────
     def test_a_window_walks_on_the_send_clock(self):

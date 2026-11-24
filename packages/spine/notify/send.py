@@ -470,6 +470,13 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     return out
 
 
+#: The refusal a snapshot whose traces name nobody earns, at the mint
+#: (`_signed_audience`, a plain ValueError as ever) and at the drive's head
+#: (`_signed_head`, typed `NoReasonRefs`, #873): one sentence for both.
+NO_REASON_REFS = ("sealed traces carry no reason_refs — refusing to guess "
+                  "who the approver signed for")
+
+
 def _signed_audience(cur, *, tenant_id, traces):
     """THE SIGNED AUDIENCE, RESOLVED THROUGH THE SHIELD — asked at the
     mint and, since arc 5b (arc 5's door, F-1), asked again at the
@@ -523,8 +530,7 @@ def _signed_audience(cur, *, tenant_id, traces):
     reason_refs = sorted({ref for t in traces
                           for ref in t.get("reason_refs", ())})
     if not reason_refs and traces:
-        raise ValueError("sealed traces carry no reason_refs — "
-                         "refusing to guess who the approver signed for")
+        raise ValueError(NO_REASON_REFS)
     cur.execute(
         "SELECT DISTINCT member_ref FROM spine.memberships "
         "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
@@ -870,7 +876,18 @@ def signed_words(artifact) -> str | None:
     return artifact.get("rendered_body")
 
 
-class SignedWordsRefused(ValueError):
+class Unsendable(ValueError):
+    """A notice the wire refuses for a fact waiting never cures (#873):
+    every subclass is raised only from rows the store keeps immutable (an
+    INSERT-only approval, 0006; the content frozen after approval, 0106; an
+    INSERT-only snapshot), at the head of the drive, before any row moves.
+    `kind` is the word the beat's alarm, the release's return and the
+    console's notices read carry. A database error is never one of these:
+    a failed read raises `psycopg.Error`, which nothing here catches."""
+    kind = "unsendable"
+
+
+class SignedWordsRefused(Unsendable):
     """An approval's stored artifact does not lawfully carry words a person
     may be shown or sent. One subclass per cause, so a reader that must say
     WHICH cause (the notice page's log, #833) reads the type and never parses
@@ -879,15 +896,44 @@ class SignedWordsRefused(ValueError):
 
 class LegacySeal(SignedWordsRefused):
     """No signed words at all: a seal from before D-086 piece 2."""
+    kind = "legacy"
 
 
 class BrokenSeal(SignedWordsRefused):
     """The stored artifact does not match its sealed `rendering_hash`."""
+    kind = "seal"
 
 
 class ForeignSeal(SignedWordsRefused):
     """The belt: the artifact's content fields are not this notice's own
     frozen columns (a re-pointed approval: a valid hash for other words)."""
+    kind = "belt"
+
+
+class MalformedSeal(SignedWordsRefused):
+    """The artifact carries signed words but its seal cannot be computed: a
+    field the hash reads is missing, or is not text (#873 round one, the
+    attack's P1). Not `BrokenSeal`: nothing was compared, so it is not known
+    that the bytes differ, only that the seal cannot be checked."""
+    kind = "malformed"
+
+
+class NoSignedArtifact(Unsendable):
+    """The notice points at no approval (`approval_before_flight`, 0004,
+    refuses this in flight: no lawful row reaches it)."""
+    kind = "no_artifact"
+
+
+class NoSignedSnapshot(Unsendable):
+    """The artifact names a snapshot that does not exist (the mint refuses
+    this first: no lawful row reaches it)."""
+    kind = "no_snapshot"
+
+
+class NoReasonRefs(Unsendable):
+    """The signed snapshot's traces name nobody (the mint refuses this
+    first: no lawful row reaches it)."""
+    kind = "no_reason_refs"
 
 
 def verified_signed_words(notice_id, artifact, rendering_hash,
@@ -901,11 +947,24 @@ def verified_signed_words(notice_id, artifact, rendering_hash,
     `own_content` is this notice's own `[template_release, template_id,
     template_slots, instruction]`, in that order. Returns `rendered_body`, or
     raises a `SignedWordsRefused` subclass whose message is the sentence the
-    wire has always raised. Anything else (an artifact missing a field the
-    hash reads) raises what it raised before this function existed."""
+    wire has always raised. An artifact missing a field the hash reads, or
+    carrying one that is not text, raises `MalformedSeal` (#873; it raised a
+    bare KeyError, TypeError or AttributeError before)."""
     if signed_words(artifact) is None:
         raise LegacySeal(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
-    if artifact_hash(artifact) != bytes(rendering_hash):
+    try:
+        # Pure computation over an immutable row: a missing field is a
+        # KeyError, a field or seal that is not text or bytes a TypeError
+        # or AttributeError. No statement runs here, so no database error
+        # can be classed by this arm.
+        computed, sealed = artifact_hash(artifact), bytes(rendering_hash)
+    except (KeyError, TypeError, AttributeError):
+        raise MalformedSeal(
+            f"notice {notice_id!r}'s stored artifact cannot be hashed: it "
+            "lacks a field its seal covers, or carries one that is not "
+            "text, so the seal cannot be checked and nothing sends under "
+            "it") from None
+    if computed != sealed:
         raise BrokenSeal(
             f"notice {notice_id!r}'s stored artifact does not match its "
             "sealed rendering_hash: the content moved after approval, "
@@ -928,6 +987,85 @@ def verified_signed_words(notice_id, artifact, rendering_hash,
             "approval is a forged seal made of two real ones, and "
             "nothing sends under it")
     return artifact["rendered_body"]
+
+
+def _signed_head(conn, *, tenant_id, notice_id):
+    """THE DRIVE'S HEAD: everything a notice's drive reads that can refuse,
+    and only that, typed (#873). Returns `(rendered, urgency,
+    safety_adjacent, harm_correction, traces)` or raises an `Unsendable`.
+
+    Every refusal here comes from rows the store keeps immutable, so it is
+    the same on every pass and in every worker: waiting never cures it. It
+    runs before any row moves. A failed read raises `psycopg.Error`, which
+    is no `Unsendable` and which no caller of this function catches as one.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT a.artifact, a.rendering_hash, n.urgency, "
+            "n.safety_adjacent, n.harm_correction, n.template_release, "
+            "n.template_id, n.template_slots, n.instruction "
+            "FROM spine.notices n "
+            "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+            "WHERE n.tenant_id = %s AND n.notice_id = %s",
+            (tenant_id, notice_id))
+        sealed = cur.fetchone()
+    if sealed is None:
+        raise NoSignedArtifact(
+            f"notice {notice_id!r} has no approved rendering artifact to "
+            "source the wire text from — the wire carries only words a "
+            "named human signed (D-086 (2)), and there is no generic "
+            "line to fall back to")
+    (artifact, rendering_hash, urgency, safety_adjacent, harm_correction,
+     *own_content) = sealed
+    rendered = verified_signed_words(notice_id, artifact, rendering_hash,
+                                     own_content)
+    # `snapshot_id` is inside the hash just checked, so it is present and
+    # the approver's own. A notice with no signed snapshot is one the mint
+    # would have refused; refusing it here too is the same law.
+    with conn.cursor() as cur:
+        cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
+                    "WHERE tenant_id = %s AND snapshot_id = %s",
+                    (tenant_id, artifact["snapshot_id"]))
+        snap = cur.fetchone()
+    if snap is None:
+        raise NoSignedSnapshot(
+            f"notice {notice_id!r} has no approved signed snapshot — "
+            "refusing to drive an audience nobody signed")
+    traces = snap[0]
+    # `_signed_audience`'s own test, asked here so the check and the drive
+    # cannot disagree about it.
+    if traces and not {ref for t in traces
+                       for ref in t.get("reason_refs", ())}:
+        raise NoReasonRefs(NO_REASON_REFS)
+    return rendered, urgency, safety_adjacent, harm_correction, traces
+
+
+def check_sendable(conn, *, tenant_id: str, notice_id: str) -> None:
+    """Can this notice's words be sent at all? Raises the typed
+    `Unsendable` the drive would meet, or returns. Writes nothing (#873:
+    the release, the resume and the console's notices read ask it)."""
+    _signed_head(conn, tenant_id=tenant_id, notice_id=notice_id)
+
+
+def record_unsendable(conn, *, tenant_id: str, notice_id: str,
+                      refused: Unsendable) -> bool:
+    """Write the refusal onto the notice's queued rows, ONCE (#873).
+
+    `detail` is the wire's own sentence after `release refused: `, the
+    stale-epoch arm's prefix. The `IS DISTINCT FROM` re-check is what makes
+    a second beat, or a second worker that waited on the first's row
+    locks, match no row and write nothing. It SEALS NOTHING:
+    `delivery.release_refused`'s ratified meaning is the stale-epoch
+    refusal (0079), and widening it is the founder's (#873, decision 3).
+    Returns whether a row was written."""
+    detail = f"release refused: {refused}"
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE spine.delivery_projections SET detail = %s "
+            "WHERE tenant_id = %s AND notice_id = %s AND state = 'queued' "
+            "AND detail IS DISTINCT FROM %s",
+            (detail, tenant_id, str(notice_id), detail))
+        return cur.rowcount > 0
 
 
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
@@ -1005,33 +1143,17 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     passes; a direct caller that passes none gets `wall_clock()` once."""
     send_clock = send_clock or wall_clock()
     wires = _declared_wires(adapters)
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT a.artifact, a.rendering_hash, n.urgency, "
-            "n.safety_adjacent, n.harm_correction, n.template_release, "
-            "n.template_id, n.template_slots, n.instruction "
-            "FROM spine.notices n "
-            "JOIN spine.approvals a ON a.approval_id = n.approval_id "
-            "WHERE n.tenant_id = %s AND n.notice_id = %s",
-            (tenant_id, notice_id))
-        sealed = cur.fetchone()
-    if sealed is None:
-        raise ValueError(
-            f"notice {notice_id!r} has no approved rendering artifact to "
-            "source the wire text from — the wire carries only words a "
-            "named human signed (D-086 (2)), and there is no generic "
-            "line to fall back to")
-    (artifact, rendering_hash, urgency, safety_adjacent, harm_correction,
-     *own_content) = sealed
-    # The three checks live in `verified_signed_words` since #833, which the
-    # notice page calls too. The wire re-raises a PLAIN `ValueError` with the
-    # same sentence: the beat's report names the error's type
-    # (`worker.py::_dispatch`, `f"{type(exc).__name__}: {exc}"`), and a
-    # subclass name there would change what the wire has always reported.
+    # The head's refusals live in `_signed_head` since #873, which the
+    # release, the resume and the console's notices read ask too. The wire
+    # re-raises a PLAIN `ValueError` with the same sentence: the beat's
+    # report names the error's type (`worker.py::_dispatch`,
+    # `f"{type(exc).__name__}: {exc}"`), and a subclass name there would
+    # change what the wire has always reported.
     try:
-        rendered = verified_signed_words(notice_id, artifact, rendering_hash,
-                                         own_content)
-    except SignedWordsRefused as exc:
+        (rendered, urgency, safety_adjacent, harm_correction,
+         traces) = _signed_head(conn, tenant_id=tenant_id,
+                                notice_id=notice_id)
+    except Unsendable as exc:
         raise ValueError(str(exc)) from None
     with conn.cursor() as cur:
         # **THE CLOCK IS PART OF "QUEUED", AND THIS LINE IS WHERE QUIET
@@ -1049,21 +1171,10 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                     "ORDER BY recipient_ref, channel",
                     (tenant_id, notice_id, send_clock))
         queued = cur.fetchall()
-        # arc 5b: the WITHDRAWN set, re-derived from the sealed traces
-        # the signed artifact names (`snapshot_id` is inside the hash
-        # checked above, so it is present and the approver's own). A
-        # notice with no signed snapshot is one the mint would have
-        # refused; refusing it here too is the same law at the drive.
-        cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
-                    "WHERE tenant_id = %s AND snapshot_id = %s",
-                    (tenant_id, artifact["snapshot_id"]))
-        snap = cur.fetchone()
-        if snap is None:
-            raise ValueError(
-                f"notice {notice_id!r} has no approved signed snapshot — "
-                "refusing to drive an audience nobody signed")
+        # arc 5b: the WITHDRAWN set, re-derived from the sealed traces the
+        # signed artifact names (read at the head, `_signed_head`).
         _, _, withdrawn = _signed_audience(cur, tenant_id=tenant_id,
-                                           traces=snap[0])
+                                           traces=traces)
         # D-24 / F-22: the consent read, again, for the rows about to be
         # driven — the ROW'S address, the NOTICE ROW'S class, and (arc
         # 5b) the member's own withdrawal.
@@ -1321,6 +1432,19 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         try:
             verify_hold_epoch(conn, tenant_id=tenant_id,
                               notice_id=str(notice_id))
+            # #873: the epoch FIRST, then the words. A notice whose words
+            # waiting never cures is recorded once on its rows and passed:
+            # one notice that cannot be sent never keeps another from being
+            # sent. Caught by its TYPE only: a database error is no refusal.
+            try:
+                check_sendable(conn, tenant_id=tenant_id,
+                               notice_id=str(notice_id))
+            except Unsendable as refused:
+                record_unsendable(conn, tenant_id=tenant_id,
+                                  notice_id=str(notice_id), refused=refused)
+                released.append({"notice_id": str(notice_id),
+                                 "words_refused": refused.kind})
+                continue
             counts = _drive_queued(conn, tenant_id=tenant_id,
                                    card_id=str(card_id),
                                    notice_id=str(notice_id),
