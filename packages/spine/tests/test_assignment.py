@@ -17,6 +17,7 @@
 import pathlib
 import sys
 import unittest
+import uuid
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -399,15 +400,17 @@ class AssignmentSchema(unittest.TestCase):
         0007's default and a first write are two different paths."""
         for card in (self._blank(), self._card()):
             with self.subTest(existing=self._row(card) is not None):
-                assign_card(self.conn, tenant_id=T1, card_id=card,
-                            assignee_ref="seat-locksmith-day",
-                            assigned_by="dispatch.rivera",
-                            ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+                aid = assign_card(self.conn, tenant_id=T1, card_id=card,
+                                  assignee_ref="seat-locksmith-day",
+                                  assigned_by="dispatch.rivera",
+                                  ack_deadline=NOW + timedelta(minutes=30),
+                                  now=NOW)
                 state, seat, by, at, deadline, acked = self._row(card)
                 self.assertEqual(
                     (state, seat, by, acked),
                     ("assigned", "seat-locksmith-day", "dispatch.rivera", None))
                 acknowledge(self.conn, tenant_id=T1, card_id=card,
+                            assignment_id=aid,
                             now=NOW + timedelta(minutes=4))
                 state, _, _, _, _, acked = self._row(card)
                 self.assertEqual(state, "assignee_acknowledged")
@@ -431,11 +434,12 @@ class AssignmentSchema(unittest.TestCase):
                 "protect) VALUES (%s, 'active', 'owner_assigned', "
                 "'impact_assessing') RETURNING card_id", (T1,))
             card = str(cur.fetchone()[0])
-        assign_card(self.conn, tenant_id=T1, card_id=card,
-                    assignee_ref="seat-locksmith-day",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        aid = assign_card(self.conn, tenant_id=T1, card_id=card,
+                          assignee_ref="seat-locksmith-day",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
         acknowledge(self.conn, tenant_id=T1, card_id=card,
+                    assignment_id=aid,
                     now=NOW + timedelta(minutes=4))
         with self.conn.cursor() as cur:
             cur.execute("SELECT base, resolve, protect FROM spine.cards "
@@ -464,11 +468,12 @@ class AssignmentSchema(unittest.TestCase):
                          "the seal carries the acknowledging human's name")
         # the pre-track twin: `triaged` has no open resolve track
         pre = self._card()
-        assign_card(self.conn, tenant_id=T1, card_id=pre,
-                    assignee_ref="seat-locksmith-night",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
-        acknowledge(self.conn, tenant_id=T1, card_id=pre, now=NOW)
+        aid = assign_card(self.conn, tenant_id=T1, card_id=pre,
+                          assignee_ref="seat-locksmith-night",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=pre,
+                    assignment_id=aid, now=NOW)
         with self.conn.cursor() as cur:
             cur.execute("SELECT base, resolve, protect FROM spine.cards "
                         "WHERE tenant_id = %s AND card_id = %s", (T1, pre))
@@ -499,18 +504,29 @@ class AssignmentSchema(unittest.TestCase):
     def test_AN_ACK_WITH_NOBODY_TO_MAKE_IT_IS_REFUSED(self):
         """An ack is a statement by the person the work was given to."""
         card = self._blank()
+        # the blank card's OWN `unassigned` row, named: an ack aimed at the
+        # row that exists must still refuse (a random id would miss it and
+        # prove nothing about the state clause).
+        with self.conn.cursor() as cur:
+            cur.execute(f"SELECT assignment_id FROM {TABLE} WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            blank_row = str(cur.fetchone()[0])
         with self.assertRaises(ValueError):
-            acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+            acknowledge(self.conn, tenant_id=T1, card_id=card,
+                        assignment_id=blank_row, now=NOW)
         with self.assertRaises(ValueError):
-            acknowledge(self.conn, tenant_id=T1, card_id=self._card(), now=NOW)
+            acknowledge(self.conn, tenant_id=T1, card_id=self._card(),
+                        assignment_id=str(uuid.uuid4()), now=NOW)
         # …and no second ack: the clock starts once.
-        assign_card(self.conn, tenant_id=T1, card_id=card,
-                    assignee_ref="seat-locksmith-day",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
-        acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+        aid = assign_card(self.conn, tenant_id=T1, card_id=card,
+                          assignee_ref="seat-locksmith-day",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=card,
+                    assignment_id=aid, now=NOW)
         with self.assertRaises(ValueError):
-            acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+            acknowledge(self.conn, tenant_id=T1, card_id=card,
+                        assignment_id=aid, now=NOW)
 
     def test_the_DETECTOR_FINDS_ONLY_CLOCKS_THAT_ACTUALLY_RAN_OUT(self):
         """Five cards, one stale — and each of the four that are not
@@ -530,11 +546,12 @@ class AssignmentSchema(unittest.TestCase):
                     assigned_by="dispatch.rivera",
                     ack_deadline=NOW + timedelta(hours=2), now=NOW)
         acked = self._blank()          # past deadline but ACKNOWLEDGED
-        assign_card(self.conn, tenant_id=T1, card_id=acked,
-                    assignee_ref="seat-locksmith-day",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW - timedelta(minutes=1), now=NOW)
-        acknowledge(self.conn, tenant_id=T1, card_id=acked, now=NOW)
+        aid = assign_card(self.conn, tenant_id=T1, card_id=acked,
+                          assignee_ref="seat-locksmith-day",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=NOW - timedelta(minutes=1), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=acked,
+                    assignment_id=aid, now=NOW)
         never = self._blank()          # a row that was never assigned
         already = self._card()         # past deadline but ALREADY escalated
         self._assign(already, deadline=NOW - timedelta(minutes=1),
@@ -645,11 +662,12 @@ class AssignmentSchema(unittest.TestCase):
         the M2 gate, when ② mapped `assign_stale` — the history is in
         this block's own prior wording, in git.)"""
         card = self._blank()
-        assign_card(self.conn, tenant_id=T1, card_id=card,
-                    assignee_ref="seat-locksmith-day",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
-        acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+        aid = assign_card(self.conn, tenant_id=T1, card_id=card,
+                          assignee_ref="seat-locksmith-day",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=card,
+                    assignment_id=aid, now=NOW)
         with self.conn.cursor() as cur:
             cur.execute("SELECT literal, payload FROM spine.event_staging "
                         "WHERE tenant_id = %s AND card_id = %s "
@@ -702,11 +720,12 @@ class AssignmentSchema(unittest.TestCase):
         before any gate could drive one."""
         from packages.spine.store.fold import fold_staging
         card = self._blank()
-        assign_card(self.conn, tenant_id=T1, card_id=card,
-                    assignee_ref="seat-locksmith-day",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
-        acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+        aid = assign_card(self.conn, tenant_id=T1, card_id=card,
+                          assignee_ref="seat-locksmith-day",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=card,
+                    assignment_id=aid, now=NOW)
         out = fold_staging(self.conn, tenant_id=T1)
         self.assertEqual(out["quarantined"], 0,
                          "an assignment seal POISONED at the fold — the "
@@ -737,7 +756,8 @@ class AssignmentSchema(unittest.TestCase):
         with self.assertRaises(psycopg.errors.ForeignKeyViolation):
             self._assign(theirs, tenant=T1)
         with self.assertRaises(ValueError):
-            acknowledge(self.conn, tenant_id=T1, card_id=theirs, now=NOW)
+            acknowledge(self.conn, tenant_id=T1, card_id=theirs,
+                        assignment_id=str(uuid.uuid4()), now=NOW)
 
     def test_THE_SWEEP_NEVER_RETURNS_ANOTHER_TENANTS_STALE_CARD(self):
         """**A door falsified my own sabotage claim here.** I recorded in
@@ -840,15 +860,16 @@ class AssignmentSchema(unittest.TestCase):
         reassign edge is the transfer half; void is his next vocabulary
         word, ⚑ on sheets/DISPATCH_LANE.md."""
         card = self._blank()
-        assign_card(self.conn, tenant_id=T1, card_id=card,
-                    assignee_ref="seat-locksmith-day",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        aid = assign_card(self.conn, tenant_id=T1, card_id=card,
+                          assignee_ref="seat-locksmith-day",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.cards SET base = 'merged' WHERE "
                         "tenant_id = %s AND card_id = %s", (T1, card))
         with self.assertRaises(ValueError):
-            acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+            acknowledge(self.conn, tenant_id=T1, card_id=card,
+                        assignment_id=aid, now=NOW)
 
     def test_EVERY_CLOCK_THIS_MODULE_ACCEPTS_MUST_BE_AN_INSTANT(self):
         """A naive datetime is compared in the SESSION's timezone. A door
@@ -871,6 +892,7 @@ class AssignmentSchema(unittest.TestCase):
                                 ack_deadline=NOW, now=bad)
                 with self.assertRaises(TypeError):
                     acknowledge(self.conn, tenant_id=T1, card_id=card,
+                                assignment_id=str(uuid.uuid4()),
                                 now=bad)
 
     def test_THE_DEADLINE_BOUNDARY_IS_PAST_NOT_PRESENT(self):

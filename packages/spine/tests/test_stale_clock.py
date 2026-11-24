@@ -353,13 +353,14 @@ class StaleClock(unittest.TestCase):
         now = dt.now(timezone.utc)
         deadline = now - timedelta(minutes=minutes_overdue)
         from packages.spine.assign.store import assign_card, acknowledge
-        assign_card(self.conn, tenant_id=TENANT, card_id=card,
-                    assignee_ref="seat-locksmith-day",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=deadline,
-                    now=now - timedelta(minutes=minutes_overdue + 1))
+        aid = assign_card(self.conn, tenant_id=TENANT, card_id=card,
+                          assignee_ref="seat-locksmith-day",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=deadline,
+                          now=now - timedelta(minutes=minutes_overdue + 1))
         if acked:
             acknowledge(self.conn, tenant_id=TENANT, card_id=card,
+                        assignment_id=aid,
                         now=now)
         return card
 
