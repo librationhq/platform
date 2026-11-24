@@ -310,7 +310,7 @@ class FortyIsOneText(_Campus):
         (the door's cap admits 20 a minute per door, so 20 + 20)."""
         cards = [self.web(f"report {i}", who=f"m{i}@example.edu")
                  for i in range(20)]
-        cards += [self.sms(f"text {i}", number=f"+120155501{i + 50:02d}")
+        cards += [self.sms(f"text {i}", number=f"+1{2015550150 + i}")
                   for i in range(20)]
         for c in cards:
             self.age(c, M + 1)

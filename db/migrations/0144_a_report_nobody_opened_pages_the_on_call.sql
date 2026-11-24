@@ -28,8 +28,8 @@
 --   * spine.pages gains the subject `unread_reports` (its subject is a
 --     batch; the page is card-free, scope `system`, as 0120 admits).
 --   * spine.send_policy gains `unread_report_page`, whole minutes from 1
---     to 240: the founder's number, "15 min, any hour" (issue #563, comment
---     7136547751), provisional under ruling 209. 240 is his ratified
+--     to 240: the founder's number, "15 min, any hour" (issue #563, the
+--     comment recording his sitting of 24 November), provisional under ruling 209. 240 is his ratified
 --     waiting clock: this clock can never run later than that one.
 --   * spine.event_literals gains `card.opened`: a witnessed seat opened a
 --     member's card (a HUMAN act; `store/fold.py` refuses it unattributed).
@@ -274,7 +274,8 @@ ALTER TABLE spine.send_policy ADD CONSTRAINT send_policy_value_is_typed CHECK (
 INSERT INTO spine.send_policy (policy_key, value, version, ratified_by,
                                ratified_at) VALUES
   ('unread_report_page', '{"minutes": 15}', 1,
-   'founder: "15 min, any hour" (issue #563, comment 7136547751; the clock '
+   'founder: "15 min, any hour" (issue #563, the comment recording his sitting of '
+   '24 November; the clock '
    'on a member-door report no signed-in seat has opened, issue #892). '
    'PROVISIONAL under ruling 209: binds the fictional campus; a real campus '
    'sets and ratifies its own at seating.',
