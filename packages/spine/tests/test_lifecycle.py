@@ -72,6 +72,8 @@ from packages.spine.tests import db_util  # noqa: E402
 T1 = db_util.TENANT
 RELEASE = "lifecycle-graph/v1"
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
+_NA1_AUTHORIZER = {"operator_id": "00000000-0000-4000-8000-0000000000a1",
+                   "handle": "ops-lead"}
 #: The seeded sandbox password (migration 0092), for the acting-route tests.
 PW = "meridian-sandbox"
 #: The tuple `routing_success` leaves — (base, resolve, protect) — where
@@ -878,7 +880,8 @@ class Lifecycle(unittest.TestCase):
         confession = compose_and_approve_confession(
             self.conn, tenant_id=T1, card_id=card,
             confession_snapshot_id=snapshot, approver_ref="dean-rivera",
-            reason="the notice sent residents toward the closed stair")
+            reason="the notice sent residents toward the closed stair",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         self.assertEqual(self._protect(card),
                          ("guiding", ["served", "unserved"]),
                          "a completed track took an owed audience and an "
@@ -955,7 +958,8 @@ class Lifecycle(unittest.TestCase):
         compose_and_approve_confession(
             self.conn, tenant_id=T1, card_id=card,
             confession_snapshot_id=snapshot, approver_ref="dean-rivera",
-            reason="the notice sent residents toward the closed stair")
+            reason="the notice sent residents toward the closed stair",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         self.assertEqual(self._protect(card),
                          ("guiding", ["unserved", "unserved"]))
         self._lawful(card)
@@ -1025,7 +1029,8 @@ class Lifecycle(unittest.TestCase):
             compose_and_approve_confession(
                 self.conn, tenant_id=T1, card_id=card,
                 confession_snapshot_id=snapshot, approver_ref="dean-rivera",
-                reason="the notice sent residents toward the closed stair")
+                reason="the notice sent residents toward the closed stair",
+                authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         self.assertIn("reopen_for_correction", str(caught.exception))
         self.assertEqual(self._rows(card), before,
                          "the refused confession moved the card or seated "
@@ -1075,7 +1080,8 @@ class Lifecycle(unittest.TestCase):
         confession = compose_and_approve_confession(
             self.conn, tenant_id=T1, card_id=card,
             confession_snapshot_id=snapshot, approver_ref="dean-rivera",
-            reason="the notice sent residents toward the closed stair")
+            reason="the notice sent residents toward the closed stair",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         self.assertEqual(self._protect(card), ("protect_complete", ["served"]),
                          "the confession seated a slot or moved the track on "
                          "a card whose audience-of-record is frozen")
@@ -1288,7 +1294,8 @@ class Lifecycle(unittest.TestCase):
             compose_and_approve_confession(
                 self.conn, tenant_id=T1, card_id=card,
                 confession_snapshot_id=snapshot, approver_ref="dean-rivera",
-                reason="the notice sent residents toward the closed stair")
+                reason="the notice sent residents toward the closed stair",
+                authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         self.assertIn("is 'closed_not_campus' with its protect track at "
                       "'guiding'", str(caught.exception))
         self.assertIn("reopen_for_correction", str(caught.exception))
@@ -1374,7 +1381,8 @@ class Lifecycle(unittest.TestCase):
         confession = compose_and_approve_confession(
             self.conn, tenant_id=T1, card_id=card1,
             confession_snapshot_id=snapshot, approver_ref="dean-rivera",
-            reason="the notice sent residents toward the closed stair")
+            reason="the notice sent residents toward the closed stair",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         with self.conn.cursor() as cur:
             cur.execute("SELECT state, audience_idx, harm_correction FROM "
                         "spine.notices WHERE tenant_id = %s AND "
