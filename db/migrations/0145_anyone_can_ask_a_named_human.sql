@@ -1,10 +1,13 @@
--- 0144_anyone_can_ask_a_named_human.sql — issue #528 (slice 0 of #504): any
+-- 0145_anyone_can_ask_a_named_human.sql — issue #528 (slice 0 of #504): any
 -- person may ask the campus's named shield officer what the campus holds or
--- did about her, and is answered by a named human on a clock. The number is
--- the next free one on main today; the lander re-keys this file, its
--- schema_migrations row below and test_migrations.py's entries for it
--- (`ALLOWED_WEAKENINGS` and `KNOWN_WIDENINGS`, each keyed by the number)
--- together if another unit lands first. Everything else names it by its stem.
+-- did about her, and is answered by a named human on a clock. RENUMBERED
+-- 0144 → 0145 on 2026-11-26: main's #885 landed first with
+-- 0144_a_providers_accept_is_dispatched.sql. The number is the next free one
+-- on main today, and it is renumbered AGAIN if another migration lands
+-- first: the lander re-keys this file, its schema_migrations row below and
+-- test_migrations.py's entries for it (`ALLOWED_WEAKENINGS` and
+-- `KNOWN_WIDENINGS`, each keyed by the number) together. Everything else
+-- names it by its stem.
 --
 -- WHAT THIS ADDS, expand-only:
 --   (1) spine.record_requests: one row per question asked at `/ask`. It
@@ -491,6 +494,6 @@ ALTER TABLE spine.pages ADD CONSTRAINT pages_subject_kind_check CHECK (
  subject_kind IN ('escalation_task','fold_quarantine','restore_reach_high_need','emergency_handoff','appeal_unanswered','record_request_unanswered','record_request_flood'));
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0144', '(computed by the apply harness at apply time)');
+VALUES ('0145', '(computed by the apply harness at apply time)');
 
 COMMIT;
