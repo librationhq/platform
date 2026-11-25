@@ -74,7 +74,8 @@ from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.verification import (RIDE_BACK_CLASS, ROUTING_LITERALS,
-                                         leaf_and_class)
+                                         leaf_and_class, leaf_class_and_source,
+                                         stage_class_selection)
 
 # ── THE FOUNDER'S WORDS (SEATED §1, 2026-09-24), byte for byte ──────────
 SMS = ("If this is an emergency, call 911 or campus safety now. Campus "
@@ -560,8 +561,9 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
                 raise ValueError(_refusal("lapsed"))
             if _escalation_open(cur, tenant_id, card_id):
                 raise ValueError(_refusal(ESCALATION_KIND))
-            leaf, leaf_source, _mapped = leaf_and_class(cur, tenant_id,
-                                                        card_id)
+            leaf, leaf_source, _mapped, source_proof = leaf_class_and_source(
+                cur, tenant_id, card_id,
+            )
             cur.execute("SELECT report_id FROM spine.reports WHERE "
                         "tenant_id = %s AND card_id = %s",
                         (tenant_id, card_id))
@@ -582,15 +584,12 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
                 "(%s, %s, %s, %s, %s, 'sms', 'approved') RETURNING ask_id",
                 (tenant_id, card_id, report_id, approval_id, leaf))
             ask_id = str(cur.fetchone()[0])
-            cur.execute(
-                "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES "
-                "(%s, %s, 'verification.class_selected', %s)",
-                (tenant_id, card_id, json.dumps({
-                    "class": RIDE_BACK_CLASS, "leaf": leaf,
-                    "leaf_source": leaf_source, "ask_id": ask_id,
-                    "approval_id": approval_id, "actor": approver_ref,
-                    "_actor": _human(approver_ref)})))
+            stage_class_selection(cur, tenant_id, card_id, {
+                "class": RIDE_BACK_CLASS, "leaf": leaf,
+                "leaf_source": leaf_source, "ask_id": ask_id,
+                "approval_id": approval_id, "actor": approver_ref,
+                "_actor": _human(approver_ref), **source_proof,
+            })
     return {"ask_id": ask_id, "approval_id": approval_id,
             "state": "approved", "approved_by": approver_ref}
 

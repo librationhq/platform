@@ -143,6 +143,10 @@ class Attestation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
+        cls._seed_db()
+
+    @classmethod
+    def _seed_db(cls):
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = T
         # A FIXED signing secret (the test_console_approve.py protocol).

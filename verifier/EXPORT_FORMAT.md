@@ -11,8 +11,7 @@ exception. The first section dated 2026-09-24 already marked the array order as
 words never counted. ~~The penultimate section,~~ The section *Reading a supersession*
 (no longer the penultimate section, which it has not been since the two
 sections dated 2026-09-24 were appended; corrected 2026-09-26) describes what a
-`payload` field means; the verifier treats `payload` as opaque and checks
-none of it. It is written down anyway because the alternative was worse — a
+`payload` field means; the verifier leaves supersession semantics to the reader. It is written down anyway because the alternative was worse — a
 rule a reader must apply to interpret the record, living only in the
 producer's source where no reader of a bundle would ever meet it. Nothing
 below is a promise the verifier does not check **except what that section
@@ -25,8 +24,9 @@ paragraph. — ADDED 2026-09-26 (door 4624's A5): one more, a type the
 `events[]` table states and the verifier does not check, `seq`'s; the
 dated paragraph on that table's types, after P-2d, says so and why. (Nor
 is `checkpoint_id`'s "string" checked: P-2c's paragraph already reads a
-JSON number there, and door 4624's A2 paragraph says how any is printed.) A
-bundle that follows
+JSON number there, and door 4624's A2 paragraph says how any is printed.)
+*Reading a machine selection's routing source* describes the payload
+relationship the verifier does check. A bundle that follows
 this spec and whose record is intact verifies GREEN ~~on anyone's machine~~
 — NARROWED 2026-09-26, old words kept: on the machines where that has been
 shown (the verifier needs OpenSSL 3.x): macOS with OpenSSL 3.6.3
@@ -89,7 +89,7 @@ travels even when the reader cares about one card.
 | `literal`         | string          | the event's name                                 |
 | `actor_type`      | string          | who acted (e.g. `"system"`, `"human"`)           |
 | `actor_ref`       | string or null  | which actor                                      |
-| `payload`         | JSON value      | the event's data, as recorded (opaque to the verifier; see *Reading a supersession*) |
+| `payload`         | JSON value      | the event's recorded data, including the routing link when a leaf proof version is present |
 | `canonical_bytes` | base64          | the exact bytes that were hashed                 |
 | `prev_hash`       | base64 or null  | the previous row's hash; null at genesis         |
 | `row_hash`        | base64          | this row's hash                                  |
@@ -238,10 +238,9 @@ cannot prove.
 **This section is ~~the spec's one unenforced part~~ an unenforced part of
 the spec (NARROWED 2026-09-26: not the only one; *Reading a completion*, at
 the end, is another), and says so before it says anything else.** The
-verifier never interprets `payload`: it appears in
-`verify_libration_export.py` exactly once, inside the canonical envelope it
-re-serializes. The proof *binds* these bytes — change a `supersedes_seq` and
-CANONICAL fails — but no layer reads them. What follows is what the bytes
+verifier re-serializes these payloads in the canonical envelope.
+The proof binds a `supersedes_seq` as part of the recorded payload.
+The verifier leaves the supersession relationship to the reader. What follows is what the bytes
 MEAN, for a reader who has a bundle and needs to know which verdict replaced
 which.
 
@@ -738,3 +737,88 @@ events are exactly the ones under its verified checkpoint.
 with no partial bundle, a card no tenant checkpoint covers yet, and a card
 that a `card.merged` event links (a merged card's export carries its
 predecessor's leaves, which this export does not follow).
+
+## Reading a machine selection's routing source
+
+A `verification.class_selected` event records a human actor choosing a
+verification action. For `operator_attestation` that actor attests that
+work holds. For `reporter_ride_back` the actor approves asking the
+reporter. With `leaf_source: "machine"`, the issue leaf came from a
+routing decision. A human owner override may produce a newer
+`route.resolved` event. It assigns an owner and supplies no issue leaf.
+A human ratification takes precedence regardless of routing order. Its
+selection has `leaf_source: "ratified"` and carries no machine link.
+
+A producer writing a machine selection now includes these fields in its
+canonical payload:
+
+| Field | Meaning |
+| --- | --- |
+| `leaf_proof_version` | Integer `1`, the routing-source proof version. |
+| `leaf_seq` | The chain sequence of the particular routing event supplying the leaf. |
+| `issue_class_run` | The same nonempty run reference carried by that routing event. |
+
+After checking event integrity and coverage, the verifier checks each
+marked selection. The selection must name the machine as its leaf source,
+carry a human actor, and use one of the two verification classes above.
+The referenced sequence must be an earlier positive integer on the same
+tenant and card. The referenced event must be a machine-authored
+`route.exception` or `route.resolved`. Its `issue_class` and
+`issue_class_run` must equal the selection's `leaf` and `issue_class_run`.
+A missing or inconsistent relationship, or an unknown proof version,
+returns `RED [source]` with exit 1.
+
+On success the verifier prints
+`verified source: CLASS seq SELECTION uses routing seq ROUTE` for each
+checked relationship. For example, an exception at sequence 1 can
+supply the leaf even if a manual owner override follows at sequence 2.
+A selection at sequence 10 then names 1. The actual pointer and both
+event sequences are in the canonical bytes under the proof. The outer
+JSON's `event_id` labels are transport metadata. Source verification
+uses the authenticated relationship and leaves the correctness of the
+model's issue classification and the contents of its run outside its
+verdict.
+
+A selection written against an already sealed, older route can name that
+canonical event. The producer reads the chosen legacy event's leaf and
+run before applying the verification map. It confines this read to the
+same tenant, card, routing literal, currently eligible leaf and run. If
+several legacy events meet those conditions, it reads the one with the
+highest chain sequence. This selects evidence for the new attestation or
+approval. It makes no claim about the old staging row's identity in the
+chain.
+
+This is a payload extension. The outer format stays version 2, and the
+new check follows the authenticated payload marker independently of the
+outer version. Old version 1 and version 2 exports retain their
+verification behavior. With no marker, prior machine selections carry
+attribution and a leaf, with no verified link to a specific routing
+event. A mixed proof additionally prints
+`legacy source: CLASS seq SELECTION has no recorded routing link` for
+those selections. An older verifier that understands the bundle's outer
+format still checks the canonical bytes and anchors. Only a verifier
+with this source check validates the relationship.
+
+
+### Worker rollout and recovery
+
+Libration has no live deployment. For a future rollout, replace the fold
+and terminal workers and make the source-aware verifier available before
+enabling producers that write marked selections. Remove older fold
+workers from the queue before enabling those producers. To revert, stop
+or revert the producers first. Keep the updated workers running until
+pending marked selections and dependent confirmations have sealed and
+verified. Keep source-aware verification available for existing exports
+and keep the source hold active for unresolved claims.
+
+An updated worker can resume a pending fold if the selected route is
+still staged or its earlier fold preserved the staging identity. Once
+the selection and its source are covered by the same verified export,
+the terminal can retry completion.
+
+If an older fold discarded the selected routing row's identity or
+sealed a marked selection without its routing link, the card stays
+held pending an authorized append-only recovery. The remaining valid
+events may still establish a verified prefix. They cannot supply the
+missing relationship. Preserve the staged, quarantined and sealed
+records so the recovery can be reviewed.

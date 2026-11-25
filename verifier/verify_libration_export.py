@@ -80,11 +80,10 @@ one that fails is `unverified: checkpoint K [timestamp] over the tenant
 chain through seq B`. Any other declared version is UNUSABLE (exit 2),
 never read as version 1.
 
-NOT A LAYER, AND SAID SO RATHER THAN LEFT TO BE DISCOVERED: `payload` is
-OPAQUE here. Layer 1 BINDS it — change one byte inside it and CANONICAL
-fails — and nothing in this file INTERPRETS it; `payload` appears in this
-file's code exactly once, inside the envelope layer 1 re-serializes. That
-matters for one Libration word in particular: `claim.reratified` (a named
+Layer 1 binds the event payload in its canonical bytes. After coverage,
+the SOURCE layer checks recorded routing links on machine selections that
+declare a leaf proof version. For other event payloads the tool checks
+the bytes and leaves interpretation to the reader. In particular, `claim.reratified` (a named
 human's second or later ratification of a card) carries a `supersedes_seq`
 naming the act it replaced, and that pointer is `null` whenever the
 predecessor had not been sealed yet — common, because sealing runs on a
@@ -448,6 +447,47 @@ def gen_time(openssl, token_resp_der):
         return None
 
 
+def _verify_leaf_sources(events):
+    """Check the signed routing links, after verifying event coverage."""
+    routes, verified, legacy = {}, [], []
+    selection_classes = ("operator_attestation", "reporter_ride_back")
+    for event in events:
+        seq = event["seq"]
+        tenant, card = event["tenant_id"], event["card_id"]
+        payload = event["payload"]
+        if not isinstance(payload, dict):
+            continue
+        if (event["literal"] in ("route.resolved", "route.exception")
+                and event["actor_type"] == "system_job" and type(seq) is int):
+            routes[(tenant, card, seq)] = payload
+        if event["literal"] != "verification.class_selected":
+            continue
+        selection = payload.get("class")
+        machine = selection in selection_classes and payload.get("leaf_source") == "machine"
+        if "leaf_proof_version" not in payload:
+            if machine:
+                legacy.append(f"legacy source: {selection} seq {seq!r} has no recorded routing link")
+            continue
+        version = payload["leaf_proof_version"]
+        if type(version) is not int or version != 1:
+            return f"event seq {seq!r}: unknown leaf proof version", []
+        source_seq = payload.get("leaf_seq")
+        run = payload.get("issue_class_run")
+        leaf = payload.get("leaf")
+        if (not machine or event["actor_type"] != "human" or card is None
+                or type(seq) is not int or type(source_seq) is not int
+                or not 0 < source_seq < seq
+                or not isinstance(leaf, str) or not leaf
+                or not isinstance(run, str) or not run):
+            return f"event seq {seq!r}: invalid machine selection or routing link", []
+        route = routes.get((tenant, card, source_seq))
+        if (route is None or route.get("issue_class") != leaf
+                or route.get("issue_class_run") != run):
+            return f"event seq {seq}: routing seq {source_seq} does not supply this leaf and run", []
+        verified.append(f"verified source: {selection} seq {seq} uses routing seq {source_seq}")
+    return None, verified + legacy if verified else verified
+
+
 def verify_export(path, ca_paths, openssl, log, expected_head=None):
     """Returns (ok: bool, verdict: str) — the verdict's FIRST line is the
     one-line verdict; P-1's `anchored:`/`unverified:` lines follow it (an
@@ -756,6 +796,10 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         if e["card_id"] not in verified:
             return False, said(f"RED [coverage]: event seq {e['seq']!r} rides "
                                "under no verified checkpoint")
+    problem, source_lines = _verify_leaf_sources(events)
+    if problem is not None:
+        return False, said(f"RED [source]: {problem}")
+    lines.extend(source_lines)
     head_note = (" (head pinned and reached)" if expected_head is not None
                  else " (HEAD NOT PINNED — a deleted trailing card is "
                  "undetectable; pass --head SEQ:ROWHASH_HEX to close it)")
