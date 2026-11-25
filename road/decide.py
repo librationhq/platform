@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """road/decide.py: the decisions of the two required workflows, outside the YAML so that they can be run and
-tabled without GitHub. The workflows call these three verbs and decide nothing themselves.
+tabled without GitHub. The workflows call these four verbs and decide nothing themselves.
 
     decide.py plan --event E [--mode QUEUE|NO-QUEUE] --base COMMIT --head COMMIT [--repo DIR] [--tree DIR]
         runs road/tier.py (beside this file) on the change in DIR and says which jobs this run needs.
@@ -8,12 +8,15 @@ tabled without GitHub. The workflows call these three verbs and decide nothing t
         --tree: a checkout whose tests are read, so that a prose or tool file a test names gets the suite.
     decide.py attack --attack true|false --after true|false --statuses FILE --head <40 hex> --author LOGIN
         road.yml's `attack` job: FILE is GitHub's list of the head commit's statuses; LOGIN opened the pull request
+    decide.py approval --approval true|false --statuses FILE --head <40 hex> --author LOGIN
+        road.yml's `approval` job, likewise (#959). Any value of --approval but a plain `false` asks for it.
     decide.py verdict --jobs a,b,c
         a result job (`road`, `checks`): reads the named jobs' results from $NEEDS (JSON)
 
 WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flags:
   road.yml, a pull request to main (pull_request_target; no code of the change runs):
-      attack, when the tier asks for it or says it is owed after the merge. The mode does not bear on it.
+      attack, when the tier asks for it or says it is owed after the merge; approval, when the tier asks for it.
+      The mode does not bear on either.
   checks.yml, where the change's code runs:
       a pull request      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
       a merge group       the fast checks; the suite when the tier asks for it (the exact candidate)
@@ -21,18 +24,25 @@ WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flag
                           without a queue must not leave the suite unrun; dropping the run on main is a later
                           change, made when the queue has been seen to run it.
   `fixed` (the checks run once beside the suite's jobs) goes with the suite.
-When the tier cannot be computed the change carries the full weight: suite, attack and founder.
+  checks.yml never runs the attack or the approval: they are road.yml's.
+When the tier cannot be computed the change carries the full weight: suite, attack, founder and approval.
 
 THE VERDICT of a result job: it passes when the tier job succeeded and every NEEDED job's result is `success`.
 A job that was not needed counts as passed, whatever GitHub calls it. `founder` is not a job: GitHub asks for
-the founder through the code-owner file; the flag is shown in the summary.
+the founder through the code-owner file (his own paths, the law, the files that say who must approve); the flag is
+shown in the summary, and NOTHING HERE READS WHETHER HE APPROVED. `approval` is a job (APPROVAL.md says who
+approves): for the other checks, his words as implemented and the floors' probes, `road` asks for it itself.
 
 THE ATTACK: the status that decides is the newest `attack` status on the head commit itself that counts
 (road/attack_status.py: `counting`); it must be `success`. Nothing else passes: a pending one (a reviewer that
 could not judge) never does, and a failure stands until a later success on the same commit.
 road/attack_identity.toml says whose status counts: the named creator's, unless that creator is the pull
 request's own author (then nobody's); with none named, nobody's (the default), or anybody's where the file
-allows the unbound mode.
+allows the unbound mode. A status a workflow's own token set never counts.
+
+THE APPROVAL: the same rule, shared (road/attack_status.py `counting`), for the `approval` status that
+road/approval_status.py sets, with road/approval_identity.toml saying whose counts. In the unbound mode the words
+say that the separation of approver from maker rests on the record.
 
 WHAT IS PRINTED: every text an author chose (a file name, a status's words) goes through road/scan.py's `shown`.
 Standard library only; runs on Python 3.12."""
@@ -40,37 +50,45 @@ import argparse, json, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import approval_status  # noqa: E402  (the approval's name and whose counts)
 import attack_status  # noqa: E402  (the status's name, whose counts, and which is the newest)
 from scan import shown  # noqa: E402  (how an author-chosen text is printed)
 
-FLAGS = ("suite", "attack", "founder", "attack_after_merge")
-FULL = {"suite": True, "attack": True, "founder": True, "attack_after_merge": False}
+FLAGS = ("suite", "attack", "founder", "approval", "attack_after_merge")
+FULL = {"suite": True, "attack": True, "founder": True, "approval": True, "attack_after_merge": False}
 MODES = ("QUEUE", "NO-QUEUE")
-JOBS = ("fast", "suite", "fixed", "attack")
+JOBS = ("fast", "suite", "fixed", "attack", "approval")
 UNBOUND = ("the attack status is not bound to an identity: the separation of maker and reviewer rests on the "
            "orchestrator")
 UNNAMED = ("no reviewer identity is named: the founder names one in road/attack_identity.toml, or allows the "
            "unbound mode there")
 OWN = ("the named reviewer is the author of this pull request: no status counts, because a reviewer attacks only "
        "what it did not build")
+UNBOUND_APPROVAL = ("the approval status is not bound to an identity: the separation of approver from maker rests "
+                    "on the record")
+UNNAMED_APPROVAL = ("no approver identity is named: the founder names one in road/approval_identity.toml, or allows "
+                    "the unbound mode there")
+OWN_APPROVAL = ("the named approver is the author of this pull request: no status counts, because nobody approves "
+                "what they made")
+WHO = "`founder` is asked by GitHub, through the code-owner file; `approval` is asked by this job."
 
 
 def plan(event, mode, flags):
     """-> {job: needed} for JOBS."""
     if event == "pull_request_target":
-        need = (False, False, flags["attack"] or flags["attack_after_merge"])
+        need = (False, False, flags["attack"] or flags["attack_after_merge"], flags["approval"])
     elif mode not in MODES:
         raise ValueError(f"the mode line must be one of {MODES}, found {mode!r}")
     elif event == "pull_request":
-        need = (True, flags["suite"] and mode == "NO-QUEUE", False)
+        need = (True, flags["suite"] and mode == "NO-QUEUE", False, False)
     elif event == "merge_group":
-        need = (True, flags["suite"], False)
+        need = (True, flags["suite"], False, False)
     elif event == "push":  # in QUEUE mode too: see the header
-        need = (True, flags["suite"], False)
+        need = (True, flags["suite"], False, False)
     else:
         raise ValueError(f"no plan for the event {event!r}")
-    fast, suite, attack = (bool(x) for x in need)
-    return {"fast": fast, "suite": suite, "fixed": suite, "attack": attack}
+    fast, suite, attack, approval = (bool(x) for x in need)
+    return {"fast": fast, "suite": suite, "fixed": suite, "attack": attack, "approval": approval}
 
 
 def verdict(tier_result, needed, results):
@@ -104,28 +122,55 @@ def attack(needs_attack, after_merge, statuses, who, head, author=""):
                           "of main finds what is owed by running road/tier.py over merged changes and looking for "
                           f"the `{attack_status.CONTEXT}` status. {bound}")
         return True, "the tier asks for no attack"
+    return held("an attack before the merge", attack_status.CONTEXT, statuses, who, head, author, UNNAMED,
+                f"{OWN} (`{shown(creator)}`).",
+                "the pull request's author was not given, so the named reviewer cannot be told from it.",
+                "What is missing: a reviewer who built none of this change attacks it, and "
+                "`road/attack_status.py --apply` records PASS on this very commit. Then add a line that names the "
+                "verdict to the pull request's description: an edit of the description starts `road` again, and "
+                "it judges again (closing and reopening the pull request does it too, at the price of a second "
+                "run of `checks`).", bound)
+
+
+def held(asks, context, statuses, who, head, author, unnamed, own, untold, cure, bound):
+    """The rule the attack and the approval share. -> (passes, words). The status that decides is the newest one
+    of `context` on the head commit itself that counts (road/attack_status.py `counting`); it must be `success`.
+    asks: what the tier asks for, in words; unnamed, own, untold: why none can count (nobody named; the named
+    creator opened the pull request; the author was not given); cure: what is missing and how to get it."""
+    creator, unbound_allowed = who
+    author = author.strip()  # blanks only: not given
     if not creator and not unbound_allowed:
-        return False, f"the tier asks for an attack before the merge and no status can count: {UNNAMED}."
+        return False, f"the tier asks for {asks} and no status can count: {unnamed}."
     if creator and (not author or creator.casefold() == author.casefold()):  # GitHub compares logins without case
-        return False, ("the tier asks for an attack before the merge and no status can count: "
-                       + (f"{OWN} (`{shown(creator)}`)." if author else
-                          "the pull request's author was not given, so the named reviewer cannot be told from it."))
-    counted = attack_status.counting(statuses, who, head)
+        return False, f"the tier asks for {asks} and no status can count: " + (own if author else untold)
+    counted = attack_status.counting(statuses, who, head, context)
     s = counted[0] if counted else None
     if s and s.get("state") == "success":
-        return True, (f"the head commit's newest `{attack_status.CONTEXT}` status that counts is success "
-                      f"({shown(s.get('description'))}). {bound}")
-    missing = (f"its newest `{attack_status.CONTEXT}` status that counts is {shown(s.get('state'))} "
-               f"({shown(s.get('description'))})" if s else f"it carries no `{attack_status.CONTEXT}` status that counts")
+        return True, f"the head commit's newest `{context}` status that counts is success ({shown(s.get('description'))}). {bound}"
+    missing = (f"its newest `{context}` status that counts is {shown(s.get('state'))} "
+               f"({shown(s.get('description'))})" if s else f"it carries no `{context}` status that counts")
     stands = next((x for x in counted[1:] if s.get("state") == "pending" and x.get("state") in ("failure", "error")), None)
     if stands:
         missing += f"; behind it a failure stands ({shown(stands.get('description'))})"
-    return False, (f"the tier asks for an attack before the merge and the head commit has none that passed: {missing}. "
-                   "What is missing: a reviewer who built none of this change attacks it, and "
-                   "`road/attack_status.py --apply` records PASS on this very commit. Then add a line that names the "
-                   "verdict to the pull request's description: an edit of the description starts `road` again, and "
-                   "it judges again (closing and reopening the pull request does it too, at the price of a second "
-                   f"run of `checks`). {bound}")
+    return False, f"the tier asks for {asks} and the head commit has none that passed: {missing}. {cure} {bound}"
+
+
+def approval(needs_approval, statuses, who, head, author=""):
+    """-> (passes, words): road.yml's `approval` job, by the attack's own rule (`held`). who: (creator,
+    unbound_allowed) as road/approval_status.py's `identity()` gives it."""
+    creator, unbound_allowed = who
+    bound = (f"Only a status created by `{shown(creator)}` counts (road/approval_identity.toml)." if creator
+             else f"Note: {UNBOUND_APPROVAL}." if unbound_allowed else f"Note: {UNNAMED_APPROVAL}.")
+    if not needs_approval:
+        return True, f"the tier asks for no approval. {WHO}"
+    passes, words = held("an approval", approval_status.CONTEXT, statuses, who, head, author, UNNAMED_APPROVAL,
+                         f"{OWN_APPROVAL} (`{shown(creator)}`).",
+                         "the pull request's author was not given, so the named approver cannot be told from it.",
+                         "What is missing: an approver who neither made, attacked nor orchestrated this change checks "
+                         "it as APPROVAL.md says, and `road/approval_status.py --apply` records GRANTED on this very "
+                         "commit. Then add a line that names the approval to the pull request's description: an edit "
+                         "of the description starts `road` again, and it judges again.", bound)
+    return passes, f"{words} {WHO}"
 
 
 def tier_flags(repo, base, head, tree=None):
@@ -172,8 +217,10 @@ def cmd_plan(a):
             shown(answer.get("line", "")), "", "| flag | | first paths that ask |", "|---|---|---|"]
     text += [f"| {f} | {'YES' if flags[f] else 'no'} | {', '.join(f'`{shown(p)}`' for p in reasons.get(f, []))} |"
              for f in FLAGS]
+    unbound = (f" Note: {UNBOUND_APPROVAL}." if flags["approval"] and approval_status.identity() == ("", True) else "")
     text += ["", "This run needs: " + (", ".join(j for j in JOBS if need[j]) or "nothing beyond the tier") + ".",
-             "`founder` is asked by GitHub through the code-owner file, not by a job."]
+             "`founder` is asked by GitHub through the code-owner file, not by a job; `approval` is asked by the "
+             "`approval` job: an approver's status on the head commit (APPROVAL.md)." + unbound]
     if not a.tree:
         text.append("`suite` is by the paths' classes alone here: checks.yml also reads which files the tests name.")
     _say("\n".join(text))
@@ -192,6 +239,18 @@ def cmd_attack(a):
     return 0 if ok else 1
 
 
+def cmd_approval(a):
+    if not re.fullmatch(r"[0-9a-f]{40}", a.head):
+        raise ValueError("--head is the head commit's id, forty hex digits")
+    with open(a.statuses, encoding="utf-8") as fh:
+        statuses = json.load(fh)
+    if not isinstance(statuses, list):
+        raise ValueError("the statuses file does not hold a list")
+    ok, words = approval(a.approval != "false", statuses, approval_status.identity(), a.head, a.author)
+    _say(f"### approval: {'passes' if ok else 'FAILS'}\n\n{words}")
+    return 0 if ok else 1
+
+
 def cmd_verdict(a):
     jobs = [j for j in a.jobs.split(",") if j]
     if not jobs or set(jobs) - set(JOBS):
@@ -206,12 +265,13 @@ def cmd_verdict(a):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("verb", choices=("plan", "attack", "verdict"))
-    for name in ("event", "mode", "base", "head", "repo", "tree", "attack", "after", "statuses", "author", "jobs"):
+    ap.add_argument("verb", choices=("plan", "attack", "approval", "verdict"))
+    for name in ("event", "mode", "base", "head", "repo", "tree", "attack", "after", "approval", "statuses", "author",
+                 "jobs"):
         ap.add_argument("--" + name, default="")
     a = ap.parse_args(argv)
     try:
-        return {"plan": cmd_plan, "attack": cmd_attack, "verdict": cmd_verdict}[a.verb](a)
+        return {"plan": cmd_plan, "attack": cmd_attack, "approval": cmd_approval, "verdict": cmd_verdict}[a.verb](a)
     except Exception as e:  # a decision that cannot be made fails its job, and so the result job
         print(f"decide.py {a.verb}: {type(e).__name__}: {shown(e)}", file=sys.stderr)
         return 2

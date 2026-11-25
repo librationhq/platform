@@ -659,7 +659,7 @@ class Decide(Tmp):
         for bad in ("main; rm", "--output=x", "0" * 40, ""):
             self.assertEqual(decide.tier_flags(self.dir, bad, wall)[0], decide.FULL, bad)
         flags, answer = decide.tier_flags(self.dir, "HEAD^1", "HEAD")  # names git resolves, as the workflow gives them
-        self.assertEqual((flags["suite"], flags["founder"], flags["attack"]), (True, True, False))
+        self.assertEqual((flags["suite"], flags["founder"], flags["approval"], flags["attack"]), (True, False, True, False))
         self.assertIn("line", answer)
         out = put(self.dir, "out.txt")
         os.environ["GITHUB_OUTPUT"] = out
@@ -669,10 +669,10 @@ class Decide(Tmp):
                                           "--head", wall, "--repo", self.dir]), 0)
         with open(out, encoding="utf-8") as fh:
             got = dict(line.rstrip("\n").split("=") for line in fh)
-        self.assertEqual(got, dict(suite="true", attack="false", founder="true", approval="false", attack_after_merge="false",
+        self.assertEqual(got, dict(suite="true", attack="false", founder="false", approval="true", attack_after_merge="false",
                                    run_fast="true", run_suite="true", run_fixed="true", run_attack="false",
-                                   run_approval="false"))
-        self.assertIn("founder | YES", said.getvalue())
+                                   run_approval="false"))  # his words as implemented: an approver's, asked by road.yml
+        self.assertIn("approval | YES", said.getvalue()); self.assertIn("founder | no", said.getvalue())
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(decide.main(["plan", "--event", "pull_request", "--mode", "BOTH", "--base", base,
                                           "--head", wall, "--repo", self.dir]), 2)
