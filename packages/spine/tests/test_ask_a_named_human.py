@@ -195,6 +195,15 @@ class _Door(unittest.TestCase):
                 "make_interval(mins => %s) WHERE tenant_id = %s AND "
                 "request_id = %s", minutes, T1, request_id)
 
+    def _salts(self):
+        """Every request's id and the salt its row holds (None when it holds
+        none), by the owner connection. Read through `to_jsonb` so a row
+        with no such column reads as holding none."""
+        return [(rid, bytes.fromhex(s[2:]) if s else None) for rid, s in
+                self._q("SELECT r.request_id::text, "
+                        "to_jsonb(r)->>'seal_salt' FROM spine.record_requests "
+                        "r WHERE r.tenant_id = %s", T1)]
+
     def _staged_answers(self):
         return self._q(
             "SELECT card_id, payload FROM spine.event_staging WHERE "
@@ -935,6 +944,184 @@ class FloodBulk(_Flooding):
             "_actor": {"type": "human", "ref": OFFICER}})
 
 
+# ── AF-36 to AF-45: the seal carries a commitment, never her request's id ───
+class Commitment(_Flooding):
+    """Her short reference is the first 8 hex of the request id, and a
+    card-less seal reaches every card's export, which any signed-in seat may
+    take. So no seal carries the id, its reference, the pass's reason or the
+    salt; only the two shield seats can tie a seal to its request, and after
+    the scrub nobody can. (Booleans and labels only in every failure: no
+    salt is printed.)"""
+
+    def _export(self, card):
+        self._sign_in(APPROVER)
+        served = self.client.get(f"/api/console/cards/{card}/export")
+        self.client.cookies.clear()
+        self.assertEqual(served.status_code, 200, served.text)
+        return served
+
+    def _scan(self, text, payloads, salts, *, refs=True):
+        """What of any request a text carries: labels, never values."""
+        import base64
+        found = set()
+        for rid, salt in salts:
+            from packages.spine.record_requests import ref
+            if rid in text or uuid.UUID(rid).hex in text:
+                found.add("a request id")
+            if refs and ref(rid) in payloads:
+                found.add("a request's 8-hex reference")
+            if salt and (salt.hex() in text
+                         or base64.b64encode(salt).decode() in text
+                         or base64.urlsafe_b64encode(salt).decode().rstrip(
+                             "=") in text):
+                found.add("a salt")
+        for word, label in (("request-of:", "an old-form request ref"),
+                            ("flood-of:", "an old-form flood ref"),
+                            ("may_concern_me", "a pass's reason"),
+                            ("pass_reason", "a pass's reason")):
+            if word in text:
+                found.add(label)
+        return sorted(found)
+
+    def test_no_export_carries_an_id_a_reference_a_reason_or_a_salt(self):
+        """AF-36, AF-37, AF-38: an answer, a pass and its answer, an
+        unanswered request paged after hours, a flood paged and bulk-
+        answered; then `dean-rivera`, who holds no shield role, takes a
+        stranger's card's export. No request id, no 8-hex reference in any
+        seal's values, no pass reason, no salt; the pager's wire and her page
+        carry none either. The flood's tie the officer reads is the bulk
+        seal's."""
+        # what this class's other tests staged or paged before this one
+        seals0 = len(self._staged_answers())
+        pages0 = self._q("SELECT count(*) FROM spine.pages WHERE tenant_id = "
+                         "%s AND subject_kind LIKE 'record_request%%'", T1)[0][0]
+        _tc, silent, _ = self._asked(f"{WORDS} (nobody answers)")
+        self._age(silent, 241)
+        stranger = self.client.post("/api/reports", json={
+            "content_text": "The fictional Loop Hall mailroom door sticks."})
+        self.assertEqual(stranger.status_code, 200, stranger.text)
+        _ta, a, _ = self._asked(f"{WORDS} (answered)")
+        tb, b, _ = self._asked(f"{WORDS} (passed on)")
+        self.assertEqual(self._answer(a, "not_proved").status_code, 200)
+        self.assertEqual(self._pass(b).status_code, 200)
+        self.assertEqual(self._answer(b, "not_proved", BACKUP).status_code,
+                         200)
+        self._flood(21, "export")
+        [(opener,)] = self._q("SELECT request_id::text FROM "
+                              "spine.record_requests WHERE tenant_id = %s "
+                              "AND flood_opens", T1)
+        wire = FakeWire()
+        self._beat(AFTER_HOURS, wire)
+        [flood] = self._list()["floods"]
+        tie = flood.get("flood_ref")
+        self._sign_in(OFFICER)
+        r = self.client.post(f"/api/console/record-requests/floods/{opener}"
+                             "/end",
+                             json={"answer_all_not_a_record_request": True})
+        self.client.cookies.clear()
+        self.assertEqual(r.status_code, 200, r.text)
+        from packages.spine.tests.local_tsa import _generate_local_tsa
+        tsa = tempfile.mkdtemp(prefix="libration-ask-tsa-")
+        self.addCleanup(shutil.rmtree, tsa, True)
+        _generate_local_tsa(tsa)
+        sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": tsa})
+        self._beat(BUSINESS, sign=sign)
+        served = self._export(stranger.json()["card_id"])
+        events = served.json()["events"]
+        mine = [e for e in events if e["literal"] == "access.door_answered"
+                and e["payload"].get("scope") == "record_request"]
+        self.assertEqual(len(mine), seals0 + 4, "the answer, the pass, its "
+                         "answer and "
+                         "the bulk answer are not all exported")
+        paged = [e for e in events if e["literal"] == "page.sent"
+                 and e["payload"].get("subject_kind") in (
+                     "record_request_unanswered", "record_request_flood")]
+        self.assertEqual(len(paged), pages0 + 2,
+                         "the two pages are not exported")
+        salts = self._salts()
+        payloads = json.dumps([(e["payload"], e["actor_ref"])
+                               for e in events])
+        self.assertEqual(self._scan(served.text, payloads, salts), [],
+                         "the export carries what ties a seal to her")
+        self.assertEqual([k for e in mine for k in e["payload"]
+                          if k == "pass_reason"], [])
+        [bulk] = [e["payload"] for e in mine if "flood_ref" in e["payload"]]
+        self.assertTrue(tie is not None and bulk["flood_ref"] == tie,
+                        "the officer's read does not tie the flood to its "
+                        "bulk seal")
+        sent = json.dumps(wire.sent)
+        self.assertEqual(self._scan(sent, sent, salts), [],
+                         "a page's body carries what ties it to her")
+        self.assertEqual(self._scan(self._her(tb), "", salts, refs=False),
+                         [], "her page carries a salt or an id")
+
+    def test_the_shield_officer_ties_each_request_to_its_seal(self):
+        """AF-38 to AF-41: both shield seats read each request's `seal_ref`,
+        equal to its one seal's; every `seal_ref` differs; the list carries
+        no salt; no seal is the commitment made with an empty salt."""
+        from packages.spine import record_requests as rr
+        _t, a, _ = self._asked(f"{WORDS} (tied, one)")
+        _t, b, _ = self._asked(f"{WORDS} (tied, two)")
+        self.assertEqual(self._answer(a, "proofing_needed").status_code, 200)
+        self.assertEqual(self._pass(b).status_code, 200)
+        staged = [p for _c, p in self._staged_answers()]
+        self._sign_in(OFFICER)
+        listed = self.client.get("/api/console/record-requests")
+        self.client.cookies.clear()
+        self.assertEqual(listed.status_code, 200)
+        items = {i["request_id"]: i for i in listed.json()["requests"]}
+        for rid in (a, b):
+            with self.subTest(request=("one", "two")[(a, b).index(rid)]):
+                tie = items[rid].get("seal_ref")
+                self.assertIsNotNone(tie, "the seat is served no tie")
+                self.assertEqual(
+                    len([p for p in staged if p.get("request_ref") == tie]),
+                    1, "the tie opens no seal, or more than one")
+                self.assertEqual(self._item(rid, BACKUP)["seal_ref"], tie)
+                self.assertNotEqual(rr.seal_ref(b"", T1, rid), tie,
+                                    "the commitment opens without the salt")
+        ties = [i["seal_ref"] for i in items.values()
+                if i["seal_ref"] is not None]   # a scrubbed request: none
+        self.assertEqual(len(set(ties)), len(ties),
+                         "two requests share one commitment")
+        self.assertEqual(
+            [label for label in self._scan(listed.text, "", self._salts(),
+                                           refs=False)
+             if label == "a salt"], [], "the seats' list serves a salt")
+
+    def test_after_the_scrub_the_seal_ties_to_nothing(self):
+        """AF-42, AF-45: at the scrub the salt goes with her words, from her
+        request and from the one folded into it; the list serves no tie; the
+        sealed commitment matches nothing computed from what the database
+        then holds. A request answered after its scrub seals a commitment
+        that ties to nothing."""
+        from packages.spine import record_requests as rr
+        _t, rid, _ = self._asked(f"{WORDS} (kept, then let go)")
+        _t, folded, _ = self._asked(f"{WORDS} (kept, then let go)")
+        _t, late, _ = self._asked(f"{WORDS} (answered after its scrub)")
+        self.assertEqual(self._answer(rid, "not_a_record_request").status_code,
+                         200)
+        tie = self._item(rid).get("seal_ref")
+        self.assertIsNotNone(tie, "the seat is served no tie")
+        for r in (rid, folded, late):
+            self._age(r, 91 * 24 * 60)
+        out = self._beat(BUSINESS)
+        self.assertEqual(out["record_request_clock"].get("scrubbed"), 3,
+                         "the scrub left a request's salt")
+        held = dict(self._salts())
+        self.assertEqual([r for r in (rid, folded, late) if held[r]], [],
+                         "a salt survived the scrub")
+        self.assertIsNone(self._item(rid)["seal_ref"],
+                          "the list still ties a scrubbed request")
+        self.assertEqual(self._answer(late, "not_proved").status_code, 200)
+        sealed = [p["request_ref"] for _c, p in self._staged_answers()
+                  if "request_ref" in p]
+        opened = {rr.seal_ref(s or b"", T1, r) for r, s in self._salts()}
+        self.assertEqual(len(sealed), 2)
+        self.assertEqual([s for s in sealed if s in opened], [],
+                         "a seal still opens against what the database holds")
+
+
 # ── AF-32, AF-33: the record itself ─────────────────────────────────────────
 class Store(_Door):
 
@@ -985,6 +1172,36 @@ class Store(_Door):
         self.assertEqual(self._q(
             "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE "
             "oid = 'spine.record_requests'::regclass"), [(True, True)])
+
+    def test_the_salt_is_written_once_and_goes_with_the_scrub(self):
+        """AF-43: a request is filed with its salt; the salt is never
+        rewritten; it is never removed before her words' time, never while
+        her words are kept, and her words never go without it."""
+        _token, rid, _ = self._asked(f"{WORDS} (salted)")
+        where = "WHERE tenant_id = %s AND request_id = %s"
+        cases = [
+            ("rewritten", "UPDATE spine.record_requests SET seal_salt = "
+                          f"sha256('x'::bytea) {where}", (T1, rid)),
+            ("removed early", "UPDATE spine.record_requests SET seal_salt = "
+                              f"NULL {where}", (T1, rid)),
+            ("filed without", "INSERT INTO spine.record_requests (tenant_id, "
+                              "request_id, token_hash, words, words_key, "
+                              "tripwire) VALUES (%s, %s, sha256('salt-less'"
+                              "::bytea), 'Fictional words.', '\\x01', false)",
+             (T1, str(uuid.uuid4())))]
+        self._age(rid, 91 * 24 * 60)
+        cases += [
+            ("removed, words kept", "UPDATE spine.record_requests SET "
+                                    "seal_salt = NULL, words_scrubbed_at = "
+                                    f"now() {where}", (T1, rid)),
+            ("words gone, salt kept", "UPDATE spine.record_requests SET "
+                                      "words = NULL, words_key = NULL, "
+                                      f"words_scrubbed_at = now() {where}",
+             (T1, rid))]
+        for name, sql, params in cases:
+            with self.subTest(name=name):
+                exc = self._refused(sql, *params)
+                self.assertEqual(exc.sqlstate, "23514", name)
 
     def test_the_new_kind_and_key_are_admitted_and_others_refused(self):
         """Item 8's first bullet: the two page subjects and the clock's key
