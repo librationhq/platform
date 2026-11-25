@@ -143,6 +143,10 @@ class Attestation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
+        cls._seed_db()
+
+    @classmethod
+    def _seed_db(cls):
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = T
         # A FIXED signing secret (the test_console_approve.py protocol).
@@ -1194,13 +1198,11 @@ class RideBack(unittest.TestCase):
     is not the one expected": the build-free answer depends on whether the
     console build is on disk (door 4689 A7), so no docstring names it.
 
-    **REAL WAITS, NAMED AND BOUNDED.** `_room`: the intake damper admits 20
-    unverified texts a minute (`intake/damper.py::ADMISSION`), so a walk
-    waits for headroom (at most 75 s) rather than be queued. W-RACE polls for
-    two lock waiters (at most 10 s). The verifier runs in its own process
-    (`test_living_loop.py`'s `_skeptic`, bounded at 600 s). No clock is
-    overridden and no trigger is disabled: an ask whose clock has run out is
-    a fixture row born past it.
+    `_room` ages earlier SMS receipts in the fictional campus when a walk
+    needs more headroom in the intake damper's window. W-RACE polls for two
+    lock waiters (at most 10 s). The verifier runs in its own process
+    (`test_living_loop.py`'s `_skeptic`, bounded at 600 s). An ask whose
+    clock has run out is a fixture row born past it.
     """
 
     RELEASE = "ride-back-campus/v1"
@@ -1475,18 +1477,20 @@ class RideBack(unittest.TestCase):
         return test_notice_page.Adapter()
 
     def _room(self, texts):
-        """THE DAMPER'S WINDOW, WAITED OUT: the intake admits 20 unverified
-        texts a minute and queues the rest, and a queued report is not a
-        card. A bounded real wait (at most 75 s) for `texts` of headroom."""
-        import time
+        """Make room for this walk through real intake in the shared fixture."""
+        from packages.spine.intake.damper import ADMISSION, headroom
 
-        from packages.spine.intake.damper import headroom
-        deadline = time.monotonic() + 75
-        while headroom(self.conn, tenant_id=T,
-                       source_channel="member_sms") < texts:
-            self.assertLess(time.monotonic(), deadline,
-                            "the intake damper never made room in 75 s")
-            time.sleep(1)
+        if headroom(self.conn, tenant_id=T, source_channel="member_sms") < texts:
+            window = ADMISSION["window_seconds"]
+            self._q("UPDATE spine.reports SET received_at = "
+                    "received_at - make_interval(secs => %s) "
+                    "WHERE tenant_id = %s AND source_channel = 'member_sms' "
+                    "AND verification_tier = 'unverified' "
+                    "AND received_at > now() - make_interval(secs => %s)",
+                    window, T, window)
+            self.assertGreaterEqual(headroom(self.conn, tenant_id=T,
+                                              source_channel="member_sms"), texts,
+                                    "the intake damper has no room for this walk")
 
     def _walk(self, *specs):
         """Cards from a report to `('active', 'work_done')`, together, by
@@ -1946,7 +1950,7 @@ class RideBack(unittest.TestCase):
             {"ask_id": ask["ask_id"], "approval_id": ask["approval_id"],
              "leaf": "access.entrance", "class": "reporter_ride_back",
              "channel": "sms", "wire": "fake",
-             "outcome": "gateway_accepted"})
+             "outcome": "dispatched"})
         self.assertEqual(datetime.fromisoformat(sent["window_ends_at"]),
                          ask["window_ends_at"])
         # ── THE PAGE, BY GET: one question, three answers, nothing written.

@@ -19,6 +19,16 @@ import hashlib
 import json
 
 from packages.spine.reasons import has_visible_character
+
+ROUTING_SOURCE_LITERALS = ("route.resolved", "route.exception")
+
+
+def _route_event_id(staging_id, literal, payload):
+    # The staging UUID locates this exact row in the database after folding.
+    # Exported claims point to the signed sequence, not this transport ID.
+    if literal in ROUTING_SOURCE_LITERALS and payload.get("issue_class_run"):
+        return staging_id
+    return None
 #: **LITERALS THAT EXIST TO RECORD A NAMED HUMAN'S ACT.** They REFUSE to fold
 #: without one — quarantined like any other poison rather than silently
 #: re-attributed to the machine (the F5 cure; the defect it closes, and the
@@ -246,6 +256,38 @@ def _canonical(envelope: dict) -> bytes:
                       separators=(",", ":"), ensure_ascii=True).encode()
 
 
+def _resolve_verification_source(cur, tenant_id, card_id, literal, payload, seq):
+    if literal == "verification.class_selected":
+        source_id = payload.pop("_leaf_source_staging_id", None)
+        if source_id is None:
+            return
+        cur.execute(
+            "SELECT seq FROM spine.events WHERE event_id = %s "
+            "AND tenant_id = %s AND card_id = %s AND seq < %s "
+            "AND literal = ANY(%s) AND actor_type = 'system_job' "
+            "AND payload->>'issue_class' = %s AND payload->>'issue_class_run' = %s",
+            (source_id, tenant_id, card_id, seq, list(ROUTING_SOURCE_LITERALS),
+             payload["leaf"], payload["issue_class_run"]),
+        )
+        source = cur.fetchone()
+        if source is None:
+            raise _Refused("the selected routing event has not sealed")
+        payload["leaf_seq"] = source[0]
+    elif literal == "verification.confirmed":
+        selection_id = payload.pop("_class_selection_staging_id", None)
+        if selection_id is None:
+            return
+        cur.execute(
+            "SELECT 1 FROM spine.events WHERE event_id = %s "
+            "AND tenant_id = %s AND card_id = %s AND seq < %s "
+            "AND literal = 'verification.class_selected' "
+            "AND payload->>'class' = %s AND payload->>'leaf' = %s",
+            (selection_id, tenant_id, card_id, seq, payload["class"], payload["leaf"]),
+        )
+        if cur.fetchone() is None:
+            raise _Refused("the verification class selection has not sealed")
+
+
 def fold_staging(conn, *, tenant_id: str) -> dict:
     """Fold this tenant's staged rows; return {'sealed', 'quarantined'}.
 
@@ -257,10 +299,9 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
     COUNTED in the return — never silently dropped.
 
     **AND ROWS ARE REFUSED RATHER THAN MERELY FOUND UNFOLDABLE:** a
-    `HUMAN_ACT_LITERALS` member staged with no human to attribute it to (the
-    F5 cure), and any row whose `_actor` is not exactly {type, ref}, ride
-    the SAME path under reasons that NAME the defect. Those are the two
-    quarantines this fold CHOOSES; every other is something throwing.
+    `HUMAN_ACT_LITERALS` member staged without a human, a row with invalid
+    actor fields, and verification rows whose required predecessor did not
+    seal use the same quarantine path with the reason recorded.
 
     **⚑ WHAT "PRESERVED FOR HUMAN RECONCILIATION" IS NOT, TODAY — HALF
     PAID, HALF OWED.** This docstring used to claim reconciliation, and
@@ -512,6 +553,13 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         sealed = {k: v for k, v in payload.items()
                                   if k != "_actor"}
                         seq = head_seq + 1
+                        _resolve_verification_source(
+                            cur, tenant_id, card_id, literal, sealed, seq,
+                        )
+                        event_id = _route_event_id(staging_id, literal, sealed)
+                        if (literal == "verification.class_selected"
+                                and "leaf_proof_version" in sealed):
+                            event_id = staging_id
                         envelope = {
                             "tenant_id": str(tenant_id), "seq": seq,
                             "card_id": str(card_id) if card_id else None,
@@ -521,11 +569,12 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         canonical = _canonical(envelope)
                         row_hash = hashlib.sha256(prev + canonical).digest()
                         cur.execute(
-                            "INSERT INTO spine.events (tenant_id, seq, "
+                            "INSERT INTO spine.events (event_id, tenant_id, seq, "
                             "card_id, literal, actor_type, actor_ref, "
                             "payload, canonical_bytes, prev_hash, row_hash) "
-                            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                            (tenant_id, seq, card_id, literal,
+                            "VALUES (COALESCE(%s, gen_random_uuid()), "
+                            "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                            (event_id, tenant_id, seq, card_id, literal,
                              actor["type"], actor["ref"], json.dumps(sealed),
                              canonical, prev if prev else None, row_hash))
                         cur.execute(

@@ -1,9 +1,9 @@
 """THE LOOPBACK TRANSPORT under the provider adapters (#502 slice 1): one request, one answer, and an honest
 line between "never left" and "nobody knows".
 
-UNWIRED. Nothing in the product constructs an adapter over this transport yet; the wiring slice wires it into the
-worker (after #512's SMS-1), with the "not attempted" handling its callers need. Until then every send in a
-started product stays `unconfigured`, as `worker.main()` says.
+WIRED BY A PORT (#502 slice 2): a started worker given the provider fake's port sends through it (`notify/wires.py`).
+`connect` opens the connection writing nothing, and `Connection.exchange` writes the request, so a caller can move
+its record between the two and leave a row owed when the provider cannot be reached (`provider.opened`).
 
 **THE HOST IS A CONSTANT, AND THE CONFIGURATION IS A PORT.** `LOOPBACK` below is the only address this module can
 connect to, and no URL is ever parsed: a configured string such as `http://127.0.0.1:8080@<elsewhere>/` cannot
@@ -83,15 +83,10 @@ _HEX = b"0123456789ABCDEFabcdef"
 _VERSIONS = (b"HTTP/1.1 ", b"HTTP/1.0 ")
 
 
-class SendNotAttempted(Exception):
-    """The send PROVABLY never left: the provider could not be reached, or the request could not be built, and
-    nothing was written to a socket. It is the third word of the seam's vocabulary, beside `SendRefused` (the
-    provider said no) and `SendAmbiguous` (nobody knows). A caller may try it again without risking a duplicate.
-
-    It is defined HERE, once, while nothing is wired. The wiring slice moves it into `provider.py` beside the other
-    two and re-exports it here (the move `sms.py` already made for those two), and teaches the callers what it
-    means: the row stays queued, the page stays owed, the ask stays approved. Until then no caller catches it, and
-    no caller can meet it, because no caller holds an adapter."""
+# **MOVED, AND THE RE-EXPORT IS THE POINT** (#502 slice 2): `SendNotAttempted` was defined here while nothing was
+# wired; it lives in `provider.py` beside `SendRefused` and `SendAmbiguous` now, because the callers catch by TYPE
+# and a second class of the same name would be an `except` that silently fails to match.
+from packages.spine.notify.provider import SendNotAttempted  # noqa: E402,F401
 
 
 class NotSent(Exception):
@@ -321,20 +316,21 @@ def _reply(r: _Reader) -> Reply:
         return Reply(status, _body(r, status, fields, pos))
 
 
-def exchange(port: int, request: bytes, *, connect_seconds: float, total_seconds: float) -> Reply:
-    """Send `request` (complete bytes) to `LOOPBACK:port` and return the one final answer, or raise `NotSent`
-    (nothing written) or `Unknown` (bytes may have left; no complete answer)."""
-    deadline = time.monotonic() + total_seconds
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try:
-        try:
-            sock.settimeout(min(connect_seconds, _remaining(deadline)))
-            sock.connect((LOOPBACK, port))
-        except OSError:
-            raise NotSent(NOT_REACHED) from None
-        left = _remaining(deadline)
+class Connection:
+    """A connection to the provider with NOTHING WRITTEN on it yet (#502 slice 2): the caller moves its record to
+    "handed to the wire" between `connect` and `exchange`, so a provider that cannot be reached leaves the record
+    where it was. The one deadline started before the connect and runs on through the exchange."""
+
+    def __init__(self, sock, deadline: float):
+        self._sock, self._deadline = sock, deadline
+
+    def exchange(self, request: bytes) -> Reply:
+        """Write `request` (complete bytes) and return the one final answer, or raise `NotSent` (the time ran out
+        before the first byte) or `Unknown` (bytes may have left; no complete answer)."""
+        sock = self._sock
+        left = _remaining(self._deadline)
         if left <= 0:
-            raise NotSent(NOT_REACHED)  # connected too late to write: still nothing written
+            raise NotSent(NOT_REACHED)  # no time left to write: still nothing written
         try:
             # Since Python 3.5 a socket timeout bounds the WHOLE `sendall`, not each piece of it.
             sock.settimeout(left)
@@ -343,6 +339,35 @@ def exchange(port: int, request: bytes, *, connect_seconds: float, total_seconds
             raise Unknown(DEADLINE) from None
         except OSError:
             raise Unknown(WRITE_FAILED) from None
-        return _reply(_Reader(sock, deadline))
-    finally:
+        return _reply(_Reader(sock, self._deadline))
+
+    def close(self) -> None:
+        self._sock.close()
+
+
+def connect(port: int, *, connect_seconds: float, total_seconds: float) -> Connection:
+    """Connect to `LOOPBACK:port`, writing nothing, or raise `NotSent`. The whole call's deadline starts here."""
+    deadline = time.monotonic() + total_seconds
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        try:
+            sock.settimeout(min(connect_seconds, _remaining(deadline)))
+            sock.connect((LOOPBACK, port))
+        except OSError:
+            raise NotSent(NOT_REACHED) from None
+        if _remaining(deadline) <= 0:
+            raise NotSent(NOT_REACHED)  # connected too late to write: still nothing written
+    except BaseException:
         sock.close()
+        raise
+    return Connection(sock, deadline)
+
+
+def exchange(port: int, request: bytes, *, connect_seconds: float, total_seconds: float) -> Reply:
+    """Send `request` (complete bytes) to `LOOPBACK:port` and return the one final answer, or raise `NotSent`
+    (nothing written) or `Unknown` (bytes may have left; no complete answer). `connect`, then `exchange`, in one."""
+    connection = connect(port, connect_seconds=connect_seconds, total_seconds=total_seconds)
+    try:
+        return connection.exchange(request)
+    finally:
+        connection.close()

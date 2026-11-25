@@ -515,6 +515,14 @@ class ApiSliceTest(unittest.TestCase):
         for root_path in ("", "/spine"):
             client = TestClient(app, raise_server_exceptions=False,
                                 root_path=root_path)
+            # Signed in (ruling 213, #534): the notices read is behind the
+            # seat now, and without one the guard's 401 answers before the
+            # path is validated, so the 422 this test is about is reached
+            # only by a seated caller. The seeded seat of migration 0092.
+            seated = client.post(root_path + "/api/console/session/login",
+                                 json={"handle": "dean-rivera",
+                                       "password": "meridian-sandbox"})
+            self.assertEqual(seated.status_code, 200, seated.text)
             for method, path, body, mark in probes:
                 with self.subTest(root_path=root_path, path=path, mark=mark):
                     r = client.request(method, root_path + path, json=body)
@@ -629,6 +637,12 @@ class ApiEvidenceTest(unittest.TestCase):
                      json.dumps({"rationale": "the fixture's reason"}),
                      json.dumps([report_ref(report)])))
 
+            # Signed in (ruling 213, #534): the evidence read is behind the
+            # seat now. The seeded seat of migration 0092.
+            seated = self.client.post("/api/console/session/login",
+                                      json={"handle": "dean-rivera",
+                                            "password": "meridian-sandbox"})
+            self.assertEqual(seated.status_code, 200, seated.text)
             got = self.client.get(f"/api/console/cards/{card}/evidence")
             self.assertEqual(got.status_code, 200)
             body = got.json()
