@@ -1,0 +1,520 @@
+"""Seal an already approved offline packet. The public entry never starts a service."""
+
+import argparse
+import base64
+from contextlib import contextmanager
+import fcntl
+import grp
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import platform
+import posixpath
+import pwd
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+
+TARGET = Path("/Library/Application Support/LibrationRunner")
+ACCOUNT = "libration-ci"
+HOME = Path("/Users/libration-ci")
+APPLE_PYTHON = Path("/Library/Developer/CommandLineTools/usr/bin/python3")
+RUNNER_ARCHIVE = "25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388"
+PYTHON_ARCHIVE = "167ad04069d3c43f087d995336e36b879ec2ad8dfcf99112c034350240d9ecdb"
+PYTHON_ARCHIVE_LIMIT = 64 * 1024**2
+REGISTRATION = "registration-2.338.2"
+CONFIG = "libexec/host-v1/config.json"
+RECORDS = (".runner", ".credentials", ".credentials_rsaparams")
+PRIVATE = ("app/_diag", "app/_work", "app/_tmp", "state/slot")
+MARKER = b"libration-device-incoming-v1\n"
+LIMIT = 16 * 1024**2
+ASSEMBLY_PATHS = ("runner_archive", "python_archive", "launcher", "image", "output")
+FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+DIR = FLAGS | os.O_DIRECTORY
+
+
+def require(test, message):
+    if not test:
+        raise ValueError(message)
+
+
+def digest(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value)
+
+
+def encoded(obj):
+    return (json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n").encode("ascii")
+
+
+def path_safe(path):
+    return (isinstance(path, str) and 0 < len(path) < 2048 and
+            not any(ord(char) < 32 or ord(char) == 127 for char in path) and
+            not path.startswith("/") and all(part not in {"", ".", ".."} for part in path.split("/")))
+
+
+@contextmanager
+def directory(path):
+    require(path.is_absolute() and ".." not in path.parts, "expected an absolute direct directory")
+    fd = os.open("/", DIR)
+    try:
+        for part in path.parts[1:]:
+            next_fd = os.open(part, DIR, dir_fd=fd)
+            os.close(fd)
+            fd = next_fd
+        yield fd
+    finally:
+        os.close(fd)
+
+
+@contextmanager
+def ordinary(path, max_size=None):
+    with directory(path.parent) as parent:
+        fd = os.open(path.name, FLAGS, dir_fd=parent)
+    with os.fdopen(fd, "rb") as source:
+        record = os.fstat(source.fileno())
+        require(stat.S_ISREG(record.st_mode) and record.st_nlink == 1 and
+                (max_size is None or record.st_size <= max_size), "delivery file is unsafe")
+        yield source, record
+
+
+def file_digest(src):
+    sha = hashlib.sha256()
+    for chunk in iter(lambda: src.read(1024 * 1024), b""):
+        sha.update(chunk)
+    return sha.hexdigest()
+
+
+def tree(root, ignore=(), expected=None):
+    result = {}
+    for folder, directories, files in os.walk(root, followlinks=False):
+        for item in directories + files:
+            path = Path(folder, item)
+            name = path.relative_to(root).as_posix()
+            if name in ignore:
+                if item in directories:
+                    directories.remove(item)
+                continue
+            require(expected is None or name in expected, "installed inventory differs")
+            info = path.lstat()
+            if stat.S_ISDIR(info.st_mode):
+                result[name] = ["directory", 0o755]
+            elif stat.S_ISLNK(info.st_mode):
+                result[name] = ["symlink", os.readlink(path)]
+            else:
+                with ordinary(path) as (source, _):
+                    mode = 0o755 if info.st_mode & 0o111 else 0o644
+                    if name.startswith("libexec/host-v1/assets/"):
+                        mode = 0o444
+                    result[name] = ["file", mode, file_digest(source)]
+    return result
+
+
+def validate_inventory(entries):
+    require(isinstance(entries, dict) and 1 <= len(entries) <= 25000 and
+            len({str(name).casefold() for name in entries}) == len(entries), "invalid sealed inventory")
+    for name, item in entries.items():
+        require(path_safe(name) and isinstance(item, list) and len(item) >= 2,
+                "invalid sealed inventory entry")
+        parents = PurePosixPath(name).parents
+        require(all(entries.get(p.as_posix()) == ["directory", 0o755] for p in parents if p.parts),
+                "inventory path has an unsafe ancestor")
+        kind = item[0]
+        if kind == "symlink":
+            link = item[1]
+            root = "app" if name.startswith("app/") else "libexec/host-v1"
+            require(isinstance(link, str) and not link.startswith("/") and link and
+                    not any(ord(char) < 32 or ord(char) == 127 for char in link), "unsafe payload link")
+            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
+            require(len(item) == 2 and name.startswith(root + "/") and resolved.startswith(root + "/") and
+                    resolved in entries, "payload link escapes its sealed tree")
+        else:
+            require(item == ["directory", 0o755] or (kind == "file" and len(item) == 3 and
+                    item[1] in (0o444, 0o644, 0o755) and digest(item[2])), "invalid payload entry")
+    forbidden = {"listener.lock", *PRIVATE, *(f"app/{record}" for record in RECORDS)}
+    require(not any(name == bad or name.startswith(bad + "/") for bad in forbidden for name in entries),
+            "payload contains writable state or registration")
+
+
+def make_manifest(bundle, approved):
+    entries = tree(bundle / "payload")
+    validate_inventory(entries)
+    raw = encoded({**approved, "schema": "libration-device-v1", "payload": entries})
+    require(len(raw) <= LIMIT, "sealed inventory exceeds its bound")
+    with (bundle / "bundle.json").open("xb") as output:
+        output.write(raw)
+    return hashlib.sha256(raw).hexdigest()
+
+
+def manifest(bundle, pin, uid):
+    with ordinary(bundle / "bundle.json", LIMIT) as (source, _):
+        data = source.read(LIMIT + 1)
+    require(digest(pin) and len(data) <= LIMIT and hashlib.sha256(data).hexdigest() == pin,
+            "offline bundle digest differs")
+    result = json.loads(data)
+    require(result["schema"] == "libration-device-v1" and type(result["runner_uid"]) is int and
+            result["runner_uid"] == uid and digest(result["config_sha256"]), "offline bundle identity differs")
+    inventory = result["payload"]
+    validate_inventory(inventory)
+    require(inventory.get(CONFIG) == ["file", 0o644, result["config_sha256"]] and
+            all(inventory.get(path) == ["directory", 0o755] for path in ("app", "state")),
+            "offline bundle does not bind the immutable configuration")
+    return result
+
+
+def acl(paths, allow_system=False):
+    if sys.platform != "darwin":
+        return
+    for offset in range(0, len(paths), 64):
+        output = subprocess.check_output(["/bin/ls", "-lde", *paths[offset:offset + 64]],
+                                         text=True, timeout=20, env={"LC_ALL": "C"})
+        entries = [line for line in output.splitlines() if re.match(r"^\s*\d+:", line)]
+        require(not entries or (allow_system and all(re.fullmatch(r"\s*\d+: group:everyone deny delete\s*", line)
+                                                    for line in entries)), "unexpected install ACL")
+
+
+def checked_ancestors(path, owner):
+    with directory(path):
+        pass
+    chain = [path, *path.parents]
+    for parent in chain:
+        record = parent.lstat()
+        # A private synthetic prefix may be under the system's sticky scratch directory.
+        shared = owner != 0 and record.st_uid == 0 and record.st_mode & stat.S_ISVTX
+        require(stat.S_ISDIR(record.st_mode) and (shared or (record.st_uid in {0, owner} and
+                not record.st_mode & 0o022)), "unsafe install ancestor")
+    acl(chain, allow_system=True)
+
+
+@contextmanager
+def install_lock(target, owner):
+    checked_ancestors(target.parent, owner)
+    lock = target.with_name(".LibrationRunner-install.lock")
+    fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        record = os.fstat(fd)
+        require(stat.S_ISREG(record.st_mode) and record.st_uid == owner and record.st_nlink == 1 and
+                stat.S_IMODE(record.st_mode) == 0o600, "unsafe installation lock")
+        acl([lock])
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
+def copy_verified(src, dest, expected, max_size=8 * 1024**3):
+    require(digest(expected), "invalid expected delivery digest")
+    sha = hashlib.sha256()
+    with ordinary(src, max_size) as (source, record), dest.open("xb") as output:
+        left = record.st_size
+        while left:
+            chunk = source.read(min(left, 1024 * 1024))
+            require(chunk, "delivery length changed")
+            sha.update(chunk)
+            if chunk.count(0) == len(chunk):
+                output.seek(len(chunk), os.SEEK_CUR)
+            else:
+                output.write(chunk)
+            left -= len(chunk)
+        output.truncate()
+        require(not source.read(1) and sha.hexdigest() == expected, "delivery digest differs")
+        output.flush()
+        os.fsync(output.fileno())
+
+
+def unpack_python(archive, destination):
+    # Apple Python 3.9 has no tar extraction filter. Screen the inventory and
+    # let system bsdtar handle extraction in the private operator directory.
+    entries = {}
+    total = 0
+    with tarfile.open(archive, "r:gz") as source:
+        for member in source:
+            name = member.name.removeprefix("./").rstrip("/")
+            key = name.casefold()
+            total += member.size
+            require(len(entries) < 22000 and 0 <= member.size and total <= 1024**3,
+                    "release archive inventory exceeds its bound")
+            require(path_safe(name) and (name.startswith("python/") or (name == "python" and member.isdir())) and
+                    key not in entries and (member.isfile() or member.isdir() or member.issym()),
+                    "unexpected vendor archive entry")
+            entries[key] = member.isdir()
+            if member.issym():
+                link = member.linkname
+                resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
+                require(link and not link.startswith("/") and path_safe(resolved) and resolved.startswith("python/"),
+                        "unsafe vendor archive link")
+    require(entries and all(entries.get(parent.as_posix(), True) for key in entries
+                            for parent in PurePosixPath(key).parents), "archive traverses a vendor link or file")
+    destination.mkdir(mode=0o700)
+    subprocess.run(["/usr/bin/bsdtar", "-xf", archive, "-C", destination, "--no-same-owner", "--no-same-permissions",
+                    "--no-acls", "--no-xattrs", "--no-fflags", "--no-mac-metadata"],
+                   env={"LC_ALL": "C"}, check=True, timeout=180)
+
+
+ASSEMBLY_ENTRY = """
+import sys
+
+runtime, kit = sys.argv[1:3]
+if (sys.version_info[:3] != (3, 14, 10) or
+        not (sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode) or
+        sys.executable != runtime + '/bin/python3.14' or
+        any(prefix != runtime for prefix in (sys.prefix, sys.exec_prefix, sys.base_prefix, sys.base_exec_prefix)) or
+        any(not path.startswith(runtime + '/') or '..' in path.split('/') for path in sys.path)):
+    raise SystemExit('private Python version, prefix or standard library differs')
+
+import pathlib
+from compression import zstd
+from runpy import run_path
+
+stdlib = pathlib.Path(runtime) / 'lib/python3.14'
+if not all(pathlib.Path(module.__file__).resolve().is_relative_to(stdlib) for module in (pathlib, zstd)):
+    raise SystemExit('private Python standard library differs')
+
+script = kit + '/prepare.py'
+sys.path.append(kit)
+sys.argv = [script, 'assemble', kit, *sys.argv[3:]]
+run_path(script, run_name='__main__')
+"""
+
+
+def bootstrap_assemble(args, python_pin=PYTHON_ARCHIVE, *, launch=subprocess.run):
+    uid = os.geteuid()
+    checked_ancestors(args.output.parent, uid)
+    parent_info = args.output.parent.lstat()
+    require(parent_info.st_uid == uid and stat.S_IMODE(parent_info.st_mode) == 0o700,
+            "assembly needs an operator-owned mode-0700 output parent")
+    acl([args.output.parent])
+    require(not os.path.lexists(args.output), "output already exists")
+    with tempfile.TemporaryDirectory(prefix="device-bootstrap-", dir=args.output.parent) as path:
+        scratch = Path(path)
+        kit = scratch / "kit"
+        kit.mkdir(mode=0o700)
+        copy_verified(args.kit / "kit.json", kit / "kit.json", args.kit_sha256, LIMIT)
+        plan = json.loads((kit / "kit.json").read_bytes())
+        require(plan["schema"] == "libration-device-kit-v1", "unexpected protected source kit schema")
+        for name in ("apply.py", "prepare.py"):
+            projected = base64.b64decode(plan["blobs"][f"road/runner/device-install/{name}"], validate=True)
+            copy_verified(args.kit / name, kit / name, hashlib.sha256(projected).hexdigest(), 64 * 1024)
+        archive = scratch / "python.tar.gz"
+        copy_verified(args.python_archive, archive, python_pin, PYTHON_ARCHIVE_LIMIT)
+        unpack_python(archive, scratch / "runtime")
+        runtime = scratch / "runtime/python"
+        python = runtime / "bin/python3.14"
+        with ordinary(python) as (_, info):
+            require(info.st_mode & stat.S_IXUSR, "private Python executable is missing or lacks execute permission")
+        launch([python, "-I", "-S", "-B", "-c", ASSEMBLY_ENTRY, runtime, kit, args.kit_sha256,
+                args.runner_archive, archive, args.launcher, args.image, args.output], cwd=scratch,
+               env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, check=True)
+
+
+def verify_installed(root, inventory, owner, gid, uid, runner_gid, *, registered=False):
+    require(stat.S_ISDIR(root.lstat().st_mode), "installed prefix is not a direct directory")
+    ignored = {"listener.lock", *PRIVATE}
+    if registered:
+        ignored.update(f"app/{record}" for record in RECORDS)
+        ignored.add("state/.registration-import")
+    actual = tree(root, ignored, inventory)
+    require(actual == inventory, "installed inventory differs")
+    for name, item in inventory.items():
+        info = (root / name).lstat()
+        require(info.st_uid == owner and info.st_gid == gid and
+                (item[0] == "symlink" or stat.S_IMODE(info.st_mode) == item[1]), "installed permissions differ")
+    metadata = [(root, owner, gid, 0o755, stat.S_ISDIR)]
+    metadata += [(root / path, uid, runner_gid, 0o700, stat.S_ISDIR) for path in PRIVATE]
+    metadata += [(root / "listener.lock", uid, runner_gid, 0o600, stat.S_ISREG)]
+    for path, expected_uid, expected_gid, mode, kind in metadata:
+        info = path.lstat()
+        require(kind(info.st_mode) and (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) ==
+                (expected_uid, expected_gid, mode), "installed private path differs")
+    acl([path for path, *_ in metadata] + [root / name for name in inventory])
+
+
+def clear_pending(pending, owner):
+    if not os.path.lexists(pending):
+        return
+    info = pending.lstat()
+    require(stat.S_ISDIR(info.st_mode) and info.st_uid == owner and
+            stat.S_IMODE(info.st_mode) == 0o700, "unsafe interrupted installation")
+    acl([pending])
+    if not any(pending.iterdir()):
+        pending.rmdir()
+        return
+    marker = pending / "install-marker"
+    with ordinary(marker, len(MARKER)) as (source, record):
+        require(record.st_uid == owner and stat.S_IMODE(record.st_mode) == 0o600 and
+                source.read(len(MARKER) + 1) == MARKER, "unrecognized interrupted installation")
+    require(shutil.rmtree.avoids_symlink_attacks, "safe pending cleanup unavailable")
+    shutil.rmtree(pending)
+
+
+def install(bundle, pin, target, owner, gid, uid, runner_gid):
+    approved = manifest(bundle, pin, uid)
+    inventory = approved["payload"]
+    with install_lock(target, owner):
+        staging = target.with_name(".LibrationRunner-incoming")
+        if os.path.lexists(target):
+            verify_installed(target, inventory, owner, gid, uid, runner_gid)
+            clear_pending(staging, owner)
+            return approved["config_sha256"]
+        clear_pending(staging, owner)
+        staging.mkdir(mode=0o700)
+        marker = staging / "install-marker"
+        with os.fdopen(os.open(marker, os.O_WRONLY | os.O_EXCL | os.O_CREAT, 0o600), "wb") as output:
+            output.write(MARKER)
+        pending = staging / "install"
+        pending.mkdir(mode=0o700)
+        for name in sorted(inventory):
+            path = pending / name
+            item = inventory[name]
+            if item[0] == "symlink":
+                path.symlink_to(item[1])
+                os.chown(path, owner, gid, follow_symlinks=False)
+                continue
+            if item[0] == "directory":
+                path.mkdir()
+            else:
+                copy_verified(bundle / "payload" / name, path, item[2])
+            os.chown(path, owner, gid)
+            path.chmod(item[1])
+        for name in PRIVATE + ("listener.lock",):
+            path = pending / name
+            if name == "listener.lock":
+                path.touch(mode=0o600, exist_ok=False)
+            else:
+                path.mkdir(mode=0o700)
+            os.chown(path, uid, runner_gid)
+        os.chown(pending, owner, gid)
+        pending.chmod(0o755)
+        verify_installed(pending, inventory, owner, gid, uid, runner_gid)
+        os.rename(pending, target)
+        clear_pending(staging, owner)
+    return approved["config_sha256"]
+
+
+def production_account():
+    require(os.geteuid() == 0 and sys.flags.isolated and Path(sys.executable) == APPLE_PYTHON and sys.platform == "darwin" and
+            platform.machine() == "arm64", "requires the Mac administrator in an isolated Apple Python")
+    user = pwd.getpwnam(ACCOUNT)
+    groups = os.getgrouplist(ACCOUNT, user.pw_gid)
+    require(user.pw_uid >= 501 and Path(user.pw_dir) == HOME and user.pw_gid == grp.getgrnam("staff").gr_gid and
+            not {0, grp.getgrnam("admin").gr_gid}.intersection(groups), "unsafe isolated runner account")
+    return user.pw_uid, user.pw_gid
+
+
+def prepare_registration(parent, archive, pin, uid, *, preserve_unregistered=False):
+    target = parent / REGISTRATION
+    with install_lock(target, uid):
+        if os.path.lexists(target):
+            require(preserve_unregistered, "registration copy already exists and was preserved")
+            info = target.lstat()
+            require(stat.S_ISDIR(info.st_mode) and info.st_uid == uid and stat.S_IMODE(info.st_mode) == 0o700 and
+                    not any(os.path.lexists(target / name) for name in RECORDS),
+                    "existing registration state was preserved for owner recovery")
+            backup = Path(tempfile.mkdtemp(prefix=".registration-preserved-", dir=parent))
+            os.rename(target, backup / "registration")
+        with tempfile.TemporaryDirectory(prefix=".registration-prepare-", dir=parent) as path:
+            scratch = Path(path)
+            private_archive = scratch / "release.tar.gz"
+            copy_verified(archive, private_archive, pin, 512 * 1024**2)
+            extracted = scratch / "registration"
+            extracted.mkdir(mode=0o700)
+            subprocess.run(["/usr/bin/bsdtar", "-xf", private_archive, "-C", extracted, "--no-same-owner",
+                            "--no-same-permissions", "--no-acls", "--no-xattrs", "--no-fflags", "--no-mac-metadata"],
+                           env={"LC_ALL": "C"}, check=True, timeout=180)
+            os.rename(extracted, target)
+
+
+def import_registration(bundle, pin, uid, gid, target=TARGET, home=HOME, owner=0, system_gid=0):
+    approved = manifest(bundle, pin, uid)
+    registration = home / ".libration-runner" / REGISTRATION
+    with install_lock(target, owner):
+        verify_installed(target, approved["payload"], owner, system_gid, uid, gid, registered=True)
+        for path in (home, registration.parent, registration):
+            record = path.lstat()
+            require(stat.S_ISDIR(record.st_mode) and record.st_uid == uid and not record.st_mode & 0o022,
+                    "unsafe private registration directory")
+        acl([home, registration.parent, registration], allow_system=True)
+        pending = target / "state" / ".registration-import"
+        if not pending.exists():
+            pending.mkdir(mode=0o700)
+        checked_ancestors(pending, owner)
+        require(stat.S_IMODE(pending.stat().st_mode) == 0o700, "unsafe registration import state")
+        for name in RECORDS:
+            source, dest, temp = registration / name, target / "app" / name, pending / name
+            acl([source])
+            with ordinary(source, 1024**2) as (data, record):
+                require(record.st_uid == uid and stat.S_IMODE(record.st_mode) == 0o600 and record.st_size,
+                        "unsafe private registration record")
+                content = data.read(1024**2 + 1)
+                require(len(content) == record.st_size, "registration record changed during import")
+            if os.path.lexists(dest):
+                acl([dest])
+                with ordinary(dest, 1024**2) as (data, record):
+                    require(record.st_uid == uid and record.st_gid == gid and stat.S_IMODE(record.st_mode) == 0o600 and
+                            data.read(1024**2 + 1) == content, "existing registration record differs")
+                continue
+            if os.path.lexists(temp):
+                require(stat.S_ISREG(temp.lstat().st_mode), "unsafe interrupted registration import")
+                temp.unlink()
+            with temp.open("xb") as data:
+                data.write(content)
+            temp.chmod(0o600)
+            os.chown(temp, uid, gid)
+            os.rename(temp, dest)
+        pending.rmdir()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="stage", required=True)
+    for command in ("apply", "import-registration"):
+        privileged = commands.add_parser(command)
+        privileged.add_argument("folder", type=Path)
+        privileged.add_argument("sha256")
+    registration = commands.add_parser("prepare-registration")
+    registration.add_argument("--preserve-unregistered", action="store_true")
+    assembly = commands.add_parser("bootstrap-assemble")
+    assembly.add_argument("kit", type=Path)
+    assembly.add_argument("kit_sha256")
+    for name in ASSEMBLY_PATHS:
+        assembly.add_argument(name, type=Path)
+    args = parser.parse_args()
+    os.umask(0o077)
+    try:
+        if args.stage == "bootstrap-assemble":
+            require(os.geteuid() != 0 and sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode
+                    and Path(sys.executable) == APPLE_PYTHON and sys.platform == "darwin" and platform.machine() == "arm64",
+                    "requires the isolated Apple Python on ARM64 under the physical operator")
+            for name in ("kit", *ASSEMBLY_PATHS):
+                setattr(args, name, getattr(args, name).absolute())
+            bootstrap_assemble(args)
+            return
+        if args.stage == "prepare-registration":
+            user = pwd.getpwuid(os.geteuid())
+            require(sys.flags.isolated and user.pw_name == ACCOUNT and Path(user.pw_dir) == HOME,
+                    "registration preparation requires the dedicated Mac account")
+            parent = HOME / ".libration-runner"
+            prepare_registration(parent, parent / "2.338.2/release.tar.gz", RUNNER_ARCHIVE, user.pw_uid,
+                                 preserve_unregistered=args.preserve_unregistered)
+            return
+        uid, gid = production_account()
+        if args.stage == "apply":
+            pin = install(args.folder.absolute(), args.sha256, TARGET, 0, 0, uid, gid)
+            print(f"inactive install configuration SHA-256 {pin}")
+        else:
+            import_registration(args.folder.absolute(), args.sha256, uid, gid)
+            print("Registration state copied. Run the installed verify-registered reader as libration-ci.")
+    except KeyboardInterrupt:
+        parser.exit(130, "device install interrupted\n")
+    except (OSError, ValueError, KeyError, TypeError, tarfile.TarError, subprocess.SubprocessError) as error:
+        reason = str(error) if type(error) is ValueError else "missing, invalid or busy prerequisite"
+        parser.exit(1, f"device install: {reason}\n")
+
+
+if __name__ == "__main__":
+    main()
