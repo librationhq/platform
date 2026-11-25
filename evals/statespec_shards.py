@@ -546,7 +546,9 @@ def _die(signum, _frame) -> None:
 
 def main(argv=None) -> int:
     """Run the suite using only arguments supplied by the caller."""
+    # Argparse normally reads sys.argv to infer prog, even with explicit args.
     parser = argparse.ArgumentParser(
+        prog=None if __name__ == "__main__" else pathlib.Path(__file__).name,
         description="Run the state-spec suite in sharded processes.",
         epilog="Environment: SPINE_SHARDS, SPINE_TESTS_ROOT, SPINE_SHARD_LOCK, SPINE_SHARD_INDEX.",
         add_help=False, allow_abbrev=False,

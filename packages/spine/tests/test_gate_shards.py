@@ -863,6 +863,53 @@ runpy.run_path(sys.argv[0], run_name="__main__")
                 self.assertFalse(lock.exists())
 
 
+class ImportedMainTest(unittest.TestCase):
+    def test_main_uses_caller_arguments_without_host_argv(self):
+        probe = """
+import sys
+
+evals, host_argv, *argv = sys.argv[1:]
+sys.path.insert(0, evals)
+import statespec_shards
+
+def refuse_child(event, _args):
+    if event == "subprocess.Popen":
+        raise AssertionError("imported help tried to launch a child")
+
+if argv == ["--help"]:
+    sys.addaudithook(refuse_child)
+if host_argv == "empty":
+    sys.argv = []
+else:
+    del sys.argv
+sys.exit(statespec_shards.main(argv))
+"""
+        failure = "the fictional shard failed"
+        passing = _scratch()
+        failing = _scratch(f"self.fail({failure!r})")
+        for root in (passing, failing):
+            self.addCleanup(shutil.rmtree, root)
+
+        cases = (
+            (["--help"], failing, 0, ("usage: statespec_shards.py",)),
+            ([], passing, 0, ("GREEN",)),
+            ([], failing, 1, ("RED", failure)),
+        )
+        for host_argv in ("empty", "absent"):
+            for argv, root, status, expected in cases:
+                with self.subTest(host_argv=host_argv, argv=argv, status=status):
+                    lock = root / "imported.lock"
+                    result = subprocess.run(
+                        [sys.executable, "-c", probe, str(RUNNER.parent), host_argv, *argv],
+                        cwd=root, env=_child_env(root, PATH="", SPINE_SHARD_LOCK=str(lock)),
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    for text in expected:
+                        self.assertIn(text, result.stdout)
+                    self.assertFalse(lock.exists())
+
+
 class RunnerVerdictTest(unittest.TestCase):
     def test_a_FAILING_shard_makes_the_runner_exit_NONZERO(self):
         """**A RUNNER THAT DOES NOT READ ITS CHILDREN'S EXIT CODES IS A
