@@ -675,7 +675,9 @@ def _send_one(conn, tenant_id: str, ask_id: str, adapter,
     except SendAmbiguous:
         state, outcome, ref = "outcome_ambiguous", "outcome_ambiguous", None
     else:
-        state, outcome = "sent", "gateway_accepted"
+        # the provider took it: `dispatched`, never the carrier's rung
+        # (founder ruling 161, "the ride-back pair's outcome word follows")
+        state, outcome = "sent", "dispatched"
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "UPDATE spine.ride_back_asks SET state = %s, provider_ref = %s, "

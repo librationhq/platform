@@ -1232,8 +1232,11 @@ def email_events(body: EmailEventIn) -> EmailEventOut:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
         try:
+            # the door's own channel (#512): an SMS row's receipt posted
+            # here finds no row, refused in the record and answered 200
             record_dlr(conn, tenant_id=tenant_id,
-                       provider_ref=body.provider_ref, status=status)
+                       provider_ref=body.provider_ref, status=status,
+                       channel="email")
         except (ValueError, EpochStale) as exc:
             # EpochStale rides here since the email-ladder door's F1:
             # two CONCURRENT retries both read the row, one loses the

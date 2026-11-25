@@ -34,7 +34,7 @@ write the schema refuses.
 | leg | property | refusal |
 |---|---|---|
 | ① authorized (J-3) | the beat stops at a draft; the words the seat is shown before signing are the words the signature binds | a cookieless approve is 401; a body naming an approver is 422 |
-| ② the wire (J-3, J-3.delivery) | one beat, four fates, each recorded as what it is: Okafor `gateway_accepted`, Wren `failed` with the carrier's refusal, Tam `outcome_ambiguous`, Nadia `endpoint_suppressed` · `opted_out`; Okafor's phone carries exactly the signed words and her own link | Nadia's STOPped number never reaches the wire |
+| ② the wire (J-3, J-3.delivery) | one beat, four fates, each recorded as what it is: Okafor `dispatched` (the provider's accept; #512, ruling 161), Wren `failed` with the carrier's refusal, Tam `outcome_ambiguous`, Nadia `endpoint_suppressed` · `opted_out`; Okafor's phone carries exactly the signed words and her own link | Nadia's STOPped number never reaches the wire |
 | ③ the page (J-3, J-all.privacy) | the link off her phone opens the words her phone got (the signed bytes, #833) and §5.6's triad (owner, approver, validity), the 911 line; her tap inside the ruled ten seconds is not counted (Q-28) | an unknown token is a flat 404; the page names no other resident (ref, number or link) and not her own number or ref; the card's notices read — open by declared posture (Q-13) — carries no resident's ref, number or link |
 | ④ the last inch (J-3.delivery) | the dispatching beat opened Wren's task — high-need, `channel_failed`, first on the seat's queue — and Nadia's (`endpoint_suppressed`); Tam is on no queue (the pin below); a named human closes Wren's | a cookieless queue read is 401 (R3); a body naming the resolver is 422 |
 | ⑤ the unknown (J-3.delivery, AC-10) | Tam's row is `outcome_ambiguous`, and inside the 15-minute window, with no provider message list, the beat neither reconciles nor resends it — no resend seal, and the row's attempt count still 1 | a move above an accept rung (`→ carrier_delivered`) is refused by the schema (0130's edge list) |
@@ -124,7 +124,7 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     and the send freeze (the fence's other leg; the living loop walks it).
 
 **WHAT THIS CANNOT DO.** The model is a stub, and both wires are fakes
-(ruling 71): every `gateway_accepted` and `dispatched` here is a fake's
+(ruling 71): every `dispatched` here is a fake's
 accept. The anchoring authority is the local test-TSA; doors 4506 and 4510
 could not verify the verifier's OpenSSL path on CI's OpenSSL 3.0.x, and this
 file drives that same path. The export is the WHOLE tenant chain
@@ -336,7 +336,7 @@ class RecipientGuided(unittest.TestCase):
                          "a number reached the wire that the record does not "
                          "admit — Nadia's STOP did not stop it")
         self.assertEqual(self._rows(notice), {
-            OKAFOR: ("gateway_accepted", None),
+            OKAFOR: ("dispatched", None),
             WREN: ("failed", "the carrier refused this number"),
             TAM: ("outcome_ambiguous",
                   "the transport died after the bytes left"),
@@ -550,7 +550,7 @@ class RecipientGuided(unittest.TestCase):
                       "notice's delivery record. A fetch is not a claim that "
                       "anyone read it.", tap.text)
         self.assertEqual(self._rows(notice)[OKAFOR],
-                         ("gateway_accepted", None),
+                         ("dispatched", None),
                          "a page fetch moved her delivery")
 
         # ── ⑨ THE STRANGER. One beat folds and anchors the evening; the
@@ -587,7 +587,7 @@ class RecipientGuided(unittest.TestCase):
         self.assertEqual(
             {(p["channel"], p["to"], p["wire"]) for p in moved
              if p["from"] == "sending"},
-            {("sms", "gateway_accepted", "fake"), ("sms", "failed", "fake"),
+            {("sms", "dispatched", "fake"), ("sms", "failed", "fake"),
              ("sms", "outcome_ambiguous", "fake"),
              ("email", "dispatched", "fake")})
         self.assertEqual(
