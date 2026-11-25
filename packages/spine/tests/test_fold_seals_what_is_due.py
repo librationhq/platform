@@ -23,7 +23,11 @@ FAILURE MODES NAMED FIRST (the slice's FAILURE-MODES list):
       report in that beat.
 
 D1 and D2 are red on main before the cure; D3 and D4 are green on main and
-stay green (they kill a cure that is too strict). Every identity and campus is
+stay green (they kill a cure that is too strict). D5 to D8 and G1 hold
+decision A (a callback dated ahead of the clock is handed to the on-call);
+D9 holds its second arm (her discovery itself ahead of a clock that stepped
+back) on the nearest seat the database allows, and D10, an expected failure
+marked #877, the same road on a stepped database clock. Every identity and campus is
 fictional; each test gets its own isolated fictional campus
 (`handoff_isolated_store_fixture`). Every wait is on a named event or on an
 instant the test names (`pg_sleep_until` the fixture row's own moment),
@@ -44,6 +48,11 @@ BOUND = 60
 #: The fold's chain-head lock, its first read inside its transaction.
 _HEAD_LOCK = "SELECT head_seq, head_hash FROM spine.chain_state"
 ONCALL = "fictional-due-oncall"
+#: D9: how far behind the database's clock the handoff organ's own statements
+#: read it (a clock that ran ahead at her render and her discovery, then
+#: stepped back). Her last observation is seconds old when the organ runs,
+#: so it stays ahead of that clock; her callback, ten minutes ahead, too.
+STEP_BACK = 300
 
 
 class _HeldAfterItsHeadLock:
@@ -70,6 +79,29 @@ class _HeldAfterItsHeadLock:
                             f"the held fold was not released within {BOUND} s:"
                             " a step run while it was held did not return")
                 return out
+        self.cursor = Cursor
+
+
+class _OrganClockSteppedBack:
+    """An injected seam: a cursor class for the HANDOFF ORGAN's own
+    connection only. Every statement the organ sends reads the database's
+    clock `seconds` behind, as a clock that stepped back gives it: the text
+    `clock_timestamp()` in it becomes `(clock_timestamp()-interval 'N
+    seconds')`. The guards and functions inside the database still read the
+    real clock; that part needs a clock seam the test database does not have
+    (#877, D10)."""
+
+    def __init__(self, seconds):
+        self.seconds, self.rewritten = int(seconds), []
+        self.stepped = f"(clock_timestamp()-interval '{self.seconds} seconds')"
+        seam = self
+
+        class Cursor(psycopg.Cursor):
+            def execute(self, query, params=None, **kw):
+                if isinstance(query, str) and "clock_timestamp()" in query:
+                    query = query.replace("clock_timestamp()", seam.stepped)
+                    seam.rewritten.append(query)
+                return super().execute(query, params, **kw)
         self.cursor = Cursor
 
 
@@ -673,6 +705,135 @@ class FoldSealsWhatIsDue(unittest.TestCase):
                         f"the guard admitted clock_uncertain: {refused}")
         self.assertEqual(len(refused), 2, f"G1 tried {len(refused)} writes, "
                          f"not two: {refused}")
+
+    # ── round three of review: her discovery ahead, then the clock back ──
+    def test_D9_a_beat_on_a_clock_stepped_back_behind_her_discovery_hands_her_over(self):  # noqa: E501
+        """The road the reviewer read in round two (2(a)): her render AND her
+        discovery stamped while the clock ran ahead, then the clock steps
+        back before a fold seals her callback. Her last observation is then
+        ahead of every later beat's start, so pass 1e's first arm (an earlier
+        beat saw her waiting: `last_observed_at < began`) never takes her,
+        and nothing else writes her episode until the clock passes that
+        observation again. The nearest honest seat (the database's clock has
+        no seam: the guard stamps every observation itself, 0144:122-123):
+        her callback ten minutes ahead, as D5; an ordinary beat discovers
+        her episode; then the handoff organ alone runs on a connection whose
+        own statements read the database's clock `STEP_BACK` seconds behind
+        (`_OrganClockSteppedBack`), so its run's start, its nominations and
+        its re-read all read a clock behind her last observation, as on the
+        road. Its guards read the real clock (D10 holds that part, #877).
+        PROPERTY: in a beat whose clock is behind her last observation, with
+        her callback still ahead, she is handed to the on-call through the
+        existing page lane, once; the next ordinary beat moves and pages
+        nothing more, contacts nothing and seals nothing early."""
+        fake, card, at = self._campus_with_her_callback_ahead(600)
+        b1 = gh.cutc_beat(self, fake, "fictional-due-d9-1")
+        s1 = self._state(card, b1)
+        # PROPERTY (D5's first): the discovering beat decides nothing
+        self.assertEqual((s1["phase"], s1["pages"]), ("waiting_proof", 0),
+                         f"beat 1 moved her episode before a beat had passed: {s1}")
+        [(observed,)] = self._q(
+            "SELECT last_observed_at FROM spine.emergency_handoffs WHERE "
+            "tenant_id = %s AND card_id = %s", db_util.TENANT, card)
+        seam = _OrganClockSteppedBack(STEP_BACK)
+        organ = psycopg.connect(db_util.DSN, autocommit=True,
+                                cursor_factory=seam.cursor)
+        self.addCleanup(organ.close)
+        organ.execute("SELECT set_config('app.tenant_id', %s, false)",
+                      (db_util.TENANT,))
+        handoff = importlib.import_module("packages.spine.triage.handoff")
+        [(start,)] = self._q("SELECT clock_timestamp()")
+        out = handoff.sweep(organ, tenant_id=db_util.TENANT, fake=fake,
+                            claimant="fictional-due-d9-stepped")
+        [(end,)] = self._q("SELECT clock_timestamp()")
+        s2 = self._state(card, {"emergency_handoff": out})
+        back = self._q("SELECT make_interval(secs => %s)", STEP_BACK)[0][0]
+        split = (f"her callback dated {at}; her last observation (beat 1) "
+                 f"{observed}; the organ's run on the database's clock from "
+                 f"{start} to {end}, its own statements reading it from "
+                 f"{start - back} to {end - back}; statements read on the "
+                 f"stepped clock {len(seam.rewritten)}")
+        print(f"D9: {split}; beat 1: {s1}; the stepped organ: {s2}", flush=True)
+        self.assertIn("SELECT " + seam.stepped, seam.rewritten,
+                      "the organ's run did not read its start on the stepped "
+                      "clock (it no longer reads `clock_timestamp()` there), "
+                      "so this run seated no step back: " + split)
+        # a slower runner than the step allows is said plainly, with the split
+        self.assertGreater(observed, end - back, "her last observation was not "
+                           "ahead of the organ's stepped clock through its run "
+                           f"(a slower runner than a {STEP_BACK} s step "
+                           "allows): " + split)
+        self.assertGreater(at, end, "her callback was not ahead of the "
+                           "database's clock through the organ's run: " + split)
+        # PROPERTY: a beat whose clock is behind her last observation, her
+        # callback still ahead, hands her to the on-call, once, sealing nothing
+        self.assertEqual(
+            {k: s2[k] for k in ("phase", "reason", "page_status", "pages",
+                                "page_sent", "attempts", "callback_folded",
+                                "organ_manual", "organ_failures")},
+            {"phase": "manual_required", "reason": "clock_uncertain",
+             "page_status": "recorded_seam", "pages": 1, "page_sent": 1,
+             "attempts": 0, "callback_folded": False,
+             "organ_manual": {"clock_uncertain": 1}, "organ_failures": []},
+            "a beat on a clock stepped back behind her discovery did not hand "
+            f"her callback dated ahead to the on-call: {s2}; " + split)
+        s3 = self._state(card, gh.cutc_beat(self, fake, "fictional-due-d9-3"))
+        print(f"D9: the next ordinary beat: {s3}", flush=True)
+        # PROPERTY: never moved twice, never paged twice, never contacted
+        self.assertEqual(
+            {k: s3[k] for k in ("phase", "reason", "pages", "page_sent",
+                                "attempts", "callback_folded", "organ_manual",
+                                "organ_failures")},
+            {"phase": "manual_required", "reason": "clock_uncertain",
+             "pages": 1, "page_sent": 1, "attempts": 0,
+             "callback_folded": False, "organ_manual": {},
+             "organ_failures": []},
+            f"the next beat moved, paged, contacted or sealed again: {s3}")
+
+    def _step_the_database_clock(self, seconds):
+        """The database's own clock moved by `seconds` (negative: back) for
+        every session and every function in it. The test database has none
+        (#877): 0127's guards stamp every observation with
+        `clock_timestamp()` and refuse a named one (0144:122-123), so the
+        state a clock that ran ahead and stepped back leaves cannot be
+        seated by any write."""
+        self.fail(f"the database's clock has no seam (#877): it cannot be "
+                  f"moved by {seconds} s, so her render and her discovery "
+                  "cannot be stamped ahead of a clock that then steps back")
+
+    @unittest.expectedFailure
+    def test_D10_her_render_and_discovery_on_a_clock_that_then_steps_back_reach_the_on_call(self):  # noqa: E501
+        """The road whole, through her door and the worker's beats, on a
+        database clock that runs ahead by ten minutes for her render and her
+        discovery and then steps back. Beat 2's fold holds her callback; its
+        handoff organ and the guard both read the stepped clock, so the move
+        is admitted by 0127's own condition (the clock behind her last
+        observation). PROPERTY: she is handed to the on-call, once, at the
+        first beat after the step, and nothing is sealed early.
+        EXPECTED_FAILURE: #877, the test database's clock can be stepped, so her render and her discovery are stamped ahead of a clock that then steps back
+        EXPECTED_FAILURE_PATH: packages/spine/tests/db_util.py
+        EXPECTED_FAILURE_PATH: packages/spine/triage/handoff.py
+        """
+        gh.cutc_ratify(self)
+        _path, fake = gh.cutc_fake(self)
+        self._q("INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
+                "VALUES (%s, %s)", db_util.TENANT, ONCALL)
+        self._step_the_database_clock(600)          # the clock runs ahead
+        mine = self._emergency_report()
+        rendered = self.client.post(
+            f"/api/reports/{mine['report_id']}/deflection-rendered",
+            json={"render_token": mine["render_token"]})
+        self.assertEqual(rendered.status_code, 200, rendered.text)
+        gh.cutc_beat(self, fake, "fictional-due-d10-1")   # her discovery
+        self._step_the_database_clock(-600)         # and steps back
+        s2 = self._state(mine["card_id"],
+                         gh.cutc_beat(self, fake, "fictional-due-d10-2"))
+        print(f"D10: beat 2: {s2}", flush=True)
+        self.assertEqual((s2["phase"], s2["reason"], s2["pages"],
+                          s2["page_sent"], s2["attempts"], s2["callback_folded"]),
+                         ("manual_required", "clock_uncertain", 1, 1, 0, False),
+                         "her render and her discovery ahead of a clock that "
+                         f"then stepped back reached no one: {s2}")
 
 
 if __name__ == "__main__":
