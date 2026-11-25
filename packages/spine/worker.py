@@ -1669,6 +1669,21 @@ def _verdict_errors(conn, *, tenant_id: str) -> list[str]:
         return [c for (c,) in cur.fetchall()]
 
 
+def _current_machine_selection(conn, tenant_id: str, card_id: str) -> str | None:
+    """Return the current selection's local identity if it owes a source proof."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT CASE WHEN payload->>'leaf_source' = 'machine' "
+            "AND payload ? 'leaf_proof_version' THEN staging_id::text END "
+            "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'verification.class_selected' "
+            "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+            (tenant_id, card_id),
+        )
+        row = cur.fetchone()
+        return row[0] if row is not None else None
+
+
 def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     """§5.9's ending: `(active, verified_resolved, protect_complete)` →
     `resolved_pending_proof` → the export VERIFIED against the pinned
@@ -1836,6 +1851,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     if not pending and not returning and not reentering and not closing:
         return {"resolved": 0, "returned": 0, "held": held, **enclosure,
                 **({"recalled": recalled} if recalled else {})}
+    proved_selections = set()
     try:
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "export.json")
@@ -1846,8 +1862,15 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                          or list(closing))[0]))
             with open(path, "rb") as f:
                 export_sha256 = hashlib.sha256(f.read()).hexdigest()
-            verdict = verify_export(read_export(path),
-                                    trusted_ca_pem=trusted_ca_pem)
+            bundle = read_export(path)
+            verdict = verify_export(bundle, trusted_ca_pem=trusted_ca_pem)
+            if verdict.ok:
+                proved_selections = {
+                    (e["card_id"], e["event_id"]) for e in bundle["events"]
+                    if e["literal"] == "verification.class_selected"
+                    and isinstance(e["payload"], dict)
+                    and e["payload"].get("leaf_proof_version") == 1
+                }
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
         verdict = VerifyResult(False, "export", f"{type(exc).__name__}: {exc}")
     moves = ([(card_id, "seal_proof", lambda _card: {},
@@ -1880,6 +1903,12 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                              [first, *(ln for ln in lines if card_id in ln)])})
             continue
         try:
+            if action in ("seal_proof", "close_unverified"):
+                selection = _current_machine_selection(conn, tenant_id, card_id)
+                if selection is not None and (card_id, selection) not in proved_selections:
+                    held.append({"card_id": card_id, "layer": "source",
+                                 "detail": "the verification selection has no source proof in this export"})
+                    continue
             # the checkpoint is named only for a card the guard admits
             # (a payload function runs after it): a held card holds at
             # `guard`, never at `seal`.

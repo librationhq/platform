@@ -42,8 +42,11 @@ def locked_packages(path):
 
 def external_images(dockerfile):
     """External sources in the repository's FROM declarations, excluding earlier stage names."""
-    # Docker scans LF-delimited physical lines, strips a trailing CR, and skips the first-line BOM.
-    lines = [line.removesuffix("\r") for line in dockerfile.removeprefix("\ufeff").split("\n")]
+    # Accept Docker's LF and CRLF physical lines and first-line BOM.
+    text = dockerfile.removeprefix("\ufeff").replace("\r\n", "\n")
+    if "\r" in text:
+        raise ValueError("Dockerfile dependency checks require LF or CRLF line endings")
+    lines = text.split("\n")
     escape = "\\"
     for line in lines:
         directive = re.fullmatch(r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*", line, re.I)
@@ -54,7 +57,11 @@ def external_images(dockerfile):
     # Docker drops full-line comments and blank continuations, then joins without an added space.
     instructions = "\n".join(line for line in lines if line.strip() and not line.lstrip().startswith("#"))
     token = re.escape(escape)
-    logical = re.sub(rf"(?<!{token}){token}[ \t]*\n", "", instructions)
+    if re.search(rf"{token}{{2,}}[ \t]*(?:\n|\Z)", instructions):
+        raise ValueError("Dockerfile dependency checks cannot read a repeated escape at the end of a line")
+    logical = re.sub(rf"{token}[ \t]*\n", "", instructions)
+    if "<<" in logical:
+        raise ValueError("Dockerfile dependency checks require instructions without here-documents or << tokens")
     declarations = re.findall(r"^[ \t]*FROM[ \t]+(.*)$", logical, re.I | re.M)
     if not declarations:
         raise ValueError("Dockerfile has no base image declaration")

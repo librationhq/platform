@@ -886,6 +886,17 @@ class DependencyLocks(Tmp):
         self.assertEqual(self.dependencies.external_images(dockerfile), [python])
         self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
 
+    def test_dockerfile_refuses_unsupported_instruction_forms(self):
+        for instruction, expected in (
+            ("RUN <<EOF\nprintf 'fixture text'\nEOF\n", "here-documents"),
+            ("COPY fixture.txt c:" + "\\" * 2 + "\n", "repeated escape"),
+        ):
+            with self.subTest(expected=expected):
+                put(self.dir, "Dockerfile", self.images + instruction)
+                status, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(status, "FAIL")
+                self.assertIn(expected, detail)
+
 
 class PortablePathAdoption(Tmp):
     def new_notes_tree(self):
