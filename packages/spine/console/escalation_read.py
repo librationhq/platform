@@ -100,7 +100,9 @@ are gated — `/health`, `/escalations` (R3), `/quarantine` (C4-3) and
 `/cards/{card_id}/export` (C2-3). The rest answer without a session per the
 declared T0 posture (§6 — SSO is Phase 2): `/send-posture`,
 `/cards/{card_id}/notices`, `/cards/{card_id}/ledger`, and `/api/console/queue`
-over on `api/app.py`.
+over on `api/app.py`. (2026-11-24, #534: that was the 2026-08-21 measurement;
+the ledger was gated on 2026-08-27, and ruling 213 gated the rest, so no
+console read answers without a session now.)
 
 **AND ONE OF THOSE OPEN READS DOES NAME A PERSON — SAID HERE BECAUSE THIS IS
 THE MODULE THAT OWES THE FLAG.** The ledger's entries carry `actor_ref`, and a

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
+import {
+  useAct, useConsoleRead, useDraft,
+} from './session'
 
 // THE HOLDS — what keeps THIS card open, and the four acts that let a named
 // human release each one (THE LAST MILE · arc 1; founder ruling in council,
@@ -299,12 +302,16 @@ function HoldToSign(
 /** One act's POST, the siblings' wire shape: the server's own `detail`
  *  surfaced whole (§7.3 — never narrowed), a machine fallback only when a
  *  response carries no sentence at all (⚑ build-authored fallbacks). */
-async function post(url: string, body: unknown, fallback: string) {
-  const r = await fetch(url, {
+async function post(url: string, body: unknown, fallback: string,
+                    answer: (r: Response) => Response) {
+  // The act's answer passes through its `useAct` (ruling 213, issue 534): a
+  // 401 asks the session seam, and an accepted act empties the drafts it
+  // carried. The act still throws its own refusal below.
+  const r = answer(await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  })
+  }))
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
     // A validation 422's detail is a LIST, not a sentence — only a string
@@ -336,7 +343,8 @@ function ReleaseAct(
     lead: React.ReactNode; meta: string; seat: Seat
     onActed: () => void },
 ) {
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useDraft(`release:${id}`)
+  const answer = useAct(setReason)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const ready = hasVisibleCharacter(reason) && !sending
@@ -346,7 +354,7 @@ function ReleaseAct(
     try {
       // The reason is the body's ONE fact — the human is the session's
       // witnessed operator, and every one of these bodies FORBIDS extras.
-      await post(url, { reason }, 'the act was refused')
+      await post(url, { reason }, 'the act was refused', answer)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
@@ -827,6 +835,7 @@ function TaskRow(
 export function Holds(
   { cardId, seat = null }: { cardId: string; seat?: Seat | null },
 ) {
+  const read = useConsoleRead()
   const [data, setData] = useState<CardHolds | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
@@ -842,7 +851,7 @@ export function Holds(
     // could not be read.
     setData(null)
     setRefused(null)
-    fetch(`/api/console/cards/${cardId}/holds`)
+    read(`/api/console/cards/${cardId}/holds`)
       .then(async (r) => {
         if (r.ok) return r.json()
         // The read is gated (born beside its acts), so 401 is an ordinary
@@ -878,7 +887,7 @@ export function Holds(
       })
       .catch((err: Error) => { if (live) setRefused(err.message) })
     return () => { live = false }
-  }, [cardId, acted])
+  }, [cardId, acted, read])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // materializes when the read lands. No spinner, no skeleton.

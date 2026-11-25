@@ -13,6 +13,7 @@ import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CaseRoom, HOLD_MS } from './CaseRoom'
+import { SessionEnds } from './session'
 import type { CardNotices, CardNotice, Seat } from './CaseRoom'
 
 const CARD = '11111111-2222-4333-8444-555555555555'
@@ -1155,4 +1156,30 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       expect(said).toContain(shown)
       expect(said).not.toContain('[object Object]')
     })
+})
+
+
+// ── ruling 213 (issue 534, round two): an ACT answered 401 asks the session
+// seam, as every read does, and the act is not shown as done ──────────────
+describe('an act answered 401 asks the session seam', () => {
+  it.each([
+    ['the signature', '/approve', () => notices([draft()]), ''],
+    ['the refusal', '/reject', () => notices([pending()]), '.refuseact '],
+  ] as const)('%s, refused for want of a session, asks the seam once and '
+              + 'stays undone', async (_name, path, read, scope) => {
+    const asked = vi.fn()
+    actRefusedWith(path, read(), { detail: 'this seat has no witnessed session — an operator must sign in.' }, 401)
+    const { container } = render(
+      <SessionEnds.Provider value={asked}>
+        <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>
+      </SessionEnds.Provider>)
+    await waitFor(() =>
+      expect(container.querySelector(`${scope}.signhold`)).toBeTruthy())
+    fireEvent.change(container.querySelector(`${scope}.reasonin`)!,
+                     { target: { value: 'a reason' } })
+    fireEvent.pointerDown(container.querySelector(`${scope}.signhold`)!)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
+                  { timeout: HOLD_MS * 3 })
+    expect(container.querySelector(`${scope}.refused`)).toBeTruthy()
+  })
 })
