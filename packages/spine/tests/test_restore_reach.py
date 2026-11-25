@@ -228,9 +228,12 @@ class RestoreReach(unittest.TestCase):
         read for both channels): with the SMS legs no longer clock-driven
         this test stops seeing it, and nothing here holds the two numbers
         apart (`test_an_UNSEEDED_timeout_REFUSES` and the value pins check
-        only that each policy row is present and carries its value). What
-        makes the swap harmless is that no row the product writes can show
-        it: an SMS row with an accept moment is either reached or failed.
+        only that each policy row is present and carries its value). The
+        swap is NOT harmless: since #885 an SMS row the carrier accepted is
+        `dispatched` and is timed at 30 minutes, so one timeout for both
+        channels would move every texted person's follow-up. What holds the
+        two numbers apart is `test_sms_accept_is_dispatched` (W1 and its
+        siblings fail under that swap).
 
         **THE ROWS' AGES ARE HELD BY CONSTRUCTION, NOT BY A MARGIN (#874).**
         The sweep reads `now()`, the transaction's timestamp, and takes no
