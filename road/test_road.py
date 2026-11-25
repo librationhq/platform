@@ -272,6 +272,17 @@ class TheMap(unittest.TestCase):
         self.assertEqual(len(runs), 4)  # tier, attack, approval, road: each runs road/decide.py, and nothing else runs
         self.assertEqual(set(runs), {"road/decide.py"})
 
+    def test_a_name_is_carved_only_out_of_the_folder_it_lies_in(self):
+        """A handed-over rule is not his for lying under a later folder rule of his only when it lies inside that very
+        folder (`road/suite.py` inside `road/**`). Under any other later rule of his that matches the path itself
+        (here `**/keep/**`), the founder's need still comes. A map of three rules shows it; the kill table found that
+        today's map holds no such path (its break N9 survived until this test)."""
+        rules = [("x/**", "WALL-CHECKS"), ("**/keep/**", "WALL-LAW"), ("road/**", "WALL-RULE")]
+        m = {"rules": [{"glob": g, "class": k, "retired": False, "re": tier._glob_re(g, tier._any_case(k))} for g, k in rules],
+             "trust": M["trust"]}
+        self.assertEqual(tier.measure("x/keep/y", m)[2], SAFP)
+        self.assertEqual(tier.measure("x/other", m)[2], SAP)
+
     def test_no_path_is_lighter_than_on_main_but_by_the_handover(self):
         """The standing guard: every tracked path, and families of names made from both maps' globs and the attack's
         hostile spellings, is weighed by main's own road before this change (`road/before_959/`, the bytes of main
