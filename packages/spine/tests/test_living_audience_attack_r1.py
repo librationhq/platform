@@ -175,7 +175,7 @@ class AnExcuseNeverHidesADefectItCouldJudge(unittest.TestCase):
         head ends it "cannot judge". A pass of worker 1 whose reads run while
         worker 0 is held and whose lock is taken only after worker 0's pass
         has ended records twice with or without a wait, so W4 would FAIL it.
-        EXPECTED_FAILURE: #874, W4 gives a once-only guard read before the lock its FAIL even when the second worker never waits (a pass whose reads run while the first is held and whose lock follows the first's commit)
+        EXPECTED_FAILURE: #933, W4 gives a once-only guard read before the lock its FAIL even when the second worker never waits (a pass whose reads run while the first is held and whose lock follows the first's commit)
         EXPECTED_FAILURE_PATH: packages/spine/tests/test_living_audience.py
         EXPECTED_FAILURE_PATH: packages/spine/notify/locking.py
         """
