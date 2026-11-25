@@ -203,6 +203,20 @@ class StartedProduct(unittest.TestCase):
         with self.assertRaises(BlockingIOError):
             proxy.accept()
 
+        # THE SEARCH FIRST, and its failure names the place, never the value: a test that printed a leaked
+        # credential would copy the leak into every log that quotes the run.
+        texts = {"worker": said, "api": self._said("api"), "details": wc.details_text(self.conn),
+                 "seals": wc.seals_text(self.conn)}
+        endpoints = [wc.EP_ONCALL, *phone.values()]
+        for name, text in texts.items():
+            self.assertFalse(any(n in text for n in wc.secret_needles()),
+                             f"the {name} output carries the credential")
+            self.assertFalse(any(n in text for e in endpoints for n in wc.needles(e)),
+                             f"the {name} output carries a number")
+        cells = fake.every_cell()
+        self.assertTrue(phone[ada] in cells, "the ledger search does not read what it claims to")
+        self.assertFalse(any(n in cells for n in wc.secret_needles()), "the fake's ledger carries the credential")
+
         [(slot, try_no, state, ref)] = wc.attempts(self.conn, page)
         self.assertEqual((slot, try_no, state, ref), ("primary", 1, "accepted", decided[wc.EP_ONCALL][1]))
         rows = wc.rows(self.conn, notice)
@@ -210,17 +224,6 @@ class StartedProduct(unittest.TestCase):
         self.assertIsNotNone(rows[ada][3])
         self.assertEqual(rows[bea][:2], ("failed", "refused by the provider: HTTP 400, code 21211"))
         self.assertEqual(rows[cal][:2], ("outcome_ambiguous", "provider error after the request: HTTP 500"))
-
-        texts = {"worker": said, "api": self._said("api"), "details": wc.details_text(self.conn),
-                 "seals": wc.seals_text(self.conn)}
-        endpoints = [wc.EP_ONCALL, *phone.values()]
-        for name, text in texts.items():
-            for needle in wc.secret_needles() + [n for e in endpoints for n in wc.needles(e)]:
-                self.assertNotIn(needle, text, f"the {name} output carries a needle")
-        cells = fake.every_cell()
-        self.assertIn(phone[ada], cells)  # the search reads what it claims to
-        for needle in wc.secret_needles():
-            self.assertNotIn(needle, cells)
 
     def test_b_a_worker_on_a_port_NOTHING_listens_on_leaves_everyone_OWED_then_the_fake_sends_each_ONCE(self):
         """F3, F4, F16, started. The first worker's port is held by this test and never listens: it boots

@@ -387,13 +387,14 @@ class Secrets(_Wired):
                  "details": wc.details_text(self.conn), "seals": wc.seals_text(self.conn)}
         self.assertEqual({w: r[0] for w, r in wc.rows(self.conn, notice).items()},
                          {wes: "failed", xia: "failed", yun: "outcome_ambiguous", zed: "dispatched"})
+        # The failure names the place, never the value (a printed leak is a second leak).
         for name, text in texts.items():
-            for needle in wc.secret_needles() + [n for p in phone.values() for n in wc.needles(p)]:
-                self.assertNotIn(needle, text, f"{name} carries a needle")
+            self.assertFalse(any(n in text for n in wc.secret_needles()), f"the {name} carries the credential")
+            self.assertFalse(any(n in text for p in phone.values() for n in wc.needles(p)),
+                             f"the {name} carries a number")
         ledger = fake.every_cell()
-        self.assertIn(phone[zed], ledger)   # the search reads what it claims to
-        for needle in wc.secret_needles():
-            self.assertNotIn(needle, ledger)
+        self.assertTrue(phone[zed] in ledger, "the ledger search does not read what it claims to")
+        self.assertFalse(any(n in ledger for n in wc.secret_needles()), "the fake's ledger carries the credential")
 
 
 class Unreachable:
