@@ -392,9 +392,10 @@ STEPS = {
         "1.5 / 5.1", "report to proof and notice: the approver approves; one "
         "beat sends; each phone read at the stand-in carrier (two reached "
         "once, one refused, STOP honoured); the stand-in mail wire holds "
-        "nothing yet and her read shows the four email rows queued (the "
-        "campus's "
-        "cascade holds email behind SMS); each fate in the approver's own "
+        "one email, to the resident who said STOP (her email is her first "
+        "channel and goes at the send), and her read shows the other three "
+        "email rows queued (the campus's cascade holds email behind a text "
+        "that left); each fate in the approver's own "
         "read of the notice's ladder; the per-recipient fates are the walk's "
         "own read"),
     "test_19_a_correction_reaches_the_person_harmed": (
