@@ -251,9 +251,22 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 91,
+            len(self.surfaces), 93,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (90→91 on 2026-11-22, measured "
+            "view entered or left the system. (91→93 on 2026-11-25, measured "
+            "for issue #892's a_report_nobody_opened_pages_the_on_call (the "
+            "unread-report clock): spine.unread_batches and spine.open_clocks, "
+            "both tenant-scoped, RLS-ENABLED and RLS-FORCED (one "
+            "tenant_isolation policy each, USING and WITH CHECK on "
+            "spine.current_tenant()), no grant to any matrix role: the "
+            "migration writes no GRANT, and spine_app's S/I/U reach (never "
+            "DELETE) rides 0116's DEFAULT PRIVILEGES. unread_batches holds "
+            "ids, counts and instants only: card ids, a page id, a queued "
+            "count, the clock's minutes and version, when it formed. "
+            "open_clocks holds ids and instants, and the handle of the "
+            "SEAT that opened the card (opened_by, a staff name checked to "
+            "1 to 64 printable characters): never her name, her contact or "
+            "her words. Before: 90→91 on 2026-11-22, measured "
             "for issue #634's 0142: spine.appeal_clocks, the appeal's own "
             "clock, tenant-scoped, RLS-ENABLED and RLS-FORCED, no grant to "
             "any matrix role: 0142 writes no GRANT, and spine_app's reach "
