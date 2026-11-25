@@ -3,20 +3,15 @@
 #902: a session is closed, and at once something counts the sessions still
 connected; a closed session's backend leaves `pg_stat_activity` only when it
 has read the end and exited, so the count is decided by the runner's speed.
-`test_db_template`'s class-boundary test has that shape. `db_util.start_db()`
-returns as soon as its own admin session (on `template1`) is CLOSED, and the
-test then counts every client backend in the cluster, on any database, and
-blames "a connection of class A" for whatever it finds. On a loaded runner the
-admin session db_util has just closed can still be there.
+`test_db_template`'s class-boundary test had that shape. `db_util.start_db()`
+returns as soon as its own admin session (on `template1`) is CLOSED. On a
+loaded runner that session's backend can still be there when class B starts.
 
 This witness holds that state open by construction, not by load: every admin
 session db_util opens is held by the server for a few seconds after it
 closes (a `SELECT pg_sleep` is on its wire ahead of the close, so the server
-reads the end only after the statement). Class A leaves nothing behind, and
-the class-boundary test still fails, naming class A.
-
-OPEN, not blocking: `test_db_template.py` is not touched by #907, which
-neither makes this reachable nor hides it.
+reads the end only after the statement). The class-boundary test must still
+pass because class A leaves nothing behind (#912).
 """
 import pathlib
 import sys
@@ -40,15 +35,10 @@ class ClassBoundaryCount(unittest.TestCase):
     def setUpClass(cls):
         db_util.start_db()
 
-    @unittest.expectedFailure
     def test_the_boundary_does_not_blame_class_A_for_db_utils_own_closed_session(self):
         """`test_b_NOTHING_of_class_A_SURVIVES_into_class_B` must pass when
         class A left nothing, however long db_util's own closed admin session
-        takes to leave. It fails: `1 != 0 : a connection of class A is still
-        open`, and the one connection is db_util's.
-        EXPECTED_FAILURE: #912, the class-boundary count waits for db_util's own closed sessions to leave (or counts only the class's database) before it blames class A
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_db_template.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/db_util.py
+        takes to leave.
         """
         from packages.spine.tests import test_db_template
         admins, held = set(), []
@@ -82,6 +72,43 @@ class ClassBoundaryCount(unittest.TestCase):
             bad, [],
             f"class A left nothing, yet the boundary test failed with db_util's "
             f"own closed admin session(s) {held} still leaving: {bad}")
+
+    def test_the_boundary_detects_an_extra_class_a_session_on_template1(self):
+        from packages.spine.tests import test_db_template
+
+        boundary = test_db_template.TemplateDatabase(
+            "test_b_NOTHING_of_class_A_SURVIVES_into_class_B")
+        real_connect, real_end = boundary._connect, db_util._end_connections
+        extra = None
+
+        def connect(database="postgres"):
+            nonlocal extra
+            conn = real_connect(database)
+            if database == "template1":
+                extra = self.enterContext(psycopg.connect(
+                    db_util._ADMIN_DSN, autocommit=True))
+            return conn
+
+        def end_others(admin):
+            if extra is None:
+                return real_end(admin)
+            # Leave one idle client that did not take a lock or open a transaction.
+            admin.execute(
+                "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
+                "WHERE pid <> pg_backend_pid() AND pid <> %s "
+                "AND backend_type = 'client backend'", (extra.info.backend_pid,))
+            admin.execute("DROP DATABASE IF EXISTS postgres WITH (FORCE)")
+
+        result = unittest.TestResult()
+        with mock.patch.object(boundary, "_connect", connect), \
+                mock.patch.object(db_util, "_end_connections", end_others):
+            boundary.run(result)
+        self.assertIsNotNone(extra)
+        self.assertEqual(extra.execute("SELECT current_database()").fetchone(), ("template1",))
+        self.assertEqual(result.testsRun, 1)
+        self.assertEqual(result.errors, [])
+        self.assertEqual(len(result.failures), 1, "the extra class-A client survived")
+        self.assertIn("a connection of class A is still open", result.failures[0][1])
 
 
 if __name__ == "__main__":

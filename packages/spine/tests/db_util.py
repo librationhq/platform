@@ -202,6 +202,18 @@ def _remove_started() -> None:
         print(f"{who} not removed at exit: {failed}", file=sys.stderr, flush=True)
 
 
+def _wait_for_postgres() -> None:
+    # The image's temporary initialization server accepts Unix sockets only.
+    # The final server's TCP listener is ready for the first migration.
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        if _run("docker", "exec", CONTAINER, "pg_isready", "-h", "127.0.0.1",
+                "-U", "postgres").returncode == 0:
+            return
+        time.sleep(0.25)
+    raise RuntimeError("postgres never became ready")
+
+
 def _fresh_container(captured=None) -> None:
     """The pre-template protocol: a new container, readiness."""
     global _started_id, _started_pid, _frozen
@@ -218,14 +230,7 @@ def _fresh_container(captured=None) -> None:
     if _started_pid is None:
         atexit.register(_remove_started)
     _started_id, _started_pid = r.stdout.decode().strip(), os.getpid()
-    for _ in range(60):
-        if _run("docker", "exec", CONTAINER, "pg_isready", "-U",
-                "postgres").returncode == 0:
-            break
-        time.sleep(1)
-    else:
-        raise RuntimeError("postgres never became ready")
-    time.sleep(2)
+    _wait_for_postgres()
     prior45 = None
     for mig in captured.migrations:
         if mig.version == '0046' and captured.bridge is not None:
