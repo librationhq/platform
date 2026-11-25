@@ -82,7 +82,11 @@ ride-back ask (`POST /n/{token}/{word}`), and, since 2026-10-13 (ruling
 261), the contest her receipt page files (`POST /r/{receipt}`, its answers
 pinned in `test_appeals.py`), which are not probed for what
 they return: for those ~~four~~ ~~five~~ six the pin
-sees a new or removed route, never a changed answer; ⑤ an ambiguous card is not routed on a guess —
+sees a new or removed route, never a changed answer; since 2026-11-25
+(issue #528) the ask door's four, whose GETs the drive asks with her ids
+and whose `POST /ask` is posted once, after the drive, so `GET /ask/{token}`
+is asked with a link of its own (her words, her ids and the link absent from
+both pages), while `POST /ask/report` is not probed; ⑤ an ambiguous card is not routed on a guess —
 and only a witnessed seat may ratify it, after which the worker carries it on;
 ⑥ the deflection seal only for a card that has one, once — the handoff only
 after the render, only by a session — and no terminal while the hold is live;
@@ -294,7 +298,31 @@ SESSIONLESS = {
     #: ruling 123.)
     "POST /n/{token}/{word}",
     "GET /docs/oauth2-redirect", "GET /redoc",
-    "GET /stop-email/{token}", "POST /stop-email/{token}"}
+    "GET /stop-email/{token}", "POST /stop-email/{token}",
+    #: 2026-11-25 (issue #528, slice 0 of #504: anyone can ask a named
+    #: human, `api/ask_door.py`): the four routes of the ask door, a person
+    #: with no account asking what the campus holds or did about her. The
+    #: set grows 24 → 28. What each gives a holder of a member's ids:
+    #:   `GET /ask`: nothing of anyone. The one form; it reads only whether
+    #:   the campus is fictional. The drive below asks it.
+    #:   `POST /ask`: nothing. It takes one field, `words`, reads no id,
+    #:   writes a NEW request and serves that request's link once, with its
+    #:   short reference; it opens nothing that already exists. The leg
+    #:   after the drive posts it once, for her own link.
+    #:   `GET /ask/{token}`: nothing. It is keyed by a capability only the
+    #:   asker's answer page carries (its sha256 is stored, never it). Asked
+    #:   with her ids, as the drive below asks it (her report id as the
+    #:   token), it is the one refused page; with an asker's own link it
+    #:   says only waiting, passed on, or the answer's class, beside the
+    #:   short reference: never her words, an id or a seat. The drive's map
+    #:   cannot hand it a real link (`{token}` is her report id for every
+    #:   route), so the leg after the drive asks with one.
+    #:   `POST /ask/report`: nothing. Her press of "Send this as a report
+    #:   now": it takes `words` alone and files them as a NEW web report
+    #:   through the report door, answering with that report's receipt
+    #:   link; like `POST /api/reports` it reads no id. Not probed, as the
+    #:   other POSTs are not.
+    "GET /ask", "POST /ask", "GET /ask/{token}", "POST /ask/report"}
 #: What the three open reads that know her card give back, field by field.
 QUEUE_ROW = ["assist_state", "base", "card_created_at", "card_id",
              "content_shredded", "content_text", "content_withheld",
@@ -807,6 +835,31 @@ class JourneyOne(unittest.TestCase):
             self.assertEqual(self.client.get(
                 f"/api/console/cards/{first}/{gated}").status_code, 401,
                 f"the {gated}, which names reporters, answered no session")
+        # ── THE ASK DOOR, WITH A LINK OF ITS OWN (issue #528). The drive
+        # asked `GET /ask/{token}` with her report id, and got the refused
+        # page; this asks it with the one link the ask door hands out. She
+        # asks with no cookie, naming her address and her report's words.
+        # The answer carries her link once; her link opens a page carrying
+        # none of her words, no id of hers, no contact and not the link
+        # itself. (Booleans only, so no failure prints the link.)
+        self.client.cookies.clear()
+        question = (f"What does the campus hold about my report? I wrote: "
+                    f"{words} Write to me at {OKAFOR}.")
+        asked = self.client.post("/ask", data={"words": question})
+        self.assertEqual(asked.status_code, 200, "her question was refused")
+        links = re.findall(r'href="/ask/([A-Za-z0-9_-]{43})"', asked.text)
+        self.assertEqual(len(links), 1,
+                         "the ask's answer does not carry one link")
+        for kept in (question, words, OKAFOR, first, receipt["report_id"]):
+            self.assertFalse(kept in asked.text,
+                             "the ask's answer serves her words or an id")
+        hers = self.client.get(f"/ask/{links[0]}")
+        self.assertEqual(hers.status_code, 200, "her link opened nothing")
+        for kept in (question, words, OKAFOR, first, receipt["report_id"],
+                     links[0]):
+            self.assertFalse(kept in hers.text,
+                             "her ask's page serves her words, an id of "
+                             "hers, a contact or its own link")
 
         # ── ⑤ AMBIGUITY. The machine cannot tell the hall from the annex,
         # so it routes nothing and hands the card to a person; only a
