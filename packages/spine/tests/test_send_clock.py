@@ -502,7 +502,7 @@ class SendClock(unittest.TestCase):
                 expected.append((step, {"waiting": 1}, "outcome_ambiguous", 1,
                                  DETAIL, timedelta(0), 1, 0))
             else:
-                expected.append((step, {"resent": 1}, "gateway_accepted", 2,
+                expected.append((step, {"resent": 1}, "dispatched", 2,
                                  "resent on ambiguity: no provider evidence "
                                  "within the 15-minute reconciliation window",
                                  timedelta(minutes=15), 2, 1))
@@ -551,7 +551,7 @@ class SendClock(unittest.TestCase):
         self._beat(wire, send_clock=d)
         row = self._row(notice)
         self.assertEqual((row["state"], len(wire.calls)),
-                         ("gateway_accepted", 1), "not released at D")
+                         ("dispatched", 1), "not released at D")
         self.assertEqual((row["accepted_at"], row["updated_at"]), (d, d),
                          "the accept is not stamped D")
 

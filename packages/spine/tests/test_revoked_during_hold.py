@@ -394,7 +394,7 @@ class RevokedDuringHold(unittest.TestCase):
         rows = self._rows(notice)
         self.assertEqual(rows[dec], ("endpoint_suppressed",
                                      "declaration_revoked"))
-        self.assertEqual(rows[stay][0], "gateway_accepted")
+        self.assertEqual(rows[stay][0], "dispatched")
         seals = self._withheld_seals(notice)
         self.assertEqual([s["member_ref"] for s in seals], [dec])
         mine = [r for r in out if r["notice_id"] == notice]

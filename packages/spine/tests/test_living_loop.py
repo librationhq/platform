@@ -63,7 +63,7 @@ fake signer: what is witnessed here is the worker's CADENCE (anchor what is
 not yet anchored, and nothing on the next beat), never the token — a REAL
 RFC-3161 token is `test_proof_verify.py`'s subject and the rehearsal's ⑩.
 And BOTH WIRES ARE FAKES (founder ruling 71 of 2026-09-24): every
-`gateway_accepted` and `dispatched` below is a fake's accept, disclosed here
+`dispatched` below is a fake's accept (#512, ruling 161), disclosed here
 as one — nothing left this machine, and real reach waits on his Twilio
 account and SES domain (ruling 85).
 """
@@ -854,12 +854,13 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(
             [(d["accepted"], d["failed"], d["suppressed"])
              for d in b2["dispatch"]["dispatched"]], [(2, 1, 1)],
-            f"the beat's own tally is not two reached, one failed, one "
+            f"the beat's own tally is not two accepted by the provider, one "
+            f"failed, one "
             f"withheld: {b2['dispatch']}")
         self.assertEqual(sorted(wire.sent), sorted([EP[OKAFOR], EP[TAM]]),
                          "the bytes went somewhere the tally does not admit")
         rows = self._rows(notice)
-        self.assertEqual(rows[OKAFOR][0], "gateway_accepted")
+        self.assertEqual(rows[OKAFOR][0], "dispatched")
         self.assertEqual(rows[WREN][0], "failed",
                          "a carrier refusal must land as failed, never "
                          "dressed as delivered")
@@ -1015,7 +1016,7 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(self._beat(wire=FakeWire(), mail=mail)["errors"], {})
         self.assertEqual(sorted(mail.sent),
                          sorted(MAIL[m] for m in (OKAFOR, WREN, TAM)))
-        for channel, rung in (("sms", "gateway_accepted"),
+        for channel, rung in (("sms", "dispatched"),
                               ("email", "dispatched")):
             rows = self._rows(followup, channel)
             # each fake's accept earns its OWN channel's rung and never a
@@ -1248,7 +1249,7 @@ class LivingLoop(unittest.TestCase):
              for p in wired},
             {("sms", "queued", "sending", "fake"),
              ("email", "queued", "sending", "fake"),
-             ("sms", "sending", "gateway_accepted", "fake"),
+             ("sms", "sending", "dispatched", "fake"),
              ("sms", "sending", "failed", "fake"),
              ("email", "sending", "dispatched", "fake")},
             "a move into or out of `sending` in the export does not say "
@@ -1265,7 +1266,7 @@ class LivingLoop(unittest.TestCase):
             elif (e["literal"] == "delivery.endpoint_suppressed"
                     and p["notice_id"] == followup):
                 withheld.add((p["member_ref"], p["channel"]))
-        self.assertEqual(moved, {"sms": {"sending", "gateway_accepted"},
+        self.assertEqual(moved, {"sms": {"sending", "dispatched"},
                                  "email": {"sending", "dispatched"}})
         self.assertEqual(withheld, {(NADIA, "sms"), (NADIA, "email")})
 
@@ -2791,10 +2792,11 @@ class LivingLoop(unittest.TestCase):
         self._one_authority(sign)
         waiting = {"resolved": 0, "returned": 0, "held": []}
 
-        def beat(wire=None):
+        def beat(wire=None, send_clock=None):
             out = worker.beat(self.conn, tenant_id=T1,
                               adapter=wire or FakeWire(), sign=sign,
-                              trusted_ca_pem=ca, now=NOW)
+                              trusted_ca_pem=ca, now=NOW,
+                              send_clock=send_clock)
             self.assertEqual(out["errors"], {})
             return out["terminal"]
 
@@ -2908,11 +2910,27 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(c1_again, c1)
         self.assertEqual(holds(), [(c2, None, "awaiting_confession", 1)])
 
-        # ── THE SECOND CONFESSION flies, reaches, and ends: the return.
+        # ── THE SECOND CONFESSION flies and ends; a named human walks the
+        # resident: the return. Since #512 (founder ruling 161) the
+        # provider's accept is `dispatched`, not reach, and no carrier
+        # report arrives on the fake wire: the confession flies with the
+        # beat's send clock 31 minutes back, so the same beat's sweep opens
+        # her follow-up, and a named human walks her (ruling 123 re-binding;
+        # never a store-level carrier call).
         two = confess(c2)
         reaching = FakeWire()
-        self.assertEqual(beat(reaching), waiting)
+        self.assertEqual(beat(reaching, send_clock=datetime.now(timezone.utc)
+                              - timedelta(minutes=31)), waiting)
         self.assertEqual(reaching.sent, [EP[TAM]])
+        [tam] = [e for e in self.client.get(
+            "/api/console/escalations").json()["escalations"]
+            if e["notice_id"] == two]
+        self.assertEqual((tam["member_ref"], tam["reason"]),
+                         (TAM, "unreached_timeout"))
+        walked = self.client.post(
+            f"/api/console/escalations/{tam['task_id']}/resolve",
+            json={"reason": "told the second resident at the hall desk"})
+        self.assertEqual(walked.status_code, 200, walked.text)
         end(two, "the second resident was told")
         self.assertEqual(beat(), {"resolved": 0, "returned": 1, "held": []})
         with self.conn.cursor() as cur:

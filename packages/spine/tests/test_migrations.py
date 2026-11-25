@@ -1517,6 +1517,23 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # word's own positive and negative probes are in test_appeal_clock.py.
     # The number is the next free on main; re-key with the migration.
     "0142": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # Issue #512 (SMS-1, founder ruling 161: "A provider's accept becomes
+    # "dispatched"; only the carrier's delivery report earns
+    # "gateway-accepted""): 0144 replaces the delivery guard for the FOURTH
+    # declared reason in its history (0088, 0089, 0130). It NARROWS twice
+    # and widens once: `sending → gateway_accepted` is removed (no accept
+    # earns the ceiling on either channel), and the reconcile's SMS edge
+    # moves from `outcome_ambiguous → gateway_accepted` to `→ dispatched`
+    # (the provider's message list is the provider's word). MEASURED: a
+    # unified diff of 0130's and 0144's function texts is ten added lines
+    # and three removed, the edges and their comments; every refusal
+    # sentence and the mutable array are 0130's. RE-WITNESSED by the
+    # delivery-receipt matrix's every-ordered-pair walk (its independent
+    # model carries the new list), by test_sms_accept_is_dispatched (the old
+    # writer refused, the reconcile landing at `dispatched`), and live in
+    # db/apply_harness.py's 0130 block, re-spelled for 0144 (a founder
+    # path). Number given by the orchestrator.
+    "0144": ["CREATE OR REPLACE FUNCTION"],
     # Issue #528 (anyone_can_ask_a_named_human): its TWO drops are 0115's own
     # DROP+re-ADD discipline, as 0142's. (a) send_policy_value_is_typed
     # restated whole from its newest statement (0142), every prior arm
@@ -1529,10 +1546,12 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # by the incumbent harness probes named="send_policy_value_is_typed" and
     # named="pages_subject_kind_check"; the new arm's and words' positive and
     # negative probes are in test_ask_a_named_human.py (Store). The number is
-    # the next free on main; re-key with the migration (in flight: #892
+    # the next free on main; re-key with the migration (main's #885 took
+    # 0144, so this one is 0145, renamed in the commit after this merge; in
+    # flight: #892
     # restates both lists too, and whichever lands second carries the other's
     # entries).
-    "0144": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    "0145": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,

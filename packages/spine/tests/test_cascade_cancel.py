@@ -161,8 +161,9 @@ class CascadeCancel(unittest.TestCase):
         return notice, ref
 
     def _two_channel_notice(self, sfx, sib_state):
-        """A notice with an SMS leg gateway_accepted (awaiting DLR) and an
-        email sibling in `sib_state`."""
+        """A notice with an SMS leg awaiting its carrier's report and an
+        email sibling in `sib_state`. Since #512 (founder ruling 161) an SMS
+        row awaits its carrier at `dispatched`, the provider's accept."""
         notice, ref = self._active_notice(sfx)
         receipt = f"SM-{sfx}"
         with self.conn.cursor() as cur:
@@ -170,7 +171,7 @@ class CascadeCancel(unittest.TestCase):
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
                 "receipt_ref) VALUES (%s,%s,%s,'sms','+12015550153',"
-                "'gateway_accepted',%s)", (T1, notice, ref, receipt))
+                "'dispatched',%s)", (T1, notice, ref, receipt))
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
@@ -237,7 +238,7 @@ class CascadeCancel(unittest.TestCase):
     def test_a_DELIVERED_primary_CANCELS_the_held_fallback(self):
         notice, ref, receipt = self._two_channel_notice("held", "queued")
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="delivered")
+                   status="delivered", channel="sms")
         state, detail = self._email_state(notice, ref)
         self.assertEqual(state, "endpoint_suppressed",
                          "the fallback email fired even though the SMS was "
@@ -258,7 +259,7 @@ class CascadeCancel(unittest.TestCase):
         held email must still go."""
         notice, ref, receipt = self._two_channel_notice("failed", "queued")
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="failed")
+                   status="failed", channel="sms")
         state, _ = self._email_state(notice, ref)
         self.assertEqual(state, "queued",
                          "a FAILED primary cancelled its own fallback — "
@@ -271,7 +272,7 @@ class CascadeCancel(unittest.TestCase):
         notice, ref, receipt = self._two_channel_notice(
             "wire", "gateway_accepted")
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="delivered")
+                   status="delivered", channel="sms")
         state, _ = self._email_state(notice, ref)
         self.assertEqual(state, "gateway_accepted",
                          "a sibling already at the wire was reached back "
@@ -286,7 +287,7 @@ class CascadeCancel(unittest.TestCase):
         the second of the three ratified email moves."""
         notice, ref, receipt = self._email_leg("bnc", "dispatched")
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="failed")
+                   status="failed", channel="email")
         self.assertEqual(self._state(notice, ref, "email"), "failed")
 
     def test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row(self):
@@ -298,7 +299,7 @@ class CascadeCancel(unittest.TestCase):
         reached" failure §5.6a closes with."""
         notice, ref, receipt = self._email_leg("abnc", "gateway_accepted")
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="failed")
+                   status="failed", channel="email")
         self.assertEqual(
             self._state(notice, ref, "email"), "failed",
             "a bounce arriving after the MX accept left the row claiming "
@@ -341,7 +342,7 @@ class CascadeCancel(unittest.TestCase):
         notice, ref, receipt = self._email_leg("cmp", "gateway_accepted",
                                                endpoint="cmp@example.edu")
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="complaint")
+                   status="complaint", channel="email")
         self.assertEqual(
             self._state(notice, ref, "email"), "failed",
             "the complaint left the row claiming the recipient's mail "
@@ -370,14 +371,14 @@ class CascadeCancel(unittest.TestCase):
         notice, ref, receipt = self._email_leg("cmpbnc", "dispatched",
                                                endpoint="cb@example.edu")
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="failed")
+                   status="failed", channel="email")
         self.assertEqual(self._state(notice, ref, "email"), "failed",
                          "the bounce did not park the row")
         self.assertEqual(self._live_suppression("cb@example.edu"), [],
                          "a bare bounce must not suppress (ruling 6's "
                          "interim: no bounceType, no suppression)")
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="complaint")
+                   status="complaint", channel="email")
         self.assertEqual(
             self._live_suppression("cb@example.edu"),
             [(True, "complaint")],
@@ -395,11 +396,11 @@ class CascadeCancel(unittest.TestCase):
         notice, ref, receipt = self._email_leg("cmpidem", "dispatched",
                                                endpoint="idem@example.edu")
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="complaint")
+                   status="complaint", channel="email")
         seals = self._state_seals()
         for _ in range(3):
             record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                       status="complaint")
+                       status="complaint", channel="email")
         self.assertEqual(self._state_seals(), seals,
                          "a retried complaint sealed another state change "
                          "— the record churns on the provider's retry "
@@ -431,8 +432,11 @@ class CascadeCancel(unittest.TestCase):
                 "'gateway_accepted','SM-smscmp')", (T1, notice, ref))
         with self.assertRaises(ValueError) as caught:
             record_dlr(self.conn, tenant_id=T1, provider_ref="SM-smscmp",
-                       status="complaint")
-        self.assertIn("no lawful move", str(caught.exception))
+                       status="complaint", channel="email")
+        # since #512 the email door's lookup is its own channel's: an SMS
+        # row's receipt finds no email row at all (`_COMPLAINT_CHANNELS`
+        # stays behind it as the second belt)
+        self.assertIn("no email delivery carries ref", str(caught.exception))
         self.assertEqual(
             self._live_suppression("+12015550151", channel="sms"), [],
             "an ESP-shaped complaint stopped a PHONE — no ruling covers "
@@ -478,7 +482,7 @@ class CascadeCancel(unittest.TestCase):
         row and seal another `delivery.state_changed` forever."""
         notice, ref, receipt = self._email_leg("idem", "dispatched")
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="delivered")
+                   status="delivered", channel="email")
         after_first = self._state_seals()
         with self.conn.cursor() as cur:
             cur.execute("SELECT updated_at FROM spine.delivery_projections "
@@ -486,7 +490,7 @@ class CascadeCancel(unittest.TestCase):
                         (notice,))
             stamp = cur.fetchone()[0]
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="delivered")
+                   status="delivered", channel="email")
         self.assertEqual(self._state(notice, ref, "email"),
                          "gateway_accepted")
         self.assertEqual(self._state_seals(), after_first,
@@ -524,7 +528,7 @@ class CascadeCancel(unittest.TestCase):
         self.assertIn("no such edge", str(caught.exception))
         with self.assertRaises(ValueError):
             record_dlr(self.conn, tenant_id=T1, provider_ref="SM-cd",
-                       status="failed")
+                       status="failed", channel="sms")
         self.assertEqual(self._state(notice, ref, "sms"),
                          "carrier_delivered")
 
@@ -542,7 +546,7 @@ class CascadeCancel(unittest.TestCase):
         notice, ref, receipt = self._email_leg("sib", "dispatched",
                                                sms_state="queued")
         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="delivered")
+                   status="delivered", channel="email")
         self.assertEqual(self._state(notice, ref, "email"),
                          "gateway_accepted")
         self.assertEqual(

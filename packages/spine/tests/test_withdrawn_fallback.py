@@ -45,7 +45,7 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
-from packages.spine.notify.send import SendRefused  # noqa: E402
+from packages.spine.notify.send import SendRefused, record_dlr  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -284,8 +284,10 @@ class WithdrawnFallback(unittest.TestCase):
     def test_a_a_RESOLVED_notice_leaves_her_FOLLOW_UP_on_the_list(self):
         """M1, M3, M4, M7. An elevated notice cascades: SMS now, email
         fifteen minutes behind (`cascade.py`). Ada's SMS is refused at the
-        wire; Hal (high-need) likewise; Bea's is accepted. A seat resolves
-        the notice while the emails are held, and they are withdrawn.
+        wire; Hal (high-need) likewise; Bea's is accepted, and after the end
+        her carrier reports it delivered (since #512 that report, not the
+        provider's accept, is reach). A seat resolves the notice while the
+        emails are held, and they are withdrawn.
 
         Ada is ordinary and her one closed channel is the dead SMS: she is
         owed a human, as she would be had she had no email at all.
@@ -302,7 +304,7 @@ class WithdrawnFallback(unittest.TestCase):
         rows = self._rows(notice)
         self.assertEqual({k: v[0] for k, v in rows.items()}, {
             (ada, "sms"): "failed", (hal, "sms"): "failed",
-            (bea, "sms"): "gateway_accepted",
+            (bea, "sms"): "dispatched",
             (ada, "email"): "queued", (hal, "email"): "queued",
             (bea, "email"): "queued"},
             "the cascade did not hold the emails behind the SMS")
@@ -317,6 +319,17 @@ class WithdrawnFallback(unittest.TestCase):
             state, detail = rows[(who, "email")]
             self.assertEqual(state, "endpoint_suppressed")
             self.assertIn("notice resolved: never sent", detail)
+        # Bea is shown reached by her carrier's report — at the store, said
+        # plainly: since #512 (ruling 161) only that report counts as reach,
+        # and SMS-1 has no SMS carrier door.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT receipt_ref FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s AND "
+                        "recipient_ref = %s AND channel = 'sms'",
+                        (T1, notice, bea))
+            receipt = cur.fetchone()[0]
+        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+                   status="delivered", channel="sms")
         self._beat()
 
         self.assertEqual(self._tasks(notice), {
@@ -432,9 +445,12 @@ class WithdrawnFallback(unittest.TestCase):
     def test_e_a_leg_withdrawn_for_ANOTHER_reason_is_not_read_as_ended(self):
         """M6. On an ended notice, Gil's SMS failed and his email was
         withheld `opted_out` at the mint (seated). That leg is not the end's
-        withdrawal, so #868 does not read it as one: his obligation survives
-        his opt-out and he is tasked under `endpoint_suppressed`, exactly as
-        before, never re-worded `channel_failed` by a leg read as stopped.
+        withdrawal, so #868 does not read it as one. Since #512's round one
+        an opt-out that survives never sends, so it no longer holds his last
+        channel open: his dead SMS closes it and he is tasked under
+        `channel_failed`. That word no longer tells this reading apart from
+        the end's; `test_sms_accept_is_dispatched`'s W23 holds the property
+        with a withheld word that ends the obligation.
 
         (A sibling cancelled "delivered first" beside a failed SMS is #512's
         shape and its decision; #868 reads only the end's own mark and pins
@@ -446,7 +462,7 @@ class WithdrawnFallback(unittest.TestCase):
         self._resolve(notice)
         self._beat()
         self.assertEqual(self._tasks(notice), {
-            gil: [("endpoint_suppressed", False, True)]},
+            gil: [("channel_failed", False, True)]},
             "M6: a leg withheld for a reason that is not the notice's end "
             "was read as the end's withdrawal")
 
