@@ -359,6 +359,9 @@ HUMAN_ACTOR_SITES = {
     # longer strings, which this AST count does not see (its ceiling, above).
     # Measured by this sweep at #651's build: 4.
     "appeal.py": (4, ("appeal.opened", "appeal.answered", "appeal.routed")),
+    # issue #892: a witnessed seat's explicit open of a member's card, sealed
+    # in that seat's own name (`record_open`). One mention.
+    "unread.py": (1, ("card.opened",)),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # (and, since PR-120, a SECOND read — `triage/handoff.py`, last below)
     # `store/fold.py` is the refusal itself — the one site that ASKS the
@@ -543,6 +546,9 @@ _HUMAN_ACT_PAYLOADS = {
         "appeal_id": "00000000-0000-4000-8000-0000000000a6",
         "to": "r-okafor", "from": "ops-lead",
         "reason": "Fictional: the holder is away this week."},
+    # issue #892: `unread.record_open` seals nothing but the seat's actor:
+    # the open names the seat, never the report or a word about her.
+    "card.opened": {},
     # PR-120 (0127): the two card-free artifact facts. **Not staged payloads
     # — REQUEST BODIES**, because nobody can type theirs: 0127 derives it
     # (ids, sha256, clock) from the artifact and revocation rows, and its

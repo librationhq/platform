@@ -10,7 +10,7 @@ import unittest
 from unittest import mock
 
 from packages.spine import worker
-from packages.spine import page_delivery
+from packages.spine import page_delivery, unread
 from packages.spine.api import app as api
 from packages.spine.api import console_api
 from packages.spine.tests.walk_attack_case import (
@@ -19,7 +19,8 @@ from packages.spine.tests.walk_attack_case import (
     _terminal, _no_terminal, _confirm_calls, _first_confirm_not_written,
     _reconcile_dropping_answers, _read_in_8x, _b_draft_read_as_approved,
     _resolve_calls, _repeat_applied_again, _typed_line_read_away,
-    _queued_with_other_words, _beat, _beat_beside_a_reader_connection)
+    _queued_with_other_words, _beat, _beat_beside_a_reader_connection,
+    _unread_never_pages, _unread_sweep)
 
 
 class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
@@ -39,6 +40,10 @@ class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
         # (in this run because, with her contest held by no seat, 4c has no
         # seat to answer as: a spread run one cannot have)
         "4": "no seat holds it",
+        # (#892) PROPERTY: a beat whose unread clock pages nobody fails 2.5,
+        # on the pager's count, and no other step (the break is scoped to
+        # 2.5: every later beat runs the real clock)
+        "2.5": "the on-call was not paged once",
     }
     #: R5's non-promise break is R5a's: its observations are R5a's, and
     #: with none left it must print FAILED inside its mark, never NOT BUILT
@@ -90,6 +95,8 @@ class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
                 "0z.1", _queued_with_other_words, _submit)),
             mock.patch.object(console_api, "open_appeals", during(
                 "4", _contest_held_by_no_one, _open_appeals)),
+            mock.patch.object(unread, "sweep", during(
+                "2.5", _unread_never_pages, _unread_sweep)),
         ])
 
     def test_1_6_the_terminal_never_resolves(self):
@@ -126,6 +133,9 @@ class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
 
     def test_4_her_contest_held_by_no_one(self):
         self.assertBroke("4")
+
+    def test_2_5_the_unread_clock_pages_nobody(self):
+        self.assertBroke("2.5")
 
 
 if __name__ == "__main__":

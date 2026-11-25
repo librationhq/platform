@@ -151,6 +151,26 @@ class DispatchAssignment(BaseModel):
     ack_deadline: datetime
 
 
+class DispatchUnreadCard(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    card_id: str
+    channel: str | None
+    waited_minutes: int | None
+    opened: bool
+    #: D2 (DRAFT, `unread.py`): why it paged.
+    reason: str
+
+
+class DispatchUnread(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page_id: str
+    batch_id: str
+    queued: int
+    cards: list[DispatchUnreadCard]
+
+
 class OpenDispatch(BaseModel):
     """Both organs of the one lane. BOTH lists empty is §7.1's best state —
     every page answered, every assignment acknowledged — and the surface
@@ -161,6 +181,12 @@ class OpenDispatch(BaseModel):
 
     pages: list[DispatchPage]
     assignments: list[DispatchAssignment]
+    #: (issue #892) for each unanswered `unread_reports` page, its batch:
+    #: card ids, channel, minutes waited, whether a seat has opened each,
+    #: D2, and how many wait in the door's queue. NO WORDS and NO OPEN: this
+    #: read stays member-data-free, and a read is never an open. Her words
+    #: come only from `GET /cards/{id}/report` after the seat's click.
+    unread: list[DispatchUnread] = []
 
 
 def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
@@ -178,6 +204,11 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
         page_rows = cur.fetchall()
         cur.execute(_ASSIGNMENTS, {"t": tenant_id})
         assignment_rows = cur.fetchall()
+        from packages.spine import unread
+        unread_rows = unread.dispatch_entries(
+            cur, tenant_id=tenant_id,
+            page_ids=[str(r[0]) for r in page_rows
+                      if r[1] == unread.SUBJECT_KIND])
     return OpenDispatch(
         pages=[
             DispatchPage(
@@ -197,4 +228,5 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 assignee_ref=assignee_ref, assigned_at=assigned_at,
                 ack_deadline=ack_deadline)
             for (assignment_id, card_id, assignee_ref, assigned_at,
-                 ack_deadline) in assignment_rows])
+                 ack_deadline) in assignment_rows],
+        unread=[DispatchUnread(**u) for u in unread_rows])

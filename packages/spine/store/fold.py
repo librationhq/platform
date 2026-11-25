@@ -229,6 +229,7 @@ HUMAN_ACT_LITERALS = frozenset({
     # `system_job/appeal.route` and still folds as declared (P-5). A take-over
     # staged with no name is refused here, never folded as the machine's.
     "appeal.routed",
+    "card.opened",             # unread.py — a seat opened her card (#892)
 })
 
 

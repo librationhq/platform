@@ -5,7 +5,7 @@ import {
 import './console-tokens.css'
 import './console-shell.css'
 import { CaseRoom } from './CaseRoom'
-import { Dispatch } from './Dispatch'
+import { Dispatch, UnreadLine } from './Dispatch'
 import { Escalations } from './Escalations'
 import { Holds } from './Holds'
 import { LateDisposition } from './LateDisposition'
@@ -989,6 +989,13 @@ export function ConsoleShell() {
               from this prop. (This read is itself gated (R3), so a signed-out
               browser meets the amber admission rather than a row; the prop
               still travels because the seat can go while the page is open.) */}
+          {/* (issue 892) THE UNREAD LINE, for a signed-in seat: member reports
+              waiting with nobody opening them and no on-call to page (D9,
+              served by the API). Silent otherwise; like every console read
+              since ruling 213 (issue 534) it stands only while a seat does. */}
+          {reading && <SessionRead session={seat}>
+            <UnreadLine signedIn={reading} />
+          </SessionRead>}
           {reading && <SessionRead session={seat}>
             <Escalations seat={who} />
           </SessionRead>}

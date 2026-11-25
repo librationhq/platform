@@ -1179,6 +1179,65 @@ describe('PR-34 gated read context lifetime', () => {
   })
 })
 
+// Issue 892: the always-mounted unread line is a gated read, for a signed-in
+// seat only. Through the shell's own mount: with nobody signed in the console
+// asks for no unread read and shows no line; signed in, the line appears.
+describe('issue 892 — the unread line reads only for a signed-in seat', () => {
+  const UNREAD_LINE = 'No on-call is set: 2 report(s) wait with nobody '
+    + 'opening them, and nobody can be paged.'
+  function unreadLedger(session: Record<string, unknown> | null) {
+    const calls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      calls.push(url)
+      if (url.includes('/session/whoami')) {
+        return Promise.resolve(session
+          ? jsonResponse(session) : jsonResponse({ detail: 'no' }, 401))
+      }
+      // answered with the line whoever asks, so a signed-out read that
+      // slipped through would also show it
+      if (url.endsWith('/api/console/unread')) {
+        return Promise.resolve(jsonResponse({ unpaged: 2, line: UNREAD_LINE }))
+      }
+      if (url.includes('/escalations')) {
+        return Promise.resolve(jsonResponse({ escalations: [] }))
+      }
+      if (url.includes('/quarantine')) {
+        return Promise.resolve(jsonResponse({ quarantined: [] }))
+      }
+      if (url.includes('/console/queue')) {
+        return Promise.resolve(jsonResponse({
+          rows: [], total: 0, assist_banner: null,
+          backlog: { waiting: 0, waiting_tripwire: 0,
+                     oldest_enqueued_at: null, waiting_deferred: 0 },
+        }))
+      }
+      return Promise.resolve(jsonResponse({
+        sends_open: true, thrown_by: null, reason: null }))
+    })
+    return calls
+  }
+
+  it('signed out: no unread read is made and no line is shown', async () => {
+    const calls = unreadLedger(null)
+    const { container } = await at('/console')
+    await waitFor(() => expect(
+      container.querySelector('.console .mast .meta')!.textContent,
+    ).toBe('no operator signed in'))
+    expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy()
+    expect(calls.filter((u) => u.includes('/api/console/unread'))).toEqual([])
+    expect(container.textContent).not.toContain(UNREAD_LINE)
+  })
+
+  it('signed in: the line is read and shown', async () => {
+    const calls = unreadLedger(OPERATOR)
+    const { container } = await at('/console')
+    await waitFor(() => expect(container.textContent).toContain(UNREAD_LINE))
+    expect(calls.filter((u) => u.includes('/api/console/unread')).length)
+      .toBeGreaterThan(0)
+  })
+})
 
 // ============================================================================
 // RULING 213 (2026-10-01; issue 534) — "Every console route requires a witnessed

@@ -77,6 +77,190 @@ import {
 // council's two acts, 2026-08-29 — the sheet's register grew with them).
 // Chrome, not wire words; none claims a person was told anything.
 
+
+// THE UNREAD-REPORT CLOCK ON THE CONSOLE (issue 892, slice one).
+//
+// Two pieces, both small:
+//
+//  * `UnreadBatch` — inside the dispatch lane, under an `unread_reports`
+//    page: the batch's cards as the dispatch read serves them (ids, channel,
+//    minutes waited, D2, and whether a seat has opened each). NO WORDS: the
+//    dispatch read is member-data-free by its own law. A seat OPENS one card
+//    with a click: the click alone sends `POST /api/console/cards/{id}/open`
+//    (the act that stops the clock, sealed in the seat's name), then reads
+//    her words from `GET /api/console/cards/{id}/report`, which writes
+//    nothing. **NEVER ON MOUNT, RELOAD, TAB RESTORE OR RE-READ**: the open is
+//    in the click handler and nowhere else, because a read that recorded an
+//    open would mark forty reports read the moment the on-call signed in.
+//
+//  * `UnreadLine` — the always-mounted line for a signed-in seat: when member
+//    reports wait in a batch that could not be paged (no on-call contact),
+//    it shows D9 with the count, as the server words it.
+//
+// D2 and D9 are the founder's sentences, served by the API from ONE place
+// (`packages/spine/unread.py`, marked DRAFT (A6)); this lane renders them
+// verbatim and authors none. Its own words here are routine labels, on
+// this docketed surface (`UNRULED_SURFACES`' Dispatch.tsx entry).
+
+export type DispatchUnreadCard = {
+  card_id: string
+  channel: string | null
+  waited_minutes: number | null
+  opened: boolean
+  reason: string
+}
+export type DispatchUnread = {
+  page_id: string
+  batch_id: string
+  queued: number
+  cards: DispatchUnreadCard[]
+}
+type Words = {
+  words: string | null
+  withheld: boolean
+  shredded: boolean
+}
+
+function UnreadCard(
+  { c, signedIn }: { c: DispatchUnreadCard; signedIn: boolean },
+) {
+  // ruling 213 (issue 534): the open's answer passes through its `useAct`
+  // (it carries no draft), and the words read through `useConsoleRead`
+  const answer = useAct()
+  const read = useConsoleRead()
+  const [opened, setOpened] = useState(c.opened)
+  const [words, setWords] = useState<Words | null>(null)
+  const [said, setSaid] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  // THE ONE PLACE THE OPEN IS SENT: this handler, run by the seat's click
+  // (or Enter/Space on the button, the same event).
+  async function open() {
+    setBusy(true)
+    setSaid('')
+    try {
+      // the lane's own act wire (`post`, below): the server's own detail
+      // surfaced whole, the honest fallback otherwise
+      await post(`/api/console/cards/${c.card_id}/open`, {},
+                 'the open was refused', answer)
+      setOpened(true)
+      const w = await read(`/api/console/cards/${c.card_id}/report`)
+      if (!w.ok) throw new Error(`the report could not be read (${w.status})`)
+      setWords(await w.json() as Words)
+      setSaid('Opened. The report is shown below.')
+    } catch (err) {
+      setSaid((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="unread-card">
+      <span className="mono">{c.card_id}</span>
+      {c.channel && <> {'·'} <span className="mono">{c.channel}</span></>}
+      {/* D2 only while nobody has opened it: the server serves it only for
+          a card nobody had opened when the lane was read, and the seat's
+          own click here opens it, so the row stops saying it at once. */}
+      {!opened && c.reason && <> {'·'} <span>{c.reason}</span></>}
+      {opened && <> {'·'} <span>opened</span></>}
+      {signedIn && !words && (
+        <>
+          {' '}
+          <button type="button" onClick={open} disabled={busy}>
+            Open this report
+          </button>
+        </>
+      )}
+      <p role="status" aria-live="polite" className="unread-said">
+        {said}
+      </p>
+      {words && (words.words !== null
+        ? <blockquote className="unread-words">{words.words}</blockquote>
+        : <p className="unread-words">
+            {words.withheld
+              ? 'Its words are withheld by the reporter shield.'
+              : 'Its words were destroyed at the reporter’s request.'}
+          </p>)}
+    </li>
+  )
+}
+
+export function UnreadBatch(
+  { batch, signedIn }: { batch: DispatchUnread; signedIn: boolean },
+) {
+  return (
+    <div className="unread-batch">
+      <ul aria-label="The reports this page named">
+        {batch.cards.map((c) => (
+          <UnreadCard key={c.card_id} c={c} signedIn={signedIn} />
+        ))}
+      </ul>
+      {batch.queued > 0 && (
+        <p>{`${batch.queued} more wait in the door's queue.`}</p>
+      )}
+    </div>
+  )
+}
+
+/** THE LANE'S ONE FAILED-READ READER, shared by the dispatch read and the
+ *  unread line (issue 892): the server's own `detail` first, the read-fail
+ *  fallback otherwise. Always throws. */
+async function readFailed(r: Response): Promise<never> {
+  const parsed = await r.json().catch(() => null)
+  const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+  // ⚑ the read-fail fallback — the server's own `detail` first.
+  throw new Error(detail || `the read failed (${r.status})`)
+}
+
+// DRAFT (A6): operator words, unseated. The unread line's own failed-read
+// lead, listed for seating on issue 639 beside D2, D9 and P1.
+const UNREAD_LINE_UNREAD = 'whether reports wait that nobody can be paged about could not be read'
+
+export function UnreadLine({ signedIn }: { signedIn: boolean }) {
+  // ruling 213 (issue 534): a console read, through the session seam
+  const read = useConsoleRead()
+  const [line, setLine] = useState<string | null>(null)
+  const [refused, setRefused] = useState<string | null>(null)
+  useEffect(() => {
+    if (!signedIn) return
+    let live = true
+    read('/api/console/unread')
+      .then(async (r) => {
+        if (r.ok) return r.json()
+        // the dispatch lane's own reader for its failed read
+        return readFailed(r)
+      })
+      .then((got) => {
+        if (!live) return
+        if (got && typeof got.line === 'string') setLine(got.line)
+        else if (!got || got.line !== null) {
+          setRefused('the read answered with no record')
+        }
+      })
+      .catch((err: Error) => { if (live) setRefused(err.message) })
+    return () => { live = false }
+  }, [signedIn, read])
+  if (!signedIn) return null
+  if (refused) {
+    // §7.3 / DON'T 2, as the dispatch lane admits its own failed read: a
+    // line that could not be read is said, NEVER shown as the calm of no
+    // line (the same screen as "nothing waits").
+    return (
+      <p className="escrefused" role="status">
+        <b>{UNREAD_LINE_UNREAD}</b>
+        {` — ${refused}`}
+      </p>
+    )
+  }
+  if (!line) return null
+  return (
+    <p className="escrefused" role="status">
+      <b>{line}</b>
+    </p>
+  )
+}
+
 /** The wire contract, mirroring `console/dispatch_read.py`'s models — typed
  *  so a field the read renames breaks this file rather than blanking the
  *  surface (the siblings' fixture-honesty rule). */
@@ -102,6 +286,9 @@ export type DispatchAssignment = {
 export type OpenDispatch = {
   pages: DispatchPage[]
   assignments: DispatchAssignment[]
+  /** (issue 892) the batch under each `unread_reports` page: ids, minutes,
+   *  D2 — never words. Absent on a read that predates the clock. */
+  unread?: DispatchUnread[]
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -752,8 +939,9 @@ function AssignAct(
  *  nothing broke, an answer is owed). Loud is gated on the record's mark,
  *  never on a client clock. */
 function PageRow(
-  { p, seat, onActed }:
-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+  { p, seat, onActed, unread }:
+  { p: DispatchPage; seat: Seat | null; onActed: () => void
+    unread?: DispatchUnread },
 ) {
   const stale = p.stale_sealed_at !== null
   return (
@@ -779,6 +967,9 @@ function PageRow(
         {' · '}
         {ackState(p.ack_deadline)}
       </div>
+      {/* (issue 892) the reports nobody has opened, by id — her words only
+          after a seat's click opens one card. */}
+      {unread && <UnreadBatch batch={unread} signedIn={seat !== null} />}
       <AckPageAct p={p} seat={seat} onActed={onActed} />
       {typeof p.manual_required_at === 'string' &&
         <ManualFallbackAct p={p} seat={seat} onActed={onActed} />}
@@ -845,10 +1036,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
           throw new Error('no operator is signed in — pages and '
             + 'assignments answer only to a witnessed seat')
         }
-        const parsed = await r.json().catch(() => null)
-        const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
-        // ⚑ the read-fail fallback — the server's own `detail` first.
-        throw new Error(detail || `the read failed (${r.status})`)
+        return readFailed(r)
       })
       // A 200 must carry the WHOLE contract — both arrays. A body that
       // parses but is not that shape answered nothing in the contract;
@@ -906,7 +1094,8 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
               + ' unanswered · a named answer is owed'}
           </div>
           {data.pages.map((p) => (
-            <PageRow key={p.page_id} p={p} seat={seat} onActed={onActed} />
+            <PageRow key={p.page_id} p={p} seat={seat} onActed={onActed}
+                     unread={data.unread?.find((u) => u.page_id === p.page_id)} />
           ))}
         </div>
       )}

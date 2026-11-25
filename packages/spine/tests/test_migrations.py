@@ -1517,6 +1517,17 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # word's own positive and negative probes are in test_appeal_clock.py.
     # The number is the next free on main; re-key with the migration.
     "0142": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # Issue #892 (the stem a_report_nobody_opened_pages_the_on_call; the
+    # number re-keys with the migration): TWO drops, 0142's discipline.
+    # (a) the page lane's subject vocabulary restated whole from its newest
+    # statement (0142) with one word appended, unread_reports: a page for
+    # member-door reports no signed-in seat has opened names their batch.
+    # (b) send_policy_value_is_typed restated whole from its newest
+    # statement (0142), every prior arm byte-identical, one arm added:
+    # unread_report_page, {"minutes": a whole number from 1 to 240} and no
+    # other field, its first row the founder's "15 min, any hour".
+    # Witnessed live by test_unread_clock.py (the page, the clock's number).
+    "0144": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1593,6 +1604,7 @@ _WEAKENING = re.compile(
     # Re-measured 2026-11-22 (issue #634, 0142): the appeal clock's row and
     # truncate guards make 118 ALWAYS, and spine.appeal_clocks 70 RLS; 116
     # and 69 are history. Issue #651's 0143 keeper makes 119 ALWAYS.
+    # Issue #892's unread-report clock makes 123 ALWAYS and 72 RLS.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1673,6 +1685,8 @@ KNOWN_WIDENINGS = {
     ("0127", "spine.pages.subject_kind", "0121", ("emergency_handoff",)),
     # issue #634: the unanswered appeal's page joins 0127's four subjects.
     ("0142", "spine.pages.subject_kind", "0127", ("appeal_unanswered",)),
+    # issue #892: the unread-report batch's page joins 0142's five subjects.
+    ("0144", "spine.pages.subject_kind", "0142", ("unread_reports",)),
 
     ("0031", "spine.releases.kind", "0005", ("graph",)),
     ("0070", "spine.delivery_projections.state", "0006",
@@ -2023,7 +2037,10 @@ class TestMigrationCorpus(unittest.TestCase):
         and operator_roles RLS table; planned 0138 only replaces the zone
         CHECK. The full 138-file union therefore carries 116 and 69.
         #634's 0142 makes it 118 and 70; #651's 0143, the keeper of an
-        appeal act's moment, 119 and 70.
+        appeal act's moment, 119 and 70. #892's unread-report clock (the
+        stem a_report_nobody_opened_pages_the_on_call) adds four ALWAYS
+        guards (each kept table's row and truncate triggers) and two RLS
+        tables: 123 and 72.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -2065,15 +2082,18 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-11-25 (issue #651, 0143): 119 = 118 plus the
         # keeper of an appeal act's moment, one ALWAYS row trigger; ENABLE
         # RLS stays 70.
+        # Re-measured 2026-11-24 (issue #892, the unread-report clock): 123 =
+        # 119 plus the row and truncate guards of spine.unread_batches and
+        # spine.open_clocks; ENABLE RLS 72 = 70 plus those two tables.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 119,
+                for s in stripped), 123,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 70,
+                               re.IGNORECASE)) for s in stripped), 72,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 

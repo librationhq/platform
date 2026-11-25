@@ -750,6 +750,9 @@ CLOSED_LITERALS = frozenset({
     "claim.reratified",
     "appeal.opened", "appeal.routed", "appeal.answered",
     "card.merged", "card.reopened", "card.reterminalized",
+    # issue #892: a witnessed seat opened a member's card (the unread-report
+    # clock's stop); sealed by `unread.record_open`, no state moves with it
+    "card.opened",
     "verification.class_selected", "verification.ride_back_sent",
     "verification.sample_sent", "verification.confirmed",
     "verification.unobtainable",

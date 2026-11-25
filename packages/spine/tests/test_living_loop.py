@@ -1301,7 +1301,13 @@ class LivingLoop(unittest.TestCase):
             worker._STOPPING = False
         self.assertEqual(
             stopped["stopped_before"],
-            ["emergency_handoff", "understanding", "lifecycle", "dispatch", "last_inch", "chain",
+            ["emergency_handoff",
+             # the unread-report clock (issue #892): right after the
+             # emergency handoff, before the slow organs, so its page is not
+             # held back; it honours a stop like every sibling (its delivery
+             # pass runs only when it wrote a page, so a stop never lists it)
+             "unread",
+             "understanding", "lifecycle", "dispatch", "last_inch", "chain",
              # organ 10 (2026-09-24, D-7): the terminal — right after the
              # chain, and it honours a stop like every sibling.
              "terminal",

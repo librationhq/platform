@@ -3181,6 +3181,63 @@ class AckIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+@router.get("/cards/{card_id}/report")
+def console_card_report(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """HER WORDS, FOR A WITNESSED SEAT (issue #892). Read through the
+    queue's own shielded projection (`unread.read_words`: `console.queue`
+    as `spine_console_reader`, so an elevated shield withholds them), and
+    only for a card one of the two ordinary member doors made. A READ: it
+    writes nothing, and it is never an open — the console sends the open
+    act from the seat's click, never from this read. The flat 404 for a
+    card this seat cannot see, a closed card, or another door's card."""
+    from packages.spine import unread
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        got = unread.read_words(conn, tenant_id=tenant_id,
+                                card_id=str(card_id))
+    if got is None:
+        raise HTTPException(status_code=404, detail=_FLAT_MISS)
+    return got
+
+
+@router.post("/cards/{card_id}/open")
+def console_open_card(
+    card_id: uuid.UUID, body: AckIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """THE SEAT OPENS HER CARD, BY NAME (issue #892): the act that stops the
+    unread-report clock. The first open records the seat and the moment and
+    seals `card.opened` in the seat's name; a later open changes nothing
+    (an open, once recorded, stands). The body is empty and forbidden to be
+    more: the actor is the session's. The flat 404 for a card no ordinary
+    member door made."""
+    from packages.spine import unread
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        got = unread.record_open(conn, tenant_id=tenant_id,
+                                 card_id=str(card_id),
+                                 handle=operator.handle)
+    if got is None:
+        raise HTTPException(status_code=404, detail=_FLAT_MISS)
+    return got
+
+
+@router.get("/unread")
+def console_unread_posture(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """THE ALWAYS-MOUNTED LINE (issue #892): how many member reports wait in
+    a batch that could not be paged because no on-call contact is set, and
+    D9 (DRAFT, `unread.py`) whenever any do. Counts only, never a report."""
+    from packages.spine import unread
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return unread.posture(conn, tenant_id=tenant_id)
+
+
 @router.post("/pages/{page_id}/acknowledge")
 def console_acknowledge_page(
     page_id: uuid.UUID, body: AckIn,

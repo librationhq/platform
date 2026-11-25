@@ -172,6 +172,9 @@ SEAT_ACT_LITERALS = frozenset({
     # _actor`), and `human_confirmed`, which copies the `_actor` of the
     # seat's own `redirect.handoff_confirmed`. No member value reaches either.
     "redirect.handoff_progress",
+    # (issue #892) a witnessed seat opened a member's card: the explicit act
+    # that stops the unread-report clock, sealed in the seat's own name
+    "card.opened",
 })
 
 #: 0002's CHECK vocabulary for `spine.events.actor_type`, less the person:

@@ -609,6 +609,20 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
             if _frozen(cur, tenant_id, out):
                 out["held"] += 1
                 return  # no row, no wire
+            # #892: an unread-report page names its counts, read here under
+            # the page lock and before the try is written (a database error
+            # is the database's, never the wire's); a count of zero is not
+            # sent and writes no try (P1, DRAFT in `unread.py`).
+            from packages.spine import unread
+            body = (BACKUP_BODY if slot == "backup" else PAGE_BODY).format(
+                page_id=page_id)
+            text = unread.page_text(cur, tenant_id=tenant_id,
+                                    page_id=str(page_id))
+            if text == "":
+                out["nothing_waits"] = out.get("nothing_waits", 0) + 1
+                return  # no row, no wire
+            if text is not None and slot != "backup":
+                body = text
             cur.execute(
                 "INSERT INTO spine.page_delivery_attempts (tenant_id, "
                 "attempt_id, page_id, slot, try_no, roster_revision, "
@@ -639,9 +653,8 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
             if cur.fetchone() is None:
                 return  # answered, or another worker holds this try
     try:
-        body = BACKUP_BODY if slot == "backup" else PAGE_BODY
         provider_ref = wire.send(endpoint=endpoint,
-                                 body=body.format(page_id=page_id),
+                                 body=body,
                                  client_ref=str(client_ref))
         outcome = "accepted"
     except SendRefused:
