@@ -102,8 +102,9 @@ SEAL_KEYS = ["approval_id", "approved_count", "cause", "classification",
 #: Row 6's numbers, read from the ONE copy the build reuses (D-14).
 P, Q, ABSOLUTE = _SEEDS["D048-row6"]
 #: How long a fixture waits for a runner to reach a step it has already been
-#: told to take. A bound on the MACHINE, never on the product: its expiry
-#: raises `CannotJudge`, which says nothing of what the product does.
+#: told to take. Its expiry raises `CannotJudge`, never a verdict. A stalled
+#: runner reaches it, and so does a product that hangs in Python with no
+#: statement running (a hang inside a statement is cut by the guard first).
 SLOW_BOUND = 120
 #: W5 judges the race only when the organ's park write began to WAIT at most
 #: this long after the human did, both read from `pg_locks` (#874, part B).
@@ -135,31 +136,53 @@ class HangGuardFired(CannotJudge):
 #: decides how soon a hang is reported, since its expiry is `HangGuardFired`.
 HANG_GUARD_MS = 10_000
 HANG_GUARD = f"{HANG_GUARD_MS}ms"
+#: A cancellation is the guard's when the call's span on the client's clock is
+#: at least this fraction of `HANG_GUARD_MS` (9 500 ms). The database arms its
+#: timer by its own clock, and that clock moves against the client's: on a
+#: loaded runner, over 10 s windows, it ran ahead of the client's monotonic
+#: clock by up to 11.37 ms (in 741 windows, beyond each sample's round trip;
+#: never when quiet), while the guard's own cancellation outlasted 10 000 ms
+#: by only 0.6 ms quiet. So "at least 10 000 ms" could miss it on a correct
+#: product (#930, round two). DECLARED REACH: a product statement, or a
+#: product timeout, of 9.5 s or more is read as the guard (before, 10 s or
+#: more). The guard still tells itself from a product timeout in the hundreds
+#: of milliseconds (#886's P4 is 250 ms), almost forty times shorter.
+HANG_GUARD_FRACTION = 0.95
 #: The connections whose statement the guard has cancelled.
 _GUARD_CANCELLED = weakref.WeakSet()
+
+
+def _the_guards_cancellation(exc, span):
+    """Whether `exc`, raised by a call that took `span` seconds on the
+    client's monotonic clock, is the hang guard's own cancellation: a
+    statement-timeout `QueryCanceled` whose call took at least
+    `HANG_GUARD_FRACTION` of `HANG_GUARD_MS`. Pure: no clock, no database."""
+    return (isinstance(exc, psycopg.errors.QueryCanceled)
+            and "statement timeout" in str(exc)
+            and span >= HANG_GUARD_FRACTION * HANG_GUARD_MS / 1000)
 
 
 class _GuardedCursor(psycopg.Cursor):
     """Every cursor of a witness's connection. It times each call with the
     client's own monotonic clock. When a statement is cancelled by a
     statement timeout, the connection is marked as the hang guard's ONLY if
-    the call took at least `HANG_GUARD_MS`. The server's timer starts only
-    once it has received the statement, and the client sees the error only
-    after the server cancels it, so the client's span always contains the
-    server's whole timer: the guard's own cancellation always takes at least
-    the guard, with parameters or without, however long the statement sat
-    before Execute (#874, part B). A shorter statement timeout, the
-    product's own, takes less, unless the runner stalls the call to the
-    guard's length. The exception is re-raised either way: the product still
-    sees its own exception, the fixture knows whose it was."""
+    `_the_guards_cancellation` says so. The server's timer starts only once
+    it has received the statement, and the client sees the error only after
+    the server cancels it, so the client's span contains the server's whole
+    timer, with parameters or without, however long the statement sat
+    before Execute (#874, part B), up to the few milliseconds by which the
+    server's clock can run ahead of the client's: hence the fraction. A
+    product's own shorter statement timeout takes less, unless the runner
+    stalls the call to that length. The exception is re-raised either way:
+    the product still sees its own exception, the fixture knows whose it
+    was."""
 
     def execute(self, *args, **kwargs):
         began = time.monotonic()
         try:
             return super().execute(*args, **kwargs)
         except psycopg.errors.QueryCanceled as exc:
-            if ("statement timeout" in str(exc)
-                    and time.monotonic() - began >= HANG_GUARD_MS / 1000):
+            if _the_guards_cancellation(exc, time.monotonic() - began):
                 _GUARD_CANCELLED.add(self.connection)
             raise
 
@@ -309,6 +332,25 @@ class Guard(unittest.TestCase):
             with self.subTest(baseline=baseline, changed=changed):
                 self.assertIs(
                     exceeds_guard(changed=changed, baseline=baseline), parks)
+
+
+class HangGuardReading(unittest.TestCase):
+    """The hang guard's own cancellation, told from a product's, given only
+    the cancellation and its span. The failures it witnesses (#930, round
+    two): a guard cancellation a few milliseconds short on the client's
+    clock read as the product's (a chance red on a correct product); and a
+    product's own short timeout read as the guard (a defect excused)."""
+
+    def test_the_GUARDS_CANCELLATION_is_read_by_its_SPAN(self):
+        cancelled = psycopg.errors.QueryCanceled(
+            "canceling statement due to statement timeout")
+        for span, the_guards in ((9.990, True),     # the clock ran ahead
+                                 (10.000, True),
+                                 (9.400, False),
+                                 (0.250, False)):   # #886's P4
+            with self.subTest(span=span):
+                self.assertIs(_the_guards_cancellation(cancelled, span),
+                              the_guards)
 
 
 class LivingAudienceEdges(_Campus, unittest.TestCase):
