@@ -37,9 +37,12 @@ rather than quietly re-seated:**
     open the task with NO clock. That MOVED the SMS half of
     `test_the_TIMEOUT_is_a_BOUNDARY_and_it_is_PER_CHANNEL`: a `failed` SMS
     29 minutes old used to be "inside the window, not yet unreached" and
-    is now unreached on sight. The migration-free consequence is measured
+    is now unreached on sight. ~~The migration-free consequence is measured
     and stated there — the ratified SMS window has nothing left to time,
-    because an SMS's accept rung IS the bar.
+    because an SMS's accept rung IS the bar.~~ *(Corrected by #512, SMS-1,
+    founder ruling 161: an SMS provider's accept is `dispatched`, below the
+    bar, so the SMS 30 times every text no carrier has confirmed;
+    `test_sms_accept_is_dispatched` witnesses it through the beat.)*
   * **R6 · FLAG 3** — the task-opening seals `restore_reach.opened`
     (minted in 0094), witnessed here through the fold into
     `spine.events`, because "staged" and "sealed" are different claims.
@@ -159,12 +162,18 @@ class RestoreReach(unittest.TestCase):
         return drafted["notice_id"]
 
     def _row(self, notice, ref, channel, state, *, ago_minutes=None,
-             detail=None, conn=None, tenant=T1):
+             ago=None, detail=None, conn=None, tenant=T1):
         """One delivery projection, seated. `ago_minutes` is the ACCEPT
         MOMENT — the honest dispatch anchor (0089), NULL when the bytes
-        never left."""
-        accepted = (None if ago_minutes is None
-                    else f"now() - interval '{ago_minutes} minutes'")
+        never left; `ago` gives it as an interval's own text instead, for
+        an edge finer than a minute.
+
+        The moment is relative to `now()`, the TRANSACTION's timestamp: a
+        witness that seats and reads inside one transaction holds the
+        row's age exactly, whatever the wall clock does in between."""
+        if ago_minutes is not None:
+            ago = f"{ago_minutes} minutes"
+        accepted = None if ago is None else f"now() - interval '{ago}'"
         with (conn or self.conn).cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
@@ -172,7 +181,7 @@ class RestoreReach(unittest.TestCase):
                 f"detail, accepted_at) VALUES (%s,%s,%s,%s,%s,%s,%s,"
                 f"{accepted or 'NULL'})",
                 (tenant, notice, ref, channel,
-                 "+15550142" if channel == "sms" else "r@example.edu",
+                 "+12015550142" if channel == "sms" else "r@example.edu",
                  state, detail))
 
     def _people(self, rows):
@@ -201,38 +210,61 @@ class RestoreReach(unittest.TestCase):
         does not wait out a window — so the 29-minute row is unreached on
         sight and the old assertion is now the opposite of the law.
 
-        **AND THE MEASURED CONSEQUENCE, STATED:** the ratified SMS
-        30-minute window now times NOTHING REACHABLE. An SMS's accept rung
-        IS `gateway_accepted` (`_ACCEPT_STATE`), which is AT canon's bar —
-        so an SMS row carrying an `accepted_at` is either reached or
-        `failed`, and `failed` fast-paths. There is no constructible SMS
-        row that waits an SMS clock, which is why no leg of this test
-        measures one any more. The row stays ratified and stays READ (an
+        ~~**AND THE MEASURED CONSEQUENCE, STATED:** the ratified SMS
+        30-minute window now times NOTHING REACHABLE.~~ *(Corrected by #512,
+        SMS-1, founder ruling 161: an SMS provider's accept is `dispatched`,
+        below canon's bar, so an SMS row waits its 30 minutes for the
+        carrier's report; the clock's two sides are witnessed through the
+        beat in `test_sms_accept_is_dispatched`, W1. This test keeps the
+        dead-channel fast path it pins.)* The row stays ratified and stays READ (an
         unseeded one still refuses, two tests down); it simply has nothing
         left to time. EMAIL's 60 is the live clock, and it is witnessed on
         both sides here.
 
         SABOTAGE (`<=` flipped to `>=` in `_CLOSED`): the email legs cross
-        — 59 appears and 61 vanishes. SABOTAGE (one timeout read for both
-        channels): with the SMS legs no longer clock-driven this test
-        stops seeing it, and `test_an_UNSEEDED_timeout_REFUSES` plus the
-        harness's own value pins are what hold the two numbers apart."""
-        n = self._notice("main", members=[
-            "rr-sms-early", "rr-sms-late", "rr-mail-early", "rr-mail-late"])
-        # SMS reaches its accept rung AT `gateway_accepted` (§5.6a: a
-        # provider accept IS that channel's gateway fact) and is demoted
-        # by the carrier's own DLR — so an unreached SMS is a row that
-        # WAS accepted and then failed. R6 flag 5: that row is DEAD, at
-        # 29 minutes exactly as much as at 31.
-        self._row(n, "rr-sms-early", "sms", "failed", ago_minutes=29)
-        self._row(n, "rr-sms-late", "sms", "failed", ago_minutes=31)
-        # EMAIL's accept rung is `dispatched` — our ESP took it. The
-        # recipient's own MX has not answered, so the row sits BELOW
-        # gateway-accepted for as long as the mail server stays silent.
-        self._row(n, "rr-mail-early", "email", "dispatched", ago_minutes=59)
-        self._row(n, "rr-mail-late", "email", "dispatched", ago_minutes=61)
+        — 59 appears and 61 vanishes. SABOTAGE (`<=` made `<`): the row at
+        exactly 60 vanishes. SABOTAGE (the email window read as 59): 59
+        and the row one microsecond inside 60 appear. SABOTAGE (one timeout
+        read for both channels): with the SMS legs no longer clock-driven
+        this test stops seeing it, and nothing here holds the two numbers
+        apart (`test_an_UNSEEDED_timeout_REFUSES` and the value pins check
+        only that each policy row is present and carries its value). What
+        makes the swap harmless is that no row the product writes can show
+        it: an SMS row with an accept moment is either reached or failed.
 
-        rows = derive_unreached(self.conn, tenant_id=T1, notice_id=n)
+        **THE ROWS' AGES ARE HELD BY CONSTRUCTION, NOT BY A MARGIN (#874).**
+        The sweep reads `now()`, the transaction's timestamp, and takes no
+        clock of ours; so every row is seated against that same `now()` in
+        the SAME transaction as the read, and no wall-clock time a slow
+        runner spends between the seat and the read can age a row. Before,
+        `rr-mail-early` was seated in one statement and read in another,
+        and turned unreached if more than 60 seconds passed between them."""
+        n = self._notice("main", members=[
+            "rr-sms-early", "rr-sms-late", "rr-mail-early", "rr-mail-inside",
+            "rr-mail-edge", "rr-mail-late"])
+        with self.conn.transaction():
+            # An SMS the carrier failed is DEAD (R6 flag 5), at 29 minutes
+            # exactly as much as at 31. (Since #512 the provider's accept
+            # is `dispatched` and the carrier's "failed" moves it to
+            # `failed`.)
+            self._row(n, "rr-sms-early", "sms", "failed", ago_minutes=29)
+            self._row(n, "rr-sms-late", "sms", "failed", ago_minutes=31)
+            # EMAIL's accept rung is `dispatched` — our ESP took it. The
+            # recipient's own MX has not answered, so the row sits BELOW
+            # gateway-accepted for as long as the mail server stays silent.
+            self._row(n, "rr-mail-early", "email", "dispatched",
+                      ago_minutes=59)
+            # The edge itself, from both sides at the timestamp's own
+            # resolution: one microsecond inside the window, and exactly
+            # on it (`_CLOSED`'s `<=` makes the edge itself unreached).
+            self._row(n, "rr-mail-inside", "email", "dispatched",
+                      ago="59 minutes 59.999999 seconds")
+            self._row(n, "rr-mail-edge", "email", "dispatched",
+                      ago_minutes=60)
+            self._row(n, "rr-mail-late", "email", "dispatched",
+                      ago_minutes=61)
+
+            rows = derive_unreached(self.conn, tenant_id=T1, notice_id=n)
         found = self._people(rows)
         reasons = {r["member_ref"]: r["reason"] for r in rows}
         self.assertIn("rr-mail-late", found,
@@ -242,6 +274,13 @@ class RestoreReach(unittest.TestCase):
                          "59 minutes is INSIDE the ratified email window — "
                          "calling it unreached opens a task on a person the "
                          "machine may still reach")
+        self.assertNotIn("rr-mail-inside", found,
+                         "one microsecond short of 60 minutes is still "
+                         "INSIDE the ratified email window")
+        self.assertIn("rr-mail-edge", found,
+                      "EXACTLY 60 minutes past an email dispatch is "
+                      "UNREACHED — the ratified window has run out")
+        self.assertEqual(reasons.get("rr-mail-edge"), "unreached_timeout")
         self.assertEqual(reasons.get("rr-mail-late"), "unreached_timeout",
                          "a window that ran out is a CLOCK, and the human "
                          "working the last inch is owed that word")
@@ -326,9 +365,10 @@ class RestoreReach(unittest.TestCase):
         assertion that cannot fail is worse than no assertion. Email's 60
         is the one live clock and it is what this measures.
 
-        SABOTAGE (`<=` → `<`): this person vanishes and this is the only
-        witness that goes red; the 59/61 legs one test up straddle the
-        edge and cannot see it."""
+        SABOTAGE (`<=` → `<`): this person vanishes and this witness goes
+        red; the 59/61 legs one test up straddle the edge and cannot see
+        it, though since #874 that test's own exact-60 row goes red with
+        this one."""
         n = self._notice("edge", members=["rr-edge-mail"])
         with self.conn.transaction():
             self._row(n, "rr-edge-mail", "email", "dispatched",

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
-road/attack_status.py, road/decide.py, road/clone-for-agents, and of the two workflow files as text. No network;
+road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
 import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from unittest.mock import patch
@@ -73,6 +73,16 @@ def commit(repo, message, **files):
         put(repo, name, text)
     git(repo, "add", "-A"); git(repo, "commit", "-qm", message)
     return git(repo, "rev-parse", "HEAD")
+
+
+def a_path_of(n, name=255):
+    """A relative path of exactly n bytes: names of `name` bytes, the last one ending in `.md`."""
+    segs, left = [], n
+    while left > name:
+        segs.append("b" * name); left -= name + 1
+    if left < 4:
+        k = 4 - left; segs[-1] = segs[-1][:-k]; left += k
+    return "/".join(segs + ["c" * (left - 3) + ".md"])
 
 
 class Tmp(unittest.TestCase):
@@ -853,6 +863,166 @@ class DependencyLocks(Tmp):
                 self.assertIn("digest", message)
 
 
+class PortablePathAdoption(Tmp):
+    def new_notes_tree(self):
+        git(self.dir, "init", "-q", "-b", "main")
+        put(self.dir, "notes/field.md", "A fictional field note.\n")
+        git(self.dir, "add", ".")
+        git(self.dir, "commit", "-qm", "Record a fictional note")
+        return git(self.dir, "rev-parse", "HEAD")
+
+    def test_normal_git_listings_are_scanned_and_failed_listings_refuse(self):
+        base = self.new_notes_tree()
+        names = {"notes/Résumé.md", "notes/日本語.md", "notes/मराठी.md", "notes/Ελληνικά.md"}
+        for name in names:
+            put(self.dir, name, "Another fictional note.\n")
+        found = fast.change(self.dir, base)
+        self.assertEqual(len(found[1]), len(names))
+        self.assertEqual(fast.check_scan(self.dir, found)[0], "ok")
+        ordinary_git = fast._git
+        for command in ("diff", "ls-files"):
+            def unavailable(tree, *args):
+                if args[0] == command:
+                    return subprocess.CompletedProcess(args, 1, stdout=b"", stderr=b"read failed")
+                return ordinary_git(tree, *args)
+
+            with self.subTest(command=command), patch.object(fast, "_git", unavailable):
+                with self.assertRaisesRegex(RuntimeError, "Git could not list"):
+                    fast.change(self.dir, base)
+
+    def test_unsupported_changed_metadata_refuses_before_scan(self):
+        for name in ("notes/reserved-\u0378.md", "notes/harp-\U0001fa89.md",
+                     os.fsdecode(b"notes/record-\xff.md")):
+            with patch.object(fast.scan, "scan_change", return_value=[]) as scan:
+                verdict, message = fast.check_scan(self.dir, ("fictional-tree", [("A", name)], []))
+            self.assertEqual(verdict, "FAIL")
+            self.assertIn("portable Unicode", message)
+            self.assertNotIn(name, message)
+            scan.assert_not_called()
+
+    def test_unavailable_tree_inventory_does_not_pass_as_empty(self):
+        unavailable = subprocess.CompletedProcess(["git", "ls-tree"], 1, stdout=b"", stderr=b"read failed")
+        with patch.object(fast.subprocess, "run", return_value=unavailable), \
+                patch.object(fast.scan, "scan_change", return_value=[]) as scan:
+            verdict, message = fast.check_scan(self.dir, ("fictional-tree", [], []))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("the tree the change starts from cannot be listed", message)
+        scan.assert_not_called()
+
+    def test_unavailable_inventory_stops_test_source_discovery(self):
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=RuntimeError("Git could not list the changed tracked files")), \
+                patch.object(fast.suite, "oracle_rows", side_effect=AssertionError("read test inputs")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", self.dir]), 1)
+        self.assertIn("Git could not list the changed tracked files", stdout.getvalue())
+        read.assert_not_called()
+
+    def test_blocking_inventory_stops_before_candidate_reads(self):
+        changes = [("M", "notes/first.md"), ("A", "notes/second.md")]
+        finding = [[path for _status, path in changes]]
+        stdout = io.StringIO()
+        forbidden = AssertionError("read candidate inputs after metadata refusal")
+        with patch.object(fast, "change", return_value=("fictional-tree", changes, [])), \
+                patch.object(fast, "inspect_names", return_value=finding) as inventory, \
+                patch.object(fast.tier, "load_map", side_effect=forbidden) as load_map, \
+                patch.object(fast.suite, "oracle_rows", side_effect=forbidden) as oracle_rows, \
+                patch.object(fast.suite, "no_database", side_effect=forbidden) as discover, \
+                patch.object(fast.scan, "scan_change", side_effect=forbidden) as scan, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", self.dir]), 1)
+        inventory.assert_called_once()
+        for reader in (load_map, oracle_rows, discover, scan):
+            reader.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("two names in the tree that are one", output)
+        self.assertIn("changed path 1, 2 of 2", output)
+        self.assertIn("check-fast: FAIL", output)
+        for _status, path in changes:
+            self.assertNotIn(path, output)
+
+    def test_unsupported_tree_metadata_stops_test_source_discovery(self):
+        name = "notes/reserved-\u0378.md"
+        stdout = io.StringIO()
+        with patch.object(fast, "change", return_value=("fictional-tree", [], [])), \
+                patch.object(fast, "tree_after", return_value={name}), \
+                patch.object(fast.suite, "oracle_rows", side_effect=AssertionError("read test inputs")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", self.dir]), 1)
+        self.assertIn("proposed tree: name contains a character outside portable Unicode", stdout.getvalue())
+        self.assertNotIn(name, stdout.getvalue())
+        read.assert_not_called()
+
+    def test_a_path_over_the_bound_stops_before_test_discovery(self):
+        """#747: refused at the inventory, by position, before any test input is read."""
+        long = a_path_of(513)
+        for label, changes, tree in (("a changed path", [("A", long)], {long}), ("the proposed tree", [], {"notes/x.md", long})):
+            stdout = io.StringIO()
+            with self.subTest(label=label), patch.object(fast, "change", return_value=("fictional-tree", changes, [])), \
+                    patch.object(fast, "tree_after", return_value=tree), \
+                    patch.object(fast.suite, "oracle_rows", side_effect=AssertionError("read test inputs")) as read, \
+                    contextlib.redirect_stdout(stdout):
+                self.assertEqual(fast.main(["--tree", self.dir]), 1)
+                self.assertIn("longer than", stdout.getvalue())
+                self.assertNotIn(long, stdout.getvalue())
+                read.assert_not_called()
+
+    def test_mixed_metadata_keeps_valid_tier_reasons_without_naming_the_refused_path(self):
+        known = "field-notes/report.txt"
+        unavailable = "field-notes/reserved-\u0378.txt"
+        changes = put(self.dir, "changes", f"A\t{known}\nA\t{unavailable}\n")
+        stdout = io.StringIO()
+        with patch.object(tier, "read_tests", side_effect=AssertionError("read test inputs")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(tier.main(["--changes", changes, "--tree", self.dir]), 0)
+        result = json.loads(stdout.getvalue())
+        self.assertIn(known, result["reasons"]["suite"])
+        self.assertTrue(result["needs"]["attack"])
+        self.assertIn("<name outside portable Unicode 15.0>", result["unknown_paths"])
+        self.assertNotIn(unavailable, stdout.getvalue())
+        read.assert_not_called()
+
+    def test_unsupported_trust_history_preserves_strict_tier_and_valid_reasons(self):
+        import trust
+
+        ordinary = "packages/spine/report.py"
+        stdout = io.StringIO()
+        with patch.object(tier, "read_changes_git", return_value=[("M", ordinary)]), \
+                patch.object(trust, "read_history", return_value=[]), \
+                patch.object(trust, "final", side_effect=tier.PortableNameError("unsupported")), \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(tier.main(["--base", "fictional-base", "--head", "fictional-head"]), 0)
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(result["reasons"]["attack"], [ordinary])
+        self.assertTrue(result["needs"]["attack"])
+        self.assertFalse(result["needs"]["attack_after_merge"])
+
+    def test_neutral_unicode_names_have_a_stable_canonical_key(self):
+        composed = "notes/Résumé.txt"
+        decomposed = "notes/re\u0301sume\u0301.txt"
+        self.assertEqual(tier.fold(composed), tier.fold(decomposed))
+        self.assertEqual(tier.fold(composed + ". "), tier.fold(decomposed))
+        self.assertEqual(tier._norm("notes//index.txt"), "notes/index.txt")
+        self.assertEqual(tier.twins([composed, decomposed, "notes/日本語.txt"]),
+                         [sorted([composed, decomposed])])
+        self.assertEqual(tier.twins([composed, "notes/日本語.txt"]), [])
+
+    def test_owner_class_is_preserved_in_neutral_file_and_directory_comparisons(self):
+        for glob, path, exact_path in (
+            ("manual/Guide", "manual/guide/notes.md", "manual/Guide"),
+            ("manual/Guide/**", "manual/guide", "manual/Guide/notes.md"),
+        ):
+            with self.subTest(rule=glob):
+                rules = [(glob, "WALL-WORDS"), ("manual/**", "PROSE")]
+                mapping = {
+                    "rules": [{"glob": rule, "class": klass, "re": tier._glob_re(rule, tier._any_case(klass))}
+                              for rule, klass in rules],
+                    "trust": {"widening": False},
+                }
+                self.assertTrue(tier.compute([("A", path)], mapping)["needs"]["founder"])
+                self.assertEqual(codeowners.unseen([exact_path, path], mapping), [path])
+
+
 class Fast(Tmp):
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
@@ -958,6 +1128,176 @@ class Fast(Tmp):
             verdict, words = fast.check_scan(self.dir, (base, [("A", name)], []))
             self.assertEqual((verdict, words), ("FAIL", "control character in a path name (changed path 1 of 1)"), name)
         self.assertEqual(fast.check_scan(self.dir, (base, [("A", "a\nsheets/x")], []))[0], "FAIL")  # the brief's own name
+
+    def test_a_path_the_agents_machine_cannot_write_is_refused_and_does_not_empty_the_work_tree(self):
+        """#747. A change that adds a path longer than the agents' machine can write (here 1,217 bytes, every name
+        within 255, so Linux and the workflow check it out) is refused by the fast checks, or weighed with the founder.
+        Found in the attack on #732, round one: there before it on main, neither touched nor made reachable by it.
+        On the agents' Mac a checkout stops at the first path it cannot write. A fresh clone and road/clone-for-agents
+        then hold nothing that sorts after it (here nothing at all: no entry file, no Card, no walls), and a pull of
+        it fails and leaves the clone at the commit before, for every later change too."""
+        origin = os.path.join(self.dir, "origin")
+        put(origin, "CLAUDE.md", "the entry file\n"); put(origin, "AGENTS.md", "the entry file\n")
+        put(origin, "3_Engineering.md", "the law\n"); put(origin, "README.md", "plain\n")
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        base = git(origin, "rev-parse", "HEAD")
+        long = "!notes/" + "/".join(["x" * 200] * 6) + "/a.md"  # 1,217 bytes, a document; it sorts before every wall
+        blob = subprocess.run(["git", "-C", origin, "hash-object", "-w", "--stdin"], input="words\n", capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        index = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, "index"))
+        for args in (["read-tree", base], ["update-index", "--add", "--cacheinfo", f"100644,{blob},{long}"]):
+            subprocess.run(["git", "-C", origin, *args], check=True, env=index)
+        tree = subprocess.run(["git", "-C", origin, "write-tree"], capture_output=True, text=True, check=True, env=index).stdout.strip()
+        git(origin, "update-ref", "refs/heads/main", git(origin, "commit-tree", tree, "-p", base, "-m", "one new document"))
+        found = fast.change(origin, base, history=origin)
+        self.assertEqual(found[1], [("A", long)])  # the change is that one path
+        answer = tier.compute(found[1], tier.load_map())
+        verdict, words = fast.check_scan(origin, found, history=origin)
+        clone = os.path.join(self.dir, "clone")
+        subprocess.run(["git", "clone", "-q", "file://" + origin, clone], capture_output=True, env=own_env())
+        short = len(long.encode()) >= os.pathconf(self.dir, "PC_PATH_MAX")  # 1,024 on the agents' Mac, 4,096 on Linux
+        self.assertEqual(os.path.exists(os.path.join(clone, "CLAUDE.md")), not short)  # what git does here; no cure changes it
+        self.assertTrue(verdict == "FAIL" or answer["needs"]["founder"], f"{answer['line']}; and the scan: {words}")
+
+    def test_an_attributes_file_that_makes_git_write_other_bytes_at_a_wall_file_is_weighed_as_that_wall(self):
+        """#748. A `.gitattributes` whose rules reach a wall file (here `working-tree-encoding`: every checkout writes
+        other bytes at the wall's place, and `git status` says nothing) asks the founder, or is refused by the scan.
+        Found in the attack on #732, round one: there before it on main, neither touched nor made reachable by it."""
+        origin = os.path.join(self.dir, "origin")
+        walls = {"CLAUDE.md": "the entry file\n", "AGENTS.md": "the entry file\n", "design/console/DESIGN.md": "his words\n"}
+        for name, text in walls.items():
+            put(origin, name, text)
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        base = git(origin, "rev-parse", "HEAD")
+        cases = ((".gitattributes", "CLAUDE.md working-tree-encoding=UTF-32\nAGENTS.md working-tree-encoding=UTF-32\n", "CLAUDE.md"),
+                 ("design/console/.gitattributes", "DESIGN.md working-tree-encoding=UTF-32\n", "design/console/DESIGN.md"))
+        for k, (attributes, text, wall) in enumerate(cases):
+            with self.subTest(path=attributes):
+                git(origin, "reset", "-q", "--hard", base)
+                put(origin, attributes, text); git(origin, "add", "--", attributes); git(origin, "commit", "-qm", "one attributes file")
+                found = fast.change(origin, base, history=origin)
+                self.assertEqual(found[1], [("A", attributes)])  # the change is that one file; no wall path is in it
+                clone = os.path.join(self.dir, f"clone{k}")
+                git(self.dir, "clone", "-q", "file://" + origin, clone)
+                with open(os.path.join(clone, wall), "rb") as fh:
+                    self.assertNotEqual(fh.read(), walls[wall].encode())  # what git does at checkout; no cure changes it
+                self.assertEqual(git(clone, "status", "--porcelain"), "")  # and it says nothing
+                answer = tier.compute(found[1], tier.load_map())
+                verdict, words = fast.check_scan(origin, found, history=origin)
+                self.assertTrue(answer["needs"]["founder"] or verdict == "FAIL", f"{answer['line']}; and the scan: {words}")
+
+    # #747. A tree that a machine which clones this repository cannot write must not land. The bound (measured on the
+    # agents' Mac, FAILURE-MODES in the pull request): a whole relative path of at most 512 bytes of UTF-8 and a name of
+    # at most 255 bytes (and at most 255 UTF-16 units once decomposed), each in the longer of the stored and the
+    # decomposed form; a symbolic link's target at most 512 bytes; no name git itself refuses (`.git` in any form,
+    # `git~1`). There a whole path of 1,023 bytes arrives and 1,024 does not: the bound leaves 511 bytes for the
+    # clone's own folder (137 the largest in use), and main's longest path is 77 bytes.
+
+    def test_a_tree_within_the_bound_arrives_whole_and_a_path_over_it_is_refused_by_position(self):
+        base = self.repo()
+        u_dia_macron = chr(0x1D6)  # two bytes stored, three UTF-16 units (five bytes) once decomposed
+        refused = {
+            "a path of 513 bytes": [("A", a_path_of(513))],
+            "a name of 256 bytes": [("A", "notes/" + "n" * 253 + ".md")],
+            "a path within the bound composed, over it decomposed": [("A", "notes/" + "/".join([chr(0xE9) * 120] * 2) + "/a.md")],
+            "a name of 258 bytes in 86 characters (over Linux's name limit only)": [("A", "notes/" + chr(0x6587) * 86)],
+            "a name of 175 bytes, 261 UTF-16 units decomposed (over the units only)": [("A", "n/" + u_dia_macron * 86 + ".md")],
+            "a path made long by a rename": [("D", "kept.md"), ("A", a_path_of(600))],
+            "a symbolic link whose target is over the bound": [("A", "notes/link")],
+            "a name git refuses (.git)": [("A", "notes/.git/config")],
+            "a name git refuses (.GIT.)": [("A", "notes/.GIT./config")],
+            "a name git refuses (zero-width .git)": [("A", "notes/." + chr(0x200C) + "git/config")],
+            "a name git refuses (git~1)": [("A", "notes/GIT~1/config")],
+        }
+        os.makedirs(os.path.join(self.dir, "notes"))
+        os.symlink("t" * 513, os.path.join(self.dir, "notes", "link"))
+        for label, changes in refused.items():
+            with self.subTest(label=label):
+                verdict, words = fast.check_scan(self.dir, (base, changes, []))
+                self.assertEqual(verdict, "FAIL", words)
+                self.assertIn(f"changed path {len(changes)} of {len(changes)}", words)  # by its place,
+                self.assertNotIn(changes[-1][1], words)                                   # never by its name
+        os.remove(os.path.join(self.dir, "notes", "link"))
+        os.symlink("t" * 512, os.path.join(self.dir, "notes", "link"))
+        accepted = {
+            "a path of 512 bytes": a_path_of(512), "a name of 255 bytes": "notes/" + "n" * 252 + ".md",
+            "a path of 200 bytes": a_path_of(200), "a name of 99 bytes in CJK": "notes/" + chr(0x6587) * 32 + ".md",
+            "a name of 100 bytes in Devanagari": "notes/" + chr(0x915) * 32 + "a.md",
+            "a link whose target is 512 bytes": "notes/link", "a deep tree of short names, 512 bytes": "/".join(["a"] * 255) + ".md",
+            "a name like .git that git keeps (.git~1)": "notes/.git~1/x.md"}
+        for label, path in accepted.items():
+            with self.subTest(label=label):
+                self.assertEqual(fast.check_scan(self.dir, (base, [("A", path)], []))[0], "ok")
+        # and through real git here: a tree that holds a path at the bound arrives whole
+        origin = os.path.join(self.dir, "origin")
+        put(origin, "CLAUDE.md", "the entry file\n"); put(origin, a_path_of(512), "words\n")
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "at the bound")
+        clone = os.path.join(self.dir, "c")
+        subprocess.run(["git", "clone", "-q", "file://" + origin, clone], capture_output=True, check=True, env=own_env())
+        self.assertTrue(os.path.isfile(os.path.join(clone, "CLAUDE.md")) and os.path.isfile(os.path.join(clone, a_path_of(512))))
+
+    def test_a_link_target_is_measured_from_git_not_only_from_the_tree_under_check(self):
+        """A link git records (mode 120000) is measured from git's own object (its size, nothing fetched), so a target
+        no machine here could write (1,024 bytes: the agents' Mac cannot make the link, so no tree here holds it) is
+        refused all the same. A link whose target can be measured neither from git nor from the tree is refused."""
+        origin = os.path.join(self.dir, "origin")
+        put(origin, "CLAUDE.md", "the entry file\n")
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        git(origin, "config", "uploadpack.allowFilter", "true")
+        base = git(origin, "rev-parse", "HEAD")
+        empty = os.path.join(self.dir, "a tree that holds nothing"); os.makedirs(empty)
+        for size, verdict in ((1024, "FAIL"), (513, "FAIL"), (512, "ok")):
+            with self.subTest(target=size):
+                blob = subprocess.run(["git", "-C", origin, "hash-object", "-w", "--stdin"], input="t" * size, capture_output=True,
+                                      text=True, check=True, env=own_env()).stdout.strip()
+                index = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, f"index{size}"))
+                for args in (["read-tree", base], ["update-index", "--add", "--cacheinfo", f"120000,{blob},notes/link"]):
+                    subprocess.run(["git", "-C", origin, *args], check=True, env=index)
+                tree = subprocess.run(["git", "-C", origin, "write-tree"], capture_output=True, text=True, check=True, env=index).stdout.strip()
+                git(origin, "update-ref", "refs/heads/main", git(origin, "commit-tree", tree, "-p", base, "-m", "a link"))
+                found = fast.change(empty, base, history=origin)
+                self.assertEqual(found[1], [("A", "notes/link")])
+                v, words = fast.check_scan(empty, found, history=origin)
+                self.assertEqual(v, verdict, words)
+        # history without the link's object (a partial clone, as the workflow's) and no tree that holds it: refused
+        partial = os.path.join(self.dir, "partial")
+        subprocess.run(["git", "clone", "-q", "--filter=blob:none", "--no-checkout", "file://" + origin, partial],
+                       capture_output=True, check=True, env=own_env())
+        found = fast.change(empty, base, history=partial)
+        with patch.dict(os.environ, {"GIT_NO_LAZY_FETCH": "1"}):
+            v, words = fast.check_scan(empty, found, history=partial)
+        self.assertEqual(v, "FAIL", words); self.assertIn("cannot be measured", words); self.assertNotIn("notes/link", words)
+
+    def test_a_path_already_over_the_bound_in_the_tree_refuses_any_change(self):
+        """A tree that holds such a path (landed by another road) is refused whatever the change: it blocks every clone."""
+        with patch.object(fast, "tree_after", return_value={"kept.md", a_path_of(600)}):
+            verdict, words = fast.check_scan(self.dir, ("fictional-tree", [("M", "kept.md")], []))
+        self.assertEqual(verdict, "FAIL"); self.assertIn("proposed tree", words); self.assertNotIn(a_path_of(600), words)
+
+    # #748. A file that tells git to write other bytes than the reviewed ones at checkout is a change to the checks,
+    # wherever it sits. Measured (FAILURE-MODES): `.gitattributes` (working-tree-encoding, text/eol, ident; and filter=lfs
+    # on the agents' machine, whose configuration declares that filter required while its program is absent, which empties
+    # the clone) at the root, in a prose folder, in a twin-named folder, in a wall folder; `.lfsconfig` steers that filter.
+    # Cleared by the same measurement: `.gitmodules`, `.gitignore` (a wall already), `.mailmap`: they keep their class.
+
+    def test_every_file_git_reads_to_decide_what_a_clone_writes_is_a_change_to_the_checks(self):
+        base = self.repo()
+        m = tier.load_map()
+        everything = ("suite", "attack", "founder")
+        for name in (".gitattributes", ".lfsconfig"):
+            for where in ("", "docs/", "design/console/", "road/", "packages/spine/tests/", "web/src/console/", "a/b/c/"):
+                path = where + name
+                with self.subTest(path=path):
+                    needs = tier.compute([("A", path)], m)["needs"]
+                    self.assertEqual([f for f in everything if not needs[f]], [], path)
+                    self.assertEqual(codeowners.unseen([path], m), [])  # the code-owner file asks the founder
+            for twin in (name.upper(), "Design/console/" + name, name.replace("s", chr(0x17F)), "docs/" + name + "."):
+                with self.subTest(path=ascii(twin)):
+                    needs = tier.compute([("A", twin)], m)["needs"]
+                    self.assertEqual([f for f in everything if not needs[f]], [], ascii(twin))
+                    self.assertEqual(fast.check_scan(self.dir, (base, [("A", twin)], []))[0], "FAIL", ascii(twin))
+        for name, klass in ((".gitmodules", "UNKNOWN"), (".mailmap", "UNKNOWN"), (".gitignore", "WALL-CHECKS")):
+            self.assertEqual(tier.classify(name, m)[0], klass, name)  # cleared by measurement: as they were
 
     def made_tree(self):
         """A small tree `check-fast` passes on: a stand-in oracle (as the `fixed` test makes), two test modules
@@ -1282,8 +1622,73 @@ WALLS_OUT = ["!/sheets/", "!/exchange/founder-lane/", "!/exchange/sealed-lane/",
 
 
 class Workflows(Tmp):
-    """The two workflow files are read as text (the standard library has no YAML reader) and held to what the road
+    """Workflow files are read as text (the standard library has no YAML reader) and held to what the road
     rests on."""
+
+    def test_runner_guest_admission_and_fixture_provisioning(self):
+        callee = workflow("runner-guest-jobs.yml")
+        triggers = callee.split("\non:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertEqual(re.findall(r"^  (\w+):", triggers, re.M), ["workflow_call"])
+        self.assertIn("      installation_config_sha256:\n", triggers)
+        self.assertNotIn("secrets:", triggers)
+        jobs = re.split(r"^  ([a-z][\w-]*):\n", callee.split("\njobs:\n", 1)[1], flags=re.M)
+        self.assertEqual(jobs[1::2], ["admission", "suite", "fixed"])
+        admission, suite_job, fixed = jobs[2::2]
+        self.assertIn("    runs-on: ubuntu-latest\n", admission)
+        self.assertNotIn("      - uses:", admission)
+        for job in (suite_job, fixed):
+            self.assertIn("    needs: admission\n", job)
+            self.assertIn("    runs-on: {group: platform-isolated, labels: platform-guest}\n", job)
+            self.assertIn("      BRIDGE_CONFIG_SHA256: ${{ needs.admission.outputs.installation_config_sha256 }}", job)
+        self.assertIn("        with: &checkout\n          ref: ${{ needs.admission.outputs.sha }}\n", suite_job)
+        self.assertIn("        with: *checkout\n", fixed)
+        self.assertEqual(callee.count("group: platform-isolated"), 2)
+
+        provisioning = workflow("runner-fixture-provision.yml")
+        self.assertEqual(provisioning.split('\n"on":\n', 1)[1].split("\n\n", 1)[0].splitlines(),
+                         ["  push:", "    branches: [main]", "    paths:",
+                          "      - .github/workflows/runner-fixture-provision.yml",
+                          "      - 'road/runner/guest-fixture/**'"])
+        self.assertEqual(re.findall(r"^    runs-on: (.+)$", provisioning, re.M), ["ubuntu-24.04-arm"])
+        for guard in ("github.event_name == 'push'", "github.repository == 'librationhq/platform'",
+                      "github.event.repository.private", "github.ref == 'refs/heads/main'", "github.ref_protected"):
+            self.assertIn(guard, provisioning)
+        self.assertIn("          ref: ${{ github.sha }}\n", provisioning)
+        self.assertIn("            /road/runner/guest-fixture/\n", provisioning)
+        self.assertIn("          persist-credentials: false\n", provisioning)
+        self.assertIn('checksum=$(/usr/bin/sha256sum "$work/release/guest-fixture-arm64.tar.gz")', provisioning)
+        self.assertIn('[[ "$bundle_sha" =~ ^[0-9a-f]{64}$ ]]', provisioning)
+        self.assertIn('/usr/bin/cmp -s "$work/release/SHA256SUMS"', provisioning)
+        self.assertIn("${{ steps.bundle.outputs.bundle_sha256 }}", provisioning)
+        for text in (callee, provisioning):
+            self.assertIn("\npermissions: {}\n", text)
+        self.assertEqual(re.findall(r"^ +uses: (.+)$", callee, re.M),
+                         [f"actions/checkout@{ACTIONS['actions/checkout']}"] * 2)
+        self.assertEqual(re.findall(r"^ +uses: (.+)$", provisioning, re.M),
+                         [f"actions/checkout@{ACTIONS['actions/checkout']}",
+                          "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"])
+
+        for witness in ("runner/test_watch_route.py", "runner/guest-fixture/provision/test_provision.py"):
+            result = subprocess.run([sys.executable, os.path.join(HERE, witness)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_runner_product_guest_build_waits_for_exact_selection(self):
+        text = workflow("runner-guest-image.yml")
+        trigger = text.split('\n"on":\n', 1)[1].split("\n\n", 1)[0]
+        self.assertEqual(trigger.splitlines(), ["  push:", "    branches: [main]", "    paths:",
+                                                "      - road/runner/guest-image/selection.json"])
+        self.assertEqual(re.findall(r"^permissions: (.+)$", text, re.M), ["{}"])
+        jobs = text.split("\njobs:\n", 1)[1]
+        self.assertEqual(re.findall(r"^  ([\w-]+):$", jobs, re.M), ["protected-arm64-image"])
+        header = jobs.split("\n    steps:\n", 1)[0]
+        self.assertIn("    if: ${{ github.event_name == 'push' && github.repository == 'librationhq/platform' && "
+                      "github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected }}",
+                      header.splitlines())
+        self.assertEqual(re.findall(r"^    runs-on: (.+)$", jobs, re.M), ["ubuntu-26.04-arm"])
+        self.assertEqual(re.findall(r"^    permissions:\n((?:      [^\n]+\n)+)", jobs, re.M),
+                         ["      contents: read\n"])
+        self.assertIn("          ref: ${{ github.sha }}\n", jobs)
+        self.assertIn("          persist-credentials: false\n", jobs)
 
     def test_every_action_is_named_by_a_commit_id(self):
         for name in ("road.yml", "checks.yml"):

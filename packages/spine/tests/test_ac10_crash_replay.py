@@ -16,7 +16,8 @@ the list this harness walks, the five as its default, and a boundary added
 to it needs its own injection in `Plan` and its own test method.
 
 **THE TWO GOVERNED CHANNELS, FROM THE CODE:** `notify/send.py`'s
-`_ACCEPT_STATE = {"sms": "gateway_accepted", "email": "dispatched"}` — the
+`_ACCEPT_STATE = {"sms": "dispatched", "email": "dispatched"}` (since #512,
+founder ruling 161: a provider's accept is `dispatched`) — the
 two wires the send path drives through §5.7's fence (founder ruling 71 reads
 AC-1's two Phase-1 channels as these two, `worker.py`'s seam notes). An
 urgent notice fires both at once (`cascade.plan_channels`: urgent is
@@ -161,7 +162,7 @@ WINDOW = timedelta(minutes=15)
 #: pass — read from the product's own setting, never repeated (round 3;
 #: door 5074's round-2 A6).
 UNKNOWN = timedelta(seconds=send_mod.SEND_UNKNOWN_SECONDS)
-ACCEPT = {"sms": "gateway_accepted", "email": "dispatched"}
+ACCEPT = {"sms": "dispatched", "email": "dispatched"}
 
 
 class Killed(BaseException):
@@ -353,7 +354,7 @@ class CrashReplay(unittest.TestCase):
                     (T1, ref, space, NOW - timedelta(days=30),
                      NOW - timedelta(hours=1), NOW))
                 for channel, endpoint in (
-                        ("sms", f"+155501{i:02d}"),
+                        ("sms", "+1201" + f"55501{i:02d}"),
                         ("email", f"ac10-{uid}-{i:02d}@example.edu")):
                     cur.execute(
                         "INSERT INTO spine.member_contacts (tenant_id, "
@@ -810,8 +811,8 @@ class AmbiguityReconciles(unittest.TestCase):
                          [], "a reconciled row was resent")
         # the receipt is on the record now, so the carrier's answer matches.
         send_mod.record_dlr(self.conn, tenant_id=T1, status="delivered",
-                            provider_ref=rows["sms"][2])
-        self.assertEqual(self._rows(notice)["sms"][1], "carrier_delivered")
+                            provider_ref=rows["sms"][2], channel="sms")
+        self.assertEqual(self._rows(notice)["sms"][1], "gateway_accepted")
 
     def test_with_NO_receipt_the_15_minute_window_binds_then_ONE_resend(self):
         """Modes (3), (4) and (5). The provider never took the sends."""
@@ -1202,7 +1203,8 @@ class AmbiguityReconciles(unittest.TestCase):
         in one transaction with no seal written by the writer — the first
         resend's seal is staged by the schema, so the second meets it;
         (2) a resend of a row whose notice has ended; (3) a reconcile onto the
-        other channel's accept rung."""
+        far side's rung, `gateway_accepted`, on either channel (since 0144,
+        #512: both channels reconcile onto `dispatched`, the provider's)."""
         card, notice, _sms, _email = self._ambiguous(took=False)
         rows = self._rows(notice)
         move = ("UPDATE spine.delivery_projections SET state = %s "
@@ -1228,8 +1230,10 @@ class AmbiguityReconciles(unittest.TestCase):
                                      f"{who}: an ended notice's row resent")
                 self.assertIn("its notice is expired", ended)
             for delivery, rung in ((email, "gateway_accepted"),
-                                   (sms, "dispatched")):
-                with self.subTest(who=who, probe=rung):
+                                   (sms, "gateway_accepted")):
+                with self.subTest(who=who, probe=rung,
+                                  channel="email" if delivery == email
+                                  else "sms"):
                     wrong = self._as(conn, [(move, (rung, T1, delivery))])
                     self.assertIsNotNone(wrong, f"{who}: {rung} admitted")
                     self.assertIn(f"may not move outcome_ambiguous → {rung}",
@@ -1305,11 +1309,11 @@ class AmbiguityReconciles(unittest.TestCase):
                          out["dispatch"])
         self.assertEqual({ch: (r[1], r[3]) for ch, r in
                           self._rows(found).items()},
-                         {"sms": ("gateway_accepted", 1),
+                         {"sms": ("dispatched", 1),
                           "email": ("dispatched", 1)})
         self.assertEqual({ch: (r[1], r[3]) for ch, r in
                           self._rows(lost).items()},
-                         {"sms": ("gateway_accepted", 2),
+                         {"sms": ("dispatched", 2),
                           "email": ("dispatched", 2)})
         self.assertEqual(out["chain"]["quarantined"], 0, out["chain"])
         with self.conn.cursor() as cur:
