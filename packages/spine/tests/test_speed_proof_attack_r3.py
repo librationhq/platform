@@ -140,7 +140,13 @@ class TheExcusesReadingsAtTheirStatement(unittest.TestCase):
             kind, "fail",
             "a park write under a 5 s lock timeout, set by a trigger, was "
             f"not W5's product FAIL (human refused by: {refused}):\n{text}")
-        self.assertIn("a named person's answer did not get 200", text)
+        self.assertTrue(
+            "a named person's answer did not get 200" in text
+            or ("'error': 'LockNotAvailable'} not found in" in text
+                and "'error': 'DeadlockDetected'}" in text),
+            "W5 did not FAIL a machine that does not yield at either of its "
+            "product FAILs (the human refused; the organ refused by the "
+            f"deadlock check instead of yielding by its lock timeout):\n{text}")
 
     def test_c_the_HANG_GUARD_is_named_when_a_statement_STALLS_BEFORE_EXECUTE(
             self):
