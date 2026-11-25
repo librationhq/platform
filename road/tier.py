@@ -4,9 +4,15 @@
     tier.py --base <commit> --head <commit> [--trust-at <commit>] [--tree <dir>]     in a checkout
     tier.py --changes <file> [--tree <dir>]      lines `status<TAB>path` (optionally `<TAB>added<TAB>removed`, not used)
 
-Prints one JSON object: `classes` (class -> number of paths), `needs` (suite, attack, founder, attack_after_merge),
-`reasons` (for each true flag the first three causes), `unknown_paths`, `trust_at`, and `line`.
+Prints one JSON object: `classes` (class -> number of paths), `needs` (suite, attack, founder, approval,
+attack_after_merge), `reasons` (for each true flag the first three causes), `unknown_paths`, `trust_at`, and `line`.
 Exit code 0 unless it could not compute (2): it reports, the workflow decides.
+
+WHO APPROVES (#959; APPROVAL.md). `founder`: the founder's approval, which GitHub asks for through the code-owner file
+(road/codeowners.py writes it from the classes whose row names `founder`): his own paths, the law, and the files that
+say who must approve (WALL-RULE). `approval`: an approver's status on the head commit, which road.yml's `approval`
+job asks for: the other checks, his words as implemented, the floors' probes. No class asks for both. A class that
+asks for either is a WALL: its rules match in any letter case and Unicode form a file system may fold.
 
 `attack`: a reviewer's attack is required before the merge. `attack_after_merge`: every path that needs attack is
 in a class road/trust.py has widened, so the change may merge without the reviewer and the attack is owed after.
@@ -34,13 +40,15 @@ from bisect import bisect_right
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FLAGS = ("suite", "attack", "founder", "attack_after_merge")
+FLAGS = ("suite", "attack", "founder", "approval", "attack_after_merge")
+ASKED = ("founder", "approval")  # the two approvals a class may ask for: the founder's (GitHub) and an approver's (road)
 NEEDS = {  # what ANY change of a path of the class needs, beyond the fast checks: added, modified, deleted, renamed
     "WALL-FOUNDER": ("founder",),
-    "WALL-CHECKS": ("suite", "attack", "founder"),  # a change to the checks is attacked, whatever trust says
     "WALL-LAW": ("founder",),
-    "WALL-WORDS": ("suite", "founder"),
-    "FLOOR-TEST": ("suite", "attack", "founder"),  # the floors' own probes
+    "WALL-RULE": ("suite", "attack", "founder"),  # the files that say who must approve: attacked, and his
+    "WALL-CHECKS": ("suite", "attack", "approval"),  # a change to the checks is attacked, whatever trust says
+    "WALL-WORDS": ("suite", "approval"),
+    "FLOOR-TEST": ("suite", "attack", "approval"),  # the floors' own probes
     "FLOOR": ("suite", "attack"),  # the tests that keep a product promise: never on the ladder
     "PRODUCT": ("suite", "attack"),
     "TEST": ("suite", "attack"),  # a new test file too: nothing but trust lightens a test
@@ -54,9 +62,21 @@ FREE_CLASSES = ("PROSE", "TOOL")  # need nothing, unless a test of the base name
 UNREADABLE = object()  # --tree was given and its tests could not be scanned
 
 
+def walled(klass):
+    """A class that asks for an approval, the founder's or an approver's: a wall."""
+    return any(f in NEEDS[klass] for f in ASKED)
+
+
 def _any_case(klass):
     """Rules of these classes match in any letter case: a twin of such a path is read as that path."""
-    return "founder" in NEEDS[klass] or klass == "FLOOR"
+    return walled(klass) or klass == "FLOOR"
+
+
+def _weight(klass):
+    """How heavy a class is where two walls meet in one path: the founder's own first, then a class that asks for
+    him (so his need is never read as an approver's), then one that asks for an approval, then the most needs."""
+    needs = NEEDS[klass]
+    return (klass == "WALL-FOUNDER", "founder" in needs, "approval" in needs, len(needs))
 
 
 def _glob_re(glob, fold):
@@ -299,9 +319,11 @@ def _through(p, m):
 def measure(path, m):
     """-> (class, rule or None, needs). The first rule that matches the path gives its own class. A path that is,
     or runs through, a name a wall (or a floor) stands at, in any letter case or Unicode form a file system may
-    fold, is ALSO that wall: on such a file system git puts it in the wall's place. Its needs are then its own
-    class's and every such wall's together, and its class is the heaviest such wall (the founder's own first)
-    whenever that adds a need or takes the path off trust's ladder."""
+    fold, is ALSO that wall: on such a file system git puts it in the wall's place; and a path that a later rule
+    asking for the founder matches is also that rule's. Its needs are then its own
+    class's and every such wall's together, and its class is the heaviest such wall (`_weight`: the founder's own
+    first, then a class that asks for him) whenever that takes the path off trust's ladder, or adds a need and is
+    no lighter than its own class: a rule file under a handed-over wall stays the rule file."""
     require_writable(path)
     p = _norm(path)
     klass, rule = "UNKNOWN", None
@@ -313,12 +335,19 @@ def measure(path, m):
     if not _any_case(klass) and any(ord(c) < 32 or ord(c) == 127 for c in path):
         klass, rule = "UNKNOWN", None  # a control character in a name: never a light class
     needs = set(NEEDS[klass])
-    stood = [r for r in (_through(p, m) if p else []) if r["class"] != klass]
+    # A later wall rule that matches the path itself is one the map's order put below the path's own rule: it is no
+    # second wall, though a folder on the way may fall under it too (`.github/workflows` under `.github/**`). But
+    # the founder's need is never lost where two walls meet in one path (`road/CLAUDE.md`, `.claude/CLAUDE.md`).
+    direct = {id(r): r for r in m["rules"] if p and r is not rule and walled(r["class"]) and r["re"].fullmatch(p)}
+    stood = [r for r in (_through(p, m) if p else []) if r["class"] != klass and id(r) not in direct]
+    if "founder" not in NEEDS[klass]:
+        stood += [r for r in direct.values() if "founder" in NEEDS[r["class"]]]
     for r in stood:
         needs |= set(NEEDS[r["class"]])
-    heaviest = max(stood, key=lambda r: (r["class"] == "WALL-FOUNDER", len(NEEDS[r["class"]])), default=None)
-    if heaviest and klass != "WALL-FOUNDER" and (heaviest["class"] == "WALL-FOUNDER" or needs != set(NEEDS[klass])
-                                                 or klass in LADDER_CLASSES):  # trust never moves a floor's place
+    heaviest = max(stood, key=lambda r: _weight(r["class"]), default=None)
+    if heaviest and klass != "WALL-FOUNDER" and (
+            heaviest["class"] == "WALL-FOUNDER" or klass in LADDER_CLASSES  # trust never moves a floor's place
+            or (needs != set(NEEDS[klass]) and _weight(heaviest["class"]) >= _weight(klass))):
         klass, rule = heaviest["class"], heaviest
     return klass, rule, tuple(f for f in FLAGS if f in needs)
 
@@ -409,9 +438,9 @@ def compute(changes, m, trust_states=None, tests=None):
             if tests is UNREADABLE or namer:
                 reasons["suite"].append(f"{path}: " + (f"named by {namer}" if namer else "the tests under --tree could not be scanned"))
     needs = {"suite": bool(reasons["suite"]), "attack": held, "founder": bool(reasons["founder"]),
-             "attack_after_merge": bool(reasons["attack"]) and not held}
+             "approval": bool(reasons["approval"]), "attack_after_merge": bool(reasons["attack"]) and not held}
     reasons["attack_after_merge"] = reasons["attack"]
-    asked = [f for f in FLAGS[:3] if needs[f]]
+    asked = [f for f in FLAGS if f != "attack_after_merge" and needs[f]]
     line = (f"{len(changes)} changed paths ({', '.join(f'{k} {v}' for k, v in sorted(classes.items())) or 'none'}): "
             + ("needs the fast checks and " + ", ".join(asked) if asked else "needs only the fast checks")
             + ("; may merge without the reviewer, an attack is owed after the merge" if needs["attack_after_merge"] else "")

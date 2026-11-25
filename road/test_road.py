@@ -232,6 +232,11 @@ class OnePath(unittest.TestCase):
         (".github", SAFP, "WALL-RULE"),
         (".github/workflows", SAFP, "WALL-RULE"),
         (".github/workflows/road.yml/x.yml", SAFP, "WALL-RULE"),
+        # an entry file under a handed-over wall is still the law's: the founder's need is never lost where two meet
+        ("road/CLAUDE.md", SAFP, "WALL-LAW"),
+        (".claude/CLAUDE.md", SAFP, "WALL-LAW"),          # one harness reads it as the project's instructions
+        (".github/AGENTS.override.md", SAFP, "WALL-LAW"),
+        ("road/x/CLAUDE.local.md", SAFP, "WALL-LAW"),
         ("Road/Attack_Identity.toml", F, "WALL-LAW"),
         ("road/attack_identity.toml.bak", SAP, "WALL-CHECKS"),  # that file alone
         ("road/x/attack_identity.toml", SAP, "WALL-CHECKS"),

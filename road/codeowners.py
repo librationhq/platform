@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""road/codeowners.py: print the code-owner file from the wall rules of road/path_map.toml.
+"""road/codeowners.py: print the code-owner file from the rules of road/path_map.toml that ask for the founder.
 
     codeowners.py [--map <path_map.toml>]     prints what `.github/CODEOWNERS` must hold, byte for byte
 
-One line per rule of a class that needs the founder (road/tier.py's table), in the map's order, each owned by the
-one team below. GitHub then asks that team for a review on a pull request that touches such a path, when the
-branch rule "require review from code owners" is on.
+One line per rule of a class whose row in road/tier.py's table names `founder` (his own paths, the law, and the
+files that say who must approve), in the map's order, each owned by the one team below. GitHub then asks that team
+for a review on a pull request that touches such a path, when the branch rule "require review from code owners" is
+on. A class that asks for an approver's status instead (`approval`: the other checks, his words as implemented, the
+floors' probes) has no line here: road.yml's `approval` job asks for it, from the tier's own reading (#959).
 
 A glob of the map is turned into GitHub's pattern form (the gitignore form): a rule fixed at the root gets a
 leading `/`; `dir/**` becomes `/dir/`; a leading `**/` stays; a `**` that ends a name becomes `*`; `**X**` (X in
@@ -14,8 +16,9 @@ refused: exit 2, nothing printed.
 
 What the file cannot say, and what covers it: GitHub reads these patterns with exact letter case, the map reads
 its wall rules in any case and Unicode form, at every level of a path (road/tier.py's `fold`); `unseen()` names
-the changed paths on which a wall stands at a name no pattern here sees (a twin of a wall file, of a folder that
-holds one, or a folder on the way spelled so), and road/check-fast fails on them.
+the changed paths on which a wall that asks for the founder stands at a name no pattern here sees (a twin of such
+a file, of a folder that holds one, or a folder on the way spelled so), and road/check-fast fails on them. A twin
+of a path that asks for an approval needs no pattern: `road` asks for it by the tier, which reads every form.
 Standard library only; runs on Python 3.12."""
 import argparse, os, re, sys
 
@@ -52,19 +55,20 @@ def render(m):
     rules = wall_rules(m)
     width = max(len(pattern(r["glob"])) for r in rules)
     lines = ["# .github/CODEOWNERS: written by `python3 road/codeowners.py`; never edited by hand.",
-             "# Every wall path of road/path_map.toml, owned by one team. road/check-fast fails when this file",
-             "# is not what that program prints."]
+             "# Every path that asks for the founder (road/path_map.toml, road/tier.py), owned by one team.",
+             "# road/check-fast fails when this file is not what that program prints."]
     lines += [f"{pattern(r['glob']).ljust(width)} {OWNER}" for r in rules]
     return "\n".join(lines) + "\n"
 
 
 def unseen(paths, m):
-    """The paths on which a wall stands at a name the file cannot see. (1) The tier asks the founder for the path
-    and no wall glob matches it exactly (each pattern is one wall glob, read in exact letter case; a folder's
-    pattern sees no file in that folder's place). (2) A node of the path (a folder on the way, or the path itself),
-    read through `tier.fold` (letter case and Unicode form), is named by a wall rule, or is a folder that holds a
-    wall rule's paths, and is not spelled as that rule spells it. So whenever the tier names the founder, the file
-    asks him or road/check-fast fails."""
+    """The paths on which a wall that asks for the founder stands at a name the file cannot see. (1) The tier asks
+    the founder for the path and no such glob matches it exactly (each pattern is one such glob, read in exact
+    letter case; a folder's pattern sees no file in that folder's place). (2) A node of the path (a folder on the
+    way, or the path itself), read through `tier.fold` (letter case and Unicode form), is named by such a rule, or
+    is a folder that holds such a rule's paths, and is not spelled as that rule spells it. So whenever the tier
+    names the founder, the file asks him or road/check-fast fails. A path that asks only for an approval is not
+    the file's to see: `road` holds it (#959)."""
     walls = wall_rules(m)
     exact = {id(r): re.compile(r["re"].pattern, re.DOTALL) for r in walls}
     folders = [(f, x) for f, x, r in tier._folders(m) if "founder" in tier.NEEDS[r["class"]]]

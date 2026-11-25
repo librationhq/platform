@@ -329,8 +329,7 @@ class CodeOwners(Tmp):
                   "exchange/MERGED_DRAFTS_PROPOSAL.md", "docs/WIRE_GATE_CHECKLIST.md", "APPROVAL.md",
                   "road/approval_identity.toml", "road/approval_status.py", "road/suite.py", ".github/workflows/checks.yml"]
         new = ["AGENTS.override.md", "CLAUDE.local.md", "packages/spine/AGENTS.override.md", "web/src/a/CLAUDE.local.md",
-               "road/attack_identity.toml", "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
-               "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md"]
+               "road/attack_identity.toml"]  # (his words of that round ask for an approval now, #959: below)
         done = subprocess.run(["git", "-C", self.dir, "check-ignore", "--no-index", "--stdin", "-z"],
                               input=b"\0".join(os.fsencode(p) for p in paths), capture_output=True)
         owned = {os.fsdecode(p) for p in done.stdout.split(b"\0") if p}
@@ -345,7 +344,9 @@ class CodeOwners(Tmp):
                                       ".github/workflows/road.yml", "REVIEW.md", "docs/CODEOWNERS") if p not in owned], [])
         self.assertEqual(sorted(p for p in ("road/suite.py", ".github/workflows/checks.yml", "road/x/y.py", "x/.github/a",
                                             "packages/spine/tests/test_policy_floors.py", "a/b/.gitignore",
-                                            "exchange/SEATED_SENTENCES_2026-09-24.md") if p in owned), [])
+                                            "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
+                                            "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md",
+                                            "exchange/MERGED_DRAFTS_PROPOSAL.md") if p in owned), [])
 
     def test_a_wall_path_in_another_letter_case_is_one_the_file_cannot_see(self):
         m = tier.load_map()
@@ -1348,7 +1349,7 @@ class PortablePathAdoption(Tmp):
             ("manual/Guide/**", "manual/guide", "manual/Guide/notes.md"),
         ):
             with self.subTest(rule=glob):
-                rules = [(glob, "WALL-WORDS"), ("manual/**", "PROSE")]
+                rules = [(glob, "WALL-LAW"), ("manual/**", "PROSE")]  # a class that asks for the founder (#959)
                 mapping = {
                     "rules": [{"glob": rule, "class": klass, "re": tier._glob_re(rule, tier._any_case(klass))}
                               for rule, klass in rules],
@@ -1453,7 +1454,7 @@ class Fast(Tmp):
         self.assertEqual((verdict, words), ("FAIL", "key shape at web/src/sheets/keys.ts:1"))
         # the other walls are opened too: only the founder's own class is not
         for path in ("road/x.py", ".github/workflows/x.yml", "3_Engineering.md", "PRODUCT_RULINGS.md", "db/apply_harness.py"):
-            self.assertIn("founder", tier.NEEDS[tier.classify(path, m)[0]], path)
+            self.assertTrue(tier.walled(tier.classify(path, m)[0]), path)  # a wall: his, or an approver's (#959)
             put(self.dir, path, f"{KEY}\n")
             self.assertEqual(fast.check_scan(self.dir, (base, [("M", path)], [])), ("FAIL", f"key shape at {path}:1"), path)
         # a name with a control character fails, whatever a part of it looks like
