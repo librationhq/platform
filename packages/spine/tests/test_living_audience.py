@@ -663,7 +663,11 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         ended (it held the card), so the organ's yield, what that attempt
         left, the next beat and the parks are the product's at any delay:
         they are asserted first, and only then is the run `CannotJudge`. A
-        human refused with the race unjudged is `CannotJudge` at once."""
+        human refused by PostgreSQL's deadlock check, the one refusal the
+        race itself can cause, with the race unjudged is `CannotJudge` at
+        once: such a run cannot tell the product from the runner. A human
+        refused by anything else (the route failing, her own lock timeout)
+        is the product's FAIL at any delay (#930, round two)."""
         from fastapi.testclient import TestClient
 
         from packages.spine.api.app import app
@@ -833,10 +837,12 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                     f"cannot judge the race: a product that spends that long "
                     f"between its release and its park write and a runner "
                     f"that stalls there look the same to the database")
-        if excuse and result.get("human", (None,))[0] != 200:
+        if excuse and isinstance(result.get("human_refused_by"),
+                                 psycopg.errors.DeadlockDetected):
             raise CannotJudge(
-                f"{excuse}. The human was not answered, and with the race "
-                f"unjudged that is not the product's FAIL: {result}")
+                f"{excuse}. The human was refused by the database's deadlock "
+                f"check, the one refusal the race itself can cause, so this "
+                f"run cannot tell the product from the runner: {result}")
         self.assertEqual(result.get("human", (None,))[0], 200,
                          f"a named person's answer did not get 200: {result}")
         self.assertIn({"notice_id": notice, "error": "LockNotAvailable"},
