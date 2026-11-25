@@ -61,7 +61,7 @@ const WEIGHT = {
   answer: 'Records this class on her page and seals it in your name.',
   pass: 'Passes her request to the backup and seals the pass in your name. The reason stays with the request, read only by the two shield seats.',
   close: 'Ends the flood episode. Each marked request goes back to its own clock.',
-  bulk: 'Gives every marked request with no answer yet the class not a record request, sealed once in your name.',
+  bulk: 'Gives every marked request with no answer yet, except those you passed on, the class not a record request, sealed once in your name.',
 }
 
 /** THE CEREMONY, SHARED BY THIS PANEL'S FOUR ACTS: the `Holds.tsx` shape,
@@ -75,17 +75,20 @@ const WEIGHT = {
  *  step any other way (Tab, Shift+Tab, a click elsewhere) closes it and
  *  commits nothing, and focus stays where she put it: nothing moves it (a
  *  change of context she did not ask for). A control that is not
- *  ready opens nothing, and Confirm sends the act once while it is in
- *  flight. */
+ *  ready opens nothing. ONE in-flight state disarms both routes: while the
+ *  act is being sent, by the hold or by Confirm, neither route sends it
+ *  again. The step names what it will record (`records`, the panel's own
+ *  label for the chosen class), above Confirm. */
 function HoldToSign(
-  { ready, label, small, weight, onCommit }:
+  { ready, label, small, weight, records, onCommit }:
   { ready: boolean; label: string; small: string; weight: string
-    onCommit: () => Promise<void> | void },
+    records?: string; onCommit: () => Promise<unknown> | void },
 ) {
   const weightId = useId()
   const [holding, setHolding] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending] = useState(false)
+  const inFlight = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const held = useRef(false)
   const control = useRef<HTMLButtonElement | null>(null)
@@ -97,18 +100,30 @@ function HoldToSign(
   }, [])
   useEffect(() => stop, [stop])
   useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
+  /** The one in-flight state: the act is sent once, by either route. */
+  async function send() {
+    if (inFlight.current) return
+    inFlight.current = true
+    setSending(true)
+    try {
+      await onCommit()
+    } finally {
+      inFlight.current = false
+      setSending(false)
+    }
+  }
   const commit = () => {
     stop()
     held.current = true   // the click that ends this hold opens no step
-    void onCommit()
+    void send()
   }
   function start() {
-    if (!ready || timer.current !== null) return
+    if (!ready || inFlight.current || timer.current !== null) return
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
   function openStep() {
-    if (!ready || confirming) return
+    if (!ready || confirming || inFlight.current) return
     setConfirming(true)
   }
   /** `dismissed`: Cancel or Escape, which return focus to the hold
@@ -118,12 +133,10 @@ function HoldToSign(
     if (dismissed) control.current?.focus()
   }
   async function confirm() {
-    if (!ready || sending) return
-    setSending(true)
+    if (!ready || inFlight.current) return
     try {
-      await onCommit()
+      await send()
     } finally {
-      setSending(false)
       close(true)
     }
   }
@@ -161,6 +174,7 @@ function HoldToSign(
         if (!next || !stepRef.current?.contains(next)) close(false)
       }}>
       <small>{small}</small>{' '}
+      {records && <p className="wnote">{records}</p>}
       <button type="button" disabled={sending} onClick={() => { void confirm() }}>
         {CONFIRM(label)}</button>{' '}
       <button type="button" onClick={() => { close(true) }}>{CANCEL}</button>
@@ -214,6 +228,7 @@ function AnswerAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
         {CLASSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
     <HoldToSign ready={!!choice} label="Hold to record this answer" weight={WEIGHT.answer}
+      records={CLASSES.find(([v]) => v === choice)?.[1]}
       small={`answered by ${by(seat)} · sealed`}
       onCommit={() => act(
         `/api/console/record-requests/${r.request_id}/answer`,
@@ -287,6 +302,11 @@ function Item({ r, act, canPass, seat }:
 export function RecordRequests({ seat }: { seat: Seat | null }) {
   const [read, setRead] = useState<Listing | 'hidden' | 'failed' | null>(null)
   const [said, setSaid] = useState('')
+  // After an act succeeds, the re-read may remove the control that had
+  // focus: focus then goes to the status line, which says what happened,
+  // never to the page. After a refusal nothing moves (the hold keeps focus).
+  const status = useRef<HTMLParagraphElement | null>(null)
+  const landAfterSuccess = useRef(false)
   const consoleRead = useConsoleRead()
   const load = useCallback(() => {
     let live = true
@@ -302,6 +322,12 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
     return () => { live = false }
   }, [consoleRead])
   useEffect(() => (seat ? load() : undefined), [seat, load])
+  useEffect(() => {
+    if (!landAfterSuccess.current) return
+    landAfterSuccess.current = false
+    const at = document.activeElement
+    if (!at || at === document.body) status.current?.focus()
+  }, [read])
 
   const act: Act = async (url, body, done, answer) => {
     let r: Response
@@ -321,6 +347,7 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
     } else {
       setSaid(done)
     }
+    landAfterSuccess.current = true
     load()
   }
 
@@ -328,7 +355,7 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
   const canPass = read !== 'failed' && read.second_seat !== false
   return <section className="holds" aria-label="Record requests">
     <p><b>Record requests</b></p>
-    <p role="status" aria-live="polite">{said}</p>
+    <p role="status" aria-live="polite" tabIndex={-1} ref={status}>{said}</p>
     {read === 'failed' && <p className="escrefused">Record requests could not be read.</p>}
     {read !== 'failed' && <>
       <p>Each reference is {read.reference_is}. A person who lost her link asks again, so two requests may be one person.</p>

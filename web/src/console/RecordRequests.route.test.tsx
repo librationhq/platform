@@ -298,7 +298,9 @@ describe('the second route, for each of the four acts', () => {
     expect(sent(a)).toEqual([a.url])
     finish.forEach((f) => f(reply({ answer_class: 'not_proved' })))
     await settle()
-    // and the reverse: a hold in flight, then the step
+    // and the reverse: a hold in flight, then the step (the accepted act
+    // emptied the chosen class, so it is chosen again)
+    fireEvent.change(screen.getByLabelText('Answer'), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(control)
     await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
     fireEvent.pointerUp(control)
