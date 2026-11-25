@@ -124,6 +124,8 @@ class ContainerOwnership(unittest.TestCase):
         self.commands = []
         self.attempted_foreign_removal = False
         self.current = None
+        self.current_label = None
+        self.checkout_label = f"libration.spine-test-owner=db-worker-{db_util.WORKER}"
         self.fail_start = None
         self.interrupt_create = False
         self.state = Path(self.enterContext(tempfile.TemporaryDirectory())) / "db"
@@ -142,6 +144,13 @@ class ContainerOwnership(unittest.TestCase):
     def docker(self, *args, **kwargs):
         self.commands.append(args)
         action = args[1]
+        if action == "ps":
+            correct_filters = (
+                "-a", "-q", "--no-trunc", "--filter", f"id={self.current}",
+                "--filter", f"label={self.current_label}",
+            )
+            match = self.current is not None and args[2:] == correct_filters
+            return subprocess.CompletedProcess(args, 0, self.current.encode() if match else b"", b"")
         if action == "rm":
             if self.current is not None and args[-1] in (self.current, db_util.CONTAINER):
                 self.attempted_foreign_removal |= self.current == self.FOREIGN
@@ -152,6 +161,7 @@ class ContainerOwnership(unittest.TestCase):
             if self.current is not None:
                 return subprocess.CompletedProcess(args, 1, b"", b"container name is already in use")
             self.current = self.OWNED
+            self.current_label = args[args.index("--label") + 1] if "--label" in args else None
             if "--cidfile" in args:
                 Path(args[args.index("--cidfile") + 1]).write_text(self.OWNED)
             if self.interrupt_create:
@@ -173,6 +183,7 @@ class ContainerOwnership(unittest.TestCase):
         self.assertEqual(create[create.index("-p") + 1], f"127.0.0.1:{db_util.PORT}:5432")
         create, start, ready, migrate = self.commands
         self.assertEqual(create[:2], ("docker", "create"))
+        self.assertEqual(create[create.index("--label") + 1], self.checkout_label)
         self.assertEqual(start, ("docker", "start", self.OWNED))
         self.assertEqual(ready[:4], ("docker", "exec", self.OWNED, "pg_isready"))
         self.assertEqual(migrate[:5], ("docker", "exec", "-i", self.OWNED, "psql"))
@@ -208,7 +219,7 @@ class ContainerOwnership(unittest.TestCase):
         self.interrupt_create = True
         with self.assertRaises(KeyboardInterrupt):
             db_util.start_db()
-        self.assertEqual([args[1] for args in self.commands], ["create", "rm"])
+        self.assertEqual([args[1] for args in self.commands], ["create", "ps", "rm"])
         self.assertEqual(self.commands[-1], ("docker", "rm", "-f", "-v", self.OWNED))
         self.assertIsNone(self.current)
         self.freeze.assert_not_called()
@@ -231,8 +242,9 @@ class ContainerOwnership(unittest.TestCase):
         self.state.mkdir(mode=0o700)
         (self.state / f"worker-{db_util.WORKER}.cid").write_text(self.LEFTOVER)
         self.current = self.LEFTOVER
+        self.current_label = self.checkout_label
         db_util.start_db()
-        self.assertEqual(self.commands[0], ("docker", "rm", "-f", "-v", self.LEFTOVER))
+        self.assertEqual(self.commands[1], ("docker", "rm", "-f", "-v", self.LEFTOVER))
         self.assertEqual(self.current, self.OWNED)
 
     def test_abandoned_receipt_does_not_reclaim_a_replacement_name(self):
@@ -241,7 +253,22 @@ class ContainerOwnership(unittest.TestCase):
         self.current = self.FOREIGN
         with self.assertRaisesRegex(RuntimeError, "already in use"):
             db_util.start_db()
-        self.assertEqual(self.commands[0], ("docker", "rm", "-f", "-v", self.LEFTOVER))
+        self.assertEqual([args[1] for args in self.commands], ["ps", "create"])
+        self.assertEqual(self.current, self.FOREIGN)
+
+    def test_well_formed_foreign_receipt_does_not_confer_ownership(self):
+        self.state.mkdir(mode=0o700)
+        (self.state / f"worker-{db_util.WORKER}.cid").write_text(self.FOREIGN)
+        self.current = self.FOREIGN
+        self.current_label = "libration.spine-test-owner=another-checkout"
+        with self.assertRaisesRegex(RuntimeError, "already in use"):
+            db_util.start_db()
+        self.assertEqual(self.commands[0], (
+            "docker", "ps", "-a", "-q", "--no-trunc", "--filter", f"id={self.FOREIGN}",
+            "--filter", f"label={self.checkout_label}",
+        ))
+        self.assertEqual([args[1] for args in self.commands], ["ps", "create"])
+        self.assertFalse(self.attempted_foreign_removal)
         self.assertEqual(self.current, self.FOREIGN)
 
     def test_incomplete_receipt_never_becomes_a_docker_target(self):

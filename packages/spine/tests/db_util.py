@@ -238,9 +238,25 @@ def _recorded_id(receipt: Path) -> str | None:
     return value
 
 
+def _checkout_label(receipt: Path) -> str:
+    return f"libration.spine-test-owner={receipt.parent.name}-{receipt.stem}"
+
+
+def _recover_owned_id(receipt: Path) -> str | None:
+    container_id = _recorded_id(receipt)
+    if container_id is None:
+        return None
+    listed = _run("docker", "ps", "-a", "-q", "--no-trunc", "--filter", f"id={container_id}",
+                  "--filter", f"label={_checkout_label(receipt)}")
+    found = listed.stdout.decode().split()
+    if listed.returncode or found not in ([], [container_id]):
+        raise RuntimeError("Docker did not verify the test database receipt")
+    return container_id if found else None
+
+
 def _remove_owned(receipt: Path) -> None:
     global _started_id, _started_pid, _frozen
-    container_id = _recorded_id(receipt)
+    container_id = _started_id if _started_pid == os.getpid() else _recover_owned_id(receipt)
     if container_id is not None:
         result = _run(*_RM, container_id)
         error = result.stderr.decode(errors="replace").strip()
@@ -275,7 +291,7 @@ def _create_container(*args: str) -> str:
     try:
         # A cold test run can pull the image during create.
         result = _run("docker", "create", "--cidfile", str(receipt), "--name", CONTAINER,
-                      *_shard_labels(), *args, timeout=600)
+                      "--label", _checkout_label(receipt), *_shard_labels(), *args, timeout=600)
         if result.returncode:
             raise RuntimeError("container create failed: " + result.stderr.decode(errors="replace"))
         _started_id = _recorded_id(receipt)
