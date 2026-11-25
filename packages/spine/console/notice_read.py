@@ -52,7 +52,10 @@ link-tap proxy, a handset prefetch, a forwarded link — never a person
 reading); `carrier_delivered` is the carrier's hand-off, not a human's eye;
 `dispatched`/`sending`/`queued` are in flight; `outcome_ambiguous` is the
 channel never answering. `endpoint_suppressed` and `failed` are the fates
-that did not go. **A rung this read does not recognise is classed `presumed`,
+that did not go — and so, since #873, is a `queued` row of a notice whose
+words the wire refuses for a fact waiting never cures (`send.check_sendable`,
+the wire's own check): it is not in flight, and nothing will send it, so it
+is classed `did_not_go` and carries the refusal's kind (`refused`). **A rung this read does not recognise is classed `presumed`,
 never `confirmed`** — the safe direction for an unknown to be wrong in.
 
 **WHAT `confirmed` DOES NOT MEAN HERE, said out loud** (DON'T 4): §5.6's
@@ -96,7 +99,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.compose import NEWEST_SNAPSHOT
-from packages.spine.notify.send import NO_SIGNED_WORDS, signed_words
+from packages.spine.notify.send import (NO_SIGNED_WORDS, Unsendable,
+                                        check_sendable, signed_words)
 from packages.spine.notify.templates import render_body
 from packages.spine.tenancy import assert_session_tenant
 
@@ -156,6 +160,12 @@ class DeliveryRung(BaseModel):
     #: surface defect this console can have (DON'T 4); this boolean is where
     #: that defect is refused before it can reach a pixel.
     claims_read: bool
+    #: #873: on a `queued` rung of a notice the wire refuses for a fact
+    #: waiting never cures, the refusal's kind (`seal`, `belt`, `legacy`,
+    #: `malformed`, `no_artifact`, `no_snapshot`, `no_reason_refs`: the
+    #: wire's own `Unsendable.kind`), and that rung is `did_not_go`. `None`
+    #: on every other rung.
+    refused: str | None = None
 
 
 class Confession(BaseModel):
@@ -408,12 +418,29 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             snap = cur.fetchone()
             counts[lineage] = None if snap is None else snap[1]
 
+    # #873: A NOTICE THE WIRE REFUSES IS NOT IN FLIGHT. Its queued rows are
+    # asked of the wire's own check (`send.check_sendable`, the same function
+    # the release and the resume ask, over the same immutable rows), once per
+    # notice that has any. Caught by TYPE: a database error raises, as every
+    # other read here does, and is never shown as a refusal.
+    refusals: dict[str, str] = {}
+    for nid in sorted({str(d["notice_id"]) for d in drows
+                       if d["state"] == "queued"}):
+        try:
+            check_sendable(conn, tenant_id=tenant_id, notice_id=nid)
+        except Unsendable as refused:
+            refusals[nid] = refused.kind
+
     by_notice: dict[str, list[DeliveryRung]] = {}
     for d in drows:
         honesty, claims_read = _classify(d["state"])
+        refused = (refusals.get(str(d["notice_id"]))
+                   if d["state"] == "queued" else None)
+        if refused is not None:
+            honesty = "did_not_go"
         by_notice.setdefault(str(d["notice_id"]), []).append(DeliveryRung(
             channel=d["channel"], state=d["state"], count=d["n"],
-            honesty=honesty, claims_read=claims_read))
+            honesty=honesty, claims_read=claims_read, refused=refused))
 
     notices = []
     for r in rows:

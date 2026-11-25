@@ -496,8 +496,8 @@ class LivingAudienceJourney(_Campus, unittest.TestCase):
     #: (1 × 20 ≥ 20) where the strict guard does not (door 4774's A2).
     RESIDENTS = tuple(f"loop-res{chr(97 + i)}" for i in range(15))
     DECLARED = "loop-decl"
-    NEWCOMERS = {"loop-newa": "+15550190", "loop-newb": "+15550191",
-                 "loop-newc": "+15550192"}
+    NEWCOMERS = {"loop-newa": "+12015550190", "loop-newb": "+12015550191",
+                 "loop-newc": "+12015550192"}
 
     @classmethod
     def setUpClass(cls):
@@ -505,7 +505,7 @@ class LivingAudienceJourney(_Campus, unittest.TestCase):
         db_util.start_db()
         _open_campus(cls)
         for i, ref in enumerate(cls.RESIDENTS):
-            _member(cls.conn, ref, HALL, f"+155501{60 + i}")
+            _member(cls.conn, ref, HALL, "+1201" + f"55501{60 + i}")
         with cls.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.declared_dependencies (tenant_id, "

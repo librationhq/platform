@@ -134,10 +134,12 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     SMS tripwire card reaches a terminal only through that attempt and then
     the handoff; the journeys map's "SMS: dead end"
     (`evidence/maps/journeys-2026-09-24.md`) was true when it was written.
-    Not a lawful path, and not driven here: the render route is session-less
-    and keyed by `report_id` alone, which the open queue serves, ~~so anyone
-    could advance an SMS card by it and seal a false `surface: member_web`
-    deflection.~~ (Corrected 2026-10-01, words only, by EM-1: the founder's
+    The submitting page confirms web rendering with its purpose-specific
+    capability. ~~Not a lawful path, and not driven here: the render route is
+    session-less and keyed by `report_id` alone, which the open queue serves,
+    so anyone could advance an SMS card by it and seal a false
+    `surface: member_web` deflection.~~
+    (Corrected 2026-10-01, words only, by EM-1: the founder's
     ruling 126 chose a named human's own recorded attempt
     (`POST /api/console/cards/{card_id}/contact-attempted`) over an SMS
     deflection seal, so that seal is no longer a missing half; this journey
@@ -223,13 +225,17 @@ T1 = db_util.TENANT
 #: The living loop's campus, clock and seat (`test_living_loop.py`).
 HALL, ANNEX, DESK, NOW, SEAT = (living.HALL, living.ANNEX, living.DESK,
                                 living.NOW, living.SEAT)
+#: (2026-11-22, issue #651) the seat that holds her contest: the fictional
+#: registry's campus-wide on-call role (R. Okafor), reached because SEAT, the
+#: campus's on-call, acted on the card she contests
+HOLDER = "r-okafor"
 #: The evening's reporters: two residents who write, two who text, and a
 #: visitor whose number is on no roster. All fictional.
 OKAFOR = "okafor@example.edu"
 WREN = "wren@example.edu"
 TAM = living.EP[living.TAM]
 NADIA = living.EP[living.NADIA]
-VISITOR = "+15550159"
+VISITOR = "+12015550159"
 WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
 #: Every session-less route the route census classifies, by method and path
 #: (`_resolved()`'s rows — HEAD and OPTIONS only where they are all a route
@@ -1009,9 +1015,12 @@ class JourneyOne(unittest.TestCase):
         # handed its own receipt, whose page tells her the outcome. The
         # census's appeal routes are the seat's two, both gated.
         resolved = _resolved()[0]
+        # (2026-11-22, issue #651: ~~the seat's two~~ three: another seat
+        # takes an appeal over by its own recorded act, gated as the others)
         self.assertEqual([v for v in served if "appeal" in v],
                          ["GET /api/console/appeals",
-                          "POST /api/console/appeals/{appeal_id}/answer"])
+                          "POST /api/console/appeals/{appeal_id}/answer",
+                          "POST /api/console/appeals/{appeal_id}/take-over"])
         self.assertTrue(all(_is_gated(dep) for v, dep, _ in resolved
                             if "appeal" in v), "an appeal route is open")
         # ~~contest = {"reporter_ref": OKAFOR, …}; the stranger was `{**contest,
@@ -1075,10 +1084,23 @@ class JourneyOne(unittest.TestCase):
         self.client.cookies.clear()
         self.assertEqual(self.client.post(answer, json=why).status_code, 401,
                          "an unwitnessed caller answered an appeal")
+        # (2026-11-22, issue #651; decision #626: ~~SEAT answers her
+        # contest~~. SEAT is the on-call, ratified her card, closed it as not
+        # the campus's and reopened it: every one is an act she contests, so
+        # her contest went past SEAT to the registry's campus-wide on-call,
+        # R. Okafor, and SEAT is refused with its own answer, writing
+        # nothing; the seat that holds it answers.)
         self._sign_in()
         self.assertEqual(self.client.post(
             answer, json={**why, "by": "somebody-else"}).status_code, 422,
             "a body named the human who answered")
+        refused = self.client.post(answer, json=why)
+        self.assertEqual((refused.status_code, refused.json()["detail"]
+                          ["code"]), (403, "contested"),
+                         "the seat whose acts she contests answered her")
+        shown("after the seat she contests was refused",
+              page(drafted(held), routed, still, private))
+        self._sign_in(HOLDER)
         answered = self.client.post(answer, json=why)
         self.assertEqual(answered.status_code, 200, answered.text)
         # ~~self.client.get(mine).json() == {"state": "answered", "words":
@@ -1105,11 +1127,16 @@ class JourneyOne(unittest.TestCase):
         self.assertEqual((uncovered.json()["report_id"],
                           uncovered.json()["words"], self._card(bare)),
                          (None, held, ("received", "none")))
+        # (issue #651: a question with no object is routed to the on-call,
+        # SEAT, who answers it naming the cards it was checked against:
+        # none, the campus has none for that place and time)
+        self._sign_in()
         answered = self.client.post(
             f"/api/console/appeals/{uncovered.json()['appeal_id']}/answer",
             json={"outcome": "correctly_not_covered",
                   "reason": "No notice went to the annex; its wing was "
-                            "empty that night."})
+                            "empty that night.",
+                  "checked_cards": []})
         self.assertEqual(answered.status_code, 200, answered.text)
         # ~~self.client.get(f"/api/reports/{uncovered.json()['appeal_id']}")
         # .json()["state"] == "answered"~~ — round 5b: her own appeal's
@@ -1183,8 +1210,11 @@ class JourneyOne(unittest.TestCase):
                     ("appeal.opened", "human",
                      f"reporter-of:{smoke['report_id']}"),
                     ("appeal.routed", "system_job", "appeal.route"),
-                    ("appeal.answered", "human", SEAT)):
+                    # ~~("appeal.answered", "human", SEAT)~~ (issue #651)
+                    ("appeal.answered", "human", HOLDER)):
             self.assertIn(act, by_card[fire])
+        self.assertNotIn(("appeal.answered", "human", SEAT), by_card[fire],
+                         "the seat she contests answered her contest")
         self.assertEqual(by_card[bare],
                          [("appeal.opened", "human", WREN),
                           ("appeal.routed", "system_job", "appeal.route"),

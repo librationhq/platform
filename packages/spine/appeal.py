@@ -50,6 +50,32 @@ reads it at `GET /api/console/appeals`. should-have-been's correction is
 that human's own next act through the routes that exist (reopen,
 corrections).
 
+**WHO ANSWERS (2026-11-22, issue #651; decision #626, decided under the
+founder's standing delegation; he strikes it on #626).** ~~"the card's live
+assignee if its work is assigned (§5.4), else the campus's on-call contact
+(0120) when that names a seat"~~, above: her contest of a report goes to the
+first of these that is an active seat, not a shield seat, and not one she
+contests: the on-call contact (0120), the roster's backup (0134's current
+revision), then the seats the registry names campus-wide, the on-call role
+before the approval right, by handle (`roles.CAMPUS_WIDE_SEATS`). The card's
+live assignee comes first only for a question with no object: on her report's
+card the assignee is always a seat she contests. A seat SHE CONTESTS is read
+from the record, never from her words (her appeal names her report, not an
+act): every seat that, before her appeal opened, is the named human of an act
+on her report's card, sealed or staged and not yet folded, or is named as
+assignee on any of that card's assignments (`_contested_sql`, one
+statement). Her own filing, her contests and her ride-back No are hers, not
+a seat's.
+Only the seat that holds an appeal answers it (`answer_appeal`, under the
+appeal's row lock); another seat takes it over only by its own recorded act
+with a reason (`take_over_appeal`, sealed `appeal.routed{to, from, reason}`
+in the taker's own name), which a seat she contests cannot do. A question
+with no object names no card, so nothing is skipped when it is routed; the
+rule is kept at its answer, which names each card it was checked against
+(or none), and a seat with its own act on a named card is refused. With
+nobody to hold it the appeal stays `opened` and her page says only "You said
+this was wrong.", as before; any seat she does not contest takes it.
+
 **WHY THE UN-ANCHORED APPEAL HAS A CARD.** 0004 reads `card_id IS NULL` as
 the un-anchored question and 0003's F-4 lets appeal seals ride card-less,
 but the published verifier refuses any event outside a verified card
@@ -105,6 +131,16 @@ un-anchored.
     established, keeps its act as sealed, and the hit opens its own appeal
     and act. Calm words, and a hit that repeats a recorded true hit,
     collapse as before.)
+    (2026-11-22, #669, the orchestrator's first choice: ~~"and a hit that
+    repeats a recorded true hit, collapse as before"~~: a hit that repeats
+    a recorded true hit collapses only while her card cannot take
+    `overlay_engage`, read under the card's row lock: its hold is live, its
+    hold already ran, or its base is a terminal. Where the card can hold,
+    the repeat opens its own appeal and its own `appeal.opened`, whose
+    compare-and-swap engages it, so no hold engages without a sealed act
+    naming its cause; a card that once held never returns to `none`, so a
+    receipt gains at most one such appeal per card. A collapse names the
+    newest such appeal, and never one a seat has answered.)
     What bounds a flood is the web door's cap (door 5050's B1,
     `submit_appeal`): every appeal counts against it, and an un-anchored
     appeal or an anchored alarm is gated by it.
@@ -158,10 +194,15 @@ un-anchored.
     there), is not engaged: the hit is sealed and the reply leads with
     911, nothing more. `overlay_reengage` exists in the statespec but no
     performer seals a second engagement's deflection yet (app.py's render
-    route says so). And a bare engaged card has no report, so no render
-    can seal its deflection and no handoff can release it — the seat sees
-    it first on `GET /api/console/appeals`. ~~its release is owed with the
-    J-1.distress lane.~~ — door 5049's A3: it is DISCOVERED by the governed
+    route says so). (2026-11-22, #669: a repeat of her true alarm on such a
+    card folds into that alarm's appeal; on a card a named human has since
+    reopened, which can hold, it opens its own act and engages it. A card
+    whose hold already ran stays unheld on a repeat too: re-engaging it
+    would hold a card the handoff sweep never pages, since each of its
+    discovery passes takes one episode per card.) And a bare engaged card
+    has no report, so no render can seal its deflection and no handoff can
+    release it — the seat sees it first on `GET /api/console/appeals`.
+    ~~its release is owed with the J-1.distress lane.~~ — door 5049's A3: it is DISCOVERED by the governed
     handoff's pass 1d (`triage/handoff.py`, `_APPEAL_ENGAGED`) as a manual
     obligation and pass 5 PAGES the on-call; what stays owed is its
     release by a named human's own confirmation, J-1.distress's lane.
@@ -211,12 +252,23 @@ un-anchored.
   * Not built: the SMS door (its receipt carries no id to anchor on, and a
     keyword needs new reply sentences), a page or an escalation clock for
     an unanswered appeal, and the departed member's non-SSO door.
+    (2026-11-22, issue #634: ~~"a page or an escalation clock for an
+    unanswered appeal"~~: built. Her clock starts when the door received
+    her contest (`escalation.start_appeal_clock`, in `open_appeal`'s own
+    transaction); the worker's `appeal_clock` organ escalates it when the
+    clock runs out, the seat's `GET /api/console/stale` lists it, the page
+    lane pages it after hours, and only a named human's answer ends it. Her
+    page reads no clock and gains no word.)
 """
 from __future__ import annotations
 
 import json
+import time
 from datetime import datetime
 
+import psycopg
+
+from packages.spine.escalation import start_appeal_clock
 from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
@@ -305,22 +357,279 @@ def _stage(cur, tenant_id, card_id, literal, payload, actor) -> None:
                                                   "_actor": actor})))
 
 
-def _named_human(cur, tenant_id, card_id) -> str | None:
-    """The card's live assignee, else the on-call — each only if it is an
-    active seat in this campus's directory."""
+def _stage_under_the_lock(cur, tenant_id, card_id, literal, payload,
+                          actor) -> None:
+    """An act on one appeal, staged with the moment it took effect: called
+    only while the appeal's row lock is held (`_locked`), by the take-over
+    and the answer (issue #651, round two's D2; the check's F2).
+
+    WHY. The fold seals a tenant's staged rows in `created_at, staging_seq`
+    order (`store/fold.py`; 0096), and `created_at` DEFAULTs to `now()`, the
+    TRANSACTION's start. Two acts on one appeal queue on its lock in an
+    order their starts do not fix: a take-over whose transaction began first
+    but reached the lock second was sealed BEFORE the one it took the appeal
+    from, and an answer begun before its seat's own take-over was sealed
+    before it. The row was true; the export's order was not.
+
+    THE CURE: this act's `created_at` is the later of the clock read now,
+    under the lock (`clock_timestamp()`), and the newest moment already
+    staged for this appeal (its open, its routes, its escalation): every
+    act of this appeal that took the lock before this one committed before
+    this one's lock was granted, so this INSERT's statement sees it. So the
+    moment never runs backwards along the lock's order, even if the
+    database's clock steps back. An EQUAL moment is broken by
+    `staging_seq`, the fold's second key: a sequence drawn by this INSERT,
+    under the lock, after every earlier holder's INSERT drew its own, so it
+    is greater. The table's own guards admit it: 0131's
+    `staging_rows_are_kept` guards UPDATE, DELETE and TRUNCATE, never the
+    INSERT's columns (it names a backdated INSERT as a ceiling it does not
+    close), and 0127's `eh_staging_guard` reads only its own literals. No
+    other act's moment changes: every other writer keeps `now()`.
+    ~~Read by 0140's index on `(tenant_id, payload->>'appeal_id')`~~: that
+    index is partial (`appeal.opened` only), so the read scans the campus's
+    staging (issue #843).
+
+    (2026-11-25, #651's keeper: ~~this INSERT names `created_at`~~. The rule
+    above is now the schema's, `spine.an_appeal_act_follows_its_appeal`
+    (0143), so it holds for every writer, and this act names four columns
+    and never a moment.) THE ACT CHECKS ITS OWN WORK: it reads the clock
+    here, under the lock, and the moment the database kept must be no
+    earlier than it. A keeper dropped, disabled, set to fire on replica
+    only, or emptied leaves the transaction's start, which is earlier: the
+    act, the answer and the take-over alike, is refused (`CardBusy`,
+    `record_unkept`, 503) and its transaction rolls back, so nothing is
+    written; her appeal stays listed and its clock (#634) runs on."""
+    cur.execute("SELECT clock_timestamp()")
+    floor = cur.fetchone()[0]
     cur.execute(
-        "SELECT o.handle FROM ("
-        "  SELECT 1 AS rank, a.assignee_ref AS ref "
-        "  FROM spine.assignment_states a WHERE a.tenant_id = %s "
-        "  AND a.card_id = %s "
+        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+        "payload) VALUES (%s, %s, %s, %s) RETURNING created_at",
+        (tenant_id, card_id, literal,
+         json.dumps({**payload, "_actor": actor})))
+    if cur.fetchone()[0] < floor:
+        raise CardBusy("record_unkept", RECORD_UNKEPT)
+
+
+#: The member's own acts on a card (issue #651): their named human is the
+#: person who reported, contested or answered the ride-back ask, never a
+#: seat, and on a web report the ref is self-asserted, so her words could
+#: otherwise mark a seat contested. The same three the ledger classifies as
+#: a member's (`console/ledger.py::MEMBER_ACT_LITERALS`, #675), which its own
+#: test holds complete; spelled here so the store does not import a read.
+_MEMBER_ACTS = ["report.received", "appeal.opened", "verification.negative"]
+
+#: A seat's act on a card that is recorded on a ROW and nowhere else: no
+#: act is staged on the card in the seat's name, so the reading of the seats
+#: she contests reads the row itself (issue #651, round two's D1: "a seat's
+#: recorded act on her card counts wherever it is recorded"). Each entry is
+#: `(table, columns, the moment column)`; `_contested_sql` reads every one,
+#: and `test_appeal_holder_answers` counts them and drives each through its
+#: own route. Every other place the schema keeps a seat's handle beside a
+#: card is either written with an act staged on the card under the seat's
+#: name (read by the actor) or is not the seat's act (the unit's
+#: `SEAT-ACTS.md` names each).
+#:   - `spine.escalation_tasks.resolved_by`: a named human answers the
+#:     clock (`escalation.resolve_stale_task`, `POST /api/console/stale/
+#:     {task_id}/resolve`); the statespec rules `stale_resolved` internal,
+#:     so the task row is the whole record.
+#:   - `spine.assignment_states` mirrored from the campus CMMS (0007's
+#:     `mirrored_from_cmms`; round two's D4): a row with no `assign.assigned`
+#:     staged for it names who was given the fix, who gave it and who
+#:     acknowledged it, each with its moment (0049, 0122). No product writer
+#:     mirrors yet; the row is read the day one does.
+ROW_ONLY_SEAT_ACTS = (
+    ("spine.escalation_tasks", ("resolved_by",), "resolved_at"),
+    ("spine.assignment_states",
+     ("assignee_ref", "assigned_by", "acknowledged_by"),
+     "assigned_at, acknowledged_at"),
+)
+
+
+#: Her appeal's own place in the record's sequence: the `staging_seq` of its
+#: `appeal.opened` (round three's D2), as SQL over `%(t)s` and an SQL
+#: expression for the appeal's id as text. Read by 0140's index.
+def _opened_seq_sql(appeal: str) -> str:
+    return ("(SELECT min(o.staging_seq) FROM spine.event_staging o "
+            "WHERE o.tenant_id = %(t)s AND o.literal = 'appeal.opened' "
+            f"AND o.payload->>'appeal_id' = {appeal})")
+
+
+#: At routing her appeal is not staged yet. Every act the routing read can
+#: see drew its sequence before her `appeal.opened` will draw its own, so in
+#: the fold's tie-break (equal moments, `staging_seq`) each comes first.
+_BEFORE_ANY_SEQ = "9223372036854775807"
+
+
+def _before_her_sql(moment: str, row_seq: str, since: str, seq: str) -> str:
+    """WHETHER A STAGED ACT IS BEFORE HER APPEAL, as the sealed record
+    orders them (issue #651, round four's E1 and E2; the reviewer's K10 and
+    K6), as SQL over the act's `moment` and `row_seq` and her appeal's
+    `since` and `seq`.
+
+    E1, THE RECORD'S ORDER: the fold seals a tenant's staged rows in
+    `ORDER BY created_at, staging_seq` (`store/fold.py::fold_staging`): the
+    recorded moment, and the sequence only to break a tie between equal
+    moments. This reading is that order, the tie included:
+    `(moment, row_seq) < (since, seq)`. (Round three's D2: ~~"moment
+    earlier OR sequence earlier, either counts"~~, which read an act whose
+    transaction began after hers, so dated and sealed after her contest, as
+    before it, and left a one-seat campus with nobody: K10.)
+
+    E2, AN IMPOSSIBLE MOMENT: an act whose recorded moment is still ahead
+    of the database's clock when read (`moment > clock_timestamp()`) cannot
+    be placed by its moment, so there the record's own sequence decides:
+    before her appeal exactly when `row_seq < seq` (K6: one row dated ahead
+    must not free the seat that answered her first contest). NO TOLERANCE:
+    every staged moment is `now()`, its transaction's start, or (the
+    take-over and the answer) the clock read under the appeal's lock or an
+    earlier staged moment of that appeal; each is read off the same
+    database clock before the row can be committed, and a reader sees the
+    row only after that commit, so an ordinary act's moment is never ahead
+    of a later reader's `clock_timestamp()`. Only a clock that ran ahead
+    and stepped back (or a backdated or forward-dated INSERT, 0131's
+    ceiling) leaves one."""
+    return (f"(CASE WHEN {moment} > clock_timestamp() THEN {row_seq} < {seq} "
+            f"ELSE ({moment}, {row_seq}) < ({since}, {seq}) END)")
+
+
+def _contested_sql(card: str, since: str, seq: str) -> str:
+    """THE SEATS SHE CONTESTS ON ONE CARD, as SQL over `%(t)s` and
+    `%(member)s` (issue #651): `card`, `since` and `seq` are SQL expressions
+    (a parameter, or a column of an outer row). A ref is contested when,
+    before her appeal opened, it is the named human of an act on the
+    card that is staged, folded and sealed or not yet folded (a folded stage
+    the fold quarantined was never sealed and does not count), or it is
+    named as assignee on any of the card's assignments by the assignment's
+    own staged `assign.assigned`, or it is the seat of an act recorded on a
+    row alone (`ROW_ONLY_SEAT_ACTS`: the clock answered on her card; the
+    three seats a mirrored assignment names), by that row's moment. Every
+    kind of human act counts, by the actor, never by a list of literals, so
+    a new human act on a card is read the day it is staged; the member's own
+    acts are left out (`_MEMBER_ACTS`). The staged copy is kept for good
+    (0131) and carries the act's own moment (`created_at`, its transaction's
+    start, or for a take-over or an answer its moment under the appeal's
+    lock).
+
+    (Round two's D4: ~~"a chain row with no staged copy (older than 0131) is
+    read by its fold's moment"~~. The chain is not read: its one product
+    writer is `store/fold.py::fold_staging`, which seals a staged row and
+    keeps it (it flips `folded`, never deletes), and since 0131 no staged
+    row is rewritten, deleted or truncated (for the app role and the owner
+    alike; `spine_app` holds no DELETE, 0116), so every chain row has its
+    staged copy, with the same card, literal and actor and an earlier
+    moment, and this reading reads it there. The only other ways to a
+    chain row are 0131's named ceilings: a superuser, the owner's DISABLE
+    TRIGGER, and `spine_app`'s direct INSERT into the chain, which is a
+    forgery, not a seat's act, and which ruling 262 closes before the first
+    real campus. No campus database holds rows from before 0131: nothing is
+    deployed, and every database applies the corpus from 0001.)
+
+    "BEFORE HER APPEAL OPENED" IS WHAT THE SEALED RECORD SHOWS (round
+    four's E1 and E2, `_before_her_sql`): a staged act's recorded moment,
+    then its sequence only to break a tie, the fold's own order; the
+    sequence alone only for a moment still ahead of the database's clock.
+    (Round three's D2: ~~"read both ways, and either counts"~~.) An act
+    recorded on a row alone has only its moment: earlier than `since`
+    counts, and a moment ahead of the database's clock when read counts as
+    before her appeal too (no sequence exists to place it); a moment ahead
+    that the clock has since passed is the limit the unit states (its L6,
+    #813).
+
+    READ IN ONE STATEMENT:
+    under READ COMMITTED a fold that commits between two reads would show an
+    act as neither staged-unfolded nor sealed (AP1's `_recorded_appeal_hit`
+    has the same reason). ponytail: no index reads the chain or the stage by
+    card (0002); a campus with very many acts per tenant scans them, and the
+    index is a migration of its own if that is ever measured to matter."""
+    return (
+        "SELECT s.payload->'_actor'->>'ref' AS handle "
+        "FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
+        f"AND s.card_id = {card} "
+        "AND " + _before_her_sql("s.created_at", "s.staging_seq", since, seq)
+        + " "
+        "AND s.payload->'_actor'->>'type' = 'human' "
+        "AND s.literal <> ALL(%(member)s) "
+        "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
+        "  WHERE q.tenant_id = %(t)s "
+        "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
+        "UNION SELECT s.payload->>'assignee' FROM spine.event_staging s "
+        f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
+        "AND s.literal = 'assign.assigned' "
+        "AND " + _before_her_sql("s.created_at", "s.staging_seq", since, seq)
+        + " "
+        # round two's D4 and D1's class: a mirrored row's three named seats,
+        # each by its own moment (0049: an assigned row carries assigned_at;
+        # 0122: an acknowledgment carries its time with its name)
+        "UNION SELECT v.ref FROM spine.assignment_states x "
+        "CROSS JOIN LATERAL (VALUES (x.assignee_ref, x.assigned_at), "
+        "  (x.assigned_by, x.assigned_at), "
+        "  (x.acknowledged_by, x.acknowledged_at)) v(ref, at) "
+        f"WHERE x.tenant_id = %(t)s AND x.card_id = {card} "
+        f"AND v.ref IS NOT NULL "
+        f"AND (v.at < {since} OR v.at > clock_timestamp()) "
+        "AND NOT EXISTS (SELECT 1 FROM spine.event_staging a "
+        "  WHERE a.tenant_id = %(t)s AND a.card_id = x.card_id "
+        "  AND a.literal = 'assign.assigned' "
+        "  AND a.payload->>'assignment_id' = x.assignment_id::text) "
+        # round two's D1: the clock answered on her card (ROW_ONLY_SEAT_ACTS)
+        "UNION SELECT r.resolved_by FROM spine.escalation_tasks r "
+        f"WHERE r.tenant_id = %(t)s AND r.card_id = {card} "
+        "AND r.resolved_by IS NOT NULL "
+        f"AND (r.resolved_at < {since} OR r.resolved_at > clock_timestamp())")
+
+
+def _contests(cur, tenant_id, card_id, since, seat,
+              appeal_id=None) -> bool:
+    """Whether `seat` is a seat she contests on `card_id` as of appeal
+    `appeal_id`'s opening at `since` (`_contested_sql`, one statement).
+    Without `appeal_id` the staged acts are read by their moment alone."""
+    cur.execute(
+        "SELECT EXISTS (SELECT 1 FROM ("
+        + _contested_sql("%(c)s", "%(since)s",
+                         _opened_seq_sql("%(appeal)s"))
+        + ") k WHERE k.handle = %(seat)s)",
+        {"t": tenant_id, "c": card_id, "since": since, "seat": seat,
+         "appeal": None if appeal_id is None else str(appeal_id),
+         "member": _MEMBER_ACTS})
+    return cur.fetchone()[0]
+
+
+def _route(cur, tenant_id, card_id, *, anchored: bool) -> str | None:
+    """THE NAMED HUMAN who holds her new appeal (issue #651), or None. ONE
+    statement, so the seats she contests and the order are read together:
+    for a question with no object first the card's live assignee; then the
+    on-call contact (0120); the roster's backup at its current revision
+    (0134); the registry's campus-wide seats (`roles.CAMPUS_WIDE_SEATS`);
+    each an ACTIVE seat of this campus's directory, never a shield seat
+    (`roles.SHIELD_SEATS`), and, for a contest of a report, never a seat she
+    contests as of now (the appeal's own transaction's moment, which is
+    what its row's `created_at` will be)."""
+    from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
+    cur.execute(
+        "WITH contested AS ("
+        + _contested_sql("%(contested)s", "now()", _BEFORE_ANY_SEQ)
+        + "), seat AS ("
+        "  SELECT 0 AS step, 0 AS rank, a.assignee_ref AS ref "
+        "  FROM spine.assignment_states a WHERE %(open)s "
+        "  AND a.tenant_id = %(t)s AND a.card_id = %(card)s "
         "  AND a.state IN ('assigned', 'assignee_acknowledged') "
-        "  UNION ALL "
-        "  SELECT 2, c.contact_ref FROM spine.oncall_contacts c "
-        "  WHERE c.tenant_id = %s) seat "
-        "JOIN spine.operators o ON o.tenant_id = %s "
-        "  AND o.handle = seat.ref AND o.active "
-        "ORDER BY seat.rank LIMIT 1",
-        (tenant_id, card_id, tenant_id, tenant_id))
+        "  UNION ALL SELECT 1, 0, c.contact_ref FROM spine.oncall_contacts c "
+        "  WHERE c.tenant_id = %(t)s "
+        "  UNION ALL SELECT 2, 0, b.seat_ref FROM spine.oncall_roster b "
+        "  WHERE b.tenant_id = %(t)s AND b.slot = 'backup' "
+        "  AND b.revision = (SELECT max(m.revision) FROM spine.oncall_roster m"
+        "    WHERE m.tenant_id = %(t)s) "
+        "  UNION ALL SELECT 3, w.rank, w.handle FROM ("
+        + CAMPUS_WIDE_SEATS + ") w) "
+        "SELECT o.handle FROM seat JOIN spine.operators o "
+        "  ON o.tenant_id = %(t)s AND o.handle = seat.ref AND o.active "
+        "WHERE NOT EXISTS (SELECT 1 FROM contested k "
+        "  WHERE k.handle = o.handle) "
+        "AND o.handle NOT IN (" + SHIELD_SEATS + ") "
+        "ORDER BY seat.step, seat.rank, seat.ref LIMIT 1",
+        {"t": tenant_id, "card": card_id, "open": not anchored,
+         "contested": card_id if anchored else None,
+         "member": _MEMBER_ACTS})
     row = cur.fetchone()
     return row[0] if row else None
 
@@ -412,8 +721,16 @@ def _recorded_appeal_hit(cur, tenant_id, appeal_id, card_id, report_id):
     return sealed_hit if sealed else staged_hit
 
 
+#: The statespec's `overlay_engage` guard (`statespec/model.py`: overlay
+#: `none`, base not a terminal), as SQL over `spine.cards`: the one predicate
+#: the engage compare-and-swap writes under and the repeat rule reads
+#: (2026-11-22, #669), so the two cannot drift apart.
+_CAN_ENGAGE = ("overlay = 'none' AND base NOT IN ('resolved', "
+               "'closed_unverified', 'closed_not_campus', 'merged')")
+
+
 def _same_words(cur, tenant_id, key, report_id=None, hit=False,
-                anchor_card=None):
+                anchor_card=None, can_engage=False):
     """THE CONTENT LEG, on 0011's short clock (door 5049's A5), and on ONE
     ANCHOR: the digest lives in `intake_meta.content_keys` under the
     namespace `appeal` (un-anchored) or `appeal:<report id>` (anchored) and
@@ -423,8 +740,9 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     appeal ON THE SAME ANCHOR with the same words (and, un-anchored, the
     same where and when), found by recomputing the damper's `content_key`
     over the rows' own words — so it can never cross to another anchor's
-    card (door 5064's S3′). Returns `(appeal_id, card_id, routed_to)` or
-    None. The caller holds the campus's appeal lock (`record_content_key`
+    card (door 5064's S3′). Returns `(appeal_id, card_id, holder)` (round
+    four's E4: ~~`routed_to`~~, `_HOLDER_SQL`'s) or None. The caller holds
+    the campus's appeal lock (`record_content_key`
     requires the arrival path's lock). ponytail: a scan of the anchor's
     window of open appeals, stopped at the first match and reached only on
     a repeat; a keyed index if a campus ever carries thousands.
@@ -440,30 +758,62 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     (`_recorded_appeal_hit`); an earlier appeal whose recorded verdict is
     false or unestablished is passed over, and with none left the hit opens
     its own appeal. Calm words, and un-anchored appeals, match as they
-    did.)"""
+    did.)
+    (2026-11-22, #669, the orchestrator's first choice: an anchored `hit`
+    is folded only where folding leaves her as safe as a new act would:
+    where her card, read by the caller under its row lock, cannot take
+    `overlay_engage` now (`can_engage` false: its hold is live, its hold
+    already ran, or its base is a terminal). Where it can, nothing is
+    matched and the hit opens its own appeal and act, which engage it.
+    Where a fold is left, it names the NEWEST such appeal, not the
+    earliest: after a repeat held a reopened card, that is the act that
+    held it. And her open appeals are read under a share lock, so a seat's
+    answer that has not committed is waited for, and an appeal it answered
+    is passed over: her alarm never rides a closed contest.)
+    (2026-11-22, #669 round two, from the independent check's X3: ~~"her
+    alarm never rides a closed contest"~~: that holds for an answer that
+    committed, or was in flight, before her fold read her open appeals. An
+    answer that comes after that read waits for her commit and then closes
+    the contest she was just folded into, so her alarm rides an answered
+    contest until her next alarm, which opens its own. Her card is the same
+    either way: a held card stays held, and a card that cannot hold is not
+    held.)"""
     namespace = "appeal" if report_id is None else f"appeal:{report_id}"
     if damper.record_content_key(cur.connection, tenant_id=tenant_id,
                                  source_channel=namespace, key=key) < 2:
         return None
+    anchored_hit = hit and report_id is not None
+    if anchored_hit and can_engage:
+        # #669: a card that can hold is held by a sealed act of her own
+        return None
+    # (round four's E4: ~~a.routed_to~~ the holder rule, `_HOLDER_SQL`:
+    # the door's reply to a folded contest says a named human holds it only
+    # while that seat is active, as her page does)
     cur.execute(
-        "SELECT a.appeal_id, a.card_id, a.routed_to, a.concerns, c.overlay, "
-        "a.opened_by "
+        "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", a.concerns, "
+        "c.overlay, a.opened_by "
         "FROM spine.appeals a JOIN spine.cards c "
         "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
         "WHERE a.tenant_id = %s AND a.state <> 'answered' "
         "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
         "AND a.created_at > now() - make_interval(secs => %s) "
-        "ORDER BY a.created_at, a.appeal_id",
+        "ORDER BY a.created_at, a.appeal_id"
+        # #669: a seat's answer not yet committed is waited for, and an
+        # appeal it answered drops out when the row is re-read
+        + (" FOR SHARE OF a" if anchored_hit else ""),
         (tenant_id, str(report_id) if report_id else None,
          APPEAL_BURST["window_seconds"]))
-    for appeal_id, card, held_by, concerns, overlay, opened_by in cur.fetchall():
+    rows = cur.fetchall()
+    # #669: an anchored hit folds into the newest true act (see above)
+    for appeal_id, card, held_by, concerns, overlay, opened_by in (
+            reversed(rows) if anchored_hit else rows):
         if (hit and report_id is None
                 and overlay not in ("engaged", "contact_attempted")):
             continue
         said = concerns.get("uncovered_claim", concerns)
         parts = (said.get("description"), said.get("where"), said.get("when"))
         if content_key(" ".join(p for p in parts if p)) == key:
-            if (hit and report_id is not None
+            if (anchored_hit
                     and (str(card) != str(anchor_card)
                          or opened_by != f"reporter-of:{report_id}"
                          or _recorded_appeal_hit(cur, tenant_id, appeal_id,
@@ -512,14 +862,16 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                     (f"{tenant_id}:appeal",))
         # THE IDENTITY LEG — a hit steps it aside (B4)
         if not hit:
+            # (round four's E4: ~~routed_to~~ the holder rule, for the
+            # door's reply to her contest folded into this one)
             cur.execute(
-                "SELECT appeal_id, card_id, routed_to, "
-                "concerns->>'report_id' FROM spine.appeals "
-                "WHERE tenant_id = %s AND state <> 'answered' "
-                "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
-                "AND opened_by = %s "
-                "AND created_at > now() - make_interval(secs => %s) "
-                "ORDER BY created_at LIMIT 1",
+                "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", "
+                "a.concerns->>'report_id' FROM spine.appeals a "
+                "WHERE a.tenant_id = %s AND a.state <> 'answered' "
+                "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
+                "AND a.opened_by = %s "
+                "AND a.created_at > now() - make_interval(secs => %s) "
+                "ORDER BY a.created_at LIMIT 1",
                 (tenant_id, str(report_id) if report_id else None, by,
                  APPEAL_BURST["window_seconds"]))
             held = cur.fetchone()
@@ -528,7 +880,21 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
                         "report_id": held[3], "held_by": held[2],
                         "collapsed": True}
-        same = _same_words(cur, tenant_id, key, report_id, hit, card_id)
+        can_engage = False
+        if hit and report_id is not None:
+            # 2026-11-22, #669: whether her card can take `overlay_engage`
+            # NOW, read under the card's row lock (`route/apply.py`'s FOR NO
+            # KEY UPDATE, which the reopen, the close and the release take
+            # too), and held to the commit: a reopen that has not committed
+            # is waited for, and one that comes after waits for this. The
+            # order is the appeal's lock, then the card's; nothing takes
+            # them the other way round.
+            cur.execute(
+                f"SELECT {_CAN_ENGAGE} FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
+            can_engage = cur.fetchone()[0]
+        same = _same_words(cur, tenant_id, key, report_id, hit, card_id,
+                           can_engage)
         if same is not None and report_id is not None:
             # THE SAME RECEIPT, the same words, inside the burst (doors 5063
             # and 5064, B1): a hit steps the identity leg aside, never this
@@ -543,6 +909,14 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # is a true hit (`_same_words`, `_recorded_appeal_hit`); with
             # none, it opens its own appeal and act. Calm words collapse as
             # before.)
+            # (2026-11-22, #669: ~~"A hit collapses here only into an open
+            # appeal of this receipt, on its card and opened by its holder,
+            # whose recorded verdict is a true hit"~~: and only while her
+            # card cannot take `overlay_engage` (`can_engage`, read above
+            # under the card's lock): held now, its hold already run, or a
+            # terminal. A card that can hold is never answered by this
+            # return, which comes before the compare-and-swap; the hit opens
+            # its own appeal below and that act engages the card.)
             return {"appeal_id": str(same[0]), "card_id": str(same[1]),
                     "report_id": str(report_id), "held_by": same[2],
                     "collapsed": True}
@@ -573,13 +947,15 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             sealed = {"kind": "report", "report_id": str(report_id)}
             if hit:
                 # the statespec's `overlay_engage` guard, as a CAS
+                # (2026-11-22, #669: spelled once, `_CAN_ENGAGE`)
                 cur.execute(
                     "UPDATE spine.cards SET overlay = 'engaged' "
                     "WHERE tenant_id = %s AND card_id = %s "
-                    "AND overlay = 'none' AND base NOT IN ('resolved', "
-                    "'closed_unverified', 'closed_not_campus', 'merged')",
+                    f"AND {_CAN_ENGAGE}",
                     (tenant_id, card_id))
-        held_by = _named_human(cur, tenant_id, card_id)
+        # issue #651: never a seat she contests (`_route`)
+        held_by = _route(cur, tenant_id, card_id,
+                         anchored=report_id is not None)
         cur.execute(
             "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
             "concerns, state, routed_to) VALUES (%s, %s, %s, %s, %s, %s) "
@@ -587,6 +963,9 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             (tenant_id, card_id, by, json.dumps(concerns),
              "routed" if held_by else "opened", held_by))
         appeal_id = str(cur.fetchone()[0])
+        # issue #634: her clock, from the moment the door received her
+        start_appeal_clock(cur, tenant_id=tenant_id, appeal_id=appeal_id,
+                           provenance=provenance)
         # `tier` is the reporter's tier as witnessed at intake (anchored) or
         # the door's (un-anchored); `via` is the proof this door took.
         _stage(cur, tenant_id, card_id, "appeal.opened",
@@ -678,10 +1057,419 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             when=when, report_id=report_id, provenance=provenance)}
 
 
+class NotThisSeat(PermissionError):
+    """THIS SEAT MAY NOT ANSWER THIS APPEAL (issue #651): a refusal that
+    wrote nothing, with its own sentence, the seat that holds the appeal
+    (None when nobody does) and whether this seat may take it over. The
+    console answers it 403 with all three, so the answering screen (#652)
+    can say why and never offer an act that can only fail. The sentences are
+    routine errors in a seat's console, not her words."""
+
+    def __init__(self, code: str, message: str, *, held_by: str | None,
+                 may_take_over: bool):
+        super().__init__(message)
+        self.code, self.message = code, message
+        self.held_by, self.may_take_over = held_by, may_take_over
+
+    def detail(self) -> dict:
+        return {"code": self.code, "message": self.message,
+                "held_by": self.held_by,
+                "may_take_over": self.may_take_over}
+
+
+#: The refusals' sentences (issue #651): routine errors a signed-in seat
+#: reads, each true of its own cause, and none of them "no session", the
+#: flat miss or "answered already".
+CONTESTED = ("Your own act stands on the report she contests, so you cannot "
+             "answer this appeal or take it over: another seat must. Nothing "
+             "was written.")
+NOT_HELD = ("Nobody holds this appeal yet, so nobody can answer it. Take it "
+            "over first, with your reason. Nothing was written.")
+NOT_YOURS = ("Another seat holds this appeal, and only the seat that holds "
+             "it answers it. Take it over, with your reason, to answer it "
+             "yourself. Nothing was written.")
+CONTESTED_ON_A_NAMED_CARD = (
+    "Your own act stands on a card this answer names, so you cannot answer "
+    "this question: another seat must take it over. Nothing was written.")
+ALREADY_YOURS = "You already hold this appeal. Nothing was written."
+SHIELD_SEAT = ("A shield seat stands outside the dispatch and approval chain, "
+               "so it neither answers an appeal nor takes one over: another "
+               "seat must. Nothing was written.")
+ANSWERED_ALREADY = ("this appeal is answered already, and an answer is "
+                    "sealed (0112)")
+
+
+#: How long a seat's answer or take-over waits for the acts on her report's
+#: card to settle before it is told the card is busy (round three's D1). It
+#: is a SEAT's wait, never hers: her contest at the door takes none of it.
+SETTLE_SECONDS = 5
+#: The two refusals while the record has not settled, each true of its own
+#: cause in every case (round four's E5; the reviewer's K9). Round three's
+#: one sentence, ~~"An act on the report this appeal concerns is still being
+#: written"~~, was untrue when the wait was for a transaction of another
+#: campus that touched nothing of hers. Routine errors a seat reads.
+#: The wait (`_settle`) for transactions older than her appeal, which may
+#: be any session of the database:
+RECORD_UNSETTLED = ("Who may answer this appeal cannot be read yet: a "
+                    "database transaction that began before this appeal was "
+                    "opened has not finished. Nothing was written; try again "
+                    "in a moment.")
+#: The wait's own session does not track activity (#858: ~~the wait's own
+#: sentence~~, true of nothing in flight). The product opens a new session
+#: per request, so `track_activities` is off for its login, its database,
+#: the server or its connection: an operator's setting is the remedy, and no
+#: retry helps (no `Retry-After`). Shown in this one state only since #865's
+#: round three. (Round two: ~~"The database is not tracking every session's
+#: activity, ... an operator must restore tracking for every session."~~,
+#: also shown for another session's transaction, which no setting reaches.
+#: Round one's words, below, are true of the one state left.)
+RECORD_UNTRACKED = ("The database is not tracking its activity, so who may "
+                    "answer this appeal cannot be read. Nothing was written; "
+                    "an operator must turn tracking back on.")
+#: Another session of this database holds, at two consecutive polls of the
+#: wait, the same transaction showing no start (`_settle`): begun while
+#: that session tracked nothing; or begun so and still open though tracking
+#: is back on (the server's setting reaches a session at its next statement,
+#: but a start is recorded only as a transaction begins); or a WAL sender's.
+#: It clears by itself when that transaction ends, as `record_unsettled`
+#: does, so it carries `Retry-After`; if that transaction never ends, an
+#: operator must end it (#865 round two's X1 to X4).
+RECORD_START_UNREAD = ("Who may answer this appeal cannot be read yet: an "
+                       "open database transaction does not show when it "
+                       "began. Nothing was written; try again in a moment, "
+                       "and if it persists, an operator must end that "
+                       "transaction.")
+#: The database did not date an appeal's act in its appeal's order
+#: (`_stage_under_the_lock`): its keeper is gone, disabled or emptied. No
+#: retry clears it; an operator must. (Round one: ~~"... Nothing was
+#: written."~~, which named no one to act.)
+RECORD_UNKEPT = ("The record could not date this act in its appeal's order. "
+                 "Nothing was written; an operator must repair how the "
+                 "record dates acts.")
+#: The refusals a retry can clear (the console sends `Retry-After` with
+#: these only).
+RETRY_CLEARS = frozenset({"record_unsettled", "card_busy", "start_unread"})
+#: Her card's row held by another transaction past the bound
+#: (`_hold_cards`):
+CARD_HELD = ("Another transaction holds the card this appeal concerns, so "
+             "who may answer it cannot be read yet. Nothing was written; try "
+             "again in a moment.")
+
+
+class CardBusy(RuntimeError):
+    """The record did not settle within `SETTLE_SECONDS` (round three's
+    D1): nothing was read as settled and nothing was written, so a retry is
+    safe. The console answers it 503 with `Retry-After`. Its code and
+    sentence name its own cause (round four's E5): `record_unsettled` for
+    the wait, `card_busy` for her card's row. (2026-11-25, #651's keeper and
+    #858: two causes no retry clears, answered 503 with no `Retry-After`:
+    `activity_untracked`, the wait's own session does not track activity;
+    `record_unkept`, the database did not date the act in its appeal's
+    order. And one a retry does clear, with `Retry-After`: `start_unread`,
+    another session holds a transaction whose start the wait cannot read.)
+    """
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code, self.message = code, message
+
+    def detail(self) -> dict:
+        return {"code": self.code, "message": self.message}
+
+
+#: Any other transaction of this database that BEGAN before her appeal
+#: opened and is still in flight (`pg_stat_activity.xact_start`, the very
+#: moment `now()` dates every act that transaction stages), of a client
+#: session or a WAL sender (#865 round two's X4: a replication connection
+#: runs SQL too).
+_OLDER_IN_FLIGHT = (
+    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
+    "WHERE datname = current_database() "
+    "AND backend_type IN ('client backend', 'walsender') "
+    "AND pid <> pg_backend_pid() AND xact_start < %s)")
+
+
+#: Every other session of this database (a client session or a WAL sender,
+#: or one whose kind the reader may not read: fail closed, #865 round
+#: three's F1) that holds a transaction (its own virtual transaction's
+#: lock) and shows no start for it: it tracks nothing, or its start was
+#: never recorded, or the reader may not read it. Each as `pid:virtualxid`,
+#: so the wait can tell the same transaction at its next poll.
+_UNSEEN = (
+    "SELECT coalesce(array_agg(a.pid::text || ':' || l.virtualxid), '{}') "
+    "FROM pg_stat_activity a JOIN pg_locks l ON l.pid = a.pid "
+    "WHERE a.datname = current_database() "
+    "AND (a.backend_type IN ('client backend', 'walsender') "
+    "OR a.backend_type IS NULL) "
+    "AND a.pid <> pg_backend_pid() "
+    "AND (a.state = 'disabled' OR a.xact_start IS NULL) "
+    "AND l.locktype = 'virtualxid' AND l.virtualxid = l.virtualtransaction "
+    "AND l.granted")
+
+
+#: One poll of the wait, ONE statement and so one snapshot of the sessions
+#: (#865 round two's X3: two statements let a session switch between them):
+#: whether the wait's own session tracks nothing; the transactions with no
+#: start; whether a transaction older than her appeal is in flight.
+_POLL = ("SELECT NOT current_setting('track_activities')::boolean, ("
+         + _UNSEEN + "), (" + _OLDER_IN_FLIGHT + ")")
+
+
+def _settle(conn, tenant_id, appeal_id):
+    """WAIT, BOUNDED, UNTIL NO ACT DATED BEFORE HER APPEAL CAN STILL ARRIVE
+    (issue #651, round three's D1; the reviewer's K1 and its class). Called
+    by the answer and the take-over before their own transaction.
+
+    THE CLASS. Every act a seat stages on a card is dated by its
+    transaction's START (`event_staging.created_at` DEFAULTs to `now()`;
+    every row-only act's moment is `now()` too) and becomes visible at its
+    COMMIT. So an act whose transaction began before her contest opened can
+    reach her card after the seat that holds her contest has answered, and
+    read as before her contest: the record would show that seat's act before
+    her contest and its answer after it. No lock on the card closes this:
+    such a transaction may touch nothing until after the answer.
+
+    THE CURE: before the answer or the take-over reads anything, every
+    transaction of this database that began before her appeal opened must
+    have ended (`_OLDER_IN_FLIGHT`). Then every act dated before her appeal
+    is committed (and visible to the read that follows) or will never exist,
+    and every transaction still to come is dated after her appeal. Polled,
+    bounded by `SETTLE_SECONDS`, then `CardBusy`. Each poll clears this
+    backend's statistics snapshot, so a caller's own transaction never
+    reads a stale one. Returns the appeal's `(card_id, anchored)`; raises
+    LookupError (no such appeal) and ValueError (answered already, which no
+    wait can change).
+
+    ponytail: a session of ANOTHER database role shows no `xact_start` to
+    this one (pg_stat_activity hides it without pg_read_all_stats), so its
+    transactions are not waited for; the product's writers all connect as
+    the application's role, and the others are 0131's ceilings. (#865 round
+    three's F1: no longer so. Such a session reads with no backend type, no
+    state and no start, and the poll now refuses it, fail closed; below.)
+
+    (2026-11-25, #651's keeper and #858, as cured in #865's round three:
+    THE WAIT REFUSES RATHER THAN SETTLE BLIND. A transaction whose start
+    the wait cannot read would let it settle over an act still in flight
+    (stage seven's design attack: a contested seat answered in four of
+    forty orders). PostgreSQL records a transaction's start only if its
+    session tracks activity WHEN THE TRANSACTION BEGINS, never later, and
+    hides it from the moment a session stops tracking. So every poll is ONE
+    statement (`_POLL`, one snapshot of the sessions; round two's X3: two
+    statements let a session switch between them), read at EVERY poll, so
+    a switch made while the wait polls is seen at its next poll. It reads:
+      * whether the wait's own session tracks activity. It is a new session
+        per request, so it does not when the setting is off for its login,
+        its database, the server or its connection: `activity_untracked`,
+        no `Retry-After`; an operator's setting is the remedy;
+      * every other session of THIS database, client sessions and WAL
+        senders, that holds a transaction and shows no start for it
+        (`_UNSEEN`): it tracks nothing (`state = 'disabled'`), or its
+        transaction began while it tracked nothing and it tracks again. A
+        session opened while the login's or the database's setting was off
+        stays untracked after the setting is turned back on; one reached by
+        the server's setting tracks again at its next statement, but the
+        start of the transaction it holds stays unrecorded (round two's
+        X1), as when a superuser's session turns its own tracking back on
+        (X2). A WAL sender opened for logical replication runs SQL and can
+        stage an act, and never shows a start (X4). A session of another
+        database cannot write this one's staging. Autovacuum, the
+        checkpointer and the other server processes are not read: they run
+        no seat's SQL. A parallel worker acts for a leader whose own row is
+        read; and
+      * whether a transaction older than her appeal is in flight
+        (`_OLDER_IN_FLIGHT`, of the same sessions).
+    THE INSTANT, MEASURED: a transaction takes its virtual transaction's
+    lock an instant before its start is recorded, and `pg_locks` and the
+    sessions' statistics are two reads inside the statement, so an honest
+    busy session shows a held transaction with no start at some polls (27
+    of 358 at this wait's 50 ms, against a session committing short
+    transactions; none was the same transaction with no start 50 ms later).
+    So a transaction with no start is refused only when the next poll shows
+    the SAME transaction (`pid:virtualxid`) still with no start:
+    `start_unread`, with `Retry-After`, since it clears when that
+    transaction ends. One that ended by the next poll is committed or gone,
+    and was waited for. While one is seen the wait does not settle; at the
+    bound it is `record_unsettled` if an older transaction is in flight,
+    else `start_unread`. A refused transaction is refused for as long as
+    the wait sees it hold the same transaction with no start, whenever it
+    began, even after her appeal: its start cannot be read.
+    A session that holds NO transaction is not refused (W3): any
+    transaction it begins from then on is dated after her appeal opened.
+    The guard's other clause, that the wait reads as the application's own
+    login with no role set, belongs to the Fold (#482), where the
+    application is a role of its own; here it connects as the owner, a
+    superuser, which reads every session whole (measured: no NULL backend
+    type in 294,044 session rows read under load). A login without
+    `pg_read_all_stats` reads every other login's session with its backend
+    type, state and start NULL, though its database, its pid and its
+    virtual transaction's lock still read (round three's F1, measured).
+    ~~"... or every other login's transaction would read as having no
+    start"~~: the backend-type filter dropped such a session entirely, and
+    the wait settled over it. So the poll counts a session of THIS database
+    whose backend type it may not read, and that holds a transaction, as
+    one with no start: FAIL CLOSED, refused `start_unread` at its second
+    sighting, never settled over. Its database still reads, so sessions of
+    other databases and the server's processes (no database) stay out.
+    Under the Fold this refuses every answer while another login holds any
+    transaction (read, not measured: an autovacuum worker on this database
+    too), until slice F of #482 runs this read with `pg_read_all_stats`.)
+    """
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT card_id, concerns ? 'report_id', created_at, state "
+            "FROM spine.appeals WHERE tenant_id = %s AND appeal_id = %s",
+            (tenant_id, appeal_id))
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError("no appeal with that id in this campus")
+        card_id, anchored, since, state = row
+        if state == "answered":
+            raise ValueError(ANSWERED_ALREADY)
+        deadline = time.monotonic() + SETTLE_SECONDS
+        unread: set = set()
+        while True:
+            cur.execute("SELECT pg_stat_clear_snapshot()")
+            cur.execute(_POLL, (since,))
+            untracked, unseen, older = cur.fetchone()
+            if untracked:
+                raise CardBusy("activity_untracked", RECORD_UNTRACKED)
+            if unread & set(unseen):
+                raise CardBusy("start_unread", RECORD_START_UNREAD)
+            unread = set(unseen)
+            if not unread and not older:
+                return card_id, anchored
+            if time.monotonic() >= deadline:
+                if older:
+                    raise CardBusy("record_unsettled", RECORD_UNSETTLED)
+                raise CardBusy("start_unread", RECORD_START_UNREAD)
+            time.sleep(0.05)
+
+
+def _hold_cards(cur, tenant_id, cards) -> None:
+    """THE CARDS' ROW LOCKS, FOR SHARE, sorted (round three's D1): taken by
+    the answer and the take-over inside their transaction BEFORE the
+    appeal's lock (`_locked`). FOR SHARE waits for every writer of an act
+    that holds the card (FOR UPDATE, FOR NO KEY UPDATE, an UPDATE) until it
+    commits, and lets her contest's foreign-key KEY SHARE pass. Held to the
+    commit, so an act that wants the card after it waits for this answer.
+
+    THE LOCK ORDER: a card's row, then an appeal's row. Nothing takes them
+    the other way round in a mode that conflicts: the only other holders of
+    an appeal's row are another answer or take-over (this same order), the
+    appeal clock's sweep and the page lane (FOR SHARE on the appeal, then
+    rows whose foreign keys take KEY SHARE on the card, which FOR SHARE
+    admits), and `open_appeal` locks no existing appeal's row at all. So no
+    cycle. The wait is bounded by `SETTLE_SECONDS` (`lock_timeout`, this
+    statement only), then `CardBusy`."""
+    if not cards:
+        return
+    cur.execute("SELECT current_setting('lock_timeout')")
+    prior = cur.fetchone()[0]
+    cur.execute("SELECT set_config('lock_timeout', %s, true)",
+                (f"{SETTLE_SECONDS * 1000}ms",))
+    try:
+        cur.execute(
+            "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+            "AND card_id = ANY(%s::uuid[]) ORDER BY card_id FOR SHARE",
+            (tenant_id, sorted(cards)))
+    except psycopg.errors.LockNotAvailable:
+        raise CardBusy("card_busy", CARD_HELD) from None
+    cur.execute("SELECT set_config('lock_timeout', %s, true)", (prior,))
+
+
+def _shield(cur, tenant_id, seat) -> bool:
+    """Whether `seat` is one of the campus's shield seats (`roles.
+    SHIELD_SEATS`; round two's D3, the check's F3): never routed an appeal,
+    and so never its taker or its answerer."""
+    from packages.spine.roles import SHIELD_SEATS
+    cur.execute("SELECT EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
+                + ") s WHERE s.handle = %(seat)s)",
+                {"t": tenant_id, "seat": seat})
+    return cur.fetchone()[0]
+
+
+#: WHO HOLDS AN APPEAL, as every reader of it says so (round three's D3; the
+#: reviewer's K7), as SQL over an appeals row `a`: the seat it is routed to
+#: while that seat is an active seat of this campus's directory, otherwise
+#: nobody, as #634's read of open clocks already says
+#: (`escalation.read_stale_tasks`). An answered appeal keeps the seat it was
+#: routed to: a named human answered it. Her page, the seats' list and the
+#: refusals read this; the row keeps `routed_to` as written, and a
+#: take-over's record names the seat that held it.
+_HOLDER_SQL = (
+    "CASE WHEN a.state = 'answered' OR EXISTS (SELECT 1 FROM "
+    "spine.operators h WHERE h.tenant_id = a.tenant_id "
+    "AND h.handle = a.routed_to AND h.active) THEN a.routed_to END")
+
+
+def _locked(cur, tenant_id, appeal_id):
+    """The appeal under its row lock (`FOR UPDATE`), taken after her card's
+    (`_hold_cards`; round three's D1), so an answer racing a take-over is
+    settled by it. Returns `(state, holder, card_id, anchored, created_at,
+    routed_to)`: `holder` is `_HOLDER_SQL`'s, nobody once the routed seat
+    has left (D3); `routed_to` is the row as written."""
+    cur.execute(
+        "SELECT a.state, " + _HOLDER_SQL + ", a.card_id, "
+        "a.concerns ? 'report_id', a.created_at, a.routed_to "
+        "FROM spine.appeals a WHERE a.tenant_id = %s "
+        "AND a.appeal_id = %s FOR UPDATE", (tenant_id, appeal_id))
+    row = cur.fetchone()
+    if row is None:
+        raise LookupError("no appeal with that id in this campus")
+    if row[0] == "answered":
+        raise ValueError(ANSWERED_ALREADY)
+    return row
+
+
+def _named_cards(cur, tenant_id, cards, since, by, appeal_id):
+    """An answer to a question with no object names the cards it was
+    checked against (issue #651). Each must be a card of this campus, and
+    none may carry an act of the answering seat from before she asked
+    (`_contested_sql`, one statement for every named card)."""
+    if len(set(cards)) != len(cards):
+        raise ValueError("an answer names each card it was checked against "
+                         "once")
+    if not cards:
+        return
+    cur.execute(
+        "SELECT n.card::text, c.card_id IS NOT NULL, EXISTS (SELECT 1 FROM ("
+        + _contested_sql("n.card", "%(since)s",
+                         _opened_seq_sql("%(appeal)s"))
+        + ") k WHERE k.handle = %(seat)s) "
+        "FROM unnest(%(cards)s::uuid[]) AS n(card) "
+        "LEFT JOIN spine.cards c ON c.tenant_id = %(t)s "
+        "AND c.card_id = n.card",
+        {"t": tenant_id, "cards": list(cards), "since": since, "seat": by,
+         "appeal": str(appeal_id), "member": _MEMBER_ACTS})
+    rows = cur.fetchall()
+    if not all(found for _, found, _ in rows):
+        raise ValueError("an answer names only cards of this campus, and "
+                         "one of those it names is not readable here")
+    if any(acted for _, _, acted in rows):
+        raise NotThisSeat("contested_on_a_named_card",
+                          CONTESTED_ON_A_NAMED_CARD, held_by=by,
+                          may_take_over=False)
+
+
 def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
-                  outcome: str, reason: str, policy: str | None = None) -> dict:
+                  outcome: str, reason: str, policy: str | None = None,
+                  checked_cards: list[str] | None = None) -> dict:
     """A witnessed seat's sealed answer. LookupError → no such appeal in
-    this campus; ValueError → refused, with its sentence."""
+    this campus; ValueError → refused, with its sentence.
+
+    (2026-11-22, issue #651: ONLY THE SEAT THAT HOLDS IT ANSWERS IT, read
+    here under the appeal's row lock and not only at the route. A seat she
+    contests (`_contests`, as of her appeal's opening), any seat while
+    nobody holds it, and a seat that is not the holder are each refused as
+    `NotThisSeat`, writing nothing; so is a shield seat (round two's D3),
+    which no appeal is ever routed to. A question with no object is answered,
+    but for record-expired, with `checked_cards`: each card it was checked
+    against, or none to say the campus has none for that place and time;
+    the sealed answer carries them, and a holder with its own act on a named
+    card from before she asked is refused, so another seat must take the
+    appeal over. A contest of a report names no card: it is checked against
+    her report's own.)"""
     if outcome not in OUTCOMES:
         raise ValueError(f"an appeal is answered in one of {OUTCOMES}")
     if not has_visible_character(by):
@@ -692,16 +1480,42 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError(
             "record-expired cites the retention policy the record lawfully "
             "expired under, and no other answer cites one")
+    card_id, anchored = _settle(conn, tenant_id, appeal_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT state FROM spine.appeals WHERE tenant_id = %s "
-                    "AND appeal_id = %s FOR UPDATE", (tenant_id, appeal_id))
-        row = cur.fetchone()
-        if row is None:
-            raise LookupError("no appeal with that id in this campus")
-        if row[0] == "answered":
-            raise ValueError("this appeal is answered already, and an "
-                             "answer is sealed (0112)")
+        _hold_cards(cur, tenant_id, [str(card_id)] if anchored else
+                    sorted({str(c) for c in checked_cards or []}))
+        _, held_by, card_id, anchored, since, _ = _locked(cur, tenant_id,
+                                                          appeal_id)
+        if _shield(cur, tenant_id, by):
+            raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
+                              may_take_over=False)
+        if anchored and _contests(cur, tenant_id, card_id, since, by,
+                                  appeal_id):
+            raise NotThisSeat("contested", CONTESTED, held_by=held_by,
+                              may_take_over=False)
+        if held_by is None:
+            raise NotThisSeat("not_held", NOT_HELD, held_by=None,
+                              may_take_over=True)
+        if held_by != by:
+            raise NotThisSeat("not_yours", NOT_YOURS, held_by=held_by,
+                              may_take_over=True)
+        if anchored and checked_cards is not None:
+            raise ValueError(
+                "a contest of a report is checked against her report's own "
+                "card; only a question with no object names the cards it "
+                "was checked against")
+        if not anchored and outcome == "record_expired" \
+                and checked_cards is not None:
+            raise ValueError(
+                "a record-expired answer cites its policy and names no card: "
+                "the record that would show one is gone")
+        if not anchored and outcome != "record_expired" \
+                and checked_cards is None:
+            raise ValueError(
+                "an answer to a question with no object names each card it "
+                "was checked against, or an empty list to say the campus "
+                "has none for that place and time")
         if policy is not None:
             cur.execute(
                 "SELECT 1 FROM spine.retention_clocks WHERE tenant_id = %s "
@@ -709,16 +1523,74 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
             if cur.fetchone() is None:
                 raise ValueError("this campus runs no retention policy by "
                                  "that name, so no record expired under it")
+        cards = None
+        if checked_cards is not None:
+            cards = [str(c) for c in checked_cards]
+            _named_cards(cur, tenant_id, cards, since, by, appeal_id)
         cur.execute(
             "UPDATE spine.appeals SET state = 'answered', answer_class = %s, "
             "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s "
             "RETURNING card_id", (outcome, by, tenant_id, appeal_id))
         card_id = cur.fetchone()[0]
-        _stage(cur, tenant_id, card_id, "appeal.answered",
-               {"appeal_id": appeal_id, "outcome": outcome, "reason": reason,
-                **({"policy": policy} if policy is not None else {})},
-               {"type": "human", "ref": by})
+        _stage_under_the_lock(
+            cur, tenant_id, card_id, "appeal.answered",
+            {"appeal_id": appeal_id, "outcome": outcome, "reason": reason,
+             **({"policy": policy} if policy is not None else {}),
+             **({"checked_cards": cards} if cards is not None else {})},
+            {"type": "human", "ref": by})
     return {"appeal_id": appeal_id, "outcome": outcome, "answered_by": by}
+
+
+def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
+                     reason: str) -> dict:
+    """ANOTHER SEAT TAKES AN APPEAL OVER, BY ITS OWN RECORDED ACT (issue
+    #651; decision #626): the appeal becomes `by`'s, and the act is sealed on
+    its card as `appeal.routed{appeal_id, to, from, reason}` in the taker's
+    own name, `from` the seat that held it (None when nobody did). Both names
+    come from the caller's witnessed session and the appeal's own row, as an
+    on-behalf acknowledgment's do (`assign/store.py::acknowledge_on_behalf`).
+    The row and its seal are one transaction, under the appeal's row lock,
+    so neither lands without the other, and two takers queue on it: each
+    takes it from whoever held it when its turn came, truly recorded, and
+    sealed in the order they took the lock (`_stage_under_the_lock`).
+    Refused, writing nothing: no such appeal (LookupError); an answered one
+    (ValueError); a shield seat (round two's D3: outside the dispatch and
+    approval chain, never routed an appeal), a seat she contests, and the
+    seat that holds it already, in that order, the listing's
+    (`NotThisSeat`). Her clock (#634) is not touched: only an answer ends
+    it."""
+    if not has_visible_character(by):
+        raise ValueError("a take-over is a named human's act")
+    if not has_visible_character(reason):
+        raise ValueError("a take-over carries its reason")
+    card_id, anchored = _settle(conn, tenant_id, appeal_id)
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        _hold_cards(cur, tenant_id, [str(card_id)] if anchored else [])
+        _, held_by, card_id, anchored, since, routed_to = _locked(
+            cur, tenant_id, appeal_id)
+        if _shield(cur, tenant_id, by):
+            raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
+                              may_take_over=False)
+        if anchored and _contests(cur, tenant_id, card_id, since, by,
+                                  appeal_id):
+            raise NotThisSeat("contested", CONTESTED, held_by=held_by,
+                              may_take_over=False)
+        if held_by == by:
+            raise NotThisSeat("already_yours", ALREADY_YOURS, held_by=by,
+                              may_take_over=False)
+        cur.execute(
+            "UPDATE spine.appeals SET routed_to = %s, state = 'routed' "
+            "WHERE tenant_id = %s AND appeal_id = %s",
+            (by, tenant_id, appeal_id))
+        _stage_under_the_lock(
+            cur, tenant_id, card_id, "appeal.routed",
+            {"appeal_id": appeal_id, "to": by, "from": routed_to,
+             "reason": reason},
+            {"type": "human", "ref": by})
+    # (round three's D3: ~~held_by~~ the seat the row was routed to, which
+    # may since have left: the record names who held it)
+    return {"appeal_id": appeal_id, "held_by": by, "taken_from": routed_to}
 
 
 def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
@@ -732,7 +1604,7 @@ def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
     appeal anchored on her report"~~: her report's contests are read by
     `contests`, every one; this read is the un-anchored appeal's alone.)"""
     cur.execute(
-        "SELECT a.routed_to, a.answer_class, s.payload "
+        "SELECT " + _HOLDER_SQL + ", a.answer_class, s.payload "
         "FROM spine.appeals a LEFT JOIN spine.event_staging s "
         "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
         "  AND s.literal = 'appeal.answered' "
@@ -769,7 +1641,7 @@ def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
     after it is numbered one higher than before. The seat's list keeps
     `created_at`."""
     cur.execute(
-        "SELECT a.routed_to, a.answer_class, s.payload, o.sent, "
+        "SELECT " + _HOLDER_SQL + ", a.answer_class, s.payload, o.sent, "
         "a.created_at "
         "FROM spine.appeals a LEFT JOIN LATERAL ("
         "  SELECT s.payload FROM spine.event_staging s "
@@ -813,10 +1685,21 @@ def _said(held_by, outcome, answer) -> str:
     return said + " " + ANSWERED.format(outcome=told) + " " + WHY_NOT[outcome]
 
 
-def open_appeals(conn, *, tenant_id: str) -> list[dict]:
+def open_appeals(conn, *, tenant_id: str, seat: str | None = None
+                 ) -> list[dict]:
     """The seat's read: every unanswered appeal on this campus, with what
     it contests and who holds it — never who asked (the reporter shield's
-    minimization, kept)."""
+    minimization, kept).
+
+    (2026-11-22, issue #651: and, for the asking `seat`, `this_seat`:
+    whether it may answer or take the appeal over, and the refusal's own
+    sentence when it may not (`NotThisSeat`'s), read in the same statement
+    as the list. An appeal stays listed for every seat while it is
+    unanswered, held or not. A question with no object's contested seats
+    are known only when its answer names its cards, so here it reads as
+    answerable by its holder. Round two's D3: a shield seat is told it
+    neither answers nor takes over, in the same statement.)"""
+    from packages.spine.roles import SHIELD_SEATS
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # tripwire first (§5.1a(iv)): a LIVE hold leads the list — ~~the
@@ -824,13 +1707,47 @@ def open_appeals(conn, *, tenant_id: str) -> list[dict]:
         # with live holds (door 5049's A4)
         cur.execute(
             "SELECT a.appeal_id::text, a.card_id::text, a.state, "
-            "a.routed_to, a.concerns, a.created_at, c.overlay "
+            + _HOLDER_SQL + ", a.concerns, a.created_at, c.overlay, "
+            "a.concerns ? 'report_id' AND EXISTS (SELECT 1 FROM ("
+            + _contested_sql("a.card_id", "a.created_at",
+                             _opened_seq_sql("a.appeal_id::text"))
+            + ") k WHERE k.handle = %(seat)s), "
+            "EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
+            + ") z WHERE z.handle = %(seat)s) "
             "FROM spine.appeals a JOIN spine.cards c "
             "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
-            "WHERE a.tenant_id = %s AND a.state <> 'answered' "
+            "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
             "ORDER BY c.overlay NOT IN ('engaged', 'contact_attempted'), "
             "a.created_at, a.appeal_id",
-            (tenant_id,))
-        return [{"appeal_id": a, "card_id": c, "state": s, "held_by": h,
-                 "concerns": k, "opened_at": t, "overlay": o}
-                for a, c, s, h, k, t, o in cur.fetchall()]
+            {"t": tenant_id, "seat": seat, "member": _MEMBER_ACTS})
+        rows = cur.fetchall()
+    out = []
+    for a, c, s, h, k, t, o, contested, shield in rows:
+        item = {"appeal_id": a, "card_id": c, "state": s, "held_by": h,
+                "concerns": k, "opened_at": t, "overlay": o}
+        if seat is not None:
+            item["this_seat"] = _this_seat(seat, h, contested, shield)
+        out.append(item)
+    return out
+
+
+def _this_seat(seat, held_by, contested, shield=False) -> dict:
+    """What `seat` may do with one appeal, and why not (issue #651): the
+    same causes, in the same order, as `answer_appeal` and
+    `take_over_appeal` refuse (round two: a shield seat first, D3; and the
+    take-over now refuses a contested holder as contested, as this reads,
+    where it said "already yours": the check's F4)."""
+    if shield:
+        return {"may_answer": False, "may_take_over": False,
+                "code": "shield_seat", "message": SHIELD_SEAT}
+    if contested:
+        why = ("contested", CONTESTED)
+    elif held_by is None:
+        why = ("not_held", NOT_HELD)
+    elif held_by != seat:
+        why = ("not_yours", NOT_YOURS)
+    else:
+        return {"may_answer": True, "may_take_over": False,
+                "code": None, "message": None}
+    return {"may_answer": False, "may_take_over": not contested,
+            "code": why[0], "message": why[1]}
