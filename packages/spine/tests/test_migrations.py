@@ -1520,8 +1520,9 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # Issue #482 (slice W, #893), the migration
     # `a_callback_ahead_of_the_clock_is_handed_to_a_human`: ONE replaced
     # function, `spine.eh_episode_guard()`, restated from 0127 byte for byte
-    # (the file's own build checks it against 0127's text) except one
-    # condition of its `clock_uncertain` arm. 0127 admits manual_required /
+    # except one condition of its `clock_uncertain` arm
+    # (test_fold_seals_what_is_due.py's T1 compares the two texts, finding
+    # this file by its stem, and fails on a drift in either). 0127 admits manual_required /
     # clock_uncertain only when the clock is behind the episode's last
     # observation; it now also admits it while the episode's callback-stage
     # origin is ahead of the clock, so a callback dated ahead of a clock that
