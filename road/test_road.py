@@ -26,13 +26,15 @@ WALLS = {
                   "docs/CODEOWNERS", "REVIEW.md", "**/.gitattributes", "**/.lfsconfig",
                   "road/scan.py", "road/trust.py",  # what the rule programs import: closed under import (below)
                   ".claude/**", "**/.claude/**", "**/.mcp.json", "**/.codex/**",  # a harness's settings (#959)
-                  "road/**"],  # and everything else under road/: his, unless the map hands it over by name
+                  "road/**",  # and everything else under road/: his, unless the map hands it over by name
+                  ".github/workflows/**"],  # every workflow file (line B, B-1): until the organisation rule requires
+                                            # the two workflow files from main, a workflow can answer for `road`
     # the handed-over files of road/, by name (none is imported by a rule program, none is named like a module that
     # could be loaded in a rule program's place: TheMap below), and the folder of the protected runner
     "WALL-CHECKS": [".github/**", "road/check-fast", "road/clone-for-agents", "road/expected_failures.py",
                     "road/requirements.txt", "road/suite.py", "road/suite_weights.tsv", "road/test_checks.py",
                     "road/test_road.py", "road/weekly.py", "road/test_approve_attack_a.py", "road/test_approve_attack_c.py",
-                    "road/runner/**", "evals/run_evals.py",
+                    "road/runner/**", "road/landing_guard.py", "road/test_approve_attack_b.py", "evals/run_evals.py",
                     "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore"],
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
                  "session/harness", "session/harness/**",
@@ -362,7 +364,7 @@ class OnePath(unittest.TestCase):
         ("sheets/any/thing.md", F, "WALL-FOUNDER"),
         ("evidence/x/THE_DOSSIER_2.md", F, "WALL-FOUNDER"),
         ("web/.env.local", F, "WALL-FOUNDER"),
-        (".github/workflows/ai-code-gates.yml", SAP, "WALL-CHECKS"),
+        (".github/workflows/ai-code-gates.yml", SAF, "WALL-RULE"),
         ("road/path_map.toml", SAF, "WALL-RULE"),  # the map itself changed
         ("road/tier.py", SAF, "WALL-RULE"),
         (".claude/settings.json", SAF, "WALL-RULE"),       # a harness's settings: today's weight, the founder's (#959)
@@ -445,7 +447,9 @@ class OnePath(unittest.TestCase):
         ("road/suite.py", SAP, "WALL-CHECKS"),
         ("road/check-fast", SAP, "WALL-CHECKS"),
         ("road/tier.py.bak", SAF, "WALL-RULE"),           # under road/, his unless handed over by name
-        (".github/workflows/checks.yml", SAP, "WALL-CHECKS"),
+        (".github/workflows/checks.yml", SAF, "WALL-RULE"),
+        (".github/workflows/lint.yml", SAF, "WALL-RULE"),             # a new workflow: his (B-1)
+        (".github/actions/x/action.yml", SAP, "WALL-CHECKS"),          # the rest of .github/ is an approver's
         ("Road/Suite.py", SAP, "WALL-CHECKS"),
         ("\uff52oad/suite.py", SAP, "WALL-CHECKS"),        # a full-width letter: one name where names fold
         ("ro\u200bad/suite.py", SAP, "WALL-CHECKS"),       # a zero-width space: read away where names fold
@@ -489,7 +493,7 @@ class OnePath(unittest.TestCase):
         ("Exchange/Founder-Lane/a.md", F, "WALL-FOUNDER"),
         ("claude.md", F, "WALL-LAW"),
         ("./CLAUDE.md", F, "WALL-LAW"),
-        ("././.GitHub/workflows/x.yml", SAP, "WALL-CHECKS"),
+        ("././.GitHub/workflows/x.yml", SAF, "WALL-RULE"),
         ("road//tier.py", SAF, "WALL-RULE"),
         ("sheets//a.md", F, "WALL-FOUNDER"),
         (T[:-1] + "//test_policy_floors.py", SAP, "FLOOR-TEST"),  # a doubled slash must not turn a probe into a plain test
@@ -542,9 +546,10 @@ class OnePath(unittest.TestCase):
         ("packages/web/.claude/hooks/.env.sh", SAF, "WALL-FOUNDER"),
         ("road/.env", SAF, "WALL-FOUNDER"),
         ("x/DOSSIER/y.md", F, "WALL-FOUNDER"),               # outside the checks: his alone, as before
-        (".github/workflows/runner-fixture-provision.yml", SAP, "WALL-CHECKS"),
-        (".github/workflows/runner-guest-image.yml", SAP, "WALL-CHECKS"),
-        (".github/workflows/runner-guest-jobs.yml", SAP, "WALL-CHECKS"),
+        (".github/workflows/runner-fixture-provision.yml", SAF, "WALL-RULE"),
+        (".github/workflows/runner-guest-image.yml", SAF, "WALL-RULE"),
+        (".github/workflows/runner-guest-jobs.yml", SAF, "WALL-RULE"),
+        ("road/landing_guard.py", SAP, "WALL-CHECKS"),                 # the transition's guard (B-2): handed over
         (".gitmodules", SA, "UNKNOWN"),                           # measured: no effect on what a clone writes
         (".mailmap", SA, "UNKNOWN"),                              # measured: no effect on what a clone writes
         ("docs/gitattributes.md", NONE, "PROSE"),                 # a document about it is a document
@@ -635,7 +640,8 @@ class OnePath(unittest.TestCase):
         widened = dict.fromkeys(tier.NEEDS, "AFTER")  # even told that every class is widened
         for path, asked in (("road/decide.py", "founder"), (".github/workflows/road.yml", "founder"), ("REVIEW.md", "founder"),
                             ("road/tier.py", "founder"), ("road/path_map.toml", "founder"),
-                            (".github/workflows/checks.yml", "approval"), ("evals/run_evals.py", "approval"),
+                            (".github/workflows/checks.yml", "founder"), (".github/actions/x.yml", "approval"),
+                            ("evals/run_evals.py", "approval"),
                             ("road/suite.py", "approval"), ("road/scan.py", "founder"), ("road/trust.py", "founder")):
             for states in (None, widened):
                 r = tier.compute([("M", path)], M, states)
@@ -792,7 +798,7 @@ class WhoIsAsked(unittest.TestCase):
 
     def test_the_other_checks_his_words_and_the_probes_ask_for_an_approval_and_not_the_founder(self):
         for path, want in (("road/suite.py", SAP), ("road/check-fast", SAP),
-                           ("road/test_road.py", SAP), (".github/workflows/checks.yml", SAP), ("evals/run_evals.py", SAP),
+                           ("road/test_road.py", SAP), (".github/actions/x/action.yml", SAP), ("evals/run_evals.py", SAP),
                            ("PROMPTS_RATIFICATION.md", SP), (T + "test_prompts.py", SP),
                            ("design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html", SP),
                            ("db/apply_harness.py", SAP), (T + "test_policy_floors.py", SAP)):
@@ -804,7 +810,7 @@ class WhoIsAsked(unittest.TestCase):
                 self.assertIn("approval", out["line"])
 
     def test_a_handed_over_wall_in_another_letter_case_or_unicode_form_still_asks_for_the_approval(self):
-        for path, want in (("ROAD/suite.py", SAP), ("Road/Suite.py", SAP), (".GITHUB/workflows/checks.yml", SAP),
+        for path, want in (("ROAD/suite.py", SAP), ("Road/Suite.py", SAP), (".GITHUB/actions/x.yml", SAP),
                            ("\uff52oad/suite.py", SAP), ("ro\u200bad/suite.py", SAP), ("Prompts_Ratification.md", SP),
                            ("DB/Apply_Harness.py", SAP), (T + "TEST_Policy_Floors.py", SAP), ("EVALS/run_evals.py", SAP),
                            ("design/console/variants/lock-candidate-the-quiet-cockpit.HTML", SP)):

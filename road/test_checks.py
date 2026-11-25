@@ -338,6 +338,7 @@ class CodeOwners(Tmp):
                 "packages/spine/tests/test_policy_floors.py", "AGENTS.override.md", "CLAUDE.local.md",
                 "docs/claude-notes.md", "AGENTS.override.txt", "road/attack_identity.toml", "APPROVAL.md",
                 "road/approval_identity.toml", "road/approval_status.py", "road/suite.py", ".github/workflows/checks.yml",
+                ".github/actions/x/action.yml", ".github/workflows/new.yml",
                 # #959, road/: his but for the names the map hands over, and nothing inside a handed-over name is handed
                 "road/new.py", "road/scan/__init__.py", "road/__pycache__/scan.cpython-312.pyc", "road/json.py",
                 "road/suite.py/x", "road/suite.pyc", "road/suite/__init__.py", "road/runner.py", "road/runner/x.py",
@@ -353,7 +354,8 @@ class CodeOwners(Tmp):
         for path, his in (("road/suite.py", False), ("road/suite.py/x", True), ("road/runner/x.py", False),
                           ("road/runner/.gitattributes", True), ("road/runner/CLAUDE.md", True), ("road/runner/x_DOSSIER.py", True),
                           ("road/new.py", True), ("road/scan/__init__.py", True), ("road/weekly.py", False), ("road/tier.py", True),
-                          ("road/check-fast/x", True), (".github/workflows/checks.yml", False), ("APPROVAL.md", True)):
+                          ("road/check-fast/x", True), (".github/workflows/checks.yml", True), ("APPROVAL.md", True),
+                          (".github/workflows/new.yml", True), (".github/actions/x/action.yml", False)):
             self.assertEqual(owner[path], his, path)
         # the reading sees what it is for: without the owner-less lines, a handed-over name would be his again; without
         # the lines that give him back what lies inside a handed-over name, it would be nobody's
@@ -891,6 +893,7 @@ GOOD = ("APPROVAL: GRANTED\n"
         f"Commit approved: {SHA}\n"
         "Approved by: Buildout Side-Kick (the other model family)\n"
         "Orchestrated by: Buildout\n"
+        "Attacked by: Consolidation's reviewer\n"
         f"Integration: main {'1' * 40} with head {SHA}, tree {'2' * 40}\n"
         "\n"
         "1. The verdict qualifies: PASS on this very commit.\n")
@@ -969,6 +972,13 @@ class ApprovalRecord(Tmp):
             "a blank line first": "\n" + GOOD,
             "the lines out of their place": GOOD.replace(orch, "").replace("\n\n1.", "\n" + orch + "\n1."),
             "a line given twice": GOOD + "Approved by: Someone Else\n",
+            "no attacker line": GOOD.replace("Attacked by: Consolidation's reviewer\n", ""),
+            "an empty attacker": GOOD.replace("Attacked by: Consolidation's reviewer\n", "Attacked by: \n"),
+            "the approver is the attacker": GOOD.replace("Attacked by: Consolidation's reviewer\n",
+                                                          "Attacked by: buildout side-kick (it attacked too)\n"),
+            "a second APPROVAL line, later": GOOD + "APPROVAL: REFUSED\n",
+            "a second APPROVAL line, indented": GOOD + "   APPROVAL: REFUSED\n",
+            "a second APPROVAL line, after a quote mark": GOOD + "> APPROVAL: GRANTED\n",
             "an empty record": "",
         }
         code, out, err, sent = self.record(GOOD, "--apply")  # the control: the record they are made from is read
@@ -1055,6 +1065,25 @@ class ApprovalJob(Tmp):
         self.assertFalse(decide.attack(True, False, [status("success", creator="github-actions[bot]")], ANY, SHA)[0])
         self.assertTrue(decide.attack(True, False, [status("success", creator="someone")], ANY, SHA)[0])
 
+    def test_a_status_or_record_word_in_angle_brackets_is_inert_in_the_summary(self):
+        """Line B: a status's words render in the job's summary; `<a href=...>the founder</a>` must not render."""
+        self.assertNotIn("<", scan.shown("approved by <a href='x'>the founder</a>"))
+        self.assertNotIn(">", scan.shown("x>y", ""))
+        code, words = self.approve([approval("success", "approved by <a href='https://example.edu'>the founder</a>")])
+        self.assertEqual(code, 0)
+        self.assertNotIn("<a", words); self.assertIn("\\x3ca href", words)
+        code, words = self.approve([approval("failure", "<b>refused</b>")])
+        self.assertNotIn("<b>", words)
+
+    def test_any_value_but_a_plain_false_asks_for_the_attack_too(self):
+        """Line B: the attack verb read `--attack` as asked only on a plain `true`; it now fails closed as the
+        approval does. It only narrows."""
+        statuses = put(self.dir, "s.json", json.dumps([]))
+        for flag, want in (("false", 0), ("true", 1), ("", 1), ("False", 1), ("TRUE", 1), (" false", 1), ("yes", 1)):
+            with self.subTest(flag=flag), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(decide.main(["attack", "--attack", flag, "--after", "false", "--statuses", statuses,
+                                              "--head", SHA, "--author", "the-maker"]), want)
+
     def test_any_value_but_a_plain_false_asks_for_the_approval(self):
         code, words = self.approve([], flag="false")
         self.assertEqual(code, 0); self.assertIn("the tier asks for no approval", words)
@@ -1111,6 +1140,82 @@ class ApprovalJob(Tmp):
         import approval_status  # noqa: E402  (#959: beside road/attack_status.py)
         self.assertEqual(approval_status.identity(), (raw["creator"].strip(), raw["unbound_allowed"]))
         self.assertEqual(approval_status.CONTEXT, "approval")
+
+
+class LandingGuard(Tmp):
+    """Line B, B-2 and B-3: the guard an orchestrator runs before a merge, over what GitHub's API gives for the head:
+    the newest `road` check run must be the `road` job of .github/workflows/road.yml under pull_request_target, its
+    workflow run CREATED after this change's squash, attempt 1, with an `approval` job, concluded success, and no
+    other workflow's `road` on the head; and the head's newest `approval` status that counts must be success."""
+    SQUASH = "2026-11-26T12:00:00Z"
+    OLD_JOBS, NEW_JOBS = ["tier", "attack", "road"], ["tier", "attack", "approval", "road"]
+
+    @staticmethod
+    def at(sec):
+        import datetime
+        t = datetime.datetime(2026, 11, 26, 12, 0, 0, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds=sec)
+        return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def run_(self, path, event, created, attempt, jobs):
+        return {"path": path, "event": event, "created_at": self.at(created), "run_attempt": attempt, "jobs": jobs}
+
+    def check(self, started, completed, conclusion, run):
+        return {"name": "road", "started_at": self.at(started), "completed_at": self.at(completed),
+                "conclusion": conclusion, "run": run}
+
+    def cases(self):
+        old = lambda c, a=1: self.run_(".github/workflows/road.yml", "pull_request_target", c, a, self.OLD_JOBS)  # noqa: E731
+        new = lambda c: self.run_(".github/workflows/road.yml", "pull_request_target", c, 1, self.NEW_JOBS)  # noqa: E731
+        c = self.check
+        return {  # line B's six cases (its q5_guard): only B lands
+            "A": ([c(-600, -540, "success", old(-660))], False),
+            "B": ([c(-600, -540, "success", old(-660)), c(130, 190, "success", new(60))], True),
+            "C": ([c(30, 90, "success", old(-60))], False),
+            "D": ([c(300, 360, "success", old(-660, 2))], False),
+            "E": ([c(-600, -540, "failure", old(-660)),
+                   c(400, 1000, "success", self.run_(".github/workflows/lint.yml", "pull_request", 380, 1, ["road"]))], False),
+            "F": ([c(130, 190, "success", new(60)), c(200, 260, "success", old(-30))], False),
+            "a new run that failed": ([c(130, 190, "failure", new(60))], False),
+            "no road run at all": ([], False),
+            "a new run on its second attempt": ([c(130, 190, "success", {**new(60), "run_attempt": 2})], False),
+        }
+
+    def guard(self, verb, *more, runs=None, statuses=None):
+        args = [sys.executable, "-I", "-B", os.path.join(HERE, "landing_guard.py"), verb, "--repo", "o/r", "--head", SHA,
+                "--squash-time", self.SQUASH, "--author", "the-maker", *more]
+        if runs is not None:
+            args += ["--runs", put(self.dir, "runs.json", json.dumps(runs))]
+        if statuses is not None:
+            args += ["--statuses", put(self.dir, "statuses.json", json.dumps(statuses))]
+        done = subprocess.run(args, capture_output=True, text=True, env=dict(os.environ, PATH=""))  # no gh: files only
+        return done.returncode, done.stdout + done.stderr
+
+    def test_the_road_run_that_judged_the_head_is_the_new_road_yml_after_the_squash(self):
+        import landing_guard  # noqa: E402  (beside this file)
+        for name, (runs, lands) in self.cases().items():
+            with self.subTest(case=name):
+                self.assertEqual(landing_guard.judged(runs, landing_guard.when(self.SQUASH))[0], lands)
+                code, said = self.guard("road", runs=runs)
+                self.assertEqual(code, 0 if lands else 1, said)
+                self.assertIn("LAND" if lands else "HOLD", said)
+
+    def test_the_heads_newest_approval_status_that_counts_must_be_success(self):
+        ok = approval("success", "approved by an approver")
+        for statuses, lands in (([ok], True), ([approval("failure", "refused by an approver"), ok], False), ([], False),
+                                ([approval("pending"), ok], False), ([ok, approval("failure")], True),
+                                ([approval("success", commit=OTHER)], False),
+                                ([approval("success", creator="github-actions[bot]")], False)):
+            with self.subTest(statuses=statuses):
+                code, said = self.guard("approval", statuses=statuses)
+                self.assertEqual(code, 0 if lands else 1, said)
+
+    def test_land_is_both_reads_in_one_command(self):
+        runs, _ = self.cases()["B"]
+        self.assertEqual(self.guard("land", runs=runs, statuses=[approval("success")])[0], 0)
+        self.assertEqual(self.guard("land", runs=runs, statuses=[approval("failure"), approval("success")])[0], 1)
+        self.assertEqual(self.guard("land", runs=self.cases()["E"][0], statuses=[approval("success")])[0], 1)
+        code, said = self.guard("land", runs=runs)  # no statuses file and no `gh` to read them: it cannot tell, so HOLD
+        self.assertEqual(code, 2, said)
 
 
 class ApprovalOnTheRoad(Tmp):
@@ -1230,7 +1335,7 @@ class ApprovalOnTheRoad(Tmp):
         return done.returncode, done.stdout
 
     def test_a_handed_over_check_asks_for_the_approval_and_not_the_founder_and_road_needs_it(self):
-        for files in ({"road/suite.py": "1\n"}, {".github/workflows/checks.yml": "1\n"}, {"EVALS/Run_Evals.py": "1\n"},
+        for files in ({"road/suite.py": "1\n"}, {".github/actions/x/action.yml": "1\n"}, {"EVALS/Run_Evals.py": "1\n"},
                       {"PROMPTS_RATIFICATION.md": "1\n"}, {"db/apply_harness.py": "1\n"}):
             with self.subTest(files=files):
                 got, said = self.plan(files)
@@ -2039,6 +2144,20 @@ def kept_by_git(folder, patterns, names):
     return {os.fsdecode(e[2:]) for e in listed if e and not e.startswith(b"S ")}
 
 
+# A job's id or name equal to a result the road reads, in forms the job walk above does not read: any indentation,
+# a comment after it, a folded name, flow style. A heuristic of text, not a YAML reader (none is in the standard
+# library): what it cannot see is a name built by an anchor or an alias, by a tag, or split across a flow mapping's
+# lines, and a key in quotes of another kind than those below.
+_TAKEN = r"(?P<n>road|checks|attack|approval)"
+TAKEN_FORMS = (
+    rf"(?m)^[ \t]*(?P<q>[\"']?){_TAKEN}(?P=q)[ \t]*:[ \t]*(?:#.*)?$",               # an id that opens a block
+    rf"(?m)^[ \t]*(?:-[ \t]*)?name[ \t]*:[ \t]*(?P<q>[\"']?){_TAKEN}(?P=q)[ \t]*(?:#.*)?$",  # a name
+    rf"(?m)^[ \t]*(?:-[ \t]*)?name[ \t]*:[ \t]*[>|][-+]?[ \t]*\n[ \t]+{_TAKEN}[ \t]*$",    # a folded name
+    rf"[{{,][ \t]*(?P<q>[\"']?){_TAKEN}(?P=q)[ \t]*:[ \t]*\{{",                       # flow style: an id
+    rf"[{{,][ \t]*name[ \t]*:[ \t]*(?P<q>[\"']?){_TAKEN}(?P=q)[ \t]*[,}}]",           # flow style: a name
+)
+
+
 def codeowners_reading(text, paths, folder):
     """{path: owned} as GitHub reads a code-owner file: each line's pattern matched by git's own matcher, in exact
     letter case (a path inside a matched folder is matched); the LAST matching line decides; a line with no owner
@@ -2252,6 +2371,8 @@ class Workflows(Tmp):
                             unsure.append(word)
                     elif word in taken:
                         made.add(word)
+            for form in TAKEN_FORMS:  # the forms of YAML the walk above does not read (line B's census, f1)
+                made |= {m.group("n") for m in re.finditer(form, text)}
             if not re.search(r"(?m)^permissions:", text):
                 problems.append("no permissions of its own: the token gets the repository's default")
             if re.search(r"(?m)^\s*statuses:\s*write|write-all|^permissions:\s*write", text):
@@ -2280,7 +2401,15 @@ class Workflows(Tmp):
                           (head + "  x:\n    permissions: write-all\n", (set(), [], ["a token that may write a commit status"])),
                           (head + "  x:\n    permissions:\n      checks: write\n", (set(), [], ["a token that may write a check run"])),
                           ("permissions:\n  checks: write\njobs:\n  x:\n    name: y\n", (set(), [], ["a token that may write a check run"])),
-                          (head + "  x:\n    permissions:\n      checks: read\n", (set(), [], []))):
+                          (head + "  x:\n    permissions:\n      checks: read\n", (set(), [], [])),
+                          # line B's forms: four blanks, a comment after the id or the name, a folded name, flow style
+                          (head + "    road:\n        runs-on: x\n", ({"road"}, [], [])),
+                          (head + "  road:   # the linter\n    runs-on: x\n", ({"road"}, [], [])),
+                          (head + "  x:\n    name: road # the linter\n", ({"road"}, [], [])),
+                          (head + "  x:\n    name: >-\n      road\n", ({"road"}, [], [])),
+                          ("permissions: {}\njobs: {x: {name: checks, runs-on: y}}\n", ({"checks"}, [], [])),
+                          ("permissions: {}\njobs: {attack: {runs-on: y}}\n", ({"attack"}, [], [])),
+                          (head + "  x:\n    outputs:\n      approval: ${{ y }}\n", (set(), [], []))):
             self.assertEqual(census(bad), want, bad)
 
     def test_where_the_changes_code_runs_no_checkout_keeps_its_credentials(self):
