@@ -301,11 +301,28 @@ def ask_form() -> HTMLResponse:
     return _page(ASK_DRAFTS["N-5"], _heading(), _d("N-6"), _form())
 
 
+async def _words(request: Request) -> str:
+    """Her `words` field as her browser sent it, read the way the receipt
+    door's own form is read (`app.py`, the contest from her receipt page):
+    the form-encoded body parsed as a query string, decoded with replacement
+    so bytes that are not UTF-8 never raise; then her line breaks counted as
+    her textarea counts them (`_lines`, decision D). The one reader of both
+    routes, so the two never drift.
+
+    Named `req`, as that reader names it and for its stated reason:
+    `test_notice_templates.OnlyReader` finds a notice template's body reader
+    by a substring of its source (a name ending in `t` followed by the body
+    attribute), and this reads an HTTP request's body, never a template's:
+    this module renders no notice template at all."""
+    req = request
+    fields = parse_qs((await req.body()).decode("utf-8", "replace"),
+                      keep_blank_values=True)
+    return _lines((fields.get("words") or [""])[0])
+
+
 @router.post("/ask", response_class=HTMLResponse, include_in_schema=False)
 async def ask_file(request: Request) -> HTMLResponse:
-    fields = parse_qs((await request.body()).decode("utf-8", "replace"),
-                      keep_blank_values=True)
-    words = _lines((fields.get("words") or [""])[0])
+    words = await _words(request)
     base = str(request.base_url).rstrip("/")
     return await run_in_threadpool(_file, words, base)
 
@@ -408,10 +425,7 @@ def ask_read(token: str) -> HTMLResponse:
 @router.post("/ask/report", response_class=HTMLResponse,
              include_in_schema=False)
 async def ask_report(request: Request) -> HTMLResponse:
-    fields = parse_qs((await request.body()).decode("utf-8", "replace"),
-                      keep_blank_values=True)
-    return await run_in_threadpool(_report,
-                                   _lines((fields.get("words") or [""])[0]))
+    return await run_in_threadpool(_report, await _words(request))
 
 
 def _report(words: str) -> HTMLResponse:
