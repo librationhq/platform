@@ -294,11 +294,18 @@ describe('founder browser text placements at the #444 inventory pin', () => {
   it('pins pending, failed, retrying and confirmed emergency seal copy', async () => {
     const initial = deferred()
     const retry = deferred()
+    // Pending copy can render before the effect starts the request.
+    const waitForSealRequest = (reply: Promise<Response>) => waitFor(() => {
+      expect(vi.mocked(globalThis.fetch).mock.results.some(result =>
+        result.type === 'return' && result.value === reply,
+      )).toBe(true)
+    })
     const report = await reportWith({
       reports: [admitted({ ...capability, emergency_redirect: true })],
       seals: [initial.promise, retry.promise],
     })
     const main = await waitFor(() => element(report.container, 'main.deflection'))
+    await waitForSealRequest(initial.promise)
     deflection(main)
     const normal = element(main, ':scope > p:nth-of-type(2)')
     const status = element(main, ':scope > [role="status"]')
@@ -314,6 +321,7 @@ describe('founder browser text placements at the #444 inventory pin', () => {
     expect(words(button)).toBe(retryLabel) // T-041
     expect(button.disabled).toBe(false)
     fireEvent.click(button)
+    await waitForSealRequest(retry.promise)
 
     expect(words(normal)).toBe(continues) // T-037 retrying
     expect(words(element(status, ':scope > p'))).toBe(sealFailure) // T-040 retry
