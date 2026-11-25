@@ -204,10 +204,12 @@ class _Campus(unittest.TestCase):
         """The cards the page's batch names (`unread_pages()` row)."""
         return self.batch_cards(page[1])
 
-    def second_connection(self):
+    def second_connection(self, cursor_factory=None):
         """Another worker's connection to this class's database (the class
         built it in `setUpClass`), its campus set as the worker's is."""
-        c = psycopg.connect(db_util.DSN, autocommit=True)
+        c = psycopg.connect(db_util.DSN, autocommit=True,
+                            **({"cursor_factory": cursor_factory}
+                               if cursor_factory else {}))
         with c.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
         return c
@@ -1222,11 +1224,8 @@ class TheBatchOrderRace(_Campus):
         behind the other's, is never paged, and dangles unpaged.)"""
         first = self.web(who="first@example.edu")
         self.age(first, M + 1)
-        held = psycopg.connect(db_util.DSN, autocommit=True,
-                               cursor_factory=_HeldAtTheCampusLock)
+        held = self.second_connection(cursor_factory=_HeldAtTheCampusLock)
         self.addCleanup(held.close)
-        with held.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
         _HeldAtTheCampusLock.reached = threading.Event()
         _HeldAtTheCampusLock.go = threading.Event()
         errors = []
