@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { hasVisibleCharacter } from './reason'
 import { useAct, useConsoleRead, useDraft } from './session'
 
@@ -18,8 +18,15 @@ import { useAct, useConsoleRead, useDraft } from './session'
 // server accepts it and keeps it on any refusal (ruling 213, issue 534).
 // It is an ACTING panel (each act seals a seat's answer, pass or bulk
 // answer in that seat's name), so every act is the house's hold ceremony:
-// pointer-hold or Space-hold, never Enter, an early release committing
-// nothing, the ink ring, and the accountability line naming the human.
+// pointer-hold or Space-hold, an early release committing nothing, the ink
+// ring, and the accountability line naming the human.
+//
+// Round three (the founder's ruling on issue 961, "Two separate presses"):
+// the hold gains a second route for a seat who cannot hold. Enter, or a
+// click that does not end a completed hold, opens a confirm step in place:
+// the accountability line and two distinct controls, Confirm and Cancel. The
+// act commits only on Confirm. No timing; deliberateness is kept by two
+// activations of two different controls.
 
 type Request = { request_id: string; reference: string; created_at?: string;
   age_minutes?: number; state?: string; routed_to?: string; escalated?: boolean;
@@ -42,37 +49,94 @@ type Seat = { handle: string; display_name?: string }
  *  decoration, so reduced motion does not touch it. */
 export const HOLD_MS = 900
 
-/** THE CEREMONY, SHARED BY THIS PANEL'S FOUR ACTS: the `Holds.tsx` shape
- *  exactly, one local component so a second dialect of the hold is
- *  impossible on this surface. */
+/** THE SENTENCES THIS PANEL'S CEREMONY SHOWS A SEAT, declared here with
+ *  the panel's other labels (routine, the builder's). The confirm step's
+ *  shape is the sketch the founder was shown on issue 961; its words are a
+ *  routine confirmation: "Confirm: " and the act's label without "Hold to",
+ *  and "Cancel". The weight notes say what each act does, beside the hold
+ *  (`aria-describedby`), as main's hold buttons carry theirs. */
+const CONFIRM = (label: string) => `Confirm: ${label.replace(/^Hold to /, '')}`
+const CANCEL = 'Cancel'
+const WEIGHT = {
+  answer: 'Records this class on her page and seals it in your name.',
+  pass: 'Passes her request to the backup and seals the pass in your name. The reason stays with the request, read only by the two shield seats.',
+  close: 'Ends the flood episode. Each marked request goes back to its own clock.',
+  bulk: 'Gives every marked request with no answer yet the class not a record request, sealed once in your name.',
+}
+
+/** THE CEREMONY, SHARED BY THIS PANEL'S FOUR ACTS: the `Holds.tsx` shape,
+ *  one local component so a second dialect is impossible on this surface,
+ *  with the second route of issue 961 beside the hold. The hold behaves as
+ *  before; Enter (never a repeated key) or a click that is not the end of a
+ *  completed hold opens the confirm step, and commits nothing. Focus moves
+ *  to the step itself, never onto Confirm, so a second Enter commits
+ *  nothing. Cancel, Escape, or focus leaving the step closes it, commits
+ *  nothing and returns focus to the hold control. A control that is not
+ *  ready opens nothing, and Confirm sends the act once while it is in
+ *  flight. */
 function HoldToSign(
-  { ready, label, small, onCommit }:
-  { ready: boolean; label: string; small: string; onCommit: () => void },
+  { ready, label, small, weight, onCommit }:
+  { ready: boolean; label: string; small: string; weight: string
+    onCommit: () => Promise<void> | void },
 ) {
+  const weightId = useId()
   const [holding, setHolding] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [sending, setSending] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const held = useRef(false)
+  const control = useRef<HTMLButtonElement | null>(null)
+  const stepRef = useRef<HTMLDivElement | null>(null)
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
     setHolding(false)
   }, [])
   useEffect(() => stop, [stop])
+  useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
   const commit = () => {
     stop()
-    onCommit()
+    held.current = true   // the click that ends this hold opens no step
+    void onCommit()
   }
   function start() {
     if (!ready || timer.current !== null) return
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
-  return <span className="actrow">
-    <button type="button" className={`fill signhold${holding ? ' holding' : ''}`}
-      disabled={!ready}
+  function openStep() {
+    if (!ready || confirming) return
+    setConfirming(true)
+  }
+  function close() {
+    setConfirming(false)
+    control.current?.focus()
+  }
+  async function confirm() {
+    if (!ready || sending) return
+    setSending(true)
+    try {
+      await onCommit()
+    } finally {
+      setSending(false)
+      close()
+    }
+  }
+  return <div className="actrow">
+    <button type="button" ref={control}
+      className={`fill signhold${holding ? ' holding' : ''}`}
+      disabled={!ready} aria-describedby={weightId}
       onPointerDown={start} onPointerUp={stop} onPointerLeave={stop}
       onPointerCancel={stop}
+      onClick={() => {
+        if (held.current) { held.current = false; return }
+        openStep()
+      }}
       onKeyDown={(ev) => {
-        if (ev.key === 'Enter') ev.preventDefault()
+        if (ev.key === 'Enter') {
+          ev.preventDefault()
+          if (!ev.repeat) openStep()
+        }
         if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
       }}
       onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
@@ -81,7 +145,22 @@ function HoldToSign(
       <small>{small}</small>
       <span className="holdring" data-safety-motion aria-hidden="true" />
     </button>
-  </span>
+    <span className="wnote" id={weightId}>{weight}</span>
+    {confirming && <div role="group" aria-label={CONFIRM(label)} tabIndex={-1}
+      ref={stepRef} className="confirmstep"
+      onKeyDown={(ev) => {
+        if (ev.key === 'Escape') { ev.preventDefault(); close() }
+      }}
+      onBlur={(ev) => {
+        const next = ev.relatedTarget as Node | null
+        if (!next || !stepRef.current?.contains(next)) close()
+      }}>
+      <small>{small}</small>{' '}
+      <button type="button" disabled={sending} onClick={() => { void confirm() }}>
+        {CONFIRM(label)}</button>{' '}
+      <button type="button" onClick={close}>{CANCEL}</button>
+    </div>}
+  </div>
 }
 
 const by = (seat: Seat) => seat.display_name || seat.handle
@@ -129,11 +208,11 @@ function AnswerAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
         <option value="">Choose an answer</option>
         {CLASSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
-    <HoldToSign ready={!!choice} label="Hold to record this answer"
+    <HoldToSign ready={!!choice} label="Hold to record this answer" weight={WEIGHT.answer}
       small={`answered by ${by(seat)} · sealed`}
-      onCommit={() => { void act(
+      onCommit={() => act(
         `/api/console/record-requests/${r.request_id}/answer`,
-        { answer_class: choice }, `Answer recorded for ${r.reference}.`, answer) }} />
+        { answer_class: choice }, `Answer recorded for ${r.reference}.`, answer)} />
   </>
 }
 
@@ -145,34 +224,34 @@ function PassAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
   // invisible characters. Here the reason is a closed choice, so the
   // predicate is true exactly when one is chosen.
   const ready = hasVisibleCharacter(reason)
-  return <p>
+  return <div>
     <label>Reason to pass{' '}
       <select value={reason} onChange={e => { setReason(e.target.value) }}>
         <option value="">Choose a reason</option>
         {REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
-    <HoldToSign ready={ready} label="Hold to pass to the backup"
+    <HoldToSign ready={ready} label="Hold to pass to the backup" weight={WEIGHT.pass}
       small={`passed by ${by(seat)} · reason required · sealed`}
-      onCommit={() => { void act(
+      onCommit={() => act(
         `/api/console/record-requests/${r.request_id}/pass`,
-        { reason }, `Request ${r.reference} passed to the backup.`, answer) }} /></p>
+        { reason }, `Request ${r.reference} passed to the backup.`, answer)} /></div>
 }
 
 function FloodActs({ f, act, seat }: { f: Flood; act: Act; seat: Seat }) {
   const answer = useAct()
   return <div className="card esccard">
     <p>Flood {f.reference}: {f.marked} requests marked, {f.unanswered} with no answer yet.</p>
-    <HoldToSign ready label="Hold to close the flood"
+    <HoldToSign ready label="Hold to close the flood" weight={WEIGHT.close}
       small={`closed by ${by(seat)}`}
-      onCommit={() => { void act(
+      onCommit={() => act(
         `/api/console/record-requests/floods/${f.flood_id}/end`,
-        { answer_all_not_a_record_request: false }, `Flood ${f.reference} closed`, answer) }} />{' '}
-    <HoldToSign ready
+        { answer_all_not_a_record_request: false }, `Flood ${f.reference} closed`, answer)} />{' '}
+    <HoldToSign ready weight={WEIGHT.bulk}
       label="Hold to close the flood and answer every marked request with no answer yet: not a record request"
       small={`answered by ${by(seat)} · sealed`}
-      onCommit={() => { void act(
+      onCommit={() => act(
         `/api/console/record-requests/floods/${f.flood_id}/end`,
-        { answer_all_not_a_record_request: true }, `Flood ${f.reference} closed`, answer) }} />
+        { answer_all_not_a_record_request: true }, `Flood ${f.reference} closed`, answer)} />
   </div>
 }
 
