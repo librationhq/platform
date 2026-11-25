@@ -1703,7 +1703,7 @@ KNOWN_WIDENINGS = {
     # issue #634: the unanswered appeal's page joins 0127's four subjects.
     ("0142", "spine.pages.subject_kind", "0127", ("appeal_unanswered",)),
     # issue #892: the unread-report batch's page joins 0142's five subjects.
-    ("0144", "spine.pages.subject_kind", "0142", ("unread_reports",)),
+    ("0145", "spine.pages.subject_kind", "0142", ("unread_reports",)),
 
     ("0031", "spine.releases.kind", "0005", ("graph",)),
     ("0070", "spine.delivery_projections.state", "0006",

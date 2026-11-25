@@ -1,7 +1,8 @@
 -- a_report_nobody_opened_pages_the_on_call — issue #892, slice one: the
 -- unread-report clock. (Referred to everywhere by this stem, never by its
 -- number: changes ahead of it in the queue carry migrations too, so the
--- number may move when it lands.)
+-- number is taken at the landing and may move again. It was 0144 until
+-- main's #885 landed its own 0144; it is 0145 now.)
 --
 -- THE PROMISE, NO WIDER THAN IT IS: within 15 minutes plus one beat of her
 -- arrival, a member-door report that no signed-in seat has opened yields one
@@ -307,6 +308,6 @@ VALUES
    'never a word about the report or the reporter');
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0144', '(computed by the apply harness at apply time)');
+VALUES ('0145', '(computed by the apply harness at apply time)');
 
 COMMIT;

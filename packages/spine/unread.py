@@ -729,7 +729,7 @@ def record_open(conn, *, tenant_id: str, card_id: str,
     """THE EXPLICIT OPEN: a witnessed seat opened this member's card. The
     first open records the seat and the moment and seals `card.opened` in
     that seat's name; a later open by anyone changes nothing (it stands,
-    0144's guard). None for a card no ordinary door made."""
+    the migration's guard). None for a card no ordinary door made."""
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
