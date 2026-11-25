@@ -29,10 +29,14 @@ session-derived witnessed operator; it may NEVER accept an operator name from
 the request body. `require_operator` is the dependency that enforces it — it
 reads ONLY the signed cookie and has no parameter a body could bind to, so a
 route that gets its operator from `Depends(require_operator)` cannot be handed
-a forged one. The OPEN READS are untouched: the T0 house posture (the
+a forged one. ~~The OPEN READS are untouched: the T0 house posture (the
 queue, the notices, the send-posture — unauthenticated by
-declared design, §6 puts SSO in Phase 2) still answers; this guard gates the
-ACTING plane — and, since R3 (2026-08-12), the person-naming read
+declared design, §6 puts SSO in Phase 2) still answers~~ — retired
+2026-11-24 (#534): ruling 213 (2026-10-01) put EVERY console read behind this
+guard, and the four sign-in doors (login, logout, the OIDC start and
+callback) are the only console routes that answer without a session. Before
+that ruling this guard gated the ACTING plane — and, since R3 (2026-08-12),
+the person-naming read
 (`/escalations`), since C2-3 (2026-08-13) the card EXPORT (verbatim sealed
 payloads carry `member_ref` and the harmed roster), and since the reckoning's
 reporter-shield ruling (2026-08-27) the card LEDGER, whose entries carry the
@@ -72,7 +76,10 @@ the reckoning's reporter-shield ruling (2026-08-27) the LEDGER (its entries'
 `actor_ref`, the reporter's own contact). All three are served to a witnessed
 seat or to nobody; that absolute is theirs.
 
-**THE QUEUE STAYS OPEN BY DECLARED POSTURE, NOT BY OVERSIGHT.** T0's house
+**~~THE QUEUE STAYS OPEN BY DECLARED POSTURE, NOT BY OVERSIGHT.~~ THE QUEUE
+IS GATED (ruling 213, landed 2026-11-24, #534); the paragraph that argued for
+its openness is kept below, struck in sense, because it measured what the
+queue serves and that measurement still stands.** T0's house
 posture is that the queue stays open (§6; `console/escalation_read.py` records
 the same posture beside its own gate) and this repo is a sandbox on fictional
 data. The queue serves, from `console.queue`, the shield's own projection

@@ -160,9 +160,11 @@ class Appeals(unittest.TestCase):
         return self.client.post("/api/reports", json={
             "content_text": words, "appeal": {"receipt": mine["receipt"]}})
 
-    def _sign_in(self):
+    def _sign_in(self, handle=SEAT):
+        # (2026-11-22, issue #651: ~~SEAT only~~: a test that answers signs
+        # in as the seat that holds the appeal, the only one that answers)
         r = self.client.post("/api/console/session/login",
-                             json={"handle": SEAT, "password": PW})
+                             json={"handle": handle, "password": PW})
         self.assertEqual(r.status_code, 200, r.text)
 
     def _staged(self, appeal_id, literal, tenant=T1):
@@ -250,8 +252,11 @@ class Appeals(unittest.TestCase):
 
     # ── B1 (door 5011) · a guess at a receipt ────────────────────────────
     def test_a_GUESS_at_a_receipt_learns_NOTHING_and_writes_NOTHING(self):
-        """Door 5011's B1, driven again. The open queue serves her report's
-        id (Q-13). Three callers guess who filed it — the door's drive —
+        """Door 5011's B1, driven again. ~~The open queue serves her report's
+        id (Q-13).~~ A seat's queue serves her report's id; until ruling 213
+        (2026-10-01, landed with #534) the queue served it to anyone, and
+        since then a caller with no session is refused it, so the guesses
+        below are made with the real id a seat could read. Three callers guess who filed it — the door's drive —
         and ~~three guess her receipt's token, one with no token and one
         naming a report that does not exist~~ four guess her receipt (round
         5b): her report id where the receipt goes, a receipt-shaped string
@@ -264,8 +269,17 @@ class Appeals(unittest.TestCase):
         receipt opens her appeal, sealed as the receipt's holder with the
         tier the report was witnessed at and the proof the door took."""
         dana = self._report("dana@example.edu")
+        # ~~self.assertIn(dana["report_id"],
+        #                self.client.get("/api/console/queue").text)~~ —
+        # that held the open queue (Q-13). Ruling 213 gates it: refused
+        # with no session, served to a seat, and the jar is emptied again
+        # so every guess below is a stranger's.
+        self.assertEqual(
+            self.client.get("/api/console/queue").status_code, 401)
+        self._sign_in()
         self.assertIn(dana["report_id"],
                       self.client.get("/api/console/queue").text)
+        self.client.cookies.clear()
 
         def rows():
             return self._q(
@@ -332,14 +346,14 @@ class Appeals(unittest.TestCase):
         signed — is the receipt door's one refusal, and writes nothing."""
         from packages.spine.intake.intake import intake_report
         texted = self.client.post("/webhooks/sms/inbound", json={
-            "from_number": "+15550146",
+            "from_number": "+12015550146",
             "body": "The Loop Hall lift is stuck between floors."})
         self.assertEqual(texted.json()["disposition"], "admitted", texted.text)
         self.assertNotIn("receipt", texted.json(),
                          "the SMS door handed out a web receipt")
         [(sms,)] = self._q("SELECT report_id::text FROM spine.reports WHERE "
                            "tenant_id = %s AND reporter_ref = %s", T1,
-                           "+15550146")
+                           "+12015550146")
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (T1,))
@@ -1128,11 +1142,17 @@ class Appeals(unittest.TestCase):
                             "first's")
         self.assertEqual(ben["card_id"], ana["card_id"])
         self.assertEqual(self._row(ben["appeal_id"])[:2], ("routed", ONCALL))
-        self._sign_in()
+        # ~~self._sign_in()~~ and an answer naming no card — 2026-11-22,
+        # issue #651: the seat that holds ana's question answers it, and an
+        # answer to a question with no object names the cards it was
+        # checked against (none here: the campus has none for that place
+        # and time)
+        self._sign_in(ONCALL)
         self.assertEqual(self.client.post(
             f"/api/console/appeals/{ana['appeal_id']}/answer",
             json={"outcome": "correctly_not_covered",
-                  "reason": "Two Hall was not flooded on Monday."})
+                  "reason": "Two Hall was not flooded on Monday.",
+                  "checked_cards": []})
             .status_code, 200)
         # ~~self.client.get(f"/api/reports/{ben['appeal_id']}").json() ==
         # {"state": "contested", "words": HELD, "mark": MARK}~~ — round 5b:
@@ -1348,7 +1368,8 @@ class Appeals(unittest.TestCase):
         by = "answered@example.edu"
         mine = self._report(by)
         first = self._contest(mine, "The lights were never fixed.").json()
-        self._sign_in()
+        # ~~self._sign_in()~~ — 2026-11-22, issue #651: the holder answers
+        self._sign_in(ONCALL)
         answered = self.client.post(
             f"/api/console/appeals/{first['appeal_id']}/answer",
             json={"outcome": "covered",
@@ -1391,7 +1412,10 @@ class Appeals(unittest.TestCase):
                                "lasted one evening.",
                                f"the record has expired under {POLICY}"),
         }
-        self._sign_in()
+        # ~~self._sign_in()~~ — 2026-11-22, issue #651: ~~one seat answering
+        # what another holds~~; the seat that holds each contest answers it,
+        # and the answer is sealed in its name
+        self._sign_in(ONCALL)
         for outcome, (reason, said) in reasons.items():
             with self.subTest(outcome=outcome):
                 by = f"four-{outcome}@example.edu"
@@ -1412,11 +1436,14 @@ class Appeals(unittest.TestCase):
                     "reason": reason,
                     **({"policy": POLICY} if outcome == "record_expired"
                        else {}),
-                    "_actor": {"type": "human", "ref": SEAT}},
+                    # ~~"_actor": {"type": "human", "ref": SEAT}~~ (#651)
+                    "_actor": {"type": "human", "ref": ONCALL}},
                     "the answer is sealed without its human, outcome or "
                     "reason, or carries a date of the record")
+                # ~~("answered", ONCALL, outcome, SEAT)~~ — issue #651: the
+                # seat that held it is the seat that answered
                 self.assertEqual(self._row(opened["appeal_id"])[:4],
-                                 ("answered", ONCALL, outcome, SEAT))
+                                 ("answered", ONCALL, outcome, ONCALL))
                 # ~~shown = self.client.get(f"/api/reports/{mine['report_id']}");
                 # shown.json() == {"state": "answered", "words": f"{HELD}
                 # Answered: {said}. {reason}", "mark": MARK}~~ — round 5b: her
@@ -1451,7 +1478,21 @@ class Appeals(unittest.TestCase):
         url = f"/api/console/appeals/{opened['appeal_id']}/answer"
         self.assertEqual(self.client.post(url, json={
             "outcome": "covered", "reason": "Told."}).status_code, 401)
-        self._sign_in()
+        # 2026-11-22, issue #651: a seat that does not hold it is refused,
+        # 403, with its own answer, and seals nothing
+        self._sign_in(SEAT)
+        other = self.client.post(url, json={"outcome": "covered",
+                                            "reason": "Told."})
+        # (#651 round two, D4: the status first, so the old fault, a seat
+        # that holds nothing given 200, reads as the status and not as a
+        # KeyError on a body with no refusal in it)
+        self.assertEqual(other.status_code, 403, other.text)
+        self.assertEqual(other.json()["detail"]["code"], "not_yours",
+                         other.text)
+        self.assertEqual(self._staged(opened["appeal_id"],
+                                      "appeal.answered"), [])
+        # ~~self._sign_in()~~ — the holder's refusals and answer, below
+        self._sign_in(ONCALL)
         for body in (
                 {"outcome": "record_expired", "reason": "Gone."},
                 {"outcome": "record_expired", "reason": "Gone.",
@@ -1543,7 +1584,11 @@ class Appeals(unittest.TestCase):
         finally:
             os.environ["SPINE_TENANT_ID"] = T1
 
-    def test_the_ASSIGNEE_holds_it_before_the_ON_CALL(self):
+    # ~~def test_the_ASSIGNEE_holds_it_before_the_ON_CALL(self):~~ — 2026-11-22,
+    # issue #651 (decision #626): her contest of her report never goes to a
+    # seat whose act stands on its card, and the assignee is always one, so
+    # "The fix did not hold." goes past the seat the fix was given to.
+    def test_the_ON_CALL_holds_it_never_the_ASSIGNEE_whose_fix_she_contests(self):
         by = "assigned@example.edu"
         mine = self._report(by)
         self._sign_in()
@@ -1557,7 +1602,8 @@ class Appeals(unittest.TestCase):
                                        "carries its words unmarked")
         [(payload, card)] = self._staged(r.json()["appeal_id"],
                                          "appeal.routed")
-        self.assertEqual((payload["to"], card), (SEAT, mine["card_id"]))
+        # ~~(SEAT, mine["card_id"])~~ — the assignee is contested (#651)
+        self.assertEqual((payload["to"], card), (ONCALL, mine["card_id"]))
 
     # ── F14 · the bare card ──────────────────────────────────────────────
     def test_an_UNANCHORED_appeal_s_card_is_NOT_taken_for_a_WAITING_report(self):

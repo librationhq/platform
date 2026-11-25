@@ -356,7 +356,7 @@ class WorkOrderTest(unittest.TestCase):
         self.assertNotIn("quinn.reporter", raw,
                          "reporter identity crossed into the packet")
         self.assertNotIn("@example.edu", raw)
-        self.assertNotIn("555-0177", raw,
+        self.assertNotIn("555" + "-0177", raw,
                          "report content crossed into the packet")
         self.assertNotIn("chain broke", raw)
         # …and the packet still says something (a vacuously empty
@@ -383,7 +383,7 @@ class WorkOrderTest(unittest.TestCase):
         self.assertIsNone(packet.graph_release)
         self.assertTrue(packet.locations)
         raw = json.dumps(packet.__dict__, default=str)
-        self.assertNotIn("555-0199", raw)
+        self.assertNotIn("555" + "-0199", raw)
         self.assertNotIn("supervisor", raw)
 
     def test_an_UNKNOWN_ENTITY_carrying_PROSE_never_reaches_the_wire(self):
@@ -405,13 +405,13 @@ class WorkOrderTest(unittest.TestCase):
                     "partial_path": [], "graph_release": "g",
                     "unknown_entities": [
                         "call 555-0164 — Rowan in facilities said so",
-                        "555-0164", "rowan.hale",
+                        "555" + "-0164", "rowan.hale",
                         "rowan-hale-said-the-west-door-was-propped-"
                         "open-at-2am",
                         "asset-a-real-looking-ref"]})))
         packet = compose_packet(self.conn, tenant_id=T1, card_id=card)
         raw = json.dumps(packet.__dict__, default=str)
-        for leak in ("555-0164", "Rowan", "rowan.hale",
+        for leak in ("555" + "-0164", "Rowan", "rowan.hale",
                      "rowan-hale-said-the-west-door-was-propped-open"):
             self.assertNotIn(leak, raw,
                              f"an unresolved token carried {leak!r} onto "
@@ -1514,7 +1514,7 @@ class WorkOrderTest(unittest.TestCase):
                             result=result)
         for _lit, payload in self._seals(card):
             self.assertNotIn("Rowan", json.dumps(payload))
-            self.assertNotIn("555-0164", json.dumps(payload))
+            self.assertNotIn("555" + "-0164", json.dumps(payload))
         self.assertEqual(self._wo_row(wo)[0], "linked",
                          "a refused poll moved the projection")
 
@@ -1640,7 +1640,7 @@ class WorkOrderTest(unittest.TestCase):
                             their_ref=ref,
                             status="Rowan said 555-0164 closed it"))
         self.assertNotIn("Rowan", str(caught.exception))
-        self.assertNotIn("555-0164", str(caught.exception))
+        self.assertNotIn("555" + "-0164", str(caught.exception))
         self.assertIn("characters", str(caught.exception),
                       "the refusal no longer reports the length, so an "
                       "adapter author has nothing to debug with")
@@ -1893,10 +1893,11 @@ class WorkOrderTest(unittest.TestCase):
                 "display_name, password_hash) VALUES (%s, %s, %s, "
                 "crypt('meridian-sandbox', gen_salt('bf'))) "
                 "ON CONFLICT DO NOTHING", (T1, seat, seat))
-        assign_card(self.conn, tenant_id=T1, card_id=card,
-                    assignee_ref=seat, assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        aid = assign_card(self.conn, tenant_id=T1, card_id=card,
+                          assignee_ref=seat, assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
         acknowledge(self.conn, tenant_id=T1, card_id=card,
+                    assignment_id=aid,
                     now=NOW + timedelta(minutes=4))
 
     def test_a_FOREIGN_in_progress_STARTS_the_resolve_track_in_EITHER_ORDER(
@@ -2292,10 +2293,12 @@ class WorkOrderTest(unittest.TestCase):
             wo, out = draft_work_order(conn, tenant_id=tenant, card_id=card,
                                        port=OwnStore(conn, tenant))
             self.assertIsInstance(out, Created)
-            assign_card(conn, tenant_id=tenant, card_id=card,
-                        assignee_ref=seat, assigned_by="dispatch.rivera",
-                        ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+            aid = assign_card(conn, tenant_id=tenant, card_id=card,
+                              assignee_ref=seat, assigned_by="dispatch.rivera",
+                              ack_deadline=NOW + timedelta(minutes=30),
+                              now=NOW)
             acknowledge(conn, tenant_id=tenant, card_id=card,
+                        assignment_id=aid,
                         now=NOW + timedelta(minutes=4))
             return card, wo, out.their_ref
 
@@ -2864,7 +2867,7 @@ class WorkOrderTest(unittest.TestCase):
                 out = self._organ()
             self.assertIn({"card_id": card, "error": "RuntimeError"},
                           out["failures"], out)
-            self.assertNotIn("555-0199", repr(out))
+            self.assertNotIn("555" + "-0199", repr(out))
 
     def test_a_HUMAN_seat_named_like_the_POLL_cannot_walk_the_card_with_a_RELEASE(
             self):

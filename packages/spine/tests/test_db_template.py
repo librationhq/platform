@@ -192,7 +192,18 @@ class TemplateDatabase(unittest.TestCase):
         self.assertEqual(_dump(), fresh)
 
     def test_b_NOTHING_of_class_A_SURVIVES_into_class_B(self):
+        def client_sessions(conn):
+            return set(conn.execute(
+                "SELECT datname, pid, backend_start FROM pg_stat_activity "
+                "WHERE backend_type = 'client backend'"
+            ).fetchall())
+
         db_util.start_db()
+        # A starts after fixture setup. Include the observer and any of the
+        # helper's still-exiting backends in the pre-A census.
+        with psycopg.connect(db_util.DSN, autocommit=True) as observer:
+            before_a = client_sessions(observer)
+
         a = self._connect()
         seq = a.execute("SELECT format('%I.%I', schemaname, sequencename) "
                         "FROM pg_sequences ORDER BY 1 LIMIT 1").fetchone()[0]
@@ -209,6 +220,7 @@ class TemplateDatabase(unittest.TestCase):
         elsewhere = self._connect("template1")
         elsewhere.execute("SELECT pg_advisory_lock(7108)")
 
+        class_a_sessions = client_sessions(a) - before_a
         db_util.start_db()                  # the class boundary
 
         b = self._connect()
@@ -219,10 +231,8 @@ class TemplateDatabase(unittest.TestCase):
         self.assertEqual(b.execute(
             "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'"
         ).fetchone()[0], 0)
-        self.assertEqual(b.execute(
-            "SELECT count(*) FROM pg_stat_activity WHERE pid <> "
-            "pg_backend_pid() AND backend_type = 'client backend'"
-        ).fetchone()[0], 0, "a connection of class A is still open")
+        self.assertEqual(client_sessions(b) & class_a_sessions, set(),
+                         "a connection of class A is still open")
         self.assertEqual(b.execute("SHOW max_prepared_transactions"
                                    ).fetchone()[0], "0",
                          "a prepared transaction could outlive its session")
