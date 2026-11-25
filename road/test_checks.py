@@ -1133,18 +1133,21 @@ class ApprovalOnTheRoad(Tmp):
                                 ({"road/Approval_Identity.toml": "1\n"}, "road/Approval_Identity.toml"),
                                 ({"ROAD/suite.py": "1\n"}, "ROAD/suite.py"),                # a folder that holds one
                                 ({"Sheets/a.md": "1\n"}, "changed path 1 of 1"),            # his own: not named
-                                ({"README.md": "1\n", ".Claude/settings.json": "1\n"}, ".Claude/settings.json")):
+                                ({"README.md": "1\n", ".Claude/settings.json": "1\n"}, ".Claude/settings.json"),
+                                ({"docs/.GitAttributes": "1\n"}, "docs/.GitAttributes"),     # #748's files are his
+                                ({"/".join(["n" * 200] * 2 + ["m" * 109 + ".md"]): "1\n"},  # 513 bytes: no clone writes it
+                                 "changed path 1 of 1 (a path some machine that clones this repository cannot write)")):
             with self.subTest(files=files):
                 got, said = self.plan(files, code=1)
                 self.assertIn("the code-owner file cannot see", said)
                 self.assertIn(shown_as, said)
                 self.assertIn("`road` fails", said)
-                self.assertEqual(got["founder"], "true" if "ROAD/suite.py" not in files else "false")
+                self.assertEqual(got["founder"], "true" if "ROAD/suite.py" not in files else "false")  # (a long path: by place)
                 if shown_as.startswith("changed path"):
-                    self.assertNotIn("Sheets/a.md", said)
+                    self.assertNotIn("Sheets/a.md", said); self.assertNotIn("n" * 200, said)
         for files in ({"road/tier.py": "1\n"}, {".github/workflows/road.yml": "1\n"}, {"3_Engineering.md": "1\n"},
                       {"docs/CLAUDE.md": "1\n"}, {"road/suite.py": "1\n"}, {"sheets/a.md": "1\n"},
-                      {".claude/settings.json": "1\n"},
+                      {".claude/settings.json": "1\n"}, {"docs/.gitattributes": "1\n"},
                       {"EVALS/run_evals.py": "1\n"}, {"DB/Apply_Harness.py": "1\n"}, {"Prompts_Ratification.md": "1\n"}):
             with self.subTest(files=files):
                 got, said = self.plan(files)
@@ -1674,7 +1677,14 @@ class Fast(Tmp):
                 with self.subTest(path=ascii(twin)):
                     needs = tier.compute([("A", twin)], m)["needs"]
                     self.assertEqual([f for f in everything if not needs[f]], [], ascii(twin))
-                    self.assertEqual(fast.check_scan(self.dir, (base, [("A", twin)], []))[0], "FAIL", ascii(twin))
+                    if twin.startswith("Design/"):
+                        # #959: the folder no longer holds a file that asks for him (its design law asks for an
+                        # approver), so its twin is no wall of his; the file itself, spelled as the map spells it,
+                        # asks for him, and the code-owner file sees it
+                        self.assertEqual(codeowners.unseen([twin], m), [], ascii(twin))
+                        self.assertEqual(fast.check_scan(self.dir, (base, [("A", twin)], []))[0], "ok", ascii(twin))
+                    else:
+                        self.assertEqual(fast.check_scan(self.dir, (base, [("A", twin)], []))[0], "FAIL", ascii(twin))
         for name, klass in ((".gitmodules", "UNKNOWN"), (".mailmap", "UNKNOWN"), (".gitignore", "WALL-CHECKS")):
             self.assertEqual(tier.classify(name, m)[0], klass, name)  # cleared by measurement: as they were
 

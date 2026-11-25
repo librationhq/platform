@@ -328,6 +328,16 @@ class OnePath(unittest.TestCase):
         (".lfsconfig", SAF, "WALL-RULE"),                       # it steers the lfs filter the agents' machine requires
         ("web/src/.lfsconfig", SAF, "WALL-RULE"),
         ("road/.gitattributes", SAF, "WALL-RULE"),              # under a handed-over folder: still his
+        # #916's and #954's road/runner/ and the runner workflows: checks, an approver's (#959)
+        ("road/runner/guest-fixture/provision/provision.py", SAP, "WALL-CHECKS"),
+        ("road/runner/guest-fixture/provision/README.md", SAP, "WALL-CHECKS"),
+        ("road/runner/test_watch_route.py", SAP, "WALL-CHECKS"),
+        ("road/runner/job_input.py", SAP, "WALL-CHECKS"),
+        ("road/runner/device-install/x.sh", SAP, "WALL-CHECKS"),
+        ("road/runner/host-job/x.py", SAP, "WALL-CHECKS"),
+        (".github/workflows/runner-fixture-provision.yml", SAP, "WALL-CHECKS"),
+        (".github/workflows/runner-guest-image.yml", SAP, "WALL-CHECKS"),
+        (".github/workflows/runner-guest-jobs.yml", SAP, "WALL-CHECKS"),
         (".gitmodules", SA, "UNKNOWN"),                           # measured: no effect on what a clone writes
         (".mailmap", SA, "UNKNOWN"),                              # measured: no effect on what a clone writes
         ("docs/gitattributes.md", NONE, "PROSE"),                 # a document about it is a document
