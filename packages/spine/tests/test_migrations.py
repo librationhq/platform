@@ -1517,8 +1517,25 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # word's own positive and negative probes are in test_appeal_clock.py.
     # The number is the next free on main; re-key with the migration.
     "0142": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
-    # Issue #892 (the stem a_report_nobody_opened_pages_the_on_call; the
-    # number re-keys with the migration): TWO drops, 0142's discipline.
+    # Issue #512 (SMS-1, founder ruling 161: "A provider's accept becomes
+    # "dispatched"; only the carrier's delivery report earns
+    # "gateway-accepted""): 0144 replaces the delivery guard for the FOURTH
+    # declared reason in its history (0088, 0089, 0130). It NARROWS twice
+    # and widens once: `sending → gateway_accepted` is removed (no accept
+    # earns the ceiling on either channel), and the reconcile's SMS edge
+    # moves from `outcome_ambiguous → gateway_accepted` to `→ dispatched`
+    # (the provider's message list is the provider's word). MEASURED: a
+    # unified diff of 0130's and 0144's function texts is ten added lines
+    # and three removed, the edges and their comments; every refusal
+    # sentence and the mutable array are 0130's. RE-WITNESSED by the
+    # delivery-receipt matrix's every-ordered-pair walk (its independent
+    # model carries the new list), by test_sms_accept_is_dispatched (the old
+    # writer refused, the reconcile landing at `dispatched`), and live in
+    # db/apply_harness.py's 0130 block, re-spelled for 0144 (a founder
+    # path). Number given by the orchestrator.
+    "0144": ["CREATE OR REPLACE FUNCTION"],
+    # Issue #892 (the stem a_report_nobody_opened_pages_the_on_call; 0145
+    # since main's #885 took 0144; the number re-keys with the migration): TWO drops, 0142's discipline.
     # (a) the page lane's subject vocabulary restated whole from its newest
     # statement (0142) with one word appended, unread_reports: a page for
     # member-door reports no signed-in seat has opened names their batch.
@@ -1527,7 +1544,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # unread_report_page, {"minutes": a whole number from 1 to 240} and no
     # other field, its first row the founder's "15 min, any hour".
     # Witnessed live by test_unread_clock.py (the page, the clock's number).
-    "0144": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    "0145": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,

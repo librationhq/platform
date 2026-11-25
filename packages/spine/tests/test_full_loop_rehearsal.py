@@ -864,13 +864,14 @@ class FullLoopRehearsal(unittest.TestCase):
                        claimant="rehearsal-worker", adapter=wire)
         self.assertEqual(
             (out["accepted"], out["failed"], out["suppressed"]), (2, 1, 1),
-            f"the wire's own tally is not two reached, one failed, one "
+            f"the wire's own tally is not two accepted by the provider, one "
+            f"failed, one "
             f"withheld: {out}")
         self.assertEqual(sorted(wire.sent), sorted([EP[OKAFOR], EP[TAM]]),
                          "the bytes went somewhere the tally does not admit")
         rows = self._rows(notice)
-        self.assertEqual(rows[OKAFOR][0], "gateway_accepted")
-        self.assertEqual(rows[TAM][0], "gateway_accepted")
+        self.assertEqual(rows[OKAFOR][0], "dispatched")
+        self.assertEqual(rows[TAM][0], "dispatched")
         self.assertEqual(rows[WREN][0], "failed",
                          "a carrier refusal must land as failed, never "
                          "dressed as delivered")
@@ -879,12 +880,13 @@ class FullLoopRehearsal(unittest.TestCase):
             "the member who said STOP has no honest row — a person not "
             "messaged must be recorded as withheld, with the reason")
         # PRESUMED ≠ CONFIRMED, AT THE READ THE OPERATOR ACTUALLY SEES.
-        # `gateway_accepted` is the ceiling sms can prove; nothing on this
-        # surface may claim the message was read.
+        # since #512 a provider's accept is `dispatched` (the carrier's report
+        # earns `gateway_accepted`, the ceiling sms can prove); nothing on
+        # this surface may claim the message was read.
         ladder = self.client.get(
             f"/api/console/cards/{card}/notices").json()["notices"][0]
         rungs = {d["state"]: d for d in ladder["deliveries"]}
-        self.assertEqual(rungs["gateway_accepted"]["honesty"], "presumed",
+        self.assertEqual(rungs["dispatched"]["honesty"], "presumed",
                          "an sms accept was classed CONFIRMED — the console "
                          "would be claiming a delivery nobody can prove")
         self.assertFalse(any(d["claims_read"] for d in ladder["deliveries"]),
@@ -954,7 +956,10 @@ class FullLoopRehearsal(unittest.TestCase):
         self.assertEqual(tally["harmed"][NADIA]["outcome"], "suppressed",
                          "the sealed reach tally called a suppressed "
                          "confession REACHED")
-        self.assertEqual(tally["harmed"][OKAFOR]["outcome"], "reached")
+        # since #512 (ruling 161) the provider's accept is not reach: the
+        # sealed tally reads the texted harmed resident `pending` until a
+        # carrier reports
+        self.assertEqual(tally["harmed"][OKAFOR]["outcome"], "pending")
 
         # ── ⑦ ESCALATE — the sweep opens the last-inch tasks (called directly
         # here; the worker's beat runs it in production since ARC-δ), and

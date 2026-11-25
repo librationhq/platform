@@ -447,8 +447,8 @@ class MaintainerRecovers(unittest.TestCase):
             [loop.EP[loop.OKAFOR], loop.EP[loop.TAM]]))
         self.assertEqual(self._outbox(notice), [(item, "executed")])
         self.assertEqual({m: s for m, (s, _) in self._rows(notice).items()},
-                         {loop.OKAFOR: "gateway_accepted",
-                          loop.TAM: "gateway_accepted",
+                         {loop.OKAFOR: "dispatched",
+                          loop.TAM: "dispatched",
                           loop.WREN: "failed",
                           loop.NADIA: "endpoint_suppressed"})
         self._sign_in()
@@ -537,9 +537,8 @@ class MaintainerRecovers(unittest.TestCase):
                           literals.count("notice.dispatched")), (1, 1))
         moves = sorted(e["payload"]["to"] for e in on_card
                        if e["literal"] == "delivery.state_changed")
-        self.assertEqual(moves, ["failed", "gateway_accepted",
-                                 "gateway_accepted", "sending", "sending",
-                                 "sending"])
+        self.assertEqual(moves, ["dispatched", "dispatched", "failed",
+                                 "sending", "sending", "sending"])
         self.assertIn(("restore_reach.resolved", "human", loop.SEAT),
                       {(e["literal"], e["actor_type"], e["actor_ref"])
                        for e in on_card})
