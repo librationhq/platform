@@ -67,6 +67,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 
 from psycopg import pq
@@ -252,6 +253,8 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
 def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                                    confession_snapshot_id: str,
                                    approver_ref: str, reason: str,
+                                   authorizer: Mapping[str, str],
+                                   expiry: datetime,
                                    urgency: str = "urgent",
                                    correction_event_id: str | None = None
                                    ) -> str:
@@ -264,6 +267,9 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
     `correction.issued`. C1's wiring passes that actor here as `approver_ref`,
     and it is also the notice's `owner_ref` — the accountable name §5.6's
     triad hangs the re-notify on. No fresh sign-off is invented.
+
+    The witnessed authorizer and their selected expiry are recorded in
+    `notice.approved` within this approval transaction.
 
     **THE URGENCY CLASS HAS A FLOOR, NOT A FIXED VALUE.** Canon
     (ARCHITECTURE.md:636-641; 0075) says a harm_correction *"is
@@ -606,7 +612,8 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         # the newest snapshot OF THIS NOTICE'S LINEAGE and seals THIS person
         # in notice.approved.
         record_approval(conn, tenant_id=tenant_id, notice_id=notice_id,
-                        approver_ref=approver_ref, reason=reason)
+                        approver_ref=approver_ref, reason=reason,
+                        authorized_by=authorizer, expiry=expiry)
 
         # THE GUARD: read the snapshot the approval ACTUALLY BOUND and demand
         # it is the confession's.
@@ -731,6 +738,7 @@ _ONE_CONFESSION_AT_A_TIME = threading.Lock()
 
 def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
                               correction_event_id: str, expiry: datetime,
+                              authorizer: Mapping[str, str],
                               urgency: str = "urgent") -> str:
     """PIECE C1c — THE WIRING. Drive a sealed `correction.issued` all the
     way to an authorized send: C1a's audience, C1b's binding, §5.6's third
@@ -749,8 +757,9 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     **THE F1 BOUNDARY CLOSES HERE, BY CONSTRUCTION.** The C1a door left a
     seam: `mint_correction_audience` TRUSTS its `harmed_recipients`, and
     `compose_and_approve_confession` TRUSTS its `approver_ref`. Both now
-    come out of the SEALED EVENT and nowhere else — there is no argument
-    left for a caller to disagree with the record. **A confession may only
+    come out of the SEALED EVENT and nowhere else. The caller supplies the
+    witnessed seat that selected the window, which `record_approval` seals
+    beside the approver in `notice.approved`. **A confession may only
     ever name the people a named human actually named**, and
     `correction.issued` is where that naming was sealed (folded into the
     hash chain, with the human in `actor_ref`). Anything else is a machine
@@ -999,13 +1008,19 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     texts on the harmed person's phone past a live STOP. The worker now
     carries `AND NOT n.harm_correction`, so this sentence is a fact again
     and a confession is armed by THIS ACT ALONE.
+
+    If arming fails after approval commits, `notice.approved` still carries
+    the selected window. The notice's applied expiry stays NULL and the
+    notice has no dispatch item.
     """
-    # Refused BEFORE any read or write: an expiry that is already past, or
-    # one with no clock at all, is a next-update the notice cannot honestly
-    # carry — and a naive datetime would be silently read in whatever
-    # timezone the session happens to hold, which is not a fact a permanent
-    # record may rest on.
-    if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+    # Validate the instant before the audience can be sealed. Comparing an
+    # aware datetime can succeed even if converting it to UTC would overflow.
+    # Check the offset first because astimezone treats a naive value as local.
+    try:
+        expiry_utc = expiry.astimezone(timezone.utc) if expiry.utcoffset() is not None else None
+    except (OverflowError, TypeError, ValueError):
+        expiry_utc = None
+    if expiry_utc is None or expiry_utc <= datetime.now(timezone.utc):
         raise ValueError(
             f"the confession's expiry {expiry!r} is not a future moment "
             "with a timezone: §5.6's triad has a live notice carry its "
@@ -1145,8 +1160,8 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
         try:
             notice_id = _authorize_under_the_lease(
                 conn, tenant_id=tenant_id, card_id=card_id,
-                correction_event_id=correction_event_id, expiry=expiry,
-                urgency=urgency)
+                correction_event_id=correction_event_id, expiry=expiry_utc,
+                authorizer=authorizer, urgency=urgency)
         finally:
             # The release is READ, never fired-and-forgotten: `false` means
             # this session did not hold what it just took. It is CHECKED
@@ -1190,6 +1205,7 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
 
 def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
                                correction_event_id: str, expiry: datetime,
+                               authorizer: Mapping[str, str],
                                urgency: str) -> str:
     """C1c's act, everything the lease above protects. Returns the
     confession's notice_id.
@@ -1410,6 +1426,9 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
         # machine's paraphrase of one: these are the words the person wrote
         # when they named the harm, and `approvals` is INSERT-only.
         reason=reason, urgency=urgency,
+        # NA-1 — the seat that posted this and the window it chose, sealed
+        # in C1b's approval; the SAME `expiry` is seated below.
+        authorizer=authorizer, expiry=expiry,
         # 0087 — the notice records WHICH correction it confesses, so the
         # guard above can be asked the question at all and the tally can
         # READ the tie-back instead of deriving one.

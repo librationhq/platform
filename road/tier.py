@@ -20,6 +20,8 @@ carries the full weight. A path under the founder's wall is named in `reasons` b
 A path that is, or runs through, a name a wall stands at, in any letter case or Unicode form a file system may
 fold (`fold`), is weighed as that wall too (`measure`): where names fold, git puts it in the wall's place (#721).
 The guard refuses names it cannot judge with the common Unicode 15.0 repertoire of the two supported toolchains.
+It also refuses a path some machine that clones this repository cannot write (`require_writable`, #747): it asks the
+suite, an attack and the founder for it (the walls it can keep from arriving are his), and never shows its name.
 `--changes`: a line that cannot be read makes the program exit 2; a name with a tab or a newline has no such form.
 
 The ONE place it reads file contents is `--tree <dir>`, and there only the test files of that checkout (the
@@ -195,6 +197,46 @@ def require_portable_name(path):
             raise PortableNameError("name contains a character outside portable Unicode 15.0")
 
 
+# #747: what every machine that clones this repository can write, measured on the agents' Mac (APFS, git 2.56.1): a
+# path arrives while the clone's folder and the path together are at most 1,023 bytes of UTF-8 as stored; a name may be
+# 255 UTF-16 units there and 255 BYTES on Linux, where the workflows run; a symbolic link whose target is 1,024 bytes or
+# more stops a clone; git refuses a name that folds to `.git`, and `git~1`, and a tree holding one aborts the clone.
+# The bound leaves 511 bytes for the clone's folder (the largest in use is 137) and is far above main's longest
+# path (77). A whole path is taken in the longer of its stored and its decomposed UTF-8 form (a tree may hold either);
+# a name is held to 255 bytes as stored (Linux) and 255 UTF-16 units once decomposed (HFS+ stores names so).
+PATH_BOUND, NAME_BOUND = 512, 255
+
+
+class UnwritablePathError(PortableNameError):
+    """A path some machine that clones this repository cannot write."""
+
+
+def _bytes(text):
+    return max(len(text.encode("utf-8", "surrogateescape")),
+               len(unicodedata.normalize("NFD", text).encode("utf-8", "surrogateescape")))
+
+
+def require_writable(path):
+    """Refuse a path longer than PATH_BOUND bytes, a name longer than NAME_BOUND bytes (or UTF-16 units once
+    decomposed), or a name git refuses to write (it folds to `.git`, or is `git~1`). The message never holds the name: it may be the founder's."""
+    require_portable_name(path)
+    p = _norm(path) or path
+    if _bytes(p) > PATH_BOUND:
+        raise UnwritablePathError(f"a path longer than {PATH_BOUND} bytes: a machine that clones this repository may not write it")
+    for seg in p.split("/"):
+        if (len(seg.encode("utf-8", "surrogateescape")) > NAME_BOUND
+                or len(unicodedata.normalize("NFD", seg).encode("utf-16-le", "surrogatepass")) // 2 > NAME_BOUND):
+            raise UnwritablePathError(f"a name longer than {NAME_BOUND} bytes: a machine that clones this repository may not write it")
+        if fold(seg) in (".git", "git~1"):
+            raise UnwritablePathError("a name git refuses to write (.git or git~1 in some form): a clone of it stops")
+
+
+def require_writable_target(target):
+    """A symbolic link's target: at most PATH_BOUND bytes (at 1,024 the agents' Mac cannot make the link)."""
+    if _bytes(target) > PATH_BOUND:
+        raise UnwritablePathError(f"a symbolic link whose target is longer than {PATH_BOUND} bytes: a clone of it stops")
+
+
 # Code points a file system may read away (Unicode's Default_Ignorable_Code_Point; HFS+ and Linux casefold drop them).
 _IGNORABLE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e"
                         "\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8"
@@ -260,7 +302,7 @@ def measure(path, m):
     fold, is ALSO that wall: on such a file system git puts it in the wall's place. Its needs are then its own
     class's and every such wall's together, and its class is the heaviest such wall (the founder's own first)
     whenever that adds a need or takes the path off trust's ladder."""
-    require_portable_name(path)
+    require_writable(path)
     p = _norm(path)
     klass, rule = "UNKNOWN", None
     if p:
@@ -346,6 +388,10 @@ def compute(changes, m, trust_states=None, tests=None):
         try:
             klass, rule, wants = measure(path, m)
             shown = f"<founder's path: {rule['glob']}>" if klass == "WALL-FOUNDER" else path
+        except UnwritablePathError:
+            # The mandatory fast scan refuses it. It can keep every wall from arriving: the founder's, with the rest.
+            klass, wants = "UNKNOWN", ("suite", "attack", "founder")
+            shown = "<path a clone cannot write>"
         except PortableNameError:
             # The mandatory fast scan refuses this metadata. The planner
             # can still name the other paths without showing this one.
