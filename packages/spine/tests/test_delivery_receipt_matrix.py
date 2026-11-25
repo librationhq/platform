@@ -195,7 +195,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         key = uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
         ref = f"receipt-{key}"
         space = f"space-{key}"
-        members = members or [(ref, "+15550123", key+"@example.edu")]
+        members = members or [(ref, "+12015550123", key+"@example.edu")]
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.graph_nodes (tenant_id,release_id,"
                         "ontology_release,node_id,node_type,label,epistemic_class,"
@@ -243,7 +243,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         key = uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
         ref = ref or key
         receipt = receipt or "seed-"+key
-        endpoint = key+"@example.edu" if channel == "email" else "+15550123"
+        endpoint = key+"@example.edu" if channel == "email" else "+12015550123"
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.delivery_projections (tenant_id,notice_id,"
                         "recipient_ref,channel,endpoint,state,receipt_ref,accepted_at) "
@@ -845,7 +845,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         cells = {channel: set() for channel in CHANNELS}
         tally = Counter()
         for start in range(0, SEQUENCES, CROWD):
-            members = [(f"crowd-{start + j}", f"+155501{j:02d}",
+            members = [(f"crowd-{start + j}", "+1201" + f"55501{j:02d}",
                         f"crowd-{start + j}@example.edu") for j in range(CROWD)]
             card, notice, _, outbox = self._notice(organic=True, members=members)
             sms, email = (SeededWire({m[k]: plans[channel][start + j][0]

@@ -78,7 +78,7 @@ OPEN_TENANT = "00000000-0000-4000-8000-0000000000d5"
 #: gated 2026-08-27, and since #675 (2026-11-22) withheld from a witnessed
 #: seat too (`actor_ref: null`, `actor_kind: member`); the export still
 #: carries it.
-REPORTER = "+15550142"
+REPORTER = "+12015550142"
 #: The seeded sandbox password (migration 0092, documented there in the open).
 PW = "meridian-sandbox"
 #: TEN NAMED PEOPLE, all fictional, sealed into one card's payloads. Ten and
@@ -636,10 +636,16 @@ class ConsoleLedgerTest(unittest.TestCase):
         the re-grade the pin promised: the cookieless ledger now REFUSES with
         the acting-plane guard's own flat sentence, naming nobody.
 
-        THE QUEUE STAYS OPEN and is the control: `console.queue` is the
+        ~~THE QUEUE STAYS OPEN and is the control: `console.queue` is the
         shield's own projection (0015/0017) and serves no `actor.ref`, so hop
         1 still holds and carries no identity. Only the ledger — the leak —
-        moved behind the seat.
+        moved behind the seat.~~ RE-GRADED, as this pin said it would be
+        (ruling 213, 2026-10-01, landed with #534 on 2026-11-24): the queue
+        was gated too, so hop 1 is closed — a caller with no session is
+        refused the queue with the same flat 401, naming neither the card nor
+        the reporter. The control moves to a SEAT: the queue a seat reads
+        still hands out the card id and still serves no `actor.ref`, so the
+        leak this pin measured is the ledger's and not a queue regression.
         """
         from packages.spine.intake.intake import intake_report
         conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -668,19 +674,35 @@ class ConsoleLedgerTest(unittest.TestCase):
         self.addCleanup(self.client.cookies.clear)
 
         self.client.cookies.clear()
+        # ~~200, and the card id in it: "hop 1 of the measured path … If the
+        # queue was gated, THIS is the line to re-grade — and `session.py`'s
+        # docstring with it"~~ — it was gated (ruling 213, #534), and both
+        # are re-graded: hop 1 now REFUSES a caller with no session.
         queue = self.client.get("/api/console/queue")
-        self.assertEqual(queue.status_code, 200, queue.text[:400])
-        self.assertIn(
-            card, queue.text,
-            "hop 1 of the measured path no longer holds: the open queue does "
-            "not hand out this card id. If the queue was gated, THIS is the "
-            "line to re-grade — and `session.py`'s docstring with it")
-        # …and the queue itself keeps the reporter OFF the seat, which is the
-        # control: the leak below is the LEDGER's, not a queue regression.
+        self.assertEqual(queue.status_code, 401, queue.text[:400])
+        self.assertIn("no witnessed session", queue.json()["detail"])
+        self.assertNotIn(card, queue.text,
+                         "the queue's refusal hands out the card id")
+        self.assertNotIn(REPORTER, queue.text)
+        # …and the queue a SEAT reads keeps the reporter OFF the seat, which
+        # is the control: the leak below is the LEDGER's, not a queue
+        # regression. A seat of this campus, seated the way 0092 seats one.
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s,%s,'Dean Okonkwo',"
+                "crypt(%s,gen_salt('bf'))) ON CONFLICT DO NOTHING",
+                (OPEN_TENANT, APPROVER, PW))
+        self._sign_in()
+        seated = self.client.get("/api/console/queue")
+        self.assertEqual(seated.status_code, 200, seated.text[:400])
+        self.assertIn(card, seated.text,
+                      "a seat's queue does not hand out this card id")
         self.assertNotIn(
-            REPORTER, queue.text,
+            REPORTER, seated.text,
             "the queue is serving the reporter's contact — `console.queue` is "
             "the shield's own projection and 0015/0017 exist so it cannot")
+        self.client.cookies.clear()
 
         ledger = self.client.get(f"/api/console/cards/{card}/ledger")
         self.assertEqual(ledger.status_code, 401, ledger.text[:400])

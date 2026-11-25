@@ -40,6 +40,7 @@ requester. The history: D2 shipped with NO literal because none was
 honest, the fact lived on the row, and the founder ratified the word.
 """
 import base64
+import html
 import json
 import pathlib
 import re
@@ -67,6 +68,11 @@ T1 = db_util.TENANT
 RELEASE = "notice-page-graph/v1"
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 APPROVER = "dean-rivera"
+#: #833: the hand's draft where a notice's words cannot be shown, as the
+#: receipt door's markup serves it (escaped once, the mark beside it); this
+#: module's copy, never the product's constant.
+CANNOT_DRAFT = (html.escape("This notice's words cannot be shown here.")
+                + " <small>DRAFT — not seated</small>")
 
 
 class Adapter:
@@ -215,7 +221,7 @@ class NoticePage(unittest.TestCase):
                     # 555-01xx register only. Endpoints may repeat across
                     # fixtures — the one-live-contact index keys on the
                     # member, not the number.
-                    "%s,%s)", (T1, ref, f"+1555010{i}",
+                    "%s,%s)", (T1, ref, "+1201" + f"555010{i}",
                                NOW - timedelta(hours=1), NOW))
                 if email:
                     cur.execute(
@@ -270,11 +276,20 @@ class NoticePage(unittest.TestCase):
         self.assertIn(APPROVER, r.text, "the approver is not shown")
         self.assertIn("valid until", r.text, "the expiry is not shown")
         self.assertIn("911", r.text, "the standing safety line is missing")
-        # the page says what it does NOT carry, and what it records — a
-        # page that looks finished and carries no notice misleads by its
-        # shape even when every sentence on it is true.
-        self.assertIn("not published here", r.text,
+        # the page carries the notice, and what it records — a page that
+        # looks finished and carries no notice misleads by its shape even
+        # when every sentence on it is true. **CHANGED 2026-11-24 (#833):**
+        # this asserted "not published here", the honest sentence for a page
+        # that carried no notice. The page now carries the signed words
+        # (the bytes the wire sent before her link), so the same promise —
+        # the page does not look complete while carrying no notice — is
+        # stated by asserting the words, and that the retired sentence,
+        # false beside them, is gone.
+        said = adapter.sent[0][1].rsplit("\n", 1)[0]
+        self.assertIn(html.escape(said, quote=True), r.text,
                       "the page looks complete and carries no notice")
+        self.assertNotIn("not published here", r.text,
+                         "the page says its words are absent beside them")
         self.assertIn("not a claim that anyone read it", r.text,
                       "the page counts a fetch against this person and "
                       "never tells them")
@@ -459,8 +474,10 @@ class NoticePage(unittest.TestCase):
         for i, state in enumerate(sorted(OVER_STATES)):
             phrase = EXPECTED[state]
             with self.subTest(state=state):
-                notice, rows, _ = self._sent_notice(f"closed{i}")
+                notice, rows, adapter = self._sent_notice(f"closed{i}")
                 token, delivery_id = rows[0]
+                said = html.escape(adapter.sent[0][1].rsplit("\n", 1)[0],
+                                   quote=True)
                 self.client.get(f"/n/{token}")
                 with self.conn.cursor() as cur:
                     # state ends it; the clock is left RUNNING on purpose.
@@ -481,6 +498,20 @@ class NoticePage(unittest.TestCase):
                 self.assertNotIn("is valid until", r.text,
                                  "the page asserts a closed notice is "
                                  "still valid")
+                # #833: a notice that ENDED keeps its words under its
+                # banner, so the record of what she was told does not
+                # vanish; a notice that never should have gone out (its
+                # banner says so) shows none, and its page says the words
+                # cannot be shown (the hand's draft, fictional campus only;
+                # this module's campus is fictional, `db_util.TENANT`).
+                if state in ("notice_resolved", "expired"):
+                    self.assertIn(said, r.text, f"a {state} notice lost "
+                                  "the words she was told")
+                else:
+                    self.assertNotIn(said, r.text, f"a {state} notice "
+                                     "carried on a message nobody should "
+                                     "have sent")
+                    self.assertIn(CANNOT_DRAFT, r.text)
                 with self.conn.cursor() as cur:
                     cur.execute("SELECT fetch_count FROM "
                                 "spine.delivery_projections WHERE "
@@ -494,8 +525,9 @@ class NoticePage(unittest.TestCase):
         tells someone a live gas-leak notice has been resolved. So an
         unmapped state claims neither, and counts nothing."""
         from packages.spine.api.app import UNKNOWN_STATE
-        notice, rows, _ = self._sent_notice("unk")
+        notice, rows, adapter = self._sent_notice("unk")
         token, delivery_id = rows[0]
+        said = html.escape(adapter.sent[0][1].rsplit("\n", 1)[0], quote=True)
         with self.conn.cursor() as cur:
             # 0003's CHECK forbids a bogus state, which is exactly why the
             # map is guarded by LifecycleMap above — this drops the CHECK
@@ -526,6 +558,11 @@ class NoticePage(unittest.TestCase):
         self.assertNotIn("has been resolved", r.text,
                          "the page told a reader a possibly-live notice "
                          "was resolved")
+        # #833: a page that cannot say whether a notice is in effect does
+        # not show its instructions as if they were (they would read as
+        # current); it says the words cannot be shown (the hand's draft).
+        self.assertNotIn(said, r.text, "an unknown state showed the words")
+        self.assertIn(CANNOT_DRAFT, r.text)
         with self.conn.cursor() as cur:
             cur.execute("SELECT fetch_count FROM spine.delivery_projections "
                         "WHERE delivery_id = %s", (delivery_id,))
@@ -940,7 +977,7 @@ class EmailStopLink(unittest.TestCase):
                     "'{\"source_document\":\"plan.pdf\"}')",
                     (T1, RELEASE, ontology, space, f"Stop Hall {sfx}"))
                 # two residents each, 555-01xx and example.edu only.
-                for who, phone in (("a", "+15550150"), ("b", "+15550151")):
+                for who, phone in (("a", "+12015550150"), ("b", "+12015550151")):
                     ref = f"stop-{sfx}-{who}"
                     cur.execute(
                         "INSERT INTO spine.memberships (tenant_id, "
@@ -1072,7 +1109,7 @@ class EmailStopLink(unittest.TestCase):
         # by the cascade window.
         notice, phones, mail = self._send("only", "routine")
         self.assertEqual(sorted(e for e, *_ in phones.sent),
-                         ["+15550150", "+15550151"],
+                         ["+12015550150", "+12015550151"],
                          "the email opt-out stopped a text (116: per "
                          "channel)")
         self.assertEqual(mail.sent, [])

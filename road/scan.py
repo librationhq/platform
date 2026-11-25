@@ -17,15 +17,19 @@ import re
 
 KEYS = re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}"
                   r"|xox[abpr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}")
-# A local path starts at a text boundary, including when embedded in a file URI.
-# This keeps relative paths and ordinary web route paths out of the match.
-HOME_PATH = re.compile(
-    r"""(?:^|(?<=[\s"'`=(:,\[<{]))"""
-    r"(?:(?i:file://(?:localhost)?)?/(?:Users|home)/+"
-    r"|(?:(?i:file://(?:localhost)?)/)?(?i:[a-z]:[\\/]+Users[\\/]+))"
-    r"\.*[\w-]"
+# Punctuation can delimit a path unless it continues an ordinary path component or separator.
+# Consume the route separator after a bracketed URL authority, where the closing bracket is URL syntax.
+PATH_START = re.compile(
+    r"(?<![\w./\\~-])(?:"
+    r"(?P<home>(?:(?i:file://(?:localhost)?)?/(?:Users|home)/+"
+    r"|(?:(?i:file://(?:localhost)?)/)?(?i:[a-z]:[\\/]+Users[\\/]+))\.*[\w-])"
+    r"|//(?:[^@\s/?#]+@)?\[[^\s/\[\]]+\]/+)"
 )
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def has_home_path(text):
+    return any(match.lastgroup == "home" for match in PATH_START.finditer(text))
 
 
 def shown(text, also="\\|`"):
@@ -35,7 +39,7 @@ def shown(text, also="\\|`"):
     nor begin a line of its own with `::`, nor close a table cell or a code span. The runner reads its older
     `##[name key=value;]data` form anywhere in a line, so the second `#` in `##[` becomes an escape."""
     text = str(text)
-    if HOME_PATH.search(text):
+    if has_home_path(text):
         return "[redacted home-directory path]"
     out = "".join(c if c.isprintable() and c not in also else
                   f"\\x{ord(c):02x}" if ord(c) < 256 else f"\\u{ord(c):04x}" if ord(c) < 65536 else f"\\U{ord(c):08x}"
@@ -49,7 +53,7 @@ def scan_text(label, text):
     for i, line in enumerate(text.split("\n"), 1):
         if KEYS.search(line):
             found.append(f"key shape at {label}:{i}")
-        if HOME_PATH.search(line):
+        if has_home_path(line):
             found.append(f"home-directory path at {label}:{i} (use a relative path or an environment variable)")
     return found
 
@@ -65,7 +69,7 @@ def scan_change(tree, changes, messages=(), his=lambda path: False):
             found.append(f"control character in a path name (changed path {k} of {len(changes)})")
             continue
         file_label, name_label = path, repr(path)
-        if HOME_PATH.search(path):
+        if has_home_path(path):
             file_label = name_label = f"changed path {k} of {len(changes)}"
         found += scan_text(f"the name of {name_label}", path)
         full = os.path.join(tree, path)

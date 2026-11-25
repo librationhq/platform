@@ -54,7 +54,7 @@ export function closedFetch(options: { posture?: Reply; posts?: Reply[]; console
     } else if (options.console && entry.method === 'GET' && Object.hasOwn(calm, entry.path)) {
       reply = calm[entry.path as keyof typeof calm]
     } else if (entry.method === 'POST' && entry.path === '/api/reports' && posts.length) {
-      try { expect(JSON.parse(entry.body ?? '')).toEqual({ reporter_ref: 'member-demo@example.edu', content_text: WORDS }) }
+      try { expect(JSON.parse(entry.body ?? '')).toEqual({ content_text: WORDS }) }
       catch { unexpected.push(`${entry.sequence}: report body mismatch`) }
       reply = posts.shift()
     } else if (entry.method === 'POST' && entry.path === `/api/reports/${REPORT}/deflection-rendered` && (options.posts?.some((p) => typeof p === 'object' && p !== null && 'emergency_redirect' in p && p.emergency_redirect === true && 'report_id' in p && p.report_id === REPORT))) {
