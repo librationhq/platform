@@ -42,7 +42,8 @@ def locked_packages(path):
 
 def external_images(dockerfile):
     """External sources in the repository's FROM declarations, excluding earlier stage names."""
-    lines = dockerfile.splitlines()
+    # Docker scans LF-delimited physical lines, strips a trailing CR, and skips the first-line BOM.
+    lines = [line.removesuffix("\r") for line in dockerfile.removeprefix("\ufeff").split("\n")]
     escape = "\\"
     for line in lines:
         directive = re.fullmatch(r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*", line, re.I)
@@ -78,7 +79,7 @@ def check_locks(tree):
     except (OSError, ValueError) as exc:
         return "FAIL", f"{CI_LOCK}: {exc}"
     try:
-        images = external_images((tree / "Dockerfile").read_text(encoding="utf-8"))
+        images = external_images((tree / "Dockerfile").read_bytes().decode("utf-8"))
     except (OSError, ValueError) as exc:
         return "FAIL", str(exc)
     if any(not IMAGE.fullmatch(image) for image in images):

@@ -1302,7 +1302,15 @@ class LivingLoop(unittest.TestCase):
             worker._STOPPING = False
         self.assertEqual(
             stopped["stopped_before"],
-            ["emergency_handoff", "understanding", "lifecycle", "dispatch", "last_inch", "chain",
+            ["emergency_handoff",
+             # organ 11's FIRST pass (#502 slice 2, pages first): page
+             # delivery runs before every slow organ and before the
+             # dispatch organ's fan-out, so a page owed never waits behind
+             # the residents' sends; it runs again after the page lane
+             # (below its old place, now named once: an organ that runs
+             # twice is listed at its first pass).
+             "page_delivery",
+             "understanding", "lifecycle", "dispatch", "last_inch", "chain",
              # organ 10 (2026-09-24, D-7): the terminal — right after the
              # chain, and it honours a stop like every sibling.
              "terminal",
@@ -1326,11 +1334,11 @@ class LivingLoop(unittest.TestCase):
              "appeal_clock",
              # organ 8 (2026-08-28): the page lane — it only READS what
              # organ 7 left, and it honours a stop like every sibling.
-             "page",
-             # organ 11 (2026-10-25): page delivery — after the page lane,
-             # because it delivers what organ 8 wrote; it honours a stop
-             # like every sibling.
-             "page_delivery"],
+             "page"],
+             # organ 11 (2026-10-25): page delivery also runs after the page
+             # lane, because it delivers what organ 8 wrote; it honours a
+             # stop like every sibling, and is named above, at its first
+             # pass (#502 slice 2).
             "a stopping worker started organs anyway")
         self.assertEqual(stopped["errors"], {})
         # …and no beat since beat 1 told it twice: ONE task of the kind was

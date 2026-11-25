@@ -213,11 +213,11 @@ class Suite(Tmp):
     def test_the_database_image_is_read_from_the_test_helper(self):
         actual = suite.image(ROOT)
         self.assertRegex(actual, r"^pgvector/pgvector:pg18@sha256:[0-9a-f]{64}$")
-        migration_image = subprocess.check_output(
-            [sys.executable, "-c", "from db.apply_harness import IMAGE; print(IMAGE)"],
-            cwd=ROOT, text=True,
-        ).strip()
-        self.assertEqual(actual, migration_image)
+        references = subprocess.check_output(
+            [sys.executable, "-c", "from db.apply_harness import IMAGE; from packages.spine.tests import db_util; "
+             "print(IMAGE); print(db_util.IMAGE)"], cwd=ROOT, text=True,
+        ).splitlines()
+        self.assertEqual(references, [actual, actual])
         tree = self.make(db_util='import os\nOTHER = "x"\nIMAGE = "example/pg:9"\n\ndef f():\n    IMAGE = "inner"\n')
         self.assertEqual(suite.image(tree), "example/pg:9")
         with contextlib.redirect_stdout(io.StringIO()) as out:
@@ -861,6 +861,30 @@ class DependencyLocks(Tmp):
                 verdict, message = self.dependencies.check_locks(self.dir)
                 self.assertEqual(verdict, "FAIL")
                 self.assertIn("digest", message)
+
+
+    def test_two_database_image_literals_are_ambiguous(self):
+        path = f"{suite.TESTS}/db_util.py"
+        other = self.service.replace("c" * 64, "d" * 64)
+        for second in (other, other.replace("IMAGE =", "IMAGE: str =")):
+            with self.subTest(second=second):
+                put(self.dir, path, self.service + second)
+                self.assertEqual(self.dependencies.check_locks(self.dir)[0], "FAIL")
+                with self.assertRaises(SystemExit):
+                    suite.main(["image", "--tree", self.dir])
+
+    def test_dockerfile_keeps_bom_crlf_and_literal_text_in_a_physical_line(self):
+        python = "python:3.14-slim@sha256:" + "b" * 64
+        dockerfile = ("\ufeff# escape=`\r\n"
+                      f"FROM {python} `  \r\n"
+                      "# Keep the stage name on its own physical line.\r\n"
+                      "    AS build\r\n"
+                      f"RUN printf 'fictional\vFROM {python}'\r\n"
+                      "FROM build\r\n")
+        with open(os.path.join(self.dir, "Dockerfile"), "wb") as fh:
+            fh.write(dockerfile.encode())
+        self.assertEqual(self.dependencies.external_images(dockerfile), [python])
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
 
 
 class PortablePathAdoption(Tmp):
