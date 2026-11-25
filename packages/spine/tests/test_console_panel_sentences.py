@@ -94,12 +94,9 @@
 #     tooth 1 and its marker**, which is why a row invisible to the scan is
 #     a stated cost and not a hole: a hand re-wording any of them still goes
 #     red, by name.
-#   * prose in an attribute other than `aria-label`, `said` and `tier` (a
-#     `title`, a `placeholder`, an `alt`) — none exist on these surfaces
-#     today, and one added tomorrow is invisible here. `said`/`tier` were
-#     added at A44 because `<Entry>`'s props are where row 1's whole sentence
-#     lives, and without the arm the most careful row on that sheet would
-#     have ratified UNGUARDED.
+#   * prose passed through an unrecognised component prop. The scan covers
+#     direct text attributes and the evidence component's `said` and `tier`
+#     props. A44 row 1 needs the latter because its wording lives on `<Entry>`.
 #   * `web/src/console/Entry.tsx`, a third file no bound opens. Two of its
 #     three minted strings are DRAWN L382 verbatim and minted by the
 #     component so no caller can drop a signal; the `withheld · ` prefix
@@ -121,16 +118,20 @@
 # The residual is the reason tooth 4 is *bounded totality* and not
 # *totality*. Named, not claimed closed.
 #
-# No container, no network, stdlib only — it costs its shard nothing and
-# rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
-# with zero edits to `evals/`, exactly as `test_console_lexicon.py` does.
+# No container or network. The placement check uses the installed web
+# toolchain to read JSX. This module uses the normal test discovery.
+from collections import Counter
+import datetime
+import json
 import pathlib
 import re
+import subprocess
 import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 CONSOLE = REPO / "web" / "src" / "console"
 DESIGN_MD = REPO / "design" / "console" / "DESIGN.md"
+SCREEN_CENSUS = DESIGN_MD.with_name("SCREEN_CENSUS.md")
 CANDIDATE = (REPO / "design" / "console" / "variants"
              / "LOCK-CANDIDATE-the-quiet-cockpit.html")
 
@@ -138,84 +139,6 @@ CASEROOM = "CaseRoom.tsx"
 QUARANTINE = "Quarantine.tsx"
 ESCALATIONS = "Escalations.tsx"
 SHELL = "ConsoleShell.tsx"
-
-#: **THE EXEMPTIONS — NOT THE SUBJECTS.** ~~Tooth 4 iterated the four
-#: constants above.~~ RETIRED 2026-08-30. A tuple of four file names is a
-#: DECLARED CENSUS: it can only ever cover the surfaces somebody remembered
-#: to type, and `Dispatch.tsx` (born 2026-08-29) and `Holds.tsx` (born
-#: 2026-08-30) were outside it from the hour they landed. Driven, one string
-#: one run: `Quarantine.tsx` → RED, *"renders a human-readable string that
-#: is in no ratified row FOR THAT SURFACE"*; the SAME sentence on
-#: `Dispatch.tsx` → `Ran 14 tests · OK`. And a whole NEW surface carrying
-#: *"Every appeal on this campus has been answered"* was equally invisible.
-#:
-#: **THIS IS THE SHELL'S OWN LESSON ONE LEVEL UP.** `SHELL_DOCKET` exists
-#: because `ConsoleShell.tsx` was exempt as a WHOLE FILE and build prose
-#: appended to it was invisible to tooth 4. The panel TUPLE was that same
-#: whole-file exemption for five files at once, with nothing written down.
-#:
-#: **WHAT THIS CURE DOES AND DOES NOT DO, said plainly.** The subject is now
-#: derived from the tree, so a surface that ARRIVES is ruled or docketed and
-#: never merely new. It does NOT make tooth 4 read the five below: no A43 or
-#: A44 row governs them, and a guard demanding cites for sentences the
-#: founder has not sat on would be a red gate against his own queue — the
-#: same reason `SHELL_DOCKET` records for the shell. **So an unratified
-#: sentence on one of these five still escapes, and that is stated here
-#: rather than left for a reader to discover.** What changes is that the
-#: hole is now the exact size of the queue, in one place, with dates.
-#:
-#: **NOT A PER-STRING DOCKET, and the reason is measured.** `SHELL_DOCKET`
-#: works because the shell is settled. `Dispatch.tsx` is one day old and
-#: `Holds.tsx` landed today; pinning 98 strings across five files under
-#: active construction would go red on every lawful edit, and a guard that
-#: reds on lawful work "would be weakened by whoever met it next — which is
-#: how a guard dies", which is this file's own sentence about vendored code.
-#: The day one of these reaches a sentence sitting, it leaves this dict for
-#: `TABLE` and the tooth below covers it for real.
-UNRULED_SURFACES: dict[str, str] = {
-    "Entry.tsx":
-        "NOT A SURFACE — the shared evidence-entry COMPONENT §5.6 calls "
-        "'the console's most load-bearing'. Its words reach a screen "
-        "through the surface that passes them, and A44 row 1 pins exactly "
-        "those (`said=` / `tier=` on CaseRoom). Ruling it separately would "
-        "rule the same sentence twice, in two places that can disagree",
-    "Ledger.tsx":
-        "Screen 4, the sealed-record READ (§5.7), landed 2026-08-12. A43 "
-        "and A44 sat on the ACT panels; no ratified row governs a word on "
-        "this one",
-    "Storm.tsx":
-        "Screen 2, the queue drawn whole — locked by the founder "
-        "2026-08-11 and landed 2026-08-28. The LOCK was on the screen, not "
-        "on its sentences; it has never been to a sentence sitting",
-    "Dispatch.tsx":
-        "the dispatcher lane, ruled in council 2026-08-29 as a LANE ('one "
-        "lane, both organs … in the Escalations grammar'). The ruling "
-        "placed the organ; it did not rule the words, and the words landed "
-        "the same day",
-    "LateDisposition.tsx":
-        "facts-only preflight prepared 2026-09-28 under PR-30; not yet "
-        "landed or sentence-ratified. Exact scanned strings are bounded "
-        "by LATE_DISPOSITION_PENDING below; no founder wording authority "
-        "is claimed",
-    "Holds.tsx":
-        "THE LAST MILE arc 1, ruled in council 2026-08-29 and landed "
-        "2026-08-30 — today. No sentence sitting has happened since it "
-        "existed"
-        ". (2026-10-13: the founder's ruling 267, "
-        "exchange/RULINGS_2026-10-13.md:27, seated eight of this "
-        "surface's sentences, W-1 to W-8 — the texted branch of "
-        "`OverlayRow`: its two `escmeta` sentences, the attempt act's "
-        "`well`, `label`, `small`, `lead` and `meta`, and its `Unsigned` "
-        "act. That is a ruling, not a §11 sitting with a register row; "
-        "whether such a lock moves this surface into `TABLE` is "
-        "PANEL-SITTING-1, a question for him (the docket is recorded in "
-        "the hand's state notes, "
-        "exchange/session-2026-10-11-claude/STATE-2026-10-11.md, which "
-        "land with the session's records). Until his word the surface "
-        "stays here, and the eight seated sentences are named and "
-        "unchecked by the teeth: an exemption is not a cite.)",
-}
-
 
 # 2026-09-28 PR-35: this pending queue entry is not ratification. Unlike
 # an unbounded file exemption, its exact ordered scan remains pinned below.
@@ -325,15 +248,14 @@ LATE_DISPOSITION_PENDING: tuple[str, ...] = (
 
 
 def console_surfaces() -> list[str]:
-    """Every operator surface the tree HAS. Derived, so a file added
-    tomorrow is in this list the day it exists."""
-    return sorted(p.name for p in CONSOLE.glob("*.tsx")
-                  if not p.name.endswith((".test.tsx", ".spec.tsx")))
+    return sorted(path.relative_to(CONSOLE).as_posix()
+                  for path in CONSOLE.rglob("*.tsx")
+                  if not path.name.endswith((".test.tsx", ".spec.tsx")))
 
 
 def ruled_surfaces() -> list[str]:
-    """The derived subject minus the named exemptions."""
-    return [n for n in console_surfaces() if n not in UNRULED_SURFACES]
+    return sorted({name for name, _, _ in TABLE.values()})
+
 
 #: His cites, one per sitting, each answering to its OWN §11 register row.
 #: Matched as a SHAPE below rather than pinned to one date, for the same
@@ -736,22 +658,7 @@ def markers_in(text: str) -> list[tuple[str, str, int]]:
 
 
 def every_marker() -> list[tuple[str, str, int, str]]:
-    """Every marker OCCURRENCE on every RULED surface, with its file.
-
-    ~~`for name in (CASEROOM, QUARANTINE, ESCALATIONS, SHELL)`~~ — RETIRED
-    2026-08-30. **A DOOR FOUND IT FORTY LINES BELOW A DERIVATION OF THE
-    IDENTICAL SET, in this file, on the afternoon that derivation landed.**
-    `ruled_surfaces()` above already computes exactly these four names, from
-    the tree minus `UNRULED_SURFACES`; this walked a typed tuple of them.
-
-    It is a SUBJECT list, not an exemption, and it feeds five live guards —
-    including the forged-cite tooth. Its failure mode is precise and silent:
-    the day a sitting rules `Holds.tsx`, `UNRULED_SURFACES` loses that entry,
-    the derivation grows to five, this tuple still walks four, and a forged
-    authority typed on the newly-ruled surface is read by nobody. Driven at
-    this tip: uncured, the forged cite passes every tooth; derived, it is
-    named at its own line.
-    """
+    """Every marker occurrence on a surface with ruled sentences."""
     return [(key, cites, line, name)
             for name in ruled_surfaces()
             for key, cites, line in markers(name)]
@@ -797,12 +704,9 @@ _COMMENTS = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
 #: generic, and the scan reports `useState` calls as prose — a guard crying
 #: about the machinery is one whose next reader loosens it.
 _JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
-#: The literal forms the sheets named, plus `aria-label` — the first of the
-#: THREE attributes that carry prose on these surfaces (`said` and `tier`
-#: joined it at A44, through `_PROP` below).
+#: Direct error and refusal literals in the panel handlers.
 _LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
-                      r"""|setRefused\(\s*(['"`])(.+?)\3"""
-                      r"""|aria-label=(")(.+?)\5""", re.S)
+                      r"""|setRefused\(\s*(['"`])(.+?)\3""", re.S)
 #: **THE JSX-ATTRIBUTE ARM (A44).** `<Entry>` carries prose in its `said` and
 #: `tier` props — a plain string on the withheld variant, template literals
 #: (one of them a TERNARY holding two) on the delivery rungs. Row 1 of the
@@ -810,8 +714,11 @@ _LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
 #: carefully measured row on that sheet would have ratified UNGUARDED, which
 #: is the exact failure tooth 4 exists to prevent. The value region tolerates
 #: one level of brace nesting, because `${…}` interpolations are exactly that.
-_PROP = re.compile(r"\b(?:said|tier)=(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
-                   re.S)
+_TEXT_ATTRIBUTES = ("said", "tier", "title", "placeholder", "alt", "label",
+                    "aria-description", "aria-label", "aria-roledescription", "aria-valuetext")
+_PROP = re.compile(
+    r"(?<![\w-])(?:" + "|".join(_TEXT_ATTRIBUTES) +
+    r""")\s*=\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}|"[^"]*"|'[^']*')""", re.S)
 #: Every string or template literal inside such a region.
 _PROP_LITERAL = re.compile(r"(['\"`])(.+?)\1", re.S)
 #: An expression container with no string in it is machinery, never prose:
@@ -922,7 +829,7 @@ def human_strings(text: str) -> list[str]:
              for m in _JSX_TEXT.finditer(block)]
     # The literal forms are read over the WHOLE body: `new Error(…)` and
     # `setRefused(…)` live in the async handlers, never inside a render.
-    found += [m.group(2) or m.group(4) or m.group(6)
+    found += [m.group(2) or m.group(4)
               for m in _LITERAL.finditer(body)]
     # …and the prose that rides a JSX ATTRIBUTE rather than a text node.
     found += [lit.group(2) for prop in _PROP.finditer(body)
@@ -1291,33 +1198,72 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "a sentence that is gone is a hole waiting for the next one")
 
     def test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW(self):
-        """**THE CENSUS TOOTH — what the four-constant tuple could not be.**
-
-        Tooth 4 makes the ratified list COMPLETE *for the surfaces it walks*.
-        This makes the set of surfaces it walks complete, which is the one
-        question a list of names can never answer about itself.
-
-        Driven 2026-08-30: a whole new `Appeals.tsx` carrying *"Every appeal
-        on this campus has been answered"* — a delivery claim, on an
-        operator's screen, about a real campus — was invisible to all 14
-        checks in this module. It is named here.
-        """
+        """New surfaces need a dated census entry. The table owns ratification."""
+        docket = []
+        for line in SCREEN_CENSUS.read_text().splitlines():
+            if not line.startswith("| `"):
+                continue
+            row = re.fullmatch(r"\| `([^`]+\.tsx)` \| (\d{4}-\d{2}-\d{2}) \| (.+) \|", line)
+            self.assertIsNotNone(row, f"invalid row in {SCREEN_CENSUS.name}: {line}")
+            name, landed, _ = row.groups()
+            datetime.date.fromisoformat(landed)
+            docket.append(name)
+        self.assertEqual(len(docket), len(set(docket)), "duplicate census path")
+        self.assertTrue(docket, "the console census has no dated entries")
+        ruled = set(ruled_surfaces())
+        self.assertEqual([], sorted(ruled & set(docket)),
+                         "a ruled surface belongs in the table alone")
         derived = set(console_surfaces())
-        accounted = set(surface_fragments()) | set(UNRULED_SURFACES)
-        self.assertEqual(
-            [], sorted(derived - accounted),
-            "an operator surface exists that no ratified sheet governs and "
-            "no docket names. It is not enough that its sentences look "
-            "reasonable — nobody has read them at a sitting. Put it on the "
-            "next sheet, or write it into UNRULED_SURFACES with the reason "
-            "it is waiting and the date it landed")
-        # AND THE DOCKET MUST NOT OUTLIVE ITS SUBJECT — the same law
-        # `SHELL_DOCKET` is held to five lines below: a standing exemption
-        # for something that is gone is a hole waiting for the next one.
-        self.assertEqual(
-            [], sorted(set(UNRULED_SURFACES) - derived),
-            "UNRULED_SURFACES names a console surface the tree no longer "
-            "has; delete the entry rather than leaving it to be inherited")
+        accounted = ruled | set(docket)
+        self.assertEqual([], sorted(derived - accounted),
+                         f"give new console surfaces a date in {SCREEN_CENSUS.name}")
+        self.assertEqual([], sorted(accounted - derived),
+                         "the table or census names a missing console surface")
+
+    def test_a_ratified_sentence_cannot_be_planted_on_another_screen(self):
+        jsx_space = re.compile(r"""^(?:\{\s*(['"])\s+\1\s*\}\s*)+""")
+
+        def wording(fragment: str) -> str:
+            # A JSX space after a bold lead is immaterial to placement.
+            return jsx_space.sub("", fragment)
+
+        allowed = {name: {wording(fragment) for fragment in fragments}
+                   for name, fragments in surface_fragments().items()}
+        protected = {fragment for fragments in allowed.values() for fragment in fragments
+                     if re.search(r"[A-Za-z]{3,}", fragment)}
+        # Existing authored occurrences measured at 13521ff9 on 2026-11-22.
+        # The allowance follows each existing surface and is based on
+        # occurrences in its source, including five distinct Dispatch holds.
+        no_record = "the read answered with no record"
+        hold = "The hold is the weight."
+        existing_shared = {
+            SHELL: {"Reason": 1},
+            "Dispatch.tsx": {no_record: 1, hold: 5},
+            "Holds.tsx": {no_record: 1, hold: 1},
+            "Ledger.tsx": {no_record: 1},
+            "Storm.tsx": {no_record: 1},
+        }
+        sources = {where: source(where) for where in console_surfaces()}
+        parser = pathlib.Path(__file__).with_name("console_panel_text.cjs")
+        read = subprocess.run(
+            ["node", str(parser)], input=json.dumps({
+                "sources": sources,
+                "protectedWords": sorted(protected),
+                "attributes": _TEXT_ATTRIBUTES,
+            }), capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(read.returncode, 0, read.stderr)
+        visible = json.loads(read.stdout)
+        self.assertEqual(set(sources), set(visible))
+        for where, text in sources.items():
+            foreign = protected - allowed.get(where, set())
+            shared = existing_shared.get(where, {})
+            # Preserve exact source-shaped checks for dynamic fragments. A
+            # shared phrase's count comes only from the JSX-aware reader.
+            fragments = {wording(fragment) for fragment in human_strings(text)} - shared.keys()
+            planted = (Counter(visible[where]) - Counter(shared)).keys() | fragments
+            self.assertEqual([], sorted(foreign & planted),
+                             f"{where} repeats wording ruled for another surface")
 
     def test_pending_LateDisposition_words_match_the_exact_docket(self):
         """Pending words stay bounded; this supplies no ratification cite."""
