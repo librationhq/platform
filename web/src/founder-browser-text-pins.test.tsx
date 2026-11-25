@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { createHash } from 'node:crypto'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { RouterContextProvider } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -52,14 +53,14 @@ const capability = { receipt: 'fictional-text-pin-receipt', render_token: 'ficti
 const queued = { disposition: 'queued', card_id: null, report_id: null, receipt: null }
 
 function fictionalReplies({ posture = false, reports = [], seals = [] }: {
-  posture?: boolean; reports?: Reply[]; seals?: Reply[]
+  posture?: boolean | Promise<Response>; reports?: Reply[]; seals?: Reply[]
 } = {}) {
   const unexpected: string[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const method = init?.method ?? 'GET'
     const path = String(input)
     if (method === 'GET' && path === '/api/intake/safety-posture') {
-      return Promise.resolve(response({ elevate_safety_line: posture }))
+      return posture instanceof Promise ? posture : Promise.resolve(response({ elevate_safety_line: posture }))
     }
     const script = method === 'POST' && path === '/api/reports' ? reports
       : method === 'POST' && path === `/api/reports/${REPORT}/deflection-rendered` ? seals
@@ -125,18 +126,33 @@ describe('founder browser text placements at the #444 inventory pin', () => {
   })
 
   it('pins the React standing frame, routed safety link and fictional session', async () => {
-    const replies = fictionalReplies({ posture: true })
+    // T-020, retired. Preserve the #444 canonical template and use the original fictional fixture member.
+    const fixtureMember = 'member-demo@example.edu'
+    const retiredTemplate = "Reporting as {DEV_MEMBER} (local dev session — fictional)."
+    const approvedTemplate = norm(retiredTemplate.normalize('NFC').replace(/\\n/g, '\n'))
+    expect(createHash('sha256').update(approvedTemplate).digest('hex')).toBe(
+      '09dc2158270fa5e6c8b7ba87ee8b134decdcf1badf29923d8242e827202ec2c5',
+    )
+    const retiredRendering = approvedTemplate.replace('{DEV_MEMBER}', fixtureMember)
+    const expectRetiredAttributionAbsent = (root: HTMLElement) => {
+      const rendered = words(root)
+      const finding = 'T-020 retired reporter attribution rendered'
+      expect(rendered, finding).not.toContain(approvedTemplate)
+      expect(rendered, finding).not.toContain(retiredRendering)
+    }
+    const posture = deferred()
+    const replies = fictionalReplies({ posture: posture.promise })
     const { container } = await at('/')
     standing(element(container, 'header .safety-line'))
     expect(words(element(container, 'header > small'))).toBe('DRAFT, not locked') // T-005
-    expect(words(element(container, 'main > p.dim'))).toBe( // T-020
-      'Reporting as member-demo@example.edu (local dev session — fictional).',
-    )
+    expectRetiredAttributionAbsent(container)
+    await act(async () => { posture.resolve(response({ elevate_safety_line: true })) })
     await waitFor(() => {
       const guidance = element(container, '.intake-emergency-guidance')
       expect(words(element(guidance, 'h2'))).toBe(helpHeading) // T-006
       standing(element(guidance, '.safety-line'))
     })
+    expectRetiredAttributionAbsent(container)
     replies.checked()
   })
 

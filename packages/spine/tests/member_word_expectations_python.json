@@ -78,6 +78,8 @@
     "UNKNOWN_STATE": "The status of this notice could not be determined, so this page does not say whether it is still in effect.",
     "state_banner": "{over_by_state} It is shown so the record of what you were told does not vanish.",
     "clock_banner": "This notice has expired — it expired on {expiry}. It is shown so the record of what you were told does not vanish.",
+    "state_banner_withheld": "{over_by_state}",
+    "clock_banner_withheld": "This notice has expired — it expired on {expiry}.",
     "approved": "Approved by {approver_ref} on {approved_at}.",
     "no_approval": "This page's notice carries no recorded approval, which should not happen; nothing was sent on its authority.",
     "no_expiry": "No expiry was recorded for this notice.",
@@ -132,9 +134,28 @@
     "scoped": "GREEN (SCOPED): as of tenant checkpoint {name} (tenant chain seq {a}..{b} at {when}): {len(verified)} anchored card(s); all {len(events)} carried events covered and verified against your CA bundle(s), each gap placed by an audit path into that checkpoint; the events it omits are committed by its signed root, never shown, so this proves neither their contents nor that the signed tree is the whole chain{head_note}",
     "green": "GREEN: {len(verified)} anchored card(s); all {len(events)} events covered and verified against your CA bundle(s){head_note}"
   },
+  "notice_placements": {
+    "T-102": {
+      "key": "state_banner",
+      "state": "retained",
+      "sha256": "30e6a34f426ad96146fb43ea5b1868bb30a090a2f94c9beab80a3784040f1f6a"
+    },
+    "T-103": {
+      "key": "clock_banner",
+      "state": "retained",
+      "sha256": "d1d43c9c01ea5f151afc8d02ee36a07e3389c9d5ec8a4b1dc05eb2bc8c9125ed"
+    },
+    "T-113": {
+      "key": "unpublished",
+      "state": "retired",
+      "sha256": "25fa5e8301dfaaf8262def7bb3e46efa5c416e39f9187a42eb44be174d5d7e9b"
+    }
+  },
   "app_html": {
     "state_banner": "<p><strong>{over_by_state}</strong> It is shown so the record of what you were told does not vanish.</p>",
     "clock_banner": "<p><strong>This notice has expired</strong> — it expired on {esc(expiry)}. It is shown so the record of what you were told does not vanish.</p>",
+    "state_banner_withheld": "<p><strong>{over_by_state}</strong></p>",
+    "clock_banner_withheld": "<p><strong>This notice has expired</strong> — it expired on {esc(expiry)}.</p>",
     "owner": "<p>Owner: {esc(owner_ref)}.</p>",
     "unpublished": "<p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p>",
     "counted": "<p>Opening this page was counted as a page fetch on this notice's delivery record. A fetch is not a claim that anyone read it.",

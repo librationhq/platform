@@ -9,6 +9,7 @@ import hashlib
 import json
 import unittest
 from datetime import datetime, timezone
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,6 +21,7 @@ from packages.spine import appeal, page_delivery, reply_thread, ride_back
 from packages.spine.api import app as api
 from packages.spine.api import receipt_door as door
 from packages.spine.notify import send, templates
+from packages.spine.notify.compose import K_THRESHOLD, LINK_RULE, artifact_hash
 from packages.spine.proof.export import _tenant_path, write_export
 from packages.spine.triage import handoff
 from verifier import verify_libration_export as verifier
@@ -45,7 +47,7 @@ def connection_context(conn):
 class Visible(HTMLParser):
     """Read named text elements, joining inline text and decoding entities."""
 
-    TAGS = {"p", "title", "h1", "label", "button", "legend", "small"}
+    TAGS = {"p", "title", "h1", "label", "button", "legend", "small", "blockquote"}
 
     def __init__(self, markup):
         super().__init__()
@@ -189,44 +191,140 @@ class MemberWordsPython(unittest.TestCase):
 
     def test_notice_state_approval_expiry_and_fetch_through_the_page(self):
         words = WORDS["app"]
+        html = WORDS["app_html"]
+        # #639 owns the wording. Check which draft slot is rendered and
+        # keep the independently pinned draft mark.
+        drafts = api.NOTICE_DRAFTS
+        draft_mark = WORDS["receipt_door"]["NOT_SEATED"]
+        self.assertNotEqual(drafts["cannot"], drafts["corrected"])
+        placements = WORDS["notice_placements"]
+        # T-102 and T-103 stay approved where the signed quotation is shown.
+        # #833 and #870 retired the T-113 placement; its digest still indexes
+        # the historical template.
+        for row_id, key, status in (("T-102", "state_banner", "retained"),
+                                    ("T-103", "clock_banner", "retained"),
+                                    ("T-113", "unpublished", "retired")):
+            self.assertEqual(placements[row_id], {
+                "key": key,
+                "state": status,
+                "sha256": hashlib.sha256(html[key].encode()).hexdigest(),
+            })
+
+        signed_words = f"Fictional update for {PLACE} & the annex."
+        own_content = ("fictional-release", "fictional-template", {"place": PLACE}, None)
+        release, template, slots, instruction = own_content
+        artifact = {
+            "snapshot_id": TOKEN,
+            "recipient_count": 1,
+            "criteria_version": "fictional",
+            "criteria_trace": [],
+            "sample": [],
+            "sample_suppressed": "below_k",
+            "k_threshold": K_THRESHOLD,
+            "template_release": release,
+            "template_id": template,
+            "template_slots": slots,
+            "instruction": instruction,
+            "rendered_body": signed_words,
+            "link_rule": LINK_RULE,
+        }
+        digest = artifact_hash(artifact)
+        correction_id = "00000000-0000-4000-8000-000000000003"
         client = TestClient(api.app, base_url="http://example.edu")
+        path = "/n/" + TOKEN
         conn = MagicMock()
         row = conn.cursor.return_value.__enter__.return_value.fetchone
-        fixtures = [
-            ("notice_active", FUTURE, "is_valid", None, OWNER, True),
-            ("notice_active", PAST, "was_valid", "clock_banner", OWNER, False),
-            ("notice_active", None, "no_expiry", None, None, False),
-            ("fictional_unknown", FUTURE, "ended_expiry", "UNKNOWN_STATE", OWNER, False),
-            *[(key.split(".")[1], FUTURE, "ended_expiry", "state_banner", OWNER, False)
-              for key in words if key.startswith("OVER_STATES.")],
-        ]
+        # Each row names the notice state, expiry, validity and banner pins,
+        # content, approver, and fetch result. None means no fetch is attempted.
+        fixtures = {
+            "active_retained":
+                ("notice_active", FUTURE, "is_valid", None, "signed", OWNER, True),
+            "same_active_url_corrected":
+                ("notice_active", FUTURE, "is_valid", None, "corrected", OWNER, False),
+            "clock_expired_retained":
+                ("notice_active", PAST, "was_valid", "clock_banner", "signed", OWNER, None),
+            "clock_expired_corrected":
+                ("notice_active", PAST, "was_valid", "clock_banner_withheld",
+                 "corrected", OWNER, None),
+            "active_without_expiry_or_approval":
+                ("notice_active", None, "no_expiry", None, "unapproved", None, False),
+            "unknown_withheld":
+                ("fictional_unknown", FUTURE, "ended_expiry", "UNKNOWN_STATE",
+                 "withheld", OWNER, None),
+            "resolved_retained":
+                ("notice_resolved", FUTURE, "ended_expiry", "state_banner", "signed", OWNER, None),
+            "state_expired_retained":
+                ("expired", FUTURE, "ended_expiry", "state_banner", "signed", OWNER, None),
+            "withdrawn_withheld":
+                ("withdrawn", FUTURE, "ended_expiry", "state_banner_withheld",
+                 "withheld", OWNER, None),
+            "rejected_withheld":
+                ("rejected", FUTURE, "ended_expiry", "state_banner_withheld",
+                 "withheld", OWNER, None),
+        }
+        closed_prefix = "OVER_STATES."
+        approved_states = {key.removeprefix(closed_prefix) for key in words
+                           if key.startswith(closed_prefix)}
+        exercised_states = {state for state, _, _, banner, *_ in fixtures.values()
+                            if banner in {"state_banner", "state_banner_withheld"}}
+        self.assertEqual(exercised_states, approved_states,
+                         "Every indexed closed state needs a page scenario")
         with (patch.dict(api.os.environ, SPINE_TENANT_ID=TENANT),
               patch.object(api, "_conn", return_value=connection_context(conn)),
               patch.object(api, "_record_fetch") as record_fetch):
-            for state, expiry, validity, banner, approver, counted in fixtures:
-                with self.subTest(state=state, expiry=expiry):
-                    row.return_value = TOKEN, OWNER, expiry, state, approver, APPROVED, TOKEN
+            for case, fixture in fixtures.items():
+                with self.subTest(case=case):
+                    state, expiry, validity, banner, content, approver, counted = fixture
+                    rows = [(TOKEN, OWNER, expiry, state, approver, APPROVED, TOKEN), (True,)]
+                    if content != "withheld":
+                        rows.append((
+                            TOKEN, False, artifact if approver else None, digest if approver else None,
+                            *own_content, [correction_id] if content == "corrected" else [],
+                        ))
+                    row.side_effect = rows
+                    record_fetch.reset_mock()
                     record_fetch.return_value = counted
-                    response = client.get("/n/" + TOKEN)
+                    response = client.get(path)
                     self.assertEqual(response.status_code, 200)
-                    text = Visible(response.text)["p"]
+                    if counted is None:
+                        record_fetch.assert_not_called()
+                    else:
+                        record_fetch.assert_called_once_with(conn, TENANT, TOKEN, TOKEN)
+
+                    visible = Visible(response.text)
+                    unescaped = unescape(response.text)
                     values = dict(expiry=expiry, owner_ref=OWNER, approver_ref=approver,
                                   approved_at=APPROVED, over_by_state=words.get(f"OVER_STATES.{state}"))
-                    expected = [words["owner"].format(**values),
-                                words["approved" if approver else "no_approval"].format(**values),
-                                words[validity].format(**values), words["unpublished"],
-                                words["counted" if counted else "not_counted"] + words["device"],
-                                words["notice_safety"]]
+                    draft = {"signed": "label", "corrected": "corrected",
+                             "unapproved": "cannot", "withheld": "cannot"}[content]
+                    expected = [f"{drafts[draft]} {draft_mark}"]
+                    if content == "signed":
+                        expected.append(signed_words)
+                        self.assertEqual(visible["blockquote"], [signed_words])
+                    else:
+                        self.assertEqual(visible["blockquote"], [])
+                        self.assertNotIn(signed_words, unescaped)
+                        retention = words["state_banner"].removeprefix("{over_by_state} ")
+                        self.assertNotIn(retention, unescaped)
+                    self.assertEqual(visible["small"], [draft_mark])
+                    fetch = "counted" if counted else "not_counted"
+                    expected.extend([
+                        words["owner"].format(**values),
+                        words["approved" if approver else "no_approval"].format(**values),
+                        words[validity].format(**values),
+                        words[fetch] + words["device"],
+                        words["notice_safety"],
+                    ])
                     if banner:
                         expected.insert(0, words[banner].format(**values))
-                    self.assertEqual(text, expected)
-                    raw_keys = ["owner", "unpublished", "counted" if counted else "not_counted",
-                                "device", "notice_safety"]
-                    if banner in ("state_banner", "clock_banner"):
+                    self.assertEqual(visible["p"], expected)
+                    self.assertNotIn(words["unpublished"], unescaped)
+                    raw_keys = ["owner", fetch, "device", "notice_safety"]
+                    if banner in html:
                         raw_keys.append(banner)
                     raw_values = {**values, "esc(expiry)": expiry, "esc(owner_ref)": OWNER}
                     for key in raw_keys:
-                        self.assertIn(WORDS["app_html"][key].format_map(raw_values), response.text, key)
+                        self.assertIn(html[key].format_map(raw_values), response.text, key)
 
     def test_flat_notice_refusals_and_generic_validation_through_http(self):
         words = WORDS["app"]
