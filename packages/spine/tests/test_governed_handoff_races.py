@@ -2919,8 +2919,9 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
                   f"{released} ms after the wait began ({'after' if released >= limit else 'before'} the limit). "
                   f"The window: seen {ms(record['waitstart'], record['seen'])} ms after the wait began; then "
                   f"{ms(record['seen'], record['pre_commit'])} ms of the locker's work inside it ({inside}); then its "
-                  f"COMMIT, {ms(record['pre_commit'], record['post_commit'])} ms. A correct product fails here only "
-                  f'on a runner too slow for this race. Context: {context}')
+                  f"COMMIT, {ms(record['pre_commit'], record['post_commit'])} ms. This FAIL does not say which: a "
+                  f'product that keeps the lock past the limit and a runner too slow for this race both end here, '
+                  f'and the split above says where the time went. Context: {context}')
 
     def test_E27_W4_a_discovery_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp(self):
         """E27-W4 — hunk (d): `spine.eh_episode_guard()`'s INSERT branch reads
