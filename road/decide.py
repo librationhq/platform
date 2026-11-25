@@ -7,7 +7,8 @@ tabled without GitHub. The workflows call these four verbs and decide nothing th
         Trust is read at COMMIT, the base as given (main's tip), never at the point the change was cut from.
         --tree: a checkout whose tests are read, so that a prose or tool file a test names gets the suite.
     decide.py attack --attack true|false --after true|false --statuses FILE --head <40 hex> --author LOGIN
-        road.yml's `attack` job: FILE is GitHub's list of the head commit's statuses; LOGIN opened the pull request
+        road.yml's `attack` job: FILE is GitHub's list of the head commit's statuses; LOGIN opened the pull request.
+        Any value of --attack but a plain `false` asks for it.
     decide.py approval --approval true|false --statuses FILE --head <40 hex> --author LOGIN
         road.yml's `approval` job, likewise (#959). Any value of --approval but a plain `false` asks for it.
     decide.py verdict --jobs a,b,c
@@ -287,7 +288,8 @@ def cmd_attack(a):
         statuses = json.load(fh)
     if not isinstance(statuses, list):
         raise ValueError("the statuses file does not hold a list")
-    ok, words = attack(a.attack == "true", a.after == "true", statuses, attack_status.identity(), a.head, a.author)
+    # any value but a plain `false` asks for the attack, as for the approval (#959, line B: it only narrows)
+    ok, words = attack(a.attack != "false", a.after == "true", statuses, attack_status.identity(), a.head, a.author)
     _say(f"### attack: {'passes' if ok else 'FAILS'}\n\n{words}")
     return 0 if ok else 1
 
