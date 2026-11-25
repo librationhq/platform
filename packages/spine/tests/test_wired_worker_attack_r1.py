@@ -106,7 +106,7 @@ class _Campus(unittest.TestCase):
 class AStreamOfApprovals(_Campus):
     @unittest.expectedFailure
     def test_A1_an_OLDER_tail_is_texted_or_handed_to_a_human_while_NEW_approvals_keep_arriving(self):
-        """EXPECTED_FAILURE: #TBD-a-stream-of-approvals-starves-an-older-tail (owner: #502): within a beat the new approvals are driven before the release of older rows, the per-beat budget is need-blind, and a row the budget passes over is never failed by the not-attempted bound, so while each beat's new approvals spend the budget an older notice's tail stays queued with no text and no human
+        """EXPECTED_FAILURE: #945, within a beat the new approvals are driven before the release of older rows, the per-beat budget is need-blind, and a row the budget passes over is never failed by the not-attempted bound, so while each beat's new approvals spend the budget an older notice's tail stays queued with no text and no human
         EXPECTED_FAILURE_PATH: packages/spine/worker.py
         EXPECTED_FAILURE_PATH: packages/spine/notify/send.py
         EXPECTED_FAILURE_PATH: packages/spine/notify/budget.py
@@ -154,7 +154,7 @@ class AStreamOfApprovals(_Campus):
 class PagesTheWireCannotReach(_Campus):
     @unittest.expectedFailure
     def test_A2_owed_pages_the_wire_cannot_reach_cost_a_beat_a_BOUNDED_wait(self):
-        """EXPECTED_FAILURE: #TBD-page-delivery-has-no-bound (owner: #502): page delivery, which the budget does not hold, tries the wire once for every owed page in each of its two passes, so with the wire black-holed a beat waits out the connect deadline twice for every owed page, and the residents' sends, the human clocks and a stop all wait behind it
+        """EXPECTED_FAILURE: #946, page delivery, which the budget does not hold, tries the wire once for every owed page in each of its two passes, so with the wire black-holed a beat waits out the connect deadline twice for every owed page, and the residents' sends, the human clocks and a stop all wait behind it
         EXPECTED_FAILURE_PATH: packages/spine/page_delivery.py
         EXPECTED_FAILURE_PATH: packages/spine/worker.py
 
