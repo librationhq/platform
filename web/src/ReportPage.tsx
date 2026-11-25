@@ -6,14 +6,13 @@ import { SafetyLine } from './SafetyLine'
 // queued-banner mortality honesty (W2-A1: a browser tab is not durable
 // storage and pretending otherwise is a silent-loss path) · on
 // emergency_redirect the §5.8 deflection renders and the seal stages AT
-// that render (Deflection's effect) · fictional registers only (the dev
-// session member is @example.edu).
-
-// Phase-1: no session layer exists yet, so this is a SELF-ASSERTED
-// contact, not an authenticated identity — the server records the
-// report at the `unverified` tier and says so. The local-auth session
-// layer replaces this constant and raises the tier honestly.
-const DEV_MEMBER = 'member-demo@example.edu'
+// that render (Deflection's effect) · fictional registers only.
+//
+// Issue #504, slice D: no session layer exists, so the page claims nobody.
+// It sends no `reporter_ref` and shows no "reporting as" line; the server
+// seals such a report's actor as `anonymous`, each on its own card and
+// envelope. ~~One fictional address stood in for every member~~, which
+// sealed every web report on a campus under one "person" and linked them.
 
 type Result = {
   disposition: 'admitted' | 'queued'
@@ -116,9 +115,9 @@ export function ReportPage() {
         signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         // The channel, the tier, AND the provenance are the SERVER's
-        // facts — the edge refuses a body that claims any of them.
+        // facts — the edge refuses a body that claims any of them. So is
+        // who she is: no session exists, so the body names nobody.
         body: JSON.stringify({
-          reporter_ref: DEV_MEMBER,
           content_text: text,
         }),
       })
@@ -235,9 +234,6 @@ export function ReportPage() {
   return (
     <main>
       <h1>Report a campus issue</h1>
-      <p className="dim">
-        Reporting as {DEV_MEMBER} (local dev session — fictional).
-      </p>
       {showGuidance && !completedGuidance && guidance}
       <form onSubmit={submit} aria-describedby="report-status">
         <label htmlFor="content">What is happening, and where?</label>
