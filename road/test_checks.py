@@ -1106,6 +1106,84 @@ class Fast(Tmp):
                     "key shape at changed path 1 of 1:1; "
                     "a wall path the code-owner file cannot see (letter case): '[redacted home-directory path]'"))
 
+    def test_a_home_directory_path_after_other_punctuation_fails_the_fast_scan(self):
+        """Attack on #762: the path's own shape decides, whatever punctuation stands before it. A shebang's `!`, an
+        element's `>`, a search path's `;` and a table cell's `|` each still lead a conventional home path."""
+        base = self.repo()
+        account = "fictional-home" + "-case-762"
+        windows_separator = chr(92)
+        mac_path = "/".join(("", "Users", account, "project", ".venv", "bin", "python3"))
+        linux_path = "/".join(("", "home", account, ".venv", "bin", "python"))
+        cases = {
+            "macOS shebang": "#!" + mac_path,
+            "Linux shebang": "#!" + linux_path,
+            "property-list string": "<string>" + mac_path + "</string>",
+            "Windows search path": "PATH=C:" + windows_separator + "bin;" + windows_separator.join(
+                ("C:", "Users", account, "bin")),
+            "table cell": "|" + linux_path + "|",
+        }
+        cure = " (use a relative path or an environment variable)"
+        for kind, line in cases.items():
+            with self.subTest(kind=kind):
+                put(self.dir, "kept.md", f"plain text\n{line}\n")
+                verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md")], [line]))
+                self.assertFalse(account in words, "the finding exposed the account value")
+                self.assertEqual((verdict, words), ("FAIL", f"home-directory path at kept.md:2{cure}; "
+                                                           f"home-directory path at commit message 1:1{cure}"))
+
+    def test_the_error_for_an_unreadable_home_path_name_never_shows_the_account(self):
+        """Attack on #762, round two: an error names the file it could not open through repr(), which writes a
+        no-break or zero-width space before the root as an escape, and the escaped text no longer reads as a
+        home path, so the account is printed.
+        EXPECTED_FAILURE: the error for a changed file the scan cannot open is masked; only an unreadable untracked file meets it
+        EXPECTED_FAILURE_PATH: road/scan.py
+        EXPECTED_FAILURE_PATH: road/check-fast
+        """
+        base = self.repo()
+        account = "fictional-home" + "-case-762"
+        for kind, space in (("no-break space", chr(0xA0)), ("zero-width space", chr(0x200B))):
+            with self.subTest(kind=kind):
+                name = "/".join(("notes" + space, "Users", account, "locked.md"))
+                put(self.dir, name, "plain\n")
+                refused = PermissionError(13, "Permission denied", os.path.join(self.dir, name))
+                with patch.object(scan, "open", create=True, side_effect=refused):
+                    try:
+                        verdict, words = fast.check_scan(self.dir, (base, [("A", name)], []))
+                    except OSError as e:  # as check-fast's main() prints a check that raised
+                        verdict, words = "FAIL", f"{type(e).__name__}: {e}"
+                self.assertEqual(verdict, "FAIL")
+                self.assertFalse(account in fast.printable(words), "the printed error exposed the account value")
+
+    @unittest.expectedFailure
+    def test_a_printed_line_that_escapes_an_invisible_character_still_masks_the_home_path(self):
+        """Attack on #762, round three: printed text often names a file through repr(), which writes a no-break or
+        zero-width space before the root as an escape, and the mask then no longer sees the root. check-fast's
+        pii-lint line prints a failing list of file names this way.
+        EXPECTED_FAILURE: the mask reads a home root after an escaped invisible character in printed text
+        EXPECTED_FAILURE_PATH: road/scan.py
+        """
+        account = "fictional-home" + "-case-762"
+        for kind, space in (("no-break space", chr(0xA0)), ("zero-width space", chr(0x200B))):
+            with self.subTest(kind=kind):
+                name = "/".join(("cases", "notes" + space, "home", account, "contact.md"))
+                self.assertTrue(scan.has_home_path(name), "the name itself is a home path")
+                line = f"AssertionError: Lists differ: [{name!r}] != []"
+                self.assertFalse(account in fast.printable(line), "the printed line exposed the account value")
+
+    @unittest.expectedFailure
+    def test_a_changed_symbolic_link_to_a_home_path_fails_the_fast_scan(self):
+        """Attack on #762, round three: git stores a symbolic link's target as its contents, and the scan never
+        reads a link, so a committed link to a home path passes the scan clean.
+        EXPECTED_FAILURE: the scan reads a changed symbolic link's target as its contents
+        EXPECTED_FAILURE_PATH: road/scan.py
+        """
+        base = self.repo()
+        account = "fictional-home" + "-case-762"
+        os.symlink("/".join(("", "Users", account, "project", ".env")), os.path.join(self.dir, "linked.env"))
+        verdict, words = fast.check_scan(self.dir, (base, [("A", "linked.env")], []))
+        self.assertFalse(account in words, "the finding exposed the account value")
+        self.assertEqual(verdict, "FAIL")
+
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
         folders' names is nobody's wall (not the map's, the code-owner file's or the sparse list's): it is checked
