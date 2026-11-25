@@ -366,6 +366,10 @@ HUMAN_ACTOR_SITES = {
     # run, which is the tooth working: the cure's own line had to be
     # classified before the pin would go green.
     "store/fold.py": (1, ()),
+    # _verify_leaf_sources reads the sealed actor_type on a machine-derived
+    # verification selection. The verification and ride-back writers are
+    # classified above. The verifier stages no literal.
+    "proof/verify.py": (1, ()),
     # `confession.py:1106` refuses a correction whose SEALED actor_type is
     # not human — the boundary, one layer above this fold.
     # ~~"notify/confession.py": (1, ()),~~ — TWO since U11f (2026-09-24):
