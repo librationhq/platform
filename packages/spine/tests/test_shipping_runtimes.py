@@ -1,4 +1,4 @@
-"""The required product checks run on the runtimes named by the image."""
+"""Product CI runs on the runtimes named by the shipping images."""
 from pathlib import Path
 import re
 import tomllib
@@ -17,22 +17,32 @@ class ShippingRuntimes(unittest.TestCase):
         self.assertEqual(len(tags), 1, f"Dockerfile must name one versioned {image} base image")
         return tags[0]
 
-    def test_each_product_job_uses_the_images_python_and_node(self):
-        workflow = (ROOT / ".github/workflows/checks.yml").read_text(encoding="utf-8")
-        # Read the job blocks and setup steps by their indentation in checks.yml.
+    def workflow_jobs(self, filename):
+        workflow = (ROOT / ".github/workflows" / filename).read_text(encoding="utf-8")
+        # Read the job blocks and setup steps by their workflow indentation.
         blocks = re.split(r"^  ([\w-]+): *$", workflow.split("\njobs:\n", 1)[1], flags=re.M)
-        jobs = dict(zip(blocks[1::2], blocks[2::2]))
+        return dict(zip(blocks[1::2], blocks[2::2]))
+
+    def assert_job_uses_runtime(self, job, job_block, image, version):
+        versions = []
+        for step in re.split(r"^      - ", job_block, flags=re.M)[1:]:
+            if re.search(rf"^(?:        )?uses: actions/setup-{image}@", step, re.M):
+                pin = re.search(rf"^          {image}-version: *(.*?) *(?:#.*)?$", step, re.M)
+                self.assertIsNotNone(pin, f"{job} must set {image}-version")
+                versions.append(pin[1].strip("'\x22"))
+        self.assertEqual(versions, [version], f"{job} must use the image's {image}")
+
+    def test_each_product_job_uses_the_images_python_and_node(self):
+        jobs = self.workflow_jobs("checks.yml")
         for image in ("python", "node"):
             version = self.image_version(image)
             for job in PRODUCT_JOBS:
                 with self.subTest(job=job, runtime=image):
-                    versions = []
-                    for step in re.split(r"^      - ", jobs[job], flags=re.M)[1:]:
-                        if re.search(rf"^(?:        )?uses: actions/setup-{image}@", step, re.M):
-                            pin = re.search(rf"^          {image}-version: *(.*?) *(?:#.*)?$", step, re.M)
-                            self.assertIsNotNone(pin, f"{job} must set {image}-version")
-                            versions.append(pin[1].strip("'\x22"))
-                    self.assertEqual(versions, [version], f"{job} must use the image's {image}")
+                    self.assert_job_uses_runtime(job, jobs[job], image, version)
+
+    def test_oracle_shards_use_the_images_python(self):
+        jobs = self.workflow_jobs("ai-code-gates.yml")
+        self.assert_job_uses_runtime("gates", jobs["gates"], "python", self.image_version("python"))
 
     def test_the_package_floor_matches_the_images_python_minor(self):
         image_minor = ".".join(self.image_version("python").split(".")[:2])
