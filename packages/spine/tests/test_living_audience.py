@@ -608,13 +608,20 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         and the human's own deadlock check, under the human session's own
         setting — and the human is refused exactly when the organ began
         waiting late by more than the margin between the two. So the runner
-        moves one thing, `T_o - T_h`, and the database measures it. Above
-        `W5_MARGIN_MS` the run is `CannotJudge` whatever the human got (a
-        late start can hide a human check shorter than the yield). At or
-        below it every product assertion decides: a refused human then means
-        the product keeps less than `W5_MARGIN_MS` between its yield and the
-        human's check. An organ that yielded on a wait the watcher never read
-        is `CannotJudge`; one that never waited is judged."""
+        moves one thing, `T_o - T_h`, and the database measures it. At or
+        below `W5_MARGIN_MS` every product assertion decides: a refused human
+        then means the product keeps less than `W5_MARGIN_MS` between its
+        yield and the human's check. Above it, or when the organ yielded on a
+        wait the watcher never read, the RACE is not judged and the run is
+        never a pass (a late start can hide a human check shorter than the
+        yield). One that never waited is judged.
+
+        THE EXCUSE COMES LAST (#930, round one). It is about the race alone.
+        A human answered means the organ's record transaction had already
+        ended (it held the card), so the organ's yield, what that attempt
+        left, the next beat and the parks are the product's at any delay:
+        they are asserted first, and only then is the run `CannotJudge`. A
+        human refused with the race unjudged is `CannotJudge` at once."""
         from fastapi.testclient import TestClient
 
         from packages.spine.api.app import app
@@ -763,26 +770,31 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
             raise CannotJudge(
                 f"the organ and the human did not finish within {SLOW_BOUND} "
                 f"s of the organ's release: {result}")
-        # WHAT THE SESSIONS DID (the docstring).
+        # WHAT THE SESSIONS DID (the docstring): first whether the race can
+        # be judged, then everything its timing cannot move, then the excuse.
         yielded = {"notice_id": notice, "error": "LockNotAvailable"} in (
             result.get("organ") or {}).get("errors", [])
+        excuse = None
         if organ_waits is None and yielded:
-            raise CannotJudge(
-                "the organ yielded on a lock wait the watcher never read, so "
-                "when it began to wait is unknown. This run cannot judge (a "
-                "product that yields without ever waiting reaches this "
-                f"too): {result}")
-        if organ_waits is not None:
+            excuse = ("the organ yielded on a lock wait the watcher never "
+                      "read, so when it began to wait is unknown. This run "
+                      "cannot judge the race (a product that yields without "
+                      "ever waiting reaches this too)")
+        elif organ_waits is not None:
             began = (organ_waits - waitstart).total_seconds()
             if began > W5_MARGIN_MS / 1000:
-                raise CannotJudge(
+                excuse = (
                     f"the organ's park write began {began:.3f} s after the "
                     f"human began waiting (each session's own lock wait in "
                     f"pg_locks); the race is judged only within "
                     f"{W5_MARGIN_MS / 1000:.3f} s (W5_MARGIN_MS). This run "
-                    f"cannot judge: a product that spends that long between "
-                    f"its release and its park write and a runner that "
-                    f"stalls there look the same to the database: {result}")
+                    f"cannot judge the race: a product that spends that long "
+                    f"between its release and its park write and a runner "
+                    f"that stalls there look the same to the database")
+        if excuse and result.get("human", (None,))[0] != 200:
+            raise CannotJudge(
+                f"{excuse}. The human was not answered, and with the race "
+                f"unjudged that is not the product's FAIL: {result}")
         self.assertEqual(result.get("human", (None,))[0], 200,
                          f"a named person's answer did not get 200: {result}")
         self.assertIn({"notice_id": notice, "error": "LockNotAvailable"},
@@ -795,6 +807,12 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         parks = self._parks(card)
         self.assertEqual([o for _, o in parks], [False, True], parks)
         self.assertEqual(parks[0][0], first)
+        if excuse:
+            raise CannotJudge(
+                f"{excuse}. The human was answered, and every assertion the "
+                f"delay cannot move held (the organ's yield, no seal from "
+                f"it, the next beat's record, the parks); only the race "
+                f"itself is not judged: {result}")
 
     def test_d_a_NON_FICTIONAL_tenant_is_ENCLOSED_and_NOTHING_is_read(self):
         """W6. A carve-out under the doctrine's §5: a privacy boundary."""
