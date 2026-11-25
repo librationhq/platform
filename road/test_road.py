@@ -23,12 +23,13 @@ WALLS = {
     # at checkout (#748), which can rewrite any wall file's bytes in every clone
     "WALL-RULE": ["road/tier.py", "road/decide.py", "road/path_map.toml", "road/codeowners.py", "road/attack_status.py",
                   "road/approval_status.py", ".github/workflows/road.yml", ".github/CODEOWNERS", "CODEOWNERS",
-                  "docs/CODEOWNERS", "REVIEW.md", "**/.gitattributes", "**/.lfsconfig"],
+                  "docs/CODEOWNERS", "REVIEW.md", "**/.gitattributes", "**/.lfsconfig",
+                  "road/scan.py", "road/trust.py"],  # what the rule programs import: closed under import (below)
     "WALL-CHECKS": [".github/**", "road/**", "evals/run_evals.py",
-                    "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore", ".claude/**",
-                    "**/.claude/**", "**/.mcp.json", "**/.codex/**"],
+                    "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore"],
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
                  "session/harness", "session/harness/**",
+                 ".claude/**", "**/.claude/**", "**/.mcp.json", "**/.codex/**",  # harness settings: his (#959)
                  "road/attack_identity.toml",  # the check paths that are not attacked: the founder alone
                  "road/approval_identity.toml", "APPROVAL.md"],
     "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
@@ -49,6 +50,30 @@ FLOOR = ["web/src/ReportPage.test.tsx"] + [T + f"test_{n}.py" for n in (
     "journey_5_verifier_establishes living_audience member_door member_surface_floor migrations notify_dispatch "
     "notify_token pii pipeline process_export proof_export proof_verify send_policy stale_clock third_party_verifier "
     "understand verification workorder").split()]
+
+
+# The programs road.yml runs (its steps call road/decide.py, which runs road/tier.py), and the other programs that
+# decide whose status counts and who is asked: with everything they import from road/, the founder's (#959).
+RULE_PROGRAMS = ("decide.py", "tier.py", "codeowners.py", "attack_status.py", "approval_status.py")
+
+
+def imports_of(folder, programs):
+    """The files of `folder` that `programs` import, at any depth of the code and transitively, read by syntax
+    tree: an `import x` or `from x import y` (absolute) whose first name is a file `x.py` in that folder."""
+    import ast
+    seen, todo = set(), list(programs)
+    while todo:
+        name = todo.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        with open(os.path.join(folder, name), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read(), name)
+        for node in ast.walk(tree):
+            names = ([a.name for a in node.names] if isinstance(node, ast.Import)
+                     else [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else [])
+            todo += [n.split(".")[0] + ".py" for n in names if os.path.isfile(os.path.join(folder, n.split(".")[0] + ".py"))]
+    return seen
 
 
 def needs_of(changes, **kw):
@@ -73,6 +98,25 @@ class TheMap(unittest.TestCase):
         self.assertEqual(sorted(r["glob"] for r in M["rules"] if r["class"] == "FLOOR"), sorted(FLOOR))
         self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 5))
         self.assertFalse([r["glob"] for r in M["rules"] if r["retired"] and (r["class"] in WALLS or r["class"] == "FLOOR")])
+
+    def test_the_files_that_say_who_must_approve_are_closed_under_import(self):
+        """Every file the rule programs import from road/, however deep, asks for the founder: a change to one runs
+        inside `road`'s own jobs once merged. A later import of a handed-over file turns this red."""
+        reached = imports_of(HERE, RULE_PROGRAMS)
+        self.assertGreaterEqual(reached, set(RULE_PROGRAMS) | {"scan.py", "trust.py"})
+        for name in sorted(reached):
+            with self.subTest(name=name):
+                self.assertIn(tier.classify("road/" + name, M)[0], ("WALL-RULE", "WALL-LAW"))
+        for data in ("path_map.toml", "attack_identity.toml", "approval_identity.toml"):  # and what they read
+            self.assertIn(tier.classify("road/" + data, M)[0], ("WALL-RULE", "WALL-LAW"), data)
+        # the walk sees what it is for: an import of a handed-over file, at any depth of the code, is found
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in (("a.py", "import os, b\n"), ("b.py", "def f():\n    from suite import x\n"),
+                               ("suite.py", ""), ("c.py", "from . import suite\n")):
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            self.assertEqual(imports_of(folder, ["a.py"]), {"a.py", "b.py", "suite.py"})
+            self.assertEqual(tier.classify("road/suite.py", M)[0], "WALL-CHECKS")
 
     def test_the_map_names_every_class_and_the_numbers(self):
         self.assertEqual({r["class"] for r in M["rules"]}, set(tier.NEEDS) - {"UNKNOWN"})
@@ -144,12 +188,16 @@ class OnePath(unittest.TestCase):
         (".github/workflows/ai-code-gates.yml", SAP, "WALL-CHECKS"),
         ("road/path_map.toml", SAF, "WALL-RULE"),  # the map itself changed
         ("road/tier.py", SAF, "WALL-RULE"),
-        (".claude/settings.json", SAP, "WALL-CHECKS"),
-        ("web/.claude/settings.local.json", SAP, "WALL-CHECKS"),  # a session started in web/ would load it
-        (".mcp.json", SAP, "WALL-CHECKS"),
-        ("packages/spine/.mcp.json", SAP, "WALL-CHECKS"),
-        (".codex/config.toml", SAP, "WALL-CHECKS"),
-        ("web/.codex/config.toml", SAP, "WALL-CHECKS"),
+        (".claude/settings.json", F, "WALL-LAW"),       # a harness's settings: the founder's (#959)
+        ("web/.claude/settings.local.json", F, "WALL-LAW"),  # a session started in web/ would load it
+        (".mcp.json", F, "WALL-LAW"),
+        ("packages/spine/.mcp.json", F, "WALL-LAW"),
+        (".codex/config.toml", F, "WALL-LAW"),
+        ("web/.codex/config.toml", F, "WALL-LAW"),
+        (".Claude/Settings.json", F, "WALL-LAW"),
+        ("web/.MCP.json", F, "WALL-LAW"),
+        ("road/.mcp.json", SAFP, "WALL-LAW"),            # under a handed-over folder: still his, and that folder's too
+        (".github/.codex/config.toml", SAFP, "WALL-LAW"),
         ("docs/mcp.json", SA, "UNKNOWN"),  # a file that only looks like it: not a wall; unknown, so the full weight
         ("evals/run_evals.py", SAP, "WALL-CHECKS"),
         ("3_Engineering.md", F, "WALL-LAW"),
@@ -234,7 +282,9 @@ class OnePath(unittest.TestCase):
         (".github/workflows/road.yml/x.yml", SAFP, "WALL-RULE"),
         # an entry file under a handed-over wall is still the law's: the founder's need is never lost where two meet
         ("road/CLAUDE.md", SAFP, "WALL-LAW"),
-        (".claude/CLAUDE.md", SAFP, "WALL-LAW"),          # one harness reads it as the project's instructions
+        (".claude/CLAUDE.md", F, "WALL-LAW"),             # one harness reads it as the project's instructions
+        ("road/scan.py", SAF, "WALL-RULE"),               # imported by road/decide.py
+        ("road/trust.py", SAF, "WALL-RULE"),              # imported by road/tier.py; it reads the widening switch
         (".github/AGENTS.override.md", SAFP, "WALL-LAW"),
         ("road/x/CLAUDE.local.md", SAFP, "WALL-LAW"),
         ("Road/Attack_Identity.toml", F, "WALL-LAW"),
@@ -369,7 +419,7 @@ class OnePath(unittest.TestCase):
         for path, asked in (("road/decide.py", "founder"), (".github/workflows/road.yml", "founder"), ("REVIEW.md", "founder"),
                             ("road/tier.py", "founder"), ("road/path_map.toml", "founder"),
                             (".github/workflows/checks.yml", "approval"), ("evals/run_evals.py", "approval"),
-                            (".claude/settings.json", "approval"), ("road/suite.py", "approval")):
+                            ("road/suite.py", "approval"), ("road/scan.py", "founder"), ("road/trust.py", "founder")):
             for states in (None, widened):
                 r = tier.compute([("M", path)], M, states)
                 self.assertEqual(r["needs"], {"suite": True, "attack": True, "founder": asked == "founder",
@@ -426,9 +476,10 @@ class OnePath(unittest.TestCase):
             T + "test_prompts.py": ["WALL-WORDS"], T + "test_notice_templates.py": ["WALL-WORDS"],
             T + "test_console_panel_sentences.py": ["WALL-WORDS"], T + "test_console_lexicon.py": ["WALL-WORDS"],
             "**DOSSIER**": ["WALL-FOUNDER"], "**/.env*": ["WALL-FOUNDER"], "**/.env*/**": ["WALL-FOUNDER"],
-            "**/CLAUDE.md": ["WALL-LAW"], "**/AGENTS.md": ["WALL-LAW"], "**/CLAUDE.*.md": ["WALL-LAW"], "**/AGENTS.*.md": ["WALL-LAW"]})
+            "**/CLAUDE.md": ["WALL-LAW"], "**/AGENTS.md": ["WALL-LAW"], "**/CLAUDE.*.md": ["WALL-LAW"], "**/AGENTS.*.md": ["WALL-LAW"],
+            "**/.claude/**": ["WALL-LAW"], "**/.mcp.json": ["WALL-LAW"], "**/.codex/**": ["WALL-LAW"]})  # a harness's (#959)
         # and the classes themselves: all that a rule under a tests folder can give, but the founder's, need attack
-        for klass in ("TEST", "PRODUCT", "INSTRUMENT", "FLOOR", "FLOOR-TEST", "WALL-CHECKS", "UNKNOWN"):
+        for klass in ("TEST", "PRODUCT", "INSTRUMENT", "FLOOR", "FLOOR-TEST", "WALL-CHECKS", "WALL-RULE", "UNKNOWN"):
             self.assertIn("attack", tier.NEEDS[klass], klass)
         self.assertEqual(tier.LADDER_CLASSES, ("PRODUCT", "TEST"))  # a retired name is off the ladder: attacked before the merge
 
@@ -519,14 +570,15 @@ class WhoIsAsked(unittest.TestCase):
                 self.assertEqual(out["classes"], {"WALL-RULE": 1})
                 self.assertIn("needs the fast checks and suite, attack, founder", out["line"])
         for path in ("3_Engineering.md", "OPERATIONS.md", "CLAUDE.md", "AGENTS.md", "APPROVAL.md", "Approval.md",
+                     ".claude/settings.json", "web/.claude/settings.local.json", ".mcp.json", "x/.codex/config.toml",
                      "road/approval_identity.toml", "road/attack_identity.toml", "sheets/a.md", "x/MY_DOSSIER.md"):
             with self.subTest(path=path):
                 self.assertEqual(self.asked(path)[0], F)
 
     def test_the_other_checks_his_words_and_the_probes_ask_for_an_approval_and_not_the_founder(self):
-        for path, want in (("road/suite.py", SAP), ("road/scan.py", SAP), ("road/trust.py", SAP), ("road/check-fast", SAP),
+        for path, want in (("road/suite.py", SAP), ("road/check-fast", SAP),
                            ("road/test_road.py", SAP), (".github/workflows/checks.yml", SAP), ("evals/run_evals.py", SAP),
-                           (".claude/settings.json", SAP), ("PROMPTS_RATIFICATION.md", SP), (T + "test_prompts.py", SP),
+                           ("PROMPTS_RATIFICATION.md", SP), (T + "test_prompts.py", SP),
                            ("design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html", SP),
                            ("db/apply_harness.py", SAP), (T + "test_policy_floors.py", SAP)):
             with self.subTest(path=path):

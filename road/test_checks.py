@@ -303,7 +303,9 @@ class CodeOwners(Tmp):
                      "/road/attack_identity.toml", "/1_Vision.md", "/3_Engineering.md", "/GOAL.md", "/OPERATIONS.md",
                      "**/CLAUDE.md", "**/AGENTS.md", "/sheets/", "*DOSSIER*"):
             self.assertIn(want, patterns)
-        for gone in ("/road/", "/.github/", "/evals/run_evals.py", "/.claude/", "**/.gitignore", "/PROMPTS_RATIFICATION.md",
+        for want in ("/road/scan.py", "/road/trust.py", "/.claude/", "**/.claude/", "**/.mcp.json", "**/.codex/"):
+            self.assertIn(want, patterns)
+        for gone in ("/road/", "/.github/", "/evals/run_evals.py", "**/.gitignore", "/PROMPTS_RATIFICATION.md",
                      "/packages/spine/tests/test_prompts.py", "/db/apply_harness.py",
                      "/packages/spine/tests/test_policy_floors.py", "/design/console/DESIGN.md"):
             self.assertNotIn(gone, patterns)
@@ -1106,16 +1108,49 @@ class ApprovalOnTheRoad(Tmp):
         self.base = commit(self.repo, "the start", **{"README.md": "x\n"})
         self.road = road_copy(self.dir, self.base)
 
-    def plan(self, files, event="pull_request_target", mode=""):
+    def plan(self, files, event="pull_request_target", mode="", code=0):
         git(self.repo, "checkout", "-q", "--detach", self.base)
         head = commit(self.repo, "a change", **files)
         out = put(self.dir, "out.txt")
         done = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "plan", "--event", event,
                                *(["--mode", mode] if mode else []), "--base", self.base, "--head", head, "--repo", self.repo],
                               capture_output=True, text=True, env=dict(os.environ, GITHUB_OUTPUT=out))
-        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
         with open(out, encoding="utf-8") as fh:
-            return dict(line.rstrip("\n").split("=") for line in fh), done.stdout
+            return dict(line.rstrip("\n").split("=") for line in fh), done.stdout + done.stderr
+
+    def test_a_twin_of_a_path_he_keeps_that_the_code_owner_file_cannot_see_fails_the_tier_job(self):
+        """The founder's twin guard is in `road` itself (main's decide.py, no code of the change): a changed path on
+        which a wall that asks for him stands at a name the code-owner file cannot see fails `plan` under
+        pull_request_target, in words. Its canonical spelling passes; a twin of a handed-over path, which the tier
+        already reads as its wall and `road` holds, does not trip it."""
+        for files, shown_as in (({"Road/Tier.py": "1\n"}, "Road/Tier.py"),                  # a rule file
+                                ({".GitHub/workflows/Road.yml": "1\n"}, ".GitHub/workflows/Road.yml"),
+                                ({"3_ENGINEERING.md": "1\n"}, "3_ENGINEERING.md"),          # a law file
+                                ({"docs/Claude.md": "1\n"}, "docs/Claude.md"),
+                                ({"road/Approval_Identity.toml": "1\n"}, "road/Approval_Identity.toml"),
+                                ({"ROAD/suite.py": "1\n"}, "ROAD/suite.py"),                # a folder that holds one
+                                ({"Sheets/a.md": "1\n"}, "changed path 1 of 1"),            # his own: not named
+                                ({"README.md": "1\n", ".Claude/settings.json": "1\n"}, ".Claude/settings.json")):
+            with self.subTest(files=files):
+                got, said = self.plan(files, code=1)
+                self.assertIn("the code-owner file cannot see", said)
+                self.assertIn(shown_as, said)
+                self.assertIn("`road` fails", said)
+                self.assertEqual(got["founder"], "true" if "ROAD/suite.py" not in files else "false")
+                if shown_as.startswith("changed path"):
+                    self.assertNotIn("Sheets/a.md", said)
+        for files in ({"road/tier.py": "1\n"}, {".github/workflows/road.yml": "1\n"}, {"3_Engineering.md": "1\n"},
+                      {"docs/CLAUDE.md": "1\n"}, {"road/suite.py": "1\n"}, {"sheets/a.md": "1\n"},
+                      {".claude/settings.json": "1\n"},
+                      {"EVALS/run_evals.py": "1\n"}, {"DB/Apply_Harness.py": "1\n"}, {"Prompts_Ratification.md": "1\n"}):
+            with self.subTest(files=files):
+                got, said = self.plan(files)
+                self.assertNotIn("the code-owner file cannot see", said)
+        # under the other events plan does not hold it: there checks.yml's own road/check-fast fails such a change
+        for event, mode in (("pull_request", "NO-QUEUE"), ("merge_group", "QUEUE"), ("push", "QUEUE")):
+            with self.subTest(event=event):
+                self.plan({"Road/Tier.py": "1\n"}, event, mode)
 
     def verdict(self, outputs, **results):
         needs = {"tier": {"result": "success", "outputs": outputs}}
@@ -1179,11 +1214,12 @@ class ApprovalOnTheRoad(Tmp):
         done = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "plan", "--event", "pull_request_target",
                                "--base", self.base, "--head", "0" * 40, "--repo", self.repo], capture_output=True, text=True,
                               env=dict(os.environ, GITHUB_OUTPUT=out))
-        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.returncode, 1, done.stderr)  # the founder's twin guard cannot run either: the job fails
         with open(out, encoding="utf-8") as fh:
             got = dict(line.rstrip("\n").split("=") for line in fh)
         self.assertEqual((got["founder"], got["approval"], got["run_attack"], got["run_approval"]), ("true",) * 4)
         self.assertIn("could not be computed", done.stdout)
+        self.assertIn("the guard of the founder's paths could not run", done.stdout)
 
     def test_run_approval_under_each_event_and_mode(self):
         flags = dict(suite=True, attack=True, founder=False, approval=True, attack_after_merge=False)
