@@ -3,7 +3,7 @@
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the two workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
 import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -229,6 +229,16 @@ class Scan(Tmp):
                                  ["a message", f"a message with {KEY}"])
         self.assertEqual(found, ["key shape at a/b.txt:2", "key shape at commit message 2:1"])
         self.assertNotIn(KEY, " ".join(found))
+
+    def test_a_file_open_error_is_a_scan_finding(self):
+        put(self.dir, "notes.txt", "fictional notes\n")
+        changes = [("M", "notes.txt")]
+        with patch.object(scan, "open", create=True, side_effect=PermissionError("fictional open error")):
+            self.assertEqual(scan.scan_change(self.dir, changes),
+                             ["could not read file contents (changed path 1 of 1)"])
+        with patch.object(scan, "open", create=True, side_effect=RuntimeError("fictional program error")):
+            with self.assertRaisesRegex(RuntimeError, "fictional program error"):
+                scan.scan_change(self.dir, changes)
 
     def test_only_a_path_the_caller_calls_his_is_left_unopened(self):
         put(self.dir, "sheets/x.md", KEY)
@@ -1156,6 +1166,27 @@ class Fast(Tmp):
         self.assertEqual([line for line in lines if line.lstrip().startswith("::")], [])  # no line is a command to the runner
         checks = {m.group(2): m.group(1) for m in (re.match(r"(ok|note|FAIL) +[0-9.]+s  ([^:]+):", line) for line in lines) if m}
         return code, checks, lines[-1]
+
+    def test_check_fast_reports_read_errors_by_changed_path_ordinal(self):
+        tree = self.made_tree()
+        unreadable = put(tree, "notes.txt", "fictional notes\n")
+        commit(tree, "fictional inventory", **{"intro.txt": "fictional introduction\n", "result.txt": KEY})
+        blocked_file = mock_open()
+        blocked_file.return_value.read.side_effect = OSError(5, "fictional read error", "fictional details.txt")
+
+        def open_for_scan(path, *args, **kwargs):
+            if path == unreadable:
+                return blocked_file(path, *args, **kwargs)
+            return open(path, *args, **kwargs)
+
+        for history in ([], ["--history", tree]):
+            with self.subTest(using_history=bool(history)), contextlib.redirect_stdout(io.StringIO()) as out:
+                with patch.object(scan, "open", create=True, side_effect=open_for_scan):
+                    self.assertEqual(fast.main(["--tree", tree, *history]), 1)
+                line = next(line for line in out.getvalue().splitlines() if "  scan: " in line)
+                self.assertTrue(line.startswith("FAIL"))
+                self.assertEqual(line.split("  scan: ", 1)[1],
+                                 "could not read file contents (changed path 2 of 3); key shape at result.txt:1")
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()

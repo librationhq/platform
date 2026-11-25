@@ -5,8 +5,8 @@ author chose is printed.
 The key and secret shapes (`KEYS`) are the landing tool's disclosure scan's (`tools/landing/scan.py`), which
 leaves the tree. Every changed path is scanned: its name, and its contents when it is a plain file in the tree
 (the net change, not each commit on the way to it). A path with a control character in its name is itself a
-finding and is not opened. A home-directory finding names the location and suggests a cure. A file name
-containing a home-directory path is identified by its position in the list of changed paths.
+finding and is not opened. A home-directory finding names the location and suggests a cure. The position in
+the list of changed paths identifies unreadable files and file names containing home-directory paths.
 
 ONE kind of path is not opened and not tested: one the CALLER says is the founder's own (`his`; road/check-fast
 passes the path map's answer, class WALL-FOUNDER). Nothing here decides that from a name: a folder that only looks
@@ -74,8 +74,13 @@ def scan_change(tree, changes, messages=(), his=lambda path: False):
         found += scan_text(f"the name of {name_label}", path)
         full = os.path.join(tree, path)
         if status[:1] != "D" and os.path.isfile(full) and not os.path.islink(full):
-            with open(full, encoding="utf-8", errors="replace") as fh:
-                found += scan_text(file_label, fh.read())
+            try:
+                with open(full, encoding="utf-8", errors="replace") as fh:
+                    contents = fh.read()
+            except OSError:
+                found.append(f"could not read file contents (changed path {k} of {len(changes)})")
+            else:
+                found += scan_text(file_label, contents)
     for k, message in enumerate(messages, 1):
         found += scan_text(f"commit message {k}", message)
     return found
