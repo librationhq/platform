@@ -41,7 +41,10 @@ BEGIN;
 CREATE TABLE spine.unread_batches (
     tenant_id     uuid NOT NULL REFERENCES spine.tenants (tenant_id),
     batch_id      uuid NOT NULL DEFAULT gen_random_uuid(),
-    formed_at     timestamptz NOT NULL DEFAULT now(),
+    -- the moment the row is written, under the organ's campus lock: never
+    -- the transaction's start (now()), which a worker set aside between its
+    -- start and that lock would make older than a batch written before it
+    formed_at     timestamptz NOT NULL DEFAULT clock_timestamp(),
     card_ids      uuid[] NOT NULL DEFAULT '{}',
     queued_count  integer NOT NULL DEFAULT 0,
     clock_minutes integer NOT NULL,
