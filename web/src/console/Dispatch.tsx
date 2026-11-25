@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
-  useConsoleRead, useDraft, useSessionCheck, type SessionCheck,
+  useAct, useConsoleRead, useDraft,
 } from './session'
 
 // THE DISPATCHER LANE — the console surface where a named human sees and
@@ -216,15 +216,15 @@ function HoldToSign(
  *  surfaced whole (§7.3 — never narrowed), a machine fallback only when a
  *  response carries no sentence at all (⚑ build-authored fallbacks). */
 async function post(url: string, body: unknown, fallback: string,
-                    askSeam: SessionCheck) {
-  const r = await fetch(url, {
+                    answer: (r: Response) => Response) {
+  // The act's answer passes through its `useAct` (ruling 213, issue 534): a
+  // 401 asks the session seam, and an accepted act empties the drafts it
+  // carried. The act still throws its own refusal below.
+  const r = answer(await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  })
-  // A 401 asks the session seam (ruling 213, issue 534 round two); the act
-  // still throws its own refusal below and is never shown as done.
-  if (r.status === 401) askSeam()
+  }))
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
     // A validation 422's detail is a LIST, not a sentence — only a
@@ -254,7 +254,7 @@ function AckPageAct(
   { p, seat, onActed }:
   { p: DispatchPage; seat: Seat | null; onActed: () => void },
 ) {
-  const askSeam = useSessionCheck()
+  const answer = useAct()
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   async function commit() {
@@ -265,7 +265,7 @@ function AckPageAct(
       // extra=forbid) — the actor comes from the session or the request
       // is refused.
       await post(`/api/console/pages/${p.page_id}/acknowledge`, {},
-                 'the acknowledgment was refused', askSeam)
+                 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
@@ -311,9 +311,12 @@ function ManualFallbackAct(
   { p, seat, onActed }:
   { p: DispatchPage; seat: Seat | null; onActed: () => void },
 ) {
-  const askSeam = useSessionCheck()
-  const [outcome, setOutcome] = useState<ManualOutcome>('')
+  // the outcome is kept with the reference: without it the reference's box
+  // is not on screen, and choosing again empties it
+  const [chosen, setOutcome] = useDraft(`manual-outcome:${p.page_id}`)
+  const outcome = chosen as ManualOutcome
   const [reachedRef, setReachedRef] = useDraft(`manual:${p.page_id}`)
+  const answer = useAct(setOutcome, setReachedRef)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const ready = outcome !== '' && !sending &&
@@ -327,7 +330,7 @@ function ManualFallbackAct(
         ? { outcome, reached_ref: reachedRef }
         : { outcome }
       await post(`/api/console/pages/${p.page_id}/manual-fallback`, body,
-                 'the manual-path record was refused', askSeam)
+                 'the manual-path record was refused', answer)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
@@ -411,8 +414,8 @@ function OnBehalfAct(
   { a, seat, onActed }:
   { a: DispatchAssignment; seat: Seat; onActed: () => void },
 ) {
-  const askSeam = useSessionCheck()
   const [reason, setReason] = useDraft(`on-behalf:${a.assignment_id}`)
+  const answer = useAct(setReason)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const ready = hasVisibleCharacter(reason) && !sending
@@ -425,7 +428,7 @@ function OnBehalfAct(
       // witnessed operator, `for` is the assignee on the row).
       await post(
         `/api/console/assignments/${a.assignment_id}/acknowledge-on-behalf`,
-        { reason }, 'the close was refused', askSeam)
+        { reason }, 'the close was refused', answer)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
@@ -489,9 +492,9 @@ function ReassignAct(
   { a, seat, onActed }:
   { a: DispatchAssignment; seat: Seat; onActed: () => void },
 ) {
-  const askSeam = useSessionCheck()
   const [reason, setReason] = useDraft(`reassign:${a.assignment_id}`)
   const [assignee, setAssignee] = useDraft(`reassign-to:${a.assignment_id}`)
+  const answer = useAct(setReason, setAssignee)
   // The ratified default, the assign form's own (seed #12, D-048).
   const [minutes, setMinutes] = useState('30')
   const [sending, setSending] = useState(false)
@@ -509,7 +512,7 @@ function ReassignAct(
       await post(`/api/console/assignments/${a.assignment_id}/reassign`,
                  { assignee_ref: assignee.trim(), ack_minutes: mins,
                    reason },
-                 'the reassignment was refused', askSeam)
+                 'the reassignment was refused', answer)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
@@ -588,7 +591,7 @@ function AckAssignmentAct(
   { a, seat, onActed }:
   { a: DispatchAssignment; seat: Seat | null; onActed: () => void },
 ) {
-  const askSeam = useSessionCheck()
+  const answer = useAct()
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   async function commit() {
@@ -596,7 +599,7 @@ function AckAssignmentAct(
     setRefused(null)
     try {
       await post(`/api/console/assignments/${a.assignment_id}/acknowledge`,
-                 {}, 'the acknowledgment was refused', askSeam)
+                 {}, 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
@@ -640,9 +643,9 @@ function AckAssignmentAct(
 function AssignAct(
   { seat, onActed }: { seat: Seat | null; onActed: () => void },
 ) {
-  const askSeam = useSessionCheck()
   const [card, setCard] = useDraft('assign-card')
   const [assignee, setAssignee] = useDraft('assign-to')
+  const answer = useAct(setCard, setAssignee)
   // THE DEFAULT IS THE FOUNDER'S RATIFIED NUMBER, not an invention:
   // seed #12's assignment-ack clock, 30 min urgent (D-048, 2026-07-28)
   // — the same pair 0115's escalation clocks borrow. The field stays
@@ -669,9 +672,7 @@ function AssignAct(
       // FORBIDS a body that names one (`AssignIn`, extra=forbid).
       await post(`/api/console/cards/${card.trim()}/assign`,
                  { assignee_ref: assignee.trim(), ack_minutes: mins },
-                 'the assignment was refused', askSeam)
-      setCard('')
-      setAssignee('')
+                 'the assignment was refused', answer)
       setMinutes('30')  // back to the ratified default, not to empty
       onActed()
     } catch (err) {

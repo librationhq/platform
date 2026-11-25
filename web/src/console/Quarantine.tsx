@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
-import { useConsoleRead, useDraft, useSessionCheck } from './session'
+import { useAct, useConsoleRead, useDraft } from './session'
 
 // WHAT THE MACHINE DESTROYED — the OPEN `spine.staging_quarantine` rows for
 // this campus, and the named human who can put one back. Read from
@@ -158,8 +158,8 @@ function ReadmitAct(
   { q: Quarantined; seat: Seat | null
     onReadmitted: (disposition: string) => void },
 ) {
-  const askSeam = useSessionCheck()
   const [reason, setReason] = useDraft(`readmit:${q.quarantine_id}`)
+  const answer = useAct(setReason)
   const [holding, setHolding] = useState(false)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -178,7 +178,7 @@ function ReadmitAct(
     setSending(true)
     setRefused(null)
     try {
-      const r = await fetch(
+      const r = answer(await fetch(
         `/api/console/quarantine/${q.quarantine_id}/readmit`,
         {
           method: 'POST',
@@ -188,8 +188,7 @@ function ReadmitAct(
           // comes from the session or the request is refused.
           body: JSON.stringify({ reason }),
         },
-      )
-      if (r.status === 401) askSeam()
+      ))
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Entry } from './Entry'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
-import { useConsoleRead, useDraft, useSessionCheck } from './session'
+import { useAct, useConsoleRead, useDraft } from './session'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -397,8 +397,8 @@ function SignPanel(
   { n, seat, onSigned }:
   { n: CardNotice; seat: Seat | null; onSigned: () => void },
 ) {
-  const askSeam = useSessionCheck()
   const [reason, setReason] = useDraft(`sign:${n.notice_id}`)
+  const answer = useAct(setReason)
   const [holding, setHolding] = useState(false)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -417,15 +417,14 @@ function SignPanel(
     setSending(true)
     setRefused(null)
     try {
-      const r = await fetch(`/api/console/notices/${n.notice_id}/approve`, {
+      const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no approver
         // field here and the server FORBIDS one (`ApproveIn`, extra=forbid) —
         // the name comes from the session or the request is refused.
         body: JSON.stringify({ reason }),
-      })
-      if (r.status === 401) askSeam()
+      }))
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -694,8 +693,8 @@ function RefusePanel(
   { n, seat, onRefused }:
   { n: CardNotice; seat: Seat | null; onRefused: () => void },
 ) {
-  const askSeam = useSessionCheck()
   const [reason, setReason] = useDraft(`reject:${n.notice_id}`)
+  const answer = useAct(setReason)
   const [holding, setHolding] = useState(false)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -714,15 +713,14 @@ function RefusePanel(
     setSending(true)
     setRefused(null)
     try {
-      const r = await fetch(`/api/console/notices/${n.notice_id}/reject`, {
+      const r = answer(await fetch(`/api/console/notices/${n.notice_id}/reject`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // A REASON AND NOTHING ELSE. There is no refuser field here and the
         // server FORBIDS one (`RejectIn`, extra=forbid) — the name comes from
         // the session or the request is refused.
         body: JSON.stringify({ reason }),
-      })
-      if (r.status === 401) askSeam()
+      }))
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null

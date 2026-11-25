@@ -14,7 +14,7 @@ import { Quarantine } from './Quarantine'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
 import {
-  Drafts, SessionEnds, useConsoleRead, useDraft, useSessionCheck,
+  Drafts, SessionEnds, useAct, useConsoleRead, useDraft,
   type DraftStore,
 } from './session'
 
@@ -411,9 +411,11 @@ function FreezeSwitch(
     onMoved: (next: SendPosture) => void },
 ) {
   const throwing = !posture.frozen_for_campus
-  const askSeam = useSessionCheck()
   const [uncovered, setUncovered] = useState(false)
-  const [reason, setReason] = useDraft('freeze')
+  // keyed on the direction too: words typed to stop every send must never
+  // stand under the lift (one switch, two acts; round three)
+  const [reason, setReason] = useDraft(`freeze:${throwing ? 'throw' : 'lift'}`)
+  const answer = useAct(setReason)
   const [holding, setHolding] = useState(false)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -432,7 +434,7 @@ function FreezeSwitch(
     setSending(true)
     setRefused(null)
     try {
-      const r = await fetch(
+      const r = answer(await fetch(
         throwing
           ? '/api/console/send-posture/freeze'
           : '/api/console/send-posture/freeze/lift',
@@ -444,8 +446,7 @@ function FreezeSwitch(
           // — the name comes from the session or the request is refused.
           body: JSON.stringify({ reason }),
         },
-      )
-      if (r.status === 401) askSeam()
+      ))
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -459,7 +460,6 @@ function FreezeSwitch(
       // server's reading and never from an assumption made here about what
       // the act must have done.
       onMoved((await r.json()) as SendPosture)
-      setReason('')
       setUncovered(false)
     } catch (err) {
       setRefused((err as Error).message)
@@ -836,7 +836,10 @@ export function ConsoleShell() {
   // HER TYPED WORDS, in this page's memory only (never browser storage: a
   // reason can hold a person's words), under the seat that typed them. They
   // outlive a session that ended, so the same seat signing in again gets
-  // them back; a different seat signing in drops every other seat's words.
+  // them back; a different seat signing in drops every other seat's words;
+  // and the moment the server accepts the act they were typed for, they are
+  // emptied (`session.ts::useAct`, round three): a draft survives a refusal,
+  // never its own act.
   const words = useRef(new Map<string, string>())
   useEffect(() => {
     if (typist === null) return
@@ -864,9 +867,9 @@ export function ConsoleShell() {
   // When the seam confirms, the reads unmount and the sign-in stands in
   // their place carrying the seam's own sentence, announced and focused.
   // BACK WHERE SHE WAS: the card rides the URL (`?card=`), so signing in
-  // again re-reads the same card. What does NOT come back: a draft typed into
-  // an act panel, and the scroll position; those panels unmount with the
-  // reads.
+  // again re-reads the same card. What does NOT come back: the scroll
+  // position (the panels unmount with the reads). A draft typed into an act
+  // panel DOES come back to the same seat (the store above, round two).
   const reading = seat.at === 'in'
   const painted = reading || seat.at === 'loading'
   const who = seat.at === 'in' ? seat.who : null

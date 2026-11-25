@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
-import { useConsoleRead, useDraft, useSessionCheck } from './session'
+import { useAct, useConsoleRead, useDraft } from './session'
 
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
 // (safety fork #2). An unreached HIGH-NEED person landing LOUDLY on the
@@ -147,8 +147,8 @@ function ResolveAct(
   { e, seat, onResolved }:
   { e: Escalation; seat: Seat | null; onResolved: () => void },
 ) {
-  const askSeam = useSessionCheck()
   const [reason, setReason] = useDraft(`close:${e.task_id}`)
+  const answer = useAct(setReason)
   const [holding, setHolding] = useState(false)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -167,7 +167,7 @@ function ResolveAct(
     setSending(true)
     setRefused(null)
     try {
-      const r = await fetch(
+      const r = answer(await fetch(
         `/api/console/escalations/${e.task_id}/resolve`,
         {
           method: 'POST',
@@ -177,8 +177,7 @@ function ResolveAct(
           // — the name comes from the session or the request is refused.
           body: JSON.stringify({ reason }),
         },
-      )
-      if (r.status === 401) askSeam()
+      ))
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null

@@ -30,15 +30,6 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
   )
 }
 
-// AN ACT ASKS TOO (round two of issue 534). The console reads on mount and
-// after an act, so the way a person meets "my session ended while the
-// console was open" is almost always an ACT. Every act checks its own
-// answer: `if (r.status === 401) askSeam()`. The act still shows its own
-// refusal and is never shown as done; the console never re-sends it.
-export function useSessionCheck(): SessionCheck {
-  return useContext(SessionEnds)
-}
-
 // HER TYPED WORDS OUTLIVE A SESSION THAT ENDED, IN THIS PAGE'S MEMORY ONLY.
 // A reason can hold a person's words, so it is never written to browser
 // storage: the shell keeps a map in memory, scoped to the seat that typed
@@ -46,6 +37,12 @@ export function useSessionCheck(): SessionCheck {
 // When the session ends the act panels unmount; when the same seat signs in
 // again each panel's well is handed back what she had typed. Outside the
 // shell there is no store and this is plain component state.
+//
+// A KEY NAMES ONE ACT ON ONE ITEM (round three): the item's own id, never a
+// position, and the act's direction where one control offers two (the
+// freeze switch's throw and lift). A key that changes while the form stands
+// reads the new key's words, so words are only ever shown beside the act
+// they were typed for.
 export type DraftStore = {
   get: (key: string) => string
   set: (key: string, value: string) => void
@@ -55,10 +52,43 @@ export const Drafts = createContext<DraftStore | null>(null)
 
 export function useDraft(key: string): [string, (value: string) => void] {
   const store = useContext(Drafts)
-  const [value, setValue] = useState(() => (store ? store.get(key) : ''))
+  const [held, setHeld] = useState(() => ({
+    key, value: store ? store.get(key) : '',
+  }))
+  const value = held.key === key ? held.value : (store ? store.get(key) : '')
   const set = useCallback((next: string) => {
     store?.set(key, next)
-    setValue(next)
+    setHeld({ key, value: next })
   }, [store, key])
   return [value, set]
+}
+
+// EVERY CONSOLE ACT'S ANSWER PASSES HERE, AND THE ONE RULE FOR HER WORDS
+// LIVES HERE (issue 534, rounds two and three). An act hands this hook the
+// setters of the drafts it carries, and passes its answer through what it
+// returns: `const r = answer(await fetch(...))`.
+//   * 401: the act asks the session seam, as every read does. The act still
+//     shows its own refusal and is never shown as done; the console never
+//     re-sends it.
+//   * THE SERVER ACCEPTED THE ACT (`r.ok`): every draft it carried is emptied,
+//     there and then. A draft exists to survive a REFUSAL (a 401 and the
+//     sign-in after it, a 409, a network failure: anything that leaves the
+//     act undone), never the act it was typed for: a box that showed the
+//     words just sealed would offer them as unsent, and one more hold would
+//     seal a second act in her name that nobody made (round two's blocking
+//     finding: an attempt to reach a person, recorded twice). Emptied on the
+//     acceptance, not on what follows it: a 200 whose body or whose re-read
+//     fails is still an act that happened.
+// `test_console_design.py` fails for a `useDraft` setter that its component
+// does not hand to its `useAct`.
+export function useAct(
+  ...words: Array<(value: string) => void>
+): (r: Response) => Response {
+  const check = useContext(SessionEnds)
+  return useCallback((r: Response) => {
+    if (r.status === 401) check()
+    if (r.ok) for (const set of words) set('')
+    return r
+  // the setters are this act's own, fixed in number at its call site
+  }, [check, ...words])
 }
