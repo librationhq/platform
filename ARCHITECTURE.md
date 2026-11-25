@@ -287,6 +287,7 @@ partial path shown. **Ownership is a typed assignment**: `{owner_ref,
 accepted_sla, ack_deadline}`; acknowledgment clocks start at assignment;
 `route.resolved` / `route.exception` sealed. AI never routes — it classified;
 the graph routes; a human can always override (override recorded with reason).
+A routing-exception override can resolve the exception while leaving an acknowledged assignment in place, and the platform refuses to reassign acknowledged work pending the founder's ruling on taking it away (VOID, ruling 245).
 
 ### 5.3 Work order — integrate-first as a typed projection
 

@@ -14,6 +14,7 @@ import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Escalations, HOLD_MS } from './Escalations'
+import { SessionEnds } from './session'
 import type { Escalation, OpenEscalations, Seat } from './Escalations'
 
 const N1 = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -503,4 +504,30 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       expect(said).toContain(shown)
       expect(said).not.toContain('[object Object]')
     })
+})
+
+
+// ── ruling 213 (issue 534, round two): an ACT answered 401 asks the session
+// seam, as every read does, and the act is not shown as done ──────────────
+describe('an act answered 401 asks the session seam', () => {
+  it('the close, refused for want of a session, asks the seam once and stays '
+     + 'undone', async () => {
+    const asked = vi.fn()
+    const calls = mockWire(
+      { escalations: [esc({ member_ref: 'esc-to-close' })] } as OpenEscalations,
+      [{ detail: 'this seat has no witnessed session — an operator must sign in.' }, 401])
+    const { container } = render(
+      <SessionEnds.Provider value={asked}>
+        <main className="console"><Escalations seat={SEAT} /></main>
+      </SessionEnds.Provider>)
+    await waitFor(() => expect(container.querySelector('.esccard')).toBeTruthy())
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'reached her by phone' } })
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
+                  { timeout: HOLD_MS * 3 })
+    expect(container.querySelector('.escact .refused')).toBeTruthy()
+    expect(posts(calls)).toHaveLength(1)
+    expect(container.textContent).toContain('esc-to-close')
+  })
 })

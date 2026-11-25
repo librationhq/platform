@@ -28,7 +28,8 @@ below reads as its reach guard, one function for both. The unit's census
 measured no outward explanation surface at this base for it to gate
 *(corrected 2026-11-04: under the census's classes only;
 `console_api.py::console_card_notices` is classed by its intended audience
-and needs no session until ruling 213's QG-1 gates it, root's)*, and
+and needs no session until ruling 213's QG-1 gates it, root's; gated
+since 2026-11-24, #534)*, and
 D-031's floored early release is still not built (its event word awaits
 ratification).
 """
