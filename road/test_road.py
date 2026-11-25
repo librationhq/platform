@@ -24,12 +24,12 @@ WALLS = {
     "WALL-RULE": ["road/tier.py", "road/decide.py", "road/path_map.toml", "road/codeowners.py", "road/attack_status.py",
                   "road/approval_status.py", ".github/workflows/road.yml", ".github/CODEOWNERS", "CODEOWNERS",
                   "docs/CODEOWNERS", "REVIEW.md", "**/.gitattributes", "**/.lfsconfig",
-                  "road/scan.py", "road/trust.py"],  # what the rule programs import: closed under import (below)
+                  "road/scan.py", "road/trust.py",  # what the rule programs import: closed under import (below)
+                  ".claude/**", "**/.claude/**", "**/.mcp.json", "**/.codex/**"],  # a harness's settings (#959)
     "WALL-CHECKS": [".github/**", "road/**", "evals/run_evals.py",
                     "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore"],
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
                  "session/harness", "session/harness/**",
-                 ".claude/**", "**/.claude/**", "**/.mcp.json", "**/.codex/**",  # harness settings: his (#959)
                  "road/attack_identity.toml",  # the check paths that are not attacked: the founder alone
                  "road/approval_identity.toml", "APPROVAL.md"],
     "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
@@ -188,16 +188,18 @@ class OnePath(unittest.TestCase):
         (".github/workflows/ai-code-gates.yml", SAP, "WALL-CHECKS"),
         ("road/path_map.toml", SAF, "WALL-RULE"),  # the map itself changed
         ("road/tier.py", SAF, "WALL-RULE"),
-        (".claude/settings.json", F, "WALL-LAW"),       # a harness's settings: the founder's (#959)
-        ("web/.claude/settings.local.json", F, "WALL-LAW"),  # a session started in web/ would load it
-        (".mcp.json", F, "WALL-LAW"),
-        ("packages/spine/.mcp.json", F, "WALL-LAW"),
-        (".codex/config.toml", F, "WALL-LAW"),
-        ("web/.codex/config.toml", F, "WALL-LAW"),
-        (".Claude/Settings.json", F, "WALL-LAW"),
-        ("web/.MCP.json", F, "WALL-LAW"),
-        ("road/.mcp.json", SAFP, "WALL-LAW"),            # under a handed-over folder: still his, and that folder's too
-        (".github/.codex/config.toml", SAFP, "WALL-LAW"),
+        (".claude/settings.json", SAF, "WALL-RULE"),       # a harness's settings: today's weight, the founder's (#959)
+        ("web/.claude/settings.local.json", SAF, "WALL-RULE"),  # a session started in web/ would load it
+        (".mcp.json", SAF, "WALL-RULE"),
+        ("packages/spine/.mcp.json", SAF, "WALL-RULE"),
+        (".codex/config.toml", SAF, "WALL-RULE"),
+        ("web/.codex/config.toml", SAF, "WALL-RULE"),
+        (".claude/hooks/x.sh", SAF, "WALL-RULE"),          # code that runs in a session: attacked, and his
+        (".Claude/Settings.json", SAF, "WALL-RULE"),
+        ("web/.MCP.json", SAF, "WALL-RULE"),
+        ("road/.mcp.json", SAF, "WALL-RULE"),              # under a handed-over folder: still his
+        (".github/.codex/config.toml", SAF, "WALL-RULE"),
+        ("road/x/.claude/settings.json", SAF, "WALL-RULE"),
         ("docs/mcp.json", SA, "UNKNOWN"),  # a file that only looks like it: not a wall; unknown, so the full weight
         ("evals/run_evals.py", SAP, "WALL-CHECKS"),
         ("3_Engineering.md", F, "WALL-LAW"),
@@ -280,7 +282,7 @@ class OnePath(unittest.TestCase):
         (".github/workflows/road.yml/x.yml", SAFP, "WALL-RULE"),
         # an entry file under a handed-over wall is still the law's: the founder's need is never lost where two meet
         ("road/CLAUDE.md", SAFP, "WALL-LAW"),
-        (".claude/CLAUDE.md", F, "WALL-LAW"),             # one harness reads it as the project's instructions
+        (".claude/CLAUDE.md", SAF, "WALL-RULE"),          # one harness reads it as the project's instructions
         ("road/scan.py", SAF, "WALL-RULE"),               # imported by road/decide.py
         ("road/trust.py", SAF, "WALL-RULE"),              # imported by road/tier.py; it reads the widening switch
         (".github/AGENTS.override.md", SAFP, "WALL-LAW"),
@@ -474,8 +476,7 @@ class OnePath(unittest.TestCase):
             T + "test_prompts.py": ["WALL-WORDS"], T + "test_notice_templates.py": ["WALL-WORDS"],
             T + "test_console_panel_sentences.py": ["WALL-WORDS"], T + "test_console_lexicon.py": ["WALL-WORDS"],
             "**DOSSIER**": ["WALL-FOUNDER"], "**/.env*": ["WALL-FOUNDER"], "**/.env*/**": ["WALL-FOUNDER"],
-            "**/CLAUDE.md": ["WALL-LAW"], "**/AGENTS.md": ["WALL-LAW"], "**/CLAUDE.*.md": ["WALL-LAW"], "**/AGENTS.*.md": ["WALL-LAW"],
-            "**/.claude/**": ["WALL-LAW"], "**/.mcp.json": ["WALL-LAW"], "**/.codex/**": ["WALL-LAW"]})  # a harness's (#959)
+            "**/CLAUDE.md": ["WALL-LAW"], "**/AGENTS.md": ["WALL-LAW"], "**/CLAUDE.*.md": ["WALL-LAW"], "**/AGENTS.*.md": ["WALL-LAW"]})
         # and the classes themselves: all that a rule under a tests folder can give, but the founder's, need attack
         for klass in ("TEST", "PRODUCT", "INSTRUMENT", "FLOOR", "FLOOR-TEST", "WALL-CHECKS", "WALL-RULE", "UNKNOWN"):
             self.assertIn("attack", tier.NEEDS[klass], klass)
@@ -568,7 +569,6 @@ class WhoIsAsked(unittest.TestCase):
                 self.assertEqual(out["classes"], {"WALL-RULE": 1})
                 self.assertIn("needs the fast checks and suite, attack, founder", out["line"])
         for path in ("3_Engineering.md", "OPERATIONS.md", "CLAUDE.md", "AGENTS.md", "APPROVAL.md", "Approval.md",
-                     ".claude/settings.json", "web/.claude/settings.local.json", ".mcp.json", "x/.codex/config.toml",
                      "road/approval_identity.toml", "road/attack_identity.toml", "sheets/a.md", "x/MY_DOSSIER.md"):
             with self.subTest(path=path):
                 self.assertEqual(self.asked(path)[0], F)
@@ -593,6 +593,16 @@ class WhoIsAsked(unittest.TestCase):
                            ("design/console/variants/lock-candidate-the-quiet-cockpit.HTML", SP)):
             with self.subTest(path=path):
                 self.assertEqual(self.asked(path)[0], want)
+
+    def test_a_harnesss_settings_keep_todays_weight_and_ask_for_the_founder_and_no_approval(self):
+        """Suite, attack and founder, as before this change: hooks and skills are code that runs in a session."""
+        for path in (".claude/settings.json", ".claude/hooks/guard.sh", "web/.claude/skills/x/run.py", ".mcp.json",
+                     "packages/spine/.mcp.json", ".codex/config.toml", "x/.codex/hooks.toml", ".CLAUDE/Settings.json",
+                     "road/.mcp.json", ".github/.claude/settings.json", "road/x/.codex/config.toml"):
+            with self.subTest(path=path):
+                got, out = self.asked(path)
+                self.assertEqual(got, SAF)
+                self.assertNotIn("approval", out["reasons"])
 
     def test_a_rule_file_and_a_handed_over_path_together_ask_for_all_four(self):
         got, out = self.asked("road/tier.py", "road/suite.py")
