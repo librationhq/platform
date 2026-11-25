@@ -40,7 +40,7 @@ D = "00000000-0000-4000-8000-0000000006d4"          # synthetic, no roster
 C = "00000000-0000-4000-8000-0000000006c3"          # NOT synthetic
 SEAT, OTHER_SEAT, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
 ONCALL, BACKUP = "pg1-oncall", "pg1-backup"
-EP, EP_BACKUP, EP_B = "+15550161", "+15550162", "+15550163"
+EP, EP_BACKUP, EP_B = "+12015550161", "+12015550162", "+12015550163"
 AFTER_HOURS = lambda now: "after_hours"  # noqa: E731
 ACTOR = {"type": "system_job", "ref": "page_delivery.beat"}
 
@@ -1063,8 +1063,8 @@ from packages.spine.api import oncall_roster  # noqa: E402
 from packages.spine.paging import acknowledge_page  # noqa: E402
 from packages.spine.statespec import model  # noqa: E402
 
-BACKUP_2, EP_BACKUP_2 = "pg2-backup-2", "+15550164"
-B_BACKUP, EP_B_BACKUP = "pg2-b-backup", "+15550165"
+BACKUP_2, EP_BACKUP_2 = "pg2-backup-2", "+12015550164"
+B_BACKUP, EP_B_BACKUP = "pg2-b-backup", "+12015550165"
 PG2_ENDPOINTS = ENDPOINTS + (EP_B, EP_BACKUP_2, EP_B_BACKUP)
 ROSTER = "/api/console/oncall/roster"
 MANUAL = "/api/console/pages/manual-required"

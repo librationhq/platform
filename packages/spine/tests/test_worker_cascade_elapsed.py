@@ -29,7 +29,7 @@ class CascadeElapsed(unittest.TestCase):
             [(instant + timedelta(days=7),)],
         ]
         person = "fictional member"
-        contact = {(person, "sms"): ("555-0101", None),
+        contact = {(person, "sms"): ("+12015550101", None),
                    (person, "email"): ("member@example.edu", None)}
         with patch.object(worker, "_resume_stranded", return_value={}), patch.multiple(
                 send, claim_for_send=DEFAULT, proceed_to_wire=DEFAULT, _activate=DEFAULT,
