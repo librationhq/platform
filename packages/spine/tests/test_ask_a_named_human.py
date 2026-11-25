@@ -1603,7 +1603,26 @@ class Refusals(_Door):
 
 
 class DoorPolicy(_Door):
-    """Item E1 (AF-62; the break m03)."""
+    """Item E1 (AF-62; the break m03) and round three's D1 (AF-76)."""
+
+    def test_a_500_under_the_door_carries_the_policy_and_no_detail(self):
+        """AF-76: a handler under `/ask` raises; the answer is a 500 that
+        carries the six headers and no detail of the error."""
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api import ask_door
+        from packages.spine.api.app import app
+        quiet = TestClient(app, raise_server_exceptions=False)
+        self.addCleanup(quiet.close)
+        with mock.patch.object(ask_door, "_file",
+                               side_effect=RuntimeError("fictional fault")):
+            r = quiet.post("/ask", data={"words": f"{WORDS} (a fault)"})
+        self.assertEqual(r.status_code, 500)
+        self.assertEqual({k: r.headers.get(k) for k in ask_door.HEADERS},
+                         dict(ask_door.HEADERS), "the 500 lacks the policy")
+        self.assertEqual(
+            [w for w in ("fictional fault", "RuntimeError", "Traceback")
+             if w in r.text], [], "the 500 carries the error's detail")
 
     def test_every_response_under_the_door_carries_the_policy(self):
         """Every response under `/ask` carries the six headers, those the
@@ -1704,6 +1723,127 @@ class States(_Flooding):
             "its clock ran out (escalated)": ["N-11"],
             "after the scrub (interim)": ["A-1"],
         })
+
+
+# ── round three (#948): decisions B and D ──────────────────────────────────
+class Rounds3(_Door):
+    """Decision B (AF-74, AF-75): a request is never without a human who
+    knows of it."""
+
+    def _pages_of(self, subject):
+        return self._q("SELECT count(*) FROM spine.pages WHERE tenant_id = "
+                       "%s AND subject_id = %s", T1, subject)[0][0]
+
+    def test_an_interim_request_with_no_seat_is_paged_once_not_every_beat(self):  # noqa: E501
+        """With no active shield seat, a request a seat answered
+        `proofing_needed` is paged to the on-call at once, in business
+        hours, once: a second beat pages it no more. Her page shows the
+        interim answer (A-1) while no seat holds the role, and still when a
+        seat returns."""
+        token, rid, _ = self._asked(f"{WORDS} (interim, then nobody)")
+        self.assertEqual(self._answer(rid, "proofing_needed").status_code,
+                         200)
+        self._leave(OFFICER)
+        self._leave(BACKUP)
+        self._beat(BUSINESS, FakeWire())
+        self.assertEqual(self._pages_of(self._subject(rid)), 1,
+                         "nobody was paged for her interim request")
+        self._beat(BUSINESS, FakeWire())
+        self.assertEqual(self._pages_of(self._subject(rid)), 1,
+                         "her request was paged again on the next beat")
+        self.assertEqual(_states(html.unescape(self._her(token))), ["A-1"])
+        self._return(OFFICER)
+        self.assertEqual(_states(html.unescape(self._her(token))), ["A-1"])
+
+    def test_a_final_answer_with_no_seat_pages_nobody(self):
+        """The no-seat arm's bound: a request with a FINAL answer is told
+        already; it is never paged."""
+        _token, rid, _ = self._asked(f"{WORDS} (final, then nobody)")
+        self.assertEqual(self._answer(rid, "not_proved").status_code, 200)
+        self._leave(OFFICER)
+        self._leave(BACKUP)
+        self._beat(BUSINESS, FakeWire())
+        self.assertEqual(self._pages_of(self._subject(rid)), 0)
+
+
+def _waiting_on_a_lock(conn, like, bound=30):
+    """A bounded poll of a named condition (the appeal clock's own helper):
+    a backend waiting on a lock while running a statement matching `like`."""
+    import time
+    deadline = time.monotonic() + bound
+    while True:
+        got = conn.execute(
+            "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = "
+            "'Lock' AND query ILIKE %s", (like,)).fetchone()[0]
+        if got >= 1:
+            return
+        if time.monotonic() > deadline:
+            raise AssertionError("fixture: the close never waited")
+        time.sleep(0.02)
+
+
+class CloseWaits(_Flooding):
+    """Decision D2 (AF-77): the close reads the time it stamps after it
+    holds the campus lock."""
+
+    @classmethod
+    def setUpClass(cls):
+        # this class opens connections of its own: its own database, here
+        db_util.start_db()
+        _open(cls, started=True)
+
+    def test_a_filing_that_commits_while_the_close_waits_is_answered_by_it(self):  # noqa: E501
+        """A filing holds the campus lock; the close of a flood, with the bulk
+        answer, begins and waits for it; the filing marks one more request,
+        stamped by the database's clock after the close began, and commits.
+        The close then answers that request too: its bulk answer is not
+        dated before the request it answers (the guard refuses that), so the
+        close succeeds rather than raising."""
+        import threading
+
+        from packages.spine import record_requests as rr
+        self._flood(21, "waits")
+        [(opener,)] = self._q("SELECT request_id::text FROM "
+                              "spine.record_requests WHERE tenant_id = %s "
+                              "AND flood_opens AND flood_closed_at IS NULL",
+                              T1)
+        holder = psycopg.connect(db_util.DSN)
+        self.addCleanup(holder.close)
+        holder.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        holder.execute(rr._LOCK, (T1,))
+        results = {}
+
+        def close():
+            conn = psycopg.connect(db_util.DSN, autocommit=True)
+            try:
+                conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                             (T1,))
+                results["answered"] = rr.close_flood(
+                    conn, tenant_id=T1, flood_id=opener, seat=OFFICER,
+                    answer_all=True)
+            except BaseException as exc:  # noqa: BLE001 — told to the test
+                results["answered"] = exc
+            finally:
+                conn.close()
+        lane = threading.Thread(target=close)
+        lane.start()
+        _waiting_on_a_lock(self.conn, "%pg_advisory_xact_lock%")
+        late = str(uuid.uuid4())
+        _t, digest = rr.new_token()
+        holder.execute(
+            "INSERT INTO spine.record_requests (tenant_id, request_id, "
+            "token_hash, words, words_key, tripwire, flood_of, seal_salt, "
+            "created_at) VALUES (%s, %s, %s, 'Fictional late words.', "
+            "'\\x02', false, %s, %s, clock_timestamp())",
+            (T1, late, digest, opener, bytes([1]) * 32))
+        holder.commit()
+        lane.join(60)
+        self.assertFalse(lane.is_alive(), "the close never finished")
+        self.assertIsInstance(results["answered"], int,
+                              "the close was refused: its stamp predates "
+                              "the request it answers")
+        self.assertEqual(self._row(late, "final_class")[0],
+                         "not_a_record_request")
 
 
 # ── AF-32, AF-33: the record itself ─────────────────────────────────────────
