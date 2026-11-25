@@ -1,0 +1,185 @@
+import json
+import subprocess
+from types import SimpleNamespace
+import tarfile
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import artifact_metadata
+import provision_image as provision
+import recipe
+
+
+class ProvisionImageTests(unittest.TestCase):
+    def test_rejects_source_outside_protected_ancestry(self):
+        with patch.object(provision, 'git', side_effect=subprocess.CalledProcessError(1, 'git')):
+            with self.assertRaises(ValueError):
+                provision.require_ancestor(Path('.'), 'a' * 40, 'b' * 40)
+
+    def test_dispatch_or_nonprivate_event_cannot_build(self):
+        revision = 'a' * 40
+        env = {'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted', 'RUNNER_ARCH': 'ARM64',
+               'GITHUB_REPOSITORY': 'librationhq/platform', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_SHA': revision,
+               'GITHUB_EVENT_NAME': 'push', 'GITHUB_REF_PROTECTED': 'true', 'PLATFORM_BUILDER_PRIVATE': 'true',
+               'GITHUB_WORKFLOW_REF': 'librationhq/platform/.github/workflows/runner-guest-image.yml@refs/heads/main',
+               'GITHUB_RUN_ID': '71', 'GITHUB_RUN_ATTEMPT': '2'}
+        self.assertEqual(provision.hosted(revision, env)['attempt'], '2')
+        for key, value in (('GITHUB_EVENT_NAME', 'workflow_dispatch'), ('GITHUB_REF_PROTECTED', 'false'),
+                           ('PLATFORM_BUILDER_PRIVATE', 'false'), ('RUNNER_ARCH', 'X64'),
+                           ('GITHUB_WORKFLOW_REF', 'fictional')):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                provision.hosted(revision, env | {key: value})
+
+    def test_prefetch_reads_only_reviewed_source_paths(self):
+        refs = {'workload_revision': 'a' * 40, 'dependency_revision': 'b' * 40, 'wheel_lock_revision': 'c' * 40}
+        with patch.object(provision, 'git') as git:
+            provision.prefetch_files(Path('.'), refs)
+        calls = {call.args[2] for call in git.call_args_list}
+        expected = {refs['workload_revision'] + ':' + path for path in recipe.RUNTIME_FILES}
+        self.assertEqual({call for call in calls if call.startswith('a' * 40)}, expected)
+        self.assertIn(refs['dependency_revision'] + ':web/package-lock.json', calls)
+        self.assertIn(refs['wheel_lock_revision'] + ':Dockerfile', calls)
+        self.assertTrue(all(call.args[1] == 'show' for call in git.call_args_list))
+
+    def test_receipt_binds_attempt_and_inner_digest_without_wrapper_digest(self):
+        revision, inner = 'a' * 40, 'd' * 64
+        repo = {'id': 81, 'full_name': 'librationhq/platform', 'private': True}
+        run = {'id': 71, 'run_attempt': 2, 'path': '.github/workflows/runner-guest-image.yml', 'event': 'push',
+               'head_branch': 'main', 'head_sha': revision, 'status': 'completed', 'conclusion': 'success',
+               'repository': repo, 'head_repository': repo}
+        linked = {'id': 71, 'repository_id': 81, 'head_repository_id': 81, 'head_branch': 'main', 'head_sha': revision}
+        old = {'id': 76, 'name': f'libration-guest-image-{revision}-1-' + 'b' * 64, 'expired': False, 'workflow_run': linked}
+        wanted = {'id': 77, 'name': f'libration-guest-image-{revision}-2-{inner}', 'expired': False, 'workflow_run': linked}
+        listing = {'total_count': 2, 'artifacts': [old, wanted]}
+        answer = artifact_metadata.receipt(71, 2, revision, run, listing)
+        self.assertEqual((answer['artifact_id'], answer['run_attempt'], answer['inner_sha256']), (77, 2, inner))
+        with self.assertRaises(ValueError):
+            artifact_metadata.receipt(71, 1, revision, run, listing)
+        with self.assertRaises(ValueError):
+            artifact_metadata.receipt(71, 2, revision, run | {'head_repository': repo | {'private': False}}, listing)
+        with self.assertRaises(ValueError):
+            artifact_metadata.receipt(71, 2, revision, run, listing | {'artifacts': [old, wanted | {'expired': True}]})
+        changed = listing | {'artifacts': [old, wanted | {'digest': 'sha256:' + 'e' * 64}]}
+        self.assertEqual(artifact_metadata.receipt(71, 2, revision, run, changed)['inner_sha256'], inner)
+
+    def test_delivery_checks_the_sealed_manifest_and_every_payload(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            folder = Path(scratch)
+            expected = {}
+            for name in ('kernel.img', 'initrd.img', 'root.raw.zst'):
+                (folder / name).write_text('fictional ' + name)
+                expected[name] = recipe.sha(folder / name)
+            recipe.write_json(folder / 'build.json', {'transfer': expected})
+            recipe.write_json(folder / 'provision.json', {'build_sha256': recipe.sha(folder / 'build.json'),
+                'run': '71', 'attempt': '2', 'revision': 'a' * 40, 'workflow': artifact_metadata.WORKFLOW})
+            receipt = {'run_id': 71, 'run_attempt': 2, 'head_sha': 'a' * 40,
+                       'inner_sha256': recipe.sha(folder / 'provision.json')}
+            artifact_metadata.verify_files(folder, receipt)
+            (folder / 'root.raw.zst').write_text('different fictional root')
+            with self.assertRaisesRegex(ValueError, 'transfer digest'):
+                artifact_metadata.verify_files(folder, receipt)
+
+    def test_requires_unique_arm64_child_and_exact_config_bytes(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            cfg = b'{"os":"linux","architecture":"arm64"}'
+            config = {'digest': recipe.digest(cfg), 'size': len(cfg),
+                      'mediaType': 'application/vnd.oci.image.config.v1+json'}
+            child = json.dumps({'schemaVersion': 2, 'config': config, 'layers': []}).encode()
+            descriptor = {'platform': {'os': 'linux', 'architecture': 'arm64', 'variant': 'v8'},
+                          'digest': recipe.digest(child), 'size': len(child)}
+            index = json.dumps({'manifests': [descriptor]}).encode()
+            self.assertEqual(provision.arm_child(index, recipe.digest(index)), descriptor)
+            duplicate = json.dumps({'manifests': [descriptor, descriptor]}).encode()
+            with self.assertRaises(ValueError):
+                provision.arm_child(duplicate, recipe.digest(duplicate))
+            with self.assertRaises(ValueError):
+                provision.arm_child(index + b' ', recipe.digest(index))
+            blob = root / config['digest'][7:]
+            blob.write_bytes(cfg)
+            self.assertEqual(provision.verified_blob(root, config), blob)
+            blob.write_bytes(cfg[:-1] + b' ')
+            with self.assertRaises(ValueError):
+                provision.verified_blob(root, config)
+
+    def test_database_seed_keeps_original_index_child_and_config(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            config = b'{"os":"linux","architecture":"arm64"}'
+            layer = b'fictional layer bytes'
+            records = [({'digest': recipe.digest(data), 'size': len(data), 'mediaType': media}, data)
+                       for data, media in ((config, provision.OCI + 'config.v1+json'),
+                                           (layer, provision.OCI + 'layer.v1.tar+gzip'))]
+            child = json.dumps({'schemaVersion': 2, 'config': records[0][0], 'layers': [records[1][0]]}).encode()
+            index = json.dumps({'schemaVersion': 2, 'mediaType': provision.OCI + 'index.v1+json', 'manifests': [
+                {'digest': recipe.digest(child), 'size': len(child), 'platform': {'os': 'linux', 'architecture': 'arm64'}},
+                {'digest': 'sha256:' + '1' * 64, 'size': 999, 'platform': {'os': 'linux', 'architecture': 'amd64'}}]}).encode()
+            remote = 'docker://docker.io/pgvector/pgvector@'
+
+            def transport(*args, **_):
+                if args[:3] == ('skopeo', 'inspect', '--raw'):
+                    self.assertEqual(args[-1], remote + recipe.digest(index))
+                    return SimpleNamespace(stdout=index)
+                self.assertEqual(args[:3], ('skopeo', 'copy', '--preserve-digests'))
+                self.assertEqual(args[-2], remote + recipe.digest(child))
+                copied = Path(args[-1].removeprefix('dir:'))
+                copied.mkdir()
+                (copied / 'manifest.json').write_bytes(child)
+                for descriptor, contents in records:
+                    (copied / descriptor['digest'][7:]).write_bytes(contents)
+
+            with patch.object(provision, 'run', side_effect=transport) as commands:
+                pins = provision.materialize_image('postgres', recipe.digest(index), root, root,
+                                                   {'REGISTRY_AUTH_FILE': 'fictional'})
+            self.assertEqual(commands.call_count, 2)
+            self.assertEqual(pins, {'index': recipe.digest(index), 'arm64': recipe.digest(child), 'id': recipe.digest(config)})
+            target = root / 'postgres.tar'
+            recipe.verify_database_seed(target, index, child, pins)
+            with tarfile.open(target) as archive:
+                path = 'blobs/sha256/' + pins['index'][7:]
+                self.assertEqual(recipe.tar_member(archive, path, 1024), index)
+                self.assertFalse(any('1' * 64 in member.name for member in archive))
+            with self.assertRaises(ValueError):
+                recipe.verify_database_seed(target, index + b' ', child, pins)
+
+    def test_lock_requires_sha512_and_fixed_registry(self):
+        package = {'resolved': 'https://registry.npmjs.org/fictional/-/fictional-1.0.0.tgz',
+                   'integrity': 'sha512-' + 'A' * 86 + '=='}
+        def lock(entry):
+            return json.dumps({'lockfileVersion': 3, 'packages': {'': {}, 'node_modules/fictional': entry}}).encode()
+        provision.validate_npm_lock(lock(package))
+        for override in ({'resolved': 'https://registry.npmjs.org.example.edu/fictional.tgz'},
+                         {'resolved': 'https://registry.npmjs.org:8443/fictional.tgz'},
+                         {'integrity': ''}, {'link': True}):
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                provision.validate_npm_lock(lock(package | override))
+
+    def test_snapshots_keep_signatures_and_use_reviewed_primary_keys(self):
+        debian = 'D' * 40
+        docker = 'E' * 40
+        plan = {'apt_snapshot': '20261121T000000Z', 'debian_key_fingerprint': debian, 'docker_key_fingerprint': docker}
+        fake = '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nfictional\n-----END PGP PUBLIC KEY BLOCK-----\n'
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            with patch.object(provision, 'download_key', return_value=fake) as keys:
+                sources = provision.apt_sources(root, plan, {})
+            self.assertEqual([call.args[2] for call in keys.call_args_list], [debian, docker])
+            self.assertEqual(sources.count('Signed-By:\n -----BEGIN'), 2)
+            self.assertEqual(sources.count('Check-Valid-Until: no'), 1)
+            self.assertNotIn('Trusted: yes', sources)
+            self.assertIn('https://snapshot.debian.org/archive/debian/20261121T000000Z/', sources)
+
+    def test_authenticated_package_metadata_requires_one_exact_arm64_record(self):
+        package = ('Package: docker-ce\nVersion: 5:29.5.0-1~debian.13~trixie\nArchitecture: arm64\n'
+                   'Filename: dists/trixie/example/docker-ce.deb\nSHA256: ' + '1' * 64 + '\n\n')
+        version = '5:29.5.0-1~debian.13~trixie'
+        self.assertEqual(provision.package_record(package, 'docker-ce', version)['sha256'], '1' * 64)
+        for bad in (package + package, package.replace('arm64', 'amd64'), package.replace('dists/', '../')):
+            with self.subTest(bad=bad[:50]), self.assertRaises(ValueError):
+                provision.package_record(bad, 'docker-ce', version)
+
+
+if __name__ == '__main__':
+    unittest.main()
