@@ -163,6 +163,9 @@ function world() {
     posts: [] as Array<{ url: string; body: string }>,
     /** When set, the seam's answer comes from here (a test may hold it). */
     seam: null as null | (() => Promise<Response>),
+    /** When true, the next holds read is held here until the test answers it. */
+    holdHolds: false,
+    heldHolds: [] as Array<(r: Response) => void>,
   }
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = String(input)
@@ -190,6 +193,10 @@ function world() {
     }
     if (url.endsWith('/notices')) return Promise.resolve(json({ card_id: CARD, notices: w.reads.notices }))
     if (url.endsWith('/holds')) {
+      if (w.holdHolds) {
+        w.holdHolds = false
+        return new Promise<Response>((yes) => { w.heldHolds.push(yes) })
+      }
       if (w.reads.holdsFail > 0) {
         w.reads.holdsFail -= 1
         return Promise.resolve(json({ detail: 'the holds read failed' }, 500))
@@ -464,8 +471,13 @@ describe('issue 534 r3 — keys, partial answers and items that go (modes 28 to 
     set(box(c, `hold-task-${STALE_B}`)!, 'left a message with the hall office')
     const answered = FORMS.find((f) => f.name === 'the clock answer')!
     fill(c, answered)
+    // the read after the act is held, so every row unmounts while it reads
+    // again and the other clock's box is mounted afresh from the store
+    w.holdHolds = true
     await press(c, answered, w)
-    await panelsStand(c)
+    await waitFor(() => expect(w.heldHolds).toHaveLength(1))
+    await waitFor(() => expect(box(c, `hold-task-${STALE_B}`)).toBeNull())
+    await act(async () => { w.heldHolds[0](json(w.reads.holds)) })
     await waitFor(() => expect(box(c, `hold-task-${STALE_A}`)?.value).toBe(''))
     expect(box(c, `hold-task-${STALE_B}`)!.value, 'the other clock lost her words')
       .toBe('left a message with the hall office')
