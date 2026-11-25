@@ -55,6 +55,7 @@ first; it records each contact, each send and each opening closed unwritten.
 
 Fixtures are fictional: example.edu mail, dialable 201-555-01xx numbers.
 """
+import os
 import pathlib
 import sys
 import unittest
@@ -143,13 +144,40 @@ class DispatchExpiryHandoff(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        wf.WithdrawnFallback.__dict__["setUpClass"].__func__(cls)
+        # `test_withdrawn_fallback`'s campus, built here in sight of the
+        # suite's own-database guard (`test_suite_integrity`)
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
         # the injected clock writes on a connection of its own, so it never
         # rides a transaction the drive holds
         cls.side = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.side.close)
-        with cls.side.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+        for conn in (cls.conn, cls.side):
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            cls.ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (#483)',"
+                "'2026-11-26','the hand-over campus')", (wf.RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (T1, wf.RELEASE, cls.ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"h4"}'))
+        cls._phone = iter(range(100, 200))
 
     # ── fixture ──────────────────────────────────────────────────────
     def _person(self, cur, ref, space, *, phone=True, email=True):
@@ -426,26 +454,37 @@ class DispatchExpiryHandoff(unittest.TestCase):
                          "notice expired before the bound's move (H4)")
 
     def test_g_the_BOUND_FIRST_then_the_EXPIRY_one_outcome_once(self):
-        """H5. Past the bound on a live notice, Ann's unreachable row is
-        failed (#939: her human is asked at once). The clock then reaches
-        the expiry and the end comes: her row stays failed with the bound's
-        words, and she holds one open task, not two."""
+        """H5, H8. Past the bound on a live notice, Ann's and Bo's
+        unreachable rows are each failed once (#939: each human is asked at
+        once), and the release reports no refusal: a failed row is never
+        moved again and does not stop the next one. The clock then passes
+        the expiry and the end comes: each row stays failed with the
+        bound's words, and each person holds one open task, not two."""
         notice, ref, phone, s0 = self._unreachable_first_pass(
-            {"a": {"email": False}})
-        later = Wire(modes={phone["a"]: "unreachable"})
-        release_deferred(self.conn, tenant_id=T1, adapter=later,
-                         send_clock=s0 + PAST_BOUND)
-        state, detail, delivery = self._rows(notice)[(ref["a"], "sms")]
-        self.assertEqual((state, detail), ("failed", NOT_ATTEMPTED_PAST_BOUND))
-        self.assertEqual(len(self._owed(notice)[ref["a"]]), 1)
+            {"a": {"email": False}, "b": {"email": False}})
+        later = Wire(modes=dict.fromkeys(phone.values(), "unreachable"))
+        released = release_deferred(self.conn, tenant_id=T1, adapter=later,
+                                    send_clock=s0 + PAST_BOUND)
+        self.assertEqual([r for r in released if r["notice_id"] == notice],
+                         [{"notice_id": notice, "accepted": 0, "failed": 2,
+                           "ambiguous": 0, "unroutable": 0, "withheld": 0}],
+                         "H8: a failed row was moved again")
+        moves = {}
+        for k in "ab":
+            state, detail, moves[k] = self._rows(notice)[(ref[k], "sms")]
+            self.assertEqual((state, detail),
+                             ("failed", NOT_ATTEMPTED_PAST_BOUND))
+            self.assertEqual(len(self._owed(notice)[ref[k]]), 1)
         self._clock_reaches(notice)()
         self._end()
-        self.assertEqual(self._rows(notice)[(ref["a"], "sms")][:2],
-                         ("failed", NOT_ATTEMPTED_PAST_BOUND))
-        self.assertEqual(self._moves(delivery),
-                         [("queued", "sending"), ("sending", "failed")])
-        self.assertEqual(len(self._owed(notice)[ref["a"]]), 1,
-                         "the person was tasked twice (H5)")
+        for k in "ab":
+            self.assertEqual(self._rows(notice)[(ref[k], "sms")][:2],
+                             ("failed", NOT_ATTEMPTED_PAST_BOUND))
+            self.assertEqual(self._moves(moves[k]),
+                             [("queued", "sending"), ("sending", "failed")],
+                             "H8")
+            self.assertEqual(len(self._owed(notice)[ref[k]]), 1,
+                             "the person was tasked twice (H5)")
 
     # ── H6: the resume and the beat ask the same question ───────────
     def test_h_RESUME_SEND_opens_no_wire_for_an_expired_notice(self):
