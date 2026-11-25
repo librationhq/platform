@@ -817,6 +817,21 @@ export function ConsoleShell() {
     ? JSON.stringify([seat.who.tenant_id, seat.who.operator_id, seat.who.handle])
     : null
   const roomKey = typist === null ? seat.at : typist
+  // A SEAT CHANGE UNDER HER (another tab's seat, found by a look) remounts
+  // the room, and the box she was typing in goes with it: focus would fall
+  // to the page body, and a screen reader would be left nowhere. Focus goes
+  // to the masthead's seat name instead (`aria-live`, so the new name is
+  // read), which takes focus only from script and is no tab stop. A session
+  // that ENDS is not this: its alert takes focus (the sign-in, above).
+  const seatName = useRef<HTMLSpanElement | null>(null)
+  const typed = useRef<string | null>(typist)
+  useEffect(() => {
+    const before = typed.current
+    typed.current = typist
+    if (before === null || typist === null || before === typist) return
+    const at = document.activeElement
+    if (!at || at === document.body) seatName.current?.focus()
+  }, [typist])
   // TWO TABS, TWO SEATS. Another tab's sign-in replaces the cookie and gives
   // this tab no 401 at all, so the console asks the seam whenever the tab
   // comes back into view: the name in the masthead must be the seat the
@@ -912,7 +927,8 @@ export function ConsoleShell() {
           {/* aria-live: when the seat at this console changes (a session
               that ended, another tab's seat) a screen reader is told the
               name the masthead now carries. */}
-          <span className="meta" aria-live="polite">{seatLabel(seat)}</span>
+          <span className="meta" aria-live="polite" tabIndex={-1}
+                ref={seatName}>{seatLabel(seat)}</span>
         </header>
         {/* THE RAIL IS HERE UNCONDITIONALLY, AND §11-A4 SAYS IT MIGHT NOT
             BELONG. The candidate draws the rail on the storm screen only
