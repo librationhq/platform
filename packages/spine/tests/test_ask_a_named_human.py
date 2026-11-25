@@ -1075,6 +1075,24 @@ class Commitment(_Flooding):
                          "a page's body carries what ties it to her")
         self.assertEqual(self._scan(self._her(tb), "", salts, refs=False),
                          [], "her page carries a salt or an id")
+        # the published verifier, in its own process, the CA and the head
+        # pinned, verifies this export, which carries the new seals and pages
+        import subprocess
+        from packages.spine.tests.test_third_party_verifier import VERIFIER
+        [(head_seq, head_hash)] = self._q(
+            "SELECT head_seq, head_hash FROM spine.chain_state WHERE "
+            "tenant_id = %s", T1)
+        path = os.path.join(tsa, "proof.json")
+        with open(path, "wb") as f:
+            f.write(served.content)
+        skeptic = subprocess.run(
+            [sys.executable, VERIFIER, path, "--ca",
+             os.path.join(tsa, "ca.crt"),
+             "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+            capture_output=True, text=True, timeout=600)
+        self.assertEqual(skeptic.returncode, 0,
+                         skeptic.stdout + skeptic.stderr)
+        self.assertTrue(skeptic.stdout.startswith("GREEN:"), skeptic.stdout)
 
     def test_the_shield_officer_ties_each_request_to_its_seal(self):
         """AF-38 to AF-41: both shield seats read each request's `seal_ref`,
