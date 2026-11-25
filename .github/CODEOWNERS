@@ -26,6 +26,10 @@
 /REVIEW.md                   @librationhq/keepers
 **/.gitattributes            @librationhq/keepers
 **/.lfsconfig                @librationhq/keepers
+/.claude/                    @librationhq/keepers
+**/.claude/                  @librationhq/keepers
+**/.mcp.json                 @librationhq/keepers
+**/.codex/                   @librationhq/keepers
 /road/attack_identity.toml   @librationhq/keepers
 /road/approval_identity.toml @librationhq/keepers
 /1_Vision.md                 @librationhq/keepers
@@ -40,9 +44,5 @@
 /.cursor/                    @librationhq/keepers
 /.devin/                     @librationhq/keepers
 /.windsurf/                  @librationhq/keepers
-/.claude/                    @librationhq/keepers
-**/.claude/                  @librationhq/keepers
-**/.mcp.json                 @librationhq/keepers
-**/.codex/                   @librationhq/keepers
 /session/harness             @librationhq/keepers
 /session/harness/            @librationhq/keepers
