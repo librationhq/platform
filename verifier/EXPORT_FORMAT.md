@@ -761,6 +761,9 @@ canonical payload:
 After checking event integrity and coverage, the verifier checks each
 marked selection. The selection must name the machine as its leaf source,
 carry a human actor, and use one of the two verification classes above.
+An earlier `claim.ratified` or `claim.reratified` on that tenant and
+card rules out a marked machine selection. A later ratification takes
+effect for subsequent selections.
 The referenced sequence must be an earlier positive integer on the same
 tenant and card. The referenced event must be a machine-authored
 `route.exception` or `route.resolved`. Its `issue_class` and
@@ -802,23 +805,41 @@ with this source check validates the relationship.
 
 ### Worker rollout and recovery
 
-Libration has no live deployment. For a future rollout, replace the fold
-and terminal workers and make the source-aware verifier available before
-enabling producers that write marked selections. Remove older fold
-workers from the queue before enabling those producers. To revert, stop
-or revert the producers first. Keep the updated workers running until
-pending marked selections and dependent confirmations have sealed and
-verified. Keep source-aware verification available for existing exports
-and keep the source hold active for unresolved claims.
+Libration has no live deployment. For a future rollout, apply the database
+migration that keeps staging links out of `spine.events`. Make the
+source-aware verifier available and replace the fold and terminal workers
+before enabling producers that write marked selections. Older terminal
+workers do not check the source proof for the card they are completing.
+Keep them off the queue while a marked selection can reach completion.
 
-An updated worker can resume a pending fold if the selected route is
-still staged or its earlier fold preserved the staging identity. Once
-the selection and its source are covered by the same verified export,
-the terminal can retry completion.
+If an older fold worker takes a marked selection whose source is still
+unresolved, the database rejects the event before it enters the signed
+chain. The worker quarantines the original staged selection and its
+dependent confirmation, then continues folding the tenant's other events.
+If the source was already sealed and the selection already names its signed
+sequence, the older fold can seal that valid link. It gives the selection a
+fresh event ID and still quarantines the dependent confirmation. In either
+case an updated terminal worker holds the affected card. Unrelated cards
+can complete against the same tenant chain when their own proof is ready.
 
-If an older fold discarded the selected routing row's identity or
-sealed a marked selection without its routing link, the card stays
-held pending an authorized append-only recovery. The remaining valid
-events may still establish a verified prefix. They cannot supply the
-missing relationship. Preserve the staged, quarantined and sealed
-records so the recovery can be reviewed.
+An updated fold can resolve a pending staging link when the route is still
+staged or when the worker that sealed it preserved its staging identity.
+If an older fold sealed that route under a different ID after the link was
+staged, the updated fold quarantines the unresolved selection. Swapping
+workers does not replay quarantined rows. Current recovery for an affected
+card requires a separately authorized append-only path. Preserve the staged,
+quarantined and sealed records for that decision.
+
+An incomplete marked selection that was already sealed before the database
+guard makes source-aware verification fail for any export containing it.
+That includes current tenant-wide exports requested for other cards. A
+previously anchored, valid export ending before that event establishes only
+its own prefix. Installing the guard preserves sealed events, and there is no
+current procedure to recover a tenant-wide proof containing the invalid event.
+
+For withdrawal, stop or revert the marked-selection producers first. Keep
+the database guard and the source-aware verifier for historical exports.
+Keep the updated fold until all pending marked selections and their dependent
+confirmations have been handled. Keep the updated terminal and its source
+hold while any affected card can still reach completion, including cards
+whose selection was quarantined.

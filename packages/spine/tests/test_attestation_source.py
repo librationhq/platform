@@ -112,6 +112,10 @@ class AttestationExport(SignedExport):
             fixture._sign_in()
             response = fixture._post(card, reason_code=fixtures.A_CODE, evidence=fixtures.EVIDENCE)
             self.assertEqual(response.status_code, 200, response.text)
+        staged = dict(fixture._staged(card))
+        expected_actor = {"type": "human", "ref": fixtures.HANDLE}
+        self.assertEqual(staged["verification.class_selected"]["_actor"], expected_actor)
+        self.assertEqual(staged["verification.confirmed"]["_actor"], expected_actor)
 
     def _finish(self):
         return worker._terminal(
@@ -145,6 +149,8 @@ class AttestationSource(AttestationExport, unittest.TestCase):
         self.assertEqual(override_event["actor_type"], "human")
         self.assertNotIn("issue_class", override_event["payload"])
         self.assertLess(selected["seq"], confirmed["seq"])
+        for event in (selected, confirmed):
+            self.assertEqual((event["actor_type"], event["actor_ref"]), ("human", fixtures.HANDLE))
         self.assertEqual(selected["payload"]["leaf_source"], "machine")
         self.assertEqual(selected["payload"].get("leaf_seq"), route["seq"])
         self.assertEqual(selected["payload"].get("issue_class_run"), run)
@@ -262,6 +268,8 @@ class RideBackSource(SignedExport, unittest.TestCase):
         fixture._sign_in()
         approval = fixture._approve(card)
         self.assertEqual(approval.status_code, 200, approval.text)
+        staged = dict(fixture._staged(card))["verification.class_selected"]
+        self.assertEqual(staged["_actor"], {"type": "human", "ref": fixtures.HANDLE})
         events, stdout, detail = self._export(card)
         route, = [
             event for event in events if event["card_id"] == card
@@ -271,6 +279,7 @@ class RideBackSource(SignedExport, unittest.TestCase):
             event for event in events if event["card_id"] == card
             and event["literal"] == "verification.class_selected"
         ]
+        self.assertEqual((selected["actor_type"], selected["actor_ref"]), ("human", fixtures.HANDLE))
         self.assertEqual(selected["payload"]["class"], "reporter_ride_back")
         self.assertEqual(selected["payload"]["leaf_source"], "machine")
         self.assertEqual(selected["payload"].get("leaf_seq"), route["seq"])
@@ -338,3 +347,77 @@ class TerminalSource(AttestationExport, unittest.TestCase):
         self.assertIn((card, "source"), [
             (entry["card_id"], entry["layer"]) for entry in report["held"]
         ])
+
+
+class SourcePrecedence(unittest.TestCase):
+    """The reader's rule on the event facts after coverage has been checked."""
+
+    @classmethod
+    def setUpClass(cls):
+        from runpy import run_path
+
+        from packages.spine.proof.verify import _verify_leaf_sources
+
+        cls.readers = {
+            "in-process": _verify_leaf_sources,
+            "standalone": run_path(str(VERIFIER))["_verify_leaf_sources"],
+        }
+
+    @staticmethod
+    def _event(seq, literal, payload, *, tenant="campus", card="card", actor="human"):
+        return {"seq": seq, "literal": literal, "payload": payload,
+                "tenant_id": tenant, "card_id": card, "actor_type": actor}
+
+    def _machine_history(self, selection, *, marked=True):
+        leaf, run = "access.entrance", "fictional-understanding-run"
+        source = self._event(2, "route.resolved", {
+            "issue_class": leaf, "issue_class_run": run,
+        }, actor="system_job")
+        payload = {"class": selection, "leaf": leaf, "leaf_source": "machine"}
+        if marked:
+            payload.update(leaf_proof_version=1, leaf_seq=2, issue_class_run=run)
+        choice = self._event(4, "verification.class_selected", payload)
+        return source, choice
+
+    def test_prior_ratification_takes_precedence_for_both_machine_selection_classes(self):
+        first = self._event(1, "claim.ratified", {"issue_class": "access.entrance"})
+        corrected = self._event(3, "claim.reratified", {
+            "issue_class": "access.vertical_transport", "supersedes_seq": None,
+        })
+        # The older writer can fold the two claims in reverse start order.
+        # A carried supersession still counts as an earlier ratification.
+        original = self._event(5, "claim.ratified", {"issue_class": "access.entrance"})
+        for name, verify in self.readers.items():
+            for selection in ("operator_attestation", "reporter_ride_back"):
+                source, choice = self._machine_history(selection)
+                for claim, history in ((first, [first, source, choice]),
+                                       (corrected, [source, corrected, choice, original])):
+                    with self.subTest(reader=name, selection=selection, ratification=claim["literal"]):
+                        problem, lines = verify(history)
+                        self.assertIsNotNone(problem)
+                        self.assertIn("earlier ratification", problem)
+                        self.assertEqual(lines, [])
+
+    def test_later_and_other_scope_ratifications_leave_the_machine_proof_valid(self):
+        source, choice = self._machine_history("operator_attestation")
+        different_card = self._event(1, "claim.ratified", {"issue_class": "access.entrance"},
+                                    card="other-card")
+        different_tenant = self._event(3, "claim.ratified", {"issue_class": "access.entrance"},
+                                      tenant="other-campus")
+        later = self._event(5, "claim.ratified", {"issue_class": "access.entrance"})
+        later_revision = self._event(6, "claim.reratified", {
+            "issue_class": "access.vertical_transport", "supersedes_seq": 5,
+        })
+        for name, verify in self.readers.items():
+            with self.subTest(reader=name):
+                self.assertEqual(
+                    verify([different_card, source, different_tenant, choice, later, later_revision]),
+                    (None, ["verified source: operator_attestation seq 4 uses routing seq 2"]),
+                )
+
+    def test_unmarked_machine_selection_keeps_its_legacy_verdict(self):
+        source, choice = self._machine_history("operator_attestation", marked=False)
+        earlier = self._event(1, "claim.ratified", {"issue_class": "access.entrance"})
+        for name, verify in self.readers.items():
+            with self.subTest(reader=name):
+                self.assertEqual(verify([earlier, source, choice]), (None, []))

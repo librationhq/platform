@@ -448,19 +448,25 @@ def gen_time(openssl, token_resp_der):
 
 
 def _verify_leaf_sources(events):
-    """Check the signed routing links, after verifying event coverage."""
+    """Check signed routing links and ratification precedence in chain order."""
     routes, verified, legacy = {}, [], []
+    first_ratifications = {}
     selection_classes = ("operator_attestation", "reporter_ride_back")
     for event in events:
         seq = event["seq"]
         tenant, card = event["tenant_id"], event["card_id"]
+        literal = event["literal"]
+        # The producer refuses machine fallback when a ratification
+        # row exists, even if that row supplies no usable leaf.
+        if type(seq) is int and literal in ("claim.ratified", "claim.reratified"):
+            first_ratifications.setdefault((tenant, card), seq)
         payload = event["payload"]
         if not isinstance(payload, dict):
             continue
-        if (event["literal"] in ("route.resolved", "route.exception")
+        if (literal in ("route.resolved", "route.exception")
                 and event["actor_type"] == "system_job" and type(seq) is int):
             routes[(tenant, card, seq)] = payload
-        if event["literal"] != "verification.class_selected":
+        if literal != "verification.class_selected":
             continue
         selection = payload.get("class")
         machine = selection in selection_classes and payload.get("leaf_source") == "machine"
@@ -480,6 +486,10 @@ def _verify_leaf_sources(events):
                 or not isinstance(leaf, str) or not leaf
                 or not isinstance(run, str) or not run):
             return f"event seq {seq!r}: invalid machine selection or routing link", []
+        ratification = first_ratifications.get((tenant, card))
+        if ratification is not None and ratification < seq:
+            return (f"event seq {seq}: earlier ratification seq {ratification} "
+                    "takes precedence over machine selection", [])
         route = routes.get((tenant, card, source_seq))
         if (route is None or route.get("issue_class") != leaf
                 or route.get("issue_class_run") != run):
