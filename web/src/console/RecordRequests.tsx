@@ -70,8 +70,11 @@ const WEIGHT = {
  *  before; Enter (never a repeated key) or a click that is not the end of a
  *  completed hold opens the confirm step, and commits nothing. Focus moves
  *  to the step itself, never onto Confirm, so a second Enter commits
- *  nothing. Cancel, Escape, or focus leaving the step closes it, commits
- *  nothing and returns focus to the hold control. A control that is not
+ *  nothing. Cancel or Escape dismisses the step in place: it closes,
+ *  commits nothing and returns focus to the hold control. Focus leaving the
+ *  step any other way (Tab, Shift+Tab, a click elsewhere) closes it and
+ *  commits nothing, and focus stays where she put it: nothing moves it (a
+ *  change of context she did not ask for). A control that is not
  *  ready opens nothing, and Confirm sends the act once while it is in
  *  flight. */
 function HoldToSign(
@@ -108,9 +111,11 @@ function HoldToSign(
     if (!ready || confirming) return
     setConfirming(true)
   }
-  function close() {
+  /** `dismissed`: Cancel or Escape, which return focus to the hold
+   *  control; focus that left the step stays where she put it. */
+  function close(dismissed: boolean) {
     setConfirming(false)
-    control.current?.focus()
+    if (dismissed) control.current?.focus()
   }
   async function confirm() {
     if (!ready || sending) return
@@ -119,7 +124,7 @@ function HoldToSign(
       await onCommit()
     } finally {
       setSending(false)
-      close()
+      close(true)
     }
   }
   return <div className="actrow">
@@ -149,16 +154,16 @@ function HoldToSign(
     {confirming && <div role="group" aria-label={CONFIRM(label)} tabIndex={-1}
       ref={stepRef} className="confirmstep"
       onKeyDown={(ev) => {
-        if (ev.key === 'Escape') { ev.preventDefault(); close() }
+        if (ev.key === 'Escape') { ev.preventDefault(); close(true) }
       }}
       onBlur={(ev) => {
         const next = ev.relatedTarget as Node | null
-        if (!next || !stepRef.current?.contains(next)) close()
+        if (!next || !stepRef.current?.contains(next)) close(false)
       }}>
       <small>{small}</small>{' '}
       <button type="button" disabled={sending} onClick={() => { void confirm() }}>
         {CONFIRM(label)}</button>{' '}
-      <button type="button" onClick={close}>{CANCEL}</button>
+      <button type="button" onClick={() => { close(true) }}>{CANCEL}</button>
     </div>}
   </div>
 }
