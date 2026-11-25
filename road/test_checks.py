@@ -281,11 +281,21 @@ class CodeOwners(Tmp):
         with open(os.path.join(ROOT, ".github", "CODEOWNERS"), encoding="utf-8") as fh:
             self.assertEqual(fh.read(), text)
         lines = [line for line in text.splitlines() if not line.startswith("#")]
-        self.assertEqual(len(lines), len(codeowners.wall_rules(m)))
-        self.assertTrue(all(line.split()[1:] == ["@librationhq/keepers"] for line in lines))
-        self.assertEqual(text.count("@"), len(lines))
+        owned = [line.split()[0] for line in lines if line.split()[1:] == ["@librationhq/keepers"]]
+        free = [line.split()[0] for line in lines if len(line.split()) == 1]  # a pattern and NO owner: nobody's (#959)
+        self.assertEqual(len(owned) + len(free), len(lines))                # one team or nobody: never a person
+        self.assertEqual(text.count("@"), len(owned))
         self.assertTrue(all("founder" in tier.NEEDS[r["class"]] for r in codeowners.wall_rules(m)))
-        self.assertEqual(sum(1 for r in m["rules"] if r["class"] in ("WALL-FOUNDER", "WALL-LAW", "WALL-RULE")), len(lines))
+        self.assertEqual(sorted(set(owned)), sorted({codeowners.pattern(r["glob"]) for r in codeowners.wall_rules(m)}
+                                                    | {codeowners.pattern(r["glob"]) + "/" for r in codeowners.carved(m)
+                                                       if "*" not in r["glob"]}))
+        self.assertEqual(free, [codeowners.pattern(r["glob"]) for r in codeowners.carved(m)])
+        self.assertEqual(free, ["/road/check-fast", "/road/clone-for-agents", "/road/expected_failures.py",
+                                "/road/requirements.txt", "/road/suite.py", "/road/suite_weights.tsv", "/road/test_checks.py",
+                                "/road/test_road.py", "/road/weekly.py", "/road/test_approve_attack_a.py",
+                                "/road/test_approve_attack_c.py", "/road/runner/"])
+        first_free = next(i for i, l in enumerate(lines) if len(l.split()) == 1)
+        self.assertLess(next(i for i, l in enumerate(lines) if l.split()[0] == "/road/"), first_free)  # the last match wins
         self.assertIn("# Every path that asks for the founder", text)
 
     def test_the_file_asks_him_for_his_paths_the_law_and_the_rule_and_for_nothing_handed_over(self):
@@ -305,50 +315,53 @@ class CodeOwners(Tmp):
             self.assertIn(want, patterns)
         for want in ("/road/scan.py", "/road/trust.py", "/.claude/", "**/.claude/", "**/.mcp.json", "**/.codex/"):
             self.assertIn(want, patterns)
-        for gone in ("/road/", "/.github/", "/evals/run_evals.py", "**/.gitignore", "/PROMPTS_RATIFICATION.md",
+        self.assertIn("/road/", patterns)  # #959, the attack's lines A and C: all of road/ is his but what the map hands over
+        for gone in ("/.github/", "/evals/run_evals.py", "**/.gitignore", "/PROMPTS_RATIFICATION.md",
                      "/packages/spine/tests/test_prompts.py", "/db/apply_harness.py",
                      "/packages/spine/tests/test_policy_floors.py", "/design/console/DESIGN.md"):
             self.assertNotIn(gone, patterns)
 
     def test_gits_own_matcher_reads_the_file_as_the_map_reads_its_walls(self):
-        """GitHub says the file follows gitignore's rules; git's matcher is asked about every tracked path of
-        this tree and a list of made ones, and must own exactly the paths the map walls (in exact letter case)."""
+        """GitHub says the file follows gitignore's rules, that the LAST matching line decides, and that a line with a
+        pattern and no owner leaves its paths owned by nobody. Git's own matcher (in exact letter case, as GitHub
+        reads) is asked which paths each line's pattern matches; the last matching line then decides, as GitHub's
+        documentation says. Every tracked path and a list of made ones must be owned exactly when the tier asks for
+        the founder, unless the founder's twin guard fails it (a name the file cannot see). What this cannot show:
+        GitHub's own reading of an owner-less line, which only GitHub can."""
         m = tier.load_map()
-        git(self.dir, "init", "-q")
-        with open(os.path.join(self.dir, ".git", "info", "exclude"), "w", encoding="utf-8") as fh:
-            fh.writelines(line.split()[0] + "\n" for line in codeowners.render(m).splitlines() if not line.startswith("#"))
         paths = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, check=True).stdout.split(b"\0")
         paths = [os.fsdecode(p) for p in paths if p and b"\n" not in p]
-        paths += ["sheets/a/b.md", "x/sheets/a.md", "a/b/MY_DOSSIER_2/c.txt", "crucible/ANSWERS_9/deep/x", "crucible/x/ANSWERS",
-                  "a/.env", "a/.env.d/b/c", ".envrc", "a/b/.gitignore", ".gitignore", "road/x/y.py", "a/road/x.py",
-                  "docs/CODEOWNERS", "x/docs/CODEOWNERS", "web/vitest.config.mts", "web/a/vitest.config.ts",
-                  "a/b/CLAUDE.md", "AGENTS.md", "a/REVIEW.md", ".github/workflows/road.yml", "x/.github/a",
-                  "packages/spine/tests/test_policy_floors.py", "packages/spine/tests/test_policy_floors_2.py",
-                  "AGENTS.override.md", "CLAUDE.local.md", "packages/spine/AGENTS.override.md", "web/src/a/CLAUDE.local.md",
-                  "docs/CLAUDE.a.b.md", "docs/claude-notes.md", "AGENTS.override.txt", "road/attack_identity.toml",
-                  "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md", "exchange/ACTIVATION_SHEET.md",
-                  "exchange/notes.md", "ARCHITECTURE.md", "DECISIONS.md", "WIRE_GATE_CHECKLIST.md",
-                  "exchange/MERGED_DRAFTS_PROPOSAL.md", "docs/WIRE_GATE_CHECKLIST.md", "APPROVAL.md",
-                  "road/approval_identity.toml", "road/approval_status.py", "road/suite.py", ".github/workflows/checks.yml"]
-        new = ["AGENTS.override.md", "CLAUDE.local.md", "packages/spine/AGENTS.override.md", "web/src/a/CLAUDE.local.md",
-               "road/attack_identity.toml"]  # (his words of that round ask for an approval now, #959: below)
-        done = subprocess.run(["git", "-C", self.dir, "check-ignore", "--no-index", "--stdin", "-z"],
-                              input=b"\0".join(os.fsencode(p) for p in paths), capture_output=True)
-        owned = {os.fsdecode(p) for p in done.stdout.split(b"\0") if p}
-        walled = {p for p in paths if "founder" in tier.NEEDS[tier.classify(p, m)[0]]}
-        self.assertEqual(len(owned ^ walled), 0, f"{len(owned - walled)} owned and not walled, {len(walled - owned)} walled and not owned")
-        self.assertGreater(len(walled), 40)
-        self.assertEqual([p for p in new if p not in owned], [])  # each wall path of the third cure round has its pattern
-        self.assertEqual(sorted(p for p in ("docs/claude-notes.md", "AGENTS.override.txt", "exchange/notes.md", "ARCHITECTURE.md",
-                                            "DECISIONS.md", "docs/WIRE_GATE_CHECKLIST.md") if p in owned), [])
-        # #959: the files that say who must approve and the new law files are his; what is handed over is nobody's here
-        self.assertEqual([p for p in ("APPROVAL.md", "road/approval_identity.toml", "road/approval_status.py", "road/tier.py",
-                                      ".github/workflows/road.yml", "REVIEW.md", "docs/CODEOWNERS") if p not in owned], [])
-        self.assertEqual(sorted(p for p in ("road/suite.py", ".github/workflows/checks.yml", "road/x/y.py", "x/.github/a",
-                                            "packages/spine/tests/test_policy_floors.py", "a/b/.gitignore",
-                                            "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
-                                            "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md",
-                                            "exchange/MERGED_DRAFTS_PROPOSAL.md") if p in owned), [])
+        made = ["sheets/a/b.md", "x/sheets/a.md", "a/b/MY_DOSSIER_2/c.txt", "crucible/ANSWERS_9/deep/x", "crucible/x/ANSWERS",
+                "a/.env", "a/.env.d/b/c", ".envrc", "a/b/.gitignore", ".gitignore", "road/x/y.py", "a/road/x.py",
+                "docs/CODEOWNERS", "x/docs/CODEOWNERS", "web/vitest.config.mts", "web/a/vitest.config.ts",
+                "a/b/CLAUDE.md", "AGENTS.md", "a/REVIEW.md", ".github/workflows/road.yml", "x/.github/a",
+                "packages/spine/tests/test_policy_floors.py", "AGENTS.override.md", "CLAUDE.local.md",
+                "docs/claude-notes.md", "AGENTS.override.txt", "road/attack_identity.toml", "APPROVAL.md",
+                "road/approval_identity.toml", "road/approval_status.py", "road/suite.py", ".github/workflows/checks.yml",
+                # #959, road/: his but for the names the map hands over, and nothing inside a handed-over name is handed
+                "road/new.py", "road/scan/__init__.py", "road/__pycache__/scan.cpython-312.pyc", "road/json.py",
+                "road/suite.py/x", "road/suite.pyc", "road/suite/__init__.py", "road/runner.py", "road/runner/x.py",
+                "road/runner/guest-image/x/y.sh", "road/runner/.gitattributes", "road/runner/CLAUDE.md",
+                "road/runner/x_DOSSIER.py", "road/runner/.env", "road/runner/.claude/settings.json", "road/runner/x/.mcp.json",
+                "road/weekly.py", "road/test_road.py", "road/check-fast/x", "road/before_959/tier.py.txt"]
+        paths = sorted(set(paths + made))
+        owner = codeowners_reading(codeowners.render(m), paths, self.dir)
+        blind = set(codeowners.unseen(paths, m))
+        wrong = [p for p in paths if owner[p] != ("founder" in tier.measure(p, m)[2]) and p not in blind]
+        self.assertEqual(wrong, [], "owned and not his, or his and not owned")
+        self.assertGreater(sum(owner.values()), 60)
+        for path, his in (("road/suite.py", False), ("road/suite.py/x", True), ("road/runner/x.py", False),
+                          ("road/runner/.gitattributes", True), ("road/runner/CLAUDE.md", True), ("road/runner/x_DOSSIER.py", True),
+                          ("road/new.py", True), ("road/scan/__init__.py", True), ("road/weekly.py", False), ("road/tier.py", True),
+                          ("road/check-fast/x", True), (".github/workflows/checks.yml", False), ("APPROVAL.md", True)):
+            self.assertEqual(owner[path], his, path)
+        # the reading sees what it is for: without the owner-less lines, a handed-over name would be his again; without
+        # the lines that give him back what lies inside a handed-over name, it would be nobody's
+        text = codeowners.render(m)
+        no_carve = "\n".join(l for l in text.splitlines() if l.startswith("#") or len(l.split()) == 2) + "\n"
+        self.assertTrue(codeowners_reading(no_carve, ["road/suite.py"], self.dir)["road/suite.py"])
+        no_back = "\n".join(l for l in text.splitlines() if l.split()[:1] != ["/road/suite.py/"]) + "\n"
+        self.assertFalse(codeowners_reading(no_back, ["road/suite.py/x"], self.dir)["road/suite.py/x"])
 
     def test_a_wall_path_in_another_letter_case_is_one_the_file_cannot_see(self):
         m = tier.load_map()
@@ -1121,6 +1134,58 @@ class ApprovalOnTheRoad(Tmp):
         with open(out, encoding="utf-8") as fh:
             return dict(line.rstrip("\n").split("=") for line in fh), done.stdout + done.stderr
 
+    def tree_commit(self, parent, add=(), delete=(), links=(), message="a change"):
+        """A commit on `parent` made through an index of its own (no work tree): `add` paths with one small blob,
+        `delete` paths removed, `links` (path, target) as symbolic links."""
+        env = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, "made-index"))
+        run = lambda *a, **k: subprocess.run(["git", "-C", self.repo, *a], check=True, capture_output=True, env=env, **k)  # noqa: E731
+        run("read-tree", parent)
+        blob = run("hash-object", "-w", "--stdin", input=b"fictional\n").stdout.decode().strip()
+        lines = [f"100644 {blob}\t{p}" for p in add]
+        for path, target in links:
+            link = run("hash-object", "-w", "--stdin", input=target.encode()).stdout.decode().strip()
+            lines.append(f"120000 {link}\t{path}")
+        if lines:
+            run("update-index", "--add", "--index-info", input=("\n".join(lines) + "\n").encode())
+        if delete:
+            run("update-index", "--force-remove", "--", *delete)
+        tree_id = run("write-tree").stdout.decode().strip()
+        return subprocess.run(["git", "-C", self.repo, "-c", "user.name=t", "-c", "user.email=t@example.edu", "commit-tree",
+                               tree_id, "-p", parent, "-m", message], check=True, capture_output=True, text=True,
+                              env=own_env()).stdout.strip()
+
+    def plan_between(self, base, head, code):
+        out = put(self.dir, "out.txt")
+        done = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "plan", "--event", "pull_request_target",
+                               "--base", base, "--head", head, "--repo", self.repo], capture_output=True, text=True,
+                              env=dict(os.environ, GITHUB_OUTPUT=out))
+        self.assertEqual(done.returncode, code, done.stdout[-2000:] + done.stderr)
+        return done.stdout
+
+    def test_the_twin_guard_reads_every_kind_and_every_number_of_change_from_where_the_change_leaves_main(self):
+        """The guard's untested ground (the attack's breaks B3, B4, B15 and C10): a deletion of a kept twin, a change of
+        more than 100 paths (and of 3,000) whose twin is the last, a type change, a copy; and the change is read from
+        the merge base, so a twin that main itself added or removed after the cut is not the change's."""
+        twin = "docs/Claude.md"  # a twin of the entry file's name: the code-owner file's `**/CLAUDE.md` cannot see it
+        with_twin = self.tree_commit(self.base, add=[twin, "CLAUDE.md"], message="main holds a twin")
+        said = self.plan_between(with_twin, self.tree_commit(with_twin, delete=[twin]), 1)            # a deletion
+        self.assertIn("`docs/Claude.md`", said)
+        for n in (101, 3001):                                                                         # many paths
+            many = [f"zz/f{i:04d}.txt" for i in range(n - 1)] + ["zzz/claude.md"]
+            said = self.plan_between(self.base, self.tree_commit(self.base, add=many), 1)
+            self.assertIn("`zzz/claude.md`", said, n)
+            self.assertIn("1 changed path(s)", said)
+        self.plan_between(with_twin, self.tree_commit(with_twin, links=[(twin, "CLAUDE.md")]), 1)     # a type change
+        self.plan_between(with_twin, self.tree_commit(with_twin, add=["web/Agents.md"]), 1)           # a copy of a blob
+        # main moves after the cut: it removes the twin; the change, cut before, does not touch it
+        cut = self.tree_commit(with_twin, add=["docs/notes.md"], message="the change")
+        moved = self.tree_commit(with_twin, delete=[twin], message="main removes the twin")
+        said = self.plan_between(moved, cut, 0)
+        self.assertNotIn("cannot see", said)
+        # and the other way: main adds a twin after the cut
+        cut = self.tree_commit(self.base, add=["docs/notes.md"], message="the change")
+        self.plan_between(self.tree_commit(self.base, add=[twin], message="main adds a twin"), cut, 0)
+
     def test_a_twin_of_a_path_he_keeps_that_the_code_owner_file_cannot_see_fails_the_tier_job(self):
         """The founder's twin guard is in `road` itself (main's decide.py, no code of the change): a changed path on
         which a wall that asks for him stands at a name the code-owner file cannot see fails `plan` under
@@ -1877,6 +1942,20 @@ class Sample(unittest.TestCase):
         self.assertEqual(fast.check_entry(self.dir, None)[0], "FAIL")
         self.assertIsNone(fast.on_main(self.dir, old, "no-such-file.md"))
 
+    def test_check_fast_runs_every_road_test_module_of_the_tree_the_attacks_included(self):
+        """The road's own test run is every `road/test_*.py` of the tree under check, not a list that a new module
+        (a reviewer's attack, as written) could miss."""
+        got = fast.road_tests(ROOT)
+        self.assertEqual(got, sorted("road/" + n for n in os.listdir(HERE) if re.fullmatch(r"test_[\w]*\.py", n)))
+        self.assertTrue({"road/test_road.py", "road/test_checks.py", "road/test_approve_attack_a.py",
+                         "road/test_approve_attack_c.py"} <= set(got))
+        tree = os.path.join(self.dir, "t")
+        for name in ("test_road.py", "test_x.py", "x_test.py", "test_y.txt", "helper.py"):
+            put(tree, "road/" + name)
+        self.assertEqual(fast.road_tests(tree), ["road/test_road.py", "road/test_x.py"])
+        with open(os.path.join(HERE, "check-fast"), encoding="utf-8") as fh:
+            self.assertIn("for name in road_tests(tree):", fh.read())
+
     def test_the_code_owner_file_must_be_the_generators_output_for_the_trees_own_map(self):
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
             put(self.dir, "road/path_map.toml", fh.read())
@@ -1958,6 +2037,26 @@ def kept_by_git(folder, patterns, names):
     git(folder, "read-tree", "-m", "-u", "HEAD"); git(folder, "checkout-index", "-a", "-q")  # the kept files, on disk
     listed = subprocess.run(["git", "-C", folder, "ls-files", "-t", "-z"], capture_output=True, check=True).stdout.split(b"\0")
     return {os.fsdecode(e[2:]) for e in listed if e and not e.startswith(b"S ")}
+
+
+def codeowners_reading(text, paths, folder):
+    """{path: owned} as GitHub reads a code-owner file: each line's pattern matched by git's own matcher, in exact
+    letter case (a path inside a matched folder is matched); the LAST matching line decides; a line with no owner
+    gives the path to nobody."""
+    lines = [l.split() for l in text.splitlines() if l.strip() and not l.startswith("#")]
+    repo = os.path.join(folder, "matcher")
+    if not os.path.isdir(os.path.join(repo, ".git")):
+        os.makedirs(repo, exist_ok=True)
+        git(repo, "init", "-q")
+    owner = dict.fromkeys(paths, False)
+    for words in lines:
+        with open(os.path.join(repo, ".git", "info", "exclude"), "w", encoding="utf-8") as fh:
+            fh.write(words[0] + "\n")
+        done = subprocess.run(["git", "-C", repo, "-c", "core.ignorecase=false", "check-ignore", "--no-index", "--stdin", "-z"],
+                              input=b"\0".join(os.fsencode(p) for p in paths), capture_output=True)
+        for p in (os.fsdecode(x) for x in done.stdout.split(b"\0") if x):
+            owner[p] = len(words) > 1
+    return owner
 
 
 def jobs_of(text):
@@ -2157,6 +2256,8 @@ class Workflows(Tmp):
                 problems.append("no permissions of its own: the token gets the repository's default")
             if re.search(r"(?m)^\s*statuses:\s*write|write-all|^permissions:\s*write", text):
                 problems.append("a token that may write a commit status")
+            if re.search(r"(?m)^\s*checks:\s*write", text):  # a check run named like a required check (the attack, A2)
+                problems.append("a token that may write a check run")
             return made, unsure, problems
         folder = os.path.join(ROOT, ".github", "workflows")
         files = sorted(n for n in os.listdir(folder) if n.endswith((".yml", ".yaml")))
@@ -2176,7 +2277,10 @@ class Workflows(Tmp):
                           ("jobs:\n  x:\n    name: y\n", (set(), [], ["no permissions of its own: the token gets the repository's default"])),
                           ("permissions:\n  statuses: write\njobs:\n  x:\n    name: y\n",
                            (set(), [], ["a token that may write a commit status"])),
-                          (head + "  x:\n    permissions: write-all\n", (set(), [], ["a token that may write a commit status"]))):
+                          (head + "  x:\n    permissions: write-all\n", (set(), [], ["a token that may write a commit status"])),
+                          (head + "  x:\n    permissions:\n      checks: write\n", (set(), [], ["a token that may write a check run"])),
+                          ("permissions:\n  checks: write\njobs:\n  x:\n    name: y\n", (set(), [], ["a token that may write a check run"])),
+                          (head + "  x:\n    permissions:\n      checks: read\n", (set(), [], []))):
             self.assertEqual(census(bad), want, bad)
 
     def test_where_the_changes_code_runs_no_checkout_keeps_its_credentials(self):

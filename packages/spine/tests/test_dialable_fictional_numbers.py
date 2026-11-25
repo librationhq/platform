@@ -671,11 +671,18 @@ class ThePlantedFiles(unittest.TestCase):
         self.assertSilent({landed: f"INSERT INTO t VALUES ('{SHORT}');\n"})
 
     def test_a_FOUNDER_PATH_is_silent_and_a_test_path_beside_it_is_not(self):
-        founder = "db/apply_harness.py"
+        founder = "packages/spine/notes_DOSSIER.py"  # in the law's scope, and his own by the map: truly a founder's path
         klass, _ = tier.classify(founder, tier.load_map())
-        self.assertTrue({"founder", "approval"} & set(tier.NEEDS[klass]), klass)  # a wall's path
+        self.assertEqual(klass, "WALL-FOUNDER")
         self.assertSilent({founder: f"ENDPOINT = {SHORT!r}\n"})
         self.assertRed({founder: f"ENDPOINT = {SHORT!r}\n", TEST_PATH: f"ENDPOINT = {SHORT!r}\n"}, SHORT)
+
+    def test_an_APPROVERS_WALL_path_is_silent_and_a_test_path_beside_it_is_not(self):
+        wall = "db/apply_harness.py"  # a floor's probe: a wall an approver approves
+        klass, _ = tier.classify(wall, tier.load_map())
+        self.assertEqual(set(tier.NEEDS[klass]) & {"founder", "approval"}, {"approval"})
+        self.assertSilent({wall: f"ENDPOINT = {SHORT!r}\n"})
+        self.assertRed({wall: f"ENDPOINT = {SHORT!r}\n", TEST_PATH: f"ENDPOINT = {SHORT!r}\n"}, SHORT)
 
     def test_the_handoffs_own_form_in_a_HANDOFF_file_is_silent(self):
         self.assertEqual(sorted(IN_CODE), sorted(HANDOFF_MARKS))

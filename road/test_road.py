@@ -1,6 +1,6 @@
 """Tests of road/tier.py, road/trust.py and road/path_map.toml. Table-driven; no network.
     python3 -I -B road/test_road.py"""
-import contextlib, copy, hashlib, io, json, os, shutil, subprocess, sys, tempfile, time, unittest
+import contextlib, copy, hashlib, io, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -25,8 +25,14 @@ WALLS = {
                   "road/approval_status.py", ".github/workflows/road.yml", ".github/CODEOWNERS", "CODEOWNERS",
                   "docs/CODEOWNERS", "REVIEW.md", "**/.gitattributes", "**/.lfsconfig",
                   "road/scan.py", "road/trust.py",  # what the rule programs import: closed under import (below)
-                  ".claude/**", "**/.claude/**", "**/.mcp.json", "**/.codex/**"],  # a harness's settings (#959)
-    "WALL-CHECKS": [".github/**", "road/**", "evals/run_evals.py",
+                  ".claude/**", "**/.claude/**", "**/.mcp.json", "**/.codex/**",  # a harness's settings (#959)
+                  "road/**"],  # and everything else under road/: his, unless the map hands it over by name
+    # the handed-over files of road/, by name (none is imported by a rule program, none is named like a module that
+    # could be loaded in a rule program's place: TheMap below), and the folder of the protected runner
+    "WALL-CHECKS": [".github/**", "road/check-fast", "road/clone-for-agents", "road/expected_failures.py",
+                    "road/requirements.txt", "road/suite.py", "road/suite_weights.tsv", "road/test_checks.py",
+                    "road/test_road.py", "road/weekly.py", "road/test_approve_attack_a.py", "road/test_approve_attack_c.py",
+                    "road/runner/**", "evals/run_evals.py",
                     "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore"],
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
                  "session/harness", "session/harness/**",
@@ -76,6 +82,126 @@ def imports_of(folder, programs):
     return seen
 
 
+def loaded_by_rule_programs():
+    """The first names of every module an interpreter holds once it has imported the rule programs from road/ (and
+    trust, which tier imports in its main): their own modules and the standard library's they pull in."""
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import decide, tier, codeowners, attack_status, approval_status, "
+            "scan, trust; print(' '.join(sorted({m.split('.')[0] for m in sys.modules})))")
+    done = subprocess.run([sys.executable, "-I", "-c", code, HERE], capture_output=True, text=True, check=True)
+    return set(done.stdout.split())
+
+
+def stand_ins(rules, loaded):
+    """The handed-over rules under road/ (classes that ask for an approval) that could stand in for a module the rule
+    programs load: not an exact file name and not `road/runner/**`, or a first segment whose stem (before its first
+    dot) is a module they load or a standard module."""
+    out = []
+    for r in rules:
+        glob = r["glob"]
+        if not glob.startswith("road/") or "approval" not in tier.NEEDS[r["class"]]:
+            continue
+        rest = glob[len("road/"):]
+        if not (glob == "road/runner/**" or ("/" not in rest and not any(c in rest for c in "*?["))):
+            out.append(f"{glob}: neither an exact file name nor the runner's folder")
+            continue
+        stem = rest.split("/")[0].split(".")[0]
+        if stem in loaded or stem in sys.stdlib_module_names:
+            out.append(f"{glob}: named like a module the rule programs load ({stem})")
+    return out
+
+
+BEFORE = os.path.join(HERE, "before_959")
+# git's blob ids of main ab882824's road/tier.py and road/path_map.toml: the copies below are those bytes
+BEFORE_BLOBS = {"tier.py.txt": "67c2dc857f33db5bca8bf311deffc8fdc16b4267",
+                "path_map.toml": "8925aae2e4e1f2c3615d10f9892eb07a695a1d6d"}
+
+
+def baseline_tier():
+    """Main's road before this change, loaded from its bytes: its tier reads its own map beside it."""
+    import hashlib, importlib.machinery, importlib.util
+    for name, blob in BEFORE_BLOBS.items():
+        with open(os.path.join(BEFORE, name), "rb") as fh:
+            data = fh.read()
+        assert hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() == blob, f"{name} is not main's bytes"
+    loader = importlib.machinery.SourceFileLoader("tier_before_959", os.path.join(BEFORE, "tier.py.txt"))
+    spec = importlib.util.spec_from_loader("tier_before_959", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    module.HERE = BEFORE
+    return module
+
+
+def tracked_paths():
+    done = subprocess.run(["git", "-C", os.path.dirname(HERE), "ls-files", "-z"], capture_output=True, check=True)
+    return [os.fsdecode(p) for p in done.stdout.split(b"\0") if p]
+
+
+HOSTILE = """road/CLAUDE.md road/AGENTS.md road/CLAUDE.local.md .github/CLAUDE.md .github/workflows/CLAUDE.md .claude/CLAUDE.md
+.github/workflows/AGENTS.override.md road/.claude/settings.json road/runner/.claude/x road/.mcp.json .github/.mcp.json
+road/.codex/config.toml .github/.codex/x road/.gitattributes .github/.gitattributes road/runner/.gitattributes
+road/.lfsconfig .github/.lfsconfig road/.gitignore .github/.gitignore road/.env .github/.env road/.env.local
+.github/workflows/.env road/DOSSIER.md .github/DOSSIER x/DOSSIER/y road/x_DOSSIER_y.py .github/workflows/sync-DOSSIER.yml
+.github/actions/send/DOSSIER.yml road/runner/service/DOSSIER.pl .claude/hooks/x-DOSSIER.sh packages/web/.claude/hooks/.env.sh
+.codex/rules/DOSSIER .github/workflows/sync-DOSSIER/.gitattributes
+Road/tier.py ROAD/decide.py road/Tier.py road/TIER.PY .GitHub/workflows/road.yml .github/Workflows/Road.yml .github/codeowners
+Codeowners docs/codeowners review.md Review.md road/Path_Map.toml road/attack_identity.TOML road/Approval_Identity.toml
+approval.md Approval.md APPROVAL.MD 3_engineering.md Claude.md agents.md OPERATIONS.MD
+road/tier.py/x road/decide.py/y .github/workflows/road.yml/z road/path_map.toml/a REVIEW.md/x CODEOWNERS/x
+.github/CODEOWNERS/x APPROVAL.md/x road/approval_identity.toml/x road/attack_identity.toml/x
+road .github road/runner .claude .github/workflows sheets/x exchange/founder-lane/x
+db/apply_harness.py/x DB/Apply_Harness.py packages/spine/tests/TEST_POLICY_FLOORS.py
+PRODUCT_RULINGS.md/x product_rulings.md design/console/design.md design/CONSOLE/DESIGN.md
+exchange/seated_sentences_2026-09-24.md packages/spine/tests/Test_Prompts.py
+.github/workflows/runner-guest-jobs.yml .github/actions/x/action.yml .github/workflows/new.yml
+road/new.py road/runner/new.py road/scan/__init__.py road/json.py road/selectors.py road/json/__init__.py
+road/__pycache__/scan.cpython-312.pyc road/__pycache__/codeowners.cpython-314.pyc road/scan.abi3.so road/tier.cpython-312-x86_64-linux-gnu.so
+road/suite/__init__.py road/suite.pyc road/runner.py evals/run_evals.py/x
+web/vitest.config.ts web/VITEST.config.ts road/tier.py. road/tier.py\u200b road/ti\u00e9r.py
+road/tier.py \uff52\uff4f\uff41\uff44/tier.py road/\uff54\uff49\uff45\uff52.py \uff32\uff25\uff36\uff29\uff25\uff37.md
+.Claude/settings.json .CLAUDE/x x/.Claude/y .MCP.json x/.Codex/y .GitAttributes x/.LFSConfig""".split()
+HOSTILE = [h.encode().decode("unicode_escape") if "\\u" in h else h for h in HOSTILE]
+
+
+def family_samples(*maps):
+    """Names made from every glob of the maps (as the attack's line C made them), and the hostile spellings."""
+    out = set(HOSTILE)
+    for m in maps:
+        for r in m["rules"]:
+            g = r["glob"]
+            for fill in ("x", "new_file.py", "a/b"):
+                out.add(g.replace("**/", "deep/er/").replace("**", fill).replace("*", "x").replace("?", "x"))
+                out.add(g.replace("**/", "").replace("**", fill).replace("*", "x").replace("?", "x"))
+    return out
+
+
+def tier_can(path):
+    try:
+        tier.require_writable(path)
+        return True
+    except tier.PortableNameError:
+        return False
+
+
+def asked(module, m, path):
+    """What a change adding `path` asks for, by that road's own compute (an unreadable name included)."""
+    needs = module.compute([("A", path)], m)["needs"]
+    return {f for f in ("suite", "attack", "founder", "approval") if needs.get(f)}
+
+
+HANDED_OVER = ("WALL-CHECKS", "WALL-WORDS", "FLOOR-TEST")
+
+
+def lighter_than_main(was, now, klass, path):
+    """True when `now` is no lighter than `was`: equal or heavier, or the one handover (founder for an approval, in a
+    handed-over class, every other need kept), or one of the two files the founder keeps alone by design."""
+    if now >= was:
+        return True
+    if "founder" in was and klass in HANDED_OVER and (was - {"founder"}) | {"approval"} <= now:
+        return True
+    by_design = tier.classify(path, M)[1] if tier_can(path) else None
+    return bool(by_design) and by_design["glob"] in ("road/approval_identity.toml", "APPROVAL.md") and "founder" in now
+
+
 def needs_of(changes, **kw):
     r = tier.compute(changes, M, **kw)
     return tuple(f for f in tier.FLAGS if r["needs"][f])
@@ -117,6 +243,56 @@ class TheMap(unittest.TestCase):
                     fh.write(text)
             self.assertEqual(imports_of(folder, ["a.py"]), {"a.py", "b.py", "suite.py"})
             self.assertEqual(tier.classify("road/suite.py", M)[0], "WALL-CHECKS")
+
+    def test_no_handed_over_name_under_road_can_stand_in_for_what_the_rule_programs_load(self):
+        """(b) and (c) of the closure: a handed-over rule under road/ is an exact file name, or the one folder
+        `road/runner/**`; and none has a name (its first segment's stem) that the rule programs load (their own
+        modules, or any module the interpreter loads for them) or that names a module of the standard library. So no
+        handed-over file can be a package, a compiled or cached module, or a file found in a rule module's place.
+        A control: each kind of bad rule is seen."""
+        loaded = loaded_by_rule_programs()
+        self.assertGreaterEqual(loaded, {"decide", "tier", "codeowners", "attack_status", "approval_status", "scan",
+                                         "trust", "json", "re", "subprocess", "tomllib", "unicodedata"})
+        self.assertEqual(stand_ins(M["rules"], loaded), [])
+        bad = [{"glob": g, "class": "WALL-CHECKS"} for g in ("road/json.py", "road/scan/**", "road/*.py", "road/runner",
+                                                             "road/tier.py.txt", "road/re/x.py", "road/sub/x.py")]
+        self.assertEqual([p.split(":")[0] for p in stand_ins(bad, loaded)], [r["glob"] for r in bad])
+        # nothing puts another folder on the rule programs' path, and road.yml runs no other program
+        for name in RULE_PROGRAMS + ("scan.py", "trust.py"):
+            with open(os.path.join(HERE, name), encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertEqual(re.findall(r"sys\.path\.\w+\([^)]*\)", text), ["sys.path.insert(0, HERE)"] if "sys.path" in text else [], name)
+            if "HERE =" in text:
+                self.assertIn("HERE = os.path.dirname(os.path.abspath(__file__))", text, name)
+        with open(os.path.join(os.path.dirname(HERE), ".github", "workflows", "road.yml"), encoding="utf-8") as fh:
+            runs = re.findall(r"python3?\b[^\n]*", fh.read())
+        self.assertTrue(runs)
+        self.assertEqual({re.match(r"python3 (\S+)", r).group(1) for r in runs}, {"road/decide.py"})
+
+    def test_no_path_is_lighter_than_on_main_but_by_the_handover(self):
+        """The standing guard: every tracked path, and families of names made from both maps' globs and the attack's
+        hostile spellings, is weighed by main's own road before this change (`road/before_959/`, the bytes of main
+        ab882824's road/tier.py and road/path_map.toml) and by this road. Each must ask for what main asked, or more,
+        or main's needs with `founder` replaced by `approval` in exactly a handed-over class. Two files are named by
+        design: road/approval_identity.toml and APPROVAL.md ask for the founder alone (as road/attack_identity.toml
+        and the law did on main)."""
+        before = baseline_tier()
+        mb = before.load_map()
+        samples = set(tracked_paths()) | family_samples(mb, M)
+        self.assertGreater(len(samples), 900)
+        lighter = []
+        for path in sorted(samples):
+            was = asked(before, mb, path)
+            now = asked(tier, M, path)
+            klass = tier.classify(path, M)[0] if tier_can(path) else "UNKNOWN"
+            if not lighter_than_main(was, now, klass, path):
+                lighter.append(f"{path!r}: main {sorted(was)} now {klass} {sorted(now)}")
+        self.assertEqual(lighter, [], "\n".join(lighter[:40]))
+        # the guard sees what it is for: a class that lost the attack, or the founder without the handover
+        self.assertFalse(lighter_than_main({"suite", "attack", "founder"}, {"suite", "approval"}, "WALL-CHECKS", "x"))
+        self.assertFalse(lighter_than_main({"suite", "attack", "founder"}, {"suite", "attack", "approval"}, "WALL-RULE", "x"))
+        self.assertFalse(lighter_than_main({"suite", "attack", "founder"}, {"founder"}, "WALL-FOUNDER", "x"))
+        self.assertTrue(lighter_than_main({"suite", "attack", "founder"}, {"suite", "attack", "approval"}, "FLOOR-TEST", "x"))
 
     def test_the_map_names_every_class_and_the_numbers(self):
         self.assertEqual({r["class"] for r in M["rules"]}, set(tier.NEEDS) - {"UNKNOWN"})
@@ -267,7 +443,7 @@ class OnePath(unittest.TestCase):
         ("docs/APPROVAL.md", NONE, "PROSE"),
         ("road/suite.py", SAP, "WALL-CHECKS"),
         ("road/check-fast", SAP, "WALL-CHECKS"),
-        ("road/tier.py.bak", SAP, "WALL-CHECKS"),
+        ("road/tier.py.bak", SAF, "WALL-RULE"),           # under road/, his unless handed over by name
         (".github/workflows/checks.yml", SAP, "WALL-CHECKS"),
         ("Road/Suite.py", SAP, "WALL-CHECKS"),
         ("\uff52oad/suite.py", SAP, "WALL-CHECKS"),        # a full-width letter: one name where names fold
@@ -281,15 +457,15 @@ class OnePath(unittest.TestCase):
         (".github/workflows", SAFP, "WALL-RULE"),
         (".github/workflows/road.yml/x.yml", SAFP, "WALL-RULE"),
         # an entry file under a handed-over wall is still the law's: the founder's need is never lost where two meet
-        ("road/CLAUDE.md", SAFP, "WALL-LAW"),
+        ("road/CLAUDE.md", SAF, "WALL-RULE"),
         (".claude/CLAUDE.md", SAF, "WALL-RULE"),          # one harness reads it as the project's instructions
         ("road/scan.py", SAF, "WALL-RULE"),               # imported by road/decide.py
         ("road/trust.py", SAF, "WALL-RULE"),              # imported by road/tier.py; it reads the widening switch
         (".github/AGENTS.override.md", SAFP, "WALL-LAW"),
-        ("road/x/CLAUDE.local.md", SAFP, "WALL-LAW"),
+        ("road/x/CLAUDE.local.md", SAF, "WALL-RULE"),
         ("Road/Attack_Identity.toml", F, "WALL-LAW"),
-        ("road/attack_identity.toml.bak", SAP, "WALL-CHECKS"),  # that file alone
-        ("road/x/attack_identity.toml", SAP, "WALL-CHECKS"),
+        ("road/attack_identity.toml.bak", SAF, "WALL-RULE"),  # that file alone is the founder's alone
+        ("road/x/attack_identity.toml", SAF, "WALL-RULE"),
         ("packages/spine/CLAUDE.md", F, "WALL-LAW"),
         ("session/harness/claude-code.md", F, "WALL-LAW"),  # the entry file sends an agent there at its start
         ("session/harness", F, "WALL-LAW"),  # ...and a file or a link named like that folder, in any letter case
@@ -335,6 +511,36 @@ class OnePath(unittest.TestCase):
         ("road/runner/job_input.py", SAP, "WALL-CHECKS"),
         ("road/runner/device-install/x.sh", SAP, "WALL-CHECKS"),
         ("road/runner/host-job/x.py", SAP, "WALL-CHECKS"),
+        # #959, the attack's lines A and C: inside road/ nothing a rule program could load in place of its own code is
+        # handed over: a package folder, a cached or compiled module, a file named like a standard module, a new file
+        ("road/scan/__init__.py", SAF, "WALL-RULE"),
+        ("road/codeowners/__init__.py", SAF, "WALL-RULE"),
+        ("road/__pycache__/scan.cpython-312.pyc", SAF, "WALL-RULE"),
+        ("road/__pycache__/codeowners.cpython-314.pyc", SAF, "WALL-RULE"),
+        ("road/scan.abi3.so", SAF, "WALL-RULE"),
+        ("road/json.cpython-312-x86_64-linux-gnu.so", SAF, "WALL-RULE"),
+        ("road/json.py", SAF, "WALL-RULE"),
+        ("road/json/__init__.py", SAF, "WALL-RULE"),
+        ("road/selectors.py", SAF, "WALL-RULE"),
+        ("road/sitecustomize.py", SAF, "WALL-RULE"),
+        ("road/new_program.py", SAF, "WALL-RULE"),
+        ("road/suite/__init__.py", SAF, "WALL-RULE"),        # a handed-over name never grows a stand-in
+        ("road/suite.pyc", SAF, "WALL-RULE"),
+        ("road/__pycache__/suite.cpython-312.pyc", SAF, "WALL-RULE"),
+        ("road/suite.py/x", SAF, "WALL-RULE"),
+        ("road/runner.py", SAF, "WALL-RULE"),
+        ("road/runner", SAF, "WALL-RULE"),                   # a file where the runner's folder was
+        ("road/test_approve_attack_a.py", SAP, "WALL-CHECKS"),
+        ("Road/Weekly.py", SAP, "WALL-CHECKS"),
+        # a check whose name is one of his own paths' keeps the checks' suite and attack (line C, C2)
+        (".github/workflows/sync-DOSSIER.yml", SAF, "WALL-FOUNDER"),
+        (".github/workflows/.env-sync.yml", SAF, "WALL-FOUNDER"),
+        (".github/actions/send/DOSSIER.yml", SAF, "WALL-FOUNDER"),
+        ("road/runner/service/DOSSIER.pl", SAF, "WALL-FOUNDER"),
+        (".claude/hooks/x-DOSSIER.sh", SAF, "WALL-FOUNDER"),
+        ("packages/web/.claude/hooks/.env.sh", SAF, "WALL-FOUNDER"),
+        ("road/.env", SAF, "WALL-FOUNDER"),
+        ("x/DOSSIER/y.md", F, "WALL-FOUNDER"),               # outside the checks: his alone, as before
         (".github/workflows/runner-fixture-provision.yml", SAP, "WALL-CHECKS"),
         (".github/workflows/runner-guest-image.yml", SAP, "WALL-CHECKS"),
         (".github/workflows/runner-guest-jobs.yml", SAP, "WALL-CHECKS"),
