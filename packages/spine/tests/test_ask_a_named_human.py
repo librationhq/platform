@@ -69,10 +69,12 @@ class FakeWire:
         return f"SM-{client_ref[:8]}"
 
 
-def _open(cls, *, roster=True):
+def _open(cls, *, roster=True, started=False):
     """The fictional campus on the class's own database (each class builds
-    its own: `start_db()`), and, unless told not to, its on-call roster."""
-    db_util.start_db()
+    its own: `start_db()`), and, unless told not to, its on-call roster.
+    `started`: the class built its database itself, in its own setup."""
+    if not started:
+        db_util.start_db()
     os.environ["SPINE_DATABASE_URL"] = db_util.DSN
     os.environ["SPINE_TENANT_ID"] = T1
     os.environ["SPINE_SESSION_SECRET"] = "test-session-secret-ask"
@@ -1204,6 +1206,15 @@ def _states(page):
 
 class Clocks(_Flooding):
     """Decision A for floods and the page organ (AF-46, AF-47, AF-63)."""
+
+    @classmethod
+    def setUpClass(cls):
+        # This class opens connections of its own (the lock test holds the
+        # campus's lock on one and closes a flood on another), so it builds
+        # its own database here, in its own setup, as the suite's guard reads
+        # every class that connects (test_suite_integrity).
+        db_util.start_db()
+        _open(cls, started=True)
 
     def _open_flood(self):
         """The campus's open flood episode (the request that opened it)."""
