@@ -420,9 +420,10 @@ _HUMAN_ACT_PAYLOADS = {
     "report.received": {"channel": "member_web", "tier": "unverified"},
     # issue #528: shaped as `record_requests.answer` seals it (card-less;
     # driven by `_card_free_legs` through that producer, so this row is the
-    # shape on record, not the payload the leg stages)
+    # shape on record, not the payload the leg stages). Its `request_ref` is
+    # a commitment under the request's salt, never the request's id.
     "access.door_answered": {"scope": "record_request",
-                             "request_ref": "request-of:r-1",
+                             "request_ref": "hmac-sha256-v1:" + "0" * 64,
                              "answer_class": "proofing_needed"},
     "quarantine.readmitted": {"quarantine_id": "q-1",
                               "readmitted_by": "dean-rivera"},

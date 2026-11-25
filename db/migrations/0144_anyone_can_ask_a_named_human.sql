@@ -14,7 +14,11 @@
 --       whether her words tripped the wire (recorded, never acted on: no
 --       report is filed from a question); which shield seat it is routed to;
 --       the clock's escalation; the officer's recorded pass to the backup;
---       the interim and the final class and who gave each; the flood mark.
+--       the interim and the final class and who gave each; the flood mark;
+--       and the seal's salt: 32 random bytes, the key of every commitment a
+--       seal or a page carries in this request's place (never its id, whose
+--       first 8 hex are her short reference), held only here and removed with
+--       her words (Buildout's decision on #528, 2026-11-25).
 --       No contact is collected, so none is stored.
 --   (2) the guard, ENABLE ALWAYS (so replica mode does not turn it off): a
 --       row is never deleted or truncated and never re-keyed; the token hash,
@@ -27,14 +31,19 @@
 --       answer plus 30 days and her request plus 90 days (both PROVISIONAL,
 --       ruling 209; `packages/spine/record_requests.py` holds the same two
 --       numbers and its witness drives both). The row and its state are kept.
+--       The salt is written once, at insert, never rewritten, and removed
+--       only by the scrub, at the same time; a CHECK holds it present exactly
+--       while the row is unscrubbed, so the words never go without it and it
+--       never goes while they are kept.
 --   (3) the clock's value: send_policy_value_is_typed restated whole from its
 --       newest statement (0142's an_unanswered_appeal_is_never_silent), every
 --       arm byte-identical, one arm added in appeal_answer_escalation's
 --       shape, and its first row, PROVISIONAL (ruling 209): 240 minutes.
 --   (4) the page lane's subject list restated whole from its newest statement
---       (0142), two subjects appended: `record_request_unanswered` (subject_id
---       = the request) and `record_request_flood` (subject_id = the request
---       that opened the flood episode).
+--       (0142), two subjects appended: `record_request_unanswered` and
+--       `record_request_flood`, whose subject_id is a commitment under the
+--       request's salt (to the request; to the request that opened the flood
+--       episode), never the request's id.
 -- RESTATED LISTS, IN FLIGHT (named in the pull request): issue #892 restates
 -- the same two lists (`unread_reports`, `unread_report_page`); whichever lands
 -- second must carry the other's entries.
@@ -72,6 +81,7 @@ CREATE TABLE spine.record_requests (
     flood_closed_at  timestamptz,
     flood_closed_by  text,
     words_scrubbed_at timestamptz,
+    seal_salt        bytea,
     PRIMARY KEY (tenant_id, request_id),
     CONSTRAINT record_request_token_is_unique UNIQUE (token_hash),
     CONSTRAINT record_request_token_is_a_sha256 CHECK (
@@ -91,6 +101,12 @@ CREATE TABLE spine.record_requests (
         (words IS NULL) = (words_key IS NULL)),
     CONSTRAINT record_request_scrub_removed_the_words CHECK (
         words_scrubbed_at IS NULL OR words IS NULL),
+    -- the salt is held exactly while the row is unscrubbed: filed with it,
+    -- and the scrub takes it (Buildout's decision on #528, 2026-11-25)
+    CONSTRAINT record_request_salt_goes_with_the_scrub CHECK (
+        (seal_salt IS NULL) = (words_scrubbed_at IS NOT NULL)),
+    CONSTRAINT record_request_salt_is_32_bytes CHECK (
+        seal_salt IS NULL OR octet_length(seal_salt) = 32),
     CONSTRAINT record_request_routed_to_a_shield_seat CHECK (
         routed_to IN ('shield_officer', 'shield_backup')),
     CONSTRAINT record_request_escalation_is_whole CHECK (
@@ -299,6 +315,22 @@ BEGIN
         IF OLD.words IS NOT NULL AND NEW.words_scrubbed_at IS NULL THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
                 MESSAGE = 'a scrub records its moment';
+        END IF;
+    END IF;
+    IF NEW.seal_salt IS DISTINCT FROM OLD.seal_salt THEN
+        IF NEW.seal_salt IS NOT NULL THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'a record request''s salt is written once, at '
+                          'insert: it may only be removed';
+        END IF;
+        -- the words' time (PROVISIONAL, ruling 209; the same two numbers)
+        IF NOT ((NEW.final_at IS NOT NULL
+                 AND NEW.final_at + interval '30 days' <= clock_timestamp())
+                OR NEW.created_at + interval '90 days' <= clock_timestamp())
+        THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'a record request''s salt is removed with her '
+                          'words, at their time, not before';
         END IF;
     END IF;
     IF OLD.words_scrubbed_at IS NULL AND NEW.words_scrubbed_at IS NOT NULL

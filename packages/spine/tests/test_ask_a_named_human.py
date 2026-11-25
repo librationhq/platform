@@ -204,6 +204,17 @@ class _Door(unittest.TestCase):
                         "to_jsonb(r)->>'seal_salt' FROM spine.record_requests "
                         "r WHERE r.tenant_id = %s", T1)]
 
+    def _subject(self, request_id, kind="record_request_unanswered"):
+        """The page lane's subject for this request: a commitment under its
+        salt, never its id (`record_requests.page_subject`)."""
+        from packages.spine.record_requests import page_subject
+        return page_subject(dict(self._salts())[request_id], T1, kind,
+                            request_id)
+
+    def _tie(self, request_id):
+        """The tie the officer's list serves for this request's seals."""
+        return self._item(request_id)["seal_ref"]
+
     def _staged_answers(self):
         return self._q(
             "SELECT card_id, payload FROM spine.event_staging WHERE "
@@ -296,9 +307,11 @@ class Seat(_Door):
         self.assertEqual(self._row(rid, "routed_to, passed_by, pass_reason"),
                          ("shield_backup", OFFICER, "may_concern_me"))
         seal = self._staged_answers()[-1]
+        # the reason stays in her row (above); the seal says only that the
+        # officer passed this request, by its commitment, to the backup
         self.assertEqual(seal, (None, {
-            "scope": "record_request", "request_ref": f"request-of:{rid}",
-            "passed_to": "shield_backup", "pass_reason": "may_concern_me",
+            "scope": "record_request", "request_ref": self._tie(rid),
+            "passed_to": "shield_backup",
             "_actor": {"type": "human", "ref": OFFICER}}))
         ok = self._answer(rid, "not_proved", BACKUP)
         self.assertEqual(ok.status_code, 200, ok.text)
@@ -374,13 +387,14 @@ class Seal(_Door):
         fold_staging(self.conn, tenant_id=T1)
         self.assertEqual(self._answer(rid, "proofing_needed").status_code,
                          200)
+        tie = self._tie(rid)
         sealed = [s for s in self._staged_answers()
-                  if s[1].get("request_ref") == f"request-of:{rid}"]
+                  if s[1].get("request_ref") == tie]
         self.assertEqual(len(sealed), 1, "the seat's answer was not sealed")
         [(card, payload)] = sealed
         self.assertIsNone(card)
         self.assertEqual(payload, {
-            "scope": "record_request", "request_ref": f"request-of:{rid}",
+            "scope": "record_request", "request_ref": tie,
             "answer_class": "proofing_needed",
             "_actor": {"type": "human", "ref": OFFICER}})
         self.assertEqual(fold_staging(self.conn, tenant_id=T1),
@@ -388,7 +402,7 @@ class Seal(_Door):
         self.assertEqual(self._q(
             "SELECT actor_type, actor_ref, card_id FROM spine.events WHERE "
             "tenant_id = %s AND literal = 'access.door_answered' AND "
-            "payload->>'request_ref' = %s", T1, f"request-of:{rid}"),
+            "payload->>'request_ref' = %s", T1, tie),
             [("human", OFFICER, None)])
 
     def test_the_seal_has_no_proofed_ref(self):
@@ -429,7 +443,7 @@ class Seal(_Door):
         answers = [e for e in served.json()["events"]
                    if e["literal"] == "access.door_answered"
                    and e["payload"].get("request_ref") in
-                   (f"request-of:{rid1}", f"request-of:{rid2}")]
+                   (self._tie(rid1), self._tie(rid2))]
         self.assertEqual(len(answers), 2, "the answers are not exported")
         self.assertTrue(all(e["card_id"] is None for e in answers))
         self.assertEqual({e["actor_ref"] for e in answers}, {OFFICER})
@@ -465,13 +479,14 @@ class Seal(_Door):
             "SELECT count(*) FROM spine.events WHERE tenant_id = %s AND "
             "literal = 'access.door_answered' AND card_id IS NULL AND "
             "payload->>'request_ref' = ANY(%s)", T1,
-            [f"request-of:{rid1}", f"request-of:{rid2}"])[0][0]
+            [self._tie(rid1), self._tie(rid2)])[0][0]
         self.assertEqual(sealed, 2, "the answer and the pass are not sealed")
         [(chain,)] = self._q("SELECT count(*) FROM spine.events WHERE "
                              "tenant_id = %s", T1)
         later = "2999-01-01T00:00:00+00:00"
-        values = (rid1, rid2, ref(rid1), ref(rid2), "request-of:",
-                  "not_proved", "may_concern_me", "shield_backup", OFFICER)
+        values = (rid1, rid2, ref(rid1), ref(rid2), self._tie(rid1),
+                  self._tie(rid2), "request-of:", "not_proved",
+                  "may_concern_me", "shield_backup", OFFICER)
         for handle in (APPROVER, OFFICER):
             self._sign_in(handle)
             reads = {
@@ -741,7 +756,7 @@ class Clock(_Door):
         [page] = self._q("SELECT page_id::text FROM spine.pages WHERE "
                          "tenant_id = %s AND subject_kind = "
                          "'record_request_unanswered' AND subject_id = %s",
-                         T1, rid)
+                         T1, self._subject(rid))
         self.assertEqual([s[0] for s in wire.sent
                           if f"(ref {page[0]})" in s[1]], [EP_ONCALL])
         self.assertNotIn(WORDS, json.dumps(wire.sent))
@@ -758,7 +773,7 @@ class Clock(_Door):
         self.assertEqual(out["page"].get("reason"), "window_open")
         self.assertEqual(self._q(
             "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
-            "subject_id = %s", T1, rid), [(0,)])
+            "subject_id = %s", T1, self._subject(rid)), [(0,)])
 
     def test_no_page_for_a_request_answered_after_the_arms_read(self):
         """AF-25: an answer that commits between the page arm's read and its
@@ -769,17 +784,20 @@ class Clock(_Door):
         self._age(rid, 241)
         self._beat(BUSINESS)
         real = paging._page
+        hooked = []
 
         def answered_first(conn, **kw):
-            if kw.get("subject_id") == rid:
+            if kw.get("request_id") == rid:
+                hooked.append(1)
                 self.assertEqual(self._answer(rid, "not_proved").status_code,
                                  200)
             return real(conn, **kw)
         with mock.patch.object(paging, "_page", side_effect=answered_first):
             self._beat(AFTER_HOURS)
+        self.assertTrue(hooked, "the race was never placed")
         self.assertEqual(self._q(
             "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
-            "subject_id = %s", T1, rid), [(0,)])
+            "subject_id = %s", T1, self._subject(rid)), [(0,)])
 
     def test_an_interim_request_past_its_maximum_age_has_no_words(self):
         """Item 5 (T0-8, AF-15): her words go at her request plus 90 days
@@ -902,7 +920,9 @@ class FloodPage(_Flooding):
         pages = self._q("SELECT subject_kind, subject_id::text FROM "
                         "spine.pages WHERE tenant_id = %s ORDER BY "
                         "subject_kind", T1)
-        self.assertEqual(pages, [("record_request_flood", opener)])
+        self.assertEqual(pages, [("record_request_flood",
+                                  self._subject(opener,
+                                                "record_request_flood"))])
         [flood] = self._list()["floods"]
         self.assertEqual((flood["flood_id"], flood["marked"]), (opener, 2))
         self._sign_in(BACKUP)
@@ -926,6 +946,7 @@ class FloodBulk(_Flooding):
         on is skipped; requests before the mark are untouched."""
         asked = self._flood(23, "c")
         opener = asked[20][1]
+        [flood] = self._list()["floods"]
         self.assertEqual(self._pass(asked[22][1]).status_code, 200)
         self._sign_in(OFFICER)
         r = self.client.post(f"/api/console/record-requests/floods/{opener}"
@@ -939,7 +960,7 @@ class FloodBulk(_Flooding):
         self.assertIn(_sentence("N-10"), self._her(asked[19][0]))
         [bulk] = [p for _c, p in self._staged_answers() if "flood_ref" in p]
         self.assertEqual(bulk, {
-            "scope": "record_request", "flood_ref": f"flood-of:{opener}",
+            "scope": "record_request", "flood_ref": flood["flood_ref"],
             "answer_class": "not_a_record_request", "count": 2,
             "_actor": {"type": "human", "ref": OFFICER}})
 

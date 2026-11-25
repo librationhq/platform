@@ -21,10 +21,42 @@ recorded pass to the backup; each class and who gave it; the flood mark.
 
 **THE SEAL.** Every answer, pass and bulk answer seals one card-less
 `access.door_answered` in the answering seat's own name: `scope`, a
-reference to the request (`request-of:<id>`) or to the flood episode
-(`flood-of:<id>`), and the class or the pass's closed reason. Never her
-words, never a contact (none exists), never `proofed_ref`: nobody's identity
-is proved inside the system (REFUTATION-2 point 8).
+COMMITMENT to the request (`request_ref`) or to the flood episode
+(`flood_ref`), and the class (a pass: only that it went to the backup).
+Never her words, never a contact (none exists), never `proofed_ref`: nobody's
+identity is proved inside the system (REFUTATION-2 point 8).
+
+**WHY A COMMITMENT AND NOT THE ID** (Buildout's decision on #528, 2026-11-25,
+under the standing delegation). Her short reference is the first 8 hex of
+the request id; a card-less seal reaches every card's export, and any signed-in
+seat may take one. A seal naming the id would let any seat who hears her
+reference read her answer's class, and whether and why her request was
+passed on, for ever. So:
+  * each request is filed with `seal_salt`, 32 bytes from `secrets`, held in
+    her row only (FORCE RLS; no read serves it);
+  * every reference a seal or a page carries in her request's place is
+    `HMAC-SHA256(key = seal_salt, message = "libration:record-request" ‖
+    purpose ‖ campus id ‖ request id)` (NUL-separated, ids in canonical
+    form), one purpose for the answer's and pass's seal (`seal`), one for the
+    flood's seal (`flood`, under the opening request's salt), one per page
+    subject (`page:<kind>`), so no two references are equal and none joins
+    another;
+  * HIDING: without the salt, HMAC-SHA256 under a uniformly random 256-bit
+    key is a pseudorandom function of the message, so a holder of the export
+    who knows every request id, or her reference, learns nothing that
+    tells which request a reference is, and cannot test a guess;
+  * BINDING: the guard writes the salt once and never rewrites it, and
+    opening a reference to another (salt, request) would need an HMAC-SHA256
+    collision, which reduces to a SHA-256 collision; the request id inside
+    the message ties it to that request;
+  * the two shield seats read the TIE (`seal_ref`, `flood_ref` in their
+    list), never the salt;
+  * the pass's closed reason stays in her row, which only they read;
+  * at the scrub the salt goes with her words (the migration's CHECK holds it
+    present exactly while the row is unscrubbed). After it, nobody, the two
+    seats included, can tie a seal or a page to her request again: the
+    record still proves that a named seat answered a request of that class
+    at that moment.
 
 **THE CLOCK** (`sweep`, the worker's `record_request_clock` organ): a request
 nobody has answered at all when `record_request_answer_escalation` runs out
@@ -57,6 +89,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import secrets
 import uuid
@@ -77,8 +110,9 @@ FINAL_CLASSES = ("answered_after_proof", "not_proved", "not_a_record_request")
 ANSWER_CLASSES = INTERIM_CLASSES + FINAL_CLASSES
 #: The classes about one person's own proof: never shown to a folded asker.
 _PROOF_CLASSES = ("answered_after_proof", "not_proved")
-#: The officer's pass to the backup takes a reason from a closed set, so no
-#: typed sentence about her reaches the card-less seal every export carries.
+#: The officer's pass to the backup takes a reason from a closed set, kept in
+#: her row for the two shield seats; it is never sealed (what her question
+#: concerns would reach every export).
 PASS_REASONS = ("may_concern_me", "conflict_of_interest",
                 "cannot_answer_in_time")
 SHIELD_ROLES = ("shield_officer", "shield_backup")
@@ -129,6 +163,45 @@ def ref(request_id) -> str:
     return uuid.UUID(str(request_id)).hex[:8]
 
 
+#: The commitments' construction, named in what they carry.
+COMMITMENT_ALG = "hmac-sha256-v1"
+_DOMAIN = b"libration:record-request"
+
+
+def _commit(salt: bytes, tenant_id, purpose: str, request_id) -> bytes:
+    message = b"\x00".join((
+        _DOMAIN, purpose.encode("ascii"),
+        str(uuid.UUID(str(tenant_id))).encode("ascii"),
+        str(uuid.UUID(str(request_id))).encode("ascii")))
+    return hmac.new(salt, message, hashlib.sha256).digest()
+
+
+def seal_ref(salt: bytes, tenant_id, request_id) -> str:
+    """The reference an answer's and a pass's seal carry for this request."""
+    return (f"{COMMITMENT_ALG}:"
+            f"{_commit(salt, tenant_id, 'seal', request_id).hex()}")
+
+
+def flood_ref(salt: bytes, tenant_id, opener_id) -> str:
+    """The reference a bulk answer's seal carries for the flood episode the
+    request `opener_id` opened, under that request's salt."""
+    return (f"{COMMITMENT_ALG}:"
+            f"{_commit(salt, tenant_id, 'flood', opener_id).hex()}")
+
+
+def page_subject(salt: bytes, tenant_id, kind: str, request_id) -> str:
+    """The page lane's subject id for this request under `kind`: a UUID
+    whose 122 free bits are the commitment's first, never the request id
+    (a page's subject rides `page.sent`, `page.stale` and
+    `page.acknowledged`, and the dispatch list)."""
+    digest = _commit(salt, tenant_id, f"page:{kind}", request_id)
+    return str(uuid.UUID(bytes=digest[:16], version=4))
+
+
+def _tie(salt: bytes | None, tenant_id, request_id) -> str | None:
+    return seal_ref(salt, tenant_id, request_id) if salt else None
+
+
 def _human(seat: str) -> dict:
     return {"type": "human", "ref": seat}
 
@@ -139,6 +212,13 @@ def _seal(cur, tenant_id: str, payload: dict, seat: str) -> None:
         "payload) VALUES (%s, NULL, 'access.door_answered', %s)",
         (tenant_id, json.dumps({"scope": "record_request", **payload,
                                 "_actor": _human(seat)})))
+
+
+def _sealed_ref(salt: bytes | None, tenant_id, request_id) -> str:
+    """The seal's reference. A request answered after its scrub has no salt:
+    its seal commits under a fresh salt that is never stored, so it ties to
+    nothing, which is what the scrub promises."""
+    return seal_ref(salt or secrets.token_bytes(32), tenant_id, request_id)
 
 
 def fictional(conn, tenant_id: str) -> bool:
@@ -160,6 +240,7 @@ def file_request(conn, *, tenant_id: str, words: str,
     advisory lock, so two of them never open two episodes."""
     token, digest = new_token()
     request_id = str(uuid.uuid4())
+    salt = secrets.token_bytes(32)
     key = content_key(words)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -176,9 +257,9 @@ def file_request(conn, *, tenant_id: str, words: str,
         if parent is not None:
             cur.execute(
                 "INSERT INTO spine.record_requests (tenant_id, request_id, "
-                "token_hash, words, words_key, tripwire, folded_into) "
-                "VALUES (%s, %s, %s, NULL, NULL, %s, %s)",
-                (tenant_id, request_id, digest, tripwire, parent[0]))
+                "token_hash, words, words_key, tripwire, folded_into, "
+                "seal_salt) VALUES (%s, %s, %s, NULL, NULL, %s, %s, %s)",
+                (tenant_id, request_id, digest, tripwire, parent[0], salt))
             return token, request_id
         cur.execute(
             "SELECT request_id FROM spine.record_requests WHERE tenant_id = %s "
@@ -196,10 +277,10 @@ def file_request(conn, *, tenant_id: str, words: str,
             flood_of = request_id if opens else None
         cur.execute(
             "INSERT INTO spine.record_requests (tenant_id, request_id, "
-            "token_hash, words, words_key, tripwire, flood_of, flood_opens) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+            "token_hash, words, words_key, tripwire, flood_of, flood_opens, "
+            "seal_salt) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (tenant_id, request_id, digest, words, key, tripwire, flood_of,
-             opens))
+             opens, salt))
     return token, request_id
 
 
@@ -268,7 +349,7 @@ _LIST = (
     "  r.routed_to, r.escalated_at IS NOT NULL, r.passed_at IS NOT NULL, "
     "  r.passed_by, r.pass_reason, r.interim_class, r.interim_by, "
     "  r.final_class, r.final_by, r.words, r.words_scrubbed_at IS NOT NULL, "
-    "  r.tripwire, r.flood_of, "
+    "  r.tripwire, r.flood_of, r.seal_salt, "
     "  (SELECT count(*) FROM spine.record_requests f "
     "   WHERE f.tenant_id = r.tenant_id AND f.folded_into = r.request_id) "
     "FROM spine.record_requests r WHERE r.tenant_id = %s "
@@ -281,7 +362,9 @@ def list_requests(conn, *, tenant_id: str) -> dict:
     """Every request a shield seat reads (both seats read every one): the
     newest `LIST_LIMIT` that did not fold, unanswered first, each with its
     words while they are held and the requests that folded into it; and the
-    campus's open flood episode, if any."""
+    campus's open flood episode, if any. Each request carries its TIE to its
+    seals (`seal_ref`), and the episode its tie (`flood_ref`), while its salt
+    is held, and None after the scrub: never the salt itself."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(_LIST, (tenant_id, LIST_LIMIT))
@@ -289,14 +372,16 @@ def list_requests(conn, *, tenant_id: str) -> dict:
         items = []
         for (request_id, created_at, age, routed_to, escalated, passed,
              passed_by, pass_reason, interim, interim_by, final, final_by,
-             words, scrubbed, tripwire, flood_of, folded) in rows:
+             words, scrubbed, tripwire, flood_of, salt, folded) in rows:
             cur.execute(
-                "SELECT request_id, created_at, interim_class, final_class "
+                "SELECT request_id, created_at, interim_class, final_class, "
+                "seal_salt "
                 "FROM spine.record_requests WHERE tenant_id = %s "
                 "AND folded_into = %s ORDER BY created_at, request_id "
                 "LIMIT %s", (tenant_id, request_id, FOLDED_LISTED))
             items.append({
                 "request_id": str(request_id), "reference": ref(request_id),
+                "seal_ref": _tie(salt, tenant_id, request_id),
                 "created_at": created_at.isoformat(),
                 "age_minutes": int(age),
                 "state": _state(final, interim, escalated, passed),
@@ -309,21 +394,23 @@ def list_requests(conn, *, tenant_id: str) -> dict:
                 "flood": ref(flood_of) if flood_of else None,
                 "folded_count": int(folded),
                 "folded": [{"request_id": str(f), "reference": ref(f),
+                            "seal_ref": _tie(s, tenant_id, f),
                             "created_at": c.isoformat(),
                             "interim_class": i, "final_class": fc}
-                           for f, c, i, fc in cur.fetchall()]})
+                           for f, c, i, fc, s in cur.fetchall()]})
         cur.execute(
             "SELECT o.request_id, o.created_at, "
             "  (SELECT count(*) FROM spine.record_requests m "
             "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id), "
             "  (SELECT count(*) FROM spine.record_requests m "
             "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id "
-            "   AND m.final_class IS NULL) "
+            "   AND m.final_class IS NULL), o.seal_salt "
             "FROM spine.record_requests o WHERE o.tenant_id = %s "
             "AND o.flood_opens AND o.flood_closed_at IS NULL", (tenant_id,))
         floods = [{"flood_id": str(f), "reference": ref(f),
+                   "flood_ref": (flood_ref(s, tenant_id, f) if s else None),
                    "opened_at": c.isoformat(), "marked": int(m),
-                   "unanswered": int(u)} for f, c, m, u in cur.fetchall()]
+                   "unanswered": int(u)} for f, c, m, u, s in cur.fetchall()]
     return {"requests": items, "floods": floods}
 
 
@@ -338,13 +425,13 @@ def answer(conn, *, tenant_id: str, request_id: str, seat: str,
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT passed_by, interim_class, final_class "
+            "SELECT passed_by, interim_class, final_class, seal_salt "
             "FROM spine.record_requests WHERE tenant_id = %s "
             "AND request_id = %s FOR UPDATE", (tenant_id, request_id))
         row = cur.fetchone()
         if row is None:
             raise NotFound(request_id)
-        passed_by, interim, final = row
+        passed_by, interim, final, salt = row
         if passed_by == seat:
             raise Refused("passed")
         if final is not None:
@@ -363,7 +450,8 @@ def answer(conn, *, tenant_id: str, request_id: str, seat: str,
                 "final_by = %s, final_at = now() WHERE tenant_id = %s "
                 "AND request_id = %s", (answer_class, seat, tenant_id,
                                         request_id))
-        _seal(cur, tenant_id, {"request_ref": f"request-of:{request_id}",
+        _seal(cur, tenant_id, {"request_ref": _sealed_ref(salt, tenant_id,
+                                                          request_id),
                                "answer_class": answer_class}, seat)
 
 
@@ -378,7 +466,8 @@ def pass_to_backup(conn, *, tenant_id: str, request_id: str, seat: str,
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT passed_at, final_class FROM spine.record_requests "
+            "SELECT passed_at, final_class, seal_salt "
+            "FROM spine.record_requests "
             "WHERE tenant_id = %s AND request_id = %s FOR UPDATE",
             (tenant_id, request_id))
         row = cur.fetchone()
@@ -393,9 +482,11 @@ def pass_to_backup(conn, *, tenant_id: str, request_id: str, seat: str,
             "passed_at = now(), passed_by = %s, pass_reason = %s "
             "WHERE tenant_id = %s AND request_id = %s",
             (seat, reason, tenant_id, request_id))
-        _seal(cur, tenant_id, {"request_ref": f"request-of:{request_id}",
-                               "passed_to": "shield_backup",
-                               "pass_reason": reason}, seat)
+        # the reason stays in her row: what her question concerns is never
+        # sealed (Buildout's decision on #528, 2026-11-25)
+        _seal(cur, tenant_id, {"request_ref": _sealed_ref(row[2], tenant_id,
+                                                          request_id),
+                               "passed_to": "shield_backup"}, seat)
 
 
 def close_flood(conn, *, tenant_id: str, flood_id: str, seat: str,
@@ -407,7 +498,7 @@ def close_flood(conn, *, tenant_id: str, flood_id: str, seat: str,
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT flood_closed_at FROM spine.record_requests "
+            "SELECT flood_closed_at, seal_salt FROM spine.record_requests "
             "WHERE tenant_id = %s AND request_id = %s AND flood_opens "
             "FOR UPDATE", (tenant_id, flood_id))
         row = cur.fetchone()
@@ -424,7 +515,9 @@ def close_flood(conn, *, tenant_id: str, flood_id: str, seat: str,
                 "AND final_class IS NULL AND passed_by IS DISTINCT FROM %s",
                 (seat, tenant_id, flood_id, seat))
             answered = cur.rowcount
-            _seal(cur, tenant_id, {"flood_ref": f"flood-of:{flood_id}",
+            salt = row[1] or secrets.token_bytes(32)   # see `_sealed_ref`
+            _seal(cur, tenant_id, {"flood_ref": flood_ref(salt, tenant_id,
+                                                          flood_id),
                                    "answer_class": "not_a_record_request",
                                    "count": answered}, seat)
         cur.execute(
@@ -459,7 +552,8 @@ def sweep(conn, *, tenant_id: str) -> dict:
     """One pass: every request nobody has answered at all whose clock ran out
     is re-routed to the backup and marked escalated (one transaction each,
     re-read under its row lock so an answer that committed first wins); then
-    her words are removed wherever their time is up. On the DATABASE's clock.
+    her words, and the salt with them, are removed wherever their time is up
+    (a folded request, which holds no words, loses its salt then too). On the DATABASE's clock.
     Returns only the counts that moved, so an idle beat logs nothing."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -487,8 +581,8 @@ def sweep(conn, *, tenant_id: str) -> dict:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "UPDATE spine.record_requests SET words = NULL, words_key = NULL, "
-            "words_scrubbed_at = now() WHERE tenant_id = %s "
-            "AND words IS NOT NULL AND ((final_at IS NOT NULL "
+            "seal_salt = NULL, words_scrubbed_at = now() WHERE tenant_id = %s "
+            "AND seal_salt IS NOT NULL AND ((final_at IS NOT NULL "
             "  AND final_at + make_interval(days => %s) <= now()) "
             "  OR created_at + make_interval(days => %s) <= now())",
             (tenant_id, RETENTION_DAYS, MAX_AGE_DAYS))
