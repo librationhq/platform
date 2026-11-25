@@ -12,9 +12,14 @@ orchestrated. The founder may approve anything himself.
 
 **What the road asks.** `road/tier.py` names `approval` for a change to the checks, to the founder's words as
 implemented, or to a floor's probe. `road` passes only when the head commit carries an `approval` status that
-counts (`road/approval_identity.toml` says whose), set by `road/approval_status.py --apply`. A new head needs a
-new approval. The founder's own paths, the law and the files that say who must approve ask for him, through the
-code-owner file.
+counts (`road/approval_identity.toml` says whose). The approver sets it with `road/approval_status.py --apply`,
+which refuses a record that is not whole. A new head needs a new approval. The founder's own paths, the law, the
+files that say who must approve and every file under `road/` that the path map does not name as handed over ask
+for him, through the code-owner file.
+
+**What the road cannot tell yet.** Until the founder names an approver's own login in
+`road/approval_identity.toml`, any agent's token can set the status, by the tool or by hand: that the approver
+is not the maker rests on the record below, and every `road` summary says so.
 
 **Before granting, on the exact head (evidence, not assurance):**
 
@@ -36,10 +41,12 @@ code-owner file.
 8. **The description** says what changed, why, how it was verified and how to undo it, and states its limits.
 
 **Refuse** when any line fails: say which, and what would cure it. Never approve on a condition. A refusal is
-recorded as a status too.
+recorded as a status too. `road` judges again only when the pull request changes: after a refusal that follows a
+grant, add a line that names it to the description. Whoever merges reads the head's newest `approval` status
+itself at the merge; a refusal stops the landing even while an older `road` result still shows green.
 
 **The record.** The approver posts its answers on the pull request, beginning with the lines the tool reads
-(`APPROVAL:`, `Commit approved:`, `Approved by:`, `Orchestrated by:`, `Integration:`), and adds the change to the
+(`APPROVAL:`, `Commit approved:`, `Approved by:`, `Orchestrated by:`, `Attacked by:`, `Integration:`), and adds the change to the
 list on issue #829, where the founder can strike it. When he strikes one, its revert lands before anything else.
 
 **Speed.** Answer inside thirty minutes. Begin while the hosted suite runs. Never wait to be asked twice.
