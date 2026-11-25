@@ -67,6 +67,7 @@ rules = [
   { glob = "A43_PANEL_SENTENCES.md", class = "WALL-WORDS" },
   { glob = "A44_PANEL_SENTENCES_2.md", class = "WALL-WORDS" },
   { glob = "A45_NOTICE_TEMPLATES.md", class = "WALL-WORDS" },
+  { glob = "README.md", class = "WALL-WORDS" },  # the repository's public front page
   { glob = "design/console/DESIGN.md", class = "WALL-WORDS" },
   { glob = "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html", class = "WALL-WORDS" },
   # Three texts of the founder's that tests or pins read from disk: the register of his seated member-facing

@@ -26,7 +26,7 @@ WALLS = {
                  "road/attack_identity.toml"],  # the one check path that is not attacked: the founder alone
     "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
                    "A45_NOTICE_TEMPLATES.md", "design/console/DESIGN.md",
-                   "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
+                   "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html", "README.md",
                    "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
                    "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md",
                    T + "test_prompts.py",
@@ -153,6 +153,11 @@ class OnePath(unittest.TestCase):
         ("PRODUCT_RULINGS.md", SF, "WALL-WORDS"),  # the founder's product rulings, word for word
         ("product_rulings.md", SF, "WALL-WORDS"),
         ("docs/PRODUCT_RULINGS.md", (), "PROSE"),
+        ("README.md", SF, "WALL-WORDS"),
+        ("readme.md", SF, "WALL-WORDS"),
+        ("docs/README.md", NONE, "PROSE"),
+        ("GROUNDWORK.md", NONE, "PROSE"),
+        ("FORKS.md", NONE, "PROSE"),
         # a file that replaces or adds to the entry file is the entry file's wall: at the root, at depth, in any case
         ("AGENTS.override.md", F, "WALL-LAW"),   # one harness reads it INSTEAD of AGENTS.md
         ("CLAUDE.local.md", F, "WALL-LAW"),      # the other loads it after CLAUDE.md
