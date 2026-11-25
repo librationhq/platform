@@ -1529,11 +1529,11 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # stepped back is handed to the on-call through the existing page lane
     # instead of waiting silently for its fold. A widening of one admission;
     # every other refusal stands. Re-witnessed in
-    # test_fold_seals_what_is_due.py: D5, D7 and D8 (the admission, through
+    # test_fold_seals_what_is_due.py: D5 and D8 (the admission, through
     # the beat and the console), G1 (0127's refusals of clock_uncertain on a
     # live episode with a past origin and on an episode manual for another
-    # reason), D1 (a callback that only waited one fold is never moved or
-    # refused) and D6 (a lead shorter than a beat is never manual). The
+    # reason) and D1 (a callback that only waited one fold is never moved or
+    # refused); D6 and D7 return in part two of #893's split. The
     # number is provisional; re-key with the migration.
     "0144": ["CREATE OR REPLACE FUNCTION"],
 }
