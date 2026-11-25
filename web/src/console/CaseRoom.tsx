@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Entry } from './Entry'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
+import { useAct, useConsoleRead, useDraft } from './session'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -396,7 +397,8 @@ function SignPanel(
   { n, seat, onSigned }:
   { n: CardNotice; seat: Seat | null; onSigned: () => void },
 ) {
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useDraft(`sign:${n.notice_id}`)
+  const answer = useAct(setReason)
   const [holding, setHolding] = useState(false)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -415,14 +417,14 @@ function SignPanel(
     setSending(true)
     setRefused(null)
     try {
-      const r = await fetch(`/api/console/notices/${n.notice_id}/approve`, {
+      const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no approver
         // field here and the server FORBIDS one (`ApproveIn`, extra=forbid) —
         // the name comes from the session or the request is refused.
         body: JSON.stringify({ reason }),
-      })
+      }))
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -691,7 +693,8 @@ function RefusePanel(
   { n, seat, onRefused }:
   { n: CardNotice; seat: Seat | null; onRefused: () => void },
 ) {
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useDraft(`reject:${n.notice_id}`)
+  const answer = useAct(setReason)
   const [holding, setHolding] = useState(false)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -710,14 +713,14 @@ function RefusePanel(
     setSending(true)
     setRefused(null)
     try {
-      const r = await fetch(`/api/console/notices/${n.notice_id}/reject`, {
+      const r = answer(await fetch(`/api/console/notices/${n.notice_id}/reject`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // A REASON AND NOTHING ELSE. There is no refuser field here and the
         // server FORBIDS one (`RejectIn`, extra=forbid) — the name comes from
         // the session or the request is refused.
         body: JSON.stringify({ reason }),
-      })
+      }))
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -847,6 +850,7 @@ function RefusePanel(
 export function CaseRoom(
   { cardId, seat = null }: { cardId: string; seat?: Seat | null },
 ) {
+  const read = useConsoleRead()
   const [data, setData] = useState<CardNotices | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   // A RE-READ AFTER THE SIGNATURE, not a local state patch: the triad the
@@ -860,7 +864,7 @@ export function CaseRoom(
     let live = true
     setData(null)
     setRefused(null)
-    fetch(`/api/console/cards/${cardId}/notices`)
+    read(`/api/console/cards/${cardId}/notices`)
       .then(async (r) => {
         if (r.ok) return r.json()
         // THE REFUSAL CARRIES THE SERVER'S OWN REASON, and the API's refusal
@@ -881,7 +885,7 @@ export function CaseRoom(
       })
       .catch((e: Error) => { if (live) setRefused(e.message) })
     return () => { live = false }
-  }, [cardId, signed])
+  }, [cardId, signed, read])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // column materializes when the read lands. No spinner, no skeleton.

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
 import { sentence } from './lexicon'
+import { useConsoleRead } from './session'
 
 // THE LEDGER — SCREEN 4, the sealed-record read surface (DESIGN.md §5.7).
 //
@@ -315,6 +316,7 @@ export function Ledger(
 }
 
 function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
+  const consoleRead = useConsoleRead()
   const [read, setRead] = useState<LedgerRead | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   const [settled, setSettled] = useState(false)
@@ -334,7 +336,7 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
     const url = selection.cutoff === null
       ? `/api/console/cards/${cardId}/ledger`
       : `/api/console/cards/${cardId}/ledger/as-recorded?recorded_before=${encodeURIComponent(selection.cutoff)}`
-    fetch(url)
+    consoleRead(url)
       .then(async (r) => {
         if (r.ok) return r.json().catch(() => null)
         // One guarded reason reader for both existing authenticated reads.
@@ -354,7 +356,7 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
         setSettled(true)
       })
     return () => { live = false }
-  }, [cardId, selection])
+  }, [cardId, selection, consoleRead])
 
   function selectRead(cutoff: string | null) {
     // Invalidate a queued response at the interaction, before effect cleanup.

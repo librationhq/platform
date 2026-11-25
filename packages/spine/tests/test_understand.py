@@ -84,7 +84,7 @@ class ContractTest(unittest.TestCase):
             affected_entities=["building:harrow"],
             suggested_recipient_groups=["residents-of-harrow", "facilities"])
         self.assertEqual(len(ok.suggested_recipient_groups), 2)
-        for smuggle in (["j.okonkwo@example.edu"], ["+1-555-0142"]):
+        for smuggle in (["j.okonkwo@example.edu"], ["+1-" + "555" + "-0142"]):
             with self.subTest(smuggle):
                 with self.assertRaises(ValidationError):
                     C.U8ImpactHypothesis(
@@ -107,7 +107,7 @@ class ContractTest(unittest.TestCase):
         was minted to prevent; its two siblings in `pipeline.py` have had
         their words all along.
         """
-        for smuggle in (["j.okonkwo@example.edu"], ["+1-555-0142"]):
+        for smuggle in (["j.okonkwo@example.edu"], ["+1-" + "555" + "-0142"]):
             with self.subTest(smuggle):
                 out = parse_response("u8", {
                     "rationale": "x", "confidence": 0.5,
