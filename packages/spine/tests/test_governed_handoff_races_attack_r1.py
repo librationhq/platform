@@ -1,43 +1,32 @@
-"""#912 / pull request #919, the attacker's round one: the new `RunnerTooSlow`
-excuse of the governed handoff's race module, and the name its cure knows a
-dead child's session by.
+"""#912 / pull request #919, the attacker's round one, as it stands after
+round two: `RunnerTooSlow` and the child's sessions.
 
-BLOCKING (`AttackR1TheExcuseIsReachableByABrokenProduct`). The change adds an
-excuse that, in its own words, is raised "never where a broken product could
-be the cause" and "says nothing of the product". A broken product reaches it
-in both places it is raised:
+Round one found `RunnerTooSlow` reachable by a broken product in both places
+it was raised (BLOCKING). Round two deleted it. What these tests hold now:
 
-* E27-W4, W5 and W6 (`_e27_judge`). The excuse is granted when the waiter's
-  55P03 names the locked relation and the locker's COMMIT came 250 ms or more
-  after the waiter's `waitstart`. Inside that span the construction itself
-  runs the PRODUCT's statements: W4's attempt INSERT and its triggers (and
-  the deferred capture checks at the COMMIT), W5's remaining ROWS statements
-  (`H._rows`' own, sent in the batch), W6's card INSERT's deferred hold check
-  at the COMMIT. A product whose own work there takes 300 ms longer is
-  reported as this machine's slowness, and the stamp and cycle assertions
-  behind the judge are never reached (with W4's or W6's stamp defect added,
-  the run still says only "too slow"). Before the change the same products
-  ended in a FAIL (the 55P03, a product verdict).
-* C-W7 and C-W8 (`cutc_sessions_ended`). The reading is "a session with the
-  child's name is still in pg_stat_activity 15 s after the child exited". The
-  database cannot show that its socket is closed: a worker that leaves its
-  connection to a process that outlives it (a helper that inherits the
-  socket) looks the same, and keeps the dead worker's transaction and locks
-  alive. It is reported as "the server has not read its closed socket".
-  Before the change that worker failed C-W8 (the revoke's 503).
+* `AttackR1TheExcuseIsReachableByABrokenProduct`: a product slow where the
+  race still runs it ends as a product verdict, never as the runner's.
+  - E27-W5: ROWS made 300 ms slower after its attempt statement (that
+    statement is still sent inside the window) ends in the 55P03 FAIL.
+  - C-W7: a dead worker whose session a leftover process keeps open ends in
+    the bound's FAIL.
+  - E27-W4 and W6. Round two took the locker's product work (W4's attempt
+    INSERT, W6's card INSERT, and their deferred checks) out of the window, so
+    a slow product no longer reaches the waiter at all. Round one's two tests
+    of that were sent back once and accepted: these tests hold a race by
+    construction and do not measure a product's speed (#912 records the
+    speed question). They are replaced by what must still hold: the slow
+    product WITH the stamp defect beside it ends in the stamp's FAIL. The
+    defect is a sigma on the guard's own definition in this class's own
+    database, restored by cleanup.
+* `AttackR1TheChildIsKnownByAName` (round one: OPEN; cured by round two): a
+  session the worker renames is still waited for.
 
-The stand-ins for a broken product are a trigger in this class's own fresh
-database (dropped by cleanup), a wrapper on `H._rows`, and a child process
-that leaves its socket to a sleeping grandchild (killed by cleanup). The
-races module's own tests are driven unchanged.
-
-OPEN (`AttackR1TheChildIsKnownByAName`). The cure knows a child's sessions by
-the `application_name` it puts in the child's DSN, a setting any session may
-change. A worker that names its own sessions (`SET application_name`, an
-ordinary observability change in `worker._connect`) empties the dead-child
-wait, so C-W8's frozen child (and C-W7's campuses a and b) are back to the
-machine's speed, and C-W14's fence check fails a correct product. Not
-blocking: today's worker sets no name.
+The stand-ins for a broken product are triggers and guard definitions in this
+class's own fresh database (each restored or dropped by cleanup), a wrapper on
+`H._rows`, and a child process that leaves its socket to a sleeping
+grandchild (killed by cleanup). The races module's own tests are driven
+unchanged.
 """
 import importlib
 import os
@@ -66,9 +55,8 @@ _SLOW = ('CREATE OR REPLACE FUNCTION spine.attack_r1_slow() RETURNS trigger LANG
 
 
 class AttackR1TheExcuseIsReachableByABrokenProduct(unittest.TestCase):
-    """BLOCKING: see the module's docstring. Each test drives the races
-    module's own test with a product that is slow where the construction
-    runs it, and requires a product verdict (a FAIL), never the excuse."""
+    """Round one's BLOCKING finding, cured by round two: see the module's
+    docstring. Each test drives the races module's own test unchanged."""
     @classmethod
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
@@ -118,23 +106,36 @@ class AttackR1TheExcuseIsReachableByABrokenProduct(unittest.TestCase):
             return
         self.fail(f'{what}: the premise is gone: the slow product did not make the waiter time out')
 
-    def test_E27_W4_a_slow_attempt_insert_is_the_products_verdict_never_the_runners(self):
-        """E27-W4's locker prepares episode 2's attempt INSERT after the server
-        saw the discovery wait: the product's attempt triggers (guard, mirrors,
-        outbox and staging writes) run inside the discovery's 250 ms by
-        construction. Here they take 300 ms longer (an AFTER INSERT trigger):
-        the discovery's 55P03 must be a FAIL. It is raised as RunnerTooSlow."""
+    def _redefine(self, function, old, new):
+        """A sigma in this class's own database: `function`'s definition with
+        `old` replaced by `new`, exactly once, restored by cleanup (after the
+        driven test's own cleanups) to the definition read here."""
+        original = self.conn.execute('SELECT pg_get_functiondef(%s::regprocedure)', (function,)).fetchone()[0]
+        self.assertEqual(original.count(old), 1, f'{function}: the text this sigma replaces is gone; rewrite it')
+        self.addCleanup(self.conn.execute, original)
+        self.conn.execute(original.replace(old, new))
+
+    def test_E27_W4_a_slow_attempt_insert_never_hides_the_stamp_defect(self):
+        """E27-W4 with hunk (d)'s defect (`eh_episode_guard` without its
+        re-read) and, beside it, an attempt INSERT 300 ms slower (an AFTER
+        INSERT trigger). Round two runs that INSERT before the discovery
+        starts, so the slowness reaches nothing; the defect must still end in
+        the stamp's FAIL."""
         self._slow_trigger('emergency_handoff_attempts',
                            'CREATE TRIGGER attack_r1_slow AFTER INSERT ON spine.emergency_handoff_attempts '
                            'FOR EACH ROW EXECUTE FUNCTION spine.attack_r1_slow()')
-        self._a_product_verdict('E27-W4', lambda: R.GovernedHandoffCutCPerformerCure.test_E27_W4_a_discovery_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp(self))
+        reread = '  -- E-27: a discovery that waited on the card or the head is stamped after the wait.\n'
+        self._redefine('spine.eh_episode_guard()', reread + '  moment:=clock_timestamp();\n', reread)
+        with self.assertRaisesRegex(AssertionError, 'discovery is stamped before',
+                                    msg='E27-W4: a slow attempt INSERT beside the stamp defect hid the defect'):
+            R.GovernedHandoffCutCPerformerCure.test_E27_W4_a_discovery_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp(self)
 
     def test_E27_W5_slow_rows_are_the_products_verdict_never_the_runners(self):
-        """E27-W5's locker sends the rest of the product's own `H._rows` in the
-        server's batch: whatever ROWS does after the card runs inside the
+        """E27-W5's locker sends ROWS' attempt statement, and whatever ROWS
+        sends after it, in the server's batch: that work runs inside the
         uncertain write's 250 ms by construction. Here ROWS does one more
-        300 ms read (a wrapper on `H._rows`): the write's 55P03 must be a FAIL.
-        It is raised as RunnerTooSlow."""
+        300 ms read at its end (a wrapper on `H._rows`): the write's 55P03 must
+        be a FAIL, never the runner's excuse (round one: it was the excuse)."""
         from packages.spine.triage import handoff as H
         real = H._rows
 
@@ -144,17 +145,22 @@ class AttackR1TheExcuseIsReachableByABrokenProduct(unittest.TestCase):
         with patch.object(H, '_rows', slow_rows):
             self._a_product_verdict('E27-W5', lambda: R.GovernedHandoffCutCPerformerCure.test_E27_W5_an_uncertain_write_and_a_sibling_holding_rows_never_meet_in_a_lock_cycle(self))
 
-    def test_E27_W6_a_slow_campus_write_is_the_products_verdict_never_the_runners(self):
-        """E27-W6's locker is "an ordinary campus write": a card INSERT, whose
-        deferred checks run at the COMMIT the server sends inside the organ's
-        250 ms, by construction. Here its commit-time check takes 300 ms longer
-        (a deferred constraint trigger, the shape of 0126's
-        `card_hold_consistency`): the claim's 55P03 must be a FAIL. It is
-        raised as RunnerTooSlow."""
+    def test_E27_W6_a_slow_campus_write_never_hides_the_stamp_defect(self):
+        """E27-W6 with hunk (a++)'s defect (`eh_outbox_guard`'s claimed branch
+        without its tenant-row lock and re-read) and, beside it, a card INSERT
+        whose commit-time check takes 300 ms longer (a deferred constraint
+        trigger, the shape of 0126's `card_hold_consistency`). Round two runs
+        that check before the claim starts, so the slowness reaches nothing;
+        the defect must still end in the stamp's FAIL."""
         self._slow_trigger('cards',
                            'CREATE CONSTRAINT TRIGGER attack_r1_slow AFTER INSERT ON spine.cards '
                            'DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION spine.attack_r1_slow()')
-        self._a_product_verdict('E27-W6', lambda: R.GovernedHandoffCutCPerformerCure.test_E27_W6_the_organs_claim_that_waited_behind_a_campus_write_is_stamped_after_its_commit(self))
+        self._redefine('spine.eh_outbox_guard()',
+                       '  PERFORM 1 FROM spine.tenants WHERE tenant_id=NEW.tenant_id FOR UPDATE;moment:=clock_timestamp();\n',
+                       '')
+        with self.assertRaisesRegex(AssertionError, "the organ's claim is stamped before",
+                                    msg='E27-W6: a slow campus write beside the stamp defect hid the defect'):
+            R.GovernedHandoffCutCPerformerCure.test_E27_W6_the_organs_claim_that_waited_behind_a_campus_write_is_stamped_after_its_commit(self)
 
     def test_C_W7_a_dead_workers_session_kept_open_by_a_leftover_process_is_not_the_runners(self):
         """`cutc_sessions_ended` (C-W7, C-W8): a worker process exits, and the
@@ -162,8 +168,8 @@ class AttackR1TheExcuseIsReachableByABrokenProduct(unittest.TestCase):
         and its row lock alive, because a process the worker left behind
         inherited the socket. The database shows exactly what it shows for a
         server slow to read a closed socket. The bound's breach must be a
-        FAIL; it is raised as RunnerTooSlow ("this says nothing of the
-        product"). Bound 2 s here; the cure's is 15 s."""
+        FAIL (round one: it was raised as RunnerTooSlow, "this says nothing
+        of the product"). Bound 2 s here; the cure's is 15 s."""
         # (#912 round two: the races module knows a child's sessions by the
         # server's (pid, backend_start); the worker reports its own.)
         worker = ('import os, subprocess, sys, psycopg\n'
@@ -197,7 +203,7 @@ class AttackR1TheExcuseIsReachableByABrokenProduct(unittest.TestCase):
 
 
 class AttackR1TheChildIsKnownByAName(unittest.TestCase):
-    """OPEN: see the module's docstring."""
+    """Round one's OPEN finding, cured by round two: see the module's docstring."""
     @classmethod
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
@@ -211,9 +217,8 @@ class AttackR1TheChildIsKnownByAName(unittest.TestCase):
         """A child's connection opened from its spec's DSN, then named by the
         worker itself, holding a row lock (a dead child's lingering session
         stands here as a live one): the dead-child wait must not return while
-        it is there. It returns at once, because the session no longer
-        carries the child's name; under the same worker, C-W14's fence check
-        finds no session and fails a correct product.
+        it is there. Round one's wait knew the child by its application_name
+        and returned at once; round two's knows it by (pid, backend_start).
         """
         child = psycopg.connect(db_util.DSN)  # not autocommit
         self.addCleanup(child.close)
