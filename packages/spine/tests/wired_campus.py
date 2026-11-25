@@ -1,6 +1,6 @@
 """The fictional campus the wiring slice's witnesses share (#502 slice 2).
 
-Test support, never product. A hall of residents with dialable fictional numbers (`+1 415 555 01xx`, the form the
+Test support, never product. A hall of residents with dialable fictional numbers (area code 415 and `555 01xx`, the form the
 adapter and the provider fake both admit), an on-call roster, a page owed from the product's own sweeps, and a
 drafted notice: the same fixture shape as `test_withdrawn_fallback` (`assess_and_draft`, the machine's own drafting
 step, is the fixture; every human act is a console route on whatever client the caller holds: the in-process
@@ -47,7 +47,7 @@ def letters() -> str:
 
 
 def number() -> str:
-    """The next resident number, `+1 415 555 01xx`."""
+    """The next resident number, area code 415 and `555 01xx`."""
     n = next(_numbers)
     if n > 199:
         raise AssertionError("the campus ran out of fictional numbers")

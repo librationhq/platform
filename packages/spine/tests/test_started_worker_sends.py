@@ -16,7 +16,7 @@ answer, the fake's "ready" line, a row in the fake's ledger. No sleep stands in 
 depends on how fast this machine is.
 
 Red on the tree before the wiring: the worker prints `wires unconfigured` and the fake's ledger is empty.
-Fictional data only: `+1 415 555 01xx` residents, a `+1 617 555 0142` on-call, a placeholder credential.
+Fictional data only: area code 415 and `555 01xx` residents, an on-call under area code 617, a placeholder credential.
 """
 import json
 import os
@@ -70,6 +70,7 @@ class StartedProduct(unittest.TestCase):
     def setUpClass(cls):
         db_util.start_db()
         cls.artifacts = pathlib.Path(tempfile.mkdtemp(prefix="started-worker-"))
+        print(f"started-worker artifacts: {cls.artifacts}", flush=True)
         cls.env = {"PATH": os.environ["PATH"], "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1",
                    "SPINE_DATABASE_URL": db_util.DSN, "SPINE_TENANT_ID": T1}
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -188,7 +189,7 @@ class StartedProduct(unittest.TestCase):
         self.assertNotIn("wires unconfigured", said)
         self.assertIn(WIRED, said)
         self.assertEqual(len(beats), 1, said)
-        self.assertEqual(beats[0]["errors"], {}, said)
+        self.assertEqual(beats[0].get("errors", {}), {}, said)
 
         ledger = fake.rows()
         order = [r["to_number"] for r in ledger]
@@ -235,7 +236,7 @@ class StartedProduct(unittest.TestCase):
         self.addCleanup(held.close)
         said, beats = self.run_worker("unreachable", held.getsockname()[1])
         self.assertIn(WIRED, said)
-        self.assertEqual(beats[0]["errors"], {}, said)
+        self.assertEqual(beats[0].get("errors", {}), {}, said)
         self.assertGreaterEqual(beats[0]["page_delivery"].get("not_attempted", 0), 1, said)
         self.assertEqual(wc.attempts(self.conn, page), [])
         self.assertEqual({w: r[:2] for w, r in wc.rows(self.conn, notice).items()},

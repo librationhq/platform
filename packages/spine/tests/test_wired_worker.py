@@ -11,7 +11,7 @@ seams: the beat's send clock, and the send budget's own clock (`notify/budget.py
 run on a virtual clock that the wire advances by the most a call may take, so what they measure is the inequality
 itself, never the machine's speed.
 
-Fictional data only: `+1 415 555 01xx` residents, a `+1 617 555 0142` on-call, a placeholder credential.
+Fictional data only: area code 415 and `555 01xx` residents, an on-call under area code 617, a placeholder credential.
 """
 import json
 import os
@@ -199,13 +199,15 @@ class TheBlip(_Wired):
 class ACutAnswer(_Wired):
     def test_F20_an_answer_CUT_after_the_request_left_is_UNKNOWN_never_not_attempted(self):
         """F20. Only a failure before the first byte is "not attempted". The fake accepts the page, then cuts its
-        answer short of its length: the attempt is `unknown`, and earns its one re-send, as before this slice."""
+        answer short of its length: the attempt is `unknown`, and earns its one re-send, as before this slice; the
+        re-send now comes from the beat's second pass (one per pass), and there is never a third."""
         page = wc.breach_page(self.conn)
         fake = self.fake({wc.EP_ONCALL: {"fate": "close_mid_body"}})
         self.beat(self.adapter(fake.port))
         self.assertEqual([(s, n, st) for s, n, st, _ in wc.attempts(self.conn, page)],
-                         [("primary", 1, "unknown")])
-        self.assertEqual([r["decision"] for r in fake.rows()], ["accepted"])
+                         [("primary", 1, "unknown"), ("primary", 2, "unknown")])
+        self.beat(self.adapter(fake.port))
+        self.assertEqual([r["decision"] for r in fake.rows()], ["accepted", "accepted"])
 
 
 class TheProductsOwnWalls(_Wired):
@@ -273,13 +275,8 @@ def _budget(clock):
 
 
 class TheSecondWorker(_Wired):
-    @unittest.expectedFailure
     def test_F6_a_SECOND_WORKER_never_steals_a_live_call(self):
-        """EXPECTED_FAILURE: #502, a second worker's sweep never steals a call the first worker still has on the wire, because the per-beat send budget plus one call's total stays under the sweep's 60 s
-        EXPECTED_FAILURE_PATH: packages/spine/notify/send.py
-        EXPECTED_FAILURE_PATH: packages/spine/worker.py
-
-        F6, the attacker's P-STEAL at the real numbers, by construction. Worker A drives four residents; every
+        """F6, the attacker's P-STEAL at the real numbers, by construction. Worker A drives four residents; every
         call takes the whole provisional total (20 s on the budget's virtual clock), and midway through each call
         worker B, on its own connection, sweeps with its send clock at A's true elapsed time. Without the budget
         A moves the fourth row 60 s after its organ began, and B calls her live call ambiguous: the accept is
