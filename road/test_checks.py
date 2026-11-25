@@ -954,14 +954,19 @@ class ApprovalRecord(Tmp):
             "a line given twice": GOOD + "Approved by: Someone Else\n",
             "an empty record": "",
         }
+        code, out, err, sent = self.record(GOOD, "--apply")  # the control: the record they are made from is read
+        self.assertEqual((code, len(sent)), (0, 1), out + err)
         for why, text in bad.items():
             for more in ((), ("--apply",)):
                 with self.subTest(why=why, more=more):
                     code, out, err, sent = self.record(text, *more)
                     self.assertEqual((code, sent), (2, []), out + err)
                     self.assertNotIn("gh api", out)
+                    self.assertTrue(err.startswith("approval_status.py: "), err)  # refused by the program, and said
         for argv in ({"commit": "abc"}, {"commit": SHA + "\n"}, {"repo": "o r;x"}):
-            self.assertEqual(self.record(GOOD, "--apply", **argv)[::3], (2, []), argv)
+            code, out, err, sent = self.record(GOOD, "--apply", **argv)
+            self.assertEqual((code, sent), (2, []), argv)
+            self.assertIn("--commit is 40 hex digits and --repo is OWNER/NAME", err)
         done = subprocess.run([sys.executable, os.path.join(HERE, "approval_status.py"), "--repo", "o/r", "--commit", SHA,
                                "--record", os.path.join(self.dir, "none"), "--apply"], capture_output=True, text=True,
                               env=dict(os.environ, PATH=self.bin + os.pathsep + os.environ.get("PATH", "")))
