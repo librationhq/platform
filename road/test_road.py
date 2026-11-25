@@ -264,8 +264,6 @@ class OnePath(unittest.TestCase):
         ("approval.md", F, "WALL-LAW"),
         ("docs/APPROVAL.md", NONE, "PROSE"),
         ("road/suite.py", SAP, "WALL-CHECKS"),
-        ("road/scan.py", SAP, "WALL-CHECKS"),
-        ("road/trust.py", SAP, "WALL-CHECKS"),
         ("road/check-fast", SAP, "WALL-CHECKS"),
         ("road/tier.py.bak", SAP, "WALL-CHECKS"),
         (".github/workflows/checks.yml", SAP, "WALL-CHECKS"),

@@ -21,14 +21,17 @@ rules = [
   { glob = "**/.env*/**", class = "WALL-FOUNDER" },
 
   # WALL-RULE: the files that say who must approve (#959): the programs that compute what a change needs and
-  # judge the statuses, this map, the deciding workflow, the code-owner files and the reviewer's charge. A change
-  # to one needs the suite, attack and the founder. They come before the rules they would otherwise fall under.
+  # judge the statuses, with every file of road/ they import (road/test_road.py holds this closed under import),
+  # this map, the deciding workflow, the code-owner files and the reviewer's charge. A change to one needs the
+  # suite, attack and the founder. They come before the rules they would otherwise fall under.
   { glob = "road/tier.py", class = "WALL-RULE" },
   { glob = "road/decide.py", class = "WALL-RULE" },
   { glob = "road/path_map.toml", class = "WALL-RULE" },
   { glob = "road/codeowners.py", class = "WALL-RULE" },
   { glob = "road/attack_status.py", class = "WALL-RULE" },
   { glob = "road/approval_status.py", class = "WALL-RULE" },
+  { glob = "road/scan.py", class = "WALL-RULE" },   # imported by road/decide.py and road/approval_status.py
+  { glob = "road/trust.py", class = "WALL-RULE" },  # imported by road/tier.py; it reads the widening switch
   { glob = ".github/workflows/road.yml", class = "WALL-RULE" },
   { glob = ".github/CODEOWNERS", class = "WALL-RULE" },
   { glob = "CODEOWNERS", class = "WALL-RULE" },
@@ -54,14 +57,9 @@ rules = [
   { glob = "evals/statespec_shards.py", class = "WALL-CHECKS" },
   { glob = "web/vitest.config.*", class = "WALL-CHECKS" },
   { glob = "**/.gitignore", class = "WALL-CHECKS" },
-  { glob = ".claude/**", class = "WALL-CHECKS" },
-  # A harness reads its settings from the folder a session starts in, so these are walls at any depth: a file
-  # that switches a harness's sandbox, adds tools to every session, or changes what the second harness may do.
-  { glob = "**/.claude/**", class = "WALL-CHECKS" },
-  { glob = "**/.mcp.json", class = "WALL-CHECKS" },
-  { glob = "**/.codex/**", class = "WALL-CHECKS" },
 
-  # WALL-LAW: the law and the entry files an agent reads at its start, and who approves (the founder alone).
+  # WALL-LAW: the law, the entry files and the settings a harness reads at its start, and who approves (the
+  # founder alone).
   { glob = "1_Vision.md", class = "WALL-LAW" },
   { glob = "3_Engineering.md", class = "WALL-LAW" },
   { glob = "GOAL.md", class = "WALL-LAW" },        # the goal's digest: the founder's goal, not an agent's to reword
@@ -77,6 +75,13 @@ rules = [
   { glob = ".cursor/**", class = "WALL-LAW" },
   { glob = ".devin/**", class = "WALL-LAW" },
   { glob = ".windsurf/**", class = "WALL-LAW" },
+  # A harness reads its settings from the folder a session starts in, so these are walls at any depth: a file
+  # that switches a harness's sandbox, adds tools or hooks to every session, or changes what the second harness
+  # may do. They can switch an agent's own guard rails, so they stay his (#959).
+  { glob = ".claude/**", class = "WALL-LAW" },
+  { glob = "**/.claude/**", class = "WALL-LAW" },
+  { glob = "**/.mcp.json", class = "WALL-LAW" },
+  { glob = "**/.codex/**", class = "WALL-LAW" },
   { glob = "session/harness", class = "WALL-LAW" },
   { glob = "session/harness/**", class = "WALL-LAW" },
 

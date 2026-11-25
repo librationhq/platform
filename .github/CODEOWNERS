@@ -17,6 +17,8 @@
 /road/codeowners.py          @librationhq/keepers
 /road/attack_status.py       @librationhq/keepers
 /road/approval_status.py     @librationhq/keepers
+/road/scan.py                @librationhq/keepers
+/road/trust.py               @librationhq/keepers
 /.github/workflows/road.yml  @librationhq/keepers
 /.github/CODEOWNERS          @librationhq/keepers
 /CODEOWNERS                  @librationhq/keepers
@@ -38,5 +40,9 @@
 /.cursor/                    @librationhq/keepers
 /.devin/                     @librationhq/keepers
 /.windsurf/                  @librationhq/keepers
+/.claude/                    @librationhq/keepers
+**/.claude/                  @librationhq/keepers
+**/.mcp.json                 @librationhq/keepers
+**/.codex/                   @librationhq/keepers
 /session/harness             @librationhq/keepers
 /session/harness/            @librationhq/keepers
