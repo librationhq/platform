@@ -637,6 +637,18 @@ class ConfessionToldFirst(unittest.TestCase):
         "GET /api/console/queue": True,
         "GET /api/console/cards/{card_id}/evidence": True,
         "GET /api/console/send-posture": True,
+        # (2026-11-25, issue #528) the ask door: a person with no account
+        # asks a named human what the campus holds or did about her. None
+        # reads a card, a notice or a correction; each is driven. `POST
+        # /ask` and `POST /ask/report` are driven with a question (bodies
+        # in `_drive`), so the answers the fence reads are the filed
+        # request's page and the filed report's receipt page, not a
+        # refusal; `GET /ask/{token}` is driven with the outsider's page
+        # token, which opens no request: the one refused page.
+        "GET /ask": True,
+        "POST /ask": True,
+        "GET /ask/{token}": True,
+        "POST /ask/report": True,
         "GET /api/console/cards/{card_id}/notices": (
             "class R (canon's bound 1): an operator-facing read of what "
             "the campus itself recorded, every notice on the card with its "
@@ -715,6 +727,9 @@ class ConfessionToldFirst(unittest.TestCase):
             "/webhooks/email/events": {"json": []},
             "/api/console/session/login": {"json": {
                 "handle": "nobody-told-first", "password": "not-a-password"}},
+            "/ask": {"data": {"words": "Was I told about the hall's power?"}},
+            "/ask/report": {"data": {
+                "words": "Is the hall still dark tonight?"}},
         }
         return self.client.request(verb, filled, **bodies.get(path, {}))
 
