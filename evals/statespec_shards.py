@@ -95,6 +95,7 @@ Knobs:
 """
 from __future__ import annotations
 
+import argparse
 import ast
 import fcntl
 import math
@@ -543,7 +544,19 @@ def _die(signum, _frame) -> None:
                      "containers")
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    """Run the suite using only arguments supplied by the caller."""
+    parser = argparse.ArgumentParser(
+        description="Run the state-spec suite in sharded processes.",
+        epilog="Environment: SPINE_SHARDS, SPINE_TESTS_ROOT, SPINE_SHARD_LOCK, SPINE_SHARD_INDEX.",
+        add_help=False, allow_abbrev=False,
+    )
+    parser.add_argument("-h", "--help", action="store_true",
+                        help="show this help message and exit")
+    if parser.parse_args(() if argv is None else argv).help:
+        parser.print_help()
+        return 0
+
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, _die)
 
@@ -697,4 +710,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
