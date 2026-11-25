@@ -1785,7 +1785,7 @@ class Fast(Tmp):
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "expected failures", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
+        every = ["tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
