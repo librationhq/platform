@@ -23,36 +23,55 @@ due like any other, and her arrival is LEAST(provenance.time, received_at) on
 the DATABASE's clock, so an application clock ahead of the database delays
 nothing and fails nothing.
 
-**WHAT "OPENED" MEANS, EXACTLY: A LOOK** (round two of the attack,
-decision 1). A seat's act counts as an open only if the screen or route it
-is made from SHOWS HER WORDS. Every seat act the ledger knows
-(`console/ledger.py::SEAT_ACT_LITERALS`, and the split literal's seat shape)
-is classified ONCE, in `SEAT_ACTS` below: a look or not, with the route it
-is sealed from. Only the table's looks count (`LOOK_LITERALS`), so an act
-nobody has classified keeps the clock running, and the census in
-`test_unread_clock.py` (F5b) fails until someone classifies it. Today the
-one look is the explicit open (`POST /api/console/cards/{id}/open`,
-`record_open` below: `card.opened`, in the seat's name), sent by the seat's
-click on one card, which reads her words at once. Every other seat act is
-made from a screen that shows no words (the dispatch lane's ids, the holds,
-the case room's notices, the dead letter's surface) or from a route no
-screen calls: it does not stop the clock. Her own acts (`report.received`,
-`appeal.opened`, her ride-back answer) are the ledger's MEMBER acts and are
-never an open. A read is never an open: the dispatch list, the words read,
-the queue, a reload or a re-read open nothing. A model's read or routing is
-never an open (its acts are `ai_run`/`system_job`, the ledger's machine).
+**WHAT "OPENED" MEANS, EXACTLY** (round three of the attack, decision 2).
+A report counts as opened only by the act that opens THAT card's report:
+the open (`POST /api/console/cards/{id}/open`, `open_report` below), which
+the server answers with that card's words, to that seat, and records as
+`card.opened` in the seat's name. Having her words somewhere on the screen
+is not an open (the queue shows waiting reports' words on the same console
+page as every act); working the card without opening it (assigning it,
+claiming its emergency, attempting contact, confirming a handoff, refusing
+its notice) is not an open. The desk makes the open where it reads her:
+on the queue's row, beside her words, before any page, and under an unread
+page in the dispatch lane. Every seat act the ledger knows
+(`console/ledger.py::SEAT_ACT_LITERALS`, and the split literal's seat
+shape) is classified ONCE, in `SEAT_ACTS` below: a look or not, with the
+route it is sealed from and what that route answers. Only the table's
+looks count (`LOOK_LITERALS`), so an act nobody has classified keeps the
+clock running, and the census in `test_unread_clock.py` (F5b) fails until
+someone classifies it. Today the one look is the open. Her own acts
+(`report.received`, `appeal.opened`, her ride-back answer) are the ledger's
+MEMBER acts and are never an open. A read is never an open: the dispatch
+list, the words read, the queue, a reload or a re-read open nothing. A
+model's read or routing is never an open (its acts are
+`ai_run`/`system_job`, the ledger's machine).
 
-**EVERY "NOBODY OPENED" IS COUNTED WHEN IT IS SHOWN OR SENT** (decision 2),
-never frozen when a batch formed: D2 beside each card when the lane is
-read; D9's count when the line is read; the text's counts when the delivery
-writes its try, under the page's lock (`page_text`); and the queue's count
-("more wait in line") as the queue stands. A card counts while nobody has
-opened it and it is not at a terminal (`_WAITING`). A text whose true count
-is zero is not sent and no try is written: its page row stays in the
-dispatch lane, unanswered, every card it named marked opened, until a seat
-acknowledges it (the page lane's own ending); being untried, it takes in
-the next report that falls due, and ONE text then names only that report.
-A batch whose count is zero when its page would be written gets no page.
+**EVERY "NOBODY OPENED" IS COUNTED WHEN IT IS SHOWN OR SENT** (decision 2
+of round two), never frozen when a batch formed: D2 beside each card when
+the lane is read; D9's count when the line is read; the text's counts when
+the delivery writes its try, under the page's lock (`page_text`); and the
+queue's count ("more wait in line") as the queue stands. A card counts
+while nobody has opened it and it is not at a terminal (`_WAITING`). A
+batch whose count is zero when its page would be written gets no page.
+
+**A PAGE NOTHING WAITS ON ENDS** (round three, decision 3). When every
+report a written page named has been opened or closed, and no queued report
+it counted is still in line, the page ENDS (`unread_batches.ended_at`,
+`end_if_nothing_waits`): at the open that empties it (`record_open`), at
+the delivery that finds its count zero (no text, no try), and at the
+organ's next beat for a page emptied by a closed card or a drained queue.
+The page row itself is kept, unanswered (nobody acknowledged it, and the
+record does not say anyone did); from the moment it ends nothing says it is
+owed: no delivery tries it, the page lane does not seal it stale, escalate
+it or move it to the manual path, and the manual-path list does not show it
+(`page_not_ended`). The dispatch lane drops it too when no text of it was
+ever tried (nobody was told of it); a page that WAS texted stays on the
+lane, each card marked opened or gone, until a seat acknowledges it, so
+the on-call who got the text finds what became of it (`page_listed`). A manual-path record a seat
+already made for it stands. An ended page takes nothing in: a report that
+falls due later gets a page of its own, with its own ack clock and its own
+text, so the on-call's repeat window and the page's deadline are that
+report's, and the record keeps the ended page naming only what it named.
 
 **DUE, AND HOW OFTEN THE ON-CALL IS TEXTED: ONE PAGE PER BEAT** (the
 founder's ruling of 24 November, #563: one page per beat that names the
@@ -85,8 +104,7 @@ point takes in nothing more, and its cards are paged again R after its row.
 text's counts and writes that row in one transaction under the page row's
 lock, before calling the wire, and this organ takes the same lock before
 taking a card in, so a card is either in the text or in a batch of its own
-(a text whose count is zero writes no row, so its page still takes cards
-in). A refusal
+(a page whose count is zero ENDS, below, and takes nothing more in). A refusal
 is a try (nothing re-sends one): its batch takes in nothing more, and its
 cards are paged again at R. Only the newest batch can lack a text: a new one
 is formed only once the newest's page has been tried or answered.
@@ -165,112 +183,124 @@ CHUNK = 100
 TERMINALS = ["resolved", "closed_unverified", "closed_not_campus", "merged"]
 
 #: EVERY SEAT ACT THE LEDGER KNOWS, CLASSIFIED ONCE (decision 1): a look
-#: (True) only if the screen or route it is made from shows her words. Each
-#: reason names the route the act is sealed from, and for a look the read
-#: that serves her words. The only reads that serve her words are the queue
-#: (`GET /api/console/queue`, a screen with no acts) and the words read
-#: (`GET /api/console/cards/{id}/report`, `read_words`). No other console
-#: read selects `content_text`: the dispatch read serves ids, the holds read
-#: ids and machine words, the notices read the notice's own body, the
-#: escalations and appeals reads tasks and ids, the dead letter's read no
-#: person-data at all. A literal missing here counts as NOT a look.
+#: (True) only if it is the act that opens THAT card's report, which the
+#: server answers with that card's words, to that seat. Each reason names the
+#: route the act is sealed from and what that route answers. Having her
+#: words on the screen is not a look: the queue (`GET /api/console/queue`)
+#: shows waiting reports' words on the same console page as every act, and
+#: none of those acts' answers carries them. A literal missing here counts
+#: as NOT a look.
 LOOK, NOT_A_LOOK = True, False
 SEAT_ACTS: dict[str, tuple[bool, str]] = {
     "card.opened": (LOOK,
-        "POST /api/console/cards/{id}/open, sent only by the seat's click on "
-        "one card in the dispatch lane, which then reads her words from GET "
-        "/api/console/cards/{id}/report (read_words: console.queue's "
-        "content_text)"),
+        "POST /api/console/cards/{id}/open, the seat's click on one report "
+        "(the queue's row, or a card under an unread page): the server "
+        "answers with that card's words (read through console.queue, the "
+        "shielded view), to that seat"),
     "appeal.answered": (NOT_A_LOOK,
-        "POST /api/console/appeals/{id}/answer: no console screen; GET "
-        "/api/console/appeals serves ids and concerns"),
+        "POST /api/console/appeals/{id}/answer: its answer carries none of "
+        "her words"),
     "appeal.routed": (NOT_A_LOOK,
-        "POST /api/console/appeals/{id}/take-over (a seat's arm): as above"),
+        "POST /api/console/appeals/{id}/take-over (a seat's arm): its "
+        "answer carries none of her words"),
     "assign.acknowledged": (NOT_A_LOOK,
-        "POST /api/console/assignments/{id}/acknowledge, the dispatch lane: "
-        "ids only"),
+        "POST /api/console/assignments/{id}/acknowledge, from the dispatch "
+        "lane: its answer carries none of her words"),
     "assign.acknowledged_on_behalf": (NOT_A_LOOK,
-        "POST /api/console/assignments/{id}/acknowledge-on-behalf, the "
-        "dispatch lane: ids only"),
+        "POST /api/console/assignments/{id}/acknowledge-on-behalf, from the "
+        "dispatch lane: its answer carries none of her words"),
     "assign.assigned": (NOT_A_LOOK,
-        "POST /api/console/cards/{id}/assign, the dispatch lane's form (a "
-        "pasted card id): ids only"),
+        "POST /api/console/cards/{id}/assign, from the dispatch lane's form "
+        "(a pasted card id): its answer carries none of her words"),
     "assign.reassigned": (NOT_A_LOOK,
-        "POST /api/console/assignments/{id}/reassign, the dispatch lane: "
-        "ids only"),
+        "POST /api/console/assignments/{id}/reassign, from the dispatch "
+        "lane: its answer carries none of her words"),
     "card.reopened": (NOT_A_LOOK,
-        "POST /api/console/cards/{id}/reopen: no console screen"),
+        "POST /api/console/cards/{id}/reopen: its answer carries none of "
+        "her words"),
     "claim.ratified": (NOT_A_LOOK,
-        "POST /api/console/cards/{id}/ratify and /route: no console screen"),
+        "POST /api/console/cards/{id}/ratify and /route: its answer carries "
+        "none of her words"),
     "claim.reratified": (NOT_A_LOOK,
-        "0123's SQL on a second POST /api/console/cards/{id}/ratify: no "
-        "console screen"),
+        "0123's SQL, on a second POST /api/console/cards/{id}/ratify: its "
+        "answer carries none of her words"),
     "correction.issued": (NOT_A_LOOK,
-        "POST /api/console/cards/{id}/corrections and /confessions: no "
-        "console screen"),
+        "POST /api/console/cards/{id}/corrections and /confessions: its "
+        "answer carries none of her words"),
     "emergency_handoff.artifact_ratified": (NOT_A_LOOK,
-        "POST /api/console/emergency-handoff/artifacts: the campus's "
-        "artifact, on no card"),
+        "POST /api/console/emergency-handoff/artifacts, the campus's "
+        "artifact, on no card: its answer carries none of her words"),
     "emergency_handoff.artifact_revoked": (NOT_A_LOOK,
-        "POST /api/console/emergency-handoff/artifacts/{id}/revoke: on no "
-        "card"),
+        "POST /api/console/emergency-handoff/artifacts/{id}/revoke, on no "
+        "card: its answer carries none of her words"),
     "notice.approved": (NOT_A_LOOK,
-        "POST /api/console/notices/{id}/approve, the case room: GET "
-        "/api/console/cards/{id}/notices serves the notice's own body"),
+        "POST /api/console/notices/{id}/approve, from the case room (whose "
+        "read serves the notice's own body): its answer carries none of her "
+        "words"),
     "notice.rejected": (NOT_A_LOOK,
-        "POST /api/console/notices/{id}/reject, the case room: as above"),
+        "POST /api/console/notices/{id}/reject, from the case room: its "
+        "answer carries none of her words"),
     "notice.resolved": (NOT_A_LOOK,
-        "POST /api/console/notices/{id}/resolve, the holds panel: GET "
-        "/api/console/cards/{id}/holds serves ids and machine words"),
+        "POST /api/console/notices/{id}/resolve, from the holds panel "
+        "(whose read serves ids and machine words): its answer carries none "
+        "of her words"),
     "notice.withdrawn": (NOT_A_LOOK,
-        "POST /api/console/notices/{id}/withdraw: no console screen"),
+        "POST /api/console/notices/{id}/withdraw: its answer carries none "
+        "of her words"),
     "notice.expired": (NOT_A_LOOK,
-        "the notice lifecycle (a machine's or a seat's), behind the case "
-        "room's GET /api/console/cards/{id}/notices: the notice's own body"),
+        "the notice lifecycle (a machine's or a seat's), on a notice in the "
+        "case room's GET /api/console/cards/{id}/notices: its answer "
+        "carries none of her words"),
     "page.acknowledged": (NOT_A_LOOK,
-        "POST /api/console/pages/{id}/acknowledge, the dispatch lane: it "
-        "answers a page and reads no report"),
+        "POST /api/console/pages/{id}/acknowledge, from the dispatch lane: "
+        "it answers a page; its answer carries none of her words"),
     "page.manual_fallback_recorded": (NOT_A_LOOK,
-        "POST /api/console/pages/{id}/manual-fallback, the dispatch lane: "
-        "ids only"),
+        "POST /api/console/pages/{id}/manual-fallback, from the dispatch "
+        "lane: its answer carries none of her words"),
     "protect.obligation_discharged": (NOT_A_LOOK,
-        "POST /api/console/cards/{id}/audiences/{idx}/discharge, the holds "
-        "panel"),
+        "POST /api/console/cards/{id}/audiences/{idx}/discharge, from the "
+        "holds panel: its answer carries none of her words"),
     "quarantine.readmitted": (NOT_A_LOOK,
-        "POST /api/console/quarantine/{id}/readmit, the dead letter's "
-        "surface: GET /api/console/quarantine serves no person-data at all"),
+        "POST /api/console/quarantine/{id}/readmit, from the dead letter "
+        "(whose read serves no person-data at all); the card does not exist "
+        "until it answers: its answer carries none of her words"),
     "redirect.contact_attempted": (NOT_A_LOOK,
-        "POST /api/console/cards/{id}/contact-attempted, the holds panel"),
+        "POST /api/console/cards/{id}/contact-attempted, from the holds "
+        "panel: its answer carries none of her words"),
     "redirect.handoff_confirmed": (NOT_A_LOOK,
-        "POST /api/console/cards/{id}/handoff-confirmed, the holds panel"),
+        "POST /api/console/cards/{id}/handoff-confirmed, from the holds "
+        "panel: its answer carries none of her words"),
     "redirect.handoff_progress": (NOT_A_LOOK,
-        "0127's SQL: a seat's owner_claimed (POST /api/console/emergency-"
-        "handoffs/{id}/claim, no console screen) and human_confirmed (from "
-        "handoff-confirmed, the holds panel)"),
+        "0127's SQL: a seat's owner_claimed (POST /api/console/emergency- "
+        "handoffs/{id}/claim) and human_confirmed (from handoff-confirmed): "
+        "its answer carries none of her words"),
     "report.dispositioned": (NOT_A_LOOK,
         "0002's vocabulary; no /api/console/ route seals it today"),
     "restore_reach.resolved": (NOT_A_LOOK,
-        "POST /api/console/escalations/{id}/resolve, the last inch: GET "
-        "/api/console/escalations serves tasks"),
+        "POST /api/console/escalations/{id}/resolve, from the last inch "
+        "(whose read serves tasks): its answer carries none of her words"),
     "verification.class_selected": (NOT_A_LOOK,
         "POST /api/console/cards/{id}/attest-verification and /ride-back: "
-        "no console screen"),
+        "its answer carries none of her words"),
     "verification.confirmed": (NOT_A_LOOK,
-        "the seat's shape, POST /api/console/cards/{id}/attest-verification: "
-        "no console screen"),
+        "the seat's shape, POST /api/console/cards/{id}/attest- "
+        "verification: its answer carries none of her words"),
     # the four a human OR a machine may seal (the ledger's MIXED five, with
     # `notice.expired` above)
     "delivery.endpoint_suppressed": (NOT_A_LOOK,
-        "the notice lifecycle (a machine's or a seat's), behind GET "
-        "/api/console/cards/{id}/notices: the notice's own body"),
+        "the notice lifecycle (a machine's or a seat's), on a notice in the "
+        "case room's GET /api/console/cards/{id}/notices: its answer "
+        "carries none of her words"),
     "route.resolved": (NOT_A_LOOK,
-        "POST /api/console/stale/{id}/resolve (the holds panel), /cards/{id}/"
-        "route and /work-orders/{id}/close: no words"),
+        "POST /api/console/stale/{id}/resolve (the holds panel), "
+        "/cards/{id}/route and /work-orders/{id}/close: its answer carries "
+        "none of her words"),
     "workorder.closed": (NOT_A_LOOK,
-        "POST /api/console/work-orders/{id}/close: no console screen"),
+        "POST /api/console/work-orders/{id}/close: its answer carries none "
+        "of her words"),
     "workorder.linked": (NOT_A_LOOK,
-        "the work-order store, behind POST /api/console/cards/{id}/route: no "
-        "console screen"),
+        "the work-order store, behind POST /api/console/cards/{id}/route: "
+        "its answer carries none of her words"),
 }
 #: The looks: the only seat acts that count as an open at run time.
 LOOK_LITERALS = frozenset(l for l, (look, _why) in SEAT_ACTS.items() if look)
@@ -490,6 +520,14 @@ def sweep(conn, *, tenant_id: str) -> dict:
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:unread",))
+            # round three, decision 3: FIRST, every written page nothing
+            # waits on any more ENDS (a card closed, a queue drained), so
+            # no report falling due in this beat is taken into it
+            cur.execute(_UNENDED, params)
+            for (page_id,) in cur.fetchall():
+                if end_if_nothing_waits(cur, tenant_id=tenant_id,
+                                        page_id=str(page_id)):
+                    out["ended"] = out.get("ended", 0) + 1
             cur.execute(_NEWEST, params)
             newest = cur.fetchone()
             # does the newest batch still take cards in? Its page unwritten,
@@ -504,7 +542,14 @@ def sweep(conn, *, tenant_id: str) -> dict:
                 cur.execute(_ITS_TEXTS, {**params, "page": newest[1],
                                          "sent": page_at})
                 tried_at, queue_repage = cur.fetchone()
-                takes_in = not settled and tried_at is None
+                # and has its page ended? Read after the page's lock, in a
+                # statement of its own, so an end that committed while this
+                # organ waited on the lock is seen
+                cur.execute("SELECT ended_at IS NOT NULL FROM "
+                            "spine.unread_batches WHERE tenant_id = %s AND "
+                            "batch_id = %s", (tenant_id, newest[0]))
+                ended = cur.fetchone()[0]
+                takes_in = not settled and tried_at is None and not ended
             held = str(newest[0]) if takes_in else None
             cur.execute(_DUE, {**params, "held": held})
             due = [(str(c), at) for c, at in cur.fetchall()]
@@ -709,8 +754,108 @@ def record_open(conn, *, tenant_id: str, card_id: str,
                         "WHERE tenant_id = %s AND card_id = %s",
                         (tenant_id, card_id))
             opened_at, opened_by = cur.fetchone()
+    # round three, decision 3: a written page this open has emptied ENDS
+    # now, one page per transaction under its own lock (the delivery's
+    # order: the page, then its batch)
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT b.page_id FROM spine.unread_batches b JOIN spine.pages p "
+            "ON p.tenant_id = b.tenant_id AND p.page_id = b.page_id WHERE "
+            "b.tenant_id = %s AND %s::uuid = ANY(b.card_ids) AND "
+            "b.ended_at IS NULL AND p.acked_at IS NULL ORDER BY b.page_id",
+            (tenant_id, card_id))
+        pages = [str(r[0]) for r in cur.fetchall()]
+    for page_id in pages:
+        with conn.transaction(), conn.cursor() as cur:
+            end_if_nothing_waits(cur, tenant_id=tenant_id, page_id=page_id)
     return {"card_id": card_id, "opened_by": opened_by,
             "opened_at": opened_at.isoformat(), "first": first}
+
+
+def open_report(conn, *, tenant_id: str, card_id: str,
+                handle: str) -> dict | None:
+    """THE OPEN, as the seat makes it (round three, decision 2): the act
+    that opens THAT card's report, answered with that card's words, to that
+    seat. Her words are read first, through the shielded projection
+    (`read_words`); only a card whose report the console can serve is
+    opened, so an open is never recorded for a closed card or another
+    door's card (None: the flat miss), and the answer carries the words
+    (withheld or erased, said as such) the seat opened."""
+    words = read_words(conn, tenant_id=tenant_id, card_id=card_id)
+    if words is None:
+        return None
+    opened = record_open(conn, tenant_id=tenant_id, card_id=card_id,
+                         handle=handle)
+    if opened is None:
+        return None
+    return {**opened, "words": words["words"],
+            "withheld": words["withheld"], "shredded": words["shredded"]}
+
+
+#: Every written, unanswered page whose batch has not ended.
+_UNENDED = """
+SELECT b.page_id FROM spine.unread_batches b
+JOIN spine.pages p ON p.tenant_id = b.tenant_id AND p.page_id = b.page_id
+WHERE b.tenant_id = %(t)s AND b.ended_at IS NULL AND p.acked_at IS NULL
+ORDER BY b.page_id
+"""
+
+
+def end_if_nothing_waits(cur, *, tenant_id: str, page_id: str) -> bool:
+    """THE PAGE ENDS (round three, decision 3) when nothing it named still
+    waits: every report its batch names opened or closed, and no queued
+    report it counted still in line. Takes the page row's lock first (the
+    delivery's own admission lock; a caller already holding it takes it
+    again harmlessly), then reads the count in statements of its own, so
+    an open or a take-in that committed while it waited is seen. Writes
+    `ended_at` once (guarded on its absence: two workers end it once).
+    True when this call ended it."""
+    cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s AND "
+                "page_id = %s AND subject_kind = %s AND acked_at IS NULL "
+                "FOR UPDATE", (tenant_id, page_id, SUBJECT_KIND))
+    if cur.fetchone() is None:
+        return False
+    cur.execute("SELECT batch_id, card_ids, queued_count, clock_minutes "
+                "FROM spine.unread_batches WHERE tenant_id = %s AND "
+                "page_id = %s AND ended_at IS NULL", (tenant_id, page_id))
+    row = cur.fetchone()
+    if row is None:
+        return False
+    batch_id, card_ids, counted, clock = row
+    cards, queued = _live_counts(cur, tenant_id, card_ids=card_ids,
+                                 counted_queue=counted > 0, minutes=clock)
+    if cards + queued:
+        return False
+    cur.execute("UPDATE spine.unread_batches SET ended_at = clock_timestamp() "
+                "WHERE tenant_id = %s AND batch_id = %s AND ended_at IS NULL "
+                "RETURNING 1", (tenant_id, batch_id))
+    return cur.fetchone() is not None
+
+
+def page_listed(alias: str = "p") -> str:
+    """The dispatch lane's filter (round three, decision 3): an ended page is
+    left off the lane only if no text of it was ever tried (nobody was told
+    of it, so nobody owes it an answer). A page that was texted and has
+    since ended stays on the lane, every card it named marked as it stands,
+    until a seat acknowledges it: the on-call who was texted finds there
+    what became of the reports the text named. Either way it is owed
+    nothing else (`page_not_ended`)."""
+    return ("NOT EXISTS (SELECT 1 FROM spine.unread_batches ub WHERE "
+            f"ub.tenant_id = {alias}.tenant_id AND ub.page_id = "
+            f"{alias}.page_id AND ub.ended_at IS NOT NULL AND NOT EXISTS ("
+            "SELECT 1 FROM spine.page_delivery_attempts ua WHERE "
+            f"ua.tenant_id = {alias}.tenant_id AND ua.page_id = "
+            f"{alias}.page_id))")
+
+
+def page_not_ended(alias: str = "p") -> str:
+    """The page lane's one filter for a page nothing waits on (round
+    three, decision 3): an SQL predicate, true unless `alias` is an unread
+    page whose batch has ended. It carries no parameter, so it drops into
+    any of the page lane's statements as it stands."""
+    return ("NOT EXISTS (SELECT 1 FROM spine.unread_batches ub WHERE "
+            f"ub.tenant_id = {alias}.tenant_id AND ub.page_id = "
+            f"{alias}.page_id AND ub.ended_at IS NOT NULL)")
 
 
 def posture(conn, *, tenant_id: str) -> dict:
@@ -807,6 +952,10 @@ def dispatch_entries(cur, *, tenant_id: str, page_ids: list[str]) -> list[dict]:
         if counted > 0:
             cur.execute(_QUEUED, {**params, "m": clock, "since": None})
             queued = int(cur.fetchone()[0])
+        cur.execute("SELECT EXISTS (SELECT 1 FROM spine.page_delivery_attempts "
+                    "WHERE tenant_id = %s AND page_id = %s)",
+                    (tenant_id, page_id))
+        tried = cur.fetchone()[0]
         out.append({"page_id": page_id, "batch_id": batch_id,
-                    "queued": queued, "cards": cards})
+                    "queued": queued, "cards": cards, "tried": tried})
     return out

@@ -50,12 +50,20 @@ CREATE TABLE spine.unread_batches (
     clock_minutes integer NOT NULL,
     clock_version integer NOT NULL,
     page_id       uuid,
+    -- round three of the attack: the moment its page ENDED because nothing
+    -- it named still waits (every report opened or closed, and no queued
+    -- report it counted still in line). Once set it stands; an ended page
+    -- is owed nothing (no text, no stale seal, no backup, no manual path)
+    -- and takes no report in.
+    ended_at      timestamptz,
     PRIMARY KEY (batch_id),
     CONSTRAINT unread_batch_tenant_key UNIQUE (tenant_id, batch_id),
     CONSTRAINT unread_batch_queued_is_a_count CHECK (queued_count >= 0),
     -- two comparisons, never BETWEEN (a restored dump regroups BETWEEN)
     CONSTRAINT unread_batch_clock_in_bounds CHECK (
-        clock_minutes >= 1 AND clock_minutes <= 240)
+        clock_minutes >= 1 AND clock_minutes <= 240),
+    CONSTRAINT unread_batch_ends_only_a_page CHECK (
+        ended_at IS NULL OR page_id IS NOT NULL)
 );
 
 ALTER TABLE spine.unread_batches ENABLE ROW LEVEL SECURITY;
@@ -81,10 +89,15 @@ BEGIN
        OR NEW.clock_version IS DISTINCT FROM OLD.clock_version
        OR (OLD.page_id IS NOT NULL
            AND NEW.page_id IS DISTINCT FROM OLD.page_id)
+       OR (OLD.ended_at IS NOT NULL
+           AND (NEW.ended_at IS DISTINCT FROM OLD.ended_at
+                OR NEW.card_ids IS DISTINCT FROM OLD.card_ids
+                OR NEW.queued_count IS DISTINCT FROM OLD.queued_count))
        OR NOT (NEW.card_ids @> OLD.card_ids) THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
             MESSAGE = 'an unread batch only grows: its cards are never '
-                      'removed and its page, once named, never changes';
+                      'removed, its page, once named, never changes, and a '
+                      'page that ended stands ended and takes nothing in';
     END IF;
     RETURN NEW;
 END $$;
