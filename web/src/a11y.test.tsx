@@ -109,6 +109,8 @@ const CONSOLE_READS: Record<string, unknown> = {
   '/api/console/escalations': { escalations: [] },
   '/api/console/quarantine': { quarantined: [] },
   '/api/console/dispatch': { pages: [], assignments: [] },
+  // issue 892: the always-mounted unread line's calm (no line)
+  '/api/console/unread': { unpaged: 0, line: null },
 }
 
 function mockConsoleReads() {
