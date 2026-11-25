@@ -204,6 +204,8 @@ RELEASE = "full-loop-rehearsal/v1"
 #: In the real past — the membership mirror's freshness trigger (0051)
 #: refuses an `as_of` later than the DB's wall clock.
 NOW = datetime(2026, 8, 12, 14, 0, tzinfo=timezone.utc)
+_NA1_AUTHORIZER = {"operator_id": "00000000-0000-4000-8000-0000000000a1",
+                   "handle": "ops-lead"}
 #: The seat the founder signs in as (migration 0092 seeds it, in the open).
 SEAT = "dean-rivera"
 PW = "meridian-sandbox"
@@ -921,7 +923,8 @@ class FullLoopRehearsal(unittest.TestCase):
         confession = authorize_confession_send(
             self.conn, tenant_id=T1, card_id=card,
             correction_event_id=correction_event,
-            expiry=datetime.now(timezone.utc) + timedelta(days=2))
+            expiry=datetime.now(timezone.utc) + timedelta(days=2),
+            authorizer=_NA1_AUTHORIZER)
         # THE CONTROL THAT MAKES THE REFUSAL LOAD-BEARING: the confession
         # sits INSIDE Q-38's override band. Without this, "it refused"
         # would only mean nothing was overriding.
