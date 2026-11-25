@@ -2,7 +2,9 @@
 -- slice W, pull request #893). The number is provisional: changes ahead in the
 -- queue carry migrations, so this file is likely renumbered at landing. A
 -- renumber touches this file's name, the version in its self-record row
--- below, and its `ALLOWED_WEAKENINGS` key in test_migrations.py.
+-- below, its `ALLOWED_WEAKENINGS` key in test_migrations.py and its key in
+-- test_ledger_withholds_member_contact.py's census. T1 in
+-- test_fold_seals_what_is_due.py finds it by its stem.
 --
 -- WHY. Slice W's fold seals a staged row only once its moment is at or before
 -- the fold's own start (`store/fold.py`), so it never seals a row with a
