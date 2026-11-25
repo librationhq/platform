@@ -72,7 +72,7 @@ describe('record requests for the shield seats', () => {
       { target: { value: 'conflict_of_interest' } })
     fireEvent.click(within(article).getByRole('button', { name: 'Pass to the backup' }))
     await waitFor(() => expect(screen.getByRole('status').textContent)
-      .toContain('Refused: it already has that answer, it was passed on, or only the officer may pass it.'))
+      .toContain('Refused: it already has that answer, it was passed on, only the officer may pass it, or no active backup can receive it.'))
   })
 
   it('a seat that holds no shield role sees nothing', async () => {
@@ -101,5 +101,55 @@ describe('record requests for the shield seats', () => {
     expect(calls.some(c => c.startsWith(
       'POST /api/console/record-requests/floods/ffffffff-0000-4000-8000-000000000001/end'
       ) && c.includes('"answer_all_not_a_record_request":true'))).toBe(true)
+  })
+
+  // Round two (issue 528's attack, decisions A and B): a request that shares
+  // words with another is listed whole under its group, with its own
+  // reference and its own controls; with no active backup no pass is offered.
+  it('lists every request of a group with its own reference and its own answer', async () => {
+    const calls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      calls.push(`${init?.method ?? 'GET'} ${String(input)}`)
+      if (init?.method === 'POST') return reply({ answer_class: 'answered_after_proof' })
+      return reply(listed([item({ folded_count: 1, folded: [item({
+        request_id: 'bbbbbbbb-0000-4000-8000-000000000002', reference: 'bbbbbbbb' })] })]))
+    })
+    render(<RecordRequests seat={SEAT} />)
+    const member = await screen.findByRole('article', { name: 'Request bbbbbbbb' })
+    fireEvent.change(within(member).getByLabelText('Answer'),
+      { target: { value: 'answered_after_proof' } })
+    fireEvent.click(within(member).getByRole('button', { name: 'Record this answer' }))
+    await waitFor(() => expect(calls).toContain(
+      'POST /api/console/record-requests/bbbbbbbb-0000-4000-8000-000000000002/answer'))
+  })
+
+  it('offers no pass when no active backup can receive it', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      reply({ ...listed([item()]), second_seat: false }))
+    const { container } = render(<RecordRequests seat={SEAT} />)
+    await waitFor(() => expect(container.textContent).toContain('aaaaaaaa'))
+    expect(screen.queryByRole('button', { name: 'Pass to the backup' })).toBeNull()
+    expect(container.textContent).toContain('No active backup seat can receive a pass.')
+  })
+
+  it('an accepted answer empties its choice, and a refusal keeps it', async () => {
+    let status = 409
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return reply({ detail: 'no' }, status)
+      return reply(listed([item()]))
+    })
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    const choice = within(article).getByLabelText('Answer') as HTMLSelectElement
+    fireEvent.change(choice, { target: { value: 'not_proved' } })
+    fireEvent.click(within(article).getByRole('button', { name: 'Record this answer' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Refused'))
+    expect((within(await screen.findByRole('article')).getByLabelText('Answer') as HTMLSelectElement).value)
+      .toBe('not_proved')
+    status = 200
+    fireEvent.click(within(await screen.findByRole('article')).getByRole('button', { name: 'Record this answer' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Answer recorded'))
+    expect((within(await screen.findByRole('article')).getByLabelText('Answer') as HTMLSelectElement).value)
+      .toBe('')
   })
 })

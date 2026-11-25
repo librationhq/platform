@@ -130,7 +130,8 @@ class _Door(unittest.TestCase):
     def _ask(self, words, status=200):
         self.client.cookies.clear()
         r = self.client.post("/ask", data={"words": words})
-        self.assertEqual(r.status_code, status, r.text)
+        # her words are on a refused page: the failure names the status only
+        self.assertEqual(r.status_code, status, "the ask door's status")
         return r
 
     def _asked(self, words=WORDS):
@@ -203,6 +204,18 @@ class _Door(unittest.TestCase):
                 self._q("SELECT r.request_id::text, "
                         "to_jsonb(r)->>'seal_salt' FROM spine.record_requests "
                         "r WHERE r.tenant_id = %s", T1)]
+
+    def _leave(self, handle):
+        """The seat leaves (`active` false, 0092: "a seat that has left
+        holds nothing"), as the appeal holder's tests make one leave; it
+        returns when the test ends."""
+        self._q("UPDATE spine.operators SET active = false WHERE "
+                "tenant_id = %s AND handle = %s", T1, handle)
+        self.addCleanup(self._return, handle)
+
+    def _return(self, handle):
+        self._q("UPDATE spine.operators SET active = true WHERE "
+                "tenant_id = %s AND handle = %s", T1, handle)
 
     def _subject(self, request_id, kind="record_request_unanswered"):
         """The page lane's subject for this request: a commitment under its
@@ -421,8 +434,8 @@ class Seal(_Door):
         contact = "+12015550142"
         first = f"What do you hold about me? Text me at {contact}."
         second = f"Why was my record shared? My number is {contact}."
-        _t1, rid1, _ = self._asked(first)
-        _t2, rid2, _ = self._asked(second)
+        t1, rid1, _ = self._asked(first)
+        t2, rid2, _ = self._asked(second)
         stranger = self.client.post("/api/reports", json={
             "content_text": "The fictional bench by the Annex is broken."})
         self.assertEqual(stranger.status_code, 200, stranger.text)
@@ -451,6 +464,10 @@ class Seal(_Door):
                          {"scope", "request_ref", "answer_class"})
         for needle in (contact, first, second, "Text me at"):
             self.assertNotIn(needle, served.text)
+        # her two links, compared without printing either
+        self.assertEqual([n for n, link in (("first", t1), ("second", t2))
+                          if link in served.text], [],
+                         "the export carries her link")
         a, b = (e["payload"] for e in answers)
         self.assertEqual([k for k in a if a[k] == b.get(k)], ["scope"])
 
@@ -866,8 +883,10 @@ class _Flooding(_Door):
 class Fold(_Flooding):
 
     def test_identical_words_fold_into_the_open_request(self):
-        """Item 6, first bullet: identical words inside the window are one
-        item for the seat, with a count; the folded asker's page follows."""
+        """Item 6, first bullet, as round two's decision B reads it: identical
+        words inside the window are one GROUP for the seat, with a count;
+        each request keeps its own words and its own page (it reads N-10, as
+        a fresh request does)."""
         first, rid, _ = self._asked(f"{WORDS} (asked twice)")
         second, rid2, _ = self._asked(f"{WORDS} (asked twice)")
         self.assertNotEqual(first, second, "one link handed to two people")
@@ -877,30 +896,34 @@ class Fold(_Flooding):
         item = self._item(rid)
         self.assertEqual(item["folded_count"], 1)
         self.assertEqual([f["request_id"] for f in item["folded"]], [rid2])
-        self.assertEqual(self._row(rid2, "words, folded_into::text"),
-                         (None, rid))
+        words, into = self._row(rid2, "words, folded_into::text")
+        self.assertEqual((words == f"{WORDS} (asked twice)", into),
+                         (True, rid), "a grouped request lost its own words")
         self.assertIn(_sentence("N-10"), self._her(second))
 
     def test_a_folded_asker_never_reads_another_persons_proof(self):
-        """AF-27: the parent's `not_proved` is about one person; the folded
-        asker reads A-1 (her own proof is still needed)."""
+        """AF-27, as decision B reads it: the first request's `not_proved` is
+        about one person; the request that shares its words reads only its
+        own state, waiting (N-10)."""
         first, rid, _ = self._asked(f"{WORDS} (same words, two people)")
         second, _rid2, _ = self._asked(f"{WORDS} (same words, two people)")
         self._answer(rid, "not_proved")
         self.assertIn(_sentence("A-3"), self._her(first))
         page = self._her(second)
-        self.assertIn(_sentence("A-1"), page)
+        self.assertIn(_sentence("N-10"), page)
         self.assertNotIn(_sentence("A-3"), page)
+        self.assertNotIn(_sentence("A-1"), page)
 
 
 
 class FloodPage(_Flooding):
 
-    def test_a_flood_pages_once_until_a_seat_acknowledges_it(self):
+    def test_a_flood_pages_once_until_a_seat_closes_it(self):
         """Item 6, second bullet (AF-28): past the hourly mark an episode
         opens and marks every new request; after hours it pages once, never
-        again for that episode and never per marked request; closed by a
-        seat, the next surge pages anew.
+        again for that episode and never per marked request (the second beat
+        moves only the beat's own clock, its seam); closed by a seat, the
+        next surge pages anew.
         Rests on: `FLOOD_PER_HOUR` is 20 (PROVISIONAL)."""
         from packages.spine import record_requests
         self.assertEqual(record_requests.FLOOD_PER_HOUR, 20)
@@ -1159,6 +1182,492 @@ class Commitment(_Flooding):
         self.assertEqual(len(sealed), 2)
         self.assertEqual([s for s in sealed if s in opened], [],
                          "a seal still opens against what the database holds")
+
+
+# ── round two (#948): Buildout's decisions A to E ───────────────────────────
+def _said(key):
+    """A DRAFT sentence by its key, or a marker no page carries when the key
+    is not written yet (so a witness is red by its assertion, not by a
+    KeyError)."""
+    from packages.spine.api.ask_door import ASK_DRAFTS
+    return ASK_DRAFTS.get(key, f"<{key} is not written>")
+
+
+def _states(page):
+    """Which of her page's state sentences a page carries, by key."""
+    return [k for k in ("N-10", "N-11", "N-13", "A-1", "A-2", "A-3", "A-4")
+            if _said(k) in page]
+
+
+class Clocks(_Flooding):
+    """Decision A for floods and the page organ (AF-46, AF-47, AF-63)."""
+
+    def _open_flood(self):
+        """The campus's open flood episode (the request that opened it)."""
+        [(opener,)] = self._q("SELECT request_id::text FROM "
+                              "spine.record_requests WHERE tenant_id = %s "
+                              "AND flood_opens AND flood_closed_at IS NULL",
+                              T1)
+        return opener
+
+    def _flood_and_hers(self, tag):
+        self._flood(21, tag)
+        opener = self._open_flood()
+        token, rid, _ = self._asked(f"{WORDS} (inside the flood {tag})")
+        self.assertEqual(self._row(rid, "flood_of::text")[0], opener,
+                         "fixture: the episode did not mark her request")
+        return opener, token, rid
+
+    def _pages_of(self, subject):
+        return self._q("SELECT count(*) FROM spine.pages WHERE tenant_id = "
+                       "%s AND subject_id = %s", T1, subject)[0][0]
+
+    def _close(self, opener, answer_all=False, handle=BACKUP):
+        self._sign_in(handle)
+        r = self.client.post(f"/api/console/record-requests/floods/{opener}"
+                             "/end",
+                             json={"answer_all_not_a_record_request":
+                                   answer_all})
+        self.client.cookies.clear()
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_a_request_inside_an_open_flood_escalates_and_pages_once_its_flood_closes(self):  # noqa: E501
+        """AF-46 (R1-1; the break m05): a marked request keeps its clock.
+        While its episode is open the episode pages once and the request is
+        not paged one by one; once a seat closes the episode without the
+        bulk answer, the request is paged on its own clock."""
+        opener, token, rid = self._flood_and_hers("open")
+        self._age(rid, 241)
+        out = self._beat(AFTER_HOURS)
+        self.assertEqual(out["record_request_clock"], {"escalated": 1},
+                         "a request a flood marked has no clock")
+        self.assertEqual(
+            (self._pages_of(self._subject(rid)),
+             self._pages_of(self._subject(opener, "record_request_flood"))),
+            (0, 1), "the open episode did not page once, or paged her "
+                    "request one by one")
+        self._close(opener)
+        self._beat(AFTER_HOURS)
+        self.assertEqual(self._pages_of(self._subject(rid)), 1,
+                         "closed without the bulk answer, the episode left "
+                         "her request with no page")
+        self.assertEqual(_states(self._her(token)), ["N-11"])
+
+    def test_closing_a_flood_waits_for_the_campus_lock(self):
+        """AF-47: a filing holds the campus's advisory lock while it decides
+        whether a flood is open; the close takes the same lock, so neither
+        acts on the other's half-done state. A second connection holds the
+        lock (as a filing does); the close, which will not wait, is refused
+        and closes nothing."""
+        from packages.spine import record_requests as rr
+        self._flood(21, "lock")
+        opener = self._open_flood()
+        holder = psycopg.connect(db_util.DSN)
+        self.addCleanup(holder.close)
+        with holder.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+            cur.execute("SELECT pg_advisory_xact_lock(hashtextextended("
+                        "'record_requests:' || %s, 0))", (T1,))
+        closer = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(closer.close)
+        closer.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        closer.execute("SET lock_timeout = '100ms'")
+        with self.assertRaises(psycopg.errors.LockNotAvailable,
+                               msg="the close ran under a filing's lock"):
+            rr.close_flood(closer, tenant_id=T1, flood_id=opener,
+                           seat=BACKUP, answer_all=False)
+        holder.rollback()
+        self.assertIsNone(self._row(opener, "flood_closed_at")[0])
+        self._close(opener)
+
+    def test_an_error_in_the_record_arm_stops_no_other_page(self):
+        """AF-63: the record arm raises on this beat (its subject function is
+        made to fail); the quarantine arm, which runs after it, still pages,
+        and the organ reports both what moved and the record arm's error."""
+        from packages.spine.store.fold import fold_staging
+        _token, rid, _ = self._asked(f"{WORDS} (the arm that fails)")
+        self._age(rid, 241)
+        # a human act staged with nobody's name: the fold quarantines it
+        self._q("INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, NULL, 'access.door_answered', "
+                "%s)", T1, json.dumps({"scope": "record_request",
+                                       "answer_class": "not_proved"}))
+        fold_staging(self.conn, tenant_id=T1)
+        with mock.patch("packages.spine.paging.page_subject",
+                        side_effect=RuntimeError("the record arm fails")):
+            out = worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
+                              window_at=AFTER_HOURS)
+        self.assertIn("page", out["errors"], "the arm's error was not told")
+        self.assertEqual((out.get("page") or {}).get("quarantine_pages"), 1,
+                         "an error in the record arm stopped the quarantine "
+                         "arm's page")
+
+
+class Seats(_Door):
+    """Decision A for the seats (AF-48 to AF-52, AF-64)."""
+
+    def test_a_pass_with_no_active_backup_is_refused_in_words(self):
+        """AF-48 (R1-2): with no active backup the officer's pass is refused
+        in a sentence she can read; her request stays hers, her page says a
+        person has it, and she answers it."""
+        from packages.spine.api.record_requests_api import REFUSED
+        token, rid, _ = self._asked(f"{WORDS} (no backup to pass to)")
+        self._leave(BACKUP)
+        self.assertIs(self._list().get("second_seat"), False,
+                      "the list does not say no backup can receive a pass")
+        r = self._pass(rid)
+        self.assertEqual((r.status_code, r.json().get("detail")),
+                         (409, REFUSED.get("no_backup", "<not written>")))
+        self.assertEqual(_states(self._her(token)), ["N-10"])
+        self.assertEqual(self._answer(rid, "not_proved").status_code, 200)
+        self.assertEqual(_states(self._her(token)), ["A-3"])
+
+    def test_when_the_backup_leaves_the_officer_answers_again(self):
+        """AF-49, AF-51: passed to an active backup, her page says a second
+        person has it; the backup leaves; her page says a person has it, and
+        the officer who passed it may answer it again."""
+        token, rid, _ = self._asked(f"{WORDS} (the holder leaves)")
+        self.assertEqual(self._pass(rid).status_code, 200)
+        self.assertEqual(_states(self._her(token)), ["N-11"])
+        self.assertEqual(self._answer(rid, "not_proved").status_code, 409)
+        self._leave(BACKUP)
+        self.assertEqual(_states(self._her(token)), ["N-10"],
+                         "her page says a second person has it after that "
+                         "person left")
+        self.assertEqual(self._answer(rid, "not_proved").status_code, 200,
+                         "no seat can answer a request whose holder left")
+
+    def test_the_clock_routes_to_no_absent_backup(self):
+        """AF-50: with no active backup the clock still marks the request
+        escalated (its page goes out) and leaves it with the officer; her page
+        never says a second person has it."""
+        self._leave(BACKUP)
+        token, rid, _ = self._asked(f"{WORDS} (the clock, no backup)")
+        self._age(rid, 241)
+        self.assertEqual(self._beat(BUSINESS)["record_request_clock"],
+                         {"escalated": 1})
+        self.assertEqual(
+            self._row(rid, "routed_to, escalated_at IS NOT NULL"),
+            ("shield_officer", True))
+        self.assertEqual(_states(self._her(token)), ["N-10"])
+
+    def test_with_no_shield_seat_her_page_says_what_is_true(self):
+        """AF-51 (R1-3): with no active shield seat her page says her
+        question is saved and nobody can read it yet (N-13, DRAFT), with
+        row 14's seated line for help now; once a shield seat is active
+        again, N-10."""
+        from packages.spine.api.ask_door import ROW_14
+        self._leave(OFFICER)
+        self._leave(BACKUP)
+        token, _rid, _ = self._asked(f"{WORDS} (nobody holds the role)")
+        page = html.unescape(self._her(token))
+        self.assertEqual(_states(page), ["N-13"])
+        self.assertIn(ROW_14, page)
+        self._return(OFFICER)
+        self.assertEqual(_states(self._her(token)), ["N-10"])
+
+    def test_with_no_shield_seat_the_on_call_is_paged_at_once_and_every_seat_sees_it(self):  # noqa: E501
+        """AF-52: with no active shield seat, in business hours, the beat
+        pages the on-call at once (one page, never a second), and an
+        ordinary seat reads that page on the dispatch list."""
+        self._leave(OFFICER)
+        self._leave(BACKUP)
+        _token, rid, _ = self._asked(f"{WORDS} (nobody can read it)")
+        wire = FakeWire()
+        self._beat(BUSINESS, wire)
+        subject = self._subject(rid)
+        [(page_id,)] = self._q(
+            "SELECT page_id::text FROM spine.pages WHERE tenant_id = %s AND "
+            "subject_kind = 'record_request_unanswered' AND subject_id = %s",
+            T1, subject) or [(None,)]
+        self.assertIsNotNone(page_id, "nobody was paged")
+        self.assertEqual([s[0] for s in wire.sent
+                          if f"(ref {page_id})" in s[1]], [EP_ONCALL])
+        again = FakeWire()
+        self._beat(BUSINESS, again)
+        self.assertEqual([s for s in again.sent if page_id in s[1]], [])
+        self._sign_in(APPROVER)
+        lane = self.client.get("/api/console/dispatch")
+        self.client.cookies.clear()
+        self.assertEqual(lane.status_code, 200)
+        self.assertIn(("record_request_unanswered", subject),
+                      [(p["subject_kind"], p["subject_id"])
+                       for p in lane.json()["pages"]])
+
+    def test_only_the_officer_passes(self):
+        """AF-64 (the break m06): the backup's pass and an ordinary seat's
+        are refused, each by its own sentence."""
+        from packages.spine.api.record_requests_api import (
+            NOT_A_SHIELD_SEAT, REFUSED)
+        _token, rid, _ = self._asked(f"{WORDS} (who passes)")
+        r = self._pass(rid, handle=BACKUP)
+        self.assertEqual((r.status_code, r.json()["detail"]),
+                         (409, REFUSED["officer_only"]))
+        r = self._pass(rid, handle=APPROVER)
+        self.assertEqual((r.status_code, r.json()["detail"]),
+                         (403, NOT_A_SHIELD_SEAT))
+        self.assertIsNone(self._row(rid, "passed_at")[0])
+
+
+class Groups(_Door):
+    """Decision B (AF-53 to AF-56): the fold is a grouping for the seats."""
+
+    def test_a_request_with_her_words_reads_as_a_fresh_request(self):
+        """AF-53 (R1-5): another person types her words; his page reads as a
+        fresh request while hers is passed on, and still when hers is
+        answered."""
+        words = f"{WORDS} (the same words, typed by another)"
+        mine, rid, _ = self._asked(words)
+        self.assertEqual(self._pass(rid).status_code, 200)
+        theirs, rid2, _ = self._asked(words)
+        self.assertEqual(self._row(rid2, "folded_into::text")[0], rid,
+                         "fixture: the two are not one group")
+        self.assertEqual(_states(self._her(theirs)), ["N-10"])
+        self.assertEqual(self._answer(rid, "not_proved", BACKUP).status_code,
+                         200)
+        self.assertEqual(_states(self._her(theirs)), ["N-10"])
+        self.assertEqual(_states(self._her(mine)), ["A-3"])
+
+    def test_each_request_of_a_group_is_answered_on_its_own_page(self):
+        """AF-54 (R1-7): the group lists each request whole, with its own
+        reference and tie; the seat answers the one whose number she gave,
+        and only that page changes."""
+        words = f"{WORDS} (asked again after a lost link)"
+        first, rid, _ = self._asked(words)
+        again, rid2, _ = self._asked(words)
+        [member] = self._item(rid)["folded"]
+        self.assertEqual(
+            (member["request_id"], member.get("state"),
+             member.get("seal_ref") is not None),
+            (rid2, "waiting", True), "a grouped request is not listed whole")
+        self.assertIn(member["reference"], self._her(again))
+        self.assertEqual(
+            self._answer(rid2, "answered_after_proof").status_code, 200)
+        self.assertEqual(_states(self._her(again)), ["A-2"])
+        self.assertEqual(_states(self._her(first)), ["N-10"])
+
+    def test_a_grouped_request_has_its_own_clock_and_page(self):
+        """AF-55: a grouped request's clock runs out on its own: it is
+        escalated and paged after hours under its own subject."""
+        words = f"{WORDS} (grouped, then silent)"
+        _first, rid, _ = self._asked(words)
+        again, rid2, _ = self._asked(words)
+        self._age(rid2, 241)
+        out = self._beat(AFTER_HOURS)
+        self.assertEqual(out["record_request_clock"], {"escalated": 1})
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
+            "subject_id = %s", T1, self._subject(rid2))[0][0], 1)
+        self.assertEqual(_states(self._her(again)), ["N-11"])
+
+    def test_the_same_words_after_the_window_stand_alone(self):
+        """AF-56 (the break m04): inside 60 minutes the same words group;
+        past them they stand alone, listed as their own item."""
+        words = f"{WORDS} (the window)"
+        _t, rid, _ = self._asked(words)
+        self._age(rid, 59)
+        _t, inside, _ = self._asked(words)
+        self.assertEqual(self._row(inside, "folded_into::text")[0], rid)
+        self._age(rid, 2)
+        _t, after, _ = self._asked(words)
+        self.assertIsNone(self._row(after, "folded_into")[0],
+                          "the same words past the window joined a group")
+        self.assertIn(after, [i["request_id"]
+                              for i in self._list()["requests"]])
+
+
+class IdenticalFlood(_Flooding):
+
+    def test_identical_questions_open_a_flood(self):
+        """AF-57: twenty-one identical questions in an hour are one group for
+        the seat, and the flood mark still counts each: the episode opens and
+        marks the grouped ones."""
+        asked = [self._asked("Fictional junk, the same every time.")
+                 for _ in range(22)]
+        opener = asked[20][1]
+        self.assertEqual(self._row(opener, "flood_opens")[0], True,
+                         "identical questions never open a flood")
+        self.assertEqual(self._row(asked[21][1], "flood_of::text")[0],
+                         opener)
+
+
+class Bulk(_Flooding):
+
+    def test_the_count_is_what_the_bulk_answer_answers(self):
+        """AF-58 (R1-6): the episode marks the opener and three of hers; the
+        officer answers one `proofing_needed` and passes one. The list read
+        by the officer counts two unanswered; her bulk answer answers those
+        two and no other; the interim answer and the pass stand."""
+        junk = self._flood(21, "count")
+        opener = junk[20][1]
+        t1, r1, _ = self._asked(f"{WORDS} (marked, answered)")
+        _t2, r2, _ = self._asked(f"{WORDS} (marked, passed)")
+        _t3, r3, _ = self._asked(f"{WORDS} (marked, untouched)")
+        self.assertEqual(self._answer(r1, "proofing_needed").status_code, 200)
+        self.assertEqual(self._pass(r2).status_code, 200)
+        [flood] = self._list(OFFICER)["floods"]
+        self._sign_in(OFFICER)
+        r = self.client.post(f"/api/console/record-requests/floods/{opener}"
+                             "/end",
+                             json={"answer_all_not_a_record_request": True})
+        self.client.cookies.clear()
+        self.assertEqual((r.status_code, r.json()["answered"],
+                          flood["unanswered"]), (200, 2, 2))
+        self.assertEqual(
+            [self._row(x, "final_class")[0] for x in (r1, r2, r3, opener)],
+            [None, None, "not_a_record_request", "not_a_record_request"])
+        self.assertEqual(_states(self._her(t1)), ["A-1"])
+
+
+class Refusals(_Door):
+    """Decision D and item E4 (AF-60, AF-61, AF-67)."""
+
+    def test_a_browser_question_at_the_limit_is_filed(self):
+        """AF-60 (R1-4): 2,000 characters as her textarea counts them, sent
+        with CR LF line breaks, is filed, and stored with one character per
+        line break."""
+        line = "Fictional words about Loop Hall and what I was told there. "
+        text = ("\n".join([line * 3] * 10) + "y" * 2000)[:2000]
+        r = self._ask(text.replace("\n", "\r\n"))
+        self.assertEqual(len(LINK.findall(r.text)), 1)
+        [(stored,)] = self._q(
+            "SELECT words FROM spine.record_requests WHERE tenant_id = %s "
+            "ORDER BY created_at DESC, request_id LIMIT 1", T1)
+        self.assertTrue(stored == text, "her words were not stored as her "
+                        "form counted them")
+
+    def test_each_refusal_says_why_and_keeps_her_words(self):
+        """AF-61: each refusal says why in a plain sentence and keeps her
+        words in the field, so pressing again can succeed."""
+        cases = (("empty", "   ", "it is empty", "   "),
+                 ("too long", "z" * 2001, "longer than 2,000 characters",
+                  "z" * 2001),
+                 ("a null", "Fictional words\x00 about me.",
+                  "a character this page cannot keep",
+                  "Fictional words about me."))
+        for name, words, why, kept in cases:
+            with self.subTest(case=name):
+                r = self._ask(words, status=422)
+                page = html.unescape(r.text)
+                self.assertTrue(why in page, f"the {name} refusal says not "
+                                             "why")
+                self.assertTrue(f">{kept}</textarea>" in page,
+                                f"the {name} refusal lost her words")
+
+    def test_the_report_presss_refusal_offers_no_false_form(self):
+        """AF-67 (item E4): a press of the report control that carries no
+        words files nothing and offers no form that would file a report
+        under the label "Send my question"; it links to the ask page."""
+        self.client.cookies.clear()
+        r = self.client.post("/ask/report", data={"words": ""})
+        self.assertEqual(r.status_code, 422)
+        self.assertNotIn("<form", r.text)
+        self.assertNotIn(_sentence("N-8"), r.text)
+        self.assertIn('href="/ask"', r.text)
+        self.assertEqual(self._count("spine.reports"), 0)
+
+
+class DoorPolicy(_Door):
+    """Item E1 (AF-62; the break m03)."""
+
+    def test_every_response_under_the_door_carries_the_policy(self):
+        """Every response under `/ask` carries the six headers, those the
+        door renders and those it does not: a trailing slash (never a
+        redirect carrying her link), a deeper path, a method the door does
+        not take, and the unavailable page."""
+        from packages.spine.api import ask_door
+        token, _rid, _ = self._asked(f"{WORDS} (every response)")
+        self.client.cookies.clear()
+        answers = {
+            "trailing slash": self.client.get(f"/ask/{token}/",
+                                              follow_redirects=False),
+            "deeper": self.client.get("/ask/a/b"),
+            "put": self.client.put("/ask"),
+            "head": self.client.head(f"/ask/{token}"),
+        }
+        with mock.patch.object(ask_door, "_conn",
+                               side_effect=psycopg.OperationalError("down")):
+            answers["unavailable"] = self.client.get("/ask")
+        for name, r in answers.items():
+            with self.subTest(response=name):
+                self.assertEqual(
+                    {k: r.headers.get(k) for k in ask_door.HEADERS},
+                    dict(ask_door.HEADERS), f"{name} lacks the policy")
+                self.assertTrue(token not in r.headers.get("location", ""),
+                                f"{name} sends her link onward")
+        self.assertEqual(answers["unavailable"].status_code, 503)
+        self.assertEqual(answers["trailing slash"].status_code, 404)
+        self.assertEqual(answers["trailing slash"].content,
+                         self.client.get("/ask/" + "A" * 43).content)
+
+
+class States(_Flooding):
+    """Every state her page can be in, and the one sentence it shows there
+    (the state table of round two). Each row is driven through the public
+    entries and the beat; the sentence is read from her page."""
+
+    def test_every_state_her_page_can_be_in_says_what_is_true(self):
+        seen = {}
+
+        def mark(name, token):
+            seen[name] = _states(html.unescape(self._her(token)))
+
+        t, rid, _ = self._asked(f"{WORDS} (fresh)")
+        mark("fresh", t)
+        tg, _g, _ = self._asked(f"{WORDS} (fresh)")
+        mark("grouped with another's words", tg)
+        tp, rp, _ = self._asked(f"{WORDS} (passed)")
+        self._pass(rp)
+        mark("passed to an active seat", tp)
+        ti, ri, _ = self._asked(f"{WORDS} (interim)")
+        self._answer(ri, "proofing_needed")
+        mark("interim", ti)
+        for cls in ("answered_after_proof", "not_proved",
+                    "not_a_record_request"):
+            tf, rf, _ = self._asked(f"{WORDS} ({cls})")
+            self._answer(rf, cls)
+            mark(cls, tf)
+        self._leave(BACKUP)
+        mark("holder left", tp)
+        self._leave(OFFICER)
+        mark("no shield seat", t)
+        self._return(OFFICER)
+        self._return(BACKUP)
+        self._flood(21, "states")
+        [(opener,)] = self._q("SELECT request_id::text FROM "
+                              "spine.record_requests WHERE tenant_id = %s "
+                              "AND flood_opens AND flood_closed_at IS NULL",
+                              T1)
+        tm, rm, _ = self._asked(f"{WORDS} (marked)")
+        mark("flood marked", tm)
+        self._sign_in(BACKUP)
+        self.client.post(f"/api/console/record-requests/floods/{opener}/end",
+                         json={"answer_all_not_a_record_request": False})
+        self.client.cookies.clear()
+        mark("flood closed without the bulk answer", tm)
+        self._age(rm, 241)
+        self._beat(BUSINESS)
+        mark("its clock ran out (escalated)", tm)
+        self._age(ri, 91 * 24 * 60)
+        self._beat(BUSINESS)
+        mark("after the scrub (interim)", ti)
+        self.assertEqual(seen, {
+            "fresh": ["N-10"],
+            "grouped with another's words": ["N-10"],
+            "passed to an active seat": ["N-11"],
+            "interim": ["A-1"],
+            "answered_after_proof": ["A-2"],
+            "not_proved": ["A-3"],
+            "not_a_record_request": ["A-4"],
+            "holder left": ["N-10"],
+            "no shield seat": ["N-13"],
+            "flood marked": ["N-10"],
+            "flood closed without the bulk answer": ["N-10"],
+            "its clock ran out (escalated)": ["N-11"],
+            "after the scrub (interim)": ["A-1"],
+        })
 
 
 # ── AF-32, AF-33: the record itself ─────────────────────────────────────────
