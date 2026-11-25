@@ -39,7 +39,7 @@ import psycopg
 from packages.spine.tests import db_util
 from packages.spine.tests import test_governed_handoff as gh
 
-#: How long any one step may take before the test calls the fixture broken.
+#: How long any one step may take before the test stops waiting on it.
 BOUND = 60
 #: The fold's chain-head lock, its first read inside its transaction.
 _HEAD_LOCK = "SELECT head_seq, head_hash FROM spine.chain_state"
@@ -66,7 +66,9 @@ class _HeldAfterItsHeadLock:
                         "SELECT now()").fetchone()[0]
                     seam.paused.set()
                     if not seam.go.wait(BOUND):
-                        raise AssertionError("fixture: the fold was never released")
+                        raise AssertionError(
+                            f"the held fold was not released within {BOUND} s:"
+                            " a step run while it was held did not return")
                 return out
         self.cursor = Cursor
 
@@ -96,7 +98,8 @@ class FoldSealsWhatIsDue(unittest.TestCase):
             "content_text": "There is a fire near the fictional library " + label})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIs(r.json()["emergency_redirect"], True,
-                      "fixture: her report is not an emergency redirect")
+                      "her fire report through her door did not come back an "
+                      f"emergency redirect: {r.json()}")
         return r.json()
 
     def _plain_report(self):
@@ -145,15 +148,20 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         box = {}
 
         def fold():
-            with psycopg.connect(db_util.DSN, autocommit=True,
-                                 cursor_factory=seam.cursor) as f:
-                f.execute("SELECT set_config('app.tenant_id', %s, false)",
-                          (db_util.TENANT,))
-                box["out"] = fold_staging(f, tenant_id=db_util.TENANT)
+            try:
+                with psycopg.connect(db_util.DSN, autocommit=True,
+                                     cursor_factory=seam.cursor) as f:
+                    f.execute("SELECT set_config('app.tenant_id', %s, false)",
+                              (db_util.TENANT,))
+                    box["out"] = fold_staging(f, tenant_id=db_util.TENANT)
+            except Exception as exc:   # said below, by what it raised
+                box["error"] = repr(exc)
         held = threading.Thread(target=fold, daemon=True)
         held.start()
         self.addCleanup(seam.go.set)
-        self.assertTrue(seam.paused.wait(BOUND), "fixture: the fold never began")
+        self.assertTrue(seam.paused.wait(BOUND),
+                        f"the fold did not reach its chain-head lock within "
+                        f"{BOUND} s: {box}")
         rendered = self.client.post(
             f"/api/reports/{report}/deflection-rendered",
             json={"render_token": mine["render_token"]})
@@ -161,8 +169,9 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         self.assertEqual(rendered.json(), {"sealed": True, "already_sealed": False})
         seam.go.set()
         held.join(BOUND)
-        self.assertFalse(held.is_alive(), "fixture: the held fold never ended")
-        self.assertIn("out", box, "fixture: the held fold raised")
+        self.assertFalse(held.is_alive(), "the held fold did not end within "
+                         f"{BOUND} s of its release")
+        self.assertIn("out", box, f"the held fold raised: {box.get('error')}")
         box["began"] = seam.began
 
         stage = self._q(
@@ -173,10 +182,12 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         self.assertEqual([lit for _, lit, _ in stage],
                          ["redirect.deflection_sealed",
                           "redirect.contact_attempted"],
-                         "fixture: her render staged other rows")
+                         "her render through her door staged other rows than "
+                         f"her deflection and her contact attempt: {stage}")
         self.assertTrue(all(at > box["began"] for _, _, at in stage),
-                        "fixture: her render's rows are not dated after the "
-                        f"held fold began ({box['began']}): {stage}")
+                        "her render's rows are not dated after the held fold "
+                        f"began ({box['began']}), so her render was not inside "
+                        f"the fold's window: {stage}")
         sealed_by_held_fold = self._sealed([sid for sid, _, _ in stage])
 
         # the worker's beats discover her episode (the first may still see
@@ -240,21 +251,27 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         before = [sid for (sid,) in self._q(
             "SELECT staging_id FROM spine.event_staging WHERE tenant_id = %s "
             "AND folded = false", db_util.TENANT)]
-        self.assertTrue(before, "fixture: nothing is staged before the fold")
+        self.assertTrue(before, "her report through her door staged nothing "
+                        "before the fold")
         from packages.spine.store.fold import fold_staging
         seam = _HeldAfterItsHeadLock()
         box = {}
 
         def fold():
-            with psycopg.connect(db_util.DSN, autocommit=True,
-                                 cursor_factory=seam.cursor) as f:
-                f.execute("SELECT set_config('app.tenant_id', %s, false)",
-                          (db_util.TENANT,))
-                box["out"] = fold_staging(f, tenant_id=db_util.TENANT)
+            try:
+                with psycopg.connect(db_util.DSN, autocommit=True,
+                                     cursor_factory=seam.cursor) as f:
+                    f.execute("SELECT set_config('app.tenant_id', %s, false)",
+                              (db_util.TENANT,))
+                    box["out"] = fold_staging(f, tenant_id=db_util.TENANT)
+            except Exception as exc:   # said below, by what it raised
+                box["error"] = repr(exc)
         held = threading.Thread(target=fold, daemon=True)
         held.start()
         self.addCleanup(seam.go.set)
-        self.assertTrue(seam.paused.wait(BOUND), "fixture: the fold never began")
+        self.assertTrue(seam.paused.wait(BOUND),
+                        f"the fold did not reach its chain-head lock within "
+                        f"{BOUND} s: {box}")
         began = seam.began
         payload = {"_actor": {"type": "system_job", "ref": "fixture.loader"}}
         [(ahead, ahead_at)] = self._q(
@@ -273,8 +290,9 @@ class FoldSealsWhatIsDue(unittest.TestCase):
             began)
         seam.go.set()
         held.join(BOUND)
-        self.assertFalse(held.is_alive(), "fixture: the held fold never ended")
-        self.assertIn("out", box, "fixture: the held fold raised")
+        self.assertFalse(held.is_alive(), "the held fold did not end within "
+                         f"{BOUND} s of its release")
+        self.assertIn("out", box, f"the held fold raised: {box.get('error')}")
         first = box["out"]
         due = before + [earlier]
         [(ahead_folded,)] = self._q(
@@ -325,8 +343,10 @@ class FoldSealsWhatIsDue(unittest.TestCase):
             out = fold_staging(one, tenant_id=db_util.TENANT)
             [(started,)] = one.execute("SELECT now()").fetchall()
             one.commit()
-        self.assertEqual(at, started, "fixture: the row and the fold do not "
-                         "share one transaction")
+        self.assertEqual(at, started, f"the row's moment {at} is not the "
+                         f"fold's start {started}: the fold did not run inside "
+                         "the staging transaction (a fold that commits, or "
+                         "begins its own transaction, would not)")
         print(f"D3: fold in the staging transaction {out}", flush=True)
         # PROPERTY: a row dated exactly at the fold's start is due
         self.assertIn(sid, self._sealed([sid]),
@@ -380,7 +400,9 @@ class FoldSealsWhatIsDue(unittest.TestCase):
                       "'redirect.contact_attempted', %s, %s)",
                       (db_util.TENANT, card, payload, at))
             w.commit()
-        self.assertEqual(moved, 1, "fixture: her card was not engaged")
+        self.assertEqual(moved, 1, "her emergency report through her door did "
+                         "not leave her card engaged, so her render found no "
+                         "card to move")
         return at
 
     def _campus_with_her_callback_ahead(self, seconds, oncall=True):
@@ -424,6 +446,14 @@ class FoldSealsWhatIsDue(unittest.TestCase):
                 "console_eligibility": read.get("eligibility"),
                 "organ_manual": organ.get("manual"),
                 "organ_failures": organ.get("failures")}
+
+    def _beat_on_the_clock(self, fake, claimant):
+        """One beat, and the database's clock (never the process's) read
+        just before it began and just after it ended."""
+        [(start,)] = self._q("SELECT clock_timestamp()")
+        beat = gh.cutc_beat(self, fake, claimant)
+        [(end,)] = self._q("SELECT clock_timestamp()")
+        return beat, (start, end)
 
     def test_D5_her_callback_ten_minutes_ahead_is_handed_to_the_on_call_after_one_beat(self):  # noqa: E501
         """Her render dated ten minutes ahead of the database's clock (a
@@ -473,15 +503,21 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         contacted automatically. It is never moved to manual and no page is
         written."""
         fake, card, at = self._campus_with_her_callback_ahead(8)
-        b1 = gh.cutc_beat(self, fake, "fictional-due-d6-1")
+        b1, (start, end) = self._beat_on_the_clock(fake, "fictional-due-d6-1")
         s1 = self._state(card, b1)
-        self.assertEqual(s1["phase"], "waiting_proof", f"fixture: {s1}")
-        [(ahead_at_discovery,)] = self._q(
-            "SELECT %s::timestamptz > (h.last_observed_at)::timestamptz FROM "
-            "spine.emergency_handoffs h WHERE h.tenant_id = %s AND "
-            "h.card_id = %s", at, db_util.TENANT, card)
-        self.assertTrue(ahead_at_discovery, "fixture: the clock passed her "
-                        "callback's moment before beat 1 discovered it")
+        split = (f"her callback dated {at}; beat 1 ran on the database's clock "
+                 f"from {start} to {end}")
+        # a slower runner than the lead allows is said plainly, with the split
+        self.assertGreater(at, end, "the database's clock passed her "
+                           "callback's moment before beat 1 ended, so this run "
+                           "did not hold a lead through the beat that "
+                           "discovered her episode (a slower runner than an "
+                           "8 s lead allows): " + split)
+        # PROPERTY (D5's first): within the beat that discovered her episode,
+        # her callback still ahead, nothing is decided: it waits on her callback
+        self.assertEqual(s1["phase"], "waiting_proof",
+                         "beat 1, the beat that discovered her episode, moved "
+                         f"it before a beat had passed: {s1}; " + split)
         self.conn.execute("SELECT pg_sleep_until(%s)", (at,))
         later = []
         for n in range(3):
@@ -508,12 +544,27 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         who was told: `clock_uncertain`, the one page, no automatic contact
         (0127: only the two seam outages return to the automatic path)."""
         fake, card, at = self._campus_with_her_callback_ahead(20)
+        clocks = []
         for n in (1, 2):
-            beat = gh.cutc_beat(self, fake, f"fictional-due-d7-{n}")
+            beat, ran = self._beat_on_the_clock(fake, f"fictional-due-d7-{n}")
+            clocks.append(ran)
         s2 = self._state(card, beat)
+        split = f"her callback dated {at}; " + "; ".join(
+            f"beat {i + 1} ran on the database's clock from {a} to {b}"
+            for i, (a, b) in enumerate(clocks))
+        # a slower runner than the lead allows is said plainly, with the split
+        self.assertGreater(at, clocks[-1][1], "the database's clock passed her "
+                           "callback's moment before beat 2 ended, so this run "
+                           "did not hold her callback ahead through two beats "
+                           "(a slower runner than a 20 s lead allows): " + split)
+        # PROPERTY (D5's second, on a shorter lead): one beat after the beat
+        # that discovered her episode, her callback still ahead, she is handed
+        # to the on-call, once
         self.assertEqual((s2["phase"], s2["reason"], s2["pages"]),
                          ("manual_required", "clock_uncertain", 1),
-                         f"fixture: beat 2 did not hand it over while ahead: {s2}")
+                         "beat 2, one beat after the beat that discovered her "
+                         "episode and with her callback still ahead, did not "
+                         f"hand her to the on-call: {s2}; " + split)
         self.conn.execute("SELECT pg_sleep_until(%s)", (at,))
         beat = gh.cutc_beat(self, fake, "fictional-due-d7-3")
         s3 = self._state(card, beat)
@@ -569,7 +620,8 @@ class FoldSealsWhatIsDue(unittest.TestCase):
             gh.cutc_beat(self, fake, f"fictional-due-g1-{n}")
         live_ep = gh.cutc_episode(self, live)
         self.assertIn(live_ep["phase"], ("queued", "awaiting_human"),
-                      f"fixture: {live_ep['phase']}")
+                      "her live callback's episode is not on the automatic "
+                      f"path after two beats: {live_ep['phase']}")
         refused = {}
         for name, ep in (("live", live_ep["episode_id"]),):
             try:
@@ -619,7 +671,8 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         self.assertTrue(all(v is not None and "eh_episode_transition" in str(v)
                             for v in refused.values()),
                         f"the guard admitted clock_uncertain: {refused}")
-        self.assertEqual(len(refused), 2, f"fixture: {refused}")
+        self.assertEqual(len(refused), 2, f"G1 tried {len(refused)} writes, "
+                         f"not two: {refused}")
 
 
 if __name__ == "__main__":
