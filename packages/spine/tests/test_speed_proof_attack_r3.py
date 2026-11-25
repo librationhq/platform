@@ -78,7 +78,7 @@ class TheExcusesReadingsAtTheirStatement(unittest.TestCase):
         option, as a deployment's database URL would carry it): the human's
         check runs before the organ's 250 ms yield, so every named human who
         collides with the organ is refused. Main's W5 FAILs this at "a named
-        person's answer did not get 200"; this head ends it `RunnerTooSlow`.
+        person's answer did not get 200"; this head ends it `CannotJudge`.
         """
         real_dsn = console_api._dsn
         resolver, refused = _human_refusals()
@@ -107,7 +107,7 @@ class TheExcusesReadingsAtTheirStatement(unittest.TestCase):
         the trigger sets 5 s: the machine no longer yields and the human is
         refused by the deadlock check on every run. Main's W5 FAILs it at
         "a named person's answer did not get 200"; this head ends it
-        `RunnerTooSlow`, although the change says a machine whose park write
+        `CannotJudge`, although the change says a machine whose park write
         runs under a lock timeout not below `deadlock_timeout`, "wherever
         that timeout is set", is never excused. BLOCKING."""
         made, real = [], living_audience.acquire_candidate

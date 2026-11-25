@@ -62,7 +62,7 @@ class BrokenProductIsNamedAsTheProducts(unittest.TestCase):
         get 200". Round two reads the organ's lock timeout BEFORE the park
         write (250 ms, the record step's), then infers from "the human was
         refused while the park write was granted" that the write began late,
-        and ends the test `RunnerTooSlow` ("says nothing of the product")
+        and ends the test `CannotJudge` ("says nothing of the product")
         although the write began milliseconds after the human's wait. (The
         same with the write's lock timeout at 1 s, equal to the deadlock
         check.) Read at the write, the lock timeout is not below

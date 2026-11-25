@@ -98,7 +98,7 @@ class AnExcuseNeverHidesADefectItCouldJudge(unittest.TestCase):
 
     def test_a_a_RECORD_STEP_of_300_ms_does_not_hide_a_NEXT_BEAT_that_SKIPS(
             self):
-        """BLOCKING. W5 raises `RunnerTooSlow` when the organ's park write
+        """BLOCKING. W5 raises `CannotJudge` when the organ's park write
         began to wait more than `W5_MARGIN_MS` after the human, "whatever
         the human got", BEFORE it asserts the promises the race's timing
         does not touch: the attempt that yielded left no seal, the next
@@ -133,7 +133,7 @@ class AnExcuseNeverHidesADefectItCouldJudge(unittest.TestCase):
         self.assertIn("the next beat did not record the second delta", text)
 
     def test_b_a_YIELD_with_NO_WAIT_does_not_hide_a_SEAL_left_behind(self):
-        """BLOCKING. W5 raises `RunnerTooSlow` when the organ yielded on a
+        """BLOCKING. W5 raises `CannotJudge` when the organ yielded on a
         lock wait the watcher never read, before the same timing-free
         assertions. Here the product's park write first takes the open park
         `FOR UPDATE NOWAIT`, so it yields at once with no wait (correct by

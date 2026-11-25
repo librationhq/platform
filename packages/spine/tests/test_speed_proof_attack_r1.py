@@ -17,7 +17,7 @@ repo). The organ's park write then waits on the human's task row and yields
 250 ms after ITS wait began (`RECORD_LOCK_TIMEOUT`). So the human is answered
 only if the organ's park write begins to wait less than 0.75 s after the
 human's did. W5 measures the human's wait at `went`, BEFORE the organ goes
-on to its park write, and calls anything over 0.7 s `RunnerTooSlow`; the time
+on to its park write, and calls anything over 0.7 s `CannotJudge`; the time
 between `went` and the park write's wait is not measured. A runner that
 stalls there for long enough, or that is already near 0.7 s at `went`,
 refuses the human (a deadlock, HTTP 500) and W5 reports it as the product's
@@ -83,11 +83,11 @@ class SlowRunnerOnACorrectProduct(unittest.TestCase):
         yield (its record step's lock timeout raised to 5 s) must still be
         W5's FAIL. Then the product as it is, with the runner stalled inside
         the organ's record step so that its park write is issued 0.78 s after
-        the human began waiting: W5 may pass, or say `RunnerTooSlow`; it must
+        the human began waiting: W5 may pass, or say `CannotJudge`; it must
         not FAIL at "a named person's answer did not get 200"."""
         with mock.patch.object(living_audience, "RECORD_LOCK_TIMEOUT", "5s"):
             kind, text = _verdict(W5)
-        if kind == "error" and "RunnerTooSlow" in text:
+        if kind == "error" and "CannotJudge" in text:
             raise TooSlowToDemonstrate(f"the control was too slow: {text}")
         self.assertEqual(kind, "fail",
                          "W5 no longer catches a machine that does not "

@@ -68,7 +68,7 @@ default `deadlock_timeout` of 1 s, which nothing in the repo sets. W4 and W5
 force their order of events instead of catching it (#874): each step waits
 on an event the step before it raises, and W5 releases the organ only when
 `pg_locks` shows the human waiting. When a runner is too slow to set a race
-up, the fixture raises `RunnerTooSlow`, an ERROR by name, never a product
+up, the fixture raises `CannotJudge`, an ERROR by name, never a product
 assertion and never a pass. No E* admission and no SIGNAL/S2 claim is made
 by this file.
 """
@@ -103,7 +103,7 @@ SEAL_KEYS = ["approval_id", "approved_count", "cause", "classification",
 P, Q, ABSOLUTE = _SEEDS["D048-row6"]
 #: How long a fixture waits for a runner to reach a step it has already been
 #: told to take. A bound on the MACHINE, never on the product: its expiry
-#: raises `RunnerTooSlow`, which says nothing of what the product does.
+#: raises `CannotJudge`, which says nothing of what the product does.
 SLOW_BOUND = 120
 #: W5 judges the race only when the organ's park write began to WAIT at most
 #: this long after the human did, both read from `pg_locks` (#874, part B).
@@ -112,7 +112,7 @@ SLOW_BOUND = 120
 W5_MARGIN_MS = 100
 
 
-class RunnerTooSlow(Exception):
+class CannotJudge(Exception):
     """This run judges nothing. Either the runner did not bring the
     witness's state about within `SLOW_BOUND`, or the timing the race itself
     requires was not met (W5's margin; W4's overlap). The second can also
@@ -123,7 +123,7 @@ class RunnerTooSlow(Exception):
     that the product is sound."""
 
 
-class HangGuardFired(RunnerTooSlow):
+class HangGuardFired(CannotJudge):
     """A statement on a witness's own connection ran past the witnesses'
     hang guard (`HANG_GUARD`, a `statement_timeout`) and was cancelled. A
     runner that slow, or a hang, cannot be judged: whatever the pass then
@@ -405,7 +405,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         pass ENDS without observing (then this one records alone, and the
         `passed` assertion below fails for the product's reason). Only a
         runner that brings neither about within `SLOW_BOUND` ends the test,
-        and it ends it with `RunnerTooSlow`.
+        and it ends it with `CannotJudge`.
 
         WHAT EACH WORKER DID is the verdict (#874, round two), not only how
         many seals there are: for this notice a pass records (`parked`), is
@@ -428,7 +428,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         ineffective guard each record twice. A worker whose last pass still
         yielded passes once more after both have ended. The verdict needs a
         pass of worker 1 that waited behind worker 0 and then went on; if
-        none did, the run is `RunnerTooSlow` (the overlap did not happen)."""
+        none did, the run is `CannotJudge` (the overlap did not happen)."""
         from packages.spine.notify import living_audience
 
         card, notice = self._own_notice(self.PLACES["b"])
@@ -450,7 +450,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
             if not steps.until(f"observed-{other}", f"ended-{other}",
                                bound=SLOW_BOUND):
                 steps.mark("too_slow")
-                raise RunnerTooSlow(
+                raise CannotJudge(
                     f"worker {other} neither observed nor ended within "
                     f"{SLOW_BOUND} s of worker {mine}'s observation")
             if f"observed-{other}" in steps.marked:
@@ -472,7 +472,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         def bounded(*names):
             if not steps.until(*names, bound=SLOW_BOUND):
                 steps.mark("too_slow")
-                raise RunnerTooSlow(f"none of {names} within {SLOW_BOUND} s")
+                raise CannotJudge(f"none of {names} within {SLOW_BOUND} s")
 
         def gate(cur, **kwargs):
             if (getattr(who, "worker", None) == 1
@@ -500,7 +500,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                     return
                 if time.monotonic() > bound:
                     steps.mark("too_slow")
-                    raise RunnerTooSlow(
+                    raise CannotJudge(
                         f"worker 1's pass {pass_no} neither waited behind "
                         f"worker 0 nor ended within {SLOW_BOUND} s")
 
@@ -548,12 +548,12 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                            pool.submit(contender, workers[1])]
                 if not steps.until("ended-0", "contender-done", every=True,
                                    bound=3 * SLOW_BOUND):
-                    raise RunnerTooSlow(
+                    raise CannotJudge(
                         f"the two workers' passes did not end within "
                         f"{3 * SLOW_BOUND} s")
                 results = [f.result() for f in futures]
             if "too_slow" in steps.marked:
-                raise RunnerTooSlow(
+                raise CannotJudge(
                     f"a worker never reached a step it was sent to: {did}")
             # A worker whose last pass still yielded passes once more, now
             # that neither holds anything.
@@ -584,7 +584,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         overlapped = [n for w, n, o in did if w == 1 and o != "LockNotAvailable"
                       and f"seen-1-{n}" in steps.marked]
         if not overlapped:
-            raise RunnerTooSlow(
+            raise CannotJudge(
                 f"no pass of worker 1 waited behind worker 0 and then went "
                 f"on, so the two record steps never overlapped. This run "
                 f"cannot judge: a runner too slow to overlap them and a "
@@ -609,12 +609,12 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         setting — and the human is refused exactly when the organ began
         waiting late by more than the margin between the two. So the runner
         moves one thing, `T_o - T_h`, and the database measures it. Above
-        `W5_MARGIN_MS` the run is `RunnerTooSlow` whatever the human got (a
+        `W5_MARGIN_MS` the run is `CannotJudge` whatever the human got (a
         late start can hide a human check shorter than the yield). At or
         below it every product assertion decides: a refused human then means
         the product keeps less than `W5_MARGIN_MS` between its yield and the
         human's check. An organ that yielded on a wait the watcher never read
-        is `RunnerTooSlow`; one that never waited is judged."""
+        is `CannotJudge`; one that never waited is judged."""
         from fastapi.testclient import TestClient
 
         from packages.spine.api.app import app
@@ -652,7 +652,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         # `ended` step, so a request that completes without ever waiting
         # ends the watch at once, as a product failure. No deadline decides
         # the verdict: `SLOW_BOUND` only turns a runner that never got there
-        # into `RunnerTooSlow`. (4) The same loop then reads the organ's own
+        # into `CannotJudge`. (4) The same loop then reads the organ's own
         # lock wait (the docstring).
         organ_conn, watch = self._connection(), self._connection()
         organ_pid = organ_conn.info.backend_pid
@@ -706,7 +706,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
             try:
                 if not steps.until("holding", "organ_ended",
                                    bound=SLOW_BOUND):
-                    raise RunnerTooSlow(
+                    raise CannotJudge(
                         f"the organ did not reach its park write within "
                         f"{SLOW_BOUND} s")
                 self.assertIn("holding", steps.marked,
@@ -739,7 +739,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                             "held the card, and the database never showed "
                             f"it waiting behind the organ: {result}")
                     if time.monotonic() > bound:
-                        raise RunnerTooSlow(
+                        raise CannotJudge(
                             f"the human's request did not reach its lock "
                             f"wait within {SLOW_BOUND} s")
                 steps.mark("release")
@@ -750,7 +750,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                             or steps.until("organ_ended", bound=0.002)):
                         break
                     if time.monotonic() > bound:
-                        raise RunnerTooSlow(
+                        raise CannotJudge(
                             f"the organ neither waited nor ended within "
                             f"{SLOW_BOUND} s of its release")
             finally:
@@ -760,14 +760,14 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                     *(("human_ended",) if human_started else ()),
                     every=True, bound=SLOW_BOUND)
         if not ended:
-            raise RunnerTooSlow(
+            raise CannotJudge(
                 f"the organ and the human did not finish within {SLOW_BOUND} "
                 f"s of the organ's release: {result}")
         # WHAT THE SESSIONS DID (the docstring).
         yielded = {"notice_id": notice, "error": "LockNotAvailable"} in (
             result.get("organ") or {}).get("errors", [])
         if organ_waits is None and yielded:
-            raise RunnerTooSlow(
+            raise CannotJudge(
                 "the organ yielded on a lock wait the watcher never read, so "
                 "when it began to wait is unknown. This run cannot judge (a "
                 "product that yields without ever waiting reaches this "
@@ -775,7 +775,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         if organ_waits is not None:
             began = (organ_waits - waitstart).total_seconds()
             if began > W5_MARGIN_MS / 1000:
-                raise RunnerTooSlow(
+                raise CannotJudge(
                     f"the organ's park write began {began:.3f} s after the "
                     f"human began waiting (each session's own lock wait in "
                     f"pg_locks); the race is judged only within "
