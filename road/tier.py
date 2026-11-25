@@ -317,6 +317,12 @@ def _through(p, m):
     return found + [r for f, _exact, r in _folders(m) if f.fullmatch("/".join(folded))]
 
 
+def _carved_from(own, later):
+    """True when the path's own rule is one the map carves out of a later folder rule on purpose: a handed-over name
+    under `road/**` (`road/suite.py`, `road/runner/**`) is not the founder's for falling under that folder."""
+    return bool(own) and later["glob"].endswith("/**") and own["glob"].startswith(later["glob"][:-2])
+
+
 def measure(path, m):
     """-> (class, rule or None, needs). The first rule that matches the path gives its own class. A path that is,
     or runs through, a name a wall (or a floor) stands at, in any letter case or Unicode form a file system may
@@ -342,9 +348,12 @@ def measure(path, m):
     direct = {id(r): r for r in m["rules"] if p and r is not rule and walled(r["class"]) and r["re"].fullmatch(p)}
     stood = [r for r in (_through(p, m) if p else []) if r["class"] != klass and id(r) not in direct]
     if "founder" not in NEEDS[klass]:
-        stood += [r for r in direct.values() if "founder" in NEEDS[r["class"]]]
+        stood += [r for r in direct.values() if "founder" in NEEDS[r["class"]] and not _carved_from(rule, r)]
     for r in stood:
         needs |= set(NEEDS[r["class"]])
+    if klass == "WALL-FOUNDER":  # his own path inside a wall of checks keeps its suite and its attack; he is asked
+        for r in direct.values():
+            needs |= set(NEEDS[r["class"]]) - {"approval"}
     heaviest = max(stood, key=lambda r: _weight(r["class"]), default=None)
     if heaviest and klass != "WALL-FOUNDER" and (
             heaviest["class"] == "WALL-FOUNDER" or klass in LADDER_CLASSES  # trust never moves a floor's place

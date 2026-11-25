@@ -254,8 +254,9 @@ class TheMap(unittest.TestCase):
         self.assertGreaterEqual(loaded, {"decide", "tier", "codeowners", "attack_status", "approval_status", "scan",
                                          "trust", "json", "re", "subprocess", "tomllib", "unicodedata"})
         self.assertEqual(stand_ins(M["rules"], loaded), [])
-        bad = [{"glob": g, "class": "WALL-CHECKS"} for g in ("road/json.py", "road/scan/**", "road/*.py", "road/runner",
-                                                             "road/tier.py.txt", "road/re/x.py", "road/sub/x.py")]
+        bad = [{"glob": g, "class": "WALL-CHECKS"} for g in ("road/json.py", "road/scan/**", "road/*.py", "road/scan.abi3.so",
+                                                             "road/tier.py.txt", "road/re/x.py", "road/sub/x.py",
+                                                             "road/__pycache__/x", "road/selectors.py")]
         self.assertEqual([p.split(":")[0] for p in stand_ins(bad, loaded)], [r["glob"] for r in bad])
         # nothing puts another folder on the rule programs' path, and road.yml runs no other program
         for name in RULE_PROGRAMS + ("scan.py", "trust.py"):
@@ -265,9 +266,9 @@ class TheMap(unittest.TestCase):
             if "HERE =" in text:
                 self.assertIn("HERE = os.path.dirname(os.path.abspath(__file__))", text, name)
         with open(os.path.join(os.path.dirname(HERE), ".github", "workflows", "road.yml"), encoding="utf-8") as fh:
-            runs = re.findall(r"python3?\b[^\n]*", fh.read())
-        self.assertTrue(runs)
-        self.assertEqual({re.match(r"python3 (\S+)", r).group(1) for r in runs}, {"road/decide.py"})
+            runs = re.findall(r"\bpython3?(?:\.\d+)? +(\S+)", fh.read())
+        self.assertEqual(len(runs), 4)  # tier, attack, approval, road: each runs road/decide.py, and nothing else runs
+        self.assertEqual(set(runs), {"road/decide.py"})
 
     def test_no_path_is_lighter_than_on_main_but_by_the_handover(self):
         """The standing guard: every tracked path, and families of names made from both maps' globs and the attack's
@@ -527,9 +528,9 @@ class OnePath(unittest.TestCase):
         ("road/suite/__init__.py", SAF, "WALL-RULE"),        # a handed-over name never grows a stand-in
         ("road/suite.pyc", SAF, "WALL-RULE"),
         ("road/__pycache__/suite.cpython-312.pyc", SAF, "WALL-RULE"),
-        ("road/suite.py/x", SAF, "WALL-RULE"),
+        ("road/suite.py/x", SAFP, "WALL-RULE"),              # a folder where a handed-over file was: his, and its
         ("road/runner.py", SAF, "WALL-RULE"),
-        ("road/runner", SAF, "WALL-RULE"),                   # a file where the runner's folder was
+        ("road/runner", SAFP, "WALL-RULE"),                  # a file where the runner's folder was: his, and its
         ("road/test_approve_attack_a.py", SAP, "WALL-CHECKS"),
         ("Road/Weekly.py", SAP, "WALL-CHECKS"),
         # a check whose name is one of his own paths' keeps the checks' suite and attack (line C, C2)
