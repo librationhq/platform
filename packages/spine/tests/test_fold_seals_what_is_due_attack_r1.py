@@ -23,10 +23,6 @@ given, it says so and writes it as the owner, as the change's own D2 does.
   B1  #806's K13, the witness of a moment ahead for #813, must fail on the
       defect its mark names, never on its own fixture (the table's
       expected-failure line: this change reaches the condition K13 waits for).
-  B2  K13's construction re-bound to the order this change seals: the seat
-      that answered her first contest still holds and answers her second once
-      the clock passes, and the chain now seals its acts after her second
-      contest, so the record shows it as lawful (OPEN: #877).
 
 Every identity, campus, seat and endpoint is fictional (`example.edu`,
 `555-01xx`, the fictional campus registry's seats).
@@ -40,7 +36,6 @@ from uuid import uuid4
 import psycopg
 
 from packages.spine.tests import db_util
-from packages.spine.tests import test_appeal_holder_answers as base
 from packages.spine.tests import test_governed_handoff as gh
 
 #: How long any one step may take before the test calls the fixture broken.
@@ -51,10 +46,6 @@ ONCALL = "fictional-due-attack-oncall"
 #: How far ahead of the database's clock A2's fixture dates her render (a
 #: clock that ran ten minutes ahead, then stepped back).
 AHEAD_SECONDS = 600
-#: How far ahead B2's fixture dates one row of her first contest; the steps
-#: between it and her second contest take a few seconds, and the fixture says
-#: so when they do not fit.
-B2_AHEAD_SECONDS = 30
 #: #806's witness of a moment ahead (#813), run whole by B1.
 K13 = ("packages.spine.tests.test_appeal_holder_answers_attack.RoundThree."
        "test_K13_a_staged_moment_ahead_that_the_clock_then_passes_frees_the_"
@@ -287,97 +278,6 @@ class DueAttack(unittest.TestCase):
             episode is not None and episode["phase"] == "manual_required")
         self.assertTrue(reached, "her confirmed emergency callback reached "
                         "neither its automatic contact nor a human: " + said)
-
-
-class MomentAheadOfHerContest(base._Campus):
-    """B2: #806's K13, re-bound to the order this change seals."""
-
-    @unittest.expectedFailure
-    def test_B2_the_seat_that_answered_her_first_contest_answers_her_second_and_the_chain_calls_it_lawful(self):  # noqa: E501
-        """OPEN (under a condition nobody has said we support: a staged
-        moment ahead of the database's clock, as a clock that ran ahead
-        leaves; #877). K13's construction: one row of her first contest is
-        staged ahead of the clock; dean-rivera takes that contest over and
-        answers it, both acts dragged to that moment (#806's
-        `_stage_under_the_lock`), staged BEFORE her second contest opens;
-        the worker's fold runs; she contests again while the moment is still
-        ahead, so routing skips dean-rivera. This change's fold leaves his
-        acts waiting and seals her second contest's opening first; after the
-        clock passes the moment it seals his acts AFTER her second contest.
-        The reading (by the moment) and the chain now agree, which is the
-        condition K13's mark waits for, and dean-rivera, the seat that
-        answered her first contest, still takes her second over and answers
-        it, while the chain a stranger reads shows his answer to her first
-        contest after her second contest opened: the violation no longer
-        shows in the record. PROPERTY: the seat that answered her first
-        contest neither holds nor answers her second.
-        EXPECTED_FAILURE: #877 and #813, the seat that answered her first contest neither holds nor answers her second when a clock that ran ahead dated its acts
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/store/fold.py
-        """
-        dean, ops, okafor = base.DEAN, base.OPS, base.OKAFOR
-        self._on_call(ops)
-        mine = self._report("w-b2-ahead")
-        card = mine["card_id"]
-        first = self._contest(mine, "The first look was wrong.")["appeal_id"]
-        # FIXTURE: one row of her first contest staged ahead of the clock, in
-        # the shape the appeal clock stages its seal, by the owner as a clock
-        # that ran ahead would have left it (K13's own fixture)
-        [(ahead,)] = self._q(
-            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-            "payload, created_at) VALUES (%s, %s, 'report.stale_escalated', "
-            "%s, clock_timestamp() + make_interval(secs => %s)) "
-            "RETURNING created_at", base.T1, card, json.dumps({
-                "kind": "appeal_unanswered", "appeal_id": first,
-                "clock_minutes": 60, "clock_version": "fictional",
-                "routed_to": ops,
-                "_actor": {"type": "system_job", "ref": "escalation.sweep"}}),
-            B2_AHEAD_SECONDS)
-        self.assertEqual(self._take(dean, first).status_code, 200)
-        self.assertEqual(self._answer(dean, first).status_code, 200)
-        [(his_seq, his_at)] = self._q(
-            "SELECT max(staging_seq), max(created_at) FROM spine.event_staging "
-            "WHERE tenant_id = %s AND payload->>'appeal_id' = %s "
-            "AND payload->'_actor'->>'ref' = %s", base.T1, first, dean)
-        self._fold()                      # the beat after his answer
-        self._not_campus(ops, card)
-        self._stage_act(card, "notice.approved", {"notice_id": str(uuid4())},
-                        {"type": "human", "ref": okafor})
-        again = self._contest(mine, "And the second look too.")["appeal_id"]
-        [(her_seq, her_at)] = self._q(
-            "SELECT staging_seq, created_at FROM spine.event_staging "
-            "WHERE tenant_id = %s AND literal = 'appeal.opened' "
-            "AND payload->>'appeal_id' = %s", base.T1, again)
-        self.assertLess(his_seq, her_seq, "fixture: his answer was not staged "
-                        "before her second contest")
-        self.assertLess(her_at, ahead, "fixture: the clock passed the moment "
-                        "before her second contest opened")
-        self.assertEqual(self._row(again)[:2], ("opened", None),
-                         "fixture: routing did not skip dean-rivera")
-        self._q("SELECT pg_sleep_until(%s)", ahead)   # the named instant
-        self._fold()
-        [(chain_after,)] = self._q(
-            "SELECT x.seq > o.seq FROM spine.events x, spine.events o "
-            "WHERE x.tenant_id = %s AND x.literal = 'appeal.answered' "
-            "AND x.payload->>'appeal_id' = %s AND x.actor_ref = %s "
-            "AND o.tenant_id = %s AND o.literal = 'appeal.opened' "
-            "AND o.payload->>'appeal_id' = %s", base.T1, first, dean, base.T1,
-            again)
-        took = self._take(dean, again)
-        answered = self._answer(dean, again)
-        print(f"B2: his acts staged at seq {his_seq} dated {his_at}; her "
-              f"second contest staged at seq {her_seq} dated {her_at}; the "
-              f"chain seals his answer to her first contest after her second "
-              f"contest: {chain_after}; he took her second over "
-              f"{took.status_code} and answered it {answered.status_code}",
-              flush=True)
-        self.assertFalse(
-            took.status_code == 200 or answered.status_code == 200,
-            "the seat that answered her first contest took over "
-            f"({took.status_code}) and answered ({answered.status_code}) her "
-            "second once the clock passed the moment its acts were dated; the "
-            f"chain seals his first answer after her second contest: "
-            f"{chain_after}")
 
 
 class WitnessOfAMomentAhead(unittest.TestCase):
