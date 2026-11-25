@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
 import { sentence } from './lexicon'
+import { useConsoleRead } from './session'
 
 // THE LEDGER — SCREEN 4, the sealed-record read surface (DESIGN.md §5.7).
 //
@@ -29,7 +30,16 @@ import { sentence } from './lexicon'
 //     (`dean-okonkwo`), not the `D. Rivera` the candidate draws (L431).
 //     There is no name registry to resolve it against — the same session
 //     wall §11-A14 records for the masthead's seat. The ref renders as the
-//     ref.
+//     ref. **And since issue 675 it is a SEAT's or a MACHINE's ref only:** a
+//     member's act (her report, contest, standing question, ride-back
+//     answer) arrives with `actor_ref: null` and `actor_kind: 'member'`
+//     (or `'unclassified'`, a human act under a literal no class names yet),
+//     and this screen shows that wire word, raw, in the machine's face where
+//     a name would be — as it shows every wire word that has no seated
+//     sentence (see 1. above). It is not a sentence and carries no DRAFT
+//     mark of its own (the file's one DRAFT mark is on the cutoff form,
+//     ruling 147, and these rows sit outside it). The words a seat should
+//     read there are the founder's to seat: issue 675, his item 3.
 //  3. **THE PAYLOAD'S CONTENTS.** `read_ledger` carries the payload's KEYS
 //     and never its values (its docstring says why: `spine.events.payload`
 //     is unshielded jsonb and this is the operator surface). This screen
@@ -62,14 +72,23 @@ export type ChainCondition = {
   unchecked: string[]
 }
 
+/** Whose act a line is (issue 675, `console/ledger.py::actor_kind`). A `seat`'s
+ *  and a `machine`'s line carry their ref; a `member`'s and an
+ *  `unclassified` human act's carry none. */
+export type ActorKind = 'seat' | 'member' | 'machine' | 'unclassified'
+
 export type LedgerEntry = {
   event_id: string
   seq: number
   literal: string
   actor_type: string
-  actor_ref: string
+  actor_ref: string | null
+  actor_kind: ActorKind
   recorded_at: string
 }
+
+const NAMED_KINDS: readonly string[] = ['seat', 'machine']
+const WITHHELD_KINDS: readonly string[] = ['member', 'unclassified']
 
 export type CardLedger = {
   card_id: string
@@ -125,8 +144,15 @@ function chainRecord(value: unknown): value is ChainCondition {
 }
 
 function entryRecord(value: unknown): value is LedgerEntry {
+  // issue 675: a named kind carries its ref and a withheld kind carries NONE. A
+  // member's line that arrives WITH a ref is an invalid record, refused
+  // whole, rather than rendered: the screen never prints what the read was
+  // supposed to withhold.
   return objectRecord(value)
-    && ['event_id', 'literal', 'actor_type', 'actor_ref'].every((key) => typeof value[key] === 'string')
+    && ['event_id', 'literal', 'actor_type'].every((key) => typeof value[key] === 'string')
+    && typeof value.actor_kind === 'string'
+    && ((NAMED_KINDS.includes(value.actor_kind) && typeof value.actor_ref === 'string')
+      || (WITHHELD_KINDS.includes(value.actor_kind) && value.actor_ref === null))
     && typeof value.seq === 'number' && Number.isInteger(value.seq) && value.seq > 0
     && wireClock(value.recorded_at)
 }
@@ -192,10 +218,19 @@ function Who({ entry }: { entry: LedgerEntry }) {
   const kind = entry.actor_type === 'ai_run'
     ? 'a model run'
     : entry.actor_type === 'system_job' ? 'a system job' : null
+  // Issue 675 — A WITHHELD ACT SHOWS THE WIRE'S OWN WORD FOR WHOSE ACT IT IS
+  // (`member`, or `unclassified`), raw, in the machine's face, because no
+  // sentence is seated for it and the machine minted it — as every unseated
+  // wire word shows. It is not a name and must not wear a name's face; it is
+  // not a sentence and carries no DRAFT mark. What a seat should read there
+  // is the founder's to seat (issue 675, his item 3).
+  const withheld = entry.actor_ref === null
   return (
     <div className="who">
       {human ? 'act of ' : 'by '}
-      <b className={human ? undefined : 'mono'}>{entry.actor_ref}</b>
+      <b className={human && !withheld ? undefined : 'mono'}>
+        {withheld ? entry.actor_kind : entry.actor_ref}
+      </b>
       {kind ? ` · ${kind}` : null}
     </div>
   )
@@ -281,6 +316,7 @@ export function Ledger(
 }
 
 function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
+  const consoleRead = useConsoleRead()
   const [read, setRead] = useState<LedgerRead | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   const [settled, setSettled] = useState(false)
@@ -300,7 +336,7 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
     const url = selection.cutoff === null
       ? `/api/console/cards/${cardId}/ledger`
       : `/api/console/cards/${cardId}/ledger/as-recorded?recorded_before=${encodeURIComponent(selection.cutoff)}`
-    fetch(url)
+    consoleRead(url)
       .then(async (r) => {
         if (r.ok) return r.json().catch(() => null)
         // One guarded reason reader for both existing authenticated reads.
@@ -320,7 +356,7 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
         setSettled(true)
       })
     return () => { live = false }
-  }, [cardId, selection])
+  }, [cardId, selection, consoleRead])
 
   function selectRead(cutoff: string | null) {
     // Invalidate a queued response at the interaction, before effect cleanup.

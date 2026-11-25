@@ -273,10 +273,11 @@ import psycopg
 
 from packages.spine import ride_back
 from packages.spine.intake.damper import WORLD
-from packages.spine.escalation import sweep_stale
+from packages.spine.escalation import (AppealClockPartial,
+                                       sweep_appeal_clocks, sweep_stale)
 from packages.spine.paging import sweep_pages
 from packages.spine.notify.compose import OFF_SPAN
-from packages.spine.notify.dispatch import EpochStale
+from packages.spine.notify.dispatch import EpochStale, verify_hold_epoch
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.living_audience import observe_standing_notices
 from packages.spine.notify.lifecycle import (complete_recalls,
@@ -284,10 +285,11 @@ from packages.spine.notify.lifecycle import (complete_recalls,
 from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
-from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS,
-                                        mark_ambiguous, reconcile_ambiguous,
-                                        release_deferred, resume_send,
-                                        run_send, wall_clock)
+from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, Unsendable,
+                                        check_sendable, mark_ambiguous,
+                                        reconcile_ambiguous,
+                                        record_unsendable, release_deferred,
+                                        resume_send, run_send, wall_clock)
 from packages.spine.proof.export import export_card, read_export, write_export
 from packages.spine.proof.verify import VerifyResult, verify_export
 from packages.spine.reasons import has_visible_character
@@ -914,11 +916,15 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # otherwise make every swept notice look busy for a minute — THEN the
     # rows stranded `sending` past it are called unknown. Each in its own
     # catch: neither may stop the reconcile or the release below.
+    unsendable: dict[str, str] = {}
+    epoch_refused: set[str] = set()
     try:
         resumed = _resume_stranded(conn, tenant_id=tenant_id,
                                    adapter=adapter,
                                    email_adapter=email_adapter,
-                                   send_clock=send_clock)
+                                   send_clock=send_clock,
+                                   unsendable=unsendable,
+                                   epoch_refused=epoch_refused)
     except Exception as exc:  # noqa: BLE001 — the resume, never the release
         resumed = {"error": f"{type(exc).__name__}: {exc}"}
     try:
@@ -956,16 +962,51 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                   claimant=claimant, limit=RATIFIED_PER_BEAT)
     except Exception as exc:  # noqa: BLE001 — the asks, never the notices
         asks = {"errors": [{"code": "send", "error": type(exc).__name__}]}
-    return {"armed": armed, "dispatched": dispatched, "refused": refused,
-            "released": released, **({"ride_back": asks} if asks else {}),
-            **({"resumed": resumed} if resumed else {}),
-            **({"swept": swept} if swept else {}),
-            **({"reconcile": reconciled} if any(reconciled.values())
-               else {})}
+    report = {"armed": armed, "dispatched": dispatched, "refused": refused,
+              "released": released, **({"ride_back": asks} if asks else {}),
+              **({"resumed": resumed} if resumed else {}),
+              **({"swept": swept} if swept else {}),
+              **({"reconcile": reconciled} if any(reconciled.values())
+                 else {})}
+    # **THE ALARM STAYS (#873, decision 4).** A notice whose words cannot be
+    # sent no longer stops the release or the resume, so it no longer raises
+    # out of this organ; but it was the beat's only alarm for the people it
+    # was approved for, so this organ still reports it as its error, on
+    # every beat it meets one, AFTER all its work is done: `_Partial` keeps
+    # the whole report beside the sentence. The sentence names each notice
+    # and the refusal's kind, never a person.
+    for entry in released:
+        if "words_refused" in entry:
+            unsendable.setdefault(entry["notice_id"], entry["words_refused"])
+        elif "epoch_refused" in entry:
+            epoch_refused.add(entry["notice_id"])
+    # #898 round one, finding 1: both loops ask the epoch FIRST, so a notice
+    # whose epoch is stale (its own expiry passed, a freeze, a revocation, a
+    # cap) is never asked about its words there, and its alarm fell silent.
+    # So each epoch-refused notice is asked the words question here, WRITING
+    # NOTHING (the record stays the epoch arm's, unchanged, #890), and named
+    # by its kind if its words are refused. Outside every catch: a database
+    # error here is this organ's error, never a "sendable" answer. A beat
+    # with no epoch refusal asks nothing.
+    for notice_id in sorted(epoch_refused - set(unsendable)):
+        try:
+            check_sendable(conn, tenant_id=tenant_id, notice_id=notice_id)
+        except Unsendable as refused:
+            unsendable[notice_id] = refused.kind
+    if unsendable:
+        raise _Partial(report, (
+            f"the wire refused {len(unsendable)} notice(s) whose words "
+            "cannot be sent, recorded on each one's rows; every other "
+            "notice was driven: " + "; ".join(
+                f"notice {nid!r} ({kind})"
+                for nid, kind in sorted(unsendable.items()))))
+    return report
 
 
 def _resume_stranded(conn, *, tenant_id: str, adapter,
-                     email_adapter=None, send_clock: datetime) -> dict:
+                     email_adapter=None, send_clock: datetime,
+                     unsendable: dict | None = None,
+                     epoch_refused: set | None = None) -> dict:
     """`resume_send` for every `dispatching` notice none of whose rows has
     moved for `SEND_UNKNOWN_SECONDS` — the notice a dead worker left mid
     fan-out, which `release_deferred` drives row by row but never
@@ -996,6 +1037,30 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
         stranded = [str(n) for (n,) in cur.fetchall()]
     out = {"resumed": 0, "refused": 0}
     for notice_id in stranded:
+        # #873: THE RELEASE'S ORDER — the epoch first, then the words. An
+        # epoch refusal counts `refused` and writes nothing, as it did inside
+        # `resume_send`; a notice whose words waiting never cures is recorded
+        # once on its rows (the release's own recorder), counted `refused`,
+        # named in `unsendable` for the organ's alarm, and passed: it no
+        # longer raises out of this loop. Caught by TYPE: a database error
+        # is no refusal.
+        try:
+            verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
+            check_sendable(conn, tenant_id=tenant_id, notice_id=notice_id)
+        except EpochStale:
+            out["refused"] += 1
+            # named for the organ, which asks its words, writing nothing
+            # (#898 round one, finding 1)
+            if epoch_refused is not None:
+                epoch_refused.add(notice_id)
+            continue
+        except Unsendable as refused:
+            record_unsendable(conn, tenant_id=tenant_id,
+                              notice_id=notice_id, refused=refused)
+            if unsendable is not None:
+                unsendable.setdefault(notice_id, refused.kind)
+            out["refused"] += 1
+            continue
         try:
             resume_send(conn, tenant_id=tenant_id, notice_id=notice_id,
                         adapter=adapter, email_adapter=email_adapter,
@@ -1356,6 +1421,15 @@ class _Partial(Exception):
         self.report = report
 
 
+def _appeal_clock(conn, *, tenant_id: str) -> dict:
+    """The appeal-clock organ (issue #634): `sweep_appeal_clocks`, with its
+    partial report kept beside its refusal, as every organ's is."""
+    try:
+        return sweep_appeal_clocks(conn, tenant_id=tenant_id)
+    except AppealClockPartial as exc:
+        raise _Partial(exc.report, str(exc)) from exc
+
+
 def _seal(conn, *, tenant_id: str, sign) -> dict:
     """Fold, then anchor. Folding always runs; anchoring runs only when a
     TSA signer is configured (`anchor.py`: which authority is trusted is a
@@ -1437,6 +1511,9 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
 
 
 # ── organ 10: the terminal (D-7) ─────────────────────────────────────────
+_TERMINAL_LOCK_ERRORS = (psycopg.errors.DeadlockDetected, psycopg.errors.LockNotAvailable)
+
+
 class _Unsealable(Exception):
     """No checkpoint the seal may name: the card holds at `seal`, and the
     reason is this sentence, said in words (door 4481 A5)."""
@@ -1723,6 +1800,10 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                               "resolve_pending_proof", None,
                               expect_base="active",
                               expect_resolve="verified_resolved")
+            except _TERMINAL_LOCK_ERRORS as exc:
+                held.append({"card_id": card_id, "action": "resolve_pending_proof",
+                             "layer": "contention", "detail": f"{type(exc).__name__}: {exc}"})
+                continue
             except ActionRefused:
                 held.append({"card_id": card_id, "layer": "guard",
                              "detail": "resolve_pending_proof"})
@@ -1799,6 +1880,10 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         except _Unsealable as exc:
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": str(exc)})
+        except _TERMINAL_LOCK_ERRORS as exc:
+            # The terminal move rolled back. Its card stays eligible next beat.
+            held.append({"card_id": card_id, "layer": "contention",
+                         "detail": f"{type(exc).__name__}: {exc}"})
         except Exception as exc:  # noqa: BLE001 — one card, never the beat
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": f"{type(exc).__name__}: {exc}"})
@@ -2032,6 +2117,14 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # LOUDLY into the beat's errors rather than sweeping with a guessed
     # number.
     organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id, now=now))
+    # ── the appeal's own clock (issue #634, 2026-11-22) ── its OWN organ,
+    # after the stale organ and BEFORE the page lane, deliberately: a
+    # missing `appeal_answer_escalation` row refuses loudly HERE alone and
+    # cannot stop floor 4's other clocks, and the page lane pages on this
+    # beat the appeals this organ just escalated. No seam: the policy row is
+    # its configuration.
+    organ("appeal_clock",
+          lambda: _appeal_clock(conn, tenant_id=tenant_id))
     # ── organ 8: the page lane (the "Prep + on-call page" ruling) ──
     # AFTER the stale organ, deliberately: the breaches it pages are the
     # tasks that organ just opened, so paging before sweeping would

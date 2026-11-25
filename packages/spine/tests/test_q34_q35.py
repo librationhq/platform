@@ -121,7 +121,7 @@ class Q34Q35(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
-                "deferred_until, detail) VALUES (%s,%s,%s,'sms','+15550152',"
+                "deferred_until, detail) VALUES (%s,%s,%s,'sms','+12015550152',"
                 "'queued', now() + interval '6 hours', 'held for the "
                 "witness')", (T1, notice, ref))
             cur.execute("UPDATE spine.notices SET state = 'notice_active' "

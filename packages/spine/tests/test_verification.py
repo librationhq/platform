@@ -252,11 +252,12 @@ class Attestation(unittest.TestCase):
         """Arcs 1–3's REAL road from an owned card to ('active',
         'work_done') — the same calls witness 2 makes, hoisted because
         three machine-path witnesses now walk it."""
-        assign_card(self.conn, tenant_id=T, card_id=card,
-                    assignee_ref="seat-locksmith-day",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        aid = assign_card(self.conn, tenant_id=T, card_id=card,
+                          assignee_ref="seat-locksmith-day",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
         acknowledge(self.conn, tenant_id=T, card_id=card,
+                    assignment_id=aid,
                     now=NOW + timedelta(minutes=4))
         wo, out = draft_work_order(self.conn, tenant_id=T, card_id=card,
                                    port=OwnStore(self.conn, T))
@@ -479,11 +480,12 @@ class Attestation(unittest.TestCase):
                    entities=["asset-opener-aspen-w"], urgency="urgent",
                    calendar_window="business_hours", now=NOW)
         self.assertEqual(self._tracks(card)[:2], ("active", "owner_assigned"))
-        assign_card(self.conn, tenant_id=T, card_id=card,
-                    assignee_ref="seat-locksmith-day",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        aid = assign_card(self.conn, tenant_id=T, card_id=card,
+                          assignee_ref="seat-locksmith-day",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
         acknowledge(self.conn, tenant_id=T, card_id=card,
+                    assignment_id=aid,
                     now=NOW + timedelta(minutes=4))
         wo, out = draft_work_order(self.conn, tenant_id=T, card_id=card,
                                    port=OwnStore(self.conn, T))
@@ -1192,13 +1194,11 @@ class RideBack(unittest.TestCase):
     is not the one expected": the build-free answer depends on whether the
     console build is on disk (door 4689 A7), so no docstring names it.
 
-    **REAL WAITS, NAMED AND BOUNDED.** `_room`: the intake damper admits 20
-    unverified texts a minute (`intake/damper.py::ADMISSION`), so a walk
-    waits for headroom (at most 75 s) rather than be queued. W-RACE polls for
-    two lock waiters (at most 10 s). The verifier runs in its own process
-    (`test_living_loop.py`'s `_skeptic`, bounded at 600 s). No clock is
-    overridden and no trigger is disabled: an ask whose clock has run out is
-    a fixture row born past it.
+    `_room` ages earlier SMS receipts in the fictional campus when a walk
+    needs more headroom in the intake damper's window. W-RACE polls for two
+    lock waiters (at most 10 s). The verifier runs in its own process
+    (`test_living_loop.py`'s `_skeptic`, bounded at 600 s). An ask whose
+    clock has run out is a fixture row born past it.
     """
 
     RELEASE = "ride-back-campus/v1"
@@ -1210,66 +1210,66 @@ class RideBack(unittest.TestCase):
     #: that person's SMS contact — who is also the one who texts the report)
     SLOTS = {
         "e1": ("entr-rb-e1", "Alder Hall north entrance", "rb-e1",
-               "+15550161"),
+               "+12015550161"),
         "nw": ("entr-rb-nw", "Birch Hall east entrance", "rb-nw",
-               "+15550162"),
+               "+12015550162"),
         "at": ("entr-rb-at", "Cedar Hall south entrance", "rb-at",
-               "+15550163"),
+               "+12015550163"),
         "tok": ("entr-rb-tok", "Dogwood Hall west entrance", "rb-tok",
-                "+15550164"),
+                "+12015550164"),
         "no": ("entr-rb-no", "Elm Hall north entrance", "rb-no",
-               "+15550165"),
+               "+12015550165"),
         "unsure": ("entr-rb-unsure", "Fir Hall east entrance", "rb-unsure",
-                   "+15550166"),
+                   "+12015550166"),
         "freeze": ("entr-rb-freeze", "Ginkgo Hall south entrance",
-                   "rb-freeze", "+15550167"),
+                   "rb-freeze", "+12015550167"),
         "race": ("entr-rb-race", "Hazel Hall west entrance", "rb-race",
-                 "+15550168"),
+                 "+12015550168"),
         "recover": ("entr-rb-recover", "Ironwood Hall north entrance",
-                    "rb-recover", "+15550169"),
+                    "rb-recover", "+12015550169"),
         "lapse": ("entr-rb-lapse", "Juniper Hall east entrance", "rb-lapse",
-                  "+15550170"),
+                  "+12015550170"),
         "withdraw": ("entr-rb-withdraw", "Larch Hall south entrance",
-                     "rb-withdraw", "+15550171"),
+                     "rb-withdraw", "+12015550171"),
         "priv": ("entr-rb-priv", "Maple Hall west entrance", "rb-priv",
-                 "+15550172"),
+                 "+12015550172"),
         "words": ("entr-rb-words", "Oak Hall north entrance", "rb-words",
-                  "+15550173"),
+                  "+12015550173"),
         "encl": ("entr-rb-encl", "Pine Hall east entrance", "rb-encl",
-                 "+15550174"),
+                 "+12015550174"),
         "wchg": ("entr-rb-wchg", "Quince Hall south entrance", "rb-wchg",
-                 "+15550175"),
+                 "+12015550175"),
         "who": ("entr-rb-who", "Rowan Hall west entrance", "rb-who",
-                "+15550176"),
+                "+12015550176"),
         "holds": ("entr-rb-holds", "Spruce Hall north entrance", "rb-holds",
-                  "+15550177"),
+                  "+12015550177"),
         "stop1": ("entr-rb-stop1", "Tamarack Hall east entrance", "rb-stop1",
-                  "+15550178"),
+                  "+12015550178"),
         "stop2": ("entr-rb-stop2", "Tupelo Hall south entrance", "rb-stop2",
-                  "+15550179"),
+                  "+12015550179"),
         "quiet": ("entr-rb-quiet", "Willow Hall west entrance", "rb-quiet",
-                  "+15550180"),
+                  "+12015550180"),
         "reask": ("entr-rb-reask", "Hickory Hall north entrance",
-                  "rb-reask", "+15550181"),
+                  "rb-reask", "+12015550181"),
         "escalate": ("entr-rb-escalate", "Sassafras Hall east entrance",
-                     "rb-escalate", "+15550182"),
+                     "rb-escalate", "+12015550182"),
         "reopened": ("entr-rb-reopened", "Buckeye Hall west entrance",
-                     "rb-reopened", "+15550183"),
+                     "rb-reopened", "+12015550183"),
         "moved": ("entr-rb-moved", "Catalpa Hall north entrance", "rb-moved",
-                  "+15550185"),
+                  "+12015550185"),
         # Mapped, but with NO SMS contact on the roster when the text
         # arrives: the intake records `endpoint_matched: false` (ruling 137).
         "unmatched": ("entr-rb-unmatched", "Vine Hall south entrance",
-                      "rb-unmatched", "+15550184"),
+                      "rb-unmatched", "+12015550184"),
         # NOBODY is mapped here: a report about it assesses to zero people.
         "empty": ("entr-rb-empty", "Yew Hall loading entrance", None,
-                  "+15550190"),
+                  "+12015550190"),
     }
     #: The slot whose person has no SMS contact at intake (W-WHO's
     #: ruling-137 row): `setUpClass` seats that person's email only.
     UNMATCHED = "unmatched"
     #: A second texter, for the card that carries two reports.
-    SECOND = "+15550191"
+    SECOND = "+12015550191"
     #: The campus's one fictional on-call contact (0120), seated by N3 as
     #: `test_journey_2_operator_accepts.py` seats its own.
     ONCALL = "rb-oncall"
@@ -1473,18 +1473,20 @@ class RideBack(unittest.TestCase):
         return test_notice_page.Adapter()
 
     def _room(self, texts):
-        """THE DAMPER'S WINDOW, WAITED OUT: the intake admits 20 unverified
-        texts a minute and queues the rest, and a queued report is not a
-        card. A bounded real wait (at most 75 s) for `texts` of headroom."""
-        import time
+        """Make room for this walk through real intake in the shared fixture."""
+        from packages.spine.intake.damper import ADMISSION, headroom
 
-        from packages.spine.intake.damper import headroom
-        deadline = time.monotonic() + 75
-        while headroom(self.conn, tenant_id=T,
-                       source_channel="member_sms") < texts:
-            self.assertLess(time.monotonic(), deadline,
-                            "the intake damper never made room in 75 s")
-            time.sleep(1)
+        if headroom(self.conn, tenant_id=T, source_channel="member_sms") < texts:
+            window = ADMISSION["window_seconds"]
+            self._q("UPDATE spine.reports SET received_at = "
+                    "received_at - make_interval(secs => %s) "
+                    "WHERE tenant_id = %s AND source_channel = 'member_sms' "
+                    "AND verification_tier = 'unverified' "
+                    "AND received_at > now() - make_interval(secs => %s)",
+                    window, T, window)
+            self.assertGreaterEqual(headroom(self.conn, tenant_id=T,
+                                              source_channel="member_sms"), texts,
+                                    "the intake damper has no room for this walk")
 
     def _walk(self, *specs):
         """Cards from a report to `('active', 'work_done')`, together, by
@@ -3717,15 +3719,15 @@ class RideBackWindowsEnd(RideBack):
     #: that person's SMS contact — who is also the one who texts the report)
     SLOTS = {
         "c1": ("entr-rb-c1", "Linden Hall north entrance", "rb-c1",
-               "+15550192"),
+               "+12015550192"),
         "eligibility": ("entr-rb-eligibility", "Maple Hall east entrance",
-                        "rb-eligibility", "+15550196"),
+                        "rb-eligibility", "+12015550196"),
         "c2": ("entr-rb-c2", "Magnolia Hall east entrance", "rb-c2",
-               "+15550193"),
+               "+12015550193"),
         "c3": ("entr-rb-c3", "Poplar Hall south entrance", "rb-c3",
-               "+15550194"),
+               "+12015550194"),
         "c4": ("entr-rb-c4", "Redwood Hall west entrance", "rb-c4",
-               "+15550195"),
+               "+12015550195"),
     }
     #: C4's discharge body: a named human's one plain line.
     DISCHARGE = {"reason": "the one person this slot names was told at the "

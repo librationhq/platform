@@ -28,6 +28,7 @@ import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { HOLD_MS, Holds } from './Holds'
+import { SessionEnds } from './session'
 import type { CardHolds, Seat } from './Holds'
 
 const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
@@ -177,6 +178,36 @@ describe('§7.1 / §7.3 — the calm is EARNED, the admission is AMBER', () => {
     await waitFor(() =>
       expect(container.querySelector('.escrefused')).toBeTruthy())
     expect(container.querySelector('.esccalm')).toBeNull()
+  })
+
+  it('a card a member\'s waiting alarm holds is never read as calm '
+     + '(issue 690, R4) — the panel stays silent', async () => {
+    // The read says her alarm waits in the web door's queue and the seat's
+    // close is refused for it; the panel has no seated sentence for that
+    // hold, so it says NOTHING: no calm line, and no line that is untrue
+    // (no emergency-hold card, no amber admission).
+    const { container } = await withRead(
+      holds({ ...CLEAR, alarm_waiting: true }))
+    await waitFor(() =>
+      expect(container.querySelector('section.holds')).toBeTruthy())
+    expect(container.querySelector('.esccalm')).toBeNull()
+    expect(container.querySelector('.esccard')).toBeNull()
+    expect(container.querySelector('.escrefused')).toBeNull()
+    expect(container.textContent).not.toMatch(/Nothing holds this card open/)
+  })
+
+  it('with no alarm waiting the panel is as it was: calm over a clear read',
+     async () => {
+    for (const read of [holds({ ...CLEAR, alarm_waiting: false }),
+                        holds(CLEAR)]) {
+      const { container, unmount } = await withRead(read)
+      await waitFor(() =>
+        expect(container.querySelector('.esccalm')).toBeTruthy())
+      expect(container.querySelector('.esccard')).toBeNull()
+      expect(container.querySelector('.escrefused')).toBeNull()
+      unmount()
+      vi.restoreAllMocks()
+    }
   })
 
   it('a FAILED read is an amber admission and never the calm', async () => {
@@ -1031,3 +1062,27 @@ describe('an appeal\'s bare card — the seat records what it tried',
       expect(container.textContent).not.toContain('the deflection was rendered')
     })
   })
+
+
+// ── ruling 213 (issue 534, round two): an ACT answered 401 asks the session
+// seam, as every read does, and the act is not shown as done ──────────────
+describe('an act answered 401 asks the session seam', () => {
+  it('a release through the holds\' poster, refused for want of a session, '
+     + 'asks the seam once and leaves the hold standing', async () => {
+    const asked = vi.fn()
+    const calls = mockWire(holds(), [{ detail: 'this seat has no witnessed session — an operator must sign in.' }, 401])
+    const { container } = render(
+      <SessionEnds.Provider value={asked}>
+        <main className="console"><Holds cardId={CARD} seat={SEAT} /></main>
+      </SessionEnds.Provider>)
+    await waitFor(() => expect(container.querySelector('.esccard')).toBeTruthy())
+    const btn = holdFor(container, 'discharge the obligation')
+    typeReason(btn, 'nobody in the building')
+    fireEvent.pointerDown(btn)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
+                  { timeout: HOLD_MS * 3 })
+    expect(container.querySelector('.escact .refused')).toBeTruthy()
+    expect(container.textContent).toContain('audience 0')
+    expect(posts(calls)).toHaveLength(1)
+  })
+})

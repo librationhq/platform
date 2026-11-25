@@ -3837,19 +3837,23 @@ class GovernedHandoffCutCPagingAndStarvation(unittest.TestCase):
         handoff_fold(self)
         cutc_beat(self, fake, 'fictional-cutc-w29')
 
-    def _admits_again(self, tenants):
-        """The intake damper admits 20 unverified member_web reports per 60 s
-        per campus (B's `ADMISSION`); a 21st report inside that window is
-        queued, not admitted. Wait, on the damper's own count, until each
-        campus admits again."""
-        from packages.spine.intake.damper import ADMISSION, window_counts
-        deadline = time.monotonic() + 90
+    def _roll_admission_windows(self, tenants):
+        """Age the earlier receipts across one admission window per campus."""
+        from packages.spine.intake.damper import ADMISSION, headroom
+
+        window = ADMISSION['window_seconds']
         for tenant in tenants:
             with cutc_on(self, tenant):
-                while window_counts(self.conn, tenant_id=tenant, source_channel='member_web')[0] >= ADMISSION['unverified_per_window']:
-                    if time.monotonic() > deadline:
-                        self.fail('bound reached: the intake damper did not admit a 21st report within 90 s')
-                    time.sleep(0.5)
+                self.conn.execute(
+                    "UPDATE spine.reports SET received_at = "
+                    "received_at - make_interval(secs => %s) "
+                    "WHERE tenant_id = %s AND source_channel = 'member_web' "
+                    "AND verification_tier = 'unverified' "
+                    "AND received_at > now() - make_interval(secs => %s)",
+                    (window, tenant, window))
+                self.assertGreater(headroom(self.conn, tenant_id=tenant,
+                                            source_channel='member_web'), 0,
+                                   'the intake damper has no room for the 21st report')
 
     def test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one(self):
         """C-W29 — R20, starvation (plan v2 §3.1, B3), both variants.
@@ -3862,14 +3866,12 @@ class GovernedHandoffCutCPagingAndStarvation(unittest.TestCase):
         dispatches the 21st — one receipt — while the twenty stay manual.
         Campus B, the adapter=None variant with an on-call contact: the 21st
         becomes adapter_missing and is paged, and the twenty are paged too —
-        21 pages, one per episode. The 21st report must wait out B's intake
-        damper (20 member_web admissions per 60 s per campus), so both
-        campuses share that one ~60-s wait.
+        21 pages, one per episode. Before the 21st report, age earlier
+        receipts beyond the damper's window in both campus fixtures.
         σ (door 4659 A9, one hunk of v2): drop pass 4's
         `h.phase IN ('queued','awaiting_human')`, so the twenty older manual
         episodes take the batch → asserts on STATE.
-        Role: owner DSN. Real wait: the damper's ~60-s window.
-        First RED on B: "one receipt for the 21st" (0), after the wait.
+        Role: owner DSN. First RED on B: "one receipt for the 21st" (0).
         """
         path, fake = cutc_fake(self)
         self._twenty_absorbing(fake)
@@ -3877,7 +3879,7 @@ class GovernedHandoffCutCPagingAndStarvation(unittest.TestCase):
         with cutc_on(self, other):
             self._oncall('fictional-handoff-oncall')
             self._twenty_absorbing(None)
-        self._admits_again([db_util.TENANT, other])
+        self._roll_admission_windows([db_util.TENANT, other])
         cutc_ratify(self)
         _, card = cutc_card(self)
         out = cutc_beat(self, fake, 'fictional-cutc-w29')
