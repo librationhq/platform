@@ -1,5 +1,4 @@
 /// <reference types="vite/client" />
-import { createHash } from 'node:crypto'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { RouterContextProvider } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -130,7 +129,10 @@ describe('founder browser text placements at the #444 inventory pin', () => {
     const fixtureMember = 'member-demo@example.edu'
     const retiredTemplate = "Reporting as {DEV_MEMBER} (local dev session — fictional)."
     const approvedTemplate = norm(retiredTemplate.normalize('NFC').replace(/\\n/g, '\n'))
-    expect(createHash('sha256').update(approvedTemplate).digest('hex')).toBe(
+    const { webcrypto } = await vi.importActual<{ webcrypto: Crypto }>('node:crypto')
+    const digest = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(approvedTemplate))
+    const approvedDigest = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+    expect(approvedDigest).toBe(
       '09dc2158270fa5e6c8b7ba87ee8b134decdcf1badf29923d8242e827202ec2c5',
     )
     const retiredRendering = approvedTemplate.replace('{DEV_MEMBER}', fixtureMember)
