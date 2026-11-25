@@ -1051,8 +1051,11 @@ export function ConsoleShell() {
               a READ and ~~stands whether or not anyone is signed in~~
               stands while a seat does (ruling 213, issue 534: the queue serves a
               member's own words and is gated); its
-              rows offer no acts (the act ceremonies are their own arc,
-              in the escalations grammar, with the seat's name). */}
+              ~~rows offer no acts~~ rows offer one act, the open (issue 892,
+              round three of its attack: the desk opens a report where it
+              reads her, before any page; the same act as the dispatch lane's,
+              in the seat's name); the act ceremonies with a reason remain
+              their own arc, in the escalations grammar. */}
           {reading && <Storm />}
           {/* THE DISPATCHER LANE stands FOURTH (founder ruling 2026-08-29,
               "one lane, both organs"): the pages the lane sent and the

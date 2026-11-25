@@ -186,6 +186,46 @@ function UnreadCard(
   )
 }
 
+/** THE OPEN, OFFERED WHERE THE DESK READS HER (issue 892, round three of
+ *  the attack): the queue's row, beside her words, before any page. The SAME
+ *  act as the card under an unread page — the same route, the same seal, the
+ *  same label — through the lane's own act wire (`post`, and its `useAct`:
+ *  it carries no draft). Her words are already on the row, so the row then
+ *  says only that it is opened, as the lane's card does; a refused open says
+ *  the server's own words and keeps the button. */
+export function OpenThisReport({ cardId }: { cardId: string }) {
+  const answer = useAct()
+  const [opened, setOpened] = useState(false)
+  const [said, setSaid] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  // THE ONE PLACE THIS OPEN IS SENT: the seat's click on this row's button
+  async function open() {
+    setBusy(true)
+    setSaid('')
+    try {
+      await post(`/api/console/cards/${cardId}/open`, {},
+                 'the open was refused', answer)
+      setOpened(true)
+    } catch (err) {
+      setSaid((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (opened) return <>{' · '}<span>opened</span></>
+  return (
+    <>
+      {' '}
+      <button type="button" onClick={open} disabled={busy}>
+        Open this report
+      </button>
+      <p role="status" aria-live="polite" className="unread-said">{said}</p>
+    </>
+  )
+}
+
 export function UnreadBatch(
   { batch, signedIn }: { batch: DispatchUnread; signedIn: boolean },
 ) {

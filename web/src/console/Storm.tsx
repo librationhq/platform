@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { OpenThisReport } from './Dispatch'
 import { useConsoleRead } from './session'
 
 /** Screen 2 · STORM — the operator queue, drawn whole.
@@ -121,6 +122,10 @@ function words(r: QueueRow): string | null {
   return r.content_text
 }
 
+/** The channels the two ordinary member doors write (issue 892): the web
+ *  form and the text door. The open is offered on their rows only. */
+const ORDINARY_CHANNELS = ['member_web', 'member_sms']
+
 function Row({ r }: { r: QueueRow }) {
   return (
     // `.card.esccard` is the PROVEN GROUND (the R-4 re-door's B1): the
@@ -158,6 +163,12 @@ function Row({ r }: { r: QueueRow }) {
         )}
         {' · '}
         <span className="mono">{age(r.received_at)}</span>
+        {/* (issue 892) the open, where the desk reads her: only on a report
+            one of the two ordinary member doors can have made (the server
+            answers the flat miss for any other card, and records nothing) */}
+        {ORDINARY_CHANNELS.includes(r.source_channel) && (
+          <OpenThisReport cardId={r.card_id} />
+        )}
       </div>
       </div>
     </div>
