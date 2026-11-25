@@ -727,14 +727,15 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         # F-22) and one law spelled twice is one edit from drifting.
         # `plan_channels` reads the same row-classing: `harm_correction`
         # is passed so the confession is never held and never staggered.
-        plan = {pl.channel: pl for pl in plan_channels(
+        planning = dict(
             urgency=urgency, safety_adjacent=safety_adjacent,
             harm_correction=harm_correction,
-            channels=channels, tenant_timezone=tenant_tz,
+            tenant_timezone=tenant_tz,
             quiet_hours=policy["quiet_hours"],
             cascade_window_minutes=int(
-                policy["fallback_cascade_window"]["minutes"]),
-            now=send_clock)}
+                policy["fallback_cascade_window"]["minutes"]))
+        plan = {pl.channel: pl for pl in plan_channels(
+            channels=channels, now=send_clock, **planning)}
         if any(pl.refused for pl in plan.values()):
             # **Q-31'S RUNTIME BACKSTOP, LOUD ON PURPOSE.** The founder
             # ruled the campus clock an ACTIVATION constraint, so a live
@@ -761,6 +762,42 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                   for ch in channels],
             urgency=urgency, safety_adjacent=safety_adjacent,
             harm_correction=harm_correction, withdrawn=set(withdrawn))
+        # **#905: THE FIRST CHANNEL SHE HAS FIRES AT THE PLAN'S BASE
+        # MOMENT, AND THE STAGGER COUNTS FROM IT.** The plan above is the
+        # notice's: it staggers the second channel behind the first (slate
+        # G), which spaces two messages to one person. A person whose SMS
+        # leg is withheld here (`no_endpoint`: no phone on file;
+        # `opted_out` on a class that honours it, Q-38/Q-37) has no first
+        # channel: that row is never driven, and her email was waiting 15
+        # minutes for a text that will never be sent. So each person's
+        # clocks are the planner's answer for the channels SHE can be sent
+        # on: the same function, the same hold, the same override classes,
+        # one call per distinct set. The notice-level call stays, for its
+        # refusal (above) and for the seal. A person with every channel is
+        # planned exactly as the notice is.
+        by_set = {}
+        her_plan = {}
+        for m in members + withdrawn:
+            sendable = tuple(ch for ch in channels
+                             if consent[(m, ch)][1] is None)
+            if sendable not in by_set:
+                by_set[sendable] = {pl.channel: pl for pl in plan_channels(
+                    channels=list(sendable), now=send_clock, **planning)}
+            her_plan[m] = by_set[sendable]
+        # The seal records the notice's plan (true of every person with
+        # every channel) and, only when some person's clock differs from
+        # it, that clock per channel and how many people it covers. With
+        # two channels a re-based leg can only be the email moved to the
+        # first position, so one clock per channel is the whole truth.
+        rebased = {}
+        for m, mine in her_plan.items():
+            for ch, pl in mine.items():
+                if pl != plan[ch]:
+                    entry = rebased.setdefault(ch, {
+                        "deferred_until": (pl.deferred_until.isoformat()
+                                           if pl.deferred_until else None),
+                        "reason": pl.reason, "people": 0})
+                    entry["people"] += 1
 
     # ② the lawful notice move + its seal, one transaction.
     with conn.transaction():
@@ -798,7 +835,9 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                    "signed_count": len(signed_people),
                    "recipient_count": len(members),
                    "withdrawn_count": len(withdrawn),
-                   "expiry": moved[0][0].isoformat()})
+                   "expiry": moved[0][0].isoformat(),
+                   **({"first_channel_she_has": rebased} if rebased
+                      else {})})
             # ④a queued/suppressed rows, in the same transaction as the
             # act they belong to.
             # ONE ROW PER (PERSON, CHANNEL) — the UNIQUE key's own
@@ -834,14 +873,17 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                             "detail, created_at, updated_at) VALUES "
                             "(%s,%s,%s,%s,%s,'queued',%s,%s,%s,%s)",
                             (tenant_id, notice_id, m, ch, endpoint,
-                             plan[ch].deferred_until,
+                             her_plan[m][ch].deferred_until,
                              # 0075: "detail says why it WAITS" — so only
                              # a row with a clock carries one. The
                              # decision-level reason (an exemption, the
                              # hold) lives in the notice.dispatched seal's
-                             # channels dict either way.
-                             plan[ch].reason
-                             if plan[ch].deferred_until is not None
+                             # channels dict either way. HER plan (#905):
+                             # a leg moved to the first position carries
+                             # the hold's sentence or none, never the
+                             # stagger's.
+                             her_plan[m][ch].reason
+                             if her_plan[m][ch].deferred_until is not None
                              else None, send_clock, send_clock))
 
     # ④b the wire — the shared loop `resume_send` re-enters.
