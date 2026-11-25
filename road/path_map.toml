@@ -35,6 +35,10 @@ rules = [
   { glob = "road/scan.py", class = "WALL-RULE" },   # imported by road/decide.py and road/approval_status.py
   { glob = "road/trust.py", class = "WALL-RULE" },  # imported by road/tier.py; it reads the widening switch
   { glob = ".github/workflows/road.yml", class = "WALL-RULE" },
+  # Every workflow file (#959, line B): a workflow can hold a job named `road` or `checks` that answers for the
+  # required check by its name. Until the organisation rule that requires the two workflow files from main exists
+  # (the law, wall 9: OWED), no workflow is handed over; publishing one needs the founder in any case.
+  { glob = ".github/workflows/**", class = "WALL-RULE" },
   { glob = ".github/CODEOWNERS", class = "WALL-RULE" },
   { glob = "CODEOWNERS", class = "WALL-RULE" },
   { glob = "docs/CODEOWNERS", class = "WALL-RULE" },
@@ -53,8 +57,9 @@ rules = [
   { glob = "**/.mcp.json", class = "WALL-RULE" },
   { glob = "**/.codex/**", class = "WALL-RULE" },
 
-  # WALL-CHECKS: the other checks. A change to them needs the suite, attack and an approver's status on its head
-  # (APPROVAL.md): attack before the merge, always (trust never moves this class).
+  # WALL-CHECKS: the other checks (the rest of .github/, the named road files below, the evals' checks, the
+  # test runner's settings, the ignore files). A change to them needs the suite, attack and an approver's status on
+  # its head (APPROVAL.md): attack before the merge, always (trust never moves this class).
   { glob = ".github/**", class = "WALL-CHECKS" },
   # The check paths that are not attacked (the founder alone, class WALL-LAW): these files say whose attack and
   # whose approval count, and while one is closed nobody's does, so a change to it cannot wait for one.
@@ -75,6 +80,8 @@ rules = [
   { glob = "road/test_approve_attack_a.py", class = "WALL-CHECKS" },
   { glob = "road/test_approve_attack_c.py", class = "WALL-CHECKS" },
   { glob = "road/runner/**", class = "WALL-CHECKS" },
+  { glob = "road/landing_guard.py", class = "WALL-CHECKS" },
+  { glob = "road/test_approve_attack_b.py", class = "WALL-CHECKS" },
   # EVERYTHING ELSE UNDER road/ IS HIS (WALL-RULE): a new file, a package folder, a cache folder, a compiled or
   # cached module, a file named like a standard module. `python3 road/decide.py` puts road/ first on its path, so
   # any of these could be loaded in a rule program's place (#959, the attack's lines A and C). A new road file is

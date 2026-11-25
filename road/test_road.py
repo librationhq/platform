@@ -460,7 +460,7 @@ class OnePath(unittest.TestCase):
         ("Road", SAFP, "WALL-RULE"),
         (".github", SAFP, "WALL-RULE"),
         (".github/workflows", SAFP, "WALL-RULE"),
-        (".github/workflows/road.yml/x.yml", SAFP, "WALL-RULE"),
+        (".github/workflows/road.yml/x.yml", SAF, "WALL-RULE"),       # every workflow path is his (line B)
         # an entry file under a handed-over wall is still the law's: the founder's need is never lost where two meet
         ("road/CLAUDE.md", SAF, "WALL-RULE"),
         (".claude/CLAUDE.md", SAF, "WALL-RULE"),          # one harness reads it as the project's instructions
@@ -834,7 +834,7 @@ class WhoIsAsked(unittest.TestCase):
         self.assertIn("needs the fast checks and suite, attack, founder, approval", out["line"])
         self.assertEqual(self.asked("APPROVAL.md", "PROMPTS_RATIFICATION.md")[0], ("suite", "founder", "approval"))
         # one path where two walls meet is read as the rule file: the founder's need is never lost
-        for path in ("road", "Road", ".github", ".github/workflows", ".github/workflows/road.yml/x.yml"):
+        for path in ("road", "Road", ".github", ".github/workflows", "road/suite.py/x"):
             with self.subTest(path=path):
                 got, out = self.asked(path)
                 self.assertEqual(got, SAFP)

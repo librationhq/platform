@@ -293,7 +293,8 @@ class CodeOwners(Tmp):
         self.assertEqual(free, ["/road/check-fast", "/road/clone-for-agents", "/road/expected_failures.py",
                                 "/road/requirements.txt", "/road/suite.py", "/road/suite_weights.tsv", "/road/test_checks.py",
                                 "/road/test_road.py", "/road/weekly.py", "/road/test_approve_attack_a.py",
-                                "/road/test_approve_attack_c.py", "/road/runner/"])
+                                "/road/test_approve_attack_c.py", "/road/runner/", "/road/landing_guard.py",
+                                "/road/test_approve_attack_b.py"])
         first_free = next(i for i, l in enumerate(lines) if len(l.split()) == 1)
         self.assertLess(next(i for i, l in enumerate(lines) if l.split()[0] == "/road/"), first_free)  # the last match wins
         self.assertIn("# Every path that asks for the founder", text)

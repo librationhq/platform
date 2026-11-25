@@ -21,6 +21,7 @@
 /road/scan.py                   @librationhq/keepers
 /road/trust.py                  @librationhq/keepers
 /.github/workflows/road.yml     @librationhq/keepers
+/.github/workflows/             @librationhq/keepers
 /.github/CODEOWNERS             @librationhq/keepers
 /CODEOWNERS                     @librationhq/keepers
 /docs/CODEOWNERS                @librationhq/keepers
@@ -71,6 +72,10 @@
 /road/test_approve_attack_c.py
 /road/test_approve_attack_c.py/ @librationhq/keepers
 /road/runner/
+/road/landing_guard.py
+/road/landing_guard.py/         @librationhq/keepers
+/road/test_approve_attack_b.py
+/road/test_approve_attack_b.py/ @librationhq/keepers
 *DOSSIER*                       @librationhq/keepers
 **/.env*                        @librationhq/keepers
 **/.env*/                       @librationhq/keepers
