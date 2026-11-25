@@ -141,6 +141,7 @@ from packages.spine.notify.cascade import plan_channels
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
     EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch)
+from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
@@ -585,6 +586,46 @@ def _declared_wires(adapters) -> dict:
     return wires
 
 
+#: PROVISIONAL (ruling 72; #502 slice 2; not yet registered: the register of
+#: provisional settings is the founder's): how long a due row the wire could
+#: not be reached for may wait `queued` before it is failed, so that a person
+#: whose wire stays down is not held without a human for as long as it is down
+#: (a queued row holds an ordinary person's follow-up open: restore_reach.py).
+#: Measured on the send clock from the moment the row became due (its hold's
+#: end, or its birth: a resent row's birth is its first one, so it meets the
+#: bound sooner, never later).
+NOT_ATTEMPTED_BOUND = timedelta(minutes=10)
+#: The fixed words such a row is failed with. No value is ever in them.
+NOT_ATTEMPTED_PAST_BOUND = ("not attempted: the provider could not be reached "
+                            "for longer than the bound")
+
+
+class NotFictional(ValueError):
+    """A wire that may carry only fictional data, on a campus that is not
+    synthetic (#502). Raised before anything is claimed, moved or sealed."""
+
+
+def _enclosure(conn, *, tenant_id, adapters) -> None:
+    """THE NOTICE DRIVE'S FICTIONAL-TENANT GATE (#502 slice 2), the one page
+    delivery and the ride-back already keep: while a seam is a wire that may
+    carry only fictional data (it declares `fictional_only` on its class, as
+    the loopback adapter does), the campus must be synthetic, or nothing is
+    claimed, minted, moved or sealed. A seam that declares nothing (every
+    in-process fake) is not asked about, and no database read is made."""
+    if not any(getattr(type(seam), "fictional_only", False) is True
+               for seam in adapters.values() if seam is not None):
+        return
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT synthetic FROM spine.tenants "
+                    "WHERE tenant_id = %s", (tenant_id,))
+        row = cur.fetchone()
+    if row is None or row[0] is not True:
+        raise NotFictional(
+            "the wire may carry only fictional data and this campus is not "
+            "synthetic: refusing before anything is claimed, moved or sealed")
+
+
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
              adapter, email_adapter=None,
              send_clock: datetime | None = None, budget=None) -> dict:
@@ -615,6 +656,8 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     # pass leaves the item `pending`, the notice `approved`, no row
     # minted and nothing sealed.
     _declared_wires({"sms": adapter, "email": email_adapter})
+    _enclosure(conn, tenant_id=tenant_id,
+               adapters={"sms": adapter, "email": email_adapter})
     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                    claimant=claimant, lease_seconds=60)
     proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
@@ -1144,6 +1187,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     passes; a direct caller that passes none gets `wall_clock()` once."""
     send_clock = send_clock or wall_clock()
     wires = _declared_wires(adapters)
+    _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
     # The head's refusals live in `_signed_head` since #873, which the
     # release, the resume and the console's notices read ask too. The wire
     # re-raises a PLAIN `ValueError` with the same sentence: the beat's
@@ -1164,8 +1208,11 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # feature would be a comment. A deferred row is queued and NOT YET
         # DUE; NULL means due now, which is every row that predates D3.
         # "Due" is measured on the caller's send clock.
+        # #502: and the moment the row became due, which the not-attempted
+        # bound (below) measures from: its hold's end, or its birth.
         cur.execute("SELECT delivery_id, recipient_ref, endpoint, "
-                    "page_token, channel FROM "
+                    "page_token, channel, "
+                    "COALESCE(deferred_until, created_at) FROM "
                     "spine.delivery_projections WHERE tenant_id = %s AND "
                     "notice_id = %s AND state = 'queued' AND "
                     "(deferred_until IS NULL OR deferred_until <= %s) "
@@ -1181,7 +1228,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # 5b) the member's own withdrawal.
         consent = _consent_why(
             cur, tenant_id=tenant_id,
-            legs=[(m, ch, e) for _, m, e, _, ch in queued],
+            legs=[(m, ch, e) for _, m, e, _, ch, _ in queued],
             urgency=urgency, safety_adjacent=safety_adjacent,
             harm_correction=harm_correction, withdrawn=set(withdrawn))
     counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0,
@@ -1202,7 +1249,12 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     # shorter one HERE would be the machine authoring member-facing
     # prose, the one thing this architecture refuses.)
     subject = rendered
-    for delivery_id, recipient_ref, endpoint, page_token, channel in queued:
+    # #502: once the wire could not be reached on this pass, the rows after
+    # it are not tried again (each try may wait out a connect deadline); each
+    # still meets the bound below.
+    unreachable = None
+    for (delivery_id, recipient_ref, endpoint, page_token, channel,
+         due_since) in queued:
         seam = adapters.get(channel)
         if seam is None:
             counts["unroutable"] += 1
@@ -1246,16 +1298,70 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                 link=f"{base}{EMAIL_STOP_PATH}"
                      f"{email_stop_token(tenant_id, delivery_id)}")
         said = {"wire": wires[channel], "channel": channel}
-        _move(conn, tenant_id=tenant_id, card_id=card_id,
-              delivery_id=delivery_id, expect="queued", to="sending",
-              send_clock=send_clock, **said)
+        # **THE BUDGET (#502), ASKED BEFORE EACH ROW IS HANDED OVER.** Every
+        # move below is stamped with the organ's one send clock, so a row
+        # moved late in a long fan-out looks old to another worker's sweep
+        # before its call has ended (`budget.py`). Once the beat's budget is
+        # spent (or a stop is asked), the rest stay `queued`, counted, for
+        # the next beat; nothing is failed for waiting its turn.
+        if budget is not None and budget.spent():
+            counts["over_budget"] = counts.get("over_budget", 0) + 1
+            continue
+        # **ASK THE WIRE FIRST, THEN MOVE THE ROW (#502).** The schema has no
+        # way back out of `sending` (0144), so a send that provably never
+        # left must be known before the row moves: `opened` connects and
+        # writes nothing. Refused outright (the fictional-register wall) is
+        # recorded as every refusal is, below; not reached, or not built,
+        # leaves the row `queued` and owed.
+        kwargs = {"endpoint": endpoint, "body": body,
+                  "client_ref": str(delivery_id),
+                  **({"subject": subject} if channel == "email" else {})}
+        wire_open, refused = None, None
+        if unreachable is None:
+            try:
+                wire_open = opened(seam, **kwargs)
+            except SendRefused as exc:
+                refused = str(exc)
+            except SendNotAttempted as exc:
+                unreachable = str(exc)
+        if wire_open is None and refused is None:
+            if due_since + NOT_ATTEMPTED_BOUND <= send_clock:
+                # PAST THE BOUND: a queued row holds an ordinary person's
+                # follow-up open for as long as it waits (restore_reach.py),
+                # so a wire that stays unreachable fails it, by the edges the
+                # schema has, and her human is asked at once (R6).
+                counts["failed"] += 1
+                _move(conn, tenant_id=tenant_id, card_id=card_id,
+                      delivery_id=delivery_id, expect="queued", to="sending",
+                      send_clock=send_clock, **said)
+                _move(conn, tenant_id=tenant_id, card_id=card_id,
+                      delivery_id=delivery_id, expect="sending", to="failed",
+                      detail=NOT_ATTEMPTED_PAST_BOUND, send_clock=send_clock,
+                      **said)
+                continue
+            # NOT ATTEMPTED: nothing was written. The row says why it waits
+            # (`detail` is mutable; a same-state write is lawful) and stays
+            # owed: the next pass tries it again.
+            with conn.transaction(), conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.delivery_projections SET detail = %s "
+                    "WHERE tenant_id = %s AND delivery_id = %s "
+                    "AND state = 'queued'",
+                    (unreachable, tenant_id, delivery_id))
+            counts["not_attempted"] = counts.get("not_attempted", 0) + 1
+            continue
         try:
-            if channel == "email":
-                ref = seam.send(endpoint=endpoint, subject=subject,
-                                body=body, client_ref=str(delivery_id))
-            else:
-                ref = seam.send(endpoint=endpoint, body=body,
-                                client_ref=str(delivery_id))
+            _move(conn, tenant_id=tenant_id, card_id=card_id,
+                  delivery_id=delivery_id, expect="queued", to="sending",
+                  send_clock=send_clock, **said)
+        except BaseException:
+            if wire_open is not None:
+                wire_open.close()  # the row could not move: nothing is written
+            raise
+        try:
+            if refused is not None:
+                raise SendRefused(refused)
+            ref = wire_open.send()
         except SendRefused as exc:
             counts["failed"] += 1
             _move(conn, tenant_id=tenant_id, card_id=card_id,
@@ -1312,6 +1418,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     send_clock = send_clock or wall_clock()
     # N2c (door 4457 A2): the seams first, before anything is read.
     _declared_wires({"sms": adapter, "email": email_adapter})
+    _enclosure(conn, tenant_id=tenant_id,
+               adapters={"sms": adapter, "email": email_adapter})
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT state, card_id FROM spine.notices WHERE "
@@ -1397,6 +1505,8 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     # N2c (door 4457 A2): the seams first, before the scan — an epoch
     # refusal below writes and seals, and a bare seam must not reach it.
     _declared_wires({"sms": adapter, "email": email_adapter})
+    _enclosure(conn, tenant_id=tenant_id,
+               adapters={"sms": adapter, "email": email_adapter})
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # Due rows only, and their notices' identities — one statement, so
