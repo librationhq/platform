@@ -1,10 +1,10 @@
 -- A callback dated ahead of the clock is handed to a human (issue #482,
--- slice W, pull request #893). The number is provisional: changes ahead in the
--- queue carry migrations, so this file is likely renumbered at landing. A
--- renumber touches this file's name, the version in its self-record row
--- below, its `ALLOWED_WEAKENINGS` key in test_migrations.py and its key in
--- test_ledger_withholds_member_contact.py's census. T1 in
--- test_fold_seals_what_is_due.py finds it by its stem.
+-- slice W, pull request #957). The number is taken at the landing: it was
+-- 0144 until #885 and #962 took 0144 and 0145, and it moves again if another
+-- migration lands first. A renumber touches this file's name, the version in
+-- its self-record row below, its `ALLOWED_WEAKENINGS` key in
+-- test_migrations.py and its key in test_ledger_withholds_member_contact.py's
+-- census. T1 in test_fold_seals_what_is_due.py finds it by its stem.
 --
 -- WHY. Slice W's fold seals a staged row only once its moment is at or before
 -- the fold's own start (`store/fold.py`), so it never seals a row with a
@@ -268,6 +268,6 @@ BEGIN
 END $$;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0144', '(computed by the apply harness at apply time)');
+VALUES ('0146', '(computed by the apply harness at apply time)');
 
 COMMIT;

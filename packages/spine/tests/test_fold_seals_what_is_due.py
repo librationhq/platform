@@ -25,9 +25,12 @@ FAILURE MODES NAMED FIRST (the slice's FAILURE-MODES list):
 D1 and D2 are red on main before the cure; D3 and D4 are green on main and
 stay green (they kill a cure that is too strict). D5, D8 and G1 hold
 decision A (a callback dated ahead of the clock is handed to the on-call);
-D10, an expected failure marked #877, holds its second arm's road (her
+D10, an expected failure marked #877, would hold its second arm's road (her
 discovery itself ahead of a clock that then steps back) on a stepped database
-clock; T1 checks that the migration's guard is 0127's text but one arm.
+clock, and holds nothing today: the test database's clock has no seam. In
+this part the second arm's one witness is R1, in the reviewer's
+`test_fold_seals_what_is_due_attack_r3.py`. T1 checks that the migration's
+guard is 0127's text but one arm.
 D6, D7 and D9 are owed by part two of #893's split: their lead checks must
 come after the product's own check and name no cause, which review asked for.
 Every identity and campus is fictional; each test gets its own isolated
@@ -582,7 +585,7 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         """The database's own clock moved by `seconds` (negative: back) for
         every session and every function in it. The test database has none
         (#877): 0127's guards stamp every observation with
-        `clock_timestamp()` and refuse a named one (0144:122-123), so the
+        `clock_timestamp()` and refuse a named one (0146:124-125), so the
         state a clock that ran ahead and stepped back leaves cannot be
         seated by any write."""
         self.fail(f"the database's clock has no seam (#877): it cannot be "
