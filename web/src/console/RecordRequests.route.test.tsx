@@ -104,7 +104,8 @@ describe('the second route, for each of the four acts', () => {
       fireEvent.click(control)
       fireEvent.blur(step() as HTMLElement, { relatedTarget: document.body })
       expect(step()).toBeNull()
-      expect(document.activeElement).toBe(control)
+      // focus leaving the step is hers: nothing moves it back (round three)
+      expect(document.activeElement).not.toBe(control)
       fireEvent.keyDown(control, { key: 'Enter', repeat: true })
       expect(step()).toBeNull()
       await settle()
@@ -165,5 +166,82 @@ describe('the second route, for each of the four acts', () => {
       vi.restoreAllMocks()
       document.body.innerHTML = ''
     }
+  })
+
+  // Round three, the amended rule: Cancel or Escape dismisses the step in
+  // place and returns focus to the hold control; focus leaving the step any
+  // other way (Tab, Shift+Tab, a click elsewhere) closes it and stays where
+  // she put it.
+  it('Tab out of the step: the step closes and focus stays where she moved it', async () => {
+    const control = await open(ACTS[0])
+    fireEvent.keyDown(control, { key: 'Enter' })
+    const group = step() as HTMLElement
+    const next = within(screen.getAllByRole('article')[0]).getByLabelText('Reason to pass')
+    const pulled = vi.spyOn(control, 'focus')   // nothing may move her focus back
+    act(() => { next.focus() })   // what Tab does: focus moves on
+    expect(step()).toBeNull()
+    expect(document.activeElement).toBe(next)
+    await settle()
+    expect(document.activeElement).toBe(next)
+    expect(group.isConnected).toBe(false)
+    expect(pulled).not.toHaveBeenCalled()
+    expect(sent(ACTS[0])).toEqual([])
+  })
+
+  it('Shift+Tab out of the step: the step closes and focus stays where she moved it', async () => {
+    const control = await open(ACTS[0])
+    fireEvent.click(control)
+    expect(step()).not.toBeNull()
+    const before = screen.getByLabelText('Answer')   // the control before the hold
+    const pulled = vi.spyOn(control, 'focus')
+    act(() => { before.focus() })
+    expect(step()).toBeNull()
+    expect(document.activeElement).toBe(before)
+    await settle()
+    expect(document.activeElement).toBe(before)
+    expect(pulled).not.toHaveBeenCalled()
+    expect(sent(ACTS[0])).toEqual([])
+  })
+
+  it('a click elsewhere: that control keeps focus and its own click runs once', async () => {
+    posted = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') posted.push(String(input))
+      return reply(listing)
+    })
+    const elsewhere = vi.fn()
+    render(<><RecordRequests seat={SEAT} /><button type="button" onClick={elsewhere}>Elsewhere</button></>)
+    await screen.findByRole('article')
+    fireEvent.change(screen.getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    vi.useFakeTimers()
+    const control = screen.getByRole('button', { name: ACTS[0].hold })
+    fireEvent.click(control)
+    expect(step()).not.toBeNull()
+    const other = screen.getByRole('button', { name: 'Elsewhere' })
+    const pulled = vi.spyOn(control, 'focus')
+    act(() => { other.focus() })   // a pointer press moves focus, then the click lands
+    fireEvent.click(other)
+    expect(step()).toBeNull()
+    expect(elsewhere).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(other)
+    await settle()
+    expect(document.activeElement).toBe(other)
+    expect(pulled).not.toHaveBeenCalled()
+    expect(posted).toEqual([])
+  })
+
+  it('Cancel and Escape dismiss the step in place: focus returns to the hold control', async () => {
+    const control = await open(ACTS[0])
+    fireEvent.click(control)
+    fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: 'Cancel' }))
+    expect(step()).toBeNull()
+    expect(document.activeElement).toBe(control)
+    fireEvent.keyDown(control, { key: 'Enter' })
+    fireEvent.keyDown(step() as HTMLElement, { key: 'Escape' })
+    expect(step()).toBeNull()
+    expect(document.activeElement).toBe(control)
+    await settle()
+    expect(document.activeElement).toBe(control)
+    expect(sent(ACTS[0])).toEqual([])
   })
 })
