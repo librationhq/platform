@@ -10,7 +10,6 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import platform
-import posixpath
 import pwd
 import re
 import shutil
@@ -32,6 +31,8 @@ REGISTRATION = "registration-2.338.2"
 CONFIG = "libexec/host-v1/config.json"
 RECORDS = (".runner", ".credentials", ".credentials_rsaparams")
 PRIVATE = ("app/_diag", "app/_work", "app/_tmp", "state/slot")
+RESERVED = {"listener.lock", "state/.registration-import", *PRIVATE, *(f"app/{name}" for name in RECORDS),
+            *(f"app/{name}" for name in (".env", ".path", ".runner_migrated", ".credentials_migrated", ".service"))}
 MARKER = b"libration-device-incoming-v1\n"
 LIMIT = 16 * 1024**2
 ASSEMBLY_PATHS = ("runner_archive", "python_archive", "launcher", "image", "output")
@@ -53,7 +54,7 @@ def encoded(obj):
 
 
 def path_safe(path):
-    return (isinstance(path, str) and 0 < len(path) < 2048 and
+    return (isinstance(path, str) and path.isascii() and 0 < len(path) < 2048 and
             not any(ord(char) < 32 or ord(char) == 127 for char in path) and
             not path.startswith("/") and all(part not in {"", ".", ".."} for part in path.split("/")))
 
@@ -115,30 +116,45 @@ def tree(root, ignore=(), expected=None):
     return result
 
 
-def validate_inventory(entries):
-    require(isinstance(entries, dict) and 1 <= len(entries) <= 25000 and
-            len({str(name).casefold() for name in entries}) == len(entries), "invalid sealed inventory")
+def validate_layout(entries, link_roots):
+    # Both pinned vendor releases use ASCII names. Restrict these Mac payloads to
+    # that alphabet so normalization and case-insensitive filesystem aliases agree.
+    require(0 < len(entries) <= 25000 and all(path_safe(name) for name in entries)
+            and len({name.lower() for name in entries}) == len(entries), "invalid payload paths")
     for name, item in entries.items():
-        require(path_safe(name) and isinstance(item, list) and len(item) >= 2,
-                "invalid sealed inventory entry")
-        parents = PurePosixPath(name).parents
-        require(all(entries.get(p.as_posix()) == ["directory", 0o755] for p in parents if p.parts),
+        path = PurePosixPath(name)
+        require(name.lower() not in RESERVED, "payload contains writable state or registration")
+        require(all(entries.get(str(parent), [None])[0] == "directory" for parent in path.parents if parent.parts),
                 "inventory path has an unsafe ancestor")
-        kind = item[0]
-        if kind == "symlink":
-            link = item[1]
-            root = "app" if name.startswith("app/") else "libexec/host-v1"
-            require(isinstance(link, str) and not link.startswith("/") and link and
-                    not any(ord(char) < 32 or ord(char) == 127 for char in link), "unsafe payload link")
-            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
-            require(len(item) == 2 and name.startswith(root + "/") and resolved.startswith(root + "/") and
-                    resolved in entries, "payload link escapes its sealed tree")
-        else:
-            require(item == ["directory", 0o755] or (kind == "file" and len(item) == 3 and
-                    item[1] in (0o444, 0o644, 0o755) and digest(item[2])), "invalid payload entry")
-    forbidden = {"listener.lock", *PRIVATE, *(f"app/{record}" for record in RECORDS)}
-    require(not any(name == bad or name.startswith(bad + "/") for bad in forbidden for name in entries),
-            "payload contains writable state or registration")
+        if item[0] != "symlink":
+            continue
+        root = next((prefix for prefix in link_roots if name.startswith(prefix + "/")), None)
+        link = item[1]
+        require(root and isinstance(link, str) and link.isascii() and 0 < len(link) < 2048
+                and not link.startswith("/") and all(32 <= ord(char) < 127 for char in link),
+                "unsafe payload link")
+        # Check each directory before consuming the next component, including '..'.
+        # The releases link directly to real entries. Indirect links are unsupported.
+        current = path.parent
+        for part in link.split("/"):
+            require(entries.get(str(current), [None])[0] == "directory", "link traverses a non-directory")
+            if part == "..":
+                require(str(current) != root, "payload link leaves its sealed tree")
+                current = current.parent
+            elif part not in {"", "."}:
+                current = current / part
+        require(str(current).startswith(root + "/") and entries.get(str(current), [None])[0] in {"file", "directory"},
+                "payload link requires a direct contained target")
+
+
+def validate_inventory(entries):
+    require(isinstance(entries, dict) and 1 <= len(entries) <= 25000, "invalid sealed inventory")
+    for item in entries.values():
+        require(isinstance(item, list) and len(item) >= 2, "invalid sealed inventory entry")
+        require(item == ["directory", 0o755] or (item[0] == "symlink" and len(item) == 2) or
+                (item[0] == "file" and len(item) == 3 and item[1] in (0o444, 0o644, 0o755) and digest(item[2])),
+                "invalid payload entry")
+    validate_layout(entries, ("app", "libexec/host-v1"))
 
 
 def make_manifest(bundle, approved):
@@ -227,33 +243,49 @@ def copy_verified(src, dest, expected, max_size=8 * 1024**3):
         os.fsync(output.fileno())
 
 
-def unpack_python(archive, destination):
-    # Apple Python 3.9 has no tar extraction filter. Screen the inventory and
-    # let system bsdtar handle extraction in the private operator directory.
+def unpack_vendor(archive, destination, root):
+    # Apple Python 3.9 has no tar extraction filter. Validate the complete metadata
+    # before bsdtar sees a destination. The Python archive omits directory entries.
     entries = {}
     total = 0
     with tarfile.open(archive, "r:gz") as source:
         for member in source:
             name = member.name.removeprefix("./").rstrip("/")
-            key = name.casefold()
+            if root == "app" and name in {"", "."} and member.isdir():
+                continue
+            require(path_safe(name), "unexpected vendor archive entry")
+            if root == "app":
+                name = "app/" + name
             total += member.size
             require(len(entries) < 22000 and 0 <= member.size and total <= 1024**3,
                     "release archive inventory exceeds its bound")
-            require(path_safe(name) and (name.startswith("python/") or (name == "python" and member.isdir())) and
-                    key not in entries and (member.isfile() or member.isdir() or member.issym()),
+            require((name.startswith(root + "/") or (name == root and member.isdir())) and name not in entries,
                     "unexpected vendor archive entry")
-            entries[key] = member.isdir()
-            if member.issym():
-                link = member.linkname
-                resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
-                require(link and not link.startswith("/") and path_safe(resolved) and resolved.startswith("python/"),
-                        "unsafe vendor archive link")
-    require(entries and all(entries.get(parent.as_posix(), True) for key in entries
-                            for parent in PurePosixPath(key).parents), "archive traverses a vendor link or file")
+            if member.isdir():
+                entries[name] = ["directory"]
+            elif member.isfile():
+                entries[name] = ["file"]
+            else:
+                require(member.issym(), "unexpected vendor archive entry type")
+                entries[name] = ["symlink", member.linkname]
+    for name in list(entries):
+        for parent in PurePosixPath(name).parents:
+            if parent.parts:
+                entries.setdefault(str(parent), ["directory"])
+                require(len(entries) <= 25000, "release archive inventory exceeds its bound")
+    validate_layout(entries, (root,))
     destination.mkdir(mode=0o700)
     subprocess.run(["/usr/bin/bsdtar", "-xf", archive, "-C", destination, "--no-same-owner", "--no-same-permissions",
                     "--no-acls", "--no-xattrs", "--no-fflags", "--no-mac-metadata"],
                    env={"LC_ALL": "C"}, check=True, timeout=180)
+
+
+def unpack_python(archive, destination):
+    unpack_vendor(archive, destination, "python")
+
+
+def unpack_runner(archive, destination):
+    unpack_vendor(archive, destination, "app")
 
 
 ASSEMBLY_ENTRY = """
@@ -422,10 +454,7 @@ def prepare_registration(parent, archive, pin, uid, *, preserve_unregistered=Fal
             private_archive = scratch / "release.tar.gz"
             copy_verified(archive, private_archive, pin, 512 * 1024**2)
             extracted = scratch / "registration"
-            extracted.mkdir(mode=0o700)
-            subprocess.run(["/usr/bin/bsdtar", "-xf", private_archive, "-C", extracted, "--no-same-owner",
-                            "--no-same-permissions", "--no-acls", "--no-xattrs", "--no-fflags", "--no-mac-metadata"],
-                           env={"LC_ALL": "C"}, check=True, timeout=180)
+            unpack_runner(private_archive, extracted)
             os.rename(extracted, target)
 
 

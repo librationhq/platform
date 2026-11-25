@@ -38,6 +38,17 @@ def release(path, entries):
 
 
 class Packet(unittest.TestCase):
+    def test_projector_uses_an_empty_graft_source_and_preserves_local_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory).resolve()
+            prepare.git(repo, "init", "-q")
+            local_grafts = repo / ".git/info/grafts"
+            local_grafts.touch()
+            with patch.dict(os.environ, {"GIT_GRAFT_FILE": str(local_grafts)}):
+                selected = prepare.git(repo, "rev-parse", "--git-path", "info/grafts")
+            self.assertEqual(os.fsdecode(selected).strip(), os.devnull)
+            self.assertEqual(local_grafts.read_bytes(), b"")
+
     def test_plan_requires_every_source_in_exact_protected_ancestry(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory).resolve()
@@ -124,7 +135,11 @@ class Packet(unittest.TestCase):
             kit_folder.mkdir()
             with self.assertRaisesRegex(ValueError, "exact completed private protected"):
                 prepare.project(repo, {**plan, "image": dict(plan["image"], run_attempt=1)}, run, artifacts)
-            kit = prepare.project(repo, plan, run, artifacts)
+            with patch.object(subprocess, "check_output", wraps=subprocess.check_output) as reads:
+                kit = prepare.project(repo, plan, run, artifacts)
+            self.assertTrue(reads.call_args_list)
+            for call in reads.call_args_list:
+                self.assertIn("--no-replace-objects", call.args[0])
             kit_bytes = apply.encoded(kit)
             (kit_folder / "kit.json").write_bytes(kit_bytes)
             repo.rename(root / "disconnected-source")

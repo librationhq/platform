@@ -69,6 +69,45 @@ class Installation(unittest.TestCase):
         self.assertEqual((self.target / "state/slot").stat().st_mode & 0o777, 0o700)
         self.assertFalse((self.target / "app/.runner").exists())
 
+    def test_sealed_manifest_reserves_runtime_names_across_mac_aliases(self):
+        entries = self.app.tree(self.payload)
+        for name in ("app/.RUNNER", "app/_Work", "app/_TMP", "app/_DIAG",
+                     "LISTENER.lock", "state/Slot", "state/.Registration-Import"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.app.validate_inventory({**entries, name: ["directory", 0o755]})
+        with self.assertRaises(ValueError):
+            self.app.validate_inventory({**entries, "app/Café": ["directory", 0o755],
+                                         "app/Cafe\u0301": ["directory", 0o755]})
+
+    def test_sealed_manifest_accepts_direct_vendor_alias_and_refuses_indirect_target(self):
+        entries = self.app.tree(self.payload)
+        entries.update({"app/bin": ["directory", 0o755], "app/lib": ["directory", 0o755],
+                        "app/lib/tool": ["file", 0o755, "a" * 64],
+                        "app/bin/tool": ["symlink", "../lib/tool"]})
+        self.app.validate_inventory(entries)
+        entries["app/bin/docs"] = ["symlink", "../lib"]
+        entries["app/bin/readme"] = entries["app/readme"] = ["file", 0o644, "b" * 64]
+        for target in ("tool", "docs/../readme"):
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                self.app.validate_inventory({**entries, "app/bin/other": ["symlink", target]})
+
+    def test_runtime_archives_screen_link_metadata_before_extraction(self):
+        for vendor in ("python", "runner"):
+            prefix = "python/" if vendor == "python" else ""
+            archive = self.folder / (vendor + ".tar.gz")
+            with tarfile.open(archive, "w:gz") as writer:
+                writer.addfile(tarfile.TarInfo(prefix + "bin/tool"))
+                for alias, target in (("current", "tool"), ("default", "current")):
+                    entry = tarfile.TarInfo(prefix + "bin/" + alias)
+                    entry.type, entry.linkname = tarfile.SYMTYPE, target
+                    writer.addfile(entry)
+            destination = self.folder / vendor
+            with self.subTest(vendor=vendor), patch.object(self.app.subprocess, "run") as extract:
+                with self.assertRaises(ValueError):
+                    getattr(self.app, "unpack_" + vendor)(archive, destination)
+                extract.assert_not_called()
+                self.assertFalse(destination.exists())
+
     def test_unsafe_or_changed_delivery_never_publishes(self):
         config = self.host / "config.json"
         config.write_bytes(b"changed")

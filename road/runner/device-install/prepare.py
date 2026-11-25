@@ -15,10 +15,11 @@ import tempfile
 import types
 
 from apply import (ASSEMBLY_PATHS, CONFIG, PYTHON_ARCHIVE, PYTHON_ARCHIVE_LIMIT, RUNNER_ARCHIVE, copy_verified,
-                   digest, encoded, file_digest, make_manifest, ordinary, require, tree, unpack_python)
+                   digest, encoded, file_digest, make_manifest, ordinary, require, tree, unpack_python, unpack_runner)
 
 
 GIT = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
+       "GIT_GRAFT_FILE": os.devnull,
        "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
 HOST = "libexec/host-v1"
 BRIDGE_FILES = {
@@ -45,7 +46,9 @@ KIT_PATHS = set(BRIDGE_FILES.values()) | {
 
 
 def git(repo, *args):
-    return subprocess.check_output(["/usr/bin/git", "-C", repo, *args], env=GIT, timeout=30,
+    # Both ancestry and payload bytes must come from the named objects. Git's
+    # replacement refs and legacy graft file are independent local overrides.
+    return subprocess.check_output(["/usr/bin/git", "--no-replace-objects", "-C", repo, *args], env=GIT, timeout=30,
                                    stderr=subprocess.DEVNULL)
 
 
@@ -121,7 +124,7 @@ def project(repo, plan, run, artifact_list):
     approved_plan(repo, plan)
     image = plan["image"]
     refs = {**plan["sources"], "image": image["head_sha"]}
-    blobs = {path: git(repo, "show", f"{refs[role]}:{path}") for role, path in sorted(KIT_PATHS)}
+    blobs = {path: git(repo, "cat-file", "blob", f"{refs[role]}:{path}") for role, path in sorted(KIT_PATHS)}
     metadata = trusted_module("artifact-metadata", blobs["road/runner/guest-image/artifact_metadata.py"])
     accepted = metadata.receipt(image["run_id"], image["run_attempt"], image["head_sha"], run, artifact_list)
     require(image["inner_sha256"] == accepted["inner_sha256"], "approved inner image manifest differs")
@@ -177,10 +180,7 @@ def prepare(args, folder, plan, accepted, blobs):
     for plist in ("launch-agent.plist", "launch-daemon.plist"):
         (work / "plists" / plist).rename(payload / plist)
     app = payload / "app"
-    app.mkdir()
-    subprocess.run(["/usr/bin/bsdtar", "-xf", stage / "release.tar.gz", "-C", app, "--no-same-owner",
-                    "--no-same-permissions", "--no-acls", "--no-xattrs", "--no-fflags", "--no-mac-metadata"],
-                   check=True, timeout=180, env={"LC_ALL": "C"})
+    unpack_runner(stage / "release.tar.gz", app)
     actual = {name: [item[0], item[-1]] if item[0] != "directory" else [item[0]] for name, item in tree(app).items()}
     require(actual == read_json(payload / "expected.json", 2 * 1024**2)["app"],
             "extracted runner differs from the reviewed service inventory")
