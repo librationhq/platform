@@ -124,6 +124,10 @@ type Words = {
 function UnreadCard(
   { c, signedIn }: { c: DispatchUnreadCard; signedIn: boolean },
 ) {
+  // ruling 213 (issue 534): the open's answer passes through its `useAct`
+  // (it carries no draft), and the words read through `useConsoleRead`
+  const answer = useAct()
+  const read = useConsoleRead()
   const [opened, setOpened] = useState(c.opened)
   const [words, setWords] = useState<Words | null>(null)
   const [said, setSaid] = useState('')
@@ -138,9 +142,9 @@ function UnreadCard(
       // the lane's own act wire (`post`, below): the server's own detail
       // surfaced whole, the honest fallback otherwise
       await post(`/api/console/cards/${c.card_id}/open`, {},
-                 'the open was refused')
+                 'the open was refused', answer)
       setOpened(true)
-      const w = await fetch(`/api/console/cards/${c.card_id}/report`)
+      const w = await read(`/api/console/cards/${c.card_id}/report`)
       if (!w.ok) throw new Error(`the report could not be read (${w.status})`)
       setWords(await w.json() as Words)
       setSaid('Opened. The report is shown below.')
@@ -214,12 +218,14 @@ async function readFailed(r: Response): Promise<never> {
 const UNREAD_LINE_UNREAD = 'whether reports wait that nobody can be paged about could not be read'
 
 export function UnreadLine({ signedIn }: { signedIn: boolean }) {
+  // ruling 213 (issue 534): a console read, through the session seam
+  const read = useConsoleRead()
   const [line, setLine] = useState<string | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   useEffect(() => {
     if (!signedIn) return
     let live = true
-    fetch('/api/console/unread')
+    read('/api/console/unread')
       .then(async (r) => {
         if (r.ok) return r.json()
         // the dispatch lane's own reader for its failed read
@@ -234,7 +240,7 @@ export function UnreadLine({ signedIn }: { signedIn: boolean }) {
       })
       .catch((err: Error) => { if (live) setRefused(err.message) })
     return () => { live = false }
-  }, [signedIn])
+  }, [signedIn, read])
   if (!signedIn) return null
   if (refused) {
     // §7.3 / DON'T 2, as the dispatch lane admits its own failed read: a
