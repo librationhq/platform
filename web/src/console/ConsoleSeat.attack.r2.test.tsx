@@ -7,7 +7,7 @@
 // follows an act is a promise this file holds and releases itself, so the
 // panel's "loading is nothing" render (it unmounts its rows while it reads
 // again) happens by construction, as it does over any real network.
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
