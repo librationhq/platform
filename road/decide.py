@@ -27,6 +27,12 @@ WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flag
   checks.yml never runs the attack or the approval: they are road.yml's.
 When the tier cannot be computed the change carries the full weight: suite, attack, founder and approval.
 
+THE FOUNDER'S TWIN GUARD (`unseen`), under pull_request_target only: `plan` fails, in words, when the change
+touches a path on which a wall that asks for the founder stands at a name the code-owner file cannot see, or when
+the guard cannot run. It is here because this file is read from main: a change cannot alter the guard that judges
+it. Under the other events (checks.yml, where the change's own road/ may run) it does not fail: road/check-fast
+holds the same check there, and on a push to main or a merge group it would only repeat what `road` decided.
+
 THE VERDICT of a result job: it passes when the tier job succeeded and every NEEDED job's result is `success`.
 A job that was not needed counts as passed, whatever GitHub calls it. `founder` is not a job: GitHub asks for
 the founder through the code-owner file (his own paths, the law, the files that say who must approve); the flag is
@@ -52,6 +58,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import approval_status  # noqa: E402  (the approval's name and whose counts)
 import attack_status  # noqa: E402  (the status's name, whose counts, and which is the newest)
+import codeowners  # noqa: E402  (which changed paths the code-owner file cannot see)
+from codeowners import tier  # noqa: E402  (the map, and how a changed path is read)
 from scan import shown  # noqa: E402  (how an author-chosen text is printed)
 
 FLAGS = ("suite", "attack", "founder", "approval", "attack_after_merge")
@@ -173,18 +181,46 @@ def approval(needs_approval, statuses, who, head, author=""):
     return passes, f"{words} {WHO}"
 
 
+def _span(repo, base, head):
+    """-> (base, head, start) as commit ids: start is the merge base, where the change leaves main."""
+    def commit(name):
+        return subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                               name + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
+    base, head = commit(base), commit(head)
+    start = subprocess.run(["git", "-C", repo, "merge-base", base, head], capture_output=True, text=True,
+                           check=True).stdout.strip()
+    return base, head, start
+
+
+def unseen(repo, base, head):
+    """THE FOUNDER'S TWIN GUARD, in road.yml's tier job (main's code: no code of the change). -> the changed
+    paths, as they may be shown, on which a wall that asks for the founder stands at a name the code-owner file
+    cannot see (road/codeowners.py `unseen`: a twin spelling of such a file, of a folder that holds one, or of a
+    folder on the way). GitHub would not ask him for them, and `road` does not read his review, so they fail
+    `road`. His own paths are named by place, never by name; a name the road cannot judge (outside portable
+    Unicode 15.0) is listed too. Raises when the change cannot be read."""
+    _base, head, start = _span(repo, base, head)
+    changes, m, out = tier.read_changes_git(start, head, repo), tier.load_map(), []
+    for k, (_status, path) in enumerate(changes, 1):
+        place = f"changed path {k} of {len(changes)}"
+        try:
+            blind = codeowners.unseen([path], m)
+            his = tier.classify(path, m)[0] == "WALL-FOUNDER"
+        except tier.PortableNameError:
+            out.append(f"{place} (a name outside portable Unicode 15.0, which cannot be judged)")
+            continue
+        if blind:
+            out.append(place if his else f"`{shown(path)}`")
+    return out
+
+
 def tier_flags(repo, base, head, tree=None):
     """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
     compared, nothing is checked out. Trust is read at `base` itself (the caller names main's tip), not at the
     merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout whose
     test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
     try:
-        def commit(name):
-            return subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
-                                   name + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
-        base, head = commit(base), commit(head)
-        start = subprocess.run(["git", "-C", repo, "merge-base", base, head], capture_output=True, text=True,
-                               check=True).stdout.strip()
+        base, head, start = _span(repo, base, head)
         done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--base", start, "--head", head,
                                "--trust-at", base, *(["--tree", os.path.abspath(tree)] if tree else [])],
                               cwd=repo, capture_output=True, text=True)
@@ -223,8 +259,21 @@ def cmd_plan(a):
              "`approval` job: an approver's status on the head commit (APPROVAL.md)." + unbound]
     if not a.tree:
         text.append("`suite` is by the paths' classes alone here: checks.yml also reads which files the tests name.")
+    blind = []
+    if a.event == "pull_request_target":  # road.yml, read from main: the guard no change can alter (see the header)
+        try:
+            blind = unseen(a.repo or ".", a.base, a.head)
+        except Exception as e:  # a guard that cannot run has not passed
+            blind = None
+            text += ["", f"**`road` fails:** the guard of the founder's paths could not run ({type(e).__name__}: "
+                         f"{shown(e)}), so no change can be shown to leave them seen."]
+        if blind:
+            text += ["", f"**`road` fails:** the code-owner file cannot see {len(blind)} changed path(s) on which a wall "
+                         "that asks for the founder stands (another letter case or Unicode form): " + ", ".join(blind)
+                         + ". GitHub would not ask him for them, and `road` does not read his review. Spell each as "
+                         "road/path_map.toml spells it."]
     _say("\n".join(text))
-    return 0
+    return 1 if blind or blind is None else 0
 
 
 def cmd_attack(a):

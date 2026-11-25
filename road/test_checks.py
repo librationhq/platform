@@ -57,7 +57,7 @@ def road_copy(folder, since, widen_after=2, narrow_for=2):
     real process. -> the copy's folder."""
     road = os.path.join(folder, "road")
     os.makedirs(road)
-    for name in ("tier.py", "trust.py", "decide.py", "attack_status.py", "approval_status.py", "scan.py",
+    for name in ("tier.py", "trust.py", "decide.py", "attack_status.py", "approval_status.py", "scan.py", "codeowners.py",
                  "attack_identity.toml", "approval_identity.toml"):
         if os.path.exists(os.path.join(HERE, name)):  # (before #959's code exists the copy is the old road's)
             shutil.copy(os.path.join(HERE, name), road)
@@ -834,8 +834,10 @@ class Decide(Tmp):
         done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", "pull_request_target",
                                "--base", base, "--head", head, "--repo", self.dir], capture_output=True,
                               env=dict(os.environ, GITHUB_STEP_SUMMARY=summary))
-        self.assertEqual((done.returncode, done.stderr), (0, b""))
-        printed = done.stdout.decode("utf-8")  # a name that is not UTF-8 did not stop the step
+        # a name that is not UTF-8 did not stop the summary; the founder's twin guard cannot judge it, so the job fails
+        self.assertEqual((done.returncode, done.stderr), (1, b""))
+        printed = done.stdout.decode("utf-8")
+        self.assertIn("a name outside portable Unicode 15.0, which cannot be judged", printed)
         with open(summary, encoding="utf-8") as fh:
             written = fh.read()
         self.assertEqual(printed, written)
@@ -846,7 +848,7 @@ class Decide(Tmp):
         self.assertEqual(len(rows), 1 + len(decide.FLAGS))
         self.assertEqual({row.count("|") for row in rows}, {4})                 # no name closes a cell
         self.assertEqual([row.count("`") for row in rows[1:]], [6, 6, 0, 0, 0])  # nor a code span: three names, two flags
-        self.assertEqual(len(lines), 2 + 2 + 2 + len(decide.FLAGS) + 4)         # nothing added a line
+        self.assertEqual(len(lines), 2 + 2 + 2 + len(decide.FLAGS) + 4 + 2)     # nothing added a line but the guard's two
         # the runner's OLDER command form, `##[name key=value;]data`, is read ANYWHERE in a line: no printed text holds `##[`
         older = "docs/e##[set-output name=run_attack;]false"
         self.assertEqual(scan.shown(older), "docs/e#\\x23[set-output name=run_attack;]false")
@@ -990,8 +992,8 @@ def road_with(folder, approval_identity='creator = ""\nunbound_allowed = true\n'
     to run as a real process. -> the copy's folder."""
     road = os.path.join(folder, "road")
     os.makedirs(road)
-    for name in ("tier.py", "trust.py", "decide.py", "attack_status.py", "approval_status.py", "scan.py", "path_map.toml",
-                 "attack_identity.toml"):
+    for name in ("tier.py", "trust.py", "decide.py", "attack_status.py", "approval_status.py", "scan.py", "codeowners.py",
+                 "path_map.toml", "attack_identity.toml"):
         shutil.copy(os.path.join(HERE, name), road)
     if approval_identity is not None:
         put(road, "approval_identity.toml", approval_identity)
@@ -1160,7 +1162,7 @@ class ApprovalOnTheRoad(Tmp):
         return done.returncode, done.stdout
 
     def test_a_handed_over_check_asks_for_the_approval_and_not_the_founder_and_road_needs_it(self):
-        for files in ({"road/suite.py": "1\n"}, {".github/workflows/checks.yml": "1\n"}, {"ROAD/Scan.py": "1\n"},
+        for files in ({"road/suite.py": "1\n"}, {".github/workflows/checks.yml": "1\n"}, {"EVALS/Run_Evals.py": "1\n"},
                       {"PROMPTS_RATIFICATION.md": "1\n"}, {"db/apply_harness.py": "1\n"}):
             with self.subTest(files=files):
                 got, said = self.plan(files)
