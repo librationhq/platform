@@ -196,6 +196,16 @@ export function UnreadBatch(
   )
 }
 
+/** THE LANE'S ONE FAILED-READ READER, shared by the dispatch read and the
+ *  unread line (issue 892): the server's own `detail` first, the read-fail
+ *  fallback otherwise. Always throws. */
+async function readFailed(r: Response): Promise<never> {
+  const parsed = await r.json().catch(() => null)
+  const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+  // ⚑ the read-fail fallback — the server's own `detail` first.
+  throw new Error(detail || `the read failed (${r.status})`)
+}
+
 // DRAFT (A6): operator words, unseated. The unread line's own failed-read
 // lead, listed for seating on issue 639 beside D2, D9 and P1.
 const UNREAD_LINE_UNREAD = 'whether reports wait that nobody can be paged about could not be read'
@@ -209,11 +219,8 @@ export function UnreadLine({ signedIn }: { signedIn: boolean }) {
     fetch('/api/console/unread')
       .then(async (r) => {
         if (r.ok) return r.json()
-        // the dispatch lane's own form for its failed read: the server's
-        // own `detail` first, the read-fail fallback otherwise
-        const parsed = await r.json().catch(() => null)
-        const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
-        throw new Error(detail || `the read failed (${r.status})`)
+        // the dispatch lane's own reader for its failed read
+        return readFailed(r)
       })
       .then((got) => {
         if (!live) return
@@ -1008,10 +1015,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
           throw new Error('no operator is signed in — pages and '
             + 'assignments answer only to a witnessed seat')
         }
-        const parsed = await r.json().catch(() => null)
-        const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
-        // ⚑ the read-fail fallback — the server's own `detail` first.
-        throw new Error(detail || `the read failed (${r.status})`)
+        return readFailed(r)
       })
       // A 200 must carry the WHOLE contract — both arrays. A body that
       // parses but is not that shape answered nothing in the contract;

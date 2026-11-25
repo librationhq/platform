@@ -1239,8 +1239,6 @@ class NoReaderRendersARawDetail(unittest.TestCase):
         ("console/ConsoleShell.tsx", "the switch was refused (${r.status})"),
         ("console/Dispatch.tsx", "${fallback} (${r.status})"),
         ("console/Dispatch.tsx", "the read failed (${r.status})"),
-        # (issue 892, round two of the attack) the unread line's own read
-        ("console/Dispatch.tsx", "the read failed (${r.status})"),
         ("console/Escalations.tsx", "the close was refused (${r.status})"),
         ("console/Escalations.tsx", "the read failed (${r.status})"),
         ("console/Holds.tsx", "${fallback} (${r.status})"),
