@@ -36,6 +36,15 @@ Failure modes, named before the code (each witness names the ones it holds):
   H12 the expiry is read on the worker's send clock instead of the
       database's, so the drive and the end disagree about one instant.
 
+Found while composing, and NOT this transition's to decide (H13): a pass on
+which the wire could not be reached for any due row still activates the
+notice (`run_send` activates after its drive, as before #939). If its clock
+then passes before #939's bound fails the row, the end is `expired`, which
+serves the audience, and a person nothing was ever attempted for is owed by
+nobody (#871's rule for a served end). The transition here is right in that
+case (test_e: no wire, no failure, the row withdrawn as never sent); who is
+owed afterwards waits for the orchestrator's decision.
+
 Every act is a public entry: the console's approve route, `run_send`,
 `resume_send`, `release_deferred`, `worker.beat`, each with the send clock
 passed in (`send_clock`, never the wall clock). The notice's expiry is moved
@@ -344,13 +353,15 @@ class DispatchExpiryHandoff(unittest.TestCase):
         self.assertEqual(self._notice_state(notice), "notice_active")
         return notice, ref, phone, s0
 
-    def test_e_UNREACHABLE_then_EXPIRED_her_row_is_owed_not_failed(self):
+    def test_e_UNREACHABLE_then_EXPIRED_the_bound_does_not_fail_his_row(self):
         """H4, H6. Ann's and Zed's wire could not be reached on the first
         pass. Past the bound, the release reaches Ann's wire again, and the
         clock passes the expiry inside her send; at Zed's turn (his wire
         still unreachable) the notice has expired. His wire is not
         contacted, his row is not failed by the bound and never handed over;
-        after the end he is owed, once, by the expiry's rule."""
+        the end withdraws it as never sent. (Who is owed after this end is
+        not the transition's question: the notice activated after the first
+        pass, so its clock ends it `expired`; the module's note H13.)"""
         notice, ref, phone, s0 = self._unreachable_first_pass(
             {"a": {"email": False}, "z": {"email": False}})
         # the drive meets rows in recipient order: Ann, then Zed
@@ -372,7 +383,30 @@ class DispatchExpiryHandoff(unittest.TestCase):
         state, detail = self._assert_never_handed_over(notice, ref["z"])
         self.assertEqual(state, "endpoint_suppressed")
         self.assertIn("never sent", detail)
-        self.assertEqual(len(self._owed(notice)[ref["z"]]), 1)
+
+    def test_e2_UNREACHABLE_then_EXPIRED_in_ONE_pass_both_are_owed(self):
+        """H4. In one pass: Ann's wire cannot be reached, and the clock
+        passes the expiry while it is being tried; at Zed's turn the notice
+        has expired. Neither row is failed or handed over, the activation
+        never comes, and the end ends the dispatch `dispatch_expired`: both
+        are owed, once each, under `dispatch_expired`."""
+        s0 = self._db_now()
+        notice, ref, phone = self._people("urgent", {
+            "a": {"email": False}, "z": {"email": False}})
+        sms = Wire(modes=dict.fromkeys(phone.values(), "unreachable"),
+                   on_open={phone["a"]: self._clock_reaches(notice)})
+        with self.assertRaises(EpochStale):
+            self._send(notice, sms, send_clock=s0)
+        self.assertEqual(sms.contacted, [phone["a"]], "H1")
+        for k in "az":
+            self.assertEqual(self._assert_never_handed_over(
+                notice, ref[k])[0], "queued", "H4")
+        self._end()
+        self.assertEqual(self._notice_state(notice), "dispatch_expired")
+        owed = self._owed(notice)
+        self.assertEqual({k: owed.get(ref[k]) for k in "az"},
+                         {"a": ["dispatch_expired"],
+                          "z": ["dispatch_expired"]})
 
     def test_f_UNREACHABLE_past_the_bound_EXPIRING_before_the_bound_moves(
             self):
