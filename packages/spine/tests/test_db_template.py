@@ -111,6 +111,35 @@ def _dump() -> str:
     return "\n".join(out)
 
 
+class ColdServerReadiness(unittest.TestCase):
+    def test_waits_for_the_final_listener_then_returns_immediately(self):
+        # The image's temporary initialization server already accepts socket
+        # connections. Only the final server accepts TCP.
+        polls = iter((2, 2, 0))
+        events = []
+
+        def probe(*args):
+            tcp = ('-h', '127.0.0.1') in zip(args, args[1:])
+            code = next(polls) if tcp else 0
+            events.append(('tcp' if tcp else 'socket', code))
+            return subprocess.CompletedProcess(args, code)
+
+        with (mock.patch.object(db_util, '_run', probe),
+              mock.patch.object(db_util.time, 'sleep', side_effect=lambda _: events.append('wait'))):
+            db_util._wait_for_postgres()
+        self.assertEqual([event for event in events if event != 'wait'],
+                         [('tcp', 2), ('tcp', 2), ('tcp', 0)])
+        self.assertEqual(events[-1], ('tcp', 0))
+
+    def test_unavailable_listener_fails_at_the_deadline(self):
+        with (mock.patch.object(db_util, '_run', return_value=subprocess.CompletedProcess([], 2)) as probe,
+              mock.patch.object(db_util.time, 'monotonic', side_effect=[0, 1, 61]),
+              mock.patch.object(db_util.time, 'sleep')):
+            with self.assertRaisesRegex(RuntimeError, 'postgres never became ready'):
+                db_util._wait_for_postgres()
+        probe.assert_called_once()
+
+
 class TemplateDatabase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
