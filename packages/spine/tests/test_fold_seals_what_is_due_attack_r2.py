@@ -28,11 +28,9 @@ machine's speed.
   C4  no on-call contact, then one is configured: the next beat pages.
   C5  a seat confirms her handoff between pass 1e's nomination and its
       write: the pass writes nothing and records no refusal.
-  F1  D7 run under a product whose pass 1e moves nothing (decision A
-      absent): its failure must name the product, never "fixture".
-  F2  D6 run under a product whose pass 1e moves in the beat that
-      discovered her episode: its failure must name the product, never
-      "fixture".
+
+F1 and F2 (D6 and D7 run under broken products) left this module with D6 and
+D7, for part two of #893's split, where those two witnesses return.
 
 Every identity, campus, seat and endpoint is fictional (`example.edu`,
 `555-01xx`, the fictional campus registry's seats).
@@ -40,7 +38,6 @@ Every identity, campus, seat and endpoint is fictional (`example.edu`,
 import importlib
 import threading
 import unittest
-from unittest import mock
 from uuid import uuid4
 
 import psycopg
@@ -49,15 +46,11 @@ from packages.spine.tests import db_util
 from packages.spine.tests import test_fold_seals_what_is_due as due
 from packages.spine.tests import test_governed_handoff as gh
 
-#: How long any one step may take before the test calls the fixture broken.
+#: How long any one step may take before the test stops waiting on it.
 BOUND = 60
 #: Her callback's lead in C1-C5: ten minutes, so no step here outlasts it.
 AHEAD = 600
 _MOVE = "UPDATE spine.emergency_handoffs SET phase='manual_required'"
-_D6 = ("packages.spine.tests.test_fold_seals_what_is_due.FoldSealsWhatIsDue."
-       "test_D6_a_callback_ahead_by_less_than_one_beat_is_never_manual")
-_D7 = ("packages.spine.tests.test_fold_seals_what_is_due.FoldSealsWhatIsDue."
-       "test_D7_once_the_clock_passes_her_callback_seals_and_the_human_keeps_it")
 
 
 def _handoff():
@@ -118,8 +111,8 @@ class DecisionA(unittest.TestCase):
             db_util.TENANT, episode)
         self.assertEqual((phase, basis, past), ("waiting_proof", "callback_stage",
                                                 True),
-                         "fixture: her episode does not wait for its fold with "
-                         "a past origin")
+                         "her episode, discovered by the application's role, "
+                         "does not wait for its fold with a past origin")
         refused = None
         try:
             with self.conn.transaction():
@@ -147,13 +140,15 @@ class DecisionA(unittest.TestCase):
         fake, card, _at = self._campus_with_her_callback_ahead(AHEAD)
         self._beat(fake, "c1-1")
         episode = gh.cutc_episode(self, card)
-        self.assertEqual(episode["phase"], "waiting_proof", f"fixture: {episode}")
+        self.assertEqual(episode["phase"], "waiting_proof", "beat 1, the beat "
+                         f"that discovered her episode, moved it: {episode}")
         gh.handoff_login(self)
         claimed = self.client.post(
             f"/api/console/emergency-handoffs/{episode['episode_id']}/claim",
             json={"request_id": str(uuid4()),
                   "reason": "Fictional seat takes this task."})
-        self.assertEqual(claimed.status_code, 200, f"fixture: {claimed.text}")
+        self.assertEqual(claimed.status_code, 200, "the seat's claim through "
+                         f"the console's route was refused: {claimed.text}")
         [(dean,)] = self._q("SELECT operator_id FROM spine.operators WHERE "
                             "tenant_id = %s AND handle = 'dean-rivera'",
                             db_util.TENANT)
@@ -178,7 +173,8 @@ class DecisionA(unittest.TestCase):
         gh.handoff_login(self)
         done = self.client.post(f"/api/console/cards/{card}/handoff-confirmed",
                                 json={"reason": "Fictional named handoff verified."})
-        self.assertEqual(done.status_code, 200, f"fixture: {done.text}")
+        self.assertEqual(done.status_code, 200, "the seat's confirmation through "
+                         f"the console's route was refused: {done.text}")
         states = [self._state(card, self._beat(fake, f"c2-{n}")) for n in (2, 3)]
         print(f"C2: {states}", flush=True)
         self.assertEqual([(s["phase"], s["pages"], s["organ_manual"],
@@ -202,7 +198,8 @@ class DecisionA(unittest.TestCase):
             def execute(self, query, params=None, **kw):
                 if seen["moved"]:
                     self.connection.close()
-                    raise psycopg.OperationalError("fixture: the organ died")
+                    raise psycopg.OperationalError("the organ's connection, closed "
+                                                   "by this test after the move")
                 out = super().execute(query, params, **kw)
                 if isinstance(query, str) and query.startswith(_MOVE):
                     seen["moved"] = True
@@ -214,11 +211,13 @@ class DecisionA(unittest.TestCase):
             _handoff().sweep(dying, tenant_id=db_util.TENANT, fake=fake,
                              claimant="fictional-due-r2-c3-dies")
         self.assertTrue(seen["moved"] and dying.closed,
-                        "fixture: the organ never moved her episode and died")
+                        "the organ's run did not move her episode, so it never "
+                        "reached the point after the move where this test ends it")
         between = gh.cutc_episode(self, card)
         self.assertEqual((between["phase"], between["page_id"]),
                          ("manual_required", None),
-                         f"fixture: the move did not stand alone: {between}")
+                         "the move did not commit on its own before its page: "
+                         f"{between}")
         states = [self._state(card, self._beat(fake, f"c3-{n}")) for n in (2, 3)]
         print(f"C3: between {between['phase']} page {between['page_id']}; "
               f"then {states}", flush=True)
@@ -239,7 +238,8 @@ class DecisionA(unittest.TestCase):
             s2 = self._state(card, self._beat(fake, f"c4-{n}"))
         self.assertEqual((s2["phase"], s2["page_status"], s2["pages"]),
                          ("manual_required", "unconfigured_contact", 0),
-                         f"fixture: {s2}")
+                         "two beats with no on-call contact did not leave her "
+                         f"episode handed over and marked unconfigured: {s2}")
         self._q("INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
                 "VALUES (%s, %s)", db_util.TENANT, due.ONCALL)
         s3 = self._state(card, self._beat(fake, "c4-3"))
@@ -270,7 +270,9 @@ class DecisionA(unittest.TestCase):
                     box["nominated"] = self.rowcount
                     nominated.set()
                     if not go.wait(BOUND):
-                        raise AssertionError("fixture: the organ was never released")
+                        raise AssertionError(
+                            f"the held organ was not released within {BOUND} s: "
+                            "a step run while it was held did not return")
                 return out
         box = {}
         held = self._seam_connection(Held)
@@ -281,17 +283,20 @@ class DecisionA(unittest.TestCase):
         run = threading.Thread(target=organ, daemon=True)
         run.start()
         self.addCleanup(go.set)
-        self.assertTrue(nominated.wait(BOUND), "fixture: pass 1e never nominated")
-        self.assertEqual(box["nominated"], 1, "fixture: pass 1e did not nominate "
-                         "her episode alone")
+        self.assertTrue(nominated.wait(BOUND), "the organ did not reach pass 1e's "
+                        f"nomination within {BOUND} s")
+        self.assertEqual(box["nominated"], 1, "pass 1e did not nominate her "
+                         "episode, still waiting with her callback ahead, alone")
         gh.handoff_login(self)
         done = self.client.post(f"/api/console/cards/{card}/handoff-confirmed",
                                 json={"reason": "Fictional named handoff verified."})
         go.set()
         run.join(BOUND)
-        self.assertFalse(run.is_alive(), "fixture: the organ never ended")
-        self.assertEqual(done.status_code, 200, f"fixture: {done.text}")
-        self.assertIn("out", box, "fixture: the organ raised")
+        self.assertFalse(run.is_alive(), f"the organ did not end within {BOUND} s "
+                         "of its release")
+        self.assertEqual(done.status_code, 200, "the seat's confirmation through "
+                         f"the console's route was refused: {done.text}")
+        self.assertIn("out", box, "the organ raised")
         out = box["out"]
         episode = gh.cutc_episode(self, card)
         print(f"C5: organ manual {out['manual']} failures {out['failures']}; "
@@ -300,76 +305,6 @@ class DecisionA(unittest.TestCase):
                          ("human_confirmed", {}, []),
                          "the pass acted on its nomination, not on what it "
                          f"re-read: {out['manual']} {out['failures']}")
-
-
-class FixtureNamesOnlyTheRunner(unittest.TestCase):
-    """F1, F2: a witness of a promise may fail honestly on a slow runner; it
-    may not tell its reader that a broken product is its fixture or a slow
-    runner. Each runs one of the change's witnesses whole, in its own
-    class's database, under a broken product built here in-process (the
-    handoff module's own pass replaced; no product file is touched)."""
-
-    def _run(self, test_id):
-        suite = unittest.defaultTestLoader.loadTestsFromName(test_id)
-        result = unittest.TestResult()
-        suite.run(result)
-        caught = result.failures + result.errors
-        said = [tb.split("AssertionError", 1)[-1].strip()
-                for _t, tb in caught]
-        return result, said
-
-    def test_F1_d7_calls_a_product_without_pass_1e_a_broken_product_never_its_fixture(self):  # noqa: E501
-        """The broken product: pass 1e moves nothing (decision A absent; the
-        change's own break `guard_arm_removed` has the same effect). D7
-        then fails: its callback dated twenty seconds ahead is never handed
-        to the on-call. PROPERTY (the property this rests on: the change's
-        witnesses mark a fixture's own failure by a message that begins
-        "fixture:"): the failure names the product, never the fixture."""
-        H = _handoff()
-        with mock.patch.object(H, "_ahead", lambda *_a, **_k: None):
-            result, said = self._run(_D7)
-        print(f"F1: D7 ran {result.testsRun}; caught {len(said)}; said "
-              f"{[s[-260:] for s in said]}", flush=True)
-        self.assertEqual((result.testsRun, len(said)), (1, 1),
-                         "D7 did not catch a product with no pass 1e")
-        self.assertNotIn("fixture:", said[0],
-                         "D7 told its reader a broken product (no pass 1e) is "
-                         "its fixture: " + said[0][-400:])
-
-    def test_F2_d6_calls_a_pass_that_moves_before_a_beat_a_broken_product_never_its_fixture(self):  # noqa: E501
-        """The broken product: pass 1e moves her episode in the beat that
-        discovered it (its `last_observed_at` condition dropped, at the
-        nomination and at the re-read; the change's own break
-        `pass_before_beat` has the same effect). D6 then fails: a callback
-        eight seconds ahead is handed to a human at once. PROPERTY (as
-        F1's): the failure names the product, never the fixture."""
-        H = _handoff()
-        nominate = H._AHEAD.replace(" AND h.last_observed_at<%s",
-                                    " AND (h.last_observed_at<%s OR true)")
-        self.assertNotEqual(nominate, H._AHEAD, "fixture: the pass's text moved")
-
-        def early(conn, t, ep, began, out):
-            with conn.transaction(), conn.cursor() as cur:
-                H._pre(cur, t)
-                H._rows(cur, t, ep)
-                if cur.execute(
-                        "SELECT 1 FROM spine.emergency_handoffs h WHERE "
-                        "h.tenant_id=%s AND h.episode_id=%s AND h.phase IN "
-                        "('waiting_proof','queued') AND "
-                        "h.origin_basis='callback_stage' AND "
-                        "h.origin_at>clock_timestamp()", (t, ep)).fetchone():
-                    H._manual(cur, t, ep, "clock_uncertain", out)
-        with mock.patch.object(H, "_AHEAD", nominate), \
-                mock.patch.object(H, "_ahead", early):
-            result, said = self._run(_D6)
-        print(f"F2: D6 ran {result.testsRun}; caught {len(said)}; said "
-              f"{[s[-260:] for s in said]}", flush=True)
-        self.assertEqual((result.testsRun, len(said)), (1, 1),
-                         "D6 did not catch a pass that moves before a beat")
-        self.assertNotIn("fixture:", said[0],
-                         "D6 told its reader a broken product (a pass that "
-                         "moves before a beat has passed) is its fixture: "
-                         + said[0][-400:])
 
 
 if __name__ == "__main__":
