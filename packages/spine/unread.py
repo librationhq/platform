@@ -840,12 +840,12 @@ def page_listed(alias: str = "p") -> str:
     until a seat acknowledges it: the on-call who was texted finds there
     what became of the reports the text named. Either way it is owed
     nothing else (`page_not_ended`)."""
+    _alias_is_p(alias)
     return ("NOT EXISTS (SELECT 1 FROM spine.unread_batches ub WHERE "
-            f"ub.tenant_id = {alias}.tenant_id AND ub.page_id = "
-            f"{alias}.page_id AND ub.ended_at IS NOT NULL AND NOT EXISTS ("
-            "SELECT 1 FROM spine.page_delivery_attempts ua WHERE "
-            f"ua.tenant_id = {alias}.tenant_id AND ua.page_id = "
-            f"{alias}.page_id))")
+            "ub.tenant_id = p.tenant_id AND ub.page_id = p.page_id AND "
+            "ub.ended_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "
+            "spine.page_delivery_attempts ua WHERE ua.tenant_id = "
+            "p.tenant_id AND ua.page_id = p.page_id))")
 
 
 def page_not_ended(alias: str = "p") -> str:
@@ -853,9 +853,18 @@ def page_not_ended(alias: str = "p") -> str:
     three, decision 3): an SQL predicate, true unless `alias` is an unread
     page whose batch has ended. It carries no parameter, so it drops into
     any of the page lane's statements as it stands."""
+    _alias_is_p(alias)
     return ("NOT EXISTS (SELECT 1 FROM spine.unread_batches ub WHERE "
-            f"ub.tenant_id = {alias}.tenant_id AND ub.page_id = "
-            f"{alias}.page_id AND ub.ended_at IS NOT NULL)")
+            "ub.tenant_id = p.tenant_id AND ub.page_id = p.page_id AND "
+            "ub.ended_at IS NOT NULL)")
+
+
+def _alias_is_p(alias: str) -> None:
+    """The two filters are written for the page lane's own alias, `p`, as
+    literal SQL (the tenancy census reads each statement's tenant leg from
+    its text); any other alias is refused rather than silently unscoped."""
+    if alias != "p":
+        raise ValueError("the ended-page filters are written for alias 'p'")
 
 
 def posture(conn, *, tenant_id: str) -> dict:
