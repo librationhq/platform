@@ -198,7 +198,8 @@ def unseen(repo, base, head):
     cannot see (road/codeowners.py `unseen`: a twin spelling of such a file, of a folder that holds one, or of a
     folder on the way). GitHub would not ask him for them, and `road` does not read his review, so they fail
     `road`. His own paths are named by place, never by name; a name the road cannot judge (outside portable
-    Unicode 15.0) is listed too. Raises when the change cannot be read."""
+    Unicode 15.0) and a path a clone cannot write (road/tier.py `require_writable`, #747) are listed too, by
+    place. Raises when the change cannot be read."""
     _base, head, start = _span(repo, base, head)
     changes, m, out = tier.read_changes_git(start, head, repo), tier.load_map(), []
     for k, (_status, path) in enumerate(changes, 1):
@@ -206,6 +207,9 @@ def unseen(repo, base, head):
         try:
             blind = codeowners.unseen([path], m)
             his = tier.classify(path, m)[0] == "WALL-FOUNDER"
+        except tier.UnwritablePathError:  # never named: it may be the founder's
+            out.append(f"{place} (a path some machine that clones this repository cannot write)")
+            continue
         except tier.PortableNameError:
             out.append(f"{place} (a name outside portable Unicode 15.0, which cannot be judged)")
             continue
