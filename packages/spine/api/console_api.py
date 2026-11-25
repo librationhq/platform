@@ -3208,16 +3208,20 @@ def console_open_card(
     card_id: uuid.UUID, body: AckIn,
     operator: WitnessedOperator = Depends(require_operator),
 ) -> dict:
-    """THE SEAT OPENS HER CARD, BY NAME (issue #892): the act that stops the
-    unread-report clock. The first open records the seat and the moment and
+    """THE SEAT OPENS HER REPORT, BY NAME (issue #892): the act that stops
+    the unread-report clock, made from the queue's row or a card under an
+    unread page. It is answered with that card's words, to that seat, read
+    through the shielded projection BEFORE the open is recorded
+    (`unread.open_report`), so an open is never recorded for a report the
+    console cannot serve. The first open records the seat and the moment and
     seals `card.opened` in the seat's name; a later open changes nothing
-    (an open, once recorded, stands). The body is empty and forbidden to be
-    more: the actor is the session's. The flat 404 for a card no ordinary
-    member door made."""
+    (an open, once recorded, stands) and is answered with her words too.
+    The body is empty and forbidden to be more: the actor is the session's.
+    The flat 404 for a card no ordinary member door made, or a closed one."""
     from packages.spine import unread
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        got = unread.record_open(conn, tenant_id=tenant_id,
+        got = unread.open_report(conn, tenant_id=tenant_id,
                                  card_id=str(card_id),
                                  handle=operator.handle)
     if got is None:

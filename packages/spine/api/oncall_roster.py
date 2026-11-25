@@ -251,6 +251,7 @@ class ManualFallbackIn(BaseModel):
 
 @pages_router.get("/manual-required")
 def manual_required(operator: WitnessedOperator = Depends(require_operator)):
+    from packages.spine.unread import page_not_ended
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -268,6 +269,9 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
             "       (d.phase = 'backup' "
             "        AND d.backup_deadline <= clock_timestamp())) "
             "  AND p.acked_at IS NULL "
+            # #892, round three: an unread page nothing waits on is owed
+            # no manual path
+            "  AND " + page_not_ended("p") + " "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
             "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
             "ORDER BY COALESCE(d.manual_required_at, d.backup_deadline), "

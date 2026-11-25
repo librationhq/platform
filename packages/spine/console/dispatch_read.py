@@ -51,7 +51,7 @@ from packages.spine.tenancy import assert_session_tenant
 _PAGES = """
 SELECT p.page_id, p.subject_kind, p.subject_id, p.card_id, p.contact_ref,
        p.channel, p.sent_at, p.ack_deadline, p.stale_sealed_at,
-       CASE WHEN f.page_id IS NULL AND
+       CASE WHEN f.page_id IS NULL AND {owed} AND
                  (d.phase = 'manual_required' OR
                   (d.phase = 'backup' AND
                    d.backup_deadline <= clock_timestamp()))
@@ -63,6 +63,7 @@ LEFT JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id
 LEFT JOIN spine.page_manual_fallbacks f ON f.tenant_id = p.tenant_id
   AND f.page_id = p.page_id
 WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL
+  AND {not_ended}
 ORDER BY p.stale_sealed_at IS NULL, p.sent_at ASC, p.page_id
 """
 
@@ -200,15 +201,29 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW — the
         # tenancy tooth, first, the sibling reads' verbatim posture.
         assert_session_tenant(cur, tenant_id)
-        cur.execute(_PAGES, {"t": tenant_id})
+        # (#892, round three) an unread page nothing waits on has ENDED; one
+        # that nobody was ever texted about is not listed (it is owed no
+        # answer), one that was texted stays until a seat acknowledges it
+        from packages.spine import unread
+        cur.execute(_PAGES.format(not_ended=unread.page_listed("p"),
+                                  owed=unread.page_not_ended("p")),
+                    {"t": tenant_id})
         page_rows = cur.fetchall()
         cur.execute(_ASSIGNMENTS, {"t": tenant_id})
         assignment_rows = cur.fetchall()
-        from packages.spine import unread
         unread_rows = unread.dispatch_entries(
             cur, tenant_id=tenant_id,
             page_ids=[str(r[0]) for r in page_rows
                       if r[1] == unread.SUBJECT_KIND])
+    # ... and an untried one that nothing waits on by the lane's own count,
+    # read now (a card closed since the organ's last beat), is not listed
+    # either
+    over = {u["page_id"] for u in unread_rows
+            if not u["tried"] and u["queued"] == 0
+            and not any(not c["opened"] for c in u["cards"])}
+    page_rows = [r for r in page_rows if str(r[0]) not in over]
+    unread_rows = [{k: v for k, v in u.items() if k != "tried"}
+                   for u in unread_rows if u["page_id"] not in over]
     return OpenDispatch(
         pages=[
             DispatchPage(

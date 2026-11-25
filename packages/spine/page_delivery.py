@@ -118,6 +118,11 @@ from packages.spine.notify.freeze import send_frozen
 from packages.spine.notify.provider import SendAmbiguous, SendRefused
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.unread import page_not_ended
+
+#: #892, round three: an unread page nothing waits on any more has ENDED and
+#: is owed nothing: no try, no escalation, no expiry into the manual path.
+_NOT_ENDED = page_not_ended("p")
 
 #: PROVISIONAL (ruling 72; exchange/PROVISIONAL_SETTINGS.md, PS-117): the
 #: span after which a send with no recorded answer is declared unknown.
@@ -241,6 +246,7 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
         cur.execute(
             "SELECT p.page_id FROM spine.pages p "
             "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
+            "  AND " + _NOT_ENDED + " "
             "  AND p.stale_sealed_at IS NOT NULL "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
             "    WHERE d.tenant_id = %s AND d.page_id = p.page_id) "
@@ -329,7 +335,7 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
             "WHERE d.tenant_id = %s AND p.tenant_id = %s "
             "  AND d.phase = 'backup' "
             "  AND d.backup_deadline <= clock_timestamp() "
-            "  AND p.acked_at IS NULL "
+            "  AND p.acked_at IS NULL AND " + _NOT_ENDED + " "
             "ORDER BY d.backup_deadline, d.page_id", (tenant_id, tenant_id))
         due = [r[0] for r in cur.fetchall()]
     for page_id in due:
@@ -509,6 +515,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
             "WHERE a.tenant_id = %s AND p.tenant_id = %s "
             "  AND r.tenant_id = %s AND a.try_no = 1 "
             "  AND a.state = 'unknown' AND p.acked_at IS NULL "
+            "  AND " + _NOT_ENDED + " "
             "  AND ((a.slot = 'primary' AND (NOT EXISTS ("
             "    SELECT 1 FROM spine.page_deliveries d WHERE "
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id) "
@@ -550,7 +557,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
             # without cancelling an unanswered bound backup first try.
             "  AND r.tenant_id = %s "
             "  AND d.phase IN ('backup', 'manual_required') "
-            "  AND p.acked_at IS NULL "
+            "  AND p.acked_at IS NULL AND " + _NOT_ENDED + " "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %s AND a.page_id = d.page_id "
             "      AND a.slot = 'backup' AND a.try_no = 1) "
@@ -577,6 +584,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
         cur.execute(
             "SELECT p.page_id FROM spine.pages p "
             "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
+            "  AND " + _NOT_ENDED + " "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
             "    WHERE d.tenant_id = %s AND d.page_id = p.page_id) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
@@ -619,6 +627,9 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
             text = unread.page_text(cur, tenant_id=tenant_id,
                                     page_id=str(page_id))
             if text == "":
+                # nothing it names still waits: the page ENDS (round three)
+                unread.end_if_nothing_waits(cur, tenant_id=tenant_id,
+                                            page_id=str(page_id))
                 out["nothing_waits"] = out.get("nothing_waits", 0) + 1
                 return  # no row, no wire
             if text is not None and slot != "backup":

@@ -134,13 +134,16 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
         ack_minutes = _ack_minutes(cur)
 
     # ── the STALE arm, window-blind: overdue pages seal exactly once ──
+    # (#892, round three: never an unread page that has ENDED because
+    # nothing it named still waits: no page is owed for it)
+    from packages.spine.unread import page_not_ended
     with conn.cursor() as cur:
         cur.execute(
             "SELECT page_id, subject_kind, subject_id, card_id, "
             "       ack_deadline "
-            "FROM spine.pages WHERE tenant_id = %s "
+            "FROM spine.pages p WHERE tenant_id = %s "
             "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
-            "  AND ack_deadline < now()",
+            "  AND ack_deadline < now() AND " + page_not_ended("p"),
             (tenant_id,))
         overdue = cur.fetchall()
     for page_id, subject_kind, subject_id, card_id, deadline in overdue:
