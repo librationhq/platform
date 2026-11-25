@@ -93,8 +93,10 @@ local test authority (`openssl`) only.
 import base64
 import hashlib
 import json
+import os
 import pathlib
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -310,6 +312,138 @@ class TheTerminalHolds(unittest.TestCase):
                 "VALUES (%s,%s,0,%s,'facilities-day',%s,"
                 "now() + interval '2 days')",
                 (tenant, card, state, cur.fetchone()[0]))
+
+    def test_a_busy_card_entering_proof_is_named_and_its_neighbor_can_seal(self):
+        tenant = "00000000-0000-4000-8000-000000007142"
+        conn = self._campus(tenant, "terminal-entering-proof")
+        conn.execute("SET ROLE spine_app")
+        busy = self._card(conn, tenant, base="active")
+        ready = self._card(conn, tenant, base="resolved_pending_proof")
+        dsn = psycopg.conninfo.make_conninfo(
+            db_util.DSN, options="-c role=spine_app -c lock_timeout=200ms")
+
+        def beat():
+            proc = subprocess.run(
+                [sys.executable, "-m", "packages.spine.worker", "--once"],
+                cwd=db_util.REPO, check=True, text=True, capture_output=True,
+                timeout=30, env={"PATH": os.environ["PATH"], "SPINE_DATABASE_URL": dsn,
+                                 "SPINE_TENANT_ID": tenant, "SPINE_LOCAL_TSA_DIR": self.tsa})
+            line, = [s for s in proc.stderr.splitlines() if s.startswith("beat: {")]
+            return json.loads(line.removeprefix("beat: "))
+
+        def finalized():
+            return dict(conn.execute(
+                "SELECT card_id::text, count(*) FROM spine.events WHERE tenant_id = %s "
+                "AND literal = 'card.proof_finalized' GROUP BY card_id", (tenant,)))
+
+        with conn.transaction():
+            conn.execute("SELECT card_id FROM spine.cards WHERE tenant_id = %s "
+                         "AND card_id = %s FOR NO KEY UPDATE", (tenant, busy))
+            first = beat()
+            first_seals = finalized()
+            self.assertEqual(self._base(conn, tenant, busy), "active")
+        retry = beat()
+        idle = beat()
+        self.assertEqual(finalized(), {busy: 1, ready: 1})
+        self.assertEqual(idle["terminal"]["resolved"], 0)
+        self.assertIsNotNone(first.get("terminal"), first.get("errors"))
+        self.assertEqual(first["terminal"]["resolved"], 1)
+        self.assertEqual(first_seals, {ready: 1})
+        held, = first["terminal"]["held"]
+        self.assertEqual((held["card_id"], held["layer"]), (busy, "contention"))
+        self.assertIn("LockNotAvailable", held["detail"])
+        self.assertEqual(retry["terminal"]["resolved"], 1)
+
+    def test_only_a_lock_refusal_is_a_per_card_hold_when_entering_proof(self):
+        tenant = "00000000-0000-4000-8000-000000007143"
+        conn, _, card = self._gate(tenant, "terminal-entry-refusals")
+        conn.execute("SET ROLE spine_app")
+        seams = {"tenant_id": tenant, "sign": self.sign, "trusted_ca_pem": self.ca}
+
+        def beat_with(error):
+            with mock.patch.object(worker, "commit_action", side_effect=error) as commit:
+                result = worker.beat(conn, **seams)
+            commit.assert_called_once_with(conn, tenant, card, "resolve_pending_proof", None,
+                                           expect_base="active", expect_resolve="verified_resolved")
+            return result
+
+        other = beat_with(RuntimeError("fictional transition failure"))
+        self.assertNotIn("terminal", other)
+        self.assertEqual(other["errors"]["terminal"], "RuntimeError: fictional transition failure")
+        deadlock = beat_with(psycopg.errors.DeadlockDetected("deadlock detected"))
+        self.assertNotIn("terminal", deadlock["errors"])
+        self.assertEqual(deadlock["terminal"]["held"], [{
+            "card_id": card, "action": "resolve_pending_proof", "layer": "contention",
+            "detail": "DeadlockDetected: deadlock detected"}])
+        self.assertEqual(self._base(conn, tenant, card), "active")
+        self.assertEqual(self._sealed(conn, tenant), 0)
+
+    def test_the_worker_log_distinguishes_a_busy_card_from_missing_proof(self):
+        tenant = "00000000-0000-4000-8000-000000000704"
+        conn = self._campus(tenant, "terminal-lock-log")
+        card = self._card(conn, tenant, base="resolved_pending_proof")
+        # This second fictional card has no events to prove. Its evidence
+        # is absent from the start; the worker must preserve that refusal.
+        other = conn.execute(
+            "INSERT INTO spine.cards (tenant_id, base, resolve, protect, created_at) "
+            "SELECT tenant_id, 'resolved_pending_proof', 'verified_resolved', "
+            "'protect_complete', created_at + interval '1 second' FROM spine.cards "
+            "WHERE tenant_id = %s AND card_id = %s RETURNING card_id::text", (tenant, card)
+        ).fetchone()[0]
+        options = "-c role=spine_app -c lock_timeout=150ms"
+        dsn = psycopg.conninfo.make_conninfo(db_util.DSN, options=options)
+
+        def beat_line():
+            proc = subprocess.run(
+                [sys.executable, "-m", "packages.spine.worker", "--once"],
+                cwd=db_util.REPO, text=True, capture_output=True, timeout=30,
+                env={"PATH": os.environ["PATH"], "SPINE_DATABASE_URL": dsn,
+                     "SPINE_TENANT_ID": tenant, "SPINE_LOCAL_TSA_DIR": self.tsa})
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            line, = [s for s in proc.stderr.splitlines() if s.startswith("beat: {")]
+            return json.loads(line.removeprefix("beat: "))["terminal"]
+
+        conn.execute("SET ROLE spine_app")
+        self.assertEqual(conn.execute("SELECT current_user").fetchone()[0], "spine_app")
+        with conn.transaction():
+            conn.execute("SELECT card_id FROM spine.cards WHERE tenant_id = %s "
+                         "AND card_id = %s FOR UPDATE", (tenant, card))
+            first = beat_line()
+            self.assertEqual(first["resolved"], 0)
+            self.assertEqual(self._sealed(conn, tenant), 0)
+            self.assertEqual(self._base(conn, tenant, card), "resolved_pending_proof")
+        self.assertEqual([h["card_id"] for h in first["held"]], [card, other])
+        busy, missing = first["held"]
+        self.assertEqual(busy["layer"], "contention", busy)
+        self.assertIn("LockNotAvailable: canceling statement due to lock timeout", busy["detail"])
+        self.assertEqual(missing, {"card_id": other, "layer": "seal",
+                                   "detail": "ValueError: a Merkle root over no events is not a checkpoint"})
+
+        retry = beat_line()
+        self.assertEqual((retry["resolved"], retry["held"]), (1, [missing]))
+        self.assertEqual(self._base(conn, tenant, card), "resolved")
+        self.assertEqual(self._base(conn, tenant, other), "resolved_pending_proof")
+        self.assertEqual(beat_line()["resolved"], 0)
+        sealed = conn.execute(
+            "SELECT card_id::text FROM spine.events WHERE tenant_id = %s "
+            "AND literal = 'card.proof_finalized'", (tenant,)).fetchall()
+        self.assertEqual(sealed, [(card,)])
+
+    def test_a_deadlock_refusal_keeps_the_same_card_pending_until_retry(self):
+        tenant = "00000000-0000-4000-8000-000000000705"
+        conn = self._campus(tenant, "terminal-deadlock-report")
+        card = self._card(conn, tenant, base="resolved_pending_proof")
+        conn.execute("SET ROLE spine_app")
+        seams = {"tenant_id": tenant, "sign": self.sign, "trusted_ca_pem": self.ca}
+        error = psycopg.errors.DeadlockDetected("deadlock detected")
+        with mock.patch.object(worker, "_checkpoint_over", side_effect=error):
+            held = worker.beat(conn, **seams)["terminal"]
+        self.assertEqual(held["held"], [{"card_id": card, "layer": "contention",
+                                        "detail": "DeadlockDetected: deadlock detected"}])
+        self.assertEqual((held["resolved"], self._sealed(conn, tenant)), (0, 0))
+        self.assertEqual(self._base(conn, tenant, card), "resolved_pending_proof")
+        self.assertEqual(worker.beat(conn, **seams)["terminal"]["resolved"], 1)
+        self.assertEqual(self._sealed(conn, tenant), 1)
 
     def test_a_FLIPPED_BYTE_in_a_stored_token_HOLDS_the_card_and_NAMES_the_layer(
             self):

@@ -249,8 +249,16 @@ def screen_calls(text):
     for name, method in helpers.items():
         if re.search(rf"\b{name}\(\s*url\b", code):
             prop_method = method
+    # A name the file binds to the console's read hook
+    # (`web/src/console/session.ts::useConsoleRead`, ruling 213, #534) is a
+    # fetch of its one argument, GET: since every console read needs the
+    # seat, each screen's reads go through it so a 401 ends the session.
+    reads = {m.group(1) for m in re.finditer(
+        r"\bconst\s+(\w+)\s*=\s*useConsoleRead\(\s*\)", code)}
+    fetching = "|".join(["fetch", *sorted(reads)])
     fetched_names = {}
-    for m in re.finditer(r"\bfetch\(\s*([A-Za-z_]\w*)\s*([,)])", code):
+    for m in re.finditer(rf"\b(?:{fetching})\(\s*([A-Za-z_]\w*)\s*([,)])",
+                         code):
         fetched_names[m.group(1)] = (method_after(m.end() - 1)
                                      if m.group(2) == "," else "GET")
     calls = []
@@ -262,7 +270,7 @@ def screen_calls(text):
         if before.endswith("fetch("):
             method = method_after(end)
         elif m := re.search(r"\b(\w+)\($", before):
-            method = helpers.get(m.group(1))
+            method = "GET" if m.group(1) in reads else helpers.get(m.group(1))
         elif before.endswith("url={") and prop_method:
             method = prop_method
         elif before.endswith("href={"):

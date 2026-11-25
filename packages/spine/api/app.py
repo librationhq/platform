@@ -25,7 +25,7 @@ from typing import Literal
 from urllib.parse import parse_qs
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -116,8 +116,11 @@ app.include_router(console_router)
 # THE HUMAN'S SEAT — the operator session seam + the acting-plane guard, in its
 # OWN module for the same reason the console read edge is: this shared file
 # stays one include line per arc, not one hunk per route. `session` does not
-# import this module, so no cycle. It gates the ACTING plane only (its guard,
-# `require_operator`); every READ above stays the declared T0 posture.
+# import this module, so no cycle. Its guard, `require_operator`, gates the
+# ACTING plane and, since ruling 213 (2026-10-01; landed 2026-11-24, #534),
+# every console READ as well: ~~"every READ above stays the declared T0
+# posture"~~ is retired. The queue and evidence reads below carry it on their
+# decorators.
 from packages.spine.api.session import router as session_router  # noqa: E402
 
 app.include_router(session_router)
@@ -751,9 +754,15 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                         headers=dict(_PAGE_HEADERS))
 
 
-@app.get("/api/console/queue", response_model=QueuePage)
+@app.get("/api/console/queue", response_model=QueuePage,
+         dependencies=[Depends(session.require_operator)])
 def console_queue() -> QueuePage:
     """The operator's queue — this system's FIRST read path.
+
+    **BEHIND `require_operator`** since ruling 213 (2026-10-01, landed
+    2026-11-24, #534): it serves a member's own words (`content_text`), and
+    every console read now answers a witnessed seat of this campus or
+    nobody.
 
     Every endpoint before this one was a write. Reading is where the
     reporter shield stops being an invariant of the store and becomes an
@@ -779,7 +788,8 @@ def console_queue() -> QueuePage:
 
 
 @app.get("/api/console/cards/{card_id}/evidence",
-         response_model=list[EvidenceRow])
+         response_model=list[EvidenceRow],
+         dependencies=[Depends(session.require_operator)])
 def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
     """WHY the system concluded what it did, for one card.
 
@@ -797,9 +807,15 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
     This endpoint decides NOTHING about what may be seen. The shield
     resolves inside the view at read time (X-2) — including for content
     the member has since erased — and `read_evidence` only carries the
-    tenant context and the reduced role. **Like its sibling, it is
-    UNAUTHENTICATED (Q-13):** §6 declares Phase-1-local auth a non-goal,
-    and that is a declared posture, not an oversight.
+    tenant context and the reduced role.
+
+    **BEHIND `require_operator`, LIKE ITS SIBLING** (ruling 213,
+    2026-10-01: *"Every console route requires a witnessed operator
+    session"*; landed 2026-11-24, #534). ~~"Like its sibling, it is
+    UNAUTHENTICATED (Q-13): §6 declares Phase-1-local auth a non-goal, and
+    that is a declared posture, not an oversight."~~ — retired with the
+    posture it described. The gate decides WHO may ask; the view still
+    decides what is withheld from them.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
