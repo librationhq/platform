@@ -131,6 +131,11 @@ app.include_router(oncall_pages_router)
 # catch-all), and the shield seats' read and acts on what was asked.
 from packages.spine.api.ask_door import router as ask_router  # noqa: E402
 app.include_router(ask_router)
+# (round two, #948, item E1) the door's six headers on EVERY response under
+# `/ask`, those the framework answers too, and no trailing-slash redirect
+# (its `Location` would carry her link)
+from packages.spine.api.ask_door import DoorPolicy  # noqa: E402
+app.add_middleware(DoorPolicy)
 from packages.spine.api.record_requests_api import router as record_requests_router  # noqa: E402,E501
 app.include_router(record_requests_router)
 

@@ -1598,9 +1598,12 @@ class DoorPolicy(_Door):
                 self.assertTrue(token not in r.headers.get("location", ""),
                                 f"{name} sends her link onward")
         self.assertEqual(answers["unavailable"].status_code, 503)
-        self.assertEqual(answers["trailing slash"].status_code, 404)
+        # the trailing slash is answered as the path without it: her page,
+        # with no redirect and no `Location` at all
+        self.assertEqual(answers["trailing slash"].status_code, 200)
+        self.assertNotIn("location", answers["trailing slash"].headers)
         self.assertEqual(answers["trailing slash"].content,
-                         self.client.get("/ask/" + "A" * 43).content)
+                         self.client.get(f"/ask/{token}").content)
 
 
 class States(_Flooding):

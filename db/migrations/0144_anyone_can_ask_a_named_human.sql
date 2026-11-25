@@ -10,7 +10,9 @@
 --   (1) spine.record_requests: one row per question asked at `/ask`. It
 --       holds the sha256 of her link's 32 random bytes and never the link;
 --       her words until the scrub; the damper's content key of her words
---       while they are held (identical words fold into an open request);
+--       while they are held (identical words inside the window are GROUPED
+--       with an open request in the seats' list, `folded_into`, and nothing
+--       else reads the group: round two, decision B);
 --       whether her words tripped the wire (recorded, never acted on: no
 --       report is filed from a question); which shield seat it is routed to;
 --       the clock's escalation; the officer's recorded pass to the backup;
@@ -124,9 +126,11 @@ CREATE TABLE spine.record_requests (
         pass_reason IS NULL
         OR pass_reason IN ('may_concern_me', 'conflict_of_interest',
                            'cannot_answer_in_time')),
+    -- a pass goes to the backup; the clock goes to the backup only when an
+    -- active seat holds the role (round two, decision A), so an escalated
+    -- request may stay with the officer
     CONSTRAINT record_request_backup_holds_it CHECK (
-        (escalated_at IS NULL AND passed_at IS NULL)
-        OR routed_to = 'shield_backup'),
+        passed_at IS NULL OR routed_to = 'shield_backup'),
     CONSTRAINT record_request_interim_is_whole CHECK (
         (interim_class IS NULL) = (interim_by IS NULL)
         AND (interim_class IS NULL) = (interim_at IS NULL)),
@@ -204,10 +208,9 @@ BEGIN
                 MESSAGE = 'a record request is filed waiting, with the '
                           'officer, unanswered';
         END IF;
-        IF NEW.words IS NULL AND NEW.folded_into IS NULL THEN
+        IF NEW.words IS NULL THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
-                MESSAGE = 'a record request is filed with her words, unless '
-                          'it folds into an open request with the same words';
+                MESSAGE = 'a record request is filed with her words';
         END IF;
         RETURN NEW;
     END IF;

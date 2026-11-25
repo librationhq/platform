@@ -61,9 +61,13 @@ passed on, for ever. So:
 **THE CLOCK** (`sweep`, the worker's `record_request_clock` organ): a request
 nobody has answered at all when `record_request_answer_escalation` runs out
 (240 minutes, PROVISIONAL under ruling 209, the appeal clock's number) is
-re-routed to the backup and marked escalated; the page lane
-(`paging.sweep_pages`, arm 1, after hours only, the appeals' gate) pages the
-on-call once for it. Worst case, stated: asked at 09:00 on a weekday, passed
+marked escalated, and re-routed to the backup when an active seat holds the
+backup's role (round two, decision A: never to a backup who has left); the
+page lane (`paging.sweep_pages`, arm 1, after hours only, the appeals' gate)
+pages the on-call once for it. While NO active seat holds either shield
+role, nobody can read her question: the page lane pages the on-call at once,
+at any hour, for every unanswered request, and her page says nobody can read
+it yet (N-13). Worst case, stated: asked at 09:00 on a weekday, passed
 to the backup at 13:00, first page at 18:00; and on a campus with no on-call
 contact, no page at all (issue #922). The same organ removes her words at the
 earlier of a final answer plus `RETENTION_DAYS` and her request plus
@@ -71,19 +75,22 @@ earlier of a final answer plus `RETENTION_DAYS` and her request plus
 and its state are kept. The guard in the migration admits the removal only
 then, with the same two numbers.
 
-**FLOODS** (REFUTATION-2 point 7). There is no identity, so there is no
-per-person limit. Identical words (`damper.content_key`) inside
-`FOLD_MINUTES` of an open request fold into it: one item for the seat, the
-folded askers' pages following it, except that a class about one person's
-proof (`answered_after_proof`, `not_proved`) is never shown to another: a
-folded asker reads A-1 instead. Past `FLOOD_PER_HOUR` new requests in an
-hour, a flood episode opens and marks every new request until a seat closes
-it: one page for the episode (never one an hour, never one per request), and
-a seat may give the marked set one recorded bulk `not_a_record_request`.
-Every request is still stored.
+**GROUPS AND FLOODS** (REFUTATION-2 point 7; round two, decisions B and C).
+There is no identity, so there is no per-person limit. Identical words
+(`damper.content_key`) inside `FOLD_MINUTES` of an open request are GROUPED
+with it (`folded_into`, the column's old name) in the seats' list, and that
+is all the group does: each request keeps her own words, her own clock, her
+own pages, her own controls, and her page reads only her own state, as a
+fresh request reads. Past `FLOOD_PER_HOUR` new requests in an hour, grouped
+or not, a flood episode opens and marks every new request until a seat
+closes it: one page for the episode (never one an hour, never one per
+request), and a seat may give the marked requests that have no answer of any
+kind one recorded bulk `not_a_record_request`. Closed without it, each
+marked request is paged on its own clock. A close and a filing take the
+campus's advisory lock. Every request is still stored.
 
-ponytail: the list a seat reads is the newest `LIST_LIMIT` unfolded requests;
-paging it is owed when a campus holds more.
+ponytail: the list a seat reads is the newest `LIST_LIMIT` ungrouped
+requests; paging it is owed when a campus holds more.
 """
 from __future__ import annotations
 
@@ -230,6 +237,30 @@ def fictional(conn, tenant_id: str) -> bool:
     return bool(row and row[0])
 
 
+#: The campus's advisory lock: a filing and a flood's close each take it, so
+#: neither decides on the other's half-done state.
+_LOCK = ("SELECT pg_advisory_xact_lock(hashtextextended("
+         "'record_requests:' || %s, 0))")
+
+
+def _seats(conn, tenant_id: str) -> tuple[list[str], list[str]]:
+    """The campus's ACTIVE shield officers and backups (`roles.holders`: a
+    seat that has left holds nothing)."""
+    return (roles.holders(conn, tenant_id=tenant_id, role="shield_officer"),
+            roles.holders(conn, tenant_id=tenant_id, role="shield_backup"))
+
+
+def anyone_can_read(conn, tenant_id: str) -> bool:
+    """Whether any active seat holds a shield role on this campus."""
+    officers, backups = _seats(conn, tenant_id)
+    return bool(officers or backups)
+
+
+def _second_seat(conn, tenant_id: str, seat: str) -> bool:
+    """Whether an active seat other than `seat` holds the backup's role."""
+    return any(h != seat for h in _seats(conn, tenant_id)[1])
+
+
 # ── her side ────────────────────────────────────────────────────────────────
 def file_request(conn, *, tenant_id: str, words: str,
                  tripwire: bool) -> tuple[str, str]:
@@ -244,8 +275,10 @@ def file_request(conn, *, tenant_id: str, words: str,
     key = content_key(words)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT pg_advisory_xact_lock(hashtextextended("
-                    "'record_requests:' || %s, 0))", (tenant_id,))
+        cur.execute(_LOCK, (tenant_id,))
+        # the group: an open, ungrouped request with the same words filed
+        # inside the window (the seats' list shows them together; nothing
+        # else reads it)
         cur.execute(
             "SELECT request_id FROM spine.record_requests "
             "WHERE tenant_id = %s AND words_key = %s AND folded_into IS NULL "
@@ -254,13 +287,6 @@ def file_request(conn, *, tenant_id: str, words: str,
             "ORDER BY created_at, request_id LIMIT 1",
             (tenant_id, key, FOLD_MINUTES))
         parent = cur.fetchone()
-        if parent is not None:
-            cur.execute(
-                "INSERT INTO spine.record_requests (tenant_id, request_id, "
-                "token_hash, words, words_key, tripwire, folded_into, "
-                "seal_salt) VALUES (%s, %s, %s, NULL, NULL, %s, %s, %s)",
-                (tenant_id, request_id, digest, tripwire, parent[0], salt))
-            return token, request_id
         cur.execute(
             "SELECT request_id FROM spine.record_requests WHERE tenant_id = %s "
             "AND flood_opens AND flood_closed_at IS NULL", (tenant_id,))
@@ -269,39 +295,40 @@ def file_request(conn, *, tenant_id: str, words: str,
         if episode is not None:
             flood_of = episode[0]
         else:
+            # every request filed in the hour counts, grouped or not:
+            # identical junk is a flood too
             cur.execute(
                 "SELECT count(*) FROM spine.record_requests WHERE "
-                "tenant_id = %s AND folded_into IS NULL "
-                "AND created_at > now() - interval '1 hour'", (tenant_id,))
+                "tenant_id = %s AND created_at > now() - interval '1 hour'",
+                (tenant_id,))
             opens = cur.fetchone()[0] + 1 > FLOOD_PER_HOUR
             flood_of = request_id if opens else None
         cur.execute(
             "INSERT INTO spine.record_requests (tenant_id, request_id, "
-            "token_hash, words, words_key, tripwire, flood_of, flood_opens, "
-            "seal_salt) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (tenant_id, request_id, digest, words, key, tripwire, flood_of,
-             opens, salt))
+            "token_hash, words, words_key, tripwire, folded_into, flood_of, "
+            "flood_opens, seal_salt) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (tenant_id, request_id, digest, words, key, tripwire,
+             parent[0] if parent else None, flood_of, opens, salt))
     return token, request_id
 
 
 _HER_STATE = (
     "SELECT r.request_id, r.final_class, r.interim_class, "
-    "  r.escalated_at IS NOT NULL OR r.passed_at IS NOT NULL, "
-    "  p.final_class, p.interim_class, "
-    "  p.escalated_at IS NOT NULL OR p.passed_at IS NOT NULL "
+    "  r.escalated_at IS NOT NULL OR r.passed_at IS NOT NULL, r.routed_to "
     "FROM spine.record_requests r "
     "JOIN spine.tenants t ON t.tenant_id = r.tenant_id AND t.synthetic "
-    "LEFT JOIN spine.record_requests p ON p.tenant_id = r.tenant_id "
-    "  AND p.request_id = r.folded_into "
     "WHERE r.tenant_id = %s AND r.token_hash = %s")
 
 
 def her_state(conn, *, tenant_id: str, token: str) -> tuple[str, str] | None:
     """(short reference, what her page says) for her link on this fictional
     campus, or None for every link that opens nothing. What her page says is
-    one of `waiting`, `escalated` or an answer class: never her words, never
-    a seat. A folded request follows the request it joined, except that a
-    class about one person's proof reads as `proofing_needed` to her."""
+    an answer class, or what is true of who holds her question at this
+    moment: `escalated` (N-11) only while an active backup holds it,
+    `waiting` (N-10) while an active shield seat can read it, `no_seat`
+    (N-13) when none can. Only her own row is read: a request that shares
+    her words with another never reads the other's state (decision B)."""
     digest = hash_of(token)
     if digest is None:
         return None
@@ -311,14 +338,16 @@ def her_state(conn, *, tenant_id: str, token: str) -> tuple[str, str] | None:
         row = cur.fetchone()
     if row is None:
         return None
-    request_id, final, interim, moved, p_final, p_interim, p_moved = row
+    request_id, final, interim, moved, routed_to = row
     said = final or interim
-    if said is None and (p_final or p_interim):
-        said = p_final or p_interim
-        if said in _PROOF_CLASSES:
-            said = "proofing_needed"
     if said is None:
-        said = "escalated" if (moved or p_moved) else "waiting"
+        officers, backups = _seats(conn, tenant_id)
+        if not (officers or backups):
+            said = "no_seat"
+        elif moved and routed_to == "shield_backup" and backups:
+            said = "escalated"
+        else:
+            said = "waiting"
     return ref(request_id), said
 
 
@@ -343,75 +372,91 @@ def _state(final, interim, escalated, passed) -> str:
     return "waiting"
 
 
+_COLUMNS = (
+    "r.request_id, r.created_at, "
+    "round(extract(epoch FROM now() - r.created_at) / 60)::bigint, "
+    "r.routed_to, r.escalated_at IS NOT NULL, r.passed_at IS NOT NULL, "
+    "r.passed_by, r.pass_reason, r.interim_class, r.interim_by, "
+    "r.final_class, r.final_by, r.words, r.words_scrubbed_at IS NOT NULL, "
+    "r.tripwire, r.flood_of, r.seal_salt")
 _LIST = (
-    "SELECT r.request_id, r.created_at, "
-    "  round(extract(epoch FROM now() - r.created_at) / 60)::bigint, "
-    "  r.routed_to, r.escalated_at IS NOT NULL, r.passed_at IS NOT NULL, "
-    "  r.passed_by, r.pass_reason, r.interim_class, r.interim_by, "
-    "  r.final_class, r.final_by, r.words, r.words_scrubbed_at IS NOT NULL, "
-    "  r.tripwire, r.flood_of, r.seal_salt, "
+    "SELECT " + _COLUMNS + ", "
     "  (SELECT count(*) FROM spine.record_requests f "
     "   WHERE f.tenant_id = r.tenant_id AND f.folded_into = r.request_id) "
     "FROM spine.record_requests r WHERE r.tenant_id = %s "
     "AND r.folded_into IS NULL "
     "ORDER BY (r.final_class IS NULL) DESC, r.created_at DESC, r.request_id "
     "LIMIT %s")
+_MEMBERS = (
+    "SELECT " + _COLUMNS + " FROM spine.record_requests r "
+    "WHERE r.tenant_id = %s AND r.folded_into = %s "
+    "ORDER BY r.created_at, r.request_id LIMIT %s")
 
 
-def list_requests(conn, *, tenant_id: str) -> dict:
+def _item(tenant_id: str, row) -> dict:
+    (request_id, created_at, age, routed_to, escalated, passed, passed_by,
+     pass_reason, interim, interim_by, final, final_by, words, scrubbed,
+     tripwire, flood_of, salt) = row
+    return {
+        "request_id": str(request_id), "reference": ref(request_id),
+        "seal_ref": _tie(salt, tenant_id, request_id),
+        "created_at": created_at.isoformat(), "age_minutes": int(age),
+        "state": _state(final, interim, escalated, passed),
+        "routed_to": routed_to, "escalated": escalated,
+        "passed_by": passed_by, "pass_reason": pass_reason,
+        "interim_class": interim, "interim_by": interim_by,
+        "final_class": final, "final_by": final_by,
+        "words": words, "words_removed": scrubbed, "tripwire": tripwire,
+        "flood": ref(flood_of) if flood_of else None}
+
+
+#: The requests a bulk answer gives `not_a_record_request` to, and the count
+#: the list shows beside it, ONE predicate over `m` and the seat `%(s)s`
+#: (decision C): no answer of any kind, and not a request this seat passed
+#: on (a pass never returns to its officer).
+_UNANSWERED = ("m.final_class IS NULL AND m.interim_class IS NULL "
+               "AND m.passed_by IS DISTINCT FROM %(s)s")
+
+
+def list_requests(conn, *, tenant_id: str, seat: str) -> dict:
     """Every request a shield seat reads (both seats read every one): the
-    newest `LIST_LIMIT` that did not fold, unanswered first, each with its
-    words while they are held and the requests that folded into it; and the
-    campus's open flood episode, if any. Each request carries its TIE to its
-    seals (`seal_ref`), and the episode its tie (`flood_ref`), while its salt
-    is held, and None after the scrub: never the salt itself."""
+    newest `LIST_LIMIT` that head a group, unanswered first, each with its
+    words while they are held and, whole, each request grouped with it
+    (its own reference, state and tie, so a seat can answer the one whose
+    number she gives); the campus's open flood episode, if any, with the
+    count the bulk answer would answer for THIS seat; and whether an active
+    seat other than this one holds the backup's role (`second_seat`: a pass
+    needs one). Each request carries its TIE to its seals (`seal_ref`) and
+    the episode its tie (`flood_ref`) while its salt is held, and None after
+    the scrub: never the salt itself."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(_LIST, (tenant_id, LIST_LIMIT))
         rows = cur.fetchall()
         items = []
-        for (request_id, created_at, age, routed_to, escalated, passed,
-             passed_by, pass_reason, interim, interim_by, final, final_by,
-             words, scrubbed, tripwire, flood_of, salt, folded) in rows:
-            cur.execute(
-                "SELECT request_id, created_at, interim_class, final_class, "
-                "seal_salt "
-                "FROM spine.record_requests WHERE tenant_id = %s "
-                "AND folded_into = %s ORDER BY created_at, request_id "
-                "LIMIT %s", (tenant_id, request_id, FOLDED_LISTED))
-            items.append({
-                "request_id": str(request_id), "reference": ref(request_id),
-                "seal_ref": _tie(salt, tenant_id, request_id),
-                "created_at": created_at.isoformat(),
-                "age_minutes": int(age),
-                "state": _state(final, interim, escalated, passed),
-                "routed_to": routed_to, "escalated": escalated,
-                "passed_by": passed_by, "pass_reason": pass_reason,
-                "interim_class": interim, "interim_by": interim_by,
-                "final_class": final, "final_by": final_by,
-                "words": words, "words_removed": scrubbed,
-                "tripwire": tripwire,
-                "flood": ref(flood_of) if flood_of else None,
-                "folded_count": int(folded),
-                "folded": [{"request_id": str(f), "reference": ref(f),
-                            "seal_ref": _tie(s, tenant_id, f),
-                            "created_at": c.isoformat(),
-                            "interim_class": i, "final_class": fc}
-                           for f, c, i, fc, s in cur.fetchall()]})
+        for row in rows:
+            head, folded = row[:-1], row[-1]
+            cur.execute(_MEMBERS, (tenant_id, head[0], FOLDED_LISTED))
+            items.append({**_item(tenant_id, head),
+                          "folded_count": int(folded),
+                          "folded": [_item(tenant_id, m)
+                                     for m in cur.fetchall()]})
         cur.execute(
             "SELECT o.request_id, o.created_at, "
             "  (SELECT count(*) FROM spine.record_requests m "
             "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id), "
             "  (SELECT count(*) FROM spine.record_requests m "
             "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id "
-            "   AND m.final_class IS NULL), o.seal_salt "
-            "FROM spine.record_requests o WHERE o.tenant_id = %s "
-            "AND o.flood_opens AND o.flood_closed_at IS NULL", (tenant_id,))
+            "   AND " + _UNANSWERED + "), o.seal_salt "
+            "FROM spine.record_requests o WHERE o.tenant_id = %(t)s "
+            "AND o.flood_opens AND o.flood_closed_at IS NULL",
+            {"t": tenant_id, "s": seat})
         floods = [{"flood_id": str(f), "reference": ref(f),
                    "flood_ref": (flood_ref(s, tenant_id, f) if s else None),
                    "opened_at": c.isoformat(), "marked": int(m),
                    "unanswered": int(u)} for f, c, m, u, s in cur.fetchall()]
-    return {"requests": items, "floods": floods}
+    return {"requests": items, "floods": floods,
+            "second_seat": _second_seat(conn, tenant_id, seat)}
 
 
 def answer(conn, *, tenant_id: str, request_id: str, seat: str,
@@ -432,7 +477,9 @@ def answer(conn, *, tenant_id: str, request_id: str, seat: str,
         if row is None:
             raise NotFound(request_id)
         passed_by, interim, final, salt = row
-        if passed_by == seat:
+        # a pass never returns to its officer while an active backup holds
+        # it; if every backup has left, the request is hers to answer again
+        if passed_by == seat and _second_seat(conn, tenant_id, seat):
             raise Refused("passed")
         if final is not None:
             raise Refused("answered")
@@ -477,6 +524,9 @@ def pass_to_backup(conn, *, tenant_id: str, request_id: str, seat: str,
             raise Refused("passed")
         if row[1] is not None:
             raise Refused("answered")
+        if not _second_seat(conn, tenant_id, seat):
+            # nobody could receive it: the request stays hers (decision A)
+            raise Refused("no_backup")
         cur.execute(
             "UPDATE spine.record_requests SET routed_to = 'shield_backup', "
             "passed_at = now(), passed_by = %s, pass_reason = %s "
@@ -492,11 +542,17 @@ def pass_to_backup(conn, *, tenant_id: str, request_id: str, seat: str,
 def close_flood(conn, *, tenant_id: str, flood_id: str, seat: str,
                 answer_all: bool) -> int:
     """A shield seat closes a flood episode (so a later surge pages again),
-    and may give every unanswered request it marked one recorded bulk
-    `not_a_record_request` — skipping any this seat passed on. One seal for
-    the bulk answer. Returns how many requests it answered."""
+    and may give every request it marked that has no answer of any kind one
+    recorded bulk `not_a_record_request`, skipping any this seat passed on
+    (`_UNANSWERED`, the same predicate as the list's count): a seat's own
+    answer is never overwritten (decision C). One seal for the bulk answer.
+    Closed without it, each marked request is paged on its own clock
+    (`paging.sweep_pages`). Takes the campus's lock first, as a filing does.
+    Returns how many requests it answered."""
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        # a filing decides whether an episode is open under this same lock
+        cur.execute(_LOCK, (tenant_id,))
         cur.execute(
             "SELECT flood_closed_at, seal_salt FROM spine.record_requests "
             "WHERE tenant_id = %s AND request_id = %s AND flood_opens "
@@ -509,11 +565,11 @@ def close_flood(conn, *, tenant_id: str, flood_id: str, seat: str,
         answered = 0
         if answer_all:
             cur.execute(
-                "UPDATE spine.record_requests SET "
-                "final_class = 'not_a_record_request', final_by = %s, "
-                "final_at = now() WHERE tenant_id = %s AND flood_of = %s "
-                "AND final_class IS NULL AND passed_by IS DISTINCT FROM %s",
-                (seat, tenant_id, flood_id, seat))
+                "UPDATE spine.record_requests m SET "
+                "final_class = 'not_a_record_request', final_by = %(s)s, "
+                "final_at = now() WHERE m.tenant_id = %(t)s "
+                "AND m.flood_of = %(f)s AND " + _UNANSWERED,
+                {"s": seat, "t": tenant_id, "f": flood_id})
             answered = cur.rowcount
             salt = row[1] or secrets.token_bytes(32)   # see `_sealed_ref`
             _seal(cur, tenant_id, {"flood_ref": flood_ref(salt, tenant_id,
@@ -549,33 +605,37 @@ def _clock_row(cur) -> tuple[int, int]:
 
 
 def sweep(conn, *, tenant_id: str) -> dict:
-    """One pass: every request nobody has answered at all whose clock ran out
-    is re-routed to the backup and marked escalated (one transaction each,
-    re-read under its row lock so an answer that committed first wins); then
-    her words, and the salt with them, are removed wherever their time is up
-    (a folded request, which holds no words, loses its salt then too). On the DATABASE's clock.
+    """One pass: every request nobody has answered at all whose clock ran out,
+    grouped or not, marked by a flood or not, is marked escalated, and
+    re-routed to the backup only when an active seat holds the backup's role
+    (one transaction each, re-read under its row lock so an answer that
+    committed first wins); then her words, and the salt with them, are
+    removed wherever their time is up. On the DATABASE's clock.
     Returns only the counts that moved, so an idle beat logs nothing."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         minutes, version = _clock_row(cur)
         cur.execute(
             "SELECT request_id FROM spine.record_requests "
-            "WHERE tenant_id = %s AND folded_into IS NULL "
+            "WHERE tenant_id = %s "
             "AND final_class IS NULL AND interim_class IS NULL "
             "AND escalated_at IS NULL "
             "AND created_at <= now() - make_interval(mins => %s::integer) "
             "ORDER BY created_at, request_id", (tenant_id, minutes))
         due = [r for (r,) in cur.fetchall()]
     escalated = 0
+    backup = bool(_seats(conn, tenant_id)[1]) if due else False
     for request_id in due:
         with conn.transaction(), conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.record_requests SET escalated_at = now(), "
                 "clock_minutes = %s::numeric, clock_version = %s, "
-                "routed_to = 'shield_backup' WHERE tenant_id = %s "
+                "routed_to = CASE WHEN %s THEN 'shield_backup' "
+                "ELSE routed_to END WHERE tenant_id = %s "
                 "AND request_id = %s AND final_class IS NULL "
                 "AND interim_class IS NULL AND escalated_at IS NULL "
-                "RETURNING 1", (minutes, version, tenant_id, request_id))
+                "RETURNING 1", (minutes, version, backup, tenant_id,
+                                request_id))
             escalated += cur.fetchone() is not None
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)

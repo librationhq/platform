@@ -43,10 +43,13 @@ FLAT_MISS = ("no record request is readable for that id from this seat — it "
              "does not say which, deliberately.")
 REFUSED = {
     "passed": ("this seat passed the request to the backup; it does not "
-               "return to this seat"),
+               "return to this seat while an active backup holds it"),
     "answered": "this request already has that answer, or a final one",
     "closed": "this flood episode is already closed",
     "officer_only": "only the shield officer passes a request to the backup",
+    # (round two, decision A) a pass needs someone to receive it
+    "no_backup": ("no active seat holds the backup's role, so nobody could "
+                  "receive this request: it stays yours to answer"),
 }
 REFERENCE_IS = "a reference for finding the request, never proof of identity"
 
@@ -85,7 +88,8 @@ def read_requests(operator: WitnessedOperator = Depends(require_operator)):
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         _seat(conn, operator)
-        out = rr.list_requests(conn, tenant_id=tenant_id)
+        out = rr.list_requests(conn, tenant_id=tenant_id,
+                               seat=operator.handle)
     return {**out, "reference_is": REFERENCE_IS}
 
 

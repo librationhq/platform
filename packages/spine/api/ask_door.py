@@ -93,6 +93,11 @@ ASK_DRAFTS = {
             "about you. To report a problem, use the report page."),
     "N-12": ("This link does not open a question here. Check that the whole "
              "link was copied."),
+    # (round two, #948, decision A) her page while no active seat holds the
+    # shield officer's or the backup's role: nobody can read her question
+    # (every other seat is refused it). Shown with row 14's seated line.
+    "N-13": ("Your question is saved, but no one at the campus can read it "
+             "yet; please check this page again later."),
 }
 #: The answer classes' sentences (the closed set's four).
 CLASS_SENTENCE = {"proofing_needed": "A-1", "answered_after_proof": "A-2",
@@ -125,6 +130,20 @@ RECEIPT_LABEL = "Your report's status"
 #: Routine labels (the hand's, inside approved behaviour).
 REFERENCE_LABEL = "Reference:"
 NOT_HERE_TITLE = "Not found"
+#: Routine error sentences (the hand's, round two, decision D): each refusal
+#: of her question says why, keeps her words, and says what to do.
+WHY_EMPTY = ("Your question was not sent because it is empty. Write your "
+             "question below and send it again.")
+WHY_TOO_LONG = ("Your question was not sent because it is longer than 2,000 "
+                "characters. Your words are below: shorten them and send it "
+                "again.")
+WHY_UNKEEPABLE = ("Your question was not sent because it had a character this "
+                  "page cannot keep. It has been taken out below: check your "
+                  "words and send it again.")
+#: The report press's refusal (item E4): nothing was filed, and no form here
+#: would file anything.
+REPORT_REFUSED = ("Nothing was sent as a report: the words were empty or could "
+                  "not be kept.")
 
 #: `_PAGE_HEADERS` (app.py; `test_ask_a_named_human` holds them equal) and
 #: the door's policy: the page runs nothing and loads nothing, its forms post
@@ -166,9 +185,49 @@ def _title(guidance: tuple[str, ...]) -> str:
 
 
 def _page(title: str, *parts: str, status: int = 200) -> HTMLResponse:
+    """A page of the door. Its six headers are set by `DoorPolicy`, on this
+    page and on every other response under the door's paths."""
     return HTMLResponse(
         ride_back._html(title, _p(ride_back.SAFETY), *parts),
-        status_code=status, headers=dict(HEADERS))
+        status_code=status)
+
+
+def _under_door(path: str) -> bool:
+    return path == "/ask" or path.startswith("/ask/")
+
+
+class DoorPolicy:
+    """Every response under `/ask` carries the door's six headers (round
+    two, item E1): the pages the door renders and those the framework
+    answers (a deeper path's 404, a method's 405, a validation error).
+    A path under the door that ends in `/` is answered as the same path
+    without it, never redirected: a redirect would carry her link in its
+    `Location` to wherever the browser goes next."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not _under_door(scope["path"]):
+            await self.app(scope, receive, send)
+            return
+        path = scope["path"]
+        if path.endswith("/") and len(path) > len("/ask"):
+            bare = path.rstrip("/") or "/ask"
+            scope = {**scope, "path": bare,
+                     "raw_path": bare.encode("ascii", "replace")}
+        policy = [(k.lower().encode("latin-1"), v.encode("latin-1"))
+                  for k, v in HEADERS.items()]
+        names = {k for k, _v in policy}
+
+        async def with_policy(message):
+            if message["type"] == "http.response.start":
+                kept = [(k, v) for k, v in message.get("headers", [])
+                        if k.lower() not in names]
+                message = {**message, "headers": kept + policy}
+            await send(message)
+
+        await self.app(scope, receive, with_policy)
 
 
 def _heading() -> str:
@@ -244,10 +303,34 @@ def ask_form() -> HTMLResponse:
 
 @router.post("/ask", response_class=HTMLResponse, include_in_schema=False)
 async def ask_file(request: Request) -> HTMLResponse:
-    fields = parse_qs((await request.body()).decode("utf-8", "replace"))
-    words = (fields.get("words") or [""])[0]
+    fields = parse_qs((await request.body()).decode("utf-8", "replace"),
+                      keep_blank_values=True)
+    words = _lines((fields.get("words") or [""])[0])
     base = str(request.base_url).rstrip("/")
     return await run_in_threadpool(_file, words, base)
+
+
+def _lines(words: str) -> str:
+    """Her words as her form counted them: a browser sends each line break
+    as CR LF (the form's newline normalization), the textarea counts it as
+    one (decision D)."""
+    return words.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _why(words: str) -> str:
+    """The one sentence that says why her question was refused."""
+    try:
+        session.storable_text(words)
+    except ValueError:
+        return WHY_UNKEEPABLE
+    if not has_visible_character(words):
+        return WHY_EMPTY
+    return WHY_TOO_LONG
+
+
+def _keepable(words: str) -> str:
+    """Her words, re-shown: what the page cannot keep taken out."""
+    return words.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
 
 
 def _valid(words: str) -> bool:
@@ -271,7 +354,8 @@ def _file(words: str, base: str) -> HTMLResponse:
                 return not_here()
             if not _valid(words):
                 return _page(_title(guidance), *(guidance or (_heading(),)),
-                             _d("N-6"), _form(words), status=422)
+                             _p(_why(words)), _d("N-6"),
+                             _form(_keepable(words)), status=422)
             token, request_id = record_requests.file_request(
                 conn, tenant_id=tenant_id, words=words, tripwire=hit)
     except psycopg.Error as exc:
@@ -310,20 +394,24 @@ def ask_read(token: str) -> HTMLResponse:
     if st is None:
         return refused()
     short, said = st
-    key = {"waiting": "N-10", "escalated": "N-11"}.get(said) \
-        or CLASS_SENTENCE[said]
+    key = {"waiting": "N-10", "escalated": "N-11",
+           "no_seat": "N-13"}.get(said) or CLASS_SENTENCE[said]
     parts = [_heading(), _reference(short), _d(key)]
     if key in SLOTS:
         parts.append(_p(" ".join(SLOTS[key])))
+    if key == "N-13":
+        # nobody can read her question: the seated line for help now
+        parts.append(receipt_door._drafted(ROW_14))
     return _page(ASK_DRAFTS["N-5"], *parts)
 
 
 @router.post("/ask/report", response_class=HTMLResponse,
              include_in_schema=False)
 async def ask_report(request: Request) -> HTMLResponse:
-    fields = parse_qs((await request.body()).decode("utf-8", "replace"))
+    fields = parse_qs((await request.body()).decode("utf-8", "replace"),
+                      keep_blank_values=True)
     return await run_in_threadpool(_report,
-                                   (fields.get("words") or [""])[0])
+                                   _lines((fields.get("words") or [""])[0]))
 
 
 def _report(words: str) -> HTMLResponse:
@@ -341,8 +429,14 @@ def _report(words: str) -> HTMLResponse:
             if not record_requests.fictional(conn, tenant_id):
                 return not_here()
             if body is None:
+                # nothing filed, and no form here: a form on this page would
+                # post to the report door under the question's label (E4)
                 return _page(_title(guidance), *(guidance or (_heading(),)),
-                             _d("N-6"), _form(), status=422)
+                             _p(REPORT_REFUSED),
+                             f"<p><a href=\"/ask\">"
+                             f"{html.escape(ASK_DRAFTS['N-5'])}</a> "
+                             f"<small>{receipt_door.NOT_SEATED}</small></p>",
+                             status=422)
             out = door.submit_report(
                 conn, tenant_id=tenant_id,
                 source_channel=door.MEMBER_WEB_CHANNEL, reporter_ref=None,
