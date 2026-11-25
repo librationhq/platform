@@ -199,7 +199,9 @@ def _under_door(path: str) -> bool:
 class DoorPolicy:
     """Every response under `/ask` carries the door's six headers (round
     two, item E1): the pages the door renders and those the framework
-    answers (a deeper path's 404, a method's 405, a validation error).
+    answers (a deeper path's 404, a method's 405, a validation error), and
+    (round three) a handler's unhandled error, answered here as a 500 with
+    no detail.
     A path under the door that ends in `/` is answered as the same path
     without it, never redirected: a redirect would carry her link in its
     `Location` to wherever the browser goes next."""
@@ -219,15 +221,31 @@ class DoorPolicy:
         policy = [(k.lower().encode("latin-1"), v.encode("latin-1"))
                   for k, v in HEADERS.items()]
         names = {k for k, _v in policy}
+        started = [False]
 
         async def with_policy(message):
             if message["type"] == "http.response.start":
+                started[0] = True
                 kept = [(k, v) for k, v in message.get("headers", [])
                         if k.lower() not in names]
                 message = {**message, "headers": kept + policy}
             await send(message)
 
-        await self.app(scope, receive, with_policy)
+        try:
+            await self.app(scope, receive, with_policy)
+        except Exception:
+            # (round three, D1) an error no handler answered: the server's
+            # own error middleware answers outside this policy, so the 500
+            # is answered here, with the six headers and no detail, and the
+            # error goes on to the server's log as before.
+            if not started[0]:
+                await send({"type": "http.response.start", "status": 500,
+                            "headers": [(b"content-type",
+                                         b"text/plain; charset=utf-8")]
+                            + policy})
+                await send({"type": "http.response.body",
+                            "body": b"Internal Server Error"})
+            raise
 
 
 def _heading() -> str:

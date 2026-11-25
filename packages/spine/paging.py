@@ -283,22 +283,28 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     # ANY HOUR WHEN NO SHIELD SEAT EXISTS (round two, decision A): while no
     # active seat holds the shield officer's or the backup's role, nobody can
     # read her question, so the on-call is paged at once, at any hour, for
-    # every unanswered request (not only one whose clock ran out), under the
-    # same subject, whose words are true of it: nobody answered it. The page
+    # every request with no FINAL answer (not only one whose clock ran out,
+    # and one with an interim answer too: round three, decision B), under the
+    # same subject, whose words are true of it: nobody can finish it. Once
+    # per request, never on every beat (one page per subject). The page
     # stands on the dispatch list, which every signed-in seat reads.
     no_seat = [False]
 
-    def _record_arms(unanswered_only: bool):
+    def _record_arms(no_shield_seat: bool):
         open_flood = (
             "NOT EXISTS (SELECT 1 FROM spine.record_requests o "
             "WHERE o.tenant_id = r.tenant_id AND o.request_id = r.flood_of "
             "AND o.flood_closed_at IS NULL) ")
-        due_now = ("TRUE " if unanswered_only
-                   else "r.escalated_at IS NOT NULL ")
+        # (round three of #948, decision B) with no shield seat, EVERY
+        # request without a FINAL answer is paged, one with an interim
+        # answer included: she was told to call and give her number, and
+        # nobody at the campus can read her request now. Otherwise, a
+        # request with no answer of any kind whose clock ran out.
+        due_now = ("r.final_class IS NULL " if no_shield_seat
+                   else "r.escalated_at IS NOT NULL AND r.final_class IS NULL "
+                        "AND r.interim_class IS NULL ")
         for kind, where in (
-                (RECORD_KIND, due_now + "AND r.final_class IS NULL "
-                              "AND r.interim_class IS NULL AND "
-                              + open_flood),
+                (RECORD_KIND, due_now + "AND " + open_flood),
                 (FLOOD_KIND, "r.flood_opens AND r.flood_closed_at IS NULL ")):
             with conn.cursor() as cur:
                 cur.execute(
@@ -324,12 +330,12 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                     subject_id=subject, card_id=None,
                     contact_ref=contact_ref, channel=channel,
                     ack_minutes=ack_minutes, extra={"kind": kind},
-                    request_id=request_id)
+                    request_id=request_id, interim_too=no_shield_seat)
 
     def _no_seat_arm():
         no_seat[0] = not anyone_can_read(conn, tenant_id)
         if no_seat[0]:
-            _record_arms(unanswered_only=True)
+            _record_arms(no_shield_seat=True)
     _guarded('record requests, no shield seat', _no_seat_arm)
 
     # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 above is
@@ -394,7 +400,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 
     def _record_arm():
         if not no_seat[0]:   # with no shield seat it ran above, at any hour
-            _record_arms(unanswered_only=False)
+            _record_arms(no_shield_seat=False)
     _guarded('record requests', _record_arm)
 
     def _quarantine_arm():
@@ -425,7 +431,8 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 
 def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
           contact_ref, channel, ack_minutes, extra,
-          mark_quarantine=False, request_id=None) -> int:
+          mark_quarantine=False, request_id=None,
+          interim_too=False) -> int:
     """One page: the row, the seal, and (for a quarantine subject) the
     reserved `paged_at` mark — one transaction, mirroring
     `escalation._open`'s three-writes shape. Returns 1 if a page was
@@ -458,12 +465,15 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                 # flood that committed after the arm's read writes no page.
                 # The row is read by `request_id`: the subject is a
                 # commitment, never the request's id.
+                # `interim_too`: the no-shield-seat arm pages a request with
+                # an interim answer too (round three, decision B).
                 cur.execute(
                     "SELECT 1 FROM spine.record_requests WHERE tenant_id = %s "
                     "AND request_id = %s AND CASE WHEN %s THEN "
                     "flood_closed_at IS NULL ELSE final_class IS NULL "
-                    "AND interim_class IS NULL END FOR SHARE",
-                    (tenant_id, request_id, subject_kind == FLOOD_KIND))
+                    "AND (%s OR interim_class IS NULL) END FOR SHARE",
+                    (tenant_id, request_id, subject_kind == FLOOD_KIND,
+                     interim_too))
                 if cur.fetchone() is None:
                     return 0
             cur.execute(

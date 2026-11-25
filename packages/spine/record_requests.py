@@ -553,6 +553,12 @@ def close_flood(conn, *, tenant_id: str, flood_id: str, seat: str,
         assert_session_tenant(cur, tenant_id)
         # a filing decides whether an episode is open under this same lock
         cur.execute(_LOCK, (tenant_id,))
+        # THE MOMENT IT STAMPS IS READ AFTER THE LOCK (round three, D2):
+        # `now()` is this transaction's start, before the wait, so a filing
+        # that committed while the close waited would postdate the bulk
+        # answer and the guard would refuse the close.
+        cur.execute("SELECT clock_timestamp()")
+        (at,) = cur.fetchone()
         cur.execute(
             "SELECT flood_closed_at, seal_salt FROM spine.record_requests "
             "WHERE tenant_id = %s AND request_id = %s AND flood_opens "
@@ -567,9 +573,9 @@ def close_flood(conn, *, tenant_id: str, flood_id: str, seat: str,
             cur.execute(
                 "UPDATE spine.record_requests m SET "
                 "final_class = 'not_a_record_request', final_by = %(s)s, "
-                "final_at = now() WHERE m.tenant_id = %(t)s "
+                "final_at = %(at)s WHERE m.tenant_id = %(t)s "
                 "AND m.flood_of = %(f)s AND " + _UNANSWERED,
-                {"s": seat, "t": tenant_id, "f": flood_id})
+                {"s": seat, "t": tenant_id, "f": flood_id, "at": at})
             answered = cur.rowcount
             salt = row[1] or secrets.token_bytes(32)   # see `_sealed_ref`
             _seal(cur, tenant_id, {"flood_ref": flood_ref(salt, tenant_id,
@@ -577,9 +583,9 @@ def close_flood(conn, *, tenant_id: str, flood_id: str, seat: str,
                                    "answer_class": "not_a_record_request",
                                    "count": answered}, seat)
         cur.execute(
-            "UPDATE spine.record_requests SET flood_closed_at = now(), "
+            "UPDATE spine.record_requests SET flood_closed_at = %s, "
             "flood_closed_by = %s WHERE tenant_id = %s AND request_id = %s",
-            (seat, tenant_id, flood_id))
+            (at, seat, tenant_id, flood_id))
     return answered
 
 
