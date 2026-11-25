@@ -32,7 +32,7 @@ import argparse, os, re, shlex, subprocess, sys, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import attack_status  # noqa: E402  (whose status counts, and which is the newest: the attack's own rule, shared)
+import attack_status  # noqa: E402  (how an identity file is read: the attack's own rule, shared)
 from scan import shown  # noqa: E402  (how an author-chosen text is printed)
 
 CONTEXT = "approval"
@@ -44,11 +44,6 @@ LIMIT = 140  # GitHub's longest status description
 def identity(path=None):
     """-> (creator, unbound_allowed) from road/approval_identity.toml: road/attack_status.py's reading."""
     return attack_status.identity(path or os.path.join(HERE, "approval_identity.toml"))
-
-
-def counting(statuses, who, commit):
-    """The `approval` statuses that count, newest first: road/attack_status.py's `counting`."""
-    return attack_status.counting(statuses, who, commit, CONTEXT)
 
 
 def name_of(words):
