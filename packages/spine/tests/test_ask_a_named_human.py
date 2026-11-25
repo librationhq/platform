@@ -627,12 +627,15 @@ class Pages(_Door):
                          door._PAGE_HEADERS)
         token, _rid, _ = self._asked(f"{WORDS} (headers)")
         self.client.cookies.clear()
-        for r in (self.client.get("/ask"),
-                  self.client.post("/ask", data={"words": f"{WORDS} (h2)"}),
-                  self.client.get(f"/ask/{token}"),
-                  self.client.get("/ask/" + "A" * 43),
-                  self.client.post("/ask", data={"words": " "})):
-            with self.subTest(status=r.status_code, url=str(r.url)[-10:]):
+        # each response by a label, never by its URL: one URL holds her link
+        for name, r in (("the form", self.client.get("/ask")),
+                        ("filed", self.client.post(
+                            "/ask", data={"words": f"{WORDS} (h2)"})),
+                        ("her page", self.client.get(f"/ask/{token}")),
+                        ("refused link", self.client.get("/ask/" + "A" * 43)),
+                        ("refused question", self.client.post(
+                            "/ask", data={"words": " "}))):
+            with self.subTest(response=name, status=r.status_code):
                 self.assertEqual(
                     r.headers["content-security-policy"],
                     "default-src 'none'; style-src 'unsafe-inline'; "
