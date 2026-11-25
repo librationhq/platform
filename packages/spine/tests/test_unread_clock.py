@@ -877,6 +877,36 @@ class D9OnlyWhileNoneIsSet(_Campus):
         self.assertEqual(len(self.unread_texts()), 1)
 
 
+class NoPageForNothing(_Campus):
+    roster = False
+
+    def test_F40_a_batch_whose_reports_were_all_opened_gets_no_page_when_a_contact_is_set(self):
+        """PROPERTY (decision 2): a batch nobody could be paged about, every
+        report of which a seat then opened, gets no page when a contact is
+        set: no page row on the lane, no text. The next report that falls
+        due is paged and texted alone."""
+        card = self.web()
+        self.age(card, M + 1)
+        self.beat(BUSINESS)
+        self.open_card(card)
+        self._sign_in()
+        r = self.client.put("/api/console/oncall/roster",
+                            json={"primary_ref": ONCALL,
+                                  "primary_endpoint": ONCALL_EP})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.client.cookies.clear()
+        self.beat(BUSINESS)
+        self.assertEqual(self.unread_pages(), [],
+                         "a page was written about reports a seat had opened")
+        self.assertEqual(self.unread_texts(), [])
+        later = self.web(who="later@example.edu")
+        self.age(later, M + 1)
+        self.beat(BUSINESS)
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 1)
+        self.assertIn("1 member report(s) waited", texts[0])
+
+
 # ── F36 · the wire is never blamed for the database ──────────────────────
 class TheWireIsNotBlamed(_Campus):
     def test_F36_a_database_error_reading_the_text_is_the_databases_never_the_wires(self):
@@ -1220,9 +1250,11 @@ class TheBatchOrderRace(_Campus):
             worker_thread.join(120)
             _HeldAtTheCampusLock.go = None
         self.assertEqual(errors, [])
+        # (as sets: the page lane's own row is stamped with its writer's
+        # transaction start, so the held worker's page sorts first by it)
         pages = self.unread_pages()
-        self.assertEqual([self.batch_of(p) for p in pages],
-                         [{first}, {second}],
+        self.assertEqual(sorted(sorted(self.batch_of(p)) for p in pages),
+                         sorted([[first], [second]]),
                          "the held worker's batch was never paged")
         texts = self.unread_texts()
         self.assertEqual(len(texts), 2,
