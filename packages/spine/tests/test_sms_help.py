@@ -37,6 +37,15 @@ class SmsHelp(unittest.TestCase):
         cls.addClassCleanup(cls.environment.stop)
         cls.client = TestClient(app)
         cls.addClassCleanup(cls.client.close)
+        # The human intake that reads the queue is a SEAT (ruling 213, #534:
+        # every console read needs one): the seeded seat of migration 0092,
+        # signed in through the real login on its own client, so the SMS
+        # webhook's client stays a stranger's.
+        cls.seat = TestClient(app)
+        cls.addClassCleanup(cls.seat.close)
+        signed = cls.seat.post("/api/console/session/login", json={
+            "handle": "dean-rivera", "password": "meridian-sandbox"})
+        assert signed.status_code == 200, signed.text
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.conn.close)
         with cls.conn.cursor() as cur:
@@ -79,7 +88,7 @@ class SmsHelp(unittest.TestCase):
                 "AND card_id = %s AND literal = 'report.received'",
                 (db_util.TENANT, card))
             self.assertEqual(cur.fetchone()[0]["provenance"], provenance)
-        response = self.client.get("/api/console/queue")
+        response = self.seat.get("/api/console/queue")
         self.assertEqual(response.status_code, 200, response.text)
         cards = [row for row in response.json()["rows"]
                  if row["card_id"] == str(card)]
@@ -159,7 +168,7 @@ class SmsHelp(unittest.TestCase):
         self.assertEqual(payloads[0]["provenance"]["chain"], "relay")
         self.assertIs(payloads[0]["provenance"]["endpoint_matched"], False)
         self.assertEqual(payloads[0]["verification_tier"], "unverified")
-        queue = self.client.get("/api/console/queue")
+        queue = self.seat.get("/api/console/queue")
         self.assertEqual(queue.status_code, 200, queue.text)
         self.assertEqual(queue.json()["backlog"]["waiting"], 1)
         # Advance the fixture's window without changing stored timestamps
@@ -168,5 +177,5 @@ class SmsHelp(unittest.TestCase):
             result = drain_tick(self.conn, tenant_id=db_util.TENANT)
         self.assertEqual(result["drained"], 1)
         self._assert_card("+12015550165", " help ", False)
-        self.assertEqual(self.client.get("/api/console/queue").json()
+        self.assertEqual(self.seat.get("/api/console/queue").json()
                          ["backlog"]["waiting"], 0)

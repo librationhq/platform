@@ -388,32 +388,40 @@ class SessionSeamTest(unittest.TestCase):
         self.assertEqual(good.status_code, 200, good.text)
         self.assertEqual(bad.status_code, 401)
 
-    # ── THE AGGREGATE READS STAY OPEN — the guard gates the acting plane,
-    #    plus the reads that name a person (R3 escalations, the ledger) ───────
-    def test_reads_stay_open_no_session_required(self):
-        # The T0 house posture (declared, §6): the console's AGGREGATE reads
-        # answer without a session. The guard must not have regressed one of
-        # them. No cookie on any of these.
-        posture = self.client.get("/api/console/send-posture")
-        self.assertEqual(posture.status_code, 200, posture.text)
-        queue = self.client.get("/api/console/queue")
-        self.assertEqual(queue.status_code, 200, queue.text)
-        # **THE PERSON-NAMING READS ARE GATED, ASSERTED HERE SO THE SENTENCE
-        # ABOVE STAYS TRUE.** `/escalations` NAMES an unreached person
-        # (`member_ref`, R3, 2026-08-12) and the card LEDGER names who acted
-        # (it carried the reporter's own `actor_ref` when the reckoning's
-        # reporter-shield ruling of 2026-08-27 gated it; since #675 it names
-        # a seat or a machine, never a member) — both refuse with the guard's
-        # flat 401, never a read's own 404, so a blanket "the console reads
-        # answer without a session"
-        # would now be a lie. The behavioural witnesses (the 401 names nobody;
-        # a signed-in seat sees the record) live with the surfaces, in
-        # `test_console_escalations.py` and `test_console_ledger.py`.
-        esc = self.client.get("/api/console/escalations")
-        self.assertEqual(esc.status_code, 401, esc.text)
+    # ── EVERY CONSOLE READ NEEDS A SEAT (ruling 213) ─────────────────────────
+    def test_every_console_read_needs_a_seat(self):
+        """**RULING 213 (2026-10-01), #534** — *"Every console route requires
+        a witnessed operator session; the guard test's open list is
+        emptied."*
+
+        ~~`test_reads_stay_open_no_session_required`~~ stood here and held
+        the OPPOSITE: the T0 house posture (§6) that the console's aggregate
+        reads (`/send-posture`, `/queue`) answer with no session, beside the
+        two person-naming reads already gated (`/escalations`, R3 2026-08-12;
+        the card ledger, the reporter-shield ruling of 2026-08-27). Ruling
+        213 superseded that posture, so the promise it encoded is retired
+        and this is the test of the ruling: the same four reads, no cookie,
+        each the guard's flat 401 and its one sentence — then the same four
+        answered once a seat signs in, so the refusal is the session's and
+        not the route's. Every way of arriving without a seat, for every
+        one of the four reads the ruling closed, is driven in
+        `test_console_reads_need_a_seat.py`.
+        """
+        reads = ("/api/console/send-posture", "/api/console/queue",
+                 "/api/console/escalations")
+        for path in reads:
+            with self.subTest(path=path):
+                r = self.client.get(path)
+                self.assertEqual(r.status_code, 401, r.text)
+                self.assertIn("no witnessed session", r.json()["detail"])
         ledger = self.client.get(
             f"/api/console/cards/{uuid.uuid4()}/ledger")
         self.assertEqual(ledger.status_code, 401, ledger.text)
+        self.assertEqual(self._sign_in().status_code, 200)
+        for path in reads:
+            with self.subTest(path=path, signed_in=True):
+                r = self.client.get(path)
+                self.assertEqual(r.status_code, 200, r.text)
 
     def test_logout_clears_the_cookie(self):
         self._sign_in()

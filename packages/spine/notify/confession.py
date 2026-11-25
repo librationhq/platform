@@ -58,7 +58,9 @@ gate~~ *(corrected 2026-11-04: true only under the census's classes, and only
 while `console_api.py::console_card_notices` is classed by its intended
 audience. That route needs no session at this base and serves this notice's
 signed words and its approval's reason, so anyone holding a card id reads them
-before anyone is told, until ruling 213's QG-1 gates it; root's)*; D-031's
+before anyone is told, until ruling 213's QG-1 gates it; root's. It is gated
+since 2026-11-24, #534: a caller needs a witnessed seat of this campus)*;
+D-031's
 floored early release is not built.
 """
 from __future__ import annotations
