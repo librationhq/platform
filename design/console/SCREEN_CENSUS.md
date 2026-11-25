@@ -24,7 +24,6 @@ docket for top-level sources.
 | `LateDisposition.tsx` | 2026-09-30 | Facts-only preflight. Ruling 252 seats the appeal path. The panel test retains the pending wording list. |
 | `Ledger.tsx` | 2026-08-12 | Sealed-record read under §5.7, with mapped words held under R8. |
 | `Storm.tsx` | 2026-08-28 | Queue screen locked on 2026-08-11. The screen lock preceded sentence sittings. |
-
 | `lexicon.ts` | 2026-08-13 | Maps console vocabulary to ruled sentences. |
 | `reason.ts` | 2026-08-19 | Checks whether an operator's reason has a visible character. |
 | `session.ts` | 2026-11-25 | Holds the console's session, request and draft helpers. |
