@@ -152,8 +152,10 @@ function UnreadCard(
     <li className="unread-card">
       <span className="mono">{c.card_id}</span>
       {c.channel && <> {'·'} <span className="mono">{c.channel}</span></>}
-      {' · '}
-      <span>{c.reason}</span>
+      {/* D2 only while nobody has opened it: the server serves it only for
+          a card nobody had opened when the lane was read, and the seat's
+          own click here opens it, so the row stops saying it at once. */}
+      {!opened && c.reason && <> {'·'} <span>{c.reason}</span></>}
       {opened && <> {'·'} <span>opened</span></>}
       {signedIn && !words && (
         <>
@@ -182,7 +184,7 @@ export function UnreadBatch(
 ) {
   return (
     <div className="unread-batch">
-      <ul aria-label="Reports nobody has opened">
+      <ul aria-label="The reports this page named">
         {batch.cards.map((c) => (
           <UnreadCard key={c.card_id} c={c} signedIn={signedIn} />
         ))}
@@ -194,20 +196,48 @@ export function UnreadBatch(
   )
 }
 
+// DRAFT (A6): operator words, unseated. The unread line's own failed-read
+// lead, listed for seating on issue 639 beside D2, D9 and P1.
+const UNREAD_LINE_UNREAD = 'whether reports wait that nobody can be paged about could not be read'
+
 export function UnreadLine({ signedIn }: { signedIn: boolean }) {
   const [line, setLine] = useState<string | null>(null)
+  const [refused, setRefused] = useState<string | null>(null)
   useEffect(() => {
     if (!signedIn) return
     let live = true
     fetch('/api/console/unread')
-      .then(async (r) => (r.ok ? r.json() : null))
-      .then((got) => {
-        if (live && got && typeof got.line === 'string') setLine(got.line)
+      .then(async (r) => {
+        if (r.ok) return r.json()
+        // the dispatch lane's own form for its failed read: the server's
+        // own `detail` first, the read-fail fallback otherwise
+        const parsed = await r.json().catch(() => null)
+        const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+        throw new Error(detail || `the read failed (${r.status})`)
       })
-      .catch(() => {})
+      .then((got) => {
+        if (!live) return
+        if (got && typeof got.line === 'string') setLine(got.line)
+        else if (!got || got.line !== null) {
+          setRefused('the read answered with no record')
+        }
+      })
+      .catch((err: Error) => { if (live) setRefused(err.message) })
     return () => { live = false }
   }, [signedIn])
-  if (!signedIn || !line) return null
+  if (!signedIn) return null
+  if (refused) {
+    // §7.3 / DON'T 2, as the dispatch lane admits its own failed read: a
+    // line that could not be read is said, NEVER shown as the calm of no
+    // line (the same screen as "nothing waits").
+    return (
+      <p className="escrefused" role="status">
+        <b>{UNREAD_LINE_UNREAD}</b>
+        {` — ${refused}`}
+      </p>
+    )
+  }
+  if (!line) return null
   return (
     <p className="escrefused" role="status">
       <b>{line}</b>
