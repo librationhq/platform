@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -22,7 +23,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from packages.spine.tests.db_util import IMAGE, CONTAINER, remove_container  # noqa: E402
+from packages.spine.tests.db_util import IMAGE, _create_container, remove_container  # noqa: E402
 
 PLACEHOLDER = '(computed by the apply harness at apply time)'
 FIXTURE = f"""BEGIN;
@@ -45,7 +46,7 @@ def psql_proxy() -> int:
     payload = sys.stdin.buffer.read()
     label = os.environ['RELEASE_TEST_LABEL']
     container = os.environ['RELEASE_TEST_CONTAINER']
-    assert container == CONTAINER
+    assert re.fullmatch(r'[0-9a-f]{64}', container)
     assert label.startswith('attempt_') and label[8:].isalnum()
     Path(os.environ['RELEASE_TEST_TRACE']).write_text('psql dispatched\n')
     fault = os.environ.get('RELEASE_TEST_FAULT', '')
@@ -112,14 +113,7 @@ class _MigrationReleaseFixture(unittest.TestCase):
         if not cls.docker or not cls.bash:
             raise RuntimeError('Docker and Bash are required for release tests')
         cls.owner = uuid.uuid4().hex
-        cls.container = CONTAINER
         cls.command(cls.docker, 'image', 'inspect', IMAGE)
-        # Modules run sequentially within a worker. Reset its prior fixture
-        # using the same ownership protocol as every start_db() caller. The
-        # sealed shard sweep can then remove this fixture after forced death.
-        # `remove_container()`, not `stop_db()`: this fixture needs the
-        # container NAME itself free.
-        remove_container()
         cls.temp = tempfile.TemporaryDirectory(prefix='spine-release-test-')
         cls.addClassCleanup(cls.temp.cleanup)
         cls.scratch = Path(cls.temp.name)
@@ -134,17 +128,18 @@ class _MigrationReleaseFixture(unittest.TestCase):
                          'runpy.run_path(' + repr(str(Path(__file__).resolve())) +
                          ', run_name="__main__")\n')
         proxy.chmod(0o755)
-        cls.addClassCleanup(cls.stop_container)
+        cls.addClassCleanup(remove_container)
         # Reap orphaned psql command descendants outside the postmaster: as
         # PID 1, PostgreSQL treats their nonzero exits as server crashes.
-        cls.command(cls.docker, 'run', '-d', '--init', '--pull=never', '--name', cls.container,
-                    '--label', 'libration.release-test-owner=' + cls.owner,
-                    '--network', 'none', '--memory', '1g', '--cpus', '2',
-                    '--pids-limit', '128', '--read-only',
-                    '--tmpfs', '/var/lib/postgresql:rw,nosuid,nodev,size=512m',
-                    '--tmpfs', '/var/run/postgresql:rw,nosuid,nodev',
-                    '--tmpfs', '/tmp:rw,nosuid,nodev',
-                    '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', IMAGE)
+        cls.container = _create_container(
+            '--init', '--pull=never', '--label', 'libration.release-test-owner=' + cls.owner,
+            '--network', 'none', '--memory', '1g', '--cpus', '2',
+            '--pids-limit', '128', '--read-only',
+            '--tmpfs', '/var/lib/postgresql:rw,nosuid,nodev,size=512m',
+            '--tmpfs', '/var/run/postgresql:rw,nosuid,nodev',
+            '--tmpfs', '/tmp:rw,nosuid,nodev',
+            '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', IMAGE)
+        cls.command(cls.docker, 'start', cls.container)
         for _ in range(100):
             if not cls.command(cls.docker, 'exec', cls.container, 'pg_isready',
                                '-h', '127.0.0.1', '-U', 'postgres', check=False).returncode:
@@ -153,24 +148,11 @@ class _MigrationReleaseFixture(unittest.TestCase):
         else:
             raise RuntimeError('Owned PostgreSQL never became ready')
         shape = json.loads(cls.command(cls.docker, 'inspect', cls.container).stdout)[0]
+        assert shape['Config']['Labels']['libration.release-test-owner'] == cls.owner
         assert shape['HostConfig']['NetworkMode'] == 'none'
         assert not shape['HostConfig']['PortBindings']
         print('migration-release:', cls.container, shape['Image'],
               cls.sql('postgres', 'SELECT version()'), flush=True)
-
-    @classmethod
-    def stop_container(cls):
-        inspected = cls.command(cls.docker, 'inspect', '--format',
-                                '{{json .Config.Labels}}', cls.container, check=False)
-        if inspected.returncode:
-            names = cls.command(cls.docker, 'ps', '-a', '--format', '{{.Names}}').stdout.splitlines()
-            if cls.container not in names:
-                return  # Startup failed before creating a container.
-            raise RuntimeError('Could not establish test container ownership for cleanup')
-        if json.loads(inspected.stdout).get('libration.release-test-owner') != cls.owner:
-            raise RuntimeError('Refusing cleanup of an unowned container')
-        cls.command(cls.docker, 'rm', '-f', '-v', cls.container)
-        print('migration-release: cleaned', cls.container, flush=True)
 
     def setUp(self):
         self.processes = []

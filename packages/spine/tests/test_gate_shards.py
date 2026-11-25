@@ -7,11 +7,7 @@
 # invisible in exactly the direction nobody audits, because the number
 # that moved is the number everybody wanted to move.
 #
-# So the ways this could lie or wreck each get a witness — TWENTY-NINE test
-# methods now. **The count is written out because it rotted once:** this
-# header said "four witnesses" while five methods ran, and a header that
-# miscounts its own file is the smallest possible instance of the thing
-# this file exists to stop. Keep this list and the count honest.
+# The ways the gate can misreport a result or damage a fixture each have a witness.
 #   1. a module assigned to NO shard         → the runner must REFUSE
 #   2. a failing test inside a shard         → the runner must exit RED
 #   3. a partition that drifts between runs  → a flake nobody can reproduce
@@ -999,18 +995,40 @@ class TraversalTest(unittest.TestCase):
 
 
 class SweepGuardTest(unittest.TestCase):
-    """**THE SWEEP MUST NEVER EAT A LIVE SHARD'S DATABASE.**
+    """The sweep must preserve other invocations' databases and volumes."""
 
-    The runner removes `spine-intake-test-pg-1..N` at the end of a run,
-    because 35 of the suite's classes never stop the container they
-    started. The witnesses in this very file spawn a nested runner FROM
-    INSIDE A SHARD — so without the `ROOT == REPO` guard, that nested run
-    would `docker rm -f` the container the shard around it is still
-    using, and then print OK. The builder measured exactly that by hand
-    while building the guard; this is that proof made standing, and made
-    incapable of doing the damage it describes (PATH holds a decoy
-    `docker` and nothing else).
-    """
+    def _owned_fixture(self, root, bin_dir, *, interrupt=False):
+        """The fake daemon has one owned ID and an unrelated replacement name."""
+        module = root / "packages" / "spine" / "tests" / "test_scratch.py"
+        receipt = root / "fixture-owner"
+        module.write_text(SCRATCH.format(verdict=(
+            "import os\n"
+            "        from pathlib import Path\n"
+            f"        Path({str(receipt)!r}).write_text(os.getenv('SPINE_TEST_RUN_ID', 'missing') + '\\n')"
+            + ("\n        import time\n        time.sleep(30)" if interrupt else "")
+        )))
+        owned, unrelated = "a" * 64, "b" * 64
+        with (bin_dir / "docker").open("a") as shim:
+            shim.write(f'if [ "$1" = ps ]; then\n'
+                       f'    read owner < "{receipt}"\n'
+                       '    for argument do\n'
+                       '        if [ "$argument" = "label=libration.spine-test-run=$owner" ]; then\n'
+                       f'            printf "%s\\n" {owned}\n'
+                       '            exit 0\n'
+                       '        fi\n'
+                       '    done\n'
+                       f'    printf "%s\\n" {unrelated}\n'
+                       'fi\n')
+        return receipt, owned
+
+    def _assert_owned_sweep(self, receipt, owned, log):
+        token = receipt.read_text().strip()
+        calls = log.read_text().splitlines()
+        self.assertEqual([call for call in calls if call.startswith("rm ")],
+                         [f"rm -f -v {owned}"])
+        self.assertRegex(token, r"^[0-9a-f]{32}$")
+        self.assertTrue(any(call.startswith("ps ") and
+                            f"label=libration.spine-test-run={token}" in call for call in calls))
 
     def test_a_NESTED_run_sweeps_NOTHING_while_a_REAL_one_sweeps_ITS_OWN(self):
         nested = _scratch()
@@ -1034,8 +1052,10 @@ class SweepGuardTest(unittest.TestCase):
         # never worked.
         real = _scratch(its_own_repo=True)
         bin_dir, log = _decoy_docker(real)
+        receipt, owned = self._owned_fixture(real, bin_dir)
         ran = _run(real, runner=real / "evals" / RUNNER.name,
-                   PATH=str(bin_dir), SPINE_SHARD_LOCK=str(real / "lock"))
+                   PATH=str(bin_dir), SPINE_SHARD_LOCK=str(real / "lock"),
+                   SPINE_TEST_RUN_ID="inherited-not-owned")
         self.assertEqual(ran.returncode, 0,
                          f"the real-shaped run did not pass:\n{ran.stdout}"
                          f"\n{ran.stderr}")
@@ -1047,13 +1067,38 @@ class SweepGuardTest(unittest.TestCase):
         # the day the amendment landed. Asserting the exact argv makes the flag
         # a DRIVEN property: drop the `-v` from the block and this witness goes
         # red, instead of the leak going quietly back to being invisible.
-        self.assertIn(
-            "rm -f -v spine-intake-test-pg-1",
-            log.read_text() if log.exists() else "",
-            "a run that owns its containers did NOT sweep them WITH THEIR "
-            "VOLUMES — the decoy sees nothing, so the empty log above proves "
-            "nothing either, and N leaked containers (and N leaked data "
-            "directories) per run is back")
+        self._assert_owned_sweep(receipt, owned, log)
+
+    def test_failure_before_create_has_no_removal_target(self):
+        root = _scratch(its_own_repo=True, verdict='self.fail("before create")')
+        bin_dir, log = _decoy_docker(root)
+        ran = _run(root, runner=root / "evals" / RUNNER.name,
+                   PATH=str(bin_dir), SPINE_SHARD_LOCK=str(root / "lock"))
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertIn("before create", ran.stdout)
+        calls = log.read_text().splitlines()
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0].startswith("ps "), calls)
+
+    def test_interrupted_run_sweeps_its_created_id(self):
+        root = _scratch(its_own_repo=True)
+        bin_dir, log = _decoy_docker(root)
+        receipt, owned = self._owned_fixture(root, bin_dir, interrupt=True)
+        proc = subprocess.Popen(
+            [sys.executable, str(root / "evals" / RUNNER.name)], cwd=root, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            env=_child_env(root, PATH=str(bin_dir), SPINE_SHARD_LOCK=str(root / "lock")))
+        try:
+            _wait_for(receipt, timeout=10)
+            proc.send_signal(signal.SIGTERM)
+            out, err = proc.communicate(timeout=10)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate(timeout=5)
+        self.assertNotEqual(proc.returncode, 0, out + err)
+        self.assertIn("signal", out + err)
+        self._assert_owned_sweep(receipt, owned, log)
 
 
 class GuardWitnessTest(unittest.TestCase):
