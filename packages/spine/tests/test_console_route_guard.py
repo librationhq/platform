@@ -11,7 +11,10 @@
 # The nearest thing this repo had is
 # `test_session.py::test_reads_stay_open_no_session_required`, and it is a
 # FOUR-ROUTE hand-typed spot-check — two open (`/send-posture`, `/queue`), two
-# gated (`/escalations`, the card ledger) — against a surface of 39.
+# gated (`/escalations`, the card ledger) — against a surface of 39. (Since
+# ruling 213 landed, #534, 2026-11-24, that test is
+# `test_every_console_read_needs_a_seat` and all four are gated; this module
+# is still the census.)
 #
 # **DRIVEN, 2026-08-30.** A new `POST /api/console/appeals/{appeal_id}/uphold`
 # with no guard, taking a typed reason from an unauthenticated caller, was
@@ -100,30 +103,13 @@ RATIFIED_PUBLIC: dict[str, str] = {
         "the identity provider's return leg carries the assertion that "
         "BECOMES the session; there is none yet to require",
 
-    # ── THE TWO READS `app.py` DECLARES, both open by recorded posture and
-    #    both re-verified by door H3 (2026-08-27) rather than assumed.
-    "GET /api/console/queue":
-        "the reporter shield's OWN projection (`console.queue`) — it serves "
-        "`card_id` and no `actor_ref` at all, which is the reason door H3 "
-        "gave for leaving it open when it gated the ledger beside it",
-    "GET /api/console/cards/{card_id}/evidence":
-        "declared open (Q-13) and the withholding is INSIDE the read: the "
-        "shield resolves in `console.card_evidence` at read time (X-2), "
-        "including for content the member has since erased, so the view "
-        "withholds rather than the route",
-
-    # ── THE RAIL'S STANDING ROW.
-    "GET /api/console/send-posture":
-        "declared open and re-verified by door H3, 2026-08-27, under "
-        "independent adversarial review: *\"the only other open reads — "
-        "notices, send-posture — carry no reporter contact\"*. **THE "
-        "RESIDUAL, NAMED RATHER THAN IMPLIED AWAY:** `thrown_by` and "
-        "`reason` DO name a human — an operator, and the line they typed "
-        "onto a campus-wide switch. That is staff identity in an official "
-        "act, and no ratified floor here protects it (E5.3 floor 2's "
-        "subject is the REPORTER, and the gated siblings are the reads that "
-        "name a MEMBER or a reporter). Recorded so this entry is never read "
-        "as \"carries nothing about a person\"",
+    # ~~THE TWO READS `app.py` DECLARES (queue, evidence) and THE RAIL'S
+    #   STANDING ROW (send-posture), open by recorded posture and re-verified
+    #   by door H3 (2026-08-27)~~ — RETIRED 2026-11-24 (#534): ruling 213
+    #   (2026-10-01, "Gate every console read") puts every console read
+    #   behind the witnessed operator session. The three left this dict
+    #   with their guard; `test_console_reads_need_a_seat.py` drives each
+    #   one refused without a seat and served to one.
 }
 
 #: **NOT A RATIFICATION. A DOCKET.**
@@ -156,14 +142,17 @@ RATIFIED_PUBLIC: dict[str, str] = {
 #: The test below fires in BOTH directions: a route JOINING this docket is a
 #: new opening nobody ruled, and a route LEAVING it is the cure landing and
 #: this entry going stale. Either is an event a human should be made to see.
-DOCKETED_OPEN: dict[str, str] = {
-    "GET /api/console/cards/{card_id}/notices":
-        "serves NOTICE CONTENT — the signed body, the operator's "
-        "instruction, the named approver and their reason, and the "
-        "recipient count — to a caller with no session. Reviewed 2026-08-27 "
-        "against reporter contact only. OWED: the founder's ruling, the "
-        "same one that gated the ledger beside it",
-}
+#:
+#: **THE RULING CAME, AND THE DOCKET IS EMPTY** (2026-11-24, #534). Ruling
+#: 213 (2026-10-01): *"Every console route requires a witnessed operator
+#: session; the guard test's open list is emptied."* The notices read that
+#: stood here (its reason: *"serves NOTICE CONTENT — the signed body, the
+#: operator's instruction, the named approver and their reason, and the
+#: recipient count — to a caller with no session … OWED: the founder's
+#: ruling"*) is behind `require_operator` now. The dict stays, empty, so the
+#: tripwire below still has a subject: anything written into it is a new
+#: opening, and it fires.
+DOCKETED_OPEN: dict[str, str] = {}
 
 
 def _under_console(path: str) -> bool:
@@ -386,6 +375,85 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
             "column twice is two routes on one key: "
             "test_a_SHADOWED_DUPLICATE_route_is_REFUSED names them)")
 
+    def test_the_ONLY_sessionless_console_routes_are_the_SIGN_IN_SEAM(self):
+        """**RULING 213, BY PROPERTY** (2026-10-01, #534): *"Every console
+        route requires a witnessed operator session; the guard test's open
+        list is emptied."*
+
+        Derived, not typed: every console route the app serves that does
+        not reach `require_operator` must be served by the session seam's
+        own module, and must be one of the four doors a person needs BEFORE
+        a session exists. The literal is the second copy, on purpose (the
+        docket tripwire's mechanism): a fifth open route, or one of the four
+        put behind the guard it exists to mint, moves it.
+        """
+        rows, _unknown = _resolved()
+        ungated = {key: dep for key, dep, _shape in rows
+                   if _under_console(key.split(" ", 1)[1])
+                   and not _is_gated(dep)}
+        self.assertEqual(
+            ["GET /api/console/session/oidc/callback",
+             "GET /api/console/session/oidc/start",
+             "POST /api/console/session/login",
+             "POST /api/console/session/logout"],
+            sorted(ungated),
+            "a console route answers a caller with no session and is not "
+            "one of the four sign-in doors — ruling 213 gates every console "
+            "read; or a sign-in door went behind the guard and nobody can "
+            "sign in")
+        for key, dep in sorted(ungated.items()):
+            with self.subTest(route=key):
+                self.assertEqual(
+                    getattr(dep.call, "__module__", None),
+                    require_operator.__module__,
+                    "a session-less console route is served from outside "
+                    "the session seam")
+        self.assertEqual(sorted(RATIFIED_PUBLIC), sorted(ungated),
+                         "the public exemptions are not exactly the "
+                         "sign-in seam")
+
+    def test_the_tooth_FIRES_both_ways_on_a_PLANT(self):
+        """**THE TOTALITY TOOTH, SHOWN FIRING — test-local plants, removed
+        in `finally`, never in product code.**
+
+        One direction: an ungated read planted under the console prefix is
+        an opening nobody ruled, and the census names it. The other: an
+        exemption written for a route that is gated is a declaration gone
+        stale, and the census names that too. With `DOCKETED_OPEN` empty
+        these are the two ways the tooth above can go red; each is made to
+        happen here, so the tooth cannot be green by seeing nothing.
+        """
+        from fastapi import Depends
+        prefix = sorted(CONSOLE_PREFIXES)[0]
+        opened = f"{prefix}/planted-open-read"
+        gated = f"{prefix}/planted-gated-read"
+
+        def _probe() -> dict:
+            return {}
+
+        app.add_api_route(opened, _probe, methods=["GET"])
+        app.add_api_route(gated, _probe, methods=["GET"],
+                          dependencies=[Depends(require_operator)])
+        try:
+            ungated = {k for k, is_gated in console_routes() if not is_gated}
+            declared = set(RATIFIED_PUBLIC) | set(DOCKETED_OPEN)
+            self.assertEqual(
+                [f"GET {opened}"], sorted(ungated - declared),
+                "an ungated console read planted in the app is not named "
+                "as an opening nobody ruled")
+            stale = declared | {f"GET {gated}"}
+            self.assertEqual(
+                [f"GET {gated}"], sorted(stale - ungated),
+                "an exemption for a gated route is not named as stale")
+        finally:
+            app.router.routes[:] = [r for r in app.router.routes
+                                    if getattr(r, "path", None)
+                                    not in (opened, gated)]
+        self.assertEqual(
+            sorted(set(RATIFIED_PUBLIC) | set(DOCKETED_OPEN)),
+            sorted(k for k, is_gated in console_routes() if not is_gated),
+            "the plants were not removed")
+
     def test_NOTHING_THE_APP_SERVES_IS_SILENTLY_OMITTED(self):
         """**THE REFUSAL TOOTH — a census that cannot classify a shape must
         SAY SO, never drop it.**
@@ -560,12 +628,15 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
         assertion in the file that a quiet edit to the dict cannot satisfy
         by itself.
         """
+        # ~~["GET /api/console/cards/{card_id}/notices"]~~ — the cure landed
+        # (ruling 213, #534, 2026-11-24): the docket is empty, and this
+        # literal is what a quiet addition to it now meets.
         self.assertEqual(
-            ["GET /api/console/cards/{card_id}/notices"],
+            [],
             sorted(DOCKETED_OPEN),
             "the docket of ungated console reads has MOVED. This is not a "
-            "list to edit quietly: read DOCKETED_OPEN's reason, then either "
-            "record the new opening with its own or delete the cured entry")
+            "list to edit quietly: ruling 213 (2026-10-01) emptied it — "
+            "every console route requires a witnessed operator session")
 
     def test_the_WALK_IS_NOT_VACUOUS(self):
         """**THE EMPTY WITNESS, REFUSED FROM BOTH SIDES.**

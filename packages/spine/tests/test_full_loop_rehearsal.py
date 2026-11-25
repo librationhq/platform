@@ -786,6 +786,10 @@ class FullLoopRehearsal(unittest.TestCase):
         self.assertEqual(blind.status_code, 401,
                          "an UNWITNESSED caller approved a notice — the one "
                          "invariant the acting plane exists for")
+        # What the console SHOWS is shown to a seat (ruling 213, #534: the
+        # notices read needs a witnessed seat), so the seat signs in to read
+        # the count it will bind.
+        self._sign_in()
         shown = self.client.get(f"/api/console/cards/{card}/notices")
         self.assertEqual(shown.status_code, 200, shown.text)
         shown_count = shown.json()["notices"][0]["recipient_count"]

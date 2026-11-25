@@ -306,6 +306,10 @@ class RecipientGuided(unittest.TestCase):
         notice, state = self._notice_of(card)
         self.assertEqual(state, "draft",
                          "the machine moved its own draft past the human")
+        # The seat signs in to be shown the words (ruling 213, #534: the
+        # notices read needs a witnessed seat, so being shown them is now
+        # the seat's own act, not anyone's).
+        self._sign_in()
         shown = notices().json()["notices"][0]["words"]
         self.assertEqual(shown["source"], "notice_columns")
         approve = f"/api/console/notices/{notice}/approve"
@@ -380,11 +384,19 @@ class RecipientGuided(unittest.TestCase):
             self.assertIn(line, page.text)
         self.assertEqual(self.client.get(f"/n/{uuid.uuid4()}").status_code,
                          404, "an unknown token is not the flat miss")
+        # ~~the card's open read~~ (ruling 213, #534): the card's read now
+        # refuses a caller with no session, and the seat's own read names no
+        # resident either. The jar is emptied again for the last inch below.
+        bare = self.client.get(f"/api/console/cards/{card}/notices")
+        self.assertEqual(bare.status_code, 401, bare.text)
+        self._sign_in()
         card_read = notices().text
+        self.client.cookies.clear()
         for person in (WREN, OKAFOR, TAM, NADIA):
             for shown_nowhere in (person, EP[person], rows[person][0]):
-                self.assertNotIn(shown_nowhere, card_read,
-                                 "the card's open read names a resident")
+                for read in (bare.text, card_read):
+                    self.assertNotIn(shown_nowhere, read,
+                                     "the card's read names a resident")
 
         # ── ④ THE LAST INCH — the dispatching beat handed the unreached to
         # the seat, and the one read that names them answers only a seat.

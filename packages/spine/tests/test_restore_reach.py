@@ -226,9 +226,11 @@ class RestoreReach(unittest.TestCase):
         exactly 60 vanishes. SABOTAGE (the email window read as 59): 59
         and the row one microsecond inside 60 appear. SABOTAGE (one timeout
         read for both channels): with the SMS legs no longer clock-driven
-        this test stops seeing it, and `test_an_UNSEEDED_timeout_REFUSES`
-        plus the harness's own value pins are what hold the two numbers
-        apart.
+        this test stops seeing it, and nothing here holds the two numbers
+        apart (`test_an_UNSEEDED_timeout_REFUSES` and the value pins check
+        only that each policy row is present and carries its value). What
+        makes the swap harmless is that no row the product writes can show
+        it: an SMS row with an accept moment is either reached or failed.
 
         **THE ROWS' AGES ARE HELD BY CONSTRUCTION, NOT BY A MARGIN (#874).**
         The sweep reads `now()`, the transaction's timestamp, and takes no
