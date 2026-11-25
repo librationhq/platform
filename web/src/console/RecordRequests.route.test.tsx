@@ -244,4 +244,133 @@ describe('the second route, for each of the four acts', () => {
     expect(document.activeElement).toBe(control)
     expect(sent(ACTS[0])).toEqual([])
   })
+
+  // ── what the reviewer's round three found the tests would not notice ──
+  it('Space then Enter commits nothing: the hold stops when the step takes focus', async () => {
+    const a = ACTS[0]
+    const control = await open(a)
+    act(() => { control.focus() })
+    fireEvent.keyDown(control, { key: ' ' })        // a hold begins
+    fireEvent.keyDown(control, { key: 'Enter' })    // the step opens and takes focus
+    expect(step()).not.toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS * 2) })
+    expect(sent(a)).toEqual([])
+  })
+
+  for (const a of ACTS) {
+    it(`${a.name}: a second activation of the hold control while its step is open commits nothing`, async () => {
+      const control = await open(a)
+      fireEvent.click(control)
+      expect(step()).not.toBeNull()
+      fireEvent.click(control)                       // a voice or switch "click" again
+      fireEvent.keyDown(control, { key: 'Enter' })
+      await settle()
+      expect(sent(a)).toEqual([])
+    })
+  }
+
+  it('the answer\'s step shows the class it will record, above Confirm', async () => {
+    const control = await open(ACTS[0])
+    fireEvent.click(control)
+    const group = step() as HTMLElement
+    const shown = within(group).getByText('Not proved')
+    const confirm = within(group).getByRole('button', { name: /^Confirm: / })
+    expect(shown.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('one in-flight state disarms both routes: the hold cannot send while Confirm is in flight, and the reverse', async () => {
+    const a = ACTS[0]
+    const control = await open(a)
+    const finish: ((r: Response) => void)[] = []
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posted.push(String(input))
+        return new Promise<Response>((r) => { finish.push(r) })
+      }
+      return reply(listing)
+    })
+    fireEvent.click(control)
+    fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: /^Confirm: / }))
+    await settle()
+    fireEvent.pointerDown(control)                   // the hold, while Confirm is in flight
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS * 2) })
+    fireEvent.pointerUp(control)
+    expect(sent(a)).toEqual([a.url])
+    finish.forEach((f) => f(reply({ answer_class: 'not_proved' })))
+    await settle()
+    // and the reverse: a hold in flight, then the step
+    fireEvent.pointerDown(control)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.pointerUp(control)
+    expect(sent(a)).toEqual([a.url, a.url])
+    fireEvent.click(control)
+    fireEvent.click(control)
+    const s = step()
+    if (s) fireEvent.click(within(s).getByRole('button', { name: /^Confirm: / }))
+    await settle()
+    expect(sent(a)).toEqual([a.url, a.url])
+    finish.forEach((f) => f(reply({ answer_class: 'not_proved' })))
+    await settle()
+  })
+
+  for (const route of ['the step', 'the hold'] as const) {
+    it(`after a success whose control is gone, focus goes to the status line (${route})`, async () => {
+      posted = []
+      let answered = false
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        if (init?.method === 'POST') {
+          posted.push(String(input))
+          answered = true
+          return reply({ answer_class: 'not_proved' })
+        }
+        return reply(answered
+          ? { ...listing, floods: [], requests: [{ ...request, state: 'answered',
+              final_class: 'not_proved', final_by: 'shield-officer' }] }
+          : { ...listing, floods: [] })
+      })
+      render(<RecordRequests seat={SEAT} />)
+      await screen.findByRole('article')
+      fireEvent.change(screen.getByLabelText('Answer'), { target: { value: 'not_proved' } })
+      vi.useFakeTimers()
+      const control = screen.getByRole('button', { name: ACTS[0].hold })
+      act(() => { control.focus() })
+      if (route === 'the step') {
+        fireEvent.keyDown(control, { key: 'Enter' })
+        fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: /^Confirm: / }))
+      } else {
+        fireEvent.pointerDown(control)
+        await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+      }
+      await settle()
+      await settle()
+      expect(control.isConnected).toBe(false)
+      const status = screen.getByRole('status')
+      expect(document.activeElement).toBe(status)
+      expect(status.textContent).toContain('Answer recorded for aaaaaaaa')
+    })
+  }
+
+  it('after a refusal, focus stays on the hold and the status line reads the refusal', async () => {
+    posted = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') { posted.push(String(input)); return reply({ detail: 'no' }, 409) }
+      return reply(listing)
+    })
+    render(<RecordRequests seat={SEAT} />)
+    await screen.findByRole('article')
+    fireEvent.change(screen.getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    vi.useFakeTimers()
+    const control = screen.getByRole('button', { name: ACTS[0].hold })
+    fireEvent.click(control)
+    fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: /^Confirm: / }))
+    await settle()
+    expect(document.activeElement).toBe(control)
+    expect(screen.getByRole('status').textContent).toContain('Refused')
+  })
+
+  it('the bulk act\'s weight note is true: the requests this seat passed on are skipped', async () => {
+    const control = await open(ACTS[3])
+    const note = document.getElementById(control.getAttribute('aria-describedby') as string)
+    expect(note?.textContent).toMatch(/except those you passed on/)
+  })
 })

@@ -1624,6 +1624,24 @@ class DoorPolicy(_Door):
             [w for w in ("fictional fault", "RuntimeError", "Traceback")
              if w in r.text], [], "the 500 carries the error's detail")
 
+    def test_the_doors_error_still_reaches_the_servers_log(self):
+        """Round three, the reviewer's s04: the door answers the 500 itself,
+        and the error goes on past it to the server, which logs it. Held at
+        the server's own boundary: a client that surfaces what the server
+        raises receives the handler's error, not a quiet 500."""
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api import ask_door
+        from packages.spine.api.app import app
+        loud = TestClient(app, raise_server_exceptions=True)
+        self.addCleanup(loud.close)
+        with mock.patch.object(ask_door, "_file",
+                               side_effect=RuntimeError("fictional fault")):
+            with self.assertRaises(RuntimeError,
+                                   msg="the door swallowed the error: the "
+                                       "server's log never sees it"):
+                loud.post("/ask", data={"words": f"{WORDS} (logged)"})
+
     def test_every_response_under_the_door_carries_the_policy(self):
         """Every response under `/ask` carries the six headers, those the
         door renders and those it does not: a trailing slash (never a
@@ -1755,6 +1773,19 @@ class Rounds3(_Door):
         self._return(OFFICER)
         self.assertEqual(_states(html.unescape(self._her(token))), ["A-1"])
 
+    def test_a_backup_alone_is_a_shield_seat(self):
+        """Round three, the reviewer's s07: the officer has left and the
+        backup is active. That is not "no shield seat": the page lane does
+        not page her fresh request at once in business hours, and her page
+        says a person has her question."""
+        self._leave(OFFICER)
+        token, rid, _ = self._asked(f"{WORDS} (the backup alone)")
+        self._beat(BUSINESS, FakeWire())
+        self.assertEqual(self._pages_of(self._subject(rid)), 0,
+                         "a campus with an active backup was paged as one "
+                         "with no shield seat")
+        self.assertEqual(_states(html.unescape(self._her(token))), ["N-10"])
+
     def test_a_final_answer_with_no_seat_pages_nobody(self):
         """The no-seat arm's bound: a request with a FINAL answer is told
         already; it is never paged."""
@@ -1766,9 +1797,13 @@ class Rounds3(_Door):
         self.assertEqual(self._pages_of(self._subject(rid)), 0)
 
 
-def _waiting_on_a_lock(conn, like, bound=30):
+def _waiting_on_a_lock(conn, like, lane, bound=30):
     """A bounded poll of a named condition (the appeal clock's own helper):
-    a backend waiting on a lock while running a statement matching `like`."""
+    a backend waiting on a lock while running a statement matching `like`,
+    while `lane` (the thread running the act under test) is still running.
+    If the act finished without ever waiting, that is the PRODUCT's fault
+    (it did not take the lock a filing holds), and the failure says so; only
+    a wait that never came while the act still ran is left unexplained."""
     import time
     deadline = time.monotonic() + bound
     while True:
@@ -1777,8 +1812,15 @@ def _waiting_on_a_lock(conn, like, bound=30):
             "'Lock' AND query ILIKE %s", (like,)).fetchone()[0]
         if got >= 1:
             return
+        if not lane.is_alive():
+            raise AssertionError(
+                "the close finished without waiting for the campus lock a "
+                "filing holds: it does not take that lock, so it decides on a "
+                "filing's half-done state")
         if time.monotonic() > deadline:
-            raise AssertionError("fixture: the close never waited")
+            raise AssertionError(
+                "the close neither finished nor waited on the campus lock in "
+                f"{bound} s: it is blocked on something else")
         time.sleep(0.02)
 
 
@@ -1827,7 +1869,7 @@ class CloseWaits(_Flooding):
                 conn.close()
         lane = threading.Thread(target=close)
         lane.start()
-        _waiting_on_a_lock(self.conn, "%pg_advisory_xact_lock%")
+        _waiting_on_a_lock(self.conn, "%pg_advisory_xact_lock%", lane)
         late = str(uuid.uuid4())
         _t, digest = rr.new_token()
         holder.execute(
