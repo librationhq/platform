@@ -82,8 +82,11 @@ campus: this receipt is keyed by the operator-session secret
 holds; a dedicated receipt key held as current-plus-previous, or a stored
 per-report token, is owed first (PR-184)." Also owed then: an access log that
 does not keep the request path, which today records the receipt as it records
-`/n/{token}` (PLAN-V2 §1.8). The receipt carries the report id in clear; it
-names nothing the open queue does not serve today (Q-13). Two more ceilings,
+`/n/{token}` (PLAN-V2 §1.8). The receipt carries the report id in clear;
+~~it names nothing the open queue does not serve today (Q-13)~~ (2026-11-24,
+#534: ruling 213 gated the queue, so no console read serves the report id to
+a caller without a seat any more; the receipt is now where it rides in clear).
+Two more ceilings,
 named (door 4818's A5; door 5087's A4; 2026-10-12): a receipt never expires
 (PLAN-V2 F-6, his to set); and with `SPINE_SESSION_SECRET` unset each process
 signs with its own ephemeral key (`session._secret`), so a receipt stops

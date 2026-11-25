@@ -634,16 +634,15 @@ class ConfessionToldFirst(unittest.TestCase):
         "POST /api/console/session/logout": True,
         "GET /api/console/session/oidc/start": True,
         "GET /api/console/session/oidc/callback": True,
-        "GET /api/console/queue": True,
-        "GET /api/console/cards/{card_id}/evidence": True,
-        "GET /api/console/send-posture": True,
-        "GET /api/console/cards/{card_id}/notices": (
-            "class R (canon's bound 1): an operator-facing read of what "
-            "the campus itself recorded, every notice on the card with its "
-            "signed text and approval. It needs no session here, the T0 "
-            "posture its docstring declares; ruling 213's QG-1 gates it. "
-            "It DOES serve the confession's text, so it is a finding "
-            "for root, neither fenced nor held by this unit"),
+        # ~~"GET /api/console/queue": True, "GET /api/console/cards/
+        # {card_id}/evidence": True, "GET /api/console/send-posture": True,
+        # "GET /api/console/cards/{card_id}/notices": "class R … It needs no
+        # session here, the T0 posture its docstring declares; ruling 213's
+        # QG-1 gates it. It DOES serve the confession's text, so it is a
+        # finding for root"~~ — ruling 213 landed (#534, 2026-11-24): all
+        # four need a witnessed seat now, so they left the public routes and
+        # this fence, and the finding the notices entry carried is closed by
+        # the gate. A public route this table does not know is still red.
     }
 
     def _fence_fixture(self):
