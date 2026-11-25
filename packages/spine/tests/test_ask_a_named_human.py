@@ -1410,6 +1410,25 @@ class Seats(_Door):
                       [(p["subject_kind"], p["subject_id"])
                        for p in lane.json()["pages"]])
 
+    def test_a_pass_with_an_invisible_reason_is_refused(self):
+        """The console's law for a reason, on the server's side: a pass whose
+        reason is only invisible characters (U+200B), blank, or a word
+        outside the closed set is refused before any write, and the request
+        stays with the officer. (The route's body takes a closed set, so
+        this held before the panel's gate was mended; it is the witness that
+        keeps it held.)"""
+        _token, rid, _ = self._asked(f"{WORDS} (an invisible reason)")
+        for reason in ("\u200b", "", " ", "it concerns me"):
+            with self.subTest(reason=repr(reason)):
+                self._sign_in(OFFICER)
+                r = self.client.post(
+                    f"/api/console/record-requests/{rid}/pass",
+                    json={"reason": reason})
+                self.client.cookies.clear()
+                self.assertEqual(r.status_code, 422)
+        self.assertEqual(self._row(rid, "passed_at, routed_to"),
+                         (None, "shield_officer"))
+
     def test_only_the_officer_passes(self):
         """AF-64 (the break m06): the backup's pass and an ordinary seat's
         are refused, each by its own sentence."""

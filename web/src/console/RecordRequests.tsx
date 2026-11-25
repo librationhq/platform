@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { hasVisibleCharacter } from './reason'
 import { useAct, useConsoleRead, useDraft } from './session'
 
 // Issue 528: a person asked what the campus holds or did about her, and the
@@ -139,13 +140,18 @@ function AnswerAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
 function PassAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
   const [reason, setReason] = useDraft(`record-pass:${r.request_id}`)
   const answer = useAct(setReason)
+  // The console's one law for a reason: the control arms only through the
+  // shared predicate (`reason.ts`), as the server refuses a reason of only
+  // invisible characters. Here the reason is a closed choice, so the
+  // predicate is true exactly when one is chosen.
+  const ready = hasVisibleCharacter(reason)
   return <p>
     <label>Reason to pass{' '}
       <select value={reason} onChange={e => { setReason(e.target.value) }}>
         <option value="">Choose a reason</option>
         {REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
-    <HoldToSign ready={!!reason} label="Hold to pass to the backup"
+    <HoldToSign ready={ready} label="Hold to pass to the backup"
       small={`passed by ${by(seat)} · reason required · sealed`}
       onCommit={() => { void act(
         `/api/console/record-requests/${r.request_id}/pass`,
