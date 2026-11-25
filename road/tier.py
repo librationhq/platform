@@ -10,7 +10,8 @@ Exit code 0 unless it could not compute (2): it reports, the workflow decides.
 
 WHO APPROVES (#959; APPROVAL.md). `founder`: the founder's approval, which GitHub asks for through the code-owner file
 (road/codeowners.py writes it from the classes whose row names `founder`): his own paths, the law, and the files that
-say who must approve with a harness's settings (WALL-RULE). `approval`: an approver's status on the head commit,
+say who must approve with a harness's settings, every workflow file and all of road/ the map does not hand over by
+name (WALL-RULE). `approval`: an approver's status on the head commit,
 which road.yml's `approval` job asks for: the other checks, his words as implemented, the floors' probes. No class
 asks for both. A class that asks for either is a WALL: its rules match in any letter case and Unicode form a file
 system may fold.

@@ -44,9 +44,9 @@ Unsure whether a wall applies: it applies.
 5. The checks decide the rest. They are read from main, and they compute the change's tier from its paths:
    prose, records and tools merge on the fast checks (with the full suite when a test names the file); product
    code, tests and the checks themselves also need the full suite and an attack by a reviewer who built none of
-   it; a wall path also needs an approval: the founder's for his own paths, the law, a harness's settings and the
-   files that say who must approve; an approver's (`APPROVAL.md`) for the checks, his words as implemented and
-   the floors' probes.
+   it; a wall path also needs an approval: the founder's for his own paths, the law, a harness's settings, every
+   workflow file and the files that say who must approve (all of `road/` the path map does not hand over); an
+   approver's (`APPROVAL.md`) for the other checks, his words as implemented and the floors' probes.
 6. When the checks are green, merge (through the merge queue where the repository has one). Ask for CI's answer
    with your tool's own wait; never a busy loop.
 7. A finding from the attacker arrives as a failing test, on your change or on a branch of its own. Make it pass,
