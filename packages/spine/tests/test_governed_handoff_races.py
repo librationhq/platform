@@ -1819,11 +1819,6 @@ class CutCUnsentCommit(psycopg.Connection):
         return (yield from super()._exec_command(command, result_format))
 
 
-# #912: the one statement of ROWS that E27-W5's race must send inside the
-# waiter's window (module-level, so classes that borrow W5 find it).
-E27_ATTEMPT_ROWS = 'SELECT 1 FROM spine.emergency_handoff_outbox o JOIN spine.emergency_handoff_attempts a'
-
-
 class E27Locker(psycopg.Connection):
     """Apparatus (#912): the E27 races' locker connection. With
     `e27_defer_from` set, its `E27Deferring` cursors bind and keep, unsent,
@@ -2816,21 +2811,26 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
     # E27-W4, W5 and W6 put an organ waiter under its own unchanged 250 ms
     # lock_timeout behind a locker. Formerly the locker was released by this
     # process (a poll, an Event, a thread wake, a COMMIT round-trip with its
-    # WAL flush), all inside the waiter's 250 ms: held by speed. Now the
-    # locker does every piece of product work it can BEFORE the waiter
-    # starts (W4 its attempt INSERT, W6 its card INSERT, each followed by
-    # SET CONSTRAINTS ALL IMMEDIATE, so their deferred checks, reads only,
-    # run then and not at the COMMIT; W5 all of ROWS but the one statement
-    # its cycle is), then arms ONE simple-query batch that the server runs
-    # alone: wait (bounded) until the waiter is blocked by it; read the
-    # waiter's waitstart; do what is left (W5's one statement; W4 and W6:
-    # nothing) under a 1 ms lock_timeout, so it never waits on anyone, the
-    # waiter included; read the clock; COMMIT without a synchronous flush;
-    # read the clock again. The server-side wait is a bounded wait for a
-    # state to become true: once the waiter waits it stays waiting until the
-    # locker acts or its own timeout fires. A late release is a FAIL that
-    # prints where the time went (`_e27_judge`); there is no excuse (#919
-    # round one: a slow runner and a slow product read the same).
+    # WAL flush), all inside the waiter's 250 ms: held by speed. Now W4 and
+    # W6's lockers do their product work BEFORE the waiter starts (W4 its
+    # attempt INSERT, W6 its card INSERT, each followed by SET CONSTRAINTS
+    # ALL IMMEDIATE, so their deferred checks, reads only, run then and not
+    # at the COMMIT). W5's locker takes PRE and ROWS' card before the waiter
+    # starts and keeps ROWS from its head statement on (the head, the
+    # episode, the outbox and attempt rows) for the window. An uncertain
+    # write that locks one of those rows before it asks for the card meets a
+    # sibling inside ROWS in a cycle; the test sees that only if its locker
+    # asks for the row after the write holds it (#919 round two). Each
+    # locker then arms ONE simple-query batch that the server runs alone:
+    # wait (bounded) until the waiter is blocked by it; read the waiter's
+    # waitstart; do what is left (W5: ROWS from its head statement on; W4
+    # and W6: nothing) under a 1 ms lock_timeout, so it never waits on
+    # anyone, the waiter included; read the clock; COMMIT without a
+    # synchronous flush; read the clock again. The server-side wait is a
+    # bounded wait for a state to become true: once the waiter waits it stays
+    # waiting until the locker acts or its own timeout fires. A late release
+    # is a FAIL that prints where the time went (`_e27_judge`); there is no
+    # excuse (#919 round one: a slow runner and a slow product read the same).
     _E27_WAIT = ("DO $e27$ DECLARE deadline timestamptz := clock_timestamp() + interval '10 seconds'; BEGIN "
                  'WHILE NOT (pg_backend_pid() = ANY(pg_blocking_pids({pid})) AND EXISTS(SELECT 1 FROM pg_locks '
                  'WHERE pid = {pid} AND NOT granted AND waitstart IS NOT NULL)) LOOP '
@@ -2979,25 +2979,32 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         """E27-W5 — hunk (b): the organ's `_uncertain` takes ROWS(ep) before
         its write, the siblings' order.
 
-        Failure mode: `_uncertain` holds the attempt row while it waits for
-        the card; a sibling holding the card under ROWS then waits on that
-        attempt row; the cycle ends in a 55P03 and the `callback_error`
-        mark is lost.
+        Failure mode: `_uncertain` holds a row that ROWS takes after the
+        card (the campus's head, the episode, its outbox or its attempt row)
+        while it waits for the card; a sibling holding the card under ROWS
+        then waits on that row; the cycle ends in a 55P03 and the
+        `callback_error` mark is lost.
         Construction: a ratified head; one card, B's typed discovery, its
         attempt prepared, claimed and permitted as spine_app; the locker runs
-        PRE and the organ's own `H._rows(ep)` (card, head, episode) before
-        the waiter starts; only ROWS' outbox-and-attempt statement (and
-        whatever ROWS sends after it), bound by `_rows` itself and not sent,
-        is deferred into the server's release (#912): the cycle IS that
-        request, so it must come after the waiter holds what it holds. The
-        waiter is the organ's `_uncertain` (its 250 ms lock_timeout); once
-        the server shows it waiting on the locker, the server runs that
-        statement under a 1 ms lock_timeout and commits. The cycle is the
-        locker then having to wait on the waiter.
+        PRE and the organ's own `H._rows(ep)` up to the card before the
+        waiter starts; ROWS from its head statement on (the head, the
+        episode, the outbox and attempt rows, and whatever ROWS sends after
+        them), bound by `_rows` itself and not sent, is deferred into the
+        server's release (#912). Each of those rows is one the uncertain
+        write may have locked before the card, so the locker asks for each
+        only after the write is waiting on the card (#919 round two: a
+        locker already holding the head and the episode did not see a write
+        that locks either first). The waiter is the organ's `_uncertain`
+        (its 250 ms lock_timeout); once the server shows it waiting on the
+        locker, the server runs those statements under a 1 ms lock_timeout
+        and commits. The cycle is the locker then having to wait on the
+        waiter.
         The pause is the apparatus's; a second worker's move on the same episode reaches this schedule by reading; no run has observed it.
         Surface: the locker's error; the waiter's error; the outbox state,
         the attempt's cause, the episode's recovery_pending.
-        σ: delete hunk (b)'s `_rows` → RED at the cycle.
+        σ: delete hunk (b)'s `_rows` → RED at the cycle; so is any of the
+        head, the episode, the outbox or the attempt row locked before
+        ROWS.
         First RED on ca85a7df: the cycle (the write's 55P03)."""
         from packages.spine.triage import handoff as H
         gh.cutc_ratify(self)
@@ -3009,14 +3016,14 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
             self._claim(attempt)
             self._permit(attempt)
         L, A = self._e27_locker(), self._watching()
-        L.e27_defer_from = E27_ATTEMPT_ROWS
+        L.e27_defer_from = self._E27_HEADS
         L.execute('BEGIN')
         with L.cursor() as cur:
             H._pre(cur, db_util.TENANT)
-            H._rows(cur, db_util.TENANT, episode)  # card, head, episode held; the attempt rows' request deferred
+            H._rows(cur, db_util.TENANT, episode)  # the card is held; the head onward is deferred
         rest, L.e27_defer_from = list(L.e27_deferred), None
-        self.assertTrue(rest and rest[0].startswith(E27_ATTEMPT_ROWS),
-                        ('the locker did not stop at the outbox-and-attempt statement of ROWS', rest))
+        self.assertTrue(rest and rest[0].startswith('SELECT 1 FROM spine.emergency_handoff_heads'),
+                        ('the locker did not stop at the head statement of ROWS', rest))
         tl, record = self._e27_release(L, A.info.backend_pid, rest)
         self._e27_armed(record['locker_pid'])
         ta, res = self._thread(lambda: H._uncertain(A, db_util.TENANT, attempt, 'callback_error'))
@@ -3024,7 +3031,8 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         ta.join(30)
         self.assertFalse(tl.is_alive() or ta.is_alive(), 'bound reached: the sibling or the uncertain write did not finish')
         self._e27_judge('the uncertain write', record, res.get('error'),
-                        "the product's own ROWS request of the outbox and attempt rows, and anything ROWS sends after it")
+                        "the product's own ROWS from its head statement on: the head, the episode, the outbox and "
+                        'attempt rows, and anything ROWS sends after them')
         self.assertIsNone(self._refusal(res.get('error')), 'the uncertain write was refused')
         box = self._row('emergency_handoff_outbox', 'attempt_id', attempt)
         cause = self._row('emergency_handoff_attempts', 'attempt_id', attempt)['uncertainty_cause']
