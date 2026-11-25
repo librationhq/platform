@@ -536,6 +536,15 @@ class DispatchExpiryServes(unittest.TestCase):
                          "a machine's serve (F5)")
 
     # ── (F8) a live card's confession ────────────────────────────────────
+    def _witnessed_selector(self):
+        """#736: the seat that selected the confession's window, sealed in
+        its approval (`test_confession_told_first`'s own helper)."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT operator_id::text FROM spine.operators "
+                "WHERE tenant_id = %s AND handle = %s", (T, NAMED))
+            return {"operator_id": cur.fetchone()[0], "handle": NAMED}
+
     def test_a_live_confession_that_the_clock_ends_serves_its_fresh_slot_and_tasks_the_harmed(
             self):
         """On a LIVE card a confession seats a fresh owed slot and puts a
@@ -571,7 +580,10 @@ class DispatchExpiryServes(unittest.TestCase):
         confession = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card,
             confession_snapshot_id=snapshot, approver_ref=NAMED,
-            reason="the notice sent residents toward the closed stair")
+            reason="the notice sent residents toward the closed stair",
+            # #736: the seat that selected the window, sealed with it
+            authorizer=self._witnessed_selector(),
+            expiry=datetime.now(timezone.utc) + timedelta(days=2))
         self.assertEqual(self._track(card), ("guiding", ["served", "unserved"]))
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.notices SET state = 'dispatching', "

@@ -592,8 +592,18 @@ class DispatchExpiryReach(unittest.TestCase):
             event = cur.fetchone()[0]
         cnotice = str(authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=event,
-            expiry=datetime.now(timezone.utc) + timedelta(days=2)))
+            expiry=datetime.now(timezone.utc) + timedelta(days=2),
+            authorizer=self._witnessed_selector()))
         return card, event, cnotice
+
+    def _witnessed_selector(self):
+        """#736: the seat that selected the confession's window, sealed in
+        its approval (`test_confession_told_first`'s own helper)."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT operator_id::text FROM spine.operators "
+                "WHERE tenant_id = %s AND handle = %s", (T, NAMED))
+            return {"operator_id": cur.fetchone()[0], "handle": NAMED}
 
     def _holds(self, card, event):
         fold_staging(self.conn, tenant_id=T)
@@ -628,7 +638,8 @@ class DispatchExpiryReach(unittest.TestCase):
             authorize_confession_send(
                 self.conn, tenant_id=T, card_id=card,
                 correction_event_id=event,
-                expiry=datetime.now(timezone.utc) + timedelta(days=2))
+                expiry=datetime.now(timezone.utc) + timedelta(days=2),
+                authorizer=self._witnessed_selector())
         # (c2) the recipient's mail server answers after the end: recorded,
         # and it releases nobody
         receipt = self._legs(cnotice)[(harmed, "email")][2]
