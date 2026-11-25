@@ -40,8 +40,7 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
 //
 // A KEY NAMES ONE ACT ON ONE ITEM (round three): the item's own id, never a
 // position, and the act's direction where one control offers two (the
-// freeze switch's throw and lift). A key that changes while the form stands
-// reads the new key's words, so words are only ever shown beside the act
+// freeze switch's throw and lift), so words are shown only beside the act
 // they were typed for.
 export type DraftStore = {
   get: (key: string) => string
@@ -52,13 +51,10 @@ export const Drafts = createContext<DraftStore | null>(null)
 
 export function useDraft(key: string): [string, (value: string) => void] {
   const store = useContext(Drafts)
-  const [held, setHeld] = useState(() => ({
-    key, value: store ? store.get(key) : '',
-  }))
-  const value = held.key === key ? held.value : (store ? store.get(key) : '')
+  const [value, setValue] = useState(() => (store ? store.get(key) : ''))
   const set = useCallback((next: string) => {
     store?.set(key, next)
-    setHeld({ key, value: next })
+    setValue(next)
   }, [store, key])
   return [value, set]
 }
