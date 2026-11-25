@@ -644,6 +644,34 @@ NOT_ATTEMPTED_PAST_BOUND = ("not attempted: the provider could not be reached "
                             "for longer than the bound")
 
 
+#: THE REFUSAL A ROW'S TURN EARNS when its notice has ended, or its own expiry
+#: has reached the database's clock, before the wire is asked (#483 with
+#: #502). No value is ever in it.
+HANDOFF_CLOSED = ("the notice ended or reached its own expiry (#483) before "
+                  "this row's turn: no wire was asked and nothing was handed "
+                  "over; its end withdraws the queued rows")
+
+
+def _turn_is_open(conn, *, tenant_id, notice_id) -> None:
+    """**THE NOTICE'S TURN, ASKED BEFORE THE WIRE (#483 with #502).** The one
+    question the hand-over's own move asks under the notice's parent lock
+    (`dispatch.NOTICE_OPEN_FOR_HANDOFF`, the database's clock, the end's own
+    instant), asked first without the lock, so that a row whose notice has
+    already ended or expired never reaches the wire: no connection is
+    opened, nothing is moved or sealed, and the record never shows an
+    attempt that was not made. The move still asks it again under the lock:
+    a notice that expires between the opening and the move is refused there,
+    and the opened wire is closed unwritten. Raises `EpochStale` with
+    `HANDOFF_CLOSED`; the end (`lifecycle.expire_due_notices`) withdraws the
+    rows and owes their people."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM spine.notices n WHERE n.tenant_id = %s "
+                    "AND n.notice_id = %s AND " + NOTICE_OPEN_FOR_HANDOFF,
+                    (tenant_id, notice_id))
+        if cur.fetchone() is None:
+            raise EpochStale(HANDOFF_CLOSED)
+
+
 class NotFictional(ValueError):
     """A wire that may carry only fictional data, on a campus that is not
     synthetic (#502). Raised before anything is claimed, moved or sealed."""
@@ -1393,6 +1421,15 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         if budget is not None and budget.spent():
             counts["over_budget"] = counts.get("over_budget", 0) + 1
             continue
+        # **ONE TRANSITION, BOTH OBLIGATIONS (#483 with #502).** The row's
+        # turn at the wire asks, in this order: is its notice still open
+        # (not ended, its expiry not reached on the database's clock)? Only
+        # then the wire (#502: opened before the row moves, a send that never
+        # left is known first), and only then the move, which asks the
+        # notice again under its parent lock. Every path that hands a row to
+        # a wire (`run_send`, `resume_send`, `release_deferred`, and the
+        # bound's own move below) comes through here.
+        _turn_is_open(conn, tenant_id=tenant_id, notice_id=notice_id)
         # **ASK THE WIRE FIRST, THEN MOVE THE ROW (#502).** The schema has no
         # way back out of `sending` (0144), so a send that provably never
         # left must be known before the row moves: `opened` connects and
