@@ -809,8 +809,8 @@ Libration has no live deployment. For a future rollout, apply the database
 migration that keeps staging links out of `spine.events`. Make the
 source-aware verifier available and replace the fold and terminal workers
 before enabling producers that write marked selections. Older terminal
-workers do not check the source proof for the card they are completing.
-Keep them off the queue while a marked selection can reach completion.
+workers rely on the tenant export verdict alone. Keep them off the queue
+while a card with a marked selection can reach completion.
 
 If an older fold worker takes a marked selection whose source is still
 unresolved, the database rejects the event before it enters the signed
@@ -825,10 +825,10 @@ can complete against the same tenant chain when their own proof is ready.
 An updated fold can resolve a pending staging link when the route is still
 staged or when the worker that sealed it preserved its staging identity.
 If an older fold sealed that route under a different ID after the link was
-staged, the updated fold quarantines the unresolved selection. Swapping
-workers does not replay quarantined rows. Current recovery for an affected
-card requires a separately authorized append-only path. Preserve the staged,
-quarantined and sealed records for that decision.
+staged, the updated fold quarantines the unresolved selection. Quarantined
+rows stay out of later folds. Recovery for an affected card requires a
+separately authorized append-only path. Preserve the staged, quarantined
+and sealed records for that decision.
 
 An incomplete marked selection that was already sealed before the database
 guard makes source-aware verification fail for any export containing it.
@@ -837,9 +837,10 @@ previously anchored, valid export ending before that event establishes only
 its own prefix. Installing the guard preserves sealed events, and there is no
 current procedure to recover a tenant-wide proof containing the invalid event.
 
-For withdrawal, stop or revert the marked-selection producers first. Keep
-the database guard and the source-aware verifier for historical exports.
-Keep the updated fold until all pending marked selections and their dependent
+For withdrawal, pause new machine-selected attestations and approvals before
+stopping or reverting their producers. Leave the database guard in place and
+keep the source-aware verifier available for historical exports. Keep the
+updated fold until all pending marked selections and their dependent
 confirmations have been handled. Keep the updated terminal and its source
 hold while any affected card can still reach completion, including cards
 whose selection was quarantined.
