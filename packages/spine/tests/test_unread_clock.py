@@ -1289,6 +1289,118 @@ class APageLeavesTheManualPathAtTheOpen(_Campus):
             "spine.unread_batches WHERE tenant_id = %s", T1), [(0, 3)])
 
 
+# ── F50 / F51 · the delivery itself ends a page emptied between beats ────
+class TheDeliveryEndsAPageEmptiedBetweenBeats(_HeldAndOpened):
+    def test_F50_a_page_emptied_by_a_closed_card_before_its_try_is_not_texted_and_ends(self):
+        """PROPERTY (decision 3): a held page's only report is closed as not
+        the campus's after the organ's beat and before the delivery's pass
+        (the delivery organ runs on its own here, as it does at the end of
+        every beat). The delivery finds its count zero: no text, no try,
+        and the page ENDS there."""
+        self.addCleanup(self._freeze, False)
+        self._freeze(True)
+        card = self.web()
+        self.age(card, M + 1)
+        self.beat(None)
+        [page] = self.unread_pages()
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/not-campus",
+                             json={"reason": "a fictional campus test"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.client.cookies.clear()
+        self._freeze(False)
+        from packages.spine import page_delivery
+        out = page_delivery.beat(self.conn, tenant_id=T1, wire=self.wire)
+        self.assertEqual(self.wire.sent, [], f"a text went about nothing: {out}")
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.page_delivery_attempts WHERE "
+            "tenant_id = %s AND page_id = %s", T1, page[0]), [(0,)])
+        self.assertEqual(self._q(
+            "SELECT ended_at IS NOT NULL FROM spine.unread_batches WHERE "
+            "tenant_id = %s AND batch_id = %s", T1, page[1]), [(True,)],
+            "the delivery found nothing waiting and did not end the page")
+
+
+class TheBackupIsNotTextedAboutNothing(_HeldAndOpened):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._sign_in(SEAT)
+        r = cls.client.put("/api/console/oncall/roster",
+                           json={"primary_ref": ONCALL,
+                                 "primary_endpoint": ONCALL_EP,
+                                 "backup_ref": "oncall-unread-backup",
+                                 "backup_endpoint": "+12015550148"})
+        assert r.status_code == 200, r.text
+        cls.client.cookies.clear()
+
+    def test_F51_the_backup_is_not_texted_about_a_page_nothing_waits_on(self):
+        """PROPERTY (decision 3, the reviewer's K9): the page was texted, went
+        unanswered past its ack clock and moved to its backup while a send
+        freeze held the backup's text; its only report is then closed. At
+        the lift the delivery finds its count zero: the backup is not
+        texted, and the page ends."""
+        self.addCleanup(self._freeze, False)
+        card = self.web()
+        self.age(card, M + 1)
+        self.beat(BUSINESS)
+        [page] = self.unread_pages()
+        self.assertEqual(len(self.wire.sent), 1)
+        self._freeze(True)
+        self.age_unread_pages(R + 1)
+        self.beat(BUSINESS)
+        self.assertEqual(self._q(
+            "SELECT phase FROM spine.page_deliveries WHERE tenant_id = %s AND "
+            "page_id = %s", T1, page[0]), [("backup",)],
+            "not the state this test is about")
+        self.assertEqual(len(self.wire.sent), 1, "the freeze did not hold")
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/not-campus",
+                             json={"reason": "a fictional campus test"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.client.cookies.clear()
+        self._freeze(False)
+        from packages.spine import page_delivery
+        page_delivery.beat(self.conn, tenant_id=T1, wire=self.wire)
+        self.assertEqual(len(self.wire.sent), 1,
+                         "the backup was texted about a page nothing waits on")
+        self.assertEqual(self._q(
+            "SELECT ended_at IS NOT NULL FROM spine.unread_batches WHERE "
+            "tenant_id = %s AND batch_id = %s", T1, page[1]), [(True,)])
+
+
+# ── F52 · the beat ends a texted page emptied by a closed card ───────────
+class TheBeatEndsAPageEmptiedByAClosedCard(_Campus):
+    def test_F52_a_texted_page_whose_report_is_closed_is_never_sealed_stale(self):
+        """PROPERTY (decision 3): the text named one report, which a seat
+        then closed as not the campus's (no open, so nothing ends the page
+        at that act). The organ's next beat ends it before the page lane
+        runs: past its ack clock it is not sealed stale, not sent to the
+        manual path, and not paged again."""
+        card = self.web()
+        self.age(card, M + 1)
+        self.beat(BUSINESS)
+        [page] = self.unread_pages()
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/not-campus",
+                             json={"reason": "a fictional campus test"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.client.cookies.clear()
+        self.age_unread_pages(R + 1)
+        self.beat(BUSINESS)
+        self.assertEqual(self._q(
+            "SELECT stale_sealed_at IS NULL FROM spine.pages WHERE "
+            "tenant_id = %s AND page_id = %s", T1, page[0]), [(True,)],
+            "a page nothing waits on was sealed stale")
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.page_deliveries WHERE tenant_id = %s "
+            "AND page_id = %s", T1, page[0]), [(0,)])
+        self.assertEqual(len(self.unread_texts()), 1)
+        self._sign_in()
+        owed = self.client.get("/api/console/pages/manual-required").json()
+        self.assertNotIn(page[0], [p["page_id"] for p in owed["pages"]])
+
+
 # ── F36 · the wire is never blamed for the database ──────────────────────
 class TheWireIsNotBlamed(_Campus):
     def test_F36_a_database_error_reading_the_text_is_the_databases_never_the_wires(self):
@@ -1304,7 +1416,9 @@ class TheWireIsNotBlamed(_Campus):
         holder = self.second_connection()
         self.addCleanup(holder.close)
         holder.autocommit = False
-        holder.execute("LOCK TABLE spine.unread_batches IN ACCESS EXCLUSIVE MODE")
+        # a table only the text's count reads (the delivery's own selects
+        # read the batches, to skip a page that ended, but not the opens)
+        holder.execute("LOCK TABLE spine.open_clocks IN ACCESS EXCLUSIVE MODE")
         self._q("SET lock_timeout = '300ms'")
         try:
             with self.assertRaises(psycopg.errors.LockNotAvailable,
