@@ -74,6 +74,11 @@ CONSOLE_DIR = REPO / "web" / "src" / "console"
 ACT_PANELS = frozenset({
     "CaseRoom.tsx", "ConsoleShell.tsx", "Dispatch.tsx",
     "Escalations.tsx", "Holds.tsx", "Quarantine.tsx",
+    # (2026-11-26, issue #528) the shield seats' record requests: each act
+    # seals a seat's answer, pass or bulk answer in that seat's name, and the
+    # pass carries a reason (a closed choice), so it is an acting panel and
+    # every act is the house's hold ceremony on `HOLD_MS`
+    "RecordRequests.tsx",
 })
 
 #: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed

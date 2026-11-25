@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAct, useConsoleRead, useDraft } from './session'
 
 // Issue 528: a person asked what the campus holds or did about her, and the
@@ -15,6 +15,10 @@ import { useAct, useConsoleRead, useDraft } from './session'
 // Every read asks through the console's read seam and every act's answer
 // passes through its `useAct`, which empties the act's choice when the
 // server accepts it and keeps it on any refusal (ruling 213, issue 534).
+// It is an ACTING panel (each act seals a seat's answer, pass or bulk
+// answer in that seat's name), so every act is the house's hold ceremony:
+// pointer-hold or Space-hold, never Enter, an early release committing
+// nothing, the ink ring, and the accountability line naming the human.
 
 type Request = { request_id: string; reference: string; created_at?: string;
   age_minutes?: number; state?: string; routed_to?: string; escalated?: boolean;
@@ -29,6 +33,57 @@ type Listing = { requests: Request[]; floods: Flood[]; reference_is: string;
   second_seat?: boolean }
 type Act = (url: string, body: unknown, done: string,
   answer: (r: Response) => Response) => Promise<void>
+type Seat = { handle: string; display_name?: string }
+
+/** THE HOLD'S DURATION (§7.5): the same number as `--dur-hold-sign` and as
+ *  every sibling's `HOLD_MS`; `test_console_design.py` collects every one
+ *  and holds them all equal to the token. It is deliberation time, not
+ *  decoration, so reduced motion does not touch it. */
+export const HOLD_MS = 900
+
+/** THE CEREMONY, SHARED BY THIS PANEL'S FOUR ACTS: the `Holds.tsx` shape
+ *  exactly, one local component so a second dialect of the hold is
+ *  impossible on this surface. */
+function HoldToSign(
+  { ready, label, small, onCommit }:
+  { ready: boolean; label: string; small: string; onCommit: () => void },
+) {
+  const [holding, setHolding] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const stop = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+    setHolding(false)
+  }, [])
+  useEffect(() => stop, [stop])
+  const commit = () => {
+    stop()
+    onCommit()
+  }
+  function start() {
+    if (!ready || timer.current !== null) return
+    setHolding(true)
+    timer.current = setTimeout(commit, HOLD_MS)
+  }
+  return <span className="actrow">
+    <button type="button" className={`fill signhold${holding ? ' holding' : ''}`}
+      disabled={!ready}
+      onPointerDown={start} onPointerUp={stop} onPointerLeave={stop}
+      onPointerCancel={stop}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Enter') ev.preventDefault()
+        if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+      }}
+      onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
+      onBlur={stop}>
+      {label}
+      <small>{small}</small>
+      <span className="holdring" data-safety-motion aria-hidden="true" />
+    </button>
+  </span>
+}
+
+const by = (seat: Seat) => seat.display_name || seat.handle
 
 const CLASSES: [string, string][] = [
   ['proofing_needed', 'Proofing needed: she must confirm who she is'],
@@ -64,7 +119,7 @@ function valid(v: unknown): v is Listing {
       && (r.folded === undefined || (Array.isArray(r.folded) && r.folded.every(isRequest))))
 }
 
-function AnswerAct({ r, act }: { r: Request; act: Act }) {
+function AnswerAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
   const [choice, setChoice] = useDraft(`record-answer:${r.request_id}`)
   const answer = useAct(setChoice)
   return <>
@@ -73,14 +128,15 @@ function AnswerAct({ r, act }: { r: Request; act: Act }) {
         <option value="">Choose an answer</option>
         {CLASSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
-    <button type="button" disabled={!choice} onClick={() => { void act(
-      `/api/console/record-requests/${r.request_id}/answer`,
-      { answer_class: choice }, `Answer recorded for ${r.reference}.`, answer) }}>
-      Record this answer</button>
+    <HoldToSign ready={!!choice} label="Hold to record this answer"
+      small={`answered by ${by(seat)} · sealed`}
+      onCommit={() => { void act(
+        `/api/console/record-requests/${r.request_id}/answer`,
+        { answer_class: choice }, `Answer recorded for ${r.reference}.`, answer) }} />
   </>
 }
 
-function PassAct({ r, act }: { r: Request; act: Act }) {
+function PassAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
   const [reason, setReason] = useDraft(`record-pass:${r.request_id}`)
   const answer = useAct(setReason)
   return <p>
@@ -89,29 +145,34 @@ function PassAct({ r, act }: { r: Request; act: Act }) {
         <option value="">Choose a reason</option>
         {REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
-    <button type="button" disabled={!reason} onClick={() => { void act(
-      `/api/console/record-requests/${r.request_id}/pass`,
-      { reason }, `Request ${r.reference} passed to the backup.`, answer) }}>
-      Pass to the backup</button></p>
+    <HoldToSign ready={!!reason} label="Hold to pass to the backup"
+      small={`passed by ${by(seat)} · reason required · sealed`}
+      onCommit={() => { void act(
+        `/api/console/record-requests/${r.request_id}/pass`,
+        { reason }, `Request ${r.reference} passed to the backup.`, answer) }} /></p>
 }
 
-function FloodActs({ f, act }: { f: Flood; act: Act }) {
+function FloodActs({ f, act, seat }: { f: Flood; act: Act; seat: Seat }) {
   const answer = useAct()
   return <div className="card esccard">
     <p>Flood {f.reference}: {f.marked} requests marked, {f.unanswered} with no answer yet.</p>
-    <button type="button" onClick={() => { void act(
-      `/api/console/record-requests/floods/${f.flood_id}/end`,
-      { answer_all_not_a_record_request: false }, `Flood ${f.reference} closed`, answer) }}>
-      Close the flood</button>{' '}
-    <button type="button" onClick={() => { void act(
-      `/api/console/record-requests/floods/${f.flood_id}/end`,
-      { answer_all_not_a_record_request: true }, `Flood ${f.reference} closed`, answer) }}>
-      Close the flood and answer every marked request: not a record request</button>
+    <HoldToSign ready label="Hold to close the flood"
+      small={`closed by ${by(seat)}`}
+      onCommit={() => { void act(
+        `/api/console/record-requests/floods/${f.flood_id}/end`,
+        { answer_all_not_a_record_request: false }, `Flood ${f.reference} closed`, answer) }} />{' '}
+    <HoldToSign ready
+      label="Hold to close the flood and answer every marked request with no answer yet: not a record request"
+      small={`answered by ${by(seat)} · sealed`}
+      onCommit={() => { void act(
+        `/api/console/record-requests/floods/${f.flood_id}/end`,
+        { answer_all_not_a_record_request: true }, `Flood ${f.reference} closed`, answer) }} />
   </div>
 }
 
-function Item({ r, act, canPass }: { r: Request; act: Act; canPass: boolean }) {
-  const members = r.folded ?? []
+function Item({ r, act, canPass, seat }:
+  { r: Request; act: Act; canPass: boolean; seat: Seat }) {
+  const members = Array.isArray(r.folded) ? r.folded : []
   return <article className="card esccard" aria-label={`Request ${r.reference}`}>
     <p>Reference <span className="mono">{r.reference}</span>
       {r.state !== undefined && <> · {STATES[r.state] || r.state}</>}
@@ -122,18 +183,18 @@ function Item({ r, act, canPass }: { r: Request; act: Act; canPass: boolean }) {
       ? <p className="mono askwords">{r.words}</p>
       : <p>Her words were removed{r.words_removed ? '' : ' (none were held)'}.</p>)}
     {r.final_class === null && <>
-      <AnswerAct r={r} act={act} />
-      {canPass && (r.passed_by === null || r.passed_by === undefined) && <PassAct r={r} act={act} />}
+      <AnswerAct r={r} act={act} seat={seat} />
+      {canPass && (r.passed_by === null || r.passed_by === undefined) && <PassAct r={r} act={act} seat={seat} />}
     </>}
     {r.final_class !== null && <p>Answered: {r.final_class}{r.final_by && <> by <span className="mono">{r.final_by}</span></>}.</p>}
     {members.length > 0 && <>
-      <p>Asked {r.folded_count ?? members.length} more times with the same words. Each is its own request, with its own reference and its own answer:</p>
-      {members.map(m => <Item key={m.request_id} r={m} act={act} canPass={canPass} />)}
+      <p>Asked {typeof r.folded_count === 'number' ? r.folded_count : members.length} more times with the same words. Each is its own request, with its own reference and its own answer:</p>
+      {members.map(m => <Item key={m.request_id} r={m} act={act} canPass={canPass} seat={seat} />)}
     </>}
   </article>
 }
 
-export function RecordRequests({ seat }: { seat: { handle: string } | null }) {
+export function RecordRequests({ seat }: { seat: Seat | null }) {
   const [read, setRead] = useState<Listing | 'hidden' | 'failed' | null>(null)
   const [said, setSaid] = useState('')
   const consoleRead = useConsoleRead()
@@ -182,9 +243,9 @@ export function RecordRequests({ seat }: { seat: { handle: string } | null }) {
     {read !== 'failed' && <>
       <p>Each reference is {read.reference_is}. A person who lost her link asks again, so two requests may be one person.</p>
       {read.second_seat === false && <p>No active backup seat can receive a pass.</p>}
-      {read.floods.map(f => <FloodActs key={f.flood_id} f={f} act={act} />)}
+      {read.floods.map(f => <FloodActs key={f.flood_id} f={f} act={act} seat={seat} />)}
       {read.requests.length === 0 && <p>No record requests.</p>}
-      {read.requests.map(r => <Item key={r.request_id} r={r} act={act} canPass={canPass} />)}
+      {read.requests.map(r => <Item key={r.request_id} r={r} act={act} canPass={canPass} seat={seat} />)}
     </>}
   </section>
 }
