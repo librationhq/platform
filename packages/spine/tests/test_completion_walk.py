@@ -394,8 +394,8 @@ STEPS = {
         "once, one refused, STOP honoured); the stand-in mail wire holds "
         "one email, to the resident who said STOP (her email is her first "
         "channel and goes at the send), and her read shows the other three "
-        "email rows queued (the campus's cascade holds email behind a text "
-        "that left); each fate in the approver's own "
+        "email rows queued (the campus's cascade holds email behind the text "
+        "the beat tried); each fate in the approver's own "
         "read of the notice's ladder; the per-recipient fates are the walk's "
         "own read"),
     "test_19_a_correction_reaches_the_person_harmed": (
@@ -1560,10 +1560,10 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(new[case.STOPPED], [],
                          "the resident who said STOP was texted")
         # each address, at the stand-in mail wire: the fallback waits the
-        # cascade window behind a text that left, except for the resident
-        # whose text she stopped. That leg is never sent, so her email is
-        # her first channel and goes now (#905: the first channel she has
-        # fires at the plan's base moment)
+        # cascade window behind the text the beat tried, except for the
+        # resident whose text she stopped. That leg is never sent, so her
+        # email is her first channel and goes now (#905: the first channel
+        # she has fires at the plan's base moment)
         mail = {ref: len(self.mail.inbox(case.MAIL[ref])) for ref in
                 case.PHONE}
         self.assertEqual(mail, {**dict.fromkeys(case.PHONE, 0),

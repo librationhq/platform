@@ -325,7 +325,8 @@ STAND_INS = (
     "the stand-in email wire (walk_case.Mail): step 1.5 reads one email, "
     "at the address of the resident whose text she stopped (her email is "
     "her first channel and goes at the send), and nothing at the others "
-    "(their email waits queued behind a text that left, for the campus's "
+    "(their email waits queued behind the text the beat tried, for the "
+    "campus's "
     "cascade window, and the notice ends first); step 5.3 reads the "
     "apology at the harmed person's address",
     "the stand-in pager (the on-call roster's phone at the stand-in carrier; "
