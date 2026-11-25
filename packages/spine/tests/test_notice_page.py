@@ -320,7 +320,7 @@ class NoticePage(unittest.TestCase):
                          "a page fetch re-dated the mover's clock")
         # ...and it is NOT a read: the state never moved, and the DATABASE
         # still refuses confirmed_read on an sms row.
-        self.assertEqual(state, "gateway_accepted",
+        self.assertEqual(state, "dispatched",
                          "a fetch moved the delivery state")
         with self.assertRaises(psycopg.errors.CheckViolation):
             with self.conn.cursor() as cur:
@@ -717,9 +717,11 @@ class NoticePage(unittest.TestCase):
         token, delivery_id = rows[0]
         self._window(10)
         self.addCleanup(self._window, 0)
+        # the carrier's fast report, which since #512 moves the SMS row
+        # `dispatched → gateway_accepted` (`carrier_delivered` until then)
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.delivery_projections SET state = "
-                        "'carrier_delivered', updated_at = now() "
+                        "'gateway_accepted', updated_at = now() "
                         "WHERE delivery_id = %s", (delivery_id,))
         r = self.client.get(f"/n/{token}")
         self.assertEqual(r.status_code, 200, "the record cost the page")

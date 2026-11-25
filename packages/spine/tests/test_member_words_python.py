@@ -8,7 +8,7 @@ import base64
 import hashlib
 import json
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -71,6 +71,23 @@ class Visible(HTMLParser):
 
     def __getitem__(self, tag):
         return self.elements[tag]
+
+
+class _CapturedWire:
+    def __init__(self, wire, events):
+        self.wire = wire
+        self.events = events
+        self.transmitted = []
+
+    def open_send(self, **request):
+        self.events.append((self.wire, "open"))
+
+        def send_request():
+            self.events.append((self.wire, "send"))
+            self.transmitted.append(request)
+            return "fictional-provider-ref"
+
+        return MagicMock(send=send_request)
 
 
 class MemberWordsPython(unittest.TestCase):
@@ -420,42 +437,88 @@ class MemberWordsPython(unittest.TestCase):
         words = WORDS["send"]
         conn = MagicMock()
         cursor = conn.cursor.return_value.__enter__.return_value
-        mail, sms = MagicMock(wire="fictional_email"), MagicMock(wire="fictional_sms")
+        events = []
+        mail = _CapturedWire("fictional_email", events)
+        sms = _CapturedWire("fictional_sms", events)
         rendered = "Campus follow-up about Example Library."
         receiver = "fictional-member"
-        signed = {"rendered_body": rendered, "snapshot_id": TOKEN}
+        signed = {
+            "recipient_count": 1,
+            "criteria_version": "fictional",
+            "snapshot_id": TOKEN,
+            "criteria_trace": {},
+            "sample": [],
+            "sample_suppressed": True,
+            "k_threshold": K_THRESHOLD,
+            "template_release": None,
+            "template_id": None,
+            "template_slots": None,
+            "instruction": None,
+            "rendered_body": rendered,
+            "link_rule": LINK_RULE,
+        }
         cursor.fetchone.side_effect = [
-            (signed, b"fictional", "routine", False, False, None, None, None, None),
+            (signed, artifact_hash(signed), "routine", False, False, None, None, None, None),
             ([],),
         ]
+        sms_delivery = "00000000-0000-4000-8000-000000000003"
         cursor.fetchall.return_value = [
-            (TOKEN, receiver, "member@example.edu", TOKEN, "email"),
-            (TOKEN, receiver, "+15555550101", TOKEN, "sms"),
+            (TOKEN, receiver, "member@example.edu", TOKEN, "email", APPROVED),
+            (sms_delivery, receiver, "+15555550101", TOKEN, "sms", APPROVED),
         ]
+
+        def record_move(_conn, *, wire, to, **_fields):
+            events.append((wire, to))
+
         base = "https://notice.example.edu"
         with (patch.dict(send.os.environ, SPINE_PAGE_BASE_URL=base),
-              patch.object(send, "artifact_hash", return_value=b"fictional"),
               patch.object(send, "_signed_audience", return_value=([], [], [])),
               patch.object(send, "_consent_why", return_value={
                   (receiver, "email"): (None, None), (receiver, "sms"): (None, None),
               }),
-              patch.object(send, "_move"),
+              patch.object(send, "_move", side_effect=record_move),
               patch.object(send, "email_stop_token", return_value="fictional-link")):
-            send._drive_queued(conn, tenant_id=TENANT, notice_id=TOKEN, card_id=TOKEN,
-                               adapters={"email": mail, "sms": sms})
+            counts = send._drive_queued(
+                conn, tenant_id=TENANT, notice_id=TOKEN, card_id=TOKEN,
+                adapters={"email": mail, "sms": sms}, send_clock=APPROVED,
+            )
+        self.assertEqual(events, [
+            (mail.wire, "open"), (mail.wire, "sending"),
+            (mail.wire, "send"), (mail.wire, "dispatched"),
+            (sms.wire, "open"), (sms.wire, "sending"),
+            (sms.wire, "send"), (sms.wire, "dispatched"),
+        ])
+        self.assertEqual(counts["accepted"], 2)
+        [sms_request] = sms.transmitted
+        [mail_request] = mail.transmitted
         notice_body = words["notice_wire"].format(rendered=rendered, base=base, page_token=TOKEN)
-        self.assertEqual(sms.send.call_args.kwargs["body"], notice_body)
-        self.assertEqual(mail.send.call_args.kwargs["subject"], words["notice_subject"].format(rendered=rendered))
-        self.assertEqual(mail.send.call_args.kwargs["body"], notice_body + words["EMAIL_STOP_LINES"].format(
+        self.assertEqual(sms_request["body"], notice_body)
+        self.assertEqual(mail_request["subject"], words["notice_subject"].format(rendered=rendered))
+        self.assertEqual(mail_request["body"], notice_body + words["EMAIL_STOP_LINES"].format(
             link=f"{base}/stop-email/fictional-link"))
 
     def test_signed_ride_back_sms_reaches_the_wire_with_its_page_link(self):
         words = WORDS["ride_back"]
         conn = MagicMock()
         cursor = conn.cursor.return_value.__enter__.return_value
-        cursor.fetchone.side_effect = [(b"fictional",), ("+15555550101",), None]
-        wire = MagicMock(wire="fictional_sms")
+        events = []
+        wire = _CapturedWire("fictional_sms", events)
         text = words["SMS"].format(place=PLACE)
+        approval = (ride_back._hash(text),)
+        reporter = ("+15555550101",)
+        cursor.fetchone.side_effect = [
+            approval, reporter,  # Initial check before opening.
+            approval, reporter,  # Recheck after opening.
+            (APPROVED + timedelta(hours=72),),
+        ]
+
+        def record_approval_and_move(statement, _parameters):
+            if statement.startswith("SELECT rendering_hash FROM spine.approvals"):
+                events.append((wire.wire, "approval"))
+            elif statement.startswith("UPDATE spine.ride_back_asks SET state = 'sending'"):
+                events.append((wire.wire, "sending"))
+
+        cursor.execute.side_effect = record_approval_and_move
         base = "https://notice.example.edu"
         ask = {"card_id": TOKEN, "approval_id": TOKEN, "report_id": TOKEN, "page_token": TOKEN}
         with (patch.dict(ride_back.os.environ, SPINE_PAGE_BASE_URL=base),
@@ -464,12 +527,17 @@ class MemberWordsPython(unittest.TestCase):
               patch.object(ride_back, "send_frozen", return_value=[]),
               patch.object(ride_back, "_clock", return_value=(APPROVED, None, None)),
               patch.object(ride_back, "_quiet", return_value=False),
-              patch.object(ride_back, "words", return_value=text),
-              patch.object(ride_back, "_hash", return_value=b"fictional"),
+              patch.object(ride_back, "_place_of", return_value=PLACE),
               patch.object(ride_back, "_window_hours", return_value=72),
               patch.object(ride_back, "_seal_sent")):
-            ride_back._send_one(conn, TENANT, TOKEN, wire, "fictional-worker")
-        self.assertEqual(wire.send.call_args.kwargs["body"],
+            result = ride_back._send_one(conn, TENANT, TOKEN, wire, "fictional-worker")
+        self.assertEqual(events, [
+            (wire.wire, "approval"), (wire.wire, "open"),
+            (wire.wire, "approval"), (wire.wire, "sending"), (wire.wire, "send"),
+        ])
+        self.assertEqual(result, "sent")
+        [request] = wire.transmitted
+        self.assertEqual(request["body"],
                          words["ride_back_wire"].replace("{ask['page_token']}", TOKEN)
                          .format(text=text, base=base))
 

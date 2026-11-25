@@ -1,0 +1,62 @@
+name: Runner fixture provisioning
+
+"on":
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/runner-fixture-provision.yml
+      - 'road/runner/guest-fixture/**'
+
+permissions: {}
+
+jobs:
+  provision-fixture:
+    name: Provision the fictional ARM64 Linux guest
+    if: ${{ github.event_name == 'push' && github.repository == 'librationhq/platform' && github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    container:
+      image: docker.io/library/debian:13.8-slim@sha256:65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b
+    steps:
+      - name: Prepare the trusted Debian tools
+        run: |
+          apt-get -o APT::Update::Error-Mode=any update
+          DEBIAN_FRONTEND=noninteractive apt-get --no-install-recommends -y install \
+            ca-certificates git kmod python3 util-linux zstd
+      - name: Read the reviewed provisioning source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /road/runner/guest-fixture/
+          sparse-checkout-cone-mode: false
+      - name: Build the authenticated fixture bundle
+        id: bundle
+        shell: bash
+        run: |
+          umask 077
+          work=$(mktemp -d "$RUNNER_TEMP/guest-fixture.XXXXXXXX")
+          chown nobody:nogroup "$work"
+          /usr/sbin/runuser -u nobody -g nogroup -- /usr/bin/env -i \
+            HOME="$work" PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C \
+            /usr/bin/python3 -I "$GITHUB_WORKSPACE/road/runner/guest-fixture/provision/provision.py" \
+            build "$GITHUB_SHA" "$work/release"
+          checksum=$(/usr/bin/sha256sum "$work/release/guest-fixture-arm64.tar.gz")
+          bundle_sha=${checksum%% *}
+          [[ "$bundle_sha" =~ ^[0-9a-f]{64}$ ]]
+          /usr/bin/cmp -s "$work/release/SHA256SUMS" \
+            <(printf '%s  guest-fixture-arm64.tar.gz\n' "$bundle_sha")
+          printf 'dir=%s\nbundle_sha256=%s\n' "$work/release" "$bundle_sha" >> "$GITHUB_OUTPUT"
+      - name: Retain the screened fixture and its digest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: guest-fixture-arm64-${{ github.sha }}-${{ github.run_attempt }}-${{ steps.bundle.outputs.bundle_sha256 }}
+          path: |
+            ${{ steps.bundle.outputs.dir }}/guest-fixture-arm64.tar.gz
+            ${{ steps.bundle.outputs.dir }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

@@ -45,7 +45,7 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
         "1.3a": "the draft is not addressed to the people who use",
         "1.3": "the queue's view was read as another role",
         "R1": "another report's receipt opened her report",
-        "1.5 / 5.1": "!= {'gateway_accepted': 2, 'failed': 1",
+        "1.5 / 5.1": "!= {'dispatched': 2, 'failed': 1",
         "5.3": "the apology did not reach the person harmed",
         "2.1": "the card is not held",
         "2.2": "the reply's first sentence does not name 911",

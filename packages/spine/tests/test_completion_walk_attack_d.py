@@ -51,11 +51,10 @@ class EveryStepItsBreakFirstRun(Breaks, unittest.TestCase):
         "0z": "her queue row still holds her words or her contact",
     }
     SPREAD = {
-        # 1.5's break: the resident who said STOP was texted card A's
-        # notice, so no follow-up for her opens on it, and 5.2's check
-        # that the read lists the follow-ups the walk caused fails
-        "5.2": "1.5's break: no follow-up for the STOP resident on card A's "
-               "notice",
+        # (5.2 is no longer 1.5's spread: since #905 composed on SMS-1, 5.2's
+        # check that the read lists the follow-ups the walk caused names the
+        # resident whose text the carrier refused, not the resident who said
+        # STOP, so texting her moves nothing there.)
         # R3a's break: the typed line never reached the words, so R3 has
         # nothing of R3a's to approve
         "R3": "R3a's break: R3a left no changed words",

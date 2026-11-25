@@ -241,8 +241,16 @@ def screen_calls(text):
     for name, method in helpers.items():
         if re.search(rf"\b{name}\(\s*url\b", code):
             prop_method = method
+    # A name the file binds to the console's read hook
+    # (`web/src/console/session.ts::useConsoleRead`, ruling 213, #534) is a
+    # fetch of its one argument, GET: since every console read needs the
+    # seat, each screen's reads go through it so a 401 ends the session.
+    reads = {m.group(1) for m in re.finditer(
+        r"\bconst\s+(\w+)\s*=\s*useConsoleRead\(\s*\)", code)}
+    fetching = "|".join(["fetch", *sorted(reads)])
     fetched_names = {}
-    for m in re.finditer(r"\bfetch\(\s*([A-Za-z_]\w*)\s*([,)])", code):
+    for m in re.finditer(rf"\b(?:{fetching})\(\s*([A-Za-z_]\w*)\s*([,)])",
+                         code):
         fetched_names[m.group(1)] = (method_after(m.end() - 1)
                                      if m.group(2) == "," else "GET")
     calls = []
@@ -254,7 +262,7 @@ def screen_calls(text):
         if before.endswith("fetch("):
             method = method_after(end)
         elif m := re.search(r"\b(\w+)\($", before):
-            method = helpers.get(m.group(1))
+            method = "GET" if m.group(1) in reads else helpers.get(m.group(1))
         elif before.endswith("url={") and prop_method:
             method = prop_method
         elif before.endswith("href={"):
@@ -314,10 +322,13 @@ STAND_INS = (
     "as JSON to the unauthenticated fake-Twilio webhook "
     "(/webhooks/sms/inbound) and hands the reply in the response to her "
     "phone",
-    "the stand-in email wire (walk_case.Mail): step 1.5 reads that nothing "
-    "reached any address (the email leg waits queued behind SMS for the "
-    "campus's cascade window, and the notice ends first); step 5.3 reads "
-    "the apology at the harmed person's address",
+    "the stand-in email wire (walk_case.Mail): step 1.5 reads one email, "
+    "at the address of the resident whose text she stopped (her email is "
+    "her first channel and goes at the send), and nothing at the others "
+    "(their email waits queued behind the text the beat tried, for the "
+    "campus's "
+    "cascade window, and the notice ends first); step 5.3 reads the "
+    "apology at the harmed person's address",
     "the stand-in pager (the on-call roster's phone at the stand-in carrier; "
     "page_delivery over the SMS seam); every page body is the same "
     "sentence, so a page's kind is read in the on-call's own session",

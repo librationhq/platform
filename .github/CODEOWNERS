@@ -22,6 +22,8 @@
 /evals/statespec_shards.py                                     @librationhq/keepers
 /web/vitest.config.*                                           @librationhq/keepers
 **/.gitignore                                                  @librationhq/keepers
+**/.gitattributes                                              @librationhq/keepers
+**/.lfsconfig                                                  @librationhq/keepers
 /.claude/                                                      @librationhq/keepers
 **/.claude/                                                    @librationhq/keepers
 **/.mcp.json                                                   @librationhq/keepers

@@ -28,7 +28,8 @@ WALLS = {
     "WALL-FOUNDER": ["sheets", "exchange/founder-lane", "exchange/sealed-lane", "sheets/**", "exchange/founder-lane/**",
                      "exchange/sealed-lane/**", "**DOSSIER**", "crucible/ANSWERS**", "**/.env*", "**/.env*/**"],
     "WALL-CHECKS": [".github/**", "road/**", "REVIEW.md", "CODEOWNERS", "docs/CODEOWNERS", "evals/run_evals.py",
-                    "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore", ".claude/**",
+                    "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore",
+                    "**/.gitattributes", "**/.lfsconfig", ".claude/**",
                     "**/.claude/**", "**/.mcp.json", "**/.codex/**"],
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
                  "session/harness", "session/harness/**",
@@ -234,6 +235,16 @@ class OnePath(unittest.TestCase):
         ("design//console//DESIGN.md", SF, "WALL-WORDS"),
         ("web/../Road/tier.py", SAF, "WALL-CHECKS"),
         (T + "TEST_policy_floors.py", SAF, "FLOOR-TEST"),
+        # #748: a file that tells git what bytes to write at checkout is a change to the checks, at any level and in any case
+        (".gitattributes", SAF, "WALL-CHECKS"),
+        ("design/console/.gitattributes", SAF, "WALL-CHECKS"),  # a prose folder that holds his ratified words
+        ("Design/Console/.GITATTRIBUTES", SAF, "WALL-CHECKS"),
+        (T + ".gitattributes", SAF, "WALL-CHECKS"),
+        (".lfsconfig", SAF, "WALL-CHECKS"),                       # it steers the lfs filter the agents' machine requires
+        ("web/src/.lfsconfig", SAF, "WALL-CHECKS"),
+        (".gitmodules", SA, "UNKNOWN"),                           # measured: no effect on what a clone writes
+        (".mailmap", SA, "UNKNOWN"),                              # measured: no effect on what a clone writes
+        ("docs/gitattributes.md", NONE, "PROSE"),                 # a document about it is a document
         # a control character in a name: never a light class, and still a wall under a wall
         ("evidence/a\nb.md", SA, "UNKNOWN"),
         ("evidence/a\tb.md", SA, "UNKNOWN"),
@@ -287,6 +298,28 @@ class OnePath(unittest.TestCase):
         ("tools/seed.py", NONE, "TOOL"),
         ("crucible/boot.sh", NONE, "TOOL"),
     ]
+
+    def test_a_path_no_clone_can_write_asks_the_founder_and_is_never_shown(self):
+        """#747. A path over the bound (512 bytes whole, 255 bytes a name, in the longer of the stored and the decomposed
+        form; a name git refuses) can keep every wall from arriving: the tier asks the founder, the suite and an attack,
+        and never shows the name (a founder's path may be the long one). At the bound, a document is a document."""
+        def path_of(n):  # exactly n bytes: names of 255 bytes, the last one ending in `.md`
+            segs, left = [], n
+            while left > 255:
+                segs.append("b" * 255); left -= 256
+            if left < 4:
+                k = 4 - left; segs[-1] = segs[-1][:-k]; left += k
+            return "/".join(segs + ["c" * (left - 3) + ".md"])
+        self.assertEqual([len(path_of(n).encode()) for n in (512, 513)], [512, 513])
+        for long in (path_of(513), "notes/" + "n" * 253 + ".md", "notes/" + "/".join([chr(0xE9) * 120] * 2) + "/a.md",
+                     "notes/" + chr(0x3B0) * 100 + ".md", "notes/" + chr(0x6587) * 86, "n/" + chr(0x1D6) * 86 + ".md",
+                     "notes/.git/x.md", "notes/GIT~1/x.md"):
+            with self.subTest(path=ascii(long)[:60]):
+                r = tier.compute([("A", long)], M)
+                self.assertEqual(needs_of([("A", long)]), SAF)
+                self.assertNotIn(long, json.dumps(r, ensure_ascii=False))
+        for fine in (path_of(512), "notes/" + "n" * 252 + ".md", "notes/" + chr(0xE9) * 120 + ".md"):
+            self.assertEqual((tier.classify(fine, M)[0], needs_of([("A", fine)])), ("PROSE", NONE))
 
     def test_table(self):
         """The weight of a path is the same whatever was done to it: added, modified, deleted, type changed."""
