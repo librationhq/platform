@@ -686,9 +686,13 @@ class SeatActsOpen(_Campus):
             self.assertIn("/api/console/", why,
                           f"{literal}: its reason names no route")
             if look:
-                self.assertIn("GET /api/console/cards/{id}/report", why,
-                              f"{literal} is classed a look but names no "
-                              "read that serves her words")
+                self.assertIn("answers with that card's words", why,
+                              f"{literal} is classed a look but its reason "
+                              "does not say its answer carries her words")
+            self.assertNotIn("no screen", why.lower(),
+                             f"{literal}: the queue shows her words on the "
+                             "same page as every act; say what the act's "
+                             "own answer carries instead")
         self.assertEqual(unread.LOOK_LITERALS, frozenset(
             l for l, (look, _why) in unread.SEAT_ACTS.items() if look))
         self.assertTrue(ledger.MEMBER_ACT_LITERALS.isdisjoint(
@@ -760,13 +764,12 @@ class AHeldTextCountsAtSending(_HeldAndOpened):
 
 
 class AZeroTextIsNotSent(_HeldAndOpened):
-    def test_F33_a_text_whose_count_is_zero_is_not_sent_and_its_page_waits_in_the_lane(self):
-        """PROPERTY (decision 2): a text whose true count is zero is not
-        sent. Its page row stays in the dispatch lane, unanswered, every card
-        it named marked opened and no D2, so it never waits unseen; it is
-        never tried on the wire, so the next report that falls due joins it
-        and ONE text names only that report; a seat's acknowledgment (the
-        page lane's own ending) takes it off the lane."""
+    def test_F33_a_text_whose_count_is_zero_is_not_sent_and_its_page_ends(self):
+        """PROPERTY (round three, decision 3): a text whose true count is zero
+        is not sent and writes no try, and its page ENDS: nothing says it is
+        owed (the lane does not list it). It takes in nothing more, so the
+        next report that falls due gets a page of its own and ONE text that
+        names only that report, with its own ack clock."""
         self.addCleanup(self._freeze, False)
         self._freeze(True)
         first = self.web(who="first@example.edu")
@@ -783,13 +786,14 @@ class AZeroTextIsNotSent(_HeldAndOpened):
             "SELECT count(*) FROM spine.page_delivery_attempts WHERE "
             "tenant_id = %s AND page_id = %s", T1, pages[0][0]), [(0,)],
                          "the text that was not sent was recorded as a try")
+        self.assertEqual(self._q(
+            "SELECT ended_at IS NOT NULL FROM spine.unread_batches WHERE "
+            "tenant_id = %s AND batch_id = %s", T1, pages[0][1]), [(True,)],
+                         "the page nothing waits on did not end")
         self._sign_in()
         lane = self.client.get("/api/console/dispatch").json()
-        self.assertIn(pages[0][0], [p["page_id"] for p in lane["pages"]],
-                      "the page left the lane unseen")
-        [entry] = [u for u in lane["unread"] if u["page_id"] == pages[0][0]]
-        self.assertEqual([(x["card_id"], x["opened"], x["reason"])
-                          for x in entry["cards"]], [(first, True, "")])
+        self.assertNotIn(pages[0][0], [p["page_id"] for p in lane["pages"]],
+                         "the lane still lists a page nothing waits on")
         self.client.cookies.clear()
         later = self.web(who="later@example.edu")
         self.age(later, M + 1)
@@ -797,15 +801,17 @@ class AZeroTextIsNotSent(_HeldAndOpened):
         texts = self.unread_texts()
         self.assertEqual(len(texts), 1)
         self.assertIn("1 member report(s) waited", texts[0])
-        self.assertIn(pages[0][0], texts[0], "the waiting page was not the "
-                      "one texted")
-        self.assertEqual(self.batch_cards(pages[0][1]), {first, later})
-        self._sign_in()
-        r = self.client.post(f"/api/console/pages/{pages[0][0]}/acknowledge",
-                             json={})
-        self.assertEqual(r.status_code, 200, r.text)
-        lane = self.client.get("/api/console/dispatch").json()
-        self.assertNotIn(pages[0][0], [p["page_id"] for p in lane["pages"]])
+        now_pages = self.unread_pages()
+        self.assertEqual(len(now_pages), 2, "the later report joined the page "
+                         "that had ended")
+        self.assertNotIn(pages[0][0], texts[0])
+        self.assertIn(now_pages[1][0], texts[0])
+        self.assertEqual(self.batch_cards(pages[0][1]), {first})
+        self.assertEqual(self.batch_cards(now_pages[1][1]), {later})
+        self.assertEqual(self._q(
+            "SELECT ack_deadline > now() FROM spine.pages WHERE tenant_id = %s "
+            "AND page_id = %s", T1, now_pages[1][0]), [(True,)],
+            "the later report's page was born past its ack clock")
 
 
 # ── F34 · the queued count is the queue as it stands ─────────────────────
@@ -907,6 +913,380 @@ class NoPageForNothing(_Campus):
         texts = self.unread_texts()
         self.assertEqual(len(texts), 1)
         self.assertIn("1 member report(s) waited", texts[0])
+
+
+# ── F41 · the desk opens a report where it reads it, before any page ─────
+class OpenBeforeItPages(_Campus):
+    def test_F41_the_open_answers_with_her_words_and_a_report_opened_early_is_never_paged(self):
+        """PROPERTY (round three, decisions 1 and 2): the open is the act that
+        opens THAT card's report, and the server answers it with that card's
+        words, to that seat. Made before M (from the queue's row, where the
+        desk reads her), it stops the clock: nothing pages at M. A second
+        seat's open changes nothing and is answered with her words too. A
+        closed card cannot be opened (its words are not served): the open is
+        refused and seals nothing."""
+        card, control = self.web(), self.web(who="control@example.edu")
+        self._sign_in()
+        first = self.client.post(f"/api/console/cards/{card}/open", json={})
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual((first.json()["opened_by"], first.json()["first"]),
+                         (SEAT, True))
+        self.assertTrue(first.json()["words"].startswith("He is hitting me"),
+                        "the open was answered without her words")
+        self._sign_in(OTHER_SEAT)
+        second = self.client.post(f"/api/console/cards/{card}/open", json={})
+        self.assertEqual(second.status_code, 200, second.text)
+        self.assertEqual((second.json()["opened_by"], second.json()["first"]),
+                         (SEAT, False))
+        self.assertTrue(second.json()["words"].startswith("He is hitting me"))
+        self.assertEqual(len(self.staged(card, "card.opened")), 1,
+                         "two seats' opens sealed two facts")
+        closed = self.web(who="closed@example.edu")
+        r = self.client.post(f"/api/console/cards/{closed}/not-campus",
+                             json={"reason": "a fictional campus test"})
+        self.assertEqual(r.status_code, 200, r.text)
+        refused = self.client.post(f"/api/console/cards/{closed}/open",
+                                   json={})
+        self.assertEqual(refused.status_code, 404, refused.text)
+        self.assertNotIn("hitting", refused.text.lower())
+        self.assertEqual(self.staged(closed, "card.opened"), [],
+                         "a closed card's open was sealed with no words served")
+        self.client.cookies.clear()
+        for c in (card, control):
+            self.age(c, M + 1)
+        self.beat(BUSINESS)
+        self.assertEqual(self.paged_cards(), {control},
+                         "a report the desk opened before M was paged")
+
+
+# ── F42 · the holds panel's acts are no open; the claim's pause ends ──────
+class HoldsActsAreNoOpen(_Campus):
+    def test_F42_a_contact_attempt_and_a_confirmed_handoff_do_not_stop_the_clock(self):
+        """PROPERTY (decision 4; the reviewer's K2 and K5): a seat that claims
+        her emergency, has its page acknowledged, records a contact attempt
+        and confirms the handoff (the holds panel's two acts, whose answers
+        carry none of her words) has not opened her report. The claim's
+        pause ends with the confirmed handoff, so this clock pages her at
+        M."""
+        card = self.sms("my roommate is not breathing", number="+12015550134")
+        self.beat(BUSINESS)
+        [(page, episode)] = self._q(
+            "SELECT p.page_id::text, h.episode_id::text FROM spine.pages p "
+            "JOIN spine.emergency_handoffs h ON h.tenant_id = p.tenant_id AND "
+            "h.episode_id = p.subject_id WHERE p.tenant_id = %s AND "
+            "p.card_id = %s AND p.subject_kind = 'emergency_handoff'", T1, card)
+        self._sign_in()
+        claim = self.client.post(
+            f"/api/console/emergency-handoffs/{episode}/claim",
+            json={"request_id": str(uuid.uuid4()),
+                  "reason": "Fictional custody of the episode."})
+        self.assertEqual(claim.status_code, 200, claim.text)
+        ack = self.client.post(f"/api/console/pages/{page}/acknowledge",
+                               json={})
+        self.assertEqual(ack.status_code, 200, ack.text)
+        for act, reason in (("contact-attempted", "Fictional call placed."),
+                            ("handoff-confirmed",
+                             "Fictional named handoff verified.")):
+            r = self.client.post(f"/api/console/cards/{card}/{act}",
+                                 json={"reason": reason})
+            self.assertEqual(r.status_code, 200, f"{act}: {r.text}")
+            self.assertNotIn("breathing", r.text.lower())
+        self.client.cookies.clear()
+        self.assertEqual(self._q(
+            "SELECT phase, claim_requests <> '{}'::jsonb FROM "
+            "spine.emergency_handoffs WHERE tenant_id = %s AND episode_id = %s",
+            T1, episode), [("human_confirmed", True)])
+        for literal in ("redirect.contact_attempted",
+                        "redirect.handoff_confirmed"):
+            self.assertTrue([p for (p,) in self.staged(card, literal)
+                             if p.get("_actor", {}).get("type") == "human"],
+                            f"no seat's {literal} on her card")
+        self.age(card, M + 1)
+        self.beat(BUSINESS)
+        self.assertIn(card, self.paged_cards(),
+                      "a seat's contact attempt or confirmed handoff was read "
+                      "as an open, or the claim's pause outlived the handoff")
+
+
+# ── F43 / F44 · the case room's and the last inch's acts are no open ─────
+class CaseRoomAndLastInchActsAreNoOpen(_Campus):
+    def test_F43_F44_a_refused_notice_and_a_resolved_last_inch_do_not_stop_the_clock(self):
+        """PROPERTY (decision 4): a seat refuses her card's draft notice in
+        the case room (the notices read serves the notice's own body) and
+        resolves the last inch of that notice's unreached person (the
+        escalations read serves tasks); neither act's screen or answer opens
+        her report, so this clock pages her at M."""
+        from packages.spine.notify.draft import assess_and_draft
+        card = self.web()
+        with self.conn.cursor() as cur:
+            for i in range(2):
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                    "entity_ref, relation, valid_from, source, as_of, "
+                    "mirrored_at) VALUES (%s, %s, 'space-aspen-lobby', "
+                    "'residence', %s, 'sis.housing', %s, %s)",
+                    (T1, f"unread-member-{i}", BEAT_AT - timedelta(days=30),
+                     BEAT_AT - timedelta(hours=1), BEAT_AT))
+        drafted = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                                   entities=["space-aspen-lobby"],
+                                   owner_ref=OTHER_SEAT, now=BEAT_AT)
+        notice = drafted["notice_id"]
+        self.assertIsNotNone(notice, drafted)
+        [(task,)] = self._q(
+            "INSERT INTO spine.restore_reach_tasks (tenant_id, member_ref, "
+            "notice_id, reason, high_need, opened_at) VALUES (%s, "
+            "'unread-member-0', %s, 'unreached_timeout', true, now()) "
+            "RETURNING task_id::text", T1, notice)
+        self._sign_in()
+        r = self.client.post(f"/api/console/notices/{notice}/reject",
+                             json={"reason": "Fictional: the hall was not "
+                                             "affected."})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.client.post(f"/api/console/escalations/{task}/resolve",
+                             json={"reason": "Fictional: reached by the "
+                                             "hall's desk in person."})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.client.cookies.clear()
+        for literal in ("notice.rejected", "restore_reach.resolved"):
+            self.assertTrue(self.staged(card, literal),
+                            f"no {literal} on her card: not the state this "
+                            "test is about")
+        self.age(card, M + 1)
+        self.beat(BUSINESS)
+        self.assertIn(card, self.paged_cards(),
+                      "a case-room or last-inch act was read as an open")
+
+
+# ── F45 · D9 does not count a closed card ────────────────────────────────
+class D9CountsNoClosedCard(_Campus):
+    roster = False
+
+    def test_F45_D9_counts_only_reports_that_still_wait(self):
+        """PROPERTY (the reviewer's K10): a report closed as not the campus's
+        no longer waits, so D9 does not count it."""
+        kept, closed = self.web(), self.web(who="closed@example.edu")
+        for c in (kept, closed):
+            self.age(c, M + 1)
+        self.beat(BUSINESS)
+        self._sign_in()
+        self.assertEqual(self.client.get("/api/console/unread").json()["unpaged"], 2)
+        r = self.client.post(f"/api/console/cards/{closed}/not-campus",
+                             json={"reason": "a fictional campus test"})
+        self.assertEqual(r.status_code, 200, r.text)
+        line = self.client.get("/api/console/unread").json()
+        self.assertEqual(line["unpaged"], 1, line)
+        self.assertIn("1 report(s)", line["line"])
+
+
+# ── F46 · the text does not count a closed card; a page of closed ends ───
+class TheTextCountsNoClosedCard(_HeldAndOpened):
+    def test_F46_the_text_counts_only_reports_that_still_wait_and_a_page_of_closed_cards_ends(self):
+        """PROPERTY (the reviewer's K11; decision 3): two reports are held by
+        a freeze; a seat closes one as not the campus's; the text at the lift
+        names one. A held page whose only report is closed ends at the next
+        beat, and the lane drops it at once by its own count."""
+        self.addCleanup(self._freeze, False)
+        self._freeze(True)
+        kept, closed = (self.web(who=f"{n}@example.edu") for n in ("k", "c"))
+        for c in (kept, closed):
+            self.age(c, M + 1)
+        self.beat(None)
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{closed}/not-campus",
+                             json={"reason": "a fictional campus test"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.client.cookies.clear()
+        self._freeze(False)
+        self.beat(None)
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 1)
+        self.assertIn("1 member report(s) waited", texts[0],
+                      "the text counted a closed report")
+        # a second held page whose one report is closed while it is held
+        self._freeze(True)
+        alone = self.web(who="alone@example.edu")
+        self.age(alone, M + 1)
+        self.beat(None)
+        page = [p for p in self.unread_pages()
+                if self.batch_cards(p[1]) == {alone}]
+        self.assertEqual(len(page), 1)
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{alone}/not-campus",
+                             json={"reason": "a fictional campus test"})
+        self.assertEqual(r.status_code, 200, r.text)
+        lane = self.client.get("/api/console/dispatch").json()
+        self.assertNotIn(page[0][0], [p["page_id"] for p in lane["pages"]],
+                         "the lane lists a page whose one report was closed")
+        self.client.cookies.clear()
+        self._freeze(False)
+        self.beat(None)
+        self.assertEqual(len(self.unread_texts()), 1,
+                         "a text went about a page of closed reports")
+        self.assertEqual(self._q(
+            "SELECT ended_at IS NOT NULL FROM spine.unread_batches WHERE "
+            "tenant_id = %s AND batch_id = %s", T1, page[0][1]), [(True,)])
+
+
+# ── F47 · a page whose last report is opened after its text ends ─────────
+class APageEndsAfterItsText(_Campus):
+    def test_F47_a_texted_page_whose_reports_are_then_opened_is_never_re_paged_or_sealed_stale(self):
+        """PROPERTY (decision 3): the text named a report and a seat then
+        opened it. The page ends at that open: past its ack clock it is
+        neither paged again, nor sealed stale, nor sent to the manual path.
+        It was texted, so it stays on the lane, its report marked opened,
+        until a seat acknowledges it: the on-call who got the text finds
+        what became of it."""
+        card = self.web()
+        self.age(card, M + 1)
+        self.beat(BUSINESS)
+        [page] = self.unread_pages()
+        self.assertEqual(len(self.unread_texts()), 1)
+        self.open_card(card)
+        self.age_unread_pages(R + 1)
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_texts()), 1, "re-paged about a "
+                         "report a seat had opened")
+        self.assertEqual(self._q(
+            "SELECT stale_sealed_at IS NULL FROM spine.pages WHERE "
+            "tenant_id = %s AND page_id = %s", T1, page[0]), [(True,)],
+            "a page nothing waits on was sealed stale")
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.page_deliveries WHERE tenant_id = %s "
+            "AND page_id = %s", T1, page[0]), [(0,)])
+        self._sign_in()
+        lane = self.client.get("/api/console/dispatch").json()
+        [row] = [p for p in lane["pages"] if p["page_id"] == page[0]]
+        self.assertIsNone(row["manual_required_at"])
+        [entry] = [u for u in lane["unread"] if u["page_id"] == page[0]]
+        self.assertEqual([(c["card_id"], c["opened"], c["reason"])
+                          for c in entry["cards"]], [(card, True, "")])
+        owed = self.client.get("/api/console/pages/manual-required").json()
+        self.assertNotIn(page[0], [p["page_id"] for p in owed["pages"]])
+        r = self.client.post(f"/api/console/pages/{page[0]}/acknowledge",
+                             json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        lane = self.client.get("/api/console/dispatch").json()
+        self.assertNotIn(page[0], [p["page_id"] for p in lane["pages"]])
+
+
+# ── F48 · a page in its backup phase ends; its manual path never comes due ─
+class APageEndsInItsBackupPhase(_Campus):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._sign_in(SEAT)
+        r = cls.client.put("/api/console/oncall/roster",
+                           json={"primary_ref": ONCALL,
+                                 "primary_endpoint": ONCALL_EP,
+                                 "backup_ref": "oncall-unread-backup",
+                                 "backup_endpoint": "+12015550148"})
+        assert r.status_code == 200, r.text
+        cls.client.cookies.clear()
+
+    def test_F48_a_page_in_its_backup_phase_ends_at_the_open_and_its_manual_path_never_comes_due(self):
+        """PROPERTY (decision 3, the reviewer's backup case): the page was
+        texted, went unanswered past its ack clock and moved to the backup,
+        who was texted; a seat then opens its report. The page ends: past the
+        backup's own deadline it is not on the manual-path list, the delivery
+        does not move it on, and the lane does not list it. The backup's
+        deadline cannot be moved (the schema guards it), so the backup's ack
+        clock is shortened through its own policy row to one minute and the
+        witness waits on the database's clock for it."""
+        self._q("UPDATE spine.send_policy SET value = '{\"minutes\": 1}', "
+                "version = version + 1, ratified_by = 'the unread clock''s "
+                "witness (#892); the ruled number differs' WHERE "
+                "policy_key = 'oncall_backup_ack'")
+        card = self.web()
+        self.age(card, M + 1)
+        self.beat(BUSINESS)
+        [page] = self.unread_pages()
+        self.age_unread_pages(R + 1)
+        self.beat(BUSINESS)
+        self.assertEqual(self._q(
+            "SELECT phase FROM spine.page_deliveries WHERE tenant_id = %s AND "
+            "page_id = %s", T1, page[0]), [("backup",)],
+            "the page did not move to its backup: not the state this test is "
+            "about")
+        self.open_card(card)
+        deadline = time.monotonic() + 150
+        while True:
+            [(past,)] = self._q("SELECT backup_deadline <= clock_timestamp() "
+                                "FROM spine.page_deliveries WHERE tenant_id = "
+                                "%s AND page_id = %s", T1, page[0])
+            if past or time.monotonic() > deadline:
+                break
+            time.sleep(2)
+        self.assertTrue(past, "the backup's ack clock never ran out")
+        self.beat(BUSINESS)
+        self.assertEqual(self._q(
+            "SELECT phase FROM spine.page_deliveries WHERE tenant_id = %s AND "
+            "page_id = %s", T1, page[0]), [("backup",)],
+            "a page nothing waits on was moved on to the manual path")
+        self._sign_in()
+        owed = self.client.get("/api/console/pages/manual-required").json()
+        self.assertNotIn(page[0], [p["page_id"] for p in owed["pages"]],
+                         "the desk is sent to its manual path for a page "
+                         "nothing waits on")
+        lane = self.client.get("/api/console/dispatch").json()
+        self.assertEqual([p["manual_required_at"] for p in lane["pages"]
+                          if p["page_id"] == page[0]], [None],
+                         "the lane asks for a manual-path record for a page "
+                         "nothing waits on")
+
+
+# ── F49 · a page already on the manual-path list leaves it at the open ──
+class APageLeavesTheManualPathAtTheOpen(_Campus):
+    def test_F49_a_page_on_the_manual_path_list_leaves_it_when_its_last_report_is_opened_and_a_record_made_stands(self):
+        """PROPERTY (decision 3): with no backup, two unanswered pages past
+        their ack clocks are on the manual-path list. For the first, a seat
+        records what the campus's manual path did (the desk's act stands,
+        kept). Then the seat opens both reports: the second page leaves the
+        list, the first page's record is still there, and the lane asks a
+        manual-path record for neither. They were texted, so the lane keeps
+        them, each report marked opened, until a seat acknowledges them."""
+        first = self.web(who="first@example.edu")
+        self.age(first, M + 1)
+        self.beat(BUSINESS)
+        second = self.web(who="second@example.edu")
+        self.age(second, M + 1)
+        self.beat(BUSINESS)
+        pages = self.unread_pages()
+        self.assertEqual([self.batch_of(p) for p in pages],
+                         [{first}, {second}])
+        self.age_unread_pages(R + 1)
+        self.beat(BUSINESS)
+        self._sign_in()
+        owed = self.client.get("/api/console/pages/manual-required").json()
+        self.assertEqual(sorted(p["page_id"] for p in owed["pages"]),
+                         sorted(p[0] for p in pages),
+                         "not the state this test is about")
+        r = self.client.post(f"/api/console/pages/{pages[0][0]}/manual-fallback",
+                             json={"outcome": "attempted"})
+        self.assertEqual(r.status_code, 200, r.text)
+        for card in (first, second):
+            r = self.client.post(f"/api/console/cards/{card}/open", json={})
+            self.assertEqual(r.status_code, 200, r.text)
+        owed = self.client.get("/api/console/pages/manual-required").json()
+        self.assertNotIn(pages[1][0], [p["page_id"] for p in owed["pages"]],
+                         "the desk is still sent to its manual path for a "
+                         "page whose report a seat opened")
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.page_manual_fallbacks WHERE "
+            "tenant_id = %s AND page_id = %s", T1, pages[0][0]), [(1,)],
+            "the desk's manual-path record was lost")
+        lane = self.client.get("/api/console/dispatch").json()
+        listed = {p["page_id"]: p for p in lane["pages"]}
+        for page in pages:
+            self.assertIsNone(listed[page[0]]["manual_required_at"],
+                              "the lane asks a manual-path record for a page "
+                              "nothing waits on")
+        self.assertTrue(all(c["opened"] for u in lane["unread"]
+                            for c in u["cards"]))
+        # every page that named them has ended: the two, and the re-page R
+        # after them that named both
+        self.assertEqual(self._q(
+            "SELECT count(*) FILTER (WHERE ended_at IS NULL), count(*) FROM "
+            "spine.unread_batches WHERE tenant_id = %s", T1), [(0, 3)])
 
 
 # ── F36 · the wire is never blamed for the database ──────────────────────
