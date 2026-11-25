@@ -27,13 +27,17 @@ stay green (they kill a cure that is too strict). D5 to D8 and G1 hold
 decision A (a callback dated ahead of the clock is handed to the on-call);
 D9 holds its second arm (her discovery itself ahead of a clock that stepped
 back) on the nearest seat the database allows, and D10, an expected failure
-marked #877, the same road on a stepped database clock. Every identity and campus is
+marked #877, the same road on a stepped database clock; T1 checks that the
+migration's guard is 0127's text but one arm. Every identity and campus is
 fictional; each test gets its own isolated fictional campus
 (`handoff_isolated_store_fixture`). Every wait is on a named event or on an
 instant the test names (`pg_sleep_until` the fixture row's own moment),
 never on a race."""
+import difflib
 import importlib
 import json
+import pathlib
+import re
 import threading
 import unittest
 from uuid import uuid4
@@ -834,6 +838,70 @@ class FoldSealsWhatIsDue(unittest.TestCase):
                          ("manual_required", "clock_uncertain", 1, 1, 0, False),
                          "her render and her discovery ahead of a clock that "
                          f"then stepped back reached no one: {s2}")
+
+
+#: The migrations folder, and the two files whose guard text T1 compares, each
+#: found by its descriptive stem: this change's number is provisional and
+#: changes at landing, so it is never named.
+MIGRATIONS = pathlib.Path(__file__).resolve().parents[3] / "db" / "migrations"
+RESTATING = "a_callback_ahead_of_the_clock_is_handed_to_a_human"
+RESTATED = "governed_emergency_handoff"
+#: 0127's `clock_uncertain` arm, and the one arm this change writes instead.
+ARM_0127 = ("    IF moment>=OLD.last_observed_at THEN "
+            "PERFORM spine.eh_refuse('eh_episode_transition'); END IF;\n")
+ARM_WIDENED = (
+    "    IF moment>=OLD.last_observed_at\n"
+    "      AND NOT (OLD.origin_basis='callback_stage' AND OLD.origin_at>moment)\n"
+    "      THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;\n")
+_DEFINES_GUARD = re.compile(
+    r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+spine\.eh_episode_guard\s*\(")
+
+
+class TheRestatedGuard(unittest.TestCase):
+    """The migration restates 0127's `spine.eh_episode_guard()` whole, so a
+    drift in either file's function, or a third file that replaces it, would
+    otherwise go unseen at the renumbering. Reads the files only."""
+
+    def _one(self, stem):
+        found = sorted(MIGRATIONS.glob(f"[0-9][0-9][0-9][0-9]_{stem}.sql"))
+        self.assertEqual(len(found), 1, f"migrations named *_{stem}.sql: "
+                         f"{[p.name for p in found]}")
+        return found[0]
+
+    def _guard(self, path, create):
+        text = path.read_text(encoding="utf-8")
+        head = create + " FUNCTION spine.eh_episode_guard()"
+        self.assertEqual(text.count(head), 1, f"{path.name} does not define the "
+                         f"guard once with {head!r}")
+        start = text.index(head)
+        end = text.index("\nEND $$;\n", start) + len("\nEND $$;\n")
+        return text[start:end]
+
+    def test_T1_the_migration_s_guard_is_0127_s_text_but_one_arm(self):
+        """PROPERTY: the function text in the migration equals 0127's
+        `eh_episode_guard` except `CREATE OR REPLACE` and the one widened
+        `clock_uncertain` arm, and no other migration defines the
+        function."""
+        mine, theirs = self._one(RESTATING), self._one(RESTATED)
+        new = self._guard(mine, "CREATE OR REPLACE")
+        old = self._guard(theirs, "CREATE")
+        self.assertEqual(old.count(ARM_0127), 1,
+                         f"{theirs.name}'s clock_uncertain arm is not 0127's")
+        self.assertEqual(new.count(ARM_WIDENED), 1,
+                         f"{mine.name}'s clock_uncertain arm is not the one "
+                         "widened arm")
+        restated = new.replace("CREATE OR REPLACE FUNCTION", "CREATE FUNCTION",
+                               1).replace(ARM_WIDENED, ARM_0127)
+        drift = "".join(difflib.unified_diff(
+            old.splitlines(True), restated.splitlines(True), theirs.name,
+            mine.name + " (its one arm restored)", n=1))
+        self.assertEqual(restated, old, f"{mine.name}'s guard differs from "
+                         f"{theirs.name}'s beyond its one arm:\n{drift[:4000]}")
+        definers = sorted(p.name for p in MIGRATIONS.glob("*.sql")
+                          if _DEFINES_GUARD.search(p.read_text(encoding="utf-8")))
+        self.assertEqual(definers, sorted([theirs.name, mine.name]),
+                         "another migration defines spine.eh_episode_guard(), so "
+                         f"restating 0127's text would undo it: {definers}")
 
 
 if __name__ == "__main__":
