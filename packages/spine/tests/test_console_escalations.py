@@ -179,7 +179,7 @@ class Escalations(unittest.TestCase):
                 f"detail, accepted_at) VALUES (%s,%s,%s,%s,%s,%s,%s,"
                 f"{accepted or 'NULL'})",
                 (tenant, notice, ref, channel,
-                 "+15550142" if channel == "sms" else "r@example.edu",
+                 "+12015550142" if channel == "sms" else "r@example.edu",
                  state, detail))
 
     def _seed_campus(self, conn, tenant, slug, display_name, space):

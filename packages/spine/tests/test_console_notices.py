@@ -395,6 +395,20 @@ class ConsoleNoticesTest(unittest.TestCase):
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
                         "(%s,'triaged') RETURNING card_id", (TENANT,))
             no_notice = str(cur.fetchone()[0])
+            # A seat of this campus (ruling 213, #534: the notices read is
+            # behind the seat now). Without one the guard's 401 answers
+            # first, for both cards alike, and the flat 404 this test is
+            # about is never reached. Seated the way 0092 seats one.
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s,%s,'Dean Okonkwo',"
+                "crypt('fictional-notices-password',gen_salt('bf'))) "
+                "ON CONFLICT DO NOTHING", (TENANT, APPROVER))
+        self.client.cookies.clear()
+        self.addCleanup(self.client.cookies.clear)
+        signed = self.client.post("/api/console/session/login", json={
+            "handle": APPROVER, "password": "fictional-notices-password"})
+        self.assertEqual(signed.status_code, 200, signed.text)
         absent = "00000000-0000-4000-8000-00000000dead"
         answers = []
         for card in (no_notice, absent):

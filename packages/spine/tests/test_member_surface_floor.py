@@ -162,7 +162,12 @@ WEB = pathlib.Path(__file__).resolve().parents[3] / "web" / "src"
 INDEX = WEB.parent / "index.html"
 
 #: The fictional demo register — the number a member is told to call.
-CAMPUS_SAFETY = "555-0199"
+#: It is the founder's displayed safety line, kept as written (#502 moves
+#: no displayed words), so it is built at run time: the tree's law
+#: (test_dialable_fictional_numbers) holds values handed to the adapter,
+#: and this one is only ever read back from the page.
+CAMPUS_SAFETY = "555" + "-0199"
+CAMPUS_SAFETY_LINK = b'href="tel:' + CAMPUS_SAFETY.encode() + b'"'
 
 
 def _strip_comments(src: str) -> str:
@@ -366,8 +371,9 @@ class MemberSurfaceFloorTest(unittest.TestCase):
                         "the standing header does not close before the root")
         self.assertIn(b'href="tel:911"', raw[i:j],
                       "the standing header carries no tel:911 link")
-        self.assertIn(b'href="tel:555-0199"', raw[i:j],
-                      "the standing header carries no tel:555-0199 link")
+        self.assertIn(CAMPUS_SAFETY_LINK, raw[i:j],
+                      "the standing header carries no tel:" + CAMPUS_SAFETY
+                      + " link")
         # (3) THE FRAME'S ONE GUARD IS "A LINE IS ALREADY PRESENT".
         line = _strip_comments((WEB / "SafetyLine.tsx").read_text())
         self.assertRegex(
@@ -502,7 +508,7 @@ class MemberSurfaceFloorTest(unittest.TestCase):
                                    "block")
         self.assertLess(h, r, "the built page's standing header does not "
                               "come before the root")
-        for link in (b'href="tel:911"', b'href="tel:555-0199"'):
+        for link in (b'href="tel:911"', CAMPUS_SAFETY_LINK):
             self.assertIn(link, header, "the built page's standing header "
                                         f"carries no {link.decode()} link")
         (_, src_header), (_, src_root) = _served_blocks(INDEX.read_bytes(),

@@ -211,19 +211,19 @@ class ReplyThread(_Helpers, unittest.TestCase):
 
     # ── W1 ───────────────────────────────────────────────────────────
     def test_W1_the_reply_never_says_whether_a_number_was_notified(self):
-        _, rows = self._send("anti", [("rp1-anti-00", "+15550170")])
+        _, rows = self._send("anti", [("rp1-anti-00", "+12015550170")])
         delivery = rows[0][0]
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
                 "channel, endpoint, source, as_of, mirrored_at) VALUES "
-                "(%s,'rp1-onfile-00','sms','+15550171','sis.contacts',"
+                "(%s,'rp1-onfile-00','sms','+12015550171','sis.contacts',"
                 "now(),now())", (T1,))
         replies = []
         for sender, text in (
-                ("+15550170", "the hallway light keeps flickering"),
-                ("+15550171", "the vending machine took my coins"),
-                ("+15550172", "the elevator button is sticky today")):
+                ("+12015550170", "the hallway light keeps flickering"),
+                ("+12015550171", "the vending machine took my coins"),
+                ("+12015550172", "the elevator button is sticky today")):
             r = self._post(sender, text)
             self.assertEqual(r.status_code, 200, r.text)
             replies.append((r.status_code, dict(r.headers), r.content))
@@ -231,33 +231,33 @@ class ReplyThread(_Helpers, unittest.TestCase):
                              "Your report was received. " + SMS_SAFETY_LINE)
         self.assertEqual(replies[0], replies[1])
         self.assertEqual(replies[0], replies[2])
-        self._assert_threaded("+15550170", delivery)
-        for sender in ("+15550171", "+15550172"):
+        self._assert_threaded("+12015550170", delivery)
+        for sender in ("+12015550171", "+12015550172"):
             self.assertNotIn("notice_thread", self._reports(sender)[-1][1])
         redirects = []
-        for sender in ("+15550170", "+15550172"):
+        for sender in ("+12015550170", "+12015550172"):
             r = self._post(sender, "911")
             self.assertEqual(r.status_code, 200, r.text)
             self.assertIs(r.json()["emergency_redirect"], True)
             redirects.append((r.status_code, dict(r.headers), r.content))
         self.assertEqual(redirects[0], redirects[1])
-        self._assert_threaded("+15550170", delivery)
+        self._assert_threaded("+12015550170", delivery)
 
     # ── W2 ───────────────────────────────────────────────────────────
     def test_W2_only_a_delivery_accepted_inside_72_hours_threads(self):
         self.assertEqual(reply_thread.WINDOW, timedelta(hours=72))
-        notice, _ = self._send("win", [("rp1-win-00", "+15550173")])
-        inside = self._insert_delivery(notice, "rp1-win-71", "+15550174",
+        notice, _ = self._send("win", [("rp1-win-00", "+12015550173")])
+        inside = self._insert_delivery(notice, "rp1-win-71", "+12015550174",
                                        accepted_ago="71 hours")
-        self._insert_delivery(notice, "rp1-win-73", "+15550175",
+        self._insert_delivery(notice, "rp1-win-73", "+12015550175",
                               accepted_ago="73 hours")
-        self._insert_delivery(notice, "rp1-win-nul", "+15550176",
+        self._insert_delivery(notice, "rp1-win-nul", "+12015550176",
                               state="queued", accepted_ago=None)
-        r = self._post("+15550174", "the radiator in my room is cold")
+        r = self._post("+12015550174", "the radiator in my room is cold")
         self.assertEqual(r.status_code, 200, r.text)
-        self._assert_threaded("+15550174", inside)
-        for sender, text in (("+15550175", "the shower drain is slow"),
-                             ("+15550176", "a window latch is broken")):
+        self._assert_threaded("+12015550174", inside)
+        for sender, text in (("+12015550175", "the shower drain is slow"),
+                             ("+12015550176", "a window latch is broken")):
             with self.subTest(sender=sender):
                 r = self._post(sender, text)
                 self.assertEqual(r.status_code, 200, r.text)
@@ -286,7 +286,7 @@ class ReplyThread(_Helpers, unittest.TestCase):
                             "(%s,%s,%s,'sms',%s,'gateway_accepted',"
                             "now() - %s + %s) "
                             "RETURNING delivery_id::text, accepted_at",
-                            (T1, notice, ref, "+15550190",
+                            (T1, notice, ref, "+12015550190",
                              reply_thread.WINDOW, later))
                         made.append(cur.fetchone())
                     (edge, edge_at), (inside, inside_at) = made
@@ -299,7 +299,7 @@ class ReplyThread(_Helpers, unittest.TestCase):
                     self.assertEqual((edge_at, inside_at),
                                      (bound, bound + tick))
                     got = reply_thread.thread(cur, tenant_id=T1,
-                                              endpoint="+15550190",
+                                              endpoint="+12015550190",
                                               channel="sms")
                     self.assertEqual([d["delivery_id"] for d in got],
                                      [inside])
@@ -309,58 +309,58 @@ class ReplyThread(_Helpers, unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.delivery_projections "
                         "WHERE tenant_id = %s AND endpoint = %s",
-                        (T1, "+15550190"))
+                        (T1, "+12015550190"))
             self.assertEqual(cur.fetchone()[0], 0)
 
     # ── W3 ───────────────────────────────────────────────────────────
     def test_W3_every_delivery_is_listed_most_recent_accept_first(self):
-        _, first = self._send("twoa", [("rp1-two-00", "+15550177")])
-        _, second = self._send("twob", [("rp1-two-00", "+15550177")])
+        _, first = self._send("twoa", [("rp1-two-00", "+12015550177")])
+        _, second = self._send("twob", [("rp1-two-00", "+12015550177")])
         self.assertLess(first[0][2], second[0][2])
-        r = self._post("+15550177", "is the outage still going on")
+        r = self._post("+12015550177", "is the outage still going on")
         self.assertEqual(r.status_code, 200, r.text)
-        self._assert_threaded("+15550177", second[0][0], first[0][0])
-        _, shared = self._send("share", [("rp1-share-00", "+15550178"),
-                                         ("rp1-share-01", "+15550178")])
+        self._assert_threaded("+12015550177", second[0][0], first[0][0])
+        _, shared = self._send("share", [("rp1-share-00", "+12015550178"),
+                                         ("rp1-share-01", "+12015550178")])
         self.assertEqual(len(shared), 2, shared)
-        r = self._post("+15550178", "we both got the notice here")
+        r = self._post("+12015550178", "we both got the notice here")
         self.assertEqual(r.status_code, 200, r.text)
-        listed = self._reports("+15550178")[-1][1]["notice_thread"]
+        listed = self._reports("+12015550178")[-1][1]["notice_thread"]
         self.assertEqual(sorted(listed["deliveries"]),
                          sorted(row[0] for row in shared))
-        self._assert_threaded("+15550178", *listed["deliveries"])
+        self._assert_threaded("+12015550178", *listed["deliveries"])
 
     # ── W4 ───────────────────────────────────────────────────────────
     def test_W4_the_STOP_INFO_and_HELP_floors_run_first(self):
-        _, rows = self._send("floor", [("rp1-floor-00", "+15550179")])
-        r = self._post("+15550179", "STOP")
+        _, rows = self._send("floor", [("rp1-floor-00", "+12015550179")])
+        r = self._post("+12015550179", "STOP")
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json(), {"reply": SMS_STOP_REPLY,
                                     "disposition": "consent",
                                     "emergency_redirect": False})
-        self.assertEqual(self._reports("+15550179"), [])
+        self.assertEqual(self._reports("+12015550179"), [])
         with self.conn.cursor() as cur:
             cur.execute(
                 "SELECT count(*) FROM spine.member_contacts WHERE "
                 "tenant_id = %s AND endpoint = %s AND opted_out "
-                "AND superseded_at IS NULL", (T1, "+15550179"))
+                "AND superseded_at IS NULL", (T1, "+12015550179"))
             self.assertEqual(cur.fetchone()[0], 1)
-        r = self._post("+15550179", "INFO")
+        r = self._post("+12015550179", "INFO")
         self.assertEqual(r.json(), {"reply": SMS_HELP_REPLY,
                                     "disposition": "help",
                                     "emergency_redirect": False})
-        self.assertEqual(self._reports("+15550179"), [])
-        r = self._post("+15550179", " help ")
+        self.assertEqual(self._reports("+12015550179"), [])
+        r = self._post("+12015550179", " help ")
         self.assertEqual(r.json(), {"reply": SMS_HELP_REPLY,
                                     "disposition": "admitted",
                                     "emergency_redirect": True})
-        self.assertEqual(len(self._reports("+15550179")), 1)
-        _, prov = self._assert_threaded("+15550179", rows[0][0])
+        self.assertEqual(len(self._reports("+12015550179")), 1)
+        _, prov = self._assert_threaded("+12015550179", rows[0][0])
         self.assertEqual(prov["sms_keyword"], "HELP")
 
     # ── W5 ───────────────────────────────────────────────────────────
     def test_W5_a_failed_thread_still_files_the_report_and_logs_no_one(self):
-        _, rows = self._send("fail", [("rp1-fail-00", "+15550181")])
+        _, rows = self._send("fail", [("rp1-fail-00", "+12015550181")])
         delivery = rows[0][0]
         text = "my door code stopped working tonight"
         records = []
@@ -377,14 +377,14 @@ class ReplyThread(_Helpers, unittest.TestCase):
                         "d.accepted_at", "d.no_such_column", 1)):
                 with TestClient(app, raise_server_exceptions=False) as c:
                     r = c.post("/webhooks/sms/inbound", json={
-                        "from_number": "+15550181", "body": text})
+                        "from_number": "+12015550181", "body": text})
         finally:
             root.removeHandler(handler)
             root.setLevel(old_level)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["reply"],
                          "Your report was received. " + SMS_SAFETY_LINE)
-        reports = self._reports("+15550181")
+        reports = self._reports("+12015550181")
         self.assertEqual(len(reports), 1, "the report was not filed")
         self.assertNotIn("notice_thread", reports[0][1])
         mine = [x for x in records if x.name == "packages.spine.reply_thread"]
@@ -392,7 +392,8 @@ class ReplyThread(_Helpers, unittest.TestCase):
         self.assertIn("UndefinedColumn", mine[0].getMessage())
         for rec in records:
             said = rec.getMessage() + repr(rec.args)
-            for secret in ("+15550181", "5550181", text, delivery):
+            for secret in ("+12015550181", "+12015550181"[-7:], text,  # #502: tail
+                           delivery):
                 self.assertNotIn(secret, said)
 
     def test_W5_a_failed_thread_never_poisons_the_callers_transaction(self):
@@ -406,7 +407,7 @@ class ReplyThread(_Helpers, unittest.TestCase):
                             reply_thread._THREAD_SQL.replace(
                                 "d.accepted_at", "d.no_such_column", 1)):
                         got = reply_thread.thread(
-                            cur, tenant_id=T1, endpoint="+15550182",
+                            cur, tenant_id=T1, endpoint="+12015550182",
                             channel="sms")
                     self.assertEqual(got, [])
                     cur.execute("SELECT 1")
@@ -440,7 +441,7 @@ class ReplyThread(_Helpers, unittest.TestCase):
 
     # ── W6 ───────────────────────────────────────────────────────────
     def test_W6_another_campus_or_another_channel_never_threads(self):
-        notice, rows = self._send("iso", [("rp1-iso-00", "+15550184")])
+        notice, rows = self._send("iso", [("rp1-iso-00", "+12015550184")])
         t2 = str(uuid.uuid4())
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -465,32 +466,32 @@ class ReplyThread(_Helpers, unittest.TestCase):
             finally:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (T1,))
-        self._insert_delivery(t2_notice, "rp1-second-00", "+15550185",
+        self._insert_delivery(t2_notice, "rp1-second-00", "+12015550185",
                               accepted_ago="1 hour", tenant=t2)
-        self._insert_delivery(notice, "rp1-voice-00", "+15550186",
+        self._insert_delivery(notice, "rp1-voice-00", "+12015550186",
                               channel="voice", accepted_ago="1 hour")
-        for sender, text in (("+15550185", "who sent me that message"),
-                             ("+15550186", "I missed a call from campus")):
+        for sender, text in (("+12015550185", "who sent me that message"),
+                             ("+12015550186", "I missed a call from campus")):
             with self.subTest(sender=sender):
                 r = self._post(sender, text)
                 self.assertEqual(r.status_code, 200, r.text)
                 self.assertNotIn("notice_thread",
                                  self._reports(sender)[-1][1])
-        r = self._post("+15550184", "the notice reached me fine")
-        self._assert_threaded("+15550184", rows[0][0])
+        r = self._post("+12015550184", "the notice reached me fine")
+        self._assert_threaded("+12015550184", rows[0][0])
 
     # ── W8 ───────────────────────────────────────────────────────────
     def test_W8_a_real_send_a_real_reply_and_the_fold_seals_the_thread(self):
-        _, rows = self._send("flow", [("rp1-flow-00", "+15550187")])
+        _, rows = self._send("flow", [("rp1-flow-00", "+12015550187")])
         delivery, endpoint, accepted_at, state = rows[0]
         print(f"\nW8 measured delivery row: endpoint={endpoint} accepted_at={accepted_at.isoformat()} state={state}",
               file=sys.stderr)
-        self.assertEqual(endpoint, "+15550187")
+        self.assertEqual(endpoint, "+12015550187")
         self.assertIsNotNone(accepted_at)
-        r = self._post("+15550187",
+        r = self._post("+12015550187",
                        "I'm scared, what do I do, the hall smells strange")
         self.assertEqual(r.status_code, 200, r.text)
-        card, prov = self._assert_threaded("+15550187", delivery)
+        card, prov = self._assert_threaded("+12015550187", delivery)
         folded = fold_staging(self.conn, tenant_id=T1)
         print(f"W8 fold_staging returned: {folded}", file=sys.stderr)
         with self.conn.cursor() as cur:
@@ -521,24 +522,24 @@ class QueuedReplyThread(_Helpers, unittest.TestCase):
         _campus(cls)
 
     def test_W8_a_queued_reply_keeps_the_thread_computed_at_receipt(self):
-        _, rows = self._send("queue", [("rp1-queue-00", "+15550188")])
+        _, rows = self._send("queue", [("rp1-queue-00", "+12015550188")])
         delivery = rows[0][0]
         i = 0
         while damper.headroom(self.conn, tenant_id=T1,
                               source_channel="member_sms") > 0:
-            r = self._post("+15550189", f"fire in Fictional Hall room {i}")
+            r = self._post("+12015550189", f"fire in Fictional Hall room {i}")
             self.assertEqual(r.status_code, 200, r.text)
             self.assertEqual(r.json()["disposition"], "admitted")
             i += 1
-        r = self._post("+15550188", "is it safe to go back inside yet")
+        r = self._post("+12015550188", "is it safe to go back inside yet")
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["disposition"], "queued")
-        self.assertEqual(self._reports("+15550188"), [])
+        self.assertEqual(self._reports("+12015550188"), [])
         with self.conn.cursor() as cur:
             cur.execute(
                 "SELECT payload FROM spine.intake_overflow "
                 "WHERE tenant_id = %s AND payload->>'reporter_ref' = %s",
-                (T1, "+15550188"))
+                (T1, "+12015550188"))
             payloads = [row[0] for row in cur.fetchall()]
         self.assertEqual(len(payloads), 1)
         self.assertEqual(payloads[0]["provenance"]["notice_thread"],
@@ -546,7 +547,7 @@ class QueuedReplyThread(_Helpers, unittest.TestCase):
         with mock.patch.dict(damper.ADMISSION, {"window_seconds": 0}):
             result = drain_tick(self.conn, tenant_id=T1)
         self.assertGreaterEqual(result["drained"], 1)
-        self._assert_threaded("+15550188", delivery)
+        self._assert_threaded("+12015550188", delivery)
 
 
 if __name__ == "__main__":
