@@ -64,8 +64,7 @@ from urllib.parse import urlencode
 
 from packages.spine import pii
 from packages.spine.notify import wire_transport as transport
-from packages.spine.notify.provider import SendAmbiguous, SendRefused
-from packages.spine.notify.wire_transport import SendNotAttempted
+from packages.spine.notify.provider import SendAmbiguous, SendNotAttempted, SendRefused
 
 #: PROVISIONAL (ruling 72): the connect deadline, in seconds. One of PS-9's planned adapter numbers; not ratified;
 #: registered when the adapter is wired (slice 2).
@@ -144,6 +143,10 @@ class TwilioShapedSms:
     docstring; nothing constructs it in the product yet."""
 
     wire = "fake"
+    #: THIS WIRE MAY CARRY ONLY FICTIONAL DATA (#502 slice 2), declared on the class: the notice drive refuses to
+    #: drive it on a campus that is not synthetic (`send._enclosure`), as page delivery and the ride-back refuse
+    #: any such campus. A real provider's adapter, added by the reviewed act of activation, declares no such thing.
+    fictional_only = True
 
     def __init__(self, *, port: int, account: str, secret: str, sender: str,
                  connect_seconds: float = SMS_CONNECT_SECONDS,
@@ -182,25 +185,58 @@ class TwilioShapedSms:
             return value
         raise kind(value)  # outside any `except`: nothing is chained to it
 
-    def _decide(self, endpoint, body):
-        """`(None, id)` or `(exception class, fixed text)`. Never raises."""
+    def open_send(self, *, endpoint: str, body: str, client_ref: str) -> "OpenSend":
+        """THE SAME SEND IN TWO STEPS (#502 slice 2; `provider.opened`): the wall, the request built, and the
+        connection made, writing nothing; then `OpenSend.send()` writes the request and reads the answer. Raises
+        `SendRefused` (the wall) or `SendNotAttempted` (not built; not reached) before the caller moves its record,
+        so a provider that cannot be reached leaves the row owed. The table is the module's, unchanged."""
+        kind, value = self._prepare(endpoint, body)
+        if kind is None:
+            request = value
+            kind, value = self._outcome(self._connect)
+            if kind is None:
+                return OpenSend(self, value, request)
+        raise kind(value)  # outside any `except`: nothing is chained to it
+
+    def _prepare(self, endpoint, body):
+        """`(None, request bytes)` or `(exception class, fixed text)`, before any socket exists. Never raises."""
         if not _fictional(endpoint):
             return SendRefused, OUTSIDE_REGISTER
         if not _dialable(endpoint):
             return SendRefused, NOT_DIALABLE
         try:
-            request = self._request(endpoint, body)
+            return None, self._request(endpoint, body)
         except Exception:  # noqa: BLE001 — whatever it was, nothing was written
             return SendNotAttempted, transport.NOT_BUILT
+
+    def _decide(self, endpoint, body):
+        """`(None, id)` or `(exception class, fixed text)`. Never raises."""
+        kind, value = self._prepare(endpoint, body)
+        if kind is not None:
+            return kind, value
+        return self._answer(lambda: self._exchange(value))
+
+    @staticmethod
+    def _outcome(call):
+        """`call()`'s value as `(None, value)`, or the transport's failure as `(exception class, fixed text)`."""
         try:
-            reply = self._exchange(request)
+            return None, call()
         except transport.NotSent as exc:
             return SendNotAttempted, exc.reason
         except transport.Unknown as exc:
             return SendAmbiguous, exc.reason
         except Exception as exc:  # noqa: BLE001 — a fault of ours; bytes may have left
             return SendAmbiguous, f"adapter fault: {type(exc).__name__}"
-        return _classify(reply)
+
+    def _answer(self, call):
+        """The exchange `call()` classified by the module's table."""
+        kind, value = self._outcome(call)
+        return (kind, value) if kind is not None else _classify(value)
+
+    def _connect(self) -> transport.Connection:
+        """The connection, writing nothing: the deadline of the whole call starts here."""
+        return transport.connect(self._port, connect_seconds=self._connect_seconds,
+                                 total_seconds=self._total_seconds)
 
     def _exchange(self, request: bytes) -> transport.Reply:
         """The transport, as a method: the one seam through which a test drives a fault of the adapter's own."""
@@ -223,6 +259,28 @@ class TwilioShapedSms:
                 b"Connection: close\r\n"
                 b"User-Agent: libration-spine-sms\r\n"
                 b"\r\n" + form)
+
+
+class OpenSend:
+    """One send with its connection open and nothing written (`TwilioShapedSms.open_send`)."""
+
+    def __init__(self, adapter: TwilioShapedSms, connection: transport.Connection, request: bytes):
+        self._adapter, self._connection, self._request = adapter, connection, request
+
+    def send(self) -> str:
+        """Write the request and read the answer: the message id, or `SendRefused`, `SendAmbiguous` or (only if
+        the time ran out before the first byte) `SendNotAttempted`, by the module's table. Closes the connection."""
+        try:
+            kind, value = self._adapter._answer(lambda: self._connection.exchange(self._request))
+        finally:
+            self._connection.close()
+        if kind is None:
+            return value
+        raise kind(value)  # outside any `except`: nothing is chained to it
+
+    def close(self) -> None:
+        """End it unwritten (the record could not move: a freeze, another worker, an answered page)."""
+        self._connection.close()
 
 
 def _json(body: bytes):

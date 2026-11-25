@@ -596,7 +596,7 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
 
 
 def send_due(conn, *, tenant_id: str, adapter, claimant: str,
-             limit: int) -> dict:
+             limit: int, budget=None) -> dict:
     """THE SEND — the dispatch organ's, after the notices. At most `limit`
     approved asks, oldest first, each isolated: T1 (the checks, then
     `sending`), the wire with no transaction open, T2 (the wire's answer).

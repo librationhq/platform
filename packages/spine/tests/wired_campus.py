@@ -24,7 +24,8 @@ from packages.spine.paging import sweep_pages
 from packages.spine.tests import db_util
 
 T1 = db_util.TENANT
-NOW = datetime(2026, 11, 25, 9, 0, tzinfo=timezone.utc)
+#: Before the database's own clock: a mirrored belief may not claim freshness from the future.
+NOW = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc)
 RELEASE = "wired-campus/v1"
 SEAT, PW = "dean-rivera", "meridian-sandbox"   # 0092's seeded fictional seat
 OWNER = "ops-lead"

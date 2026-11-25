@@ -587,7 +587,7 @@ def _declared_wires(adapters) -> dict:
 
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
              adapter, email_adapter=None,
-             send_clock: datetime | None = None) -> dict:
+             send_clock: datetime | None = None, budget=None) -> dict:
     """Drive one authorized outbox item to per-person, PER-CHANNEL
     outcomes. Returns `{notice_id, accepted, failed, ambiguous, deferred,
     unroutable, suppressed, withdrawn, withheld}`.
@@ -806,7 +806,7 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                            notice_id=notice_id,
                            adapters={"sms": adapter,
                                      "email": email_adapter},
-                           send_clock=send_clock)
+                           send_clock=send_clock, budget=budget)
     with conn.cursor() as cur:
         # **THE BELT, RE-CUT FOR CHANNEL MULTIPLICITY.** The old line
         # subtracted ROW outcomes from a PEOPLE total — one person on two
@@ -1069,7 +1069,8 @@ def record_unsendable(conn, *, tenant_id: str, notice_id: str,
 
 
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
-                  adapters, send_clock: datetime | None = None) -> dict:
+                  adapters, send_clock: datetime | None = None,
+                  budget=None) -> dict:
     """The wire loop: every DUE queued row → one adapter call → one
     honest outcome, each move sealed. A mid-loop freeze raises typed out
     of `_move` and leaves the remainder honestly queued for
@@ -1302,7 +1303,7 @@ def _activate(conn, *, tenant_id, notice_id) -> None:
 
 def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
                 email_adapter=None,
-                send_clock: datetime | None = None) -> dict:
+                send_clock: datetime | None = None, budget=None) -> dict:
     """Crash schedule (i)/(ii)'s recovery: a `dispatching` notice's queued
     rows are driven to outcomes and activation completes. Refuses any
     other state loudly — an `approved` notice goes through the FENCE (a
@@ -1334,7 +1335,7 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
                            notice_id=notice_id,
                            adapters={"sms": adapter,
                                      "email": email_adapter},
-                           send_clock=send_clock)
+                           send_clock=send_clock, budget=budget)
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     # **NO FALSE ZEROS (the door's P3).** ~~A resumer never re-computes
     # suppression — the dispatch transaction already recorded it per
@@ -1355,7 +1356,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
 
 def release_deferred(conn, *, tenant_id: str, adapter,
                      email_adapter=None,
-                     send_clock: datetime | None = None) -> list[dict]:
+                     send_clock: datetime | None = None,
+                     budget=None) -> list[dict]:
     """Drive every delivery whose HOLD HAS ELAPSED — the other half of the
     quiet-hours law, and the reason the first half is not a trap.
 
@@ -1450,7 +1452,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                                    notice_id=str(notice_id),
                                    adapters={"sms": adapter,
                                              "email": email_adapter},
-                                   send_clock=send_clock)
+                                   send_clock=send_clock, budget=budget)
         except EpochStale as exc:
             # The refusal — whether at the head or raised by `_move`
             # mid-drive (a freeze thrown between the check and a row, or

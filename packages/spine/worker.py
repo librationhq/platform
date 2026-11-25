@@ -276,6 +276,7 @@ from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import (AppealClockPartial,
                                        sweep_appeal_clocks, sweep_stale)
 from packages.spine.paging import sweep_pages
+from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale, verify_hold_epoch
 from packages.spine.notify.draft import assess_and_draft
@@ -864,7 +865,7 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
 
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
               email_adapter=None,
-              send_clock: datetime | None = None) -> dict:
+              send_clock: datetime | None = None, budget=None) -> dict:
     """Arm, drain, release. Every send rides the REAL fence — on BOTH
     wires (ruling 71): the email seam goes wherever the SMS seam goes.
 
@@ -895,7 +896,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                            claimant=claimant, adapter=adapter,
                            email_adapter=email_adapter,
-                           send_clock=send_clock)
+                           send_clock=send_clock, budget=budget)
         except EpochStale as exc:
             # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
             # lost claim. It is a refusal to send, never an ending: the
@@ -924,7 +925,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                    email_adapter=email_adapter,
                                    send_clock=send_clock,
                                    unsendable=unsendable,
-                                   epoch_refused=epoch_refused)
+                                   epoch_refused=epoch_refused,
+                                   budget=budget)
     except Exception as exc:  # noqa: BLE001 — the resume, never the release
         resumed = {"error": f"{type(exc).__name__}: {exc}"}
     try:
@@ -953,13 +955,14 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # once due.
     released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
                                 email_adapter=email_adapter,
-                                send_clock=send_clock)
+                                send_clock=send_clock, budget=budget)
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
     try:
         asks = ride_back.send_due(conn, tenant_id=tenant_id, adapter=adapter,
-                                  claimant=claimant, limit=RATIFIED_PER_BEAT)
+                                  claimant=claimant, limit=RATIFIED_PER_BEAT,
+                                  budget=budget)
     except Exception as exc:  # noqa: BLE001 — the asks, never the notices
         asks = {"errors": [{"code": "send", "error": type(exc).__name__}]}
     report = {"armed": armed, "dispatched": dispatched, "refused": refused,
@@ -1006,7 +1009,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
 def _resume_stranded(conn, *, tenant_id: str, adapter,
                      email_adapter=None, send_clock: datetime,
                      unsendable: dict | None = None,
-                     epoch_refused: set | None = None) -> dict:
+                     epoch_refused: set | None = None, budget=None) -> dict:
     """`resume_send` for every `dispatching` notice none of whose rows has
     moved for `SEND_UNKNOWN_SECONDS` — the notice a dead worker left mid
     fan-out, which `release_deferred` drives row by row but never
@@ -1064,7 +1067,7 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
         try:
             resume_send(conn, tenant_id=tenant_id, notice_id=notice_id,
                         adapter=adapter, email_adapter=email_adapter,
-                        send_clock=send_clock)
+                        send_clock=send_clock, budget=budget)
         except EpochStale:
             out["refused"] += 1
             continue
@@ -1956,7 +1959,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
          window_at=None,
          now: datetime | None = None, claimant: str | None = None,
          trusted_ca_pem: bytes | None = None,
-         send_clock: datetime | None = None) -> dict:
+         send_clock: datetime | None = None, send_budget=None) -> dict:
     """ONE beat. Returns what moved, per organ, plus what refused.
 
     Nothing here is a schedule: this is the unit, and `run_forever` is the
@@ -2058,7 +2061,10 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           lambda: _dispatch(conn, tenant_id=tenant_id, adapter=sms_adapter,
                             email_adapter=email_adapter, claimant=claimant,
                             send_clock=(send_clock if send_clock is not None
-                                        else wall_clock())),
+                                        else wall_clock()),
+                            budget=(send_budget if send_budget is not None
+                                    else SendBudget(SEND_BUDGET_SECONDS,
+                                                    stop=_stop_requested))),
           sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id, now=now))
