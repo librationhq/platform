@@ -1,11 +1,13 @@
 """THE TWILIO-SHAPED SMS ADAPTER (#502 slice 1): `notify/sms.py`'s seam, spoken in the shape of a Twilio-compatible
 provider, over the loopback transport (`wire_transport.py`), to a provider fake in its own process.
 
-**UNWIRED, AND SAID FIRST.** Nothing in the product constructs this class. `worker.main()` still prints `wires
-unconfigured` and hands no adapter to anything; page delivery, the notice drive and the ride-back ask are
-untouched. Slice 2 wires it, after #512's SMS-1 has made an SMS accept `dispatched` rather than reached (ruling
-161), with pages before dispatch, a per-beat budget, the "not attempted" handling and a fictional-tenant gate. Its
-only witness today is `tests/test_sms_adapter.py`, against `tests/sms_provider_fake.py`.
+**WIRED BY A PORT (#502 slice 2).** `notify/wires.py` constructs it when the worker is started with the provider
+fake's port, and nothing else (no port, no adapter: `wires unconfigured`, as before). Page delivery, the notice drive
+and the ride-back ask send through it, each opening the wire before its record moves (`open_send`, below;
+`provider.opened`), so a provider that cannot be reached leaves the row owed. It is wired after #512's SMS-1 made an
+SMS accept `dispatched` rather than reached (ruling 161). Its witnesses are `tests/test_sms_adapter.py` (the adapter
+alone), `tests/test_wired_worker.py` (the beat) and `tests/test_started_worker_sends.py` (the started product), each
+against `tests/sms_provider_fake.py`.
 
 **THE SHAPE** (general knowledge of the provider's public API, not verified today; #550 owns that): `POST
 /2010-04-01/Accounts/{account}/Messages.json`, form-encoded `To`, `From`, `Body`, HTTP Basic credentials; a 2xx
@@ -67,14 +69,15 @@ from packages.spine.notify import wire_transport as transport
 from packages.spine.notify.provider import SendAmbiguous, SendNotAttempted, SendRefused
 
 #: PROVISIONAL (ruling 72): the connect deadline, in seconds. One of PS-9's planned adapter numbers; not ratified;
-#: registered when the adapter is wired (slice 2).
+#: wired by slice 2 and not yet registered (the register of provisional settings is the founder's).
 SMS_CONNECT_SECONDS = 5.0
 #: PROVISIONAL (ruling 72): the whole call's deadline, in seconds; every blocking call the transport makes is
-#: given the time left of it. Slice 2
-#: must keep a different quantity under `send.SEND_UNKNOWN_SECONDS` (60 s): the dispatch organ's time elapsed
-#: before a row's `queued -> sending` move PLUS this call. The move is stamped with the send clock read when the
-#: organ began, so a long fan-out ages every later row before its call starts (the attacker's P-STEAL: a second
-#: worker's sweep stole a live call with `2 x total <= sweep` holding). This number alone does not keep it.
+#: given the time left of it. Wired by slice 2 and not yet registered. A different quantity must stay under
+#: `send.SEND_UNKNOWN_SECONDS` (60 s): the dispatch organ's time elapsed before a row's `queued -> sending` move
+#: PLUS this call. The move is stamped with the send clock read when the organ began, so a long fan-out ages every
+#: later row before its call starts (the attacker's P-STEAL: a second worker's sweep stole a live call with
+#: `2 x total <= sweep` holding). The per-beat send budget keeps it: `budget.SEND_BUDGET_SECONDS` plus this number
+#: is under the sweep, and `wires.assemble_wires` refuses the boot otherwise.
 SMS_TOTAL_SECONDS = 20.0
 
 #: THE DEADLINES' CLOSED RANGE, in seconds, checked at construction. The floor is far above scheduler noise (a

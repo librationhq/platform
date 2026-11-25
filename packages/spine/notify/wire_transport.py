@@ -1,9 +1,9 @@
 """THE LOOPBACK TRANSPORT under the provider adapters (#502 slice 1): one request, one answer, and an honest
 line between "never left" and "nobody knows".
 
-UNWIRED. Nothing in the product constructs an adapter over this transport yet; the wiring slice wires it into the
-worker (after #512's SMS-1), with the "not attempted" handling its callers need. Until then every send in a
-started product stays `unconfigured`, as `worker.main()` says.
+WIRED BY A PORT (#502 slice 2): a started worker given the provider fake's port sends through it (`notify/wires.py`).
+`connect` opens the connection writing nothing, and `Connection.exchange` writes the request, so a caller can move
+its record between the two and leave a row owed when the provider cannot be reached (`provider.opened`).
 
 **THE HOST IS A CONSTANT, AND THE CONFIGURATION IS A PORT.** `LOOPBACK` below is the only address this module can
 connect to, and no URL is ever parsed: a configured string such as `http://127.0.0.1:8080@<elsewhere>/` cannot
