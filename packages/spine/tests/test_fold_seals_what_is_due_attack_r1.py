@@ -38,7 +38,7 @@ import psycopg
 from packages.spine.tests import db_util
 from packages.spine.tests import test_governed_handoff as gh
 
-#: How long any one step may take before the test calls the fixture broken.
+#: How long any one step may take before the test stops waiting on it.
 BOUND = 60
 #: The fold's chain-head lock, its first read inside its transaction.
 _HEAD_LOCK = "SELECT head_seq, head_hash FROM spine.chain_state"
@@ -70,8 +70,9 @@ class _HeldAfterItsHeadLock:
                         "SELECT now()").fetchone()[0]
                     seam.paused.set()
                     if not seam.go.wait(BOUND):
-                        raise AssertionError("fixture: the fold was never "
-                                             "released")
+                        raise AssertionError(
+                            f"the held fold was not released within {BOUND} s:"
+                            " a step run while it was held did not return")
                 return out
         self.cursor = Cursor
 
@@ -98,22 +99,28 @@ class DueAttack(unittest.TestCase):
         seam, box = _HeldAfterItsHeadLock(), {}
 
         def fold():
-            with psycopg.connect(db_util.DSN, autocommit=True,
-                                 cursor_factory=seam.cursor) as f:
-                f.execute("SELECT set_config('app.tenant_id', %s, false)",
-                          (db_util.TENANT,))
-                box["out"] = fold_staging(f, tenant_id=db_util.TENANT)
+            try:
+                with psycopg.connect(db_util.DSN, autocommit=True,
+                                     cursor_factory=seam.cursor) as f:
+                    f.execute("SELECT set_config('app.tenant_id', %s, false)",
+                              (db_util.TENANT,))
+                    box["out"] = fold_staging(f, tenant_id=db_util.TENANT)
+            except Exception as exc:   # said below, by what it raised
+                box["error"] = repr(exc)
         held = threading.Thread(target=fold, daemon=True)
         held.start()
         self.addCleanup(seam.go.set)
-        self.assertTrue(seam.paused.wait(BOUND), "fixture: the fold never began")
+        self.assertTrue(seam.paused.wait(BOUND),
+                        f"the fold did not reach its chain-head lock within "
+                        f"{BOUND} s: {box}")
         try:
             during()
         finally:
             seam.go.set()
         held.join(BOUND)
-        self.assertFalse(held.is_alive(), "fixture: the held fold never ended")
-        self.assertIn("out", box, "fixture: the held fold raised")
+        self.assertFalse(held.is_alive(), "the held fold did not end within "
+                         f"{BOUND} s of its release")
+        self.assertIn("out", box, f"the held fold raised: {box.get('error')}")
         return box["out"], seam.began
 
     def _proof(self, artifact_id):
@@ -169,8 +176,9 @@ class DueAttack(unittest.TestCase):
             "SELECT created_at FROM spine.event_staging WHERE tenant_id = %s "
             "AND literal = 'emergency_handoff.artifact_ratified' "
             "AND payload->>'artifact_id' = %s", db_util.TENANT, artifact)
-        self.assertGreater(staged_at, began, "fixture: the ratification was not "
-                           "dated after the held fold began")
+        self.assertGreater(staged_at, began, "the console's ratification was "
+                           "not dated after the held fold began, so it was not "
+                           "inside the fold's window")
         proof_after_held = self._proof(artifact)
         _report, card = gh.handoff_web(self)
         beats = [gh.cutc_beat(self, fake, "fictional-due-attack-a1")
@@ -223,7 +231,9 @@ class DueAttack(unittest.TestCase):
                       "'redirect.contact_attempted', %s, %s)",
                       (db_util.TENANT, card, payload, at))
             w.commit()
-        self.assertEqual(moved, 1, "fixture: her card was not engaged")
+        self.assertEqual(moved, 1, "her emergency report through her door did "
+                         "not leave her card engaged, so her render found no "
+                         "card to move")
         return at
 
     def test_A2_her_callback_dated_ahead_of_the_clock_reaches_her_contact_or_a_human(self):  # noqa: E501
@@ -255,7 +265,8 @@ class DueAttack(unittest.TestCase):
             "content_text": "There is a fire near the fictional library " + label})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIs(r.json()["emergency_redirect"], True,
-                      "fixture: her report is not an emergency redirect")
+                      "her fire report through her door did not come back an "
+                      f"emergency redirect: {r.json()}")
         report, card = r.json()["report_id"], r.json()["card_id"]
         at = self._render_dated_ahead(report, card, AHEAD_SECONDS)
         beats = [gh.cutc_beat(self, fake, "fictional-due-attack-a2")
