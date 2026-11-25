@@ -239,7 +239,8 @@ def _recorded_id(receipt: Path) -> str | None:
 
 
 def _checkout_label(receipt: Path) -> str:
-    return f"libration.spine-test-owner={receipt.parent.name}-{receipt.stem}"
+    scope = hashlib.sha256(os.fsencode(receipt.parent.resolve() / receipt.name)).hexdigest()
+    return f"libration.spine-test-owner={scope}"
 
 
 def _recover_owned_id(receipt: Path) -> str | None:

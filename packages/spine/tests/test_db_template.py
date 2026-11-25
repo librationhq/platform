@@ -125,10 +125,10 @@ class ContainerOwnership(unittest.TestCase):
         self.attempted_foreign_removal = False
         self.current = None
         self.current_label = None
-        self.checkout_label = f"libration.spine-test-owner=db-worker-{db_util.WORKER}"
         self.fail_start = None
         self.interrupt_create = False
         self.state = Path(self.enterContext(tempfile.TemporaryDirectory())) / "db"
+        self.checkout_label = db_util._checkout_label(self.state / f"worker-{db_util.WORKER}.cid")
         self.capture = SimpleNamespace(digest="test-digest", bridge=None, migrations=[
             SimpleNamespace(version="0001", name="0001_test.sql", source=b"SELECT 1")])
         patches = {"_started_id": None, "_started_pid": None, "_last_caller": None,
@@ -269,6 +269,17 @@ class ContainerOwnership(unittest.TestCase):
         ))
         self.assertEqual([args[1] for args in self.commands], ["ps", "create"])
         self.assertFalse(self.attempted_foreign_removal)
+        self.assertEqual(self.current, self.FOREIGN)
+
+    def test_a_receipt_from_another_lease_directory_leaves_its_container(self):
+        filename = f"worker-{db_util.WORKER}.cid"
+        self.current = self.FOREIGN
+        self.current_label = db_util._checkout_label(self.state.parent / "other" / "db" / filename)
+        self.state.mkdir(mode=0o700)
+        (self.state / filename).write_text(self.FOREIGN)
+        with self.assertRaisesRegex(RuntimeError, "already in use"):
+            db_util.start_db()
+        self.assertEqual([args[1] for args in self.commands], ["ps", "create"])
         self.assertEqual(self.current, self.FOREIGN)
 
     def test_incomplete_receipt_never_becomes_a_docker_target(self):
