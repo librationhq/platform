@@ -131,6 +131,25 @@ describe('issue 892 — the always-mounted line', () => {
     expect(view.container.textContent).toBe('')
   })
 
+  it('a failed read is admitted in the lane’s own form, with the server’s detail', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+      JSON.stringify({ detail: 'a stand-in refusal' }),
+      { status: 401, headers: { 'Content-Type': 'application/json' } }))
+    const view = render(<UnreadLine signedIn />)
+    await waitFor(() => expect(view.queryByRole('status')).not.toBeNull())
+    const said = view.getByRole('status').textContent ?? ''
+    expect(said).toContain('could not be read')
+    expect(said).toContain('a stand-in refusal')
+  })
+
+  it('a failed read with no detail names its status', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+      'not json', { status: 500 }))
+    const view = render(<UnreadLine signedIn />)
+    await waitFor(() => expect(view.queryByRole('status')).not.toBeNull())
+    expect(view.getByRole('status').textContent).toContain('the read failed (500)')
+  })
+
   it('reads nothing and shows nothing for a browser with no seat', async () => {
     const spy = vi.spyOn(globalThis, 'fetch')
     const view = render(<UnreadLine signedIn={false} />)
