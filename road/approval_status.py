@@ -3,27 +3,32 @@
 
     approval_status.py --repo OWNER/NAME --commit <40 hex> --record FILE [--apply]
 
-FILE is the approver's record, as posted on the pull request. It BEGINS with these five lines, in this order (what
-follows them is the approver's answers, and is not read):
+FILE is the approver's record, as posted on the pull request. It BEGINS with these six lines, in this order (what
+follows them is the approver's answers, and is not read but for a line the tool reads given again):
 
     APPROVAL: GRANTED            or  APPROVAL: REFUSED
     Commit approved: <40 hex>    the head commit approved; it must be --commit
     Approved by: <name>          the approving session; a parenthesis after the name may say more
     Orchestrated by: <name>      the session that orchestrated the change
+    Attacked by: <name>          the reviewer whose attack the verdict is
     Integration: <words>         main's commit, the head, and the tree they give, as the approver recomputed them
 
-GRANTED sets state success; REFUSED sets state failure. The description names the approver. The two names must
-differ: each is compared by its NAME (the words before a first parenthesis), with letter case, compatibility forms,
-format characters and blanks read away; neither may be empty. A record that cannot be read as exactly this (a
-line missing, out of its place, given twice, empty, or a first line of neither word) is refused: exit 2, nothing
-is sent.
+GRANTED sets state success; REFUSED sets state failure. The description names the approver. The approver's name
+must differ from the orchestrator's and from the attacker's: each is compared by its NAME (the words before a first
+parenthesis), with letter case, compatibility forms, format characters and blanks read away; none may be empty. A
+record that cannot be read as exactly this (a line missing, out of its place, given twice, empty, a first line of
+neither word, or a second `APPROVAL:` line anywhere, indented or quoted) is refused: exit 2, nothing is sent.
 
 WHOSE status counts is road/approval_identity.toml's, read as road/attack_status.py reads its own file: when
 `creator` names a login only a status that login created counts, and none on a pull request that login opened;
 when it is empty, any creator's counts if `unbound_allowed = true` and NONE otherwise (also what a missing or
 unreadable file means). The status that decides is the NEWEST one that counts on that very commit (road/decide.py
-`approval`): a later refusal overrides an earlier approval, a refusal is answered only by a later approval on the
-same commit, and a new head needs a new approval. A status a workflow's own token set never counts.
+`approval`): a later refusal overrides an earlier approval WHEN `road` NEXT JUDGES, a refusal is answered only by
+a later approval on the same commit, and a new head needs a new approval. A status a workflow's own token set never
+counts. `road` judges again only when the pull request changes (opened, a push, reopened, an edit of its
+description): setting a refusal does not by itself turn a green `road` red. After a refusal that follows a grant,
+add a line to the description; whoever merges reads the head's newest `approval` status at the merge
+(road/landing_guard.py `approval`).
 
 It PRINTS the exact call (`gh api ...`) and does nothing more unless `--apply` is given; then it makes that one call
 and prints APPLIED. Exit 0; 2 when the record, the commit or the repository name cannot be read as asked; with
@@ -37,7 +42,7 @@ from scan import shown  # noqa: E402  (how an author-chosen text is printed)
 
 CONTEXT = "approval"
 ANSWERS = {"GRANTED": "success", "REFUSED": "failure"}
-LINES = ("Commit approved", "Approved by", "Orchestrated by", "Integration")
+LINES = ("Commit approved", "Approved by", "Orchestrated by", "Attacked by", "Integration")
 LIMIT = 140  # GitHub's longest status description
 
 
@@ -61,22 +66,24 @@ def read_record(text, commit):
     if not first.startswith("APPROVAL: ") or first[10:] not in ANSWERS:
         raise ValueError("the first line must be `APPROVAL: GRANTED` or `APPROVAL: REFUSED`")
     got = {}
-    for key, line in zip(LINES, lines[1:5]):
+    for key, line in zip(LINES, lines[1:1 + len(LINES)]):
         if not line.startswith(key + ":"):
             raise ValueError(f"line {LINES.index(key) + 2} must begin `{key}:`")
         got[key] = line[len(key) + 1:].strip()
     if len(got) != len(LINES):
-        raise ValueError(f"the record must begin with five lines: APPROVAL, {', '.join(LINES)}")
-    later = [line for line in lines[5:] if line.startswith(tuple(k + ":" for k in ("APPROVAL",) + LINES))]
-    if later:
-        raise ValueError("a line the tool reads is given twice")
+        raise ValueError(f"the record must begin with six lines: APPROVAL, {', '.join(LINES)}")
+    later = [line.lstrip(" \t>") for line in lines[1 + len(LINES):]]
+    if [line for line in later if line.startswith(tuple(k + ":" for k in ("APPROVAL",) + LINES))]:
+        raise ValueError("a line the tool reads is given twice (an `APPROVAL:` line anywhere, indented or quoted)")
     if got["Commit approved"] != commit:
         raise ValueError("`Commit approved:` is not the commit named by --commit")
-    approver, orchestrator = name_of(got["Approved by"]), name_of(got["Orchestrated by"])
-    if not approver or not orchestrator:
-        raise ValueError("`Approved by:` and `Orchestrated by:` each name someone")
+    approver, orchestrator, attacker = (name_of(got[k]) for k in ("Approved by", "Orchestrated by", "Attacked by"))
+    if not approver or not orchestrator or not attacker:
+        raise ValueError("`Approved by:`, `Orchestrated by:` and `Attacked by:` each name someone")
     if approver == orchestrator:
         raise ValueError("the approver is the session that orchestrated the change: nobody approves what they orchestrated")
+    if approver == attacker:
+        raise ValueError("the approver is the reviewer who attacked the change: nobody approves what they attacked")
     if not got["Integration"]:
         raise ValueError("`Integration:` names the integration that was tested")
     return first[10:], got["Approved by"].split("(", 1)[0].strip()
