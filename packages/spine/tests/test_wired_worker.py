@@ -1,6 +1,6 @@
 """#502 slice 2: the worker's beat on the wire, the adapter in this process and the provider fake in its own.
 
-Each witness names a failure of `wiring/slice2/FAILURE-MODES.md` (F-numbers) and was red before the code that
+Each witness names a failure of the slice's failure-mode paper (F-numbers, on #502) and was red before the code that
 greens it. Every act is a public entry: `worker.beat` (or its dispatch organ, `worker._dispatch`, where a second
 worker or a virtual clock is the point), the console's routes through the in-process `TestClient`, and the provider
 fake's own ledger, read after the fact (`sms_provider_fake.py`: the receiving side's truth). The adapter is the
