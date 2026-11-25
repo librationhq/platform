@@ -11,19 +11,36 @@ REPO = Path(__file__).resolve().parents[3]
 CONSOLE = REPO / "web" / "src" / "console"
 CENSUS = REPO / "design" / "console" / "SCREEN_CENSUS.md"
 HEADER = ("| Source | First landed | Scope |", "|---|---|---|")
-ROW = re.compile(r"\| `([^`]+\.tsx)` \| ([0-9]{4}-[0-9]{2}-[0-9]{2}) \| (.+) \|")
+ROW = re.compile(r"\| `([^`]+)` \| ([0-9]{4}-[0-9]{2}-[0-9]{2}) \| (.+) \|")
+SCRIPT_SUFFIXES = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
+# web/vitest.config.ts collects src/**/*.test.tsx. Declarations carry only types.
+EXCLUDED_SUFFIXES = (".test.tsx", ".d.ts", ".d.mts", ".d.cts")
 
 
 class ConsoleScreenCensus(unittest.TestCase):
     def assert_census_matches(self, console: Path, census: Path, ruled: set[str]):
+        self.assertFalse(census.is_symlink(), "unsupported linked console source register")
         self.assertTrue(census.is_file(), f"missing console source register: {census}")
-        sources = {
-            path.relative_to(console).as_posix()
-            for path in console.rglob("*.tsx")
-            if path.is_file() and not path.name.endswith((".test.tsx", ".spec.tsx"))
-        }
-        dated = set()
+        self.assertFalse(console.is_symlink(), "unsupported linked console root")
+        self.assertTrue(console.is_dir(), f"missing console source directory: {console}")
+
+        sources = set()
         errors = []
+        for folder, _, files in console.walk(
+            on_error=lambda error: errors.append(f"cannot enumerate console sources: {error}")
+        ):
+            # Path.walk with its default puts symlinked directories in files.
+            for filename in files:
+                path = folder / filename
+                name = path.relative_to(console).as_posix()
+                if path.is_symlink():
+                    errors.append(f"unsupported linked console path: {name}")
+                elif (path.suffix in SCRIPT_SUFFIXES
+                      and not filename.endswith(EXCLUDED_SUFFIXES)
+                      and path.is_file(follow_symlinks=False)):
+                    sources.add(name)
+
+        dated = set()
         for line_number, line in enumerate(census.read_text(encoding="utf-8").splitlines(), 1):
             line = line.strip()
             if not line.startswith("|") or line in HEADER:
@@ -73,6 +90,45 @@ class ConsoleScreenCensus(unittest.TestCase):
                         register.write(f"| `{name}` | 2026-11-22 | Fictional layout preview. |\n")
                     self.assert_census_matches(console, census, set())
 
+    def test_all_script_sources_need_rows_including_spec_files(self):
+        # Review #966, witness a43216eb: .spec.tsx and .ts can both render.
+        with TemporaryDirectory() as tmp:
+            console = Path(tmp) / "console"
+            fixtures = console / "fixtures"
+            fixtures.mkdir(parents=True)
+            census = Path(tmp) / "SCREEN_CENSUS.md"
+            census.write_text("\n".join(HEADER) + "\n", encoding="utf-8")
+            for suffix in (".spec.tsx", ".ts", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"):
+                with self.subTest(suffix=suffix):
+                    filename = f"Example{suffix}"
+                    (fixtures / filename).touch()
+                    name = f"fixtures/{filename}"
+                    with self.assertRaises(AssertionError) as failure:
+                        self.assert_census_matches(console, census, set())
+                    self.assertIn(f"give {name} a dated row", str(failure.exception))
+                    with census.open("a", encoding="utf-8") as register:
+                        register.write(f"| `{name}` | 2026-11-22 | Fictional source. |\n")
+                    self.assert_census_matches(console, census, set())
+
+    def test_linked_console_paths_are_reported_without_traversal(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            console = root / "console"
+            console.mkdir()
+            sibling = root / "sibling"
+            sibling.mkdir()
+            (sibling / "Outside.tsx").touch()
+            (console / "queue").symlink_to(Path("..") / "sibling", target_is_directory=True)
+            (console / "Broken.tsx").symlink_to(Path("..") / "missing")
+            census = root / "SCREEN_CENSUS.md"
+            census.write_text("\n".join(HEADER) + "\n", encoding="utf-8")
+
+            with self.assertRaises(AssertionError) as failure:
+                self.assert_census_matches(console, census, set())
+            self.assertIn("unsupported linked console path: queue", str(failure.exception))
+            self.assertIn("unsupported linked console path: Broken.tsx", str(failure.exception))
+            self.assertNotIn("Outside.tsx", str(failure.exception))
+
     def test_removed_source_requires_removing_its_dated_row(self):
         with TemporaryDirectory() as tmp:
             console = Path(tmp) / "console"
@@ -93,13 +149,15 @@ class ConsoleScreenCensus(unittest.TestCase):
             census.write_text("\n".join(HEADER) + "\n", encoding="utf-8")
             self.assert_census_matches(console, census, set())
 
-    def test_ignores_test_files_and_directories_named_like_sources(self):
+    def test_ignores_collected_tests_declarations_and_directories(self):
         with TemporaryDirectory() as tmp:
             console = Path(tmp) / "console"
             fixtures = console / "fixtures"
             fixtures.mkdir(parents=True)
             (fixtures / "Example.test.tsx").touch()
-            (fixtures / "Example.spec.tsx").touch()
+            (fixtures / "Example.d.ts").touch()
+            (fixtures / "Example.d.mts").touch()
+            (fixtures / "Example.d.cts").touch()
             (fixtures / "Example.tsx").mkdir()
             census = Path(tmp) / "SCREEN_CENSUS.md"
             census.write_text("\n".join(HEADER) + "\n", encoding="utf-8")
