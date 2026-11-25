@@ -10,12 +10,19 @@
 // An OPEN defect is `it.fails` (vitest's own expected-failure form: the case
 // passes only while its assertion fails, and itself fails the day the defect
 // is cured), with the tree's two mark lines in the comment above it.
+//
+// The second case is not a defect: it is a passing guard, the only test that
+// holds the assignment acknowledgment's 401 (without it, that act could stop
+// asking the session seam and every other test would still pass).
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { Dispatch, HOLD_MS as DISPATCH_HOLD_MS } from './Dispatch'
+import type { OpenDispatch } from './Dispatch'
 import { HOLD_MS } from './Holds'
 import type { CardHolds } from './Holds'
+import { SessionEnds } from './session'
 import { router } from '../router'
 
 const DEAN = {
@@ -152,4 +159,44 @@ describe('issue 534 attack r3 — an act whose answer is lost after the server w
       'the words of an attempt the server recorded are offered again, armed, beneath the read that says it was recorded')
       .toBe(false)
   }, 30000)
+})
+
+describe('issue 534 attack r3 — the assignment acknowledgment asks the seam', () => {
+  // For the seat whose session ended while it acknowledged an assignment:
+  // the act's 401 must ask the session seam (so she is taken to the sign-in),
+  // exactly once, and the act is sent once. The act keeps no draft, so only
+  // this case holds that its answer still passes through `useAct`.
+  it('the assignment acknowledgment, refused for want of a session, asks the '
+     + 'seam once and is sent once', async () => {
+    const assignment = 'dddddddd-0000-4000-8000-000000000001'
+    const seat = { handle: DEAN.handle, display_name: DEAN.display_name }
+    const lane = {
+      pages: [],
+      assignments: [{
+        assignment_id: assignment, card_id: CARD, assignee_ref: seat.handle,
+        assigned_at: new Date(Date.now() - 3600000).toISOString(),
+        ack_deadline: new Date(Date.now() + 1800000).toISOString(),
+      }],
+    } as OpenDispatch
+    const asked = vi.fn()
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return Promise.resolve(json({ detail: SEAM }, 401))
+      }
+      return Promise.resolve(json(lane))
+    })
+    const { container } = render(
+      <SessionEnds.Provider value={asked}>
+        <main className="console"><Dispatch seat={seat} /></main>
+      </SessionEnds.Provider>)
+    await waitFor(() => expect(container.querySelector('.esccard')).toBeTruthy())
+    const ack = [...container.querySelectorAll('.signhold')]
+      .find((el) => el.textContent!.includes('acknowledge the assignment'))!
+    fireEvent.pointerDown(ack)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
+                  { timeout: DISPATCH_HOLD_MS * 3 })
+    expect(posts).toEqual([`/api/console/assignments/${assignment}/acknowledge`])
+  })
 })
