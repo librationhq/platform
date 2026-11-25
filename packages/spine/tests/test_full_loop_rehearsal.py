@@ -225,8 +225,8 @@ TAM = "rehearsal-tam"          # reached
 #: Moves into the hall between the first notice and the follow-up (⑨), so
 #: the second assessment's number is genuinely a different one.
 IMANI = "rehearsal-imani"
-EP = {WREN: "+15550141", OKAFOR: "+15550142", NADIA: "+15550143",
-      TAM: "+15550144", IMANI: "+15550145"}
+EP = {WREN: "+12015550141", OKAFOR: "+12015550142", NADIA: "+12015550143",
+      TAM: "+12015550144", IMANI: "+12015550145"}
 
 
 class FakeWire:
@@ -788,6 +788,10 @@ class FullLoopRehearsal(unittest.TestCase):
         self.assertEqual(blind.status_code, 401,
                          "an UNWITNESSED caller approved a notice — the one "
                          "invariant the acting plane exists for")
+        # What the console SHOWS is shown to a seat (ruling 213, #534: the
+        # notices read needs a witnessed seat), so the seat signs in to read
+        # the count it will bind.
+        self._sign_in()
         shown = self.client.get(f"/api/console/cards/{card}/notices")
         self.assertEqual(shown.status_code, 200, shown.text)
         shown_count = shown.json()["notices"][0]["recipient_count"]

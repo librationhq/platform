@@ -4,15 +4,16 @@ import json
 import os
 import unittest
 from contextlib import nullcontext
-from datetime import datetime
+from datetime import datetime, timedelta, timezone, tzinfo
 from types import SimpleNamespace
 from unittest.mock import MagicMock, call, patch
 
 from fastapi.testclient import TestClient
+from psycopg import pq
 
 from packages.spine.api import console_api, session
 from packages.spine.api.app import app
-from packages.spine.notify import compose
+from packages.spine.notify import compose, confession
 
 TENANT = "00000000-0000-4000-8000-000000000001"
 CARD = "00000000-0000-4000-8000-000000000002"
@@ -94,6 +95,53 @@ class ConfessionApprovalRoute(unittest.TestCase):
         self.assertEqual(self.post("2099-02-05T12:00:00.000123").status_code, 422)
         self.open_conn.assert_not_called()
         self.authorize.assert_not_called()
+
+    def test_expired_window_is_a_422_before_opening_the_connection(self):
+        self.assertEqual(self.post("2000-02-05T12:00:00+05:30").status_code, 422)
+        self.open_conn.assert_not_called()
+        self.authorize.assert_not_called()
+
+    def test_an_authorization_refusal_is_a_409(self):
+        self.cur.fetchone.return_value = (1,)
+        self.authorize.side_effect = ValueError("fictional authorization refusal")
+        response = self.post()
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertEqual(response.json(), {"detail": "fictional authorization refusal"})
+
+
+class ConfessionExpiryBoundary(unittest.TestCase):
+    def authorize(self, conn, expiry):
+        return confession.authorize_confession_send(
+            conn, tenant_id=TENANT, card_id=CARD, correction_event_id=CORRECTION,
+            expiry=expiry, authorizer=SELECTOR,
+        )
+
+    def test_window_must_be_representable_in_utc_before_connection_use(self):
+        conn = MagicMock(spec=[])
+        expiry = datetime.max.replace(tzinfo=timezone(-timedelta(hours=1)))
+        with self.assertRaisesRegex(ValueError, "expiry"):
+            self.authorize(conn, expiry)
+        self.assertEqual(conn.mock_calls, [])
+
+    def test_timezone_without_an_offset_is_naive_before_connection_use(self):
+        class UnspecifiedOffset(tzinfo):
+            def utcoffset(self, dt):
+                return None
+
+        conn = MagicMock(spec=[])
+        expiry = datetime.fromisoformat(WINDOW).replace(tzinfo=UnspecifiedOffset())
+        with self.assertRaisesRegex(ValueError, "expiry"):
+            self.authorize(conn, expiry)
+        self.assertEqual(conn.mock_calls, [])
+
+    def test_authorization_carries_the_same_instant_in_utc(self):
+        conn = MagicMock(autocommit=True)
+        conn.info.transaction_status = pq.TransactionStatus.IDLE
+        conn.cursor.return_value.__enter__.return_value.fetchone.return_value = (True,)
+        with patch.object(confession, "_authorize_under_the_lease", return_value=NOTICE) as authorize:
+            self.assertEqual(self.authorize(conn, datetime.fromisoformat(WINDOW)), NOTICE)
+        expiry = authorize.call_args.kwargs["expiry"]
+        self.assertEqual(expiry.isoformat(timespec="microseconds"), UTC_WINDOW)
 
 
 class ConfessionApprovalPayload(unittest.TestCase):

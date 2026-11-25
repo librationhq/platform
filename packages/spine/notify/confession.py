@@ -58,7 +58,9 @@ gate~~ *(corrected 2026-11-04: true only under the census's classes, and only
 while `console_api.py::console_card_notices` is classed by its intended
 audience. That route needs no session at this base and serves this notice's
 signed words and its approval's reason, so anyone holding a card id reads them
-before anyone is told, until ruling 213's QG-1 gates it; root's)*; D-031's
+before anyone is told, until ruling 213's QG-1 gates it; root's. It is gated
+since 2026-11-24, #534: a caller needs a witnessed seat of this campus)*;
+D-031's
 floored early release is not built.
 """
 from __future__ import annotations
@@ -1011,12 +1013,14 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     the selected window. The notice's applied expiry stays NULL and the
     notice has no dispatch item.
     """
-    # Refused BEFORE any read or write: an expiry that is already past, or
-    # one with no clock at all, is a next-update the notice cannot honestly
-    # carry — and a naive datetime would be silently read in whatever
-    # timezone the session happens to hold, which is not a fact a permanent
-    # record may rest on.
-    if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+    # Validate the instant before the audience can be sealed. Comparing an
+    # aware datetime can succeed even if converting it to UTC would overflow.
+    # Check the offset first because astimezone treats a naive value as local.
+    try:
+        expiry_utc = expiry.astimezone(timezone.utc) if expiry.utcoffset() is not None else None
+    except (OverflowError, TypeError, ValueError):
+        expiry_utc = None
+    if expiry_utc is None or expiry_utc <= datetime.now(timezone.utc):
         raise ValueError(
             f"the confession's expiry {expiry!r} is not a future moment "
             "with a timezone: §5.6's triad has a live notice carry its "
@@ -1156,7 +1160,7 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
         try:
             notice_id = _authorize_under_the_lease(
                 conn, tenant_id=tenant_id, card_id=card_id,
-                correction_event_id=correction_event_id, expiry=expiry,
+                correction_event_id=correction_event_id, expiry=expiry_utc,
                 authorizer=authorizer, urgency=urgency)
         finally:
             # The release is READ, never fired-and-forgotten: `false` means

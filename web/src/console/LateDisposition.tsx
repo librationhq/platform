@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CardHolds } from './Holds'
 import { chan } from './CaseRoom'
+import { useConsoleRead } from './session'
 
 // This is display/read lifecycle context, not authorization. The GET still
 // requires the server's witnessed session cookie; the client names no actor.
@@ -59,6 +60,7 @@ function valid(v: unknown, cardId: string): v is Facts {
 /** Facts only. A failed or incomplete read never becomes an empty inventory.
  * Existing Holds remains the place to perform its own admitted human acts. */
 export function LateDisposition({ cardId, session }: { cardId: string; session: ReadSession }) {
+  const consoleRead = useConsoleRead()
   const identity = session.at === 'in'
     ? JSON.stringify([session.who.tenant_id, session.who.operator_id, session.who.handle])
     : null
@@ -67,7 +69,7 @@ export function LateDisposition({ cardId, session }: { cardId: string; session: 
     let live = true
     setRead(null)
     if (identity === null) return () => { live = false }
-    fetch(`/api/console/cards/${cardId}/late-disposition`)
+    consoleRead(`/api/console/cards/${cardId}/late-disposition`)
       .then(async r => {
         if (!r.ok) throw new Error(r.status === 401 ? 'Sign in to read this card.' : `Read unavailable (${r.status}).`)
         const data: unknown = await r.json()
@@ -77,7 +79,7 @@ export function LateDisposition({ cardId, session }: { cardId: string; session: 
         if (live) setRead({ card: cardId, identity, error: error instanceof Error ? error.message : 'Read unavailable. Obligations are unknown.' })
       })
     return () => { live = false }
-  }, [cardId, identity])
+  }, [cardId, identity, consoleRead])
   // Match during render too: an effect cleanup alone would leave the old
   // identity's facts visible until the next effect ran. Cleanup's live flag
   // also prevents an earlier response from replacing the current result.
