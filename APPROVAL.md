@@ -13,9 +13,9 @@ orchestrated. The founder may approve anything himself.
 **What the road asks.** `road/tier.py` names `approval` for a change to the checks, to the founder's words as
 implemented, or to a floor's probe. `road` passes only when the head commit carries an `approval` status that
 counts (`road/approval_identity.toml` says whose). The approver sets it with `road/approval_status.py --apply`,
-which refuses a record that is not whole. A new head needs a new approval. The founder's own paths, the law, the
-files that say who must approve and every file under `road/` that the path map does not name as handed over ask
-for him, through the code-owner file.
+which refuses a record that is not whole. A new head needs a new approval. The founder's own paths, the law,
+every workflow file, a harness's settings, the files that tell git what bytes to write, and every file under
+`road/` that the path map does not name as handed over ask for him, through the code-owner file.
 
 **What the road cannot tell yet.** Until the founder names an approver's own login in
 `road/approval_identity.toml`, any agent's token can set the status, by the tool or by hand: that the approver
