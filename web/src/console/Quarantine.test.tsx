@@ -36,6 +36,7 @@ import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { HOLD_MS, Quarantine } from './Quarantine'
+import { SessionEnds } from './session'
 import type { OpenQuarantine, Quarantined, Seat } from './Quarantine'
 
 const QID = 'cccccccc-0000-4000-8000-000000000001'
@@ -543,4 +544,28 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       expect(said).toContain(shown)
       expect(said).not.toContain('[object Object]')
     })
+})
+
+
+// ── ruling 213 (issue 534, round two): an ACT answered 401 asks the session
+// seam, as every read does, and the act is not shown as done ──────────────
+describe('an act answered 401 asks the session seam', () => {
+  it('the re-admission, refused for want of a session, asks the seam once '
+     + 'and stays undone', async () => {
+    const asked = vi.fn()
+    const calls = mockWire({ quarantined: [row()] } as OpenQuarantine,
+                           [{ detail: 'this seat has no witnessed session — an operator must sign in.' }, 401])
+    const { container } = render(
+      <SessionEnds.Provider value={asked}>
+        <main className="console"><Quarantine seat={SEAT} /></main>
+      </SessionEnds.Provider>)
+    await waitFor(() => expect(container.querySelector('.esccard')).toBeTruthy())
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'a person wrote this' } })
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
+                  { timeout: HOLD_MS * 3 })
+    expect(container.querySelector('.escact .refused')).toBeTruthy()
+    expect(posts(calls)).toHaveLength(1)
+  })
 })

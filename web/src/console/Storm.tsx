@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useConsoleRead } from './session'
 
 /** Screen 2 · STORM — the operator queue, drawn whole.
  *
@@ -200,12 +201,13 @@ function Brief({ d }: { d: QueuePage }) {
 }
 
 export function Storm() {
+  const read = useConsoleRead()
   const [data, setData] = useState<QueuePage | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
-    fetch('/api/console/queue')
+    read('/api/console/queue')
       .then(async (r) => {
         if (r.ok) return r.json()
         const body = await r.json().catch(() => null)
@@ -232,7 +234,7 @@ export function Storm() {
     return () => {
       live = false
     }
-  }, [])
+  }, [read])
 
   if (refused)
     return (

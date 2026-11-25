@@ -66,11 +66,14 @@ counted against the build (once with one, never without) and otherwise set
 aside by name. Within that reach, after BEAT 1, every session-less route the
 census classifies is pinned by method and path, so a new one of a classified
 method turns this module red. The GETs among them are asked with her ids and
-serve what is pinned: the console's aggregate reads are open by declared
+serve what is pinned: ~~the console's aggregate reads are open by declared
 posture (Q-13), so the queue — which needs no ids — serves every card's words
 beside its card and report ids, the evidence serves the mind's claims on her
 card, the notices serve the draft about it (docketed open), no other GET
-serves her words, and no GET names a reporter's contact; the ledger (gated
+serves her words,~~ since ruling 213 (2026-10-01, landed with #534) every
+console read needs a witnessed seat, so NO session-less GET serves her words
+or either of her ids, and the queue, the evidence and the notices are read by
+the seat, signed in; no GET names a reporter's contact; the ledger (gated
 2026-08-27 on the R3 and C2-3 precedent) and the export (C2-3) refuse a caller
 with no session. The session-less POSTs are the member's two doors and the
 render seal, whose answers ①–⑥ pin (the SMS reply and the render answers
@@ -273,9 +276,11 @@ SESSIONLESS = {
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
     "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
     "POST /api/console/session/login", "POST /api/console/session/logout",
-    "GET /api/console/queue", "GET /api/console/cards/{card_id}/evidence",
-    "GET /api/console/cards/{card_id}/notices",
-    "GET /api/console/send-posture",
+    #: ~~"GET /api/console/queue", "GET /api/console/cards/{card_id}/
+    #: evidence", "GET /api/console/cards/{card_id}/notices",
+    #: "GET /api/console/send-posture"~~ — 2026-11-24 (#534): ruling 213
+    #: gates every console read, so the four left this set; what they give
+    #: her ids is now asked by the seat, below.
     "GET /api/console/session/oidc/start",
     "GET /api/console/session/oidc/callback", "GET /api/intake/safety-posture",
     "GET /n/{token}", "GET /healthz", "GET /openapi.json", "GET /docs",
@@ -699,8 +704,9 @@ class JourneyOne(unittest.TestCase):
         by_id = self.client.get(f"/r/{receipt['report_id']}")
         self.assertEqual((by_id.status_code, by_id.text),
                          (nowhere.status_code, nowhere.text),
-                         "her report id, which the open queue serves to "
-                         "anyone, opened what only her receipt may")
+                         "her report id, which a seat's queue serves (and "
+                         "served anyone until ruling 213), opened what only "
+                         "her receipt may")
         again = self._report(OKAFOR, "Reporting again: the Loop Hall lounge "
                                      "is still dark and I lost my receipt.")
         self.assertNotEqual(again["card_id"], first)
@@ -738,11 +744,14 @@ class JourneyOne(unittest.TestCase):
         # classifies is pinned
         # by method and path, so a new one turns this red by membership
         # alone. The GETs
-        # among them are asked with her card and report ids: the console's
+        # among them are asked with her card and report ids: ~~the console's
         # aggregate reads are open by declared posture (Q-13), so the queue
         # serves her words beside both ids, the evidence the mind's claims
         # on her card, the notices the draft about it (docketed open); no
-        # other GET serves her words and none names a reporter; the ledger
+        # other GET serves her words~~ (ruling 213, #534: every console read
+        # needs a seat) NO session-less GET serves her words or her ids; the
+        # seat signs in and reads the queue, the evidence and the notices;
+        # none names a reporter; the ledger
         # (2026-08-27, on the R3 and C2-3 precedent) and the export (C2-3)
         # refuse. The POSTs are not probed here (see the docstring).
         self.client.cookies.clear()
@@ -777,11 +786,14 @@ class JourneyOne(unittest.TestCase):
                 with_words.add(read)
             if first in body or receipt["report_id"] in body:
                 with_ids.add(read)
-        self.assertEqual(with_words, {"GET /api/console/queue"},
+        # ~~{"GET /api/console/queue"}~~ and ~~{"GET /api/console/queue",
+        # "GET /api/console/cards/{card_id}/notices"}~~ — ruling 213 (#534).
+        self.assertEqual(with_words, set(),
                          "a session-less read serves her words")
-        self.assertEqual(with_ids, {
-            "GET /api/console/queue",
-            "GET /api/console/cards/{card_id}/notices"})
+        self.assertEqual(with_ids, set(),
+                         "a session-less read serves her card or report id")
+        # THE SEAT reads what the open reads used to serve anyone.
+        self._sign_in()
         queue = self.client.get("/api/console/queue").json()["rows"]
         self.assertEqual(queue[0]["card_id"], nadia_card,
                          "the tripwire card is not what the desk meets first")
@@ -803,6 +815,7 @@ class JourneyOne(unittest.TestCase):
         self.assertEqual((draft["state"], draft["owner_ref"],
                           draft["recipient_count"], draft["approval"]),
                          ("draft", DESK, 4, None))
+        self.client.cookies.clear()
         for gated in ("ledger", "export"):
             self.assertEqual(self.client.get(
                 f"/api/console/cards/{first}/{gated}").status_code, 401,
