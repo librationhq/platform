@@ -26,13 +26,27 @@ person's ref — the route still sits behind `require_operator` because the
 lane's ACTS do (the seat that answers is the seat that sees; splitting the
 gate would offer a queue of buttons to a browser that cannot press one).
 
+**EACH PAGE CARRIES ITS DELIVERY ATTEMPTS (issue 562).** Writing a page
+row sends nothing; `page_delivery.py` records each try in
+`spine.page_delivery_attempts` (0134). Each listed page carries that
+campus's rows for it, oldest first, each with the seat of the roster
+revision the attempt itself used (never the current roster's, never the
+row's `contact_ref`), and an empty list when nothing was attempted, so the
+lane can tell a page nobody tried to deliver from one tried, and from one
+the provider took. An accepted attempt means only that the wire took the
+message (ruling 302; ruling 161's "dispatched"), not that anyone was told.
+THE INVARIANT THE SCREEN'S WORDS REST ON: `spine.page_delivery_attempts`
+is the only record of a delivery attempt for a `spine.pages` row; a change
+that adds another must update this read and the dispatch row's words.
+
 The role posture is the sibling reads' exactly (`escalation_read.py`'s
 measured wall): the app connects as `postgres` (rolsuper/rolbypassrls), so
 the explicit `WHERE tenant_id = %s` in every statement is the belt, and
 `assert_session_tenant` FIRST is the tooth — an unset GUC refuses LOUDLY
 rather than reading the calm empty, because "no page waits" said about the
 wrong campus is the silent zero this lane exists to end. Derived from the
-record, inventing nothing: every field below is a 0120/0007-era column.
+record, inventing nothing: every field below is a stored column (0120,
+0007, 0134, 0136) or one CASE over them (`manual_required_at`).
 """
 from __future__ import annotations
 
@@ -97,6 +111,58 @@ ORDER BY a.ack_deadline ASC, a.assignment_id
 """
 
 
+# EACH LISTED PAGE'S ATTEMPTS, OLDEST FIRST, `attempt_id` the stable final
+# tiebreak. The seat is the roster row of the attempt's OWN revision and
+# slot: the composite FK (0134) guarantees that row exists, so the inner
+# join drops no attempt, and the roster is insert-only, so the seat an
+# attempt went to never changes under it. Both tables carry the campus
+# predicate (the tenancy guard reads it here). The page ids come from
+# `_PAGES`; this adds no page and no ordering of pages. 0134's
+# `page_delivery_one_try` bounds a page at four rows. Endpoint, provider
+# and client references, lease and wire stay in the table.
+_ATTEMPTS = """
+SELECT a.page_id, a.slot, a.try_no, a.state, r.seat_ref, a.created_at,
+       a.observed_at
+FROM spine.page_delivery_attempts a
+JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id
+  AND r.revision = a.roster_revision AND r.slot = a.slot
+WHERE a.tenant_id = %(t)s AND r.tenant_id = %(t)s
+  AND a.page_id = ANY(%(pages)s::uuid[])
+ORDER BY a.created_at, a.attempt_id
+"""
+
+
+class DispatchAttempt(BaseModel):
+    """One recorded try to deliver a page (`spine.page_delivery_attempts`).
+
+    `extra="forbid"`, as the page: the six fields below are the whole
+    entry. The words are passed as the table stores them; the schema's
+    CHECKs close them, and a surface that meets one outside the documented
+    set must refuse to render it, never guess.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: `primary` or `backup` (0134's CHECK): which roster seat was tried.
+    slot: str
+    #: 1 or 2 (0134's CHECK): 2 is the one re-send after try 1 went
+    #: `unknown`, a second buzz disclosed, never a third.
+    try_no: int
+    #: `submitting` (the intent is recorded and no answer yet; a crash
+    #: leaves it here until a beat declares it), `accepted` (the wire took
+    #: the message: dispatched, never reached), `refused` (nobody was told
+    #: by this attempt) or `unknown` (it may or may not have arrived).
+    state: str
+    #: The STAFF seat the attempt went to: the roster row of the attempt's
+    #: own revision and slot, which can differ from the page's
+    #: `contact_ref` and from the roster in force now.
+    seat_ref: str
+    #: When the intent was recorded, before the send (database clock).
+    created_at: datetime
+    #: When the outcome was recorded or declared; None while `submitting`.
+    observed_at: datetime | None
+
+
 class DispatchPage(BaseModel):
     """One UNACKED page — the lane asked a human and no name has answered.
 
@@ -133,6 +199,9 @@ class DispatchPage(BaseModel):
     #: deadline before the next worker beat. A completed manual record
     #: clears this obligation but does not acknowledge the page.
     manual_required_at: datetime | None
+    #: Every recorded delivery attempt for this page, oldest first; empty
+    #: when none was made (no roster, no SMS seam, a freeze, or not yet).
+    attempts: list[DispatchAttempt]
 
 
 class DispatchAssignment(BaseModel):
@@ -176,6 +245,16 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
         assert_session_tenant(cur, tenant_id)
         cur.execute(_PAGES, {"t": tenant_id})
         page_rows = cur.fetchall()
+        attempts: dict[str, list[DispatchAttempt]] = {
+            str(row[0]): [] for row in page_rows}
+        if page_rows:
+            cur.execute(_ATTEMPTS, {"t": tenant_id,
+                                    "pages": [row[0] for row in page_rows]})
+            for (page_id, slot, try_no, state, seat_ref, created_at,
+                 observed_at) in cur.fetchall():
+                attempts[str(page_id)].append(DispatchAttempt(
+                    slot=slot, try_no=try_no, state=state, seat_ref=seat_ref,
+                    created_at=created_at, observed_at=observed_at))
         cur.execute(_ASSIGNMENTS, {"t": tenant_id})
         assignment_rows = cur.fetchall()
     return OpenDispatch(
@@ -186,7 +265,8 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 card_id=None if card_id is None else str(card_id),
                 contact_ref=contact_ref, channel=channel, sent_at=sent_at,
                 ack_deadline=ack_deadline, stale_sealed_at=stale_sealed_at,
-                manual_required_at=manual_required_at)
+                manual_required_at=manual_required_at,
+                attempts=attempts[str(page_id)])
             for (page_id, subject_kind, subject_id, card_id, contact_ref,
                  channel, sent_at, ack_deadline, stale_sealed_at,
                  manual_required_at)
