@@ -138,6 +138,11 @@ class StopAllWebhook(unittest.TestCase):
             self.assertEqual((opted_out, source),
                              (True, "member_sms_stop_all"), channel)
         self.assertEqual(self._suppressed(number), [(True, "sms_stop_all")])
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.channel_suppressions WHERE tenant_id "
+            "= %s AND endpoint = %s", T1, f"{ref}@example.edu")[0][0], 0,
+            "her email address was suppressed: START cannot lift that, and "
+            "it outlives her")
 
     # ── the witnesses ────────────────────────────────────────────────
     def test_each_listed_form_is_obeyed_and_files_nothing(self):
@@ -194,24 +199,28 @@ class StopAllWebhook(unittest.TestCase):
                     self.assertIs(out["emergency_redirect"], True)
 
     def test_the_tripwire_wins_over_a_recognised_form(self):
-        """T3. Failure: a future tripwire stem that matches the words loses
-        to the command, so a danger text is swallowed.
+        """T3. Failure: a future tripwire stem, or a future reserved word on
+        the SMS channel, that matches the words loses to the command, so a
+        danger text is swallowed.
 
-        Construction: `intake.tripwire_hit` answers True for the test's
-        duration; a member posts `STOP ALL`. Surfaces: the answer, the
-        number's reports, her live rows, the number's suppressions. GREEN ON
-        MAIN (a report there). Sabotage: drop the `engages` guard from the
-        branch. First assertion expected to fail: the disposition."""
-        ref, number = self._member()
-        before = self._live(ref)
-        with mock.patch("packages.spine.intake.intake.tripwire_hit",
-                        return_value=True):
-            out = self._post(number, "STOP ALL")
-        self.assertIn(out["disposition"], ("admitted", "queued"))
-        self.assertIs(out["emergency_redirect"], True)
-        self.assertEqual(self._filed(number), 1)
-        self.assertEqual(self._live(ref), before)
-        self.assertEqual(self._suppressed(number), [])
+        Construction: `intake.tripwire_hit`, then `intake.reserved_word_hit`,
+        answers True for one post of `STOP ALL` each. Surfaces: the answer,
+        the number's reports, her live rows, the number's suppressions. GREEN
+        ON MAIN (a report there). Sabotage: drop the `engages` guard, or
+        give it the web's reading (no channel). First assertion expected to
+        fail: the disposition."""
+        for seam in ("tripwire_hit", "reserved_word_hit"):
+            with self.subTest(seam=seam):
+                ref, number = self._member()
+                before = self._live(ref)
+                with mock.patch("packages.spine.intake.intake." + seam,
+                                return_value=True):
+                    out = self._post(number, "STOP ALL")
+                self.assertIn(out["disposition"], ("admitted", "queued"))
+                self.assertIs(out["emergency_redirect"], True)
+                self.assertEqual(self._filed(number), 1)
+                self.assertEqual(self._live(ref), before)
+                self.assertEqual(self._suppressed(number), [])
 
     def test_a_retried_stop_all_writes_once_and_answers_the_same(self):
         """T4. Failure: a provider retry grows undeletable history, or the
