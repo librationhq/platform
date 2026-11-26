@@ -8,7 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import workflow_transfer
+from tools import workflow_receipt_reader, workflow_transfer
 from tools.workflow_transfer import (
     OwnerRequest,
     PathRegistration,
@@ -187,6 +187,75 @@ class FictionalPRComments:
             raise workflow_transfer.ReceiptAcknowledgementLost
 
 
+class FictionalGitHubReceiptReads:
+    bot = {"__typename": "Bot", "id": "fictional-bot-node", "databaseId": 29}
+    app = {"id": 30, "node_id": "fictional-app-node"}
+    clean_edits = {"lastEditedAt": None, "editor": None, "includesCreatedEdit": False,
+                   "userContentEdits": {"totalCount": 0, "pageInfo": {"hasNextPage": False}}}
+
+    def __init__(self, receipt):
+        self.receipt = receipt
+        self.repository = {"id": "fictional-repository-node", "databaseId": 26,
+                           "nameWithOwner": receipt.repository}
+        pr_database_id = 2**32 + 27
+        self.pr = {"id": "fictional-pr-node", "fullDatabaseId": str(pr_database_id), "number": receipt.pull_request}
+        self.scope = workflow_receipt_reader.GitHubReceiptScope(
+            receipt.repository, 26, "fictional-repository-node", receipt.pull_request,
+            pr_database_id, "fictional-pr-node", receipt.author, 29, "fictional-bot-node", 30, "fictional-app-node",
+        )
+        self.comments = {}
+        self.rest_comments = {}
+        self.receipt_node = self.add_receipt(receipt.id, receipt.body)
+        other = {"id": "fictional-other-comment-node", "fullDatabaseId": "8", "author": {"__typename": "User"}}
+        self.pages = {
+            None: {"totalCount": 2, "nodes": [other],
+                   "pageInfo": {"hasNextPage": True, "endCursor": "fictional-page-one"}},
+            "fictional-page-one": {"totalCount": 2, "nodes": [self.receipt_node],
+                                  "pageInfo": {"hasNextPage": False, "endCursor": "fictional-page-two"}},
+        }
+        self.reads = []
+
+    def add_receipt(self, number, body):
+        node_id = f"fictional-receipt-{number}"
+        node = {"id": node_id, "fullDatabaseId": str(number), "author": self.bot.copy()}
+        self.comments[node_id] = {
+            **node, **self.clean_edits, "__typename": "IssueComment", "body": body,
+            "issue": {"id": self.pr["id"]}, "pullRequest": {**self.pr, "repository": self.repository},
+            "createdAt": "2026-06-01T00:00:00Z", "updatedAt": "2026-06-01T00:00:00Z",
+        }
+        self.rest_comments[number] = {
+            "id": number, "node_id": node_id, "body": body,
+            "issue_url": f"https://api.github.com/repos/{self.receipt.repository}/issues/{self.receipt.pull_request}",
+            "user": {"type": "Bot", "id": self.bot["databaseId"], "node_id": self.bot["id"]},
+            "performed_via_github_app": self.app.copy(),
+            "created_at": "2026-06-01T00:00:00Z", "updated_at": "2026-06-01T00:00:00Z",
+        }
+        return node
+
+    def graphql(self, query, variables):
+        if "node(id: $id)" in query:
+            self.reads.append(("node", variables["id"]))
+            return {"data": {"node": self.comments.get(variables["id"])}}
+        owner, name = self.receipt.repository.split("/")
+        assert variables == {"owner": owner, "name": name, "number": self.receipt.pull_request,
+                             "cursor": variables["cursor"]}
+        cursor = variables["cursor"]
+        self.reads.append(("page", cursor))
+        return {"data": {"repository": {
+            **self.repository, "pullRequest": {**self.pr, "comments": self.pages[cursor]},
+        }}}
+
+    def rest(self, path):
+        prefix = f"repos/{self.receipt.repository}/issues/comments/"
+        assert path.startswith(prefix)
+        number = int(path.removeprefix(prefix))
+        self.reads.append(("rest", number))
+        return self.rest_comments[number]
+
+    def reader(self):
+        return workflow_receipt_reader.GitHubReceiptReader(self.scope, self.graphql, self.rest)
+
+
 class FictionalWorkflowPublication(unittest.TestCase):
     """Exercise the publisher's Git boundary inside two fresh bare fixtures."""
 
@@ -289,13 +358,85 @@ class FictionalWorkflowPublication(unittest.TestCase):
         self.publish_fixture(self.registration)
         return self.git(self.destination, "rev-parse", self.branch)
 
-    def record_on_pr(self, transport, commit, *, create):
+    def record_on_pr(self, transport, commit, *, create, **recovery):
         with patch.dict(os.environ, self.env, clear=True):
             return workflow_transfer.record_transfer_receipt(
                 self.destination, pull_request=self.pr, request=self.request, grant=self.grant,
                 registrations=(self.registration,), publisher=self.registration.publisher,
-                candidate_commit=commit, transport=transport, create=create,
+                candidate_commit=commit, transport=transport, create=create, **recovery,
             )
+
+    def github_receipt_fixture(self):
+        commit = self.publish_for_pr_receipt()
+        original = FictionalPRComments(self.registration.publisher)
+        self.record_on_pr(original, commit, create=True)
+        return commit, original.comments[0]
+
+    def test_native_receipt_read_finishes_all_pages_and_rechecks_the_original_id(self):
+        commit, valid = self.github_receipt_fixture()
+        github = FictionalGitHubReceiptReads(valid)
+        refs = self.refs(self.destination)
+        self.assertEqual(self.record_on_pr(github.reader(), commit, create=False), valid.id)
+        self.assertEqual(github.reads, [
+            ("page", None), ("page", "fictional-page-one"),
+            ("node", github.receipt_node["id"]), ("rest", valid.id),
+        ])
+        self.assertEqual(self.record_on_pr(github.reader(), commit, create=False, expected_receipt_id=valid.id),
+                         valid.id)
+        self.assertEqual(self.refs(self.destination), refs)
+
+    def test_native_receipt_read_refuses_edited_receipt_even_with_original_body(self):
+        commit, valid = self.github_receipt_fixture()
+        github = FictionalGitHubReceiptReads(valid)
+        node = github.comments[github.receipt_node["id"]]
+        node["lastEditedAt"] = "2026-06-01T00:01:00Z"
+        with self.assertRaisesRegex(workflow_transfer.ReceiptPending, "edit state"):
+            self.record_on_pr(github.reader(), commit, create=False)
+        node["lastEditedAt"] = None
+        del node["includesCreatedEdit"]
+        with self.assertRaises(workflow_transfer.ReceiptPending):
+            self.record_on_pr(github.reader(), commit, create=False)
+
+    def test_native_receipt_read_refuses_truncated_and_duplicate_conversations(self):
+        commit, valid = self.github_receipt_fixture()
+        github = FictionalGitHubReceiptReads(valid)
+        first, last = github.pages.values()
+        first["nodes"], last["nodes"] = last["nodes"], first["nodes"]
+        first["pageInfo"]["hasNextPage"] = False
+        with self.assertRaisesRegex(workflow_transfer.ReceiptPending, "pagination"):
+            self.record_on_pr(github.reader(), commit, create=False)
+        first["pageInfo"]["hasNextPage"] = True
+        last["nodes"] = [github.add_receipt(42, valid.body)]
+        with self.assertRaisesRegex(workflow_transfer.ReceiptPending, "conflicting"):
+            self.record_on_pr(github.reader(), commit, create=False)
+        last["nodes"] = first["nodes"]
+        with self.assertRaisesRegex(workflow_transfer.ReceiptPending, "repeated comment"):
+            self.record_on_pr(github.reader(), commit, create=False)
+
+    def test_native_receipt_read_verifies_pr_binding_app_identity_and_exact_bytes(self):
+        commit, valid = self.github_receipt_fixture()
+        for surface, fields, error in (
+            ("node", {"pullRequest": None}, "scope"),
+            ("node", {"id": "fictional-different-node"}, "identity"),
+            ("rest", {"performed_via_github_app": {"id": 31, "node_id": "fictional-app-node"}}, "identity"),
+            ("rest", {"body": valid.body.replace("\n", "\r\n")}, "bytes"),
+        ):
+            with self.subTest(surface=surface, expected_error=error):
+                github = FictionalGitHubReceiptReads(valid)
+                result = github.comments[github.receipt_node["id"]] if surface == "node" else github.rest_comments[valid.id]
+                result.update(fields)
+                with self.assertRaisesRegex(workflow_transfer.ReceiptPending, error):
+                    self.record_on_pr(github.reader(), commit, create=False)
+
+    def test_native_receipt_read_cannot_replace_a_missing_saved_id(self):
+        commit, valid = self.github_receipt_fixture()
+        github = FictionalGitHubReceiptReads(replace(valid, id=42))
+        with self.assertRaisesRegex(workflow_transfer.ReceiptPending, "saved comment ID"):
+            self.record_on_pr(github.reader(), commit, create=False, expected_receipt_id=valid.id)
+        missing = FictionalPRComments(self.registration.publisher)
+        with self.assertRaisesRegex(workflow_transfer.ReceiptPending, "not confirmed"):
+            self.record_on_pr(missing, commit, create=True, expected_receipt_id=valid.id)
+        self.assertEqual(missing.creates, [])
 
     def test_pr_receipt_recovers_lost_acknowledgement_and_suppresses_replay(self):
         commit = self.publish_for_pr_receipt()
