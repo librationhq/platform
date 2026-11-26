@@ -8,15 +8,30 @@ power-loss or external-provider guarantees. A callback budget cannot preempt a
 stuck filesystem. No network, credentials or factory.
 
 Enrollment (ruling 222): setup mints the store's UUID and records the store's
-identity (UUID, path, device, inode) in an enrollment record outside the
-fixture directory. A different file at the path is refused, before and right
-after the open, when its device and inode differ from the record; this holds
-across a process restart on the same mount. Never delete the enrolled file;
-move it only together with its -wal and -shm files. Not detected: a copy
-restored after the original was deleted (the inode can be reused), an in-place
-content rollback, enrollment rollback or re-declaration, a swap and swap-back
-between the two stats, a remount or host reboot that changes the device
-number, a hostile host, power loss, a real provider.
+identity (UUID, path, device, inode) in an enrollment record whose folder is,
+by identity, neither the fixture directory nor inside it; setup refuses a
+record the fake would refuse to read. The record's file mode protects it from
+nobody who can write its folder. A different file at the store's path is
+refused, before the open and again right after it, when its device and inode
+differ from the record; this holds across a process restart on the same
+mount. A named pipe at the record's path is refused without waiting. Never
+delete the enrolled file; move it only together with its -wal and -shm files.
+
+Not detected:
+- the store's sibling files (-wal, -shm, a hot -journal): SQLite opens them by
+  name at the first statement, after both checks, and nothing identifies them;
+  a foreign -wal or journal beside the enrolled file is read as the store and
+  can be written into it; a named pipe at the -journal path makes SQLite's own
+  open wait;
+- a swap at the store's path, by whoever can write the fixture folder, after
+  the second check and before the first statement (the fake then reads "not
+  seen" from the substitute's own -wal, or writes a receipt beside the
+  substitute), or a swap and swap-back between the two checks (the connection
+  keeps the file it opened);
+- a copy restored after the original was deleted (the inode can be reused), an
+  in-place content rollback, enrollment rollback or re-declaration, a remount
+  or host reboot that changes the device number, a hostile host, power loss,
+  a real provider.
 """
 from __future__ import annotations
 
