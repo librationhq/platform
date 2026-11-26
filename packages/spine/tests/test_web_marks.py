@@ -40,7 +40,12 @@ classes that compare with vitest also have vitest collect their planted tree; th
 - the reader and vitest disagreeing, in each direction the comparison checks (`CompareDirectionsTest` gives the
   comparison made-up collections that disagree one way at a time).
 
-What this cannot see is listed in `web_marks.py` under "What it cannot see".
+What this keeps, and what it does not claim, is in `web_marks.py` ("WHAT THE COUNT KEEPS"): in the files vitest
+collects and the scripts under `web/` that use vitest's API in the ways it lists, a test registered through
+vitest's own names that vitest does not collect, a call through another binding named like the API, and a
+collected test with no registration at its line are refused. Product code beyond that list is not claimed:
+vitest's in-source tests (`import.meta.vitest`) are the reviewer's open finding on this branch, and the family of
+deliberate routes to vitest's API is listed there under "What it cannot see", as examples, not a boundary.
 """
 import os
 import pathlib

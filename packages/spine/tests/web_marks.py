@@ -11,10 +11,16 @@ above it, before any code:
 Ordinary comment lines may stand above or between them. A test may expect to fail; no web test may be skipped,
 left to do, or run alone (`.only`), as `test_suite_integrity.py` refuses a skipped Python test.
 
-WHAT THE COUNT KEEPS, and no more (it does not claim that every web test is counted): a web test registered
-through vitest's own names, in the files the census reads, that vitest then does not collect is refused at its
-line, as `test_suite_integrity.py` refuses a Python test defined and never collected; and a call through another
-binding named like the API is refused. It does not catch deliberate indirection (see "What it cannot see").
+WHAT THE COUNT KEEPS, and no more (it does not claim that every web test is counted), in the files vitest
+collects and in the scripts under `web/` that use vitest's API in the ways listed under THE SCOPE below:
+- a test registered through vitest's own names that vitest then does not collect is refused at its line, as
+  `test_suite_integrity.py` refuses a Python test defined and never collected;
+- a call through another binding named like the API is refused at its line;
+- a test vitest DOES collect at a line where the reader saw no registration is refused, whatever route put it
+  there: every route tried in three rounds of attack (A, B and the call forms under "What it cannot see") is
+  refused this way whenever vitest collects the test.
+What it does not claim: anything about product code beyond that list. A script that reaches vitest's API by any
+other route is product code to the census, and a test registered there that vitest never collects is not seen.
 
 `read_marks(source, path)` answers as `road/expected_failures.read_marks` does: {test ID: Mark(condition, paths)}
 with the road's own `Mark`. It raises ValueError for a malformed mark, and also for any shape in the file the
@@ -77,8 +83,11 @@ parser) that uses vitest's API: imports or re-exports from `vitest`, names vites
 test: vitest does not collect it, so its tests never run, or run from whichever test file imports it, where no
 mark line can stand above them. A script that does none of that is product code: only the word
 `EXPECTED_FAILURE` in it is refused, so a field named `only`, or a function named `describe` that it calls, is
-its own business. A dead test cannot hide in product code by any route the reader knows: registering a vitest
-test there needs vitest's API, which puts the script in scope; the routes it does not know are A and B below.
+its own business. "Uses vitest's API" means exactly the ways listed above, together with a dynamic `import` or
+`require` of `vitest`, and no other. One route that is not deliberate falls outside it: vitest's in-source tests
+(`import.meta.vitest` in a product script). `web/vitest.config.ts` has no `includeSource`, so such a test never
+runs, and the census does not see it. That is the reviewer's open finding on this branch and the next change's
+work (issue 976); it is not cured here.
 
 THE COMPARISON WITH VITEST (`compare`). vitest's collection (`Vitest.collect`) runs no test and no hook; it runs
 module code, setup files and describe bodies, and places each test at its registration's line. The reader gives
@@ -93,15 +102,23 @@ vitest collects as skipped, todo or only, or as expected to fail with no mark ov
 expected failures, or over a different number of them; a file one of the two reads and the other does not; a
 module vitest could not collect; and more than one vitest project.
 
-What it cannot see, said so nobody reads it as more (each is deliberate indirection, or happens at run time;
-the census of sources does not close it, and the reviewer of a change is there for it):
-- A. vitest's global reached through a variable that holds `globalThis` (`const g = globalThis as any`, then
-  `if (cond) g.test(...)`), or through `Reflect.get(globalThis, ...)` or `globalThis[name]`. Not closed: it would
-  mean refusing every `.test(` property call (main holds a lawful regular expression's `.test(` in
-  `web/src/a11y.test.tsx`) or following aliases through the code;
-- B. a helper the census never reads (outside `web/`) that registers tests, called from a test file under a
-  false condition. Called unconditionally it IS refused: vitest places its test at the call, a line with no
-  registration;
+What it cannot see, said so nobody reads it as more:
+- vitest's in-source tests (`import.meta.vitest`) in a product script: open, see THE SCOPE;
+- THE FAMILY: any route by which vitest's registration API is reached other than by its own names, where vitest
+  then does not collect the test. When vitest does collect it, the comparison refuses it at its line. A census of
+  sources does not close this family in general; the reviewer of a change is there for it. The examples three
+  rounds of attack found are examples, not a boundary:
+  - A. vitest's global through a variable that holds `globalThis` (`const g = globalThis as any`, then
+    `if (cond) g.test(...)`), or `Reflect.get(globalThis, ...)`, or `globalThis[name]`. Closing it would mean
+    refusing every `.test(` property call (main holds a lawful regular expression's `.test(` in
+    `web/src/a11y.test.tsx`) or following aliases through the code;
+  - B. a helper the census never reads (outside `web/`) that registers tests, called from a test file under a
+    false condition. Called unconditionally it IS refused: vitest places its test at the call, a line with no
+    registration;
+  - calls through a binding that is not vitest's in forms the reader does not take for a call: `.call`,
+    `.apply`, `.bind()()`, `new`, a comma expression, a cast such as `(it as any)(...)`;
+  - a describe factory's parameter destructured, as in `({ each }) => ...`;
+  - `vi.importActual('vitest')`;
 - the right number of tests where the reader cannot count them (a loop, a function called twice, a table held
   in a variable): the comparison then asks only for at least one, so a loop over a list a change shortens from
   three to one still passes;
@@ -728,7 +745,7 @@ function readFile(path, text) {
       }
       if (ROOTS.has(name) && isGlobalObject(n.expression)) {
         facts.uses_vitest = true
-        refuse(n, 'unreadable', `\`globalThis.${name}\` (or a cast of it): the census reads vitest's API only by its own name`)
+        refuse(n, 'unreadable', `\`globalThis.${name}\` (or a cast of it) reaches vitest's API by another route: the census reads it only by its own names. In a test file, call vitest's own \`${name}\`; in other code, do not reach vitest's globals at all (even to test whether one exists), since that puts the file under the test files' rules`)
       }
     } else if (ts.isElementAccessExpression(n)) {
       const a = n.argumentExpression
