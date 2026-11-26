@@ -31,8 +31,10 @@ words this change adds are two routine labels, on a receipt that holds more
 than one contest only: "Contest {n}:", which tells the entries apart, and
 "Your contests", which names their list.
 
-**NOT COVERED.** A receipt minted under a key that has since rotated
-(issue #601's cases, not supported on main); a browser or a screen reader
+**NOT COVERED.** ~~A receipt minted under a key that has since rotated
+(issue #601's cases, not supported on main);~~ (2026-11-26, #601: a receipt
+whose key has rotated is witnessed in `test_receipt_key_rotation.py`.) A
+browser or a screen reader
 (none runs in this tree: the accessible route is shown here by the served
 markup); the SMS door (no receipt to anchor on).
 

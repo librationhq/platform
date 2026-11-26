@@ -76,11 +76,26 @@ byte what it was; with more, they are one list named by a routine label,
 `CONTEST_LIST`, each item that contest's own words after a routine label,
 `CONTEST_ENTRY`, inside the mark.)
 
-**BEFORE ANY REAL CAMPUS** (PLAN-V2 §1.2, D-1, verbatim): "Before any real
+**BEFORE ANY REAL CAMPUS** (PLAN-V2 §1.2, D-1, verbatim): ~~"Before any real
 campus: this receipt is keyed by the operator-session secret
 `SPINE_SESSION_SECRET`, so rotating that secret voids every receipt a person
 holds; a dedicated receipt key held as current-plus-previous, or a stored
-per-report token, is owed first (PR-184)." Also owed then: an access log that
+per-report token, is owed first (PR-184)."~~ (2026-11-26, #601: built, a
+receipt key of its own, `SPINE_RECEIPT_KEY`, which signs, and one accepted
+key, `SPINE_RECEIPT_KEY_ACCEPTED`, which only verifies; each counts only when
+it is not blank, and with the first unset or blank a receipt is signed under
+`SPINE_SESSION_SECRET` as before. They key the two receipt domains only: the
+emergency guidance's render token, like every other token in this framing,
+stays on the session key, so a retired receipt key cannot forge its seal. A
+rotation takes two steps: every process first accepts the new key while the
+old one still signs; then every process signs with the new key and accepts
+the old. A receipt survives one rotation (provisional; his to widen). A key
+neither current nor accepted is revoked, and restoring an older
+configuration un-revokes it; a key retired because it leaked is never listed
+as accepted, since dropping it is the revocation. Neither name is in the
+deploy's secret map yet (`infra/secrets.tf`), so a deploy keys receipts by
+`SPINE_SESSION_SECRET` until it is. The access log's copies of a receipt
+keep opening while its key is accepted.) Also owed then: an access log that
 does not keep the request path, which today records the receipt as it records
 `/n/{token}` (PLAN-V2 §1.8). The receipt carries the report id in clear;
 ~~it names nothing the open queue does not serve today (Q-13)~~ (2026-11-24,
@@ -102,6 +117,8 @@ import base64
 import hashlib
 import hmac
 import html
+import logging
+import os
 import uuid
 from typing import NamedTuple
 
@@ -233,12 +250,46 @@ _DOMAIN = b"libration.receipt\x00"
 #: 2026-10-12): the same shape over the appeal's id, under its own prefix,
 #: so a report's receipt never reads as an appeal's, nor the reverse.
 APPEAL_DOMAIN = b"libration.appeal\x00"
+#: (2026-11-26, #601) The two domains the receipt keys sign. Every other
+#: domain in this framing, the render token's (`api/app.py::_RENDER_DOMAIN`)
+#: among them, signs and verifies under the session key alone.
+_RECEIPT_DOMAINS = (_DOMAIN, APPEAL_DOMAIN)
+#: The receipt key, which signs, and the one accepted key, which only
+#: verifies. Read from the environment on every call, as `session._secret`.
+_CURRENT, _ACCEPTED = "SPINE_RECEIPT_KEY", "SPINE_RECEIPT_KEY_ACCEPTED"
+_LOG = logging.getLogger(__name__)
 
 
-def _mac(tenant_id: str, report: bytes, domain: bytes = _DOMAIN) -> bytes:
-    # ponytail: one key, no keyring — the operator-session secret; the
-    # upgrade is the module docstring's "Before any real campus" line.
-    return hmac.new(session._secret(),
+def _env_key(name: str) -> bytes | None:
+    """The variable as a key, or None when it is absent or blank: a blank
+    or whitespace-only value is no key."""
+    value = os.environ.get(name)
+    if value is None or not value.strip():
+        return None
+    return value.encode("utf-8")
+
+
+def _signing_key(domain: bytes) -> bytes:
+    """The key `domain` is signed with: the receipt key, for a receipt
+    domain when it is set; the session key otherwise, as before #601."""
+    key = _env_key(_CURRENT) if domain in _RECEIPT_DOMAINS else None
+    return session._secret() if key is None else key
+
+
+def _verifying_keys(domain: bytes) -> tuple[bytes, ...]:
+    """The keys `domain` verifies under: the signing key, then, for a
+    receipt domain only, the accepted key when it is set."""
+    accepted = _env_key(_ACCEPTED) if domain in _RECEIPT_DOMAINS else None
+    signing = _signing_key(domain)
+    return (signing,) if accepted is None else (signing, accepted)
+
+
+def _mac(tenant_id: str, report: bytes, domain: bytes = _DOMAIN, *,
+         key: bytes | None = None) -> bytes:
+    # ~~ponytail: one key, no keyring — the operator-session secret; the
+    # upgrade is the module docstring's "Before any real campus" line.~~
+    # (2026-11-26, #601: `key`, or the domain's signing key.)
+    return hmac.new(_signing_key(domain) if key is None else key,
                     domain + uuid.UUID(str(tenant_id)).bytes + report,
                     hashlib.sha256).digest()[:16]
 
@@ -246,10 +297,16 @@ def _mac(tenant_id: str, report: bytes, domain: bytes = _DOMAIN) -> bytes:
 def token(tenant_id: str, report_id: str, domain: bytes = _DOMAIN) -> str:
     """Her receipt: the report's 16 bytes and 16 of their MAC, base64url
     without padding — 43 characters. (`domain=APPEAL_DOMAIN`: an
-    un-anchored appeal's, over its id.)"""
+    un-anchored appeal's, over its id.) Signed with the current key only
+    (#601)."""
     report = uuid.UUID(str(report_id)).bytes
+    if (domain in _RECEIPT_DOMAINS and _CURRENT in os.environ
+            and _env_key(_CURRENT) is None):
+        _LOG.warning("receipt door: SPINE_RECEIPT_KEY is set but blank; "
+                     "signing receipts with the session key")
     return base64.urlsafe_b64encode(
-        report + _mac(tenant_id, report, domain)).rstrip(b"=").decode("ascii")
+        report + _mac(tenant_id, report, domain,
+                      key=_signing_key(domain))).rstrip(b"=").decode("ascii")
 
 
 def read(receipt: str, tenant_id: str,
@@ -257,7 +314,8 @@ def read(receipt: str, tenant_id: str,
     """The report id THIS campus's key signed, or None — touching no
     database. One spelling opens: the decoded bytes must re-encode to the
     receipt exactly, which refuses the sibling last characters, `+`, `/`
-    and padding. (Not `session._b64d`: it is lenient.)"""
+    and padding. (Not `session._b64d`: it is lenient.) A MAC under the
+    current key or the accepted one opens, and nothing else (#601)."""
     if len(receipt) != 43:
         return None
     try:
@@ -267,8 +325,9 @@ def read(receipt: str, tenant_id: str,
         return None
     if (len(raw) != 32
             or base64.urlsafe_b64encode(raw).rstrip(b"=").decode() != receipt
-            or not hmac.compare_digest(raw[16:],
-                                       _mac(tenant_id, raw[:16], domain))):
+            or not any([hmac.compare_digest(
+                raw[16:], _mac(tenant_id, raw[:16], domain, key=key))
+                for key in _verifying_keys(domain)])):
         return None
     return str(uuid.UUID(bytes=raw[:16]))
 
