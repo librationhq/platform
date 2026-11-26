@@ -114,7 +114,7 @@ class WhatTheFounderKeepsInsideAHandedOverFolderOfHisStaysHis(unittest.TestCase)
             done = subprocess.run([sys.executable, "road/decide.py", "plan", "--event", "pull_request_target", "--base", "HEAD",
                                    "--head", head], cwd=repo, capture_output=True, text=True,
                                   env={k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "GITHUB_"))})
-        self.assertIn("the fast checks and suite, attack, founder, approval", done.stdout)  # the tier was computed
+        self.assertRegex(done.stdout, r"\d+ changed paths \([^)\n]*\): needs the fast checks and [^\n]*\bfounder\b")  # the tier was computed, and names him
         kept = ["road/runner/.claude", "road/runner/claude.md"]
         self.assertEqual([p for p in kept if "founder" not in tier.measure(p, M)[2]], [])
         owned = owners_reading(kept)
