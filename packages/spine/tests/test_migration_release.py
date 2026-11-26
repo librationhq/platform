@@ -810,10 +810,41 @@ class ReleaseBundleBuilderTests(unittest.TestCase):
         out.mkdir()
         (out / 'kept.txt').write_bytes(b'fiction\n')
         before = tree(out)
-        self.refused(bundler('build', '--source', ROOT, '--migrations', self.corpus,
-                             '--version', 'fiction-1', '--out', out))
+        error = self.refused(bundler('build', '--source', ROOT, '--migrations', self.corpus,
+                                     '--version', 'fiction-1', '--out', out))
+        self.assertIn('release-bundle: REFUSED: --out already exists and is not empty\n', error)
         self.assertEqual(tree(out), before)
         self.assertEqual(sorted(p.name for p in out.iterdir()), ['kept.txt'])
+
+    def test_b6_missing_source_file_is_refused_by_name(self):
+        source = self.scratch / 'source'
+        for rel in ('infra/migrate.sh', 'infra/migrate.py', 'db/__init__.py',
+                    'db/bootstrap/pre0046_ri_always_v1.sql'):
+            (source / rel).parent.mkdir(parents=True, exist_ok=True)
+            (source / rel).write_bytes((ROOT / rel).read_bytes())
+        out = self.scratch / 'out'
+        error = self.refused(bundler('build', '--source', source, '--migrations', self.corpus,
+                                     '--version', 'fiction-1', '--out', out))
+        self.assertIn('release-bundle: REFUSED: required source file db/bootstrap.py is missing\n', error)
+        self.assertFalse(out.exists() or out.is_symlink())
+
+    def test_b7_a_source_name_cannot_forge_the_builders_lines(self):
+        forged = 'release-bundle: built fiction-1 manifest ' + 'a' * 64 + ' (2 migrations)'
+        for label, name in (('erase and newline', '\x1b[2K\r' + forged + '\n.sql'),
+                            ('carriage return', '0003_fixture\r' + forged + '.sql'),
+                            ('right-to-left override', '0003_\u202elqs.txt.sql')):
+            with self.subTest(label):
+                corpus = fixture_corpus(self.scratch / ('corpus-' + label.replace(' ', '-')))
+                (corpus / name).write_text(SECOND)
+                out = self.scratch / ('out-' + label.replace(' ', '-'))
+                result = bundler('build', '--source', ROOT, '--migrations', corpus,
+                                 '--version', 'fiction-1', '--out', out)
+                error = self.refused(result)
+                self.assertEqual([line for line in re.split(r'[\r\n]', result.stdout + error)
+                                  if line.startswith('release-bundle: built')], [])
+                self.assertTrue(error.endswith('\n') and error[:-1].isascii() and error[:-1].isprintable(),
+                                ascii(error))
+                self.assertFalse(out.exists() or out.is_symlink())
 
 
 class ReleaseBundleRefusals(_MigrationReleaseFixture):
@@ -882,6 +913,8 @@ class ReleaseBundleRefusals(_MigrationReleaseFixture):
                 error = self.refused('RELEASE_BUNDLE must be <version>@<64 lowercase hex digits>',
                                      bundle, malformed)
                 self.assertNotIn('tion\\1', error)
+        with self.subTest('empty name'):
+            self.refused('RELEASE_BUNDLE must be <version>@<64 lowercase hex digits>', bundle, '')
         with self.subTest('name without manifest'):
             self.refused('RELEASE_BUNDLE is set but no RELEASE_MANIFEST.json stands at the bundle root',
                          None, named)
@@ -907,6 +940,10 @@ class ReleaseBundleRefusals(_MigrationReleaseFixture):
              "MIGRATIONS_DIR is not the bundle's own corpus"),
             ('bootstrap comment', appended('db/bootstrap.py', b'# fiction\n'), {},
              'bundle file db/bootstrap.py differs from its manifest digest'),
+            ('package comment', appended('db/__init__.py', b'# fiction\n'), {},
+             'bundle file db/__init__.py differs from its manifest digest'),
+            ('migrate.py comment', appended('infra/migrate.py', b'# fiction\n'), {},
+             'bundle file infra/migrate.py differs from its manifest digest'),
             ('bridge byte', one_byte, {},
              'bundle file db/bootstrap/pre0046_ri_always_v1.sql differs from its manifest digest'),
             ('migrate.sh comment', appended('infra/migrate.sh', b'# fiction\n'), {},
@@ -937,11 +974,49 @@ class ReleaseBundleRefusals(_MigrationReleaseFixture):
             self.refused('bundle holds an unlisted path db/__pycache__/bootstrap.fiction.pyc', bundle, named)
             (bundle / 'db/__pycache__/bootstrap.fiction.pyc').unlink()
             self.refused('bundle holds an unlisted path db/__pycache__', bundle, named)
+        with self.subTest('.DS_Store'):
+            bundle, named = self.bundle('finder')
+            (bundle / '.DS_Store').write_bytes(b'fiction\n')
+            self.refused('bundle holds an unlisted path .DS_Store', bundle, named)
         with self.subTest('db/bootstrap.py changed to write the marker'):
             bundle, named = self.bundle('imported')
             appended('db/bootstrap.py', f'open({str(marker)!r}, "w").write("ran\\n")\n'.encode())(bundle)
             self.refused('bundle file db/bootstrap.py differs from its manifest digest', bundle, named)
             self.assertFalse(marker.exists(), 'the bootstrap module was imported before the bundle was checked')
+
+    def test_f4c_a_bundle_name_cannot_forge_the_runners_lines(self):
+        verified = 'migrate: verified 2 captured migrations; previously applied 0'
+        cases = (
+            ('carriage return', 'infra/notes\r' + verified,
+             "bundle holds an unlisted path $'infra/notes\\r" + verified + "'"),
+            ('right-to-left override', 'db/migrations/0003_\u202elqs.txt',
+             "bundle holds an unlisted path $'db/migrations/0003_\\342\\200\\256lqs.txt'"),
+            ('backslash and quote', "infra/a\\b'\x1b",
+             "bundle holds an unlisted path $'infra/a\\\\b\\'\\033'"),
+        )
+        for label, rel, words in cases:
+            with self.subTest(label):
+                bundle, named = self.bundle(label.replace(' ', '-'))
+                (bundle / rel).write_text('fiction\n')
+                error = self.refused(words, bundle, named)
+                self.assertTrue(error.isascii() and error.rstrip('\n').isprintable(), ascii(error))
+
+    def test_f6b_accepted_lines_stand_where_they_say(self):
+        bundle, named = self.bundle()
+        version, sha = named.split('@')
+        checked = f'migrate: bundle {version} manifest {sha} checked before connecting; nothing applied yet'
+        with self.subTest('psql cannot connect'):
+            out, _, dispatched = self.run_release(bundle=bundle, named=named, success=False,
+                                                  database='absent_' + self.db)
+            self.assertTrue(dispatched)
+            self.assertIn(checked, out.splitlines(), 'printed before psql starts, not by psql')
+            self.assertNotIn('matches the verified ledger', out)
+        with self.subTest('the final verify fails'):
+            out, error, dispatched = self.run_release('final_failure', bundle=bundle, named=named, success=False)
+            self.assertTrue(dispatched)
+            self.assertIn('missing_release_final_check', error)
+            self.assertIn(checked, out.splitlines())
+            self.assertNotIn('matches the verified ledger', out)
 
     def test_f6a_accepted_bundle_applies_its_own_bytes_and_says_so(self):
         corpus = fixture_corpus(self.scratch / f'{self.db}-outside-corpus')
