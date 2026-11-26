@@ -112,12 +112,8 @@ class NeverCollectedTest(AgreementMixin, unittest.TestCase):
 
 
 class ProductCodeNamedLikeTheApiTest(unittest.TestCase):
-    @unittest.expectedFailure
     def test_product_code_that_names_a_field_like_the_test_api_is_not_refused(self):
         """FINDING OPEN (issue 976): lawful product code under web/ is refused as a use of vitest's test API.
-
-        EXPECTED_FAILURE: the census tells a use of vitest's test API in a web script that is not a test file from product code that names a field only, skip or todo, binds suite, or declares a function describe
-        EXPECTED_FAILURE_PATH: packages/spine/tests/web_marks.py
 
         Where: `web_marks.py`, `census` reads every script under `web/` with the test files' rules (`.only`,
         `.skip`, `.todo` on anything, a binding named `it`, `test`, `describe` or `suite`), and refuses the file
