@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 import recipe
 from artifact_metadata import REPOSITORY, WORKFLOW
+from database_image import database_ref, image_assignment
 from recipe import checked, digest, sha, write_json
 
 
@@ -115,22 +116,8 @@ def prefetch(repo):
     prefetch_files(repo, plan, env)
 
 
-def assigned(contents, variable):
-    tree = ast.parse(contents)
-    candidates = [stmt.value for stmt in tree.body if isinstance(stmt, ast.Assign)
-                  and any(isinstance(target, ast.Name) and target.id == variable for target in stmt.targets)]
-    checked(len(candidates) == 1, 'expected one protected database image assignment')
-    return candidates[0], tree
-
-
-def database_ref(contents, variable='IMAGE'):
-    node, _ = assigned(contents, variable)
-    checked(isinstance(node, ast.Constant) and isinstance(node.value, str), 'expected a literal database reference')
-    return node.value
-
-
 def oracle_ref(contents, shared):
-    node, tree = assigned(contents, 'IMAGE')
+    node, tree = image_assignment(contents)
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     call = ast.parse('test_database_image(ROOT.parent)', mode='eval').body

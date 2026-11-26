@@ -74,6 +74,13 @@ class GuestWorkload(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data.encode("utf-8"))
 
+    def stage_road_suite(self):
+        for name in ("suite.py", "runner/guest-image/database_image.py"):
+            target = self.checkout / "road" / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(HERE.parents[1] / name, target)
+        self.write("road/suite_weights.tsv", "")
+
     def git(self, cwd, *args):
         return subprocess.check_output(["/usr/bin/git", "-C", str(cwd), "-c", "user.name=Fictional",
                                         "-c", "user.email=runner@example.edu", "-c", "commit.gpgsign=false",
@@ -114,8 +121,7 @@ class GuestWorkload(unittest.TestCase):
         self.assertEqual(image.read_bytes(), expected)
 
     def test_real_road_suite_reports_outer_workers_and_module_counts(self):
-        shutil.copyfile(HERE.parents[1] / "suite.py", self.checkout / "road/suite.py")
-        self.write("road/suite_weights.tsv", "")
+        self.stage_road_suite()
         self.write("packages/spine/tests/db_util.py", 'IMAGE = "pgvector/pgvector:pg18"\n')
         for number in range(16):
             body = ('import unittest\nfrom pathlib import Path\nclass Fixture(unittest.TestCase):\n'
@@ -161,8 +167,7 @@ class GuestWorkload(unittest.TestCase):
                 self.assertEqual(rows, [["Test", "Files", "1", "passed", "(1)"], ["Tests", "1", "passed", "(1)"]])
 
     def exercise_database_source(self, reference, oracle):
-        shutil.copyfile(HERE.parents[1] / "suite.py", self.checkout / "road/suite.py")
-        self.write("road/suite_weights.tsv", "")
+        self.stage_road_suite()
         self.write("packages/spine/tests/db_util.py", f"IMAGE = {reference!r}\n")
         for number in range(16):
             self.write(f"packages/spine/tests/test_guest_fixture_{number:02}.py",
