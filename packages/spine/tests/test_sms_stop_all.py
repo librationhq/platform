@@ -46,7 +46,7 @@ SAFETY = "If this is an emergency, call 911 or campus safety now."
 STOP_ALL = {"reply": SAFETY + " If this number is registered for campus "
             "notices, routine notices to you are now stopped by text and by "
             "email. Emergency alerts may still be sent. Reply START to turn "
-            "routine texts back on. DRAFT — not seated",
+            "routine texts back on. DRAFT \u2014 not seated",
             "disposition": "consent", "emergency_redirect": False}
 MAIN_STOP = SAFETY + (" If this number is registered for campus notices, it "
                       "is now opted out of routine texts; reply START to opt "
@@ -152,11 +152,16 @@ class StopAllWebhook(unittest.TestCase):
         Construction: each listed form from its own member, who has live,
         opted-in SMS and email rows. Surfaces: the whole JSON answer; the
         number's reports; her live rows; the number's live suppression.
+        The edges of the list each have a form here and a body in T2: tab,
+        CR and no-break space around the words (obeyed) against an em space
+        or VT around them (a report); a mixed run of `.` and `!` (obeyed)
+        against two runs (a report).
         RED ON MAIN: main answers `admitted` and files a report."""
         forms = ("STOP ALL", "stop all", "Stop All", "Stop all", "sToP aLl",
                  "STOP  ALL", "STOP\tALL", "STOP\nALL", "STOP\r\nALL",
-                 "STOP ALL", " STOP ALL ", "\nstop all\n", "STOP ALL.",
-                 "Stop all!", "STOP ALL!!", "stop all .")
+                 "STOP\u00a0ALL", " STOP ALL ", "\nstop all\n", "STOP ALL.",
+                 "Stop all!", "STOP ALL!!", "stop all .", "\tSTOP ALL\t",
+                 "\rSTOP ALL\r", "\u00a0STOP ALL\u00a0", "Stop all!.!")
         for form in forms:
             with self.subTest(form=form):
                 ref, number = self._member()
@@ -167,24 +172,46 @@ class StopAllWebhook(unittest.TestCase):
     def test_a_text_that_is_not_exactly_the_command_is_handled_as_before(
             self):
         """T2. Failure: a report that contains the words, or a form outside
-        the rule, unsubscribes a person and no human sees it.
+        the rule, is obeyed as the command: she is stopped and no human sees
+        her report.
 
         Construction: each body from its own member with live, opted-in rows.
         Surfaces: the answer; her live rows; the number's suppressions; the
-        number's reports. Main answers every body here with a report (the
-        control character `\\x1f` included: the webhook's text rule refuses
-        only a NUL and a lone surrogate). GREEN ON MAIN BY CONSTRUCTION.
-        Sabotage: a recogniser that reads `"stop all" in body.lower()`, or
-        only the first line. First assertion expected to fail: the
-        disposition of the smoke text (`consent` != a report's)."""
+        number's reports (landed, or queued past the damper's cap of 20 a
+        minute). GREEN ON MAIN BY CONSTRUCTION: main answers every body here
+        with a report (the control characters included: the webhook's text
+        rule refuses only a NUL and a lone surrogate).
+
+        THE RECOGNISER'S WITNESSES ARE `whole`: real reports with no tripwire
+        word and no reserved word that begin or end with the two words. They
+        post first, so they land before the damper's cap, and each must be
+        filed with main's reply, a card and the normal lane. Under each
+        sabotage the first assertion to fail is the disposition (`consent`)
+        of the body named:
+        - `"stop all" in body.lower()`, or only the first line, or the first
+          line when it alone is the command: the first-line body;
+        - the last two words: the last-words body;
+        - the last paragraph: the last-paragraph body.
+        The near-misses below them hold the edges of the bounded list
+        (punctuation, separators, white space at the ends, two runs).
+
+        THE SMOKE BODIES WITNESS THE ORDER, NOT THE RECOGNISER: each trips the
+        tripwire, which `sms_inbound` reads before any command, so they are
+        reports whatever `is_stop_all` answers. Sabotage: the `engages` guard
+        dropped (T3 is that guard's own witness)."""
+        whole = ("STOP ALL\nthe heater in room 12 is stuck on",
+                 "the heater in room 12 is stuck on, please stop all",
+                 "the heater in room 12 is stuck on\n\nSTOP ALL")
         smoke = ("please stop all the smoke",
                  "please stop all the smoke in the stairwell",
                  "STOP ALL\nthere is smoke in room 12")
-        bodies = smoke + (
+        bodies = whole + smoke + (
             "stop all the water leaking in room 12", "STOP-ALL", "STOP_ALL",
             "STOP, ALL", "STOP ALL?", "STOP ALL TEXTS", "S T O P ALL",
-            "ＳＴＯＰ ＡＬＬ", "STOP　ALL",
-            "STOP\x1fALL", "STOP​ALL", "ſtop all")
+            "\uff33\uff34\uff2f\uff30 \uff21\uff2c\uff2c", "STOP\u3000ALL",
+            "STOP\x1fALL", "STOP\u200bALL", "\u017ftop all", "STOP ALL,",
+            "STOP ALL;", "STOP ALL:", "STOP\x0bALL", "STOP\x0cALL",
+            "\u2003STOP ALL\x0b", "STOP ALL. !")
         for body in bodies:
             with self.subTest(body=body):
                 ref, number = self._member()
@@ -197,6 +224,17 @@ class StopAllWebhook(unittest.TestCase):
                 self.assertEqual(self._suppressed(number), [])
                 if body in smoke:
                     self.assertIs(out["emergency_redirect"], True)
+                if body in whole:
+                    self.assertEqual(out, {
+                        "reply": "Your report was received. " + SAFETY,
+                        "disposition": "admitted",
+                        "emergency_redirect": False})
+                    self.assertEqual(self._q(
+                        "SELECT r.content_text, r.intake_priority FROM "
+                        "spine.reports r JOIN spine.cards c ON c.tenant_id = "
+                        "r.tenant_id AND c.card_id = r.card_id WHERE "
+                        "r.tenant_id = %s AND r.reporter_ref = %s", T1,
+                        number), [(body, "normal")])
 
     def test_the_tripwire_wins_over_a_recognised_form(self):
         """T3. Failure: a future tripwire stem, or a future reserved word on
