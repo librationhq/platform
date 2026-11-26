@@ -69,8 +69,11 @@ def extract(stream, directory):
     while (header_bytes := exact(stream, BLOCK)) != ZERO:
         info = member(header_bytes)
         path = info.name.removeprefix("tree/")
-        require(info.name.startswith("tree/") and path > previous and permitted(path, walls),
-                "archive path is forbidden, duplicate, or out of order")
+        try:
+            require(info.name.startswith("tree/") and path > previous and permitted(path, walls),
+                    "archive path is forbidden, duplicate, or out of order")
+        except tier.PortableNameError:
+            raise Refusal("archive path is not portable") from None
         require(info.mode in {0o644, 0o755} and 0 <= info.size <= MAX_FILE, "archive source mode or size is invalid")
         total += info.size
         require(total <= MAX_SOURCE and len(files) < MAX_FILES, "archive source limits exceeded")

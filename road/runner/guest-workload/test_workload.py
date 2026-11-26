@@ -148,12 +148,13 @@ class GuestWorkload(unittest.TestCase):
         oracle = self.cli(DRIVER, "oracle", "--database-reference", DATABASE, "--node-modules", NODE_MODULES, cwd=tree)
         self.assertEqual(oracle.returncode, 0, oracle.stderr)
         self.assertIn("fictional phase fixed", oracle.stdout)
-        base_env = {key: value for key, value in os.environ.items() if key not in {"FORCE_COLOR", "NO_COLOR"}}
+        # Vitest disables color under detected coding agents, even with FORCE_COLOR.
+        base_env = {"PATH": os.environ["PATH"], "HOME": str(self.root), "CI": "true"}
         sgr = re.compile(r"\x1b\[[0-9;]*m")
         for color_setting in ("FORCE_COLOR", "NO_COLOR"):
             with self.subTest(color_setting=color_setting):
                 vitest = self.cli(DRIVER, "vitest", "--node-modules", NODE_MODULES, cwd=tree,
-                                  env={**base_env, "CI": "true", color_setting: "1"})
+                                  env={**base_env, color_setting: "1"})
                 self.assertEqual(vitest.returncode, 0, vitest.stdout + vitest.stderr)
                 self.assertEqual(bool(sgr.search(vitest.stdout)), color_setting == "FORCE_COLOR")
                 visible = sgr.sub("", vitest.stdout)
