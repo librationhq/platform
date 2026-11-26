@@ -666,13 +666,19 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         self.conn.execute("SELECT pg_sleep_until(%s)", (at,))
         beat = gh.cutc_beat(self, fake, "fictional-due-d7-3")
         s3 = self._state(card, beat)
-        sealed = self._q(
-            "SELECT e.literal, e.recorded_at >= s.created_at FROM "
-            "spine.events e JOIN spine.event_staging s ON s.tenant_id = "
-            "e.tenant_id AND s.card_id = e.card_id AND s.literal = e.literal "
-            "WHERE e.tenant_id = %s AND e.card_id = %s AND e.literal IN "
-            "('redirect.deflection_sealed', 'redirect.contact_attempted') "
-            "ORDER BY e.seq", db_util.TENANT, card)
+        # her render's own two rows (dated exactly her callback's moment),
+        # each matched to the event that seals it by content (the chain
+        # keeps no staging id: 0131); an automatic contact stages its own
+        # `redirect.contact_attempted`, which is not hers to compare
+        mine = self._q(
+            "SELECT staging_id, literal FROM spine.event_staging WHERE "
+            "tenant_id = %s AND card_id = %s AND created_at = %s "
+            "ORDER BY staging_seq", db_util.TENANT, card, at)
+        seqs = self._sealed([sid for sid, _ in mine])
+        sealed = [(literal, sid in seqs and self._q(
+            "SELECT recorded_at >= %s FROM spine.events WHERE tenant_id = %s "
+            "AND seq = %s", at, db_util.TENANT, seqs[sid])[0][0])
+            for sid, literal in mine]
         [(status,)] = self._q("SELECT spine.eh_predecessor(%s, %s)->>'status'",
                               db_util.TENANT, card)
         s4 = self._state(card, gh.cutc_beat(self, fake, "fictional-due-d7-4"))
