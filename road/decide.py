@@ -114,17 +114,21 @@ SAY = {
               "names are GitHub's: report it on #435 with this run.",
     "other": "Refused: the merge group names pull request #{n} but GitHub's record is of #{m}. Report it on #435 with "
              "this run; do not enqueue again.",
-    "closed": "Refused: pull request #{n} is not open into main. The queue has dropped it; reopen it into main and "
-              "enqueue it again only if it should land.",
+    "closed": "Refused: pull request #{n} is not open into main. The queue has dropped it. If it was closed, reopen it; "
+              "if its base branch was changed, change it back to main; then enqueue it again, only if it should land into "
+              "main.",
     "head": "Refused: GitHub's record of pull request #{n} names no head commit the road can read. Report it on #435 "
             "with this run.",
     "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this "
               "run.",
     "programs": "Refused: the road's programs were read at {p}, not at the merge group's base {b}. The workflow is not "
                 "what the road expects: report it on #435 with this run; do not enqueue again.",
-    "base": "Refused: the merge group's base {b} is not main's tip as this job fetched it ({m}). If main moved after the "
-            "group was built, GitHub builds the group again on the new tip, and there is nothing to do. If main did not "
-            "move, a group is built only on main's tip, one pull request at a time: " + _SETTINGS[0].lower() + _SETTINGS[1:],
+    "base": "Refused: the merge group's base {b} is not main's tip {m} as this job fetched it. If main moved after the "
+            "group was built, GitHub is expected to build the group again on the new tip; if the entry does not reappear "
+            "in the queue, enqueue it again. If main did not move, a group is built only on main's tip, one pull request "
+            "at a time: " + _SETTINGS[0].lower() + _SETTINGS[1:],
+    "nomain": "Refused: this job's fetch of main gave no main, so the merge group's base {b} was not compared with main's "
+              "tip: nothing about the change was judged. Report it on #435 with this run.",
     "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. "
                + _SETTINGS,
     "parent": "Refused: the candidate's parent {p} is not the merge group's base {b}; a group holds one pull request, "
@@ -359,8 +363,10 @@ def bind(ref, pull, base, cand):
     if here != base:
         return "programs", {"p": shown(here), "b": base}
     tip = _git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}").stdout.strip()
+    if not tip:
+        return "nomain", {"b": base}
     if tip != base:
-        return "base", {"b": base, "m": tip or "main was not fetched"}
+        return "base", {"b": base, "m": tip}
     listed = _git("rev-list", "--parents", "-n", "1", cand + "^{commit}")
     if listed.returncode:
         raise RuntimeError("the candidate commit is not in this checkout")
