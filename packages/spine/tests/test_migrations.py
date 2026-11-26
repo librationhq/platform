@@ -1901,7 +1901,7 @@ def _ledgers() -> dict[str, dict]:
                                 "where the floor reads it")
         try:
             data = tomllib.loads(text)
-        except tomllib.TOMLDecodeError as exc:
+        except (ValueError, RecursionError) as exc:  # TOMLDecodeError is a ValueError
             problems.append(f"{path} does not parse as TOML: fix its syntax ({exc})")
             continue
         problems += _ledger_shape(path, data)
