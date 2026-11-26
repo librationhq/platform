@@ -3035,5 +3035,32 @@ class TestMigrationLedgerWitness(unittest.TestCase):
                 self.assertIn(sentence, out, out[-3000:])
 
 
+class TestLedgerOffTheTrustLadder(unittest.TestCase):
+    """Issue 990 (B9): a weakening's authorization moved from this file
+    (class FLOOR, never on trust's ladder) to db/** (class PRODUCT, on it).
+    Until the path map classes the ledger FLOOR, trust may not widen."""
+
+    def test_a_LEDGER_is_off_the_ladder_while_trust_may_widen(self):
+        root = pathlib.Path(__file__).resolve().parents[3]
+        sentence = _ladder_refusal(root / "road" / "path_map.toml")
+        if sentence:
+            self.fail(sentence)
+
+    def test_the_restraint_refuses_a_map_whose_trust_widens(self):
+        root = pathlib.Path(__file__).resolve().parents[3]
+        text = (root / "road" / "path_map.toml").read_text()
+        self.assertEqual(1, text.count("\nwidening = false\n"))
+        with tempfile.TemporaryDirectory() as tmp:
+            widened = pathlib.Path(tmp) / "path_map.toml"
+            widened.write_text(text.replace("\nwidening = false\n",
+                                            "\nwidening = true\n"))
+            sentence = _ladder_refusal(widened)
+        self.assertIsNotNone(sentence)
+        self.assertTrue(sentence.startswith(
+            "db/migrations/0999_x.ledger.toml is classed "), sentence)
+        self.assertIn("must be classed FLOOR in road/path_map.toml before "
+                      "trust widens", sentence)
+
+
 if __name__ == "__main__":
     unittest.main()
