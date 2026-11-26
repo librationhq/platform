@@ -264,3 +264,95 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
     with conn.transaction(), conn.cursor() as cur:
         _done(cur, tenant_id, sign_in_id, outcome, state="sending")
     return outcome
+
+
+# ── verify, and the session's opening ───────────────────────────────────────────────────────────────────────────
+def new_token() -> str:
+    """32 random bytes, as a cookie carries them (43 characters)."""
+    return secrets.token_urlsafe(32)
+
+
+def token_hash(value: str) -> bytes:
+    """The sha256 kept for a browser's challenge or session token: of the token as its cookie carries it."""
+    return hashlib.sha256(value.encode("ascii")).digest()
+
+
+_LOCK_CHALLENGE = (
+    "SELECT s.sign_in_id::text, s.handle_mac, s.code_mac, coalesce(s.expires_at > now(), false), s.consumed_as, "
+    "s.tries, s.requested_at FROM spine.member_sign_ins s WHERE s.tenant_id = %s AND s.kind = 'code' "
+    "AND s.challenge_hash = %s ORDER BY s.sign_in_id FOR UPDATE")
+
+
+def verify(conn, *, tenant_id: str, challenge_hash: bytes, endpoint: str, code: str) -> tuple[str, str | None]:
+    """One try of a typed code in the browser that asked. Returns `(answer, session token or None)`, the answer one
+    of `no_challenge`, `too_many`, `fresh`, `not_fresh`, `again_fresh`, `again_not_fresh` (a match already used:
+    a double press or a lost reply) and `wrong`. Every `wrong` runs the same statements: the lock, one UPDATE."""
+    key = secret()
+    if key is None:
+        raise ValueError("SPINE_SESSION_SECRET is unset")
+    mine = handle_mac(key, tenant_id, endpoint)
+    typed = code_mac(key, tenant_id, challenge_hash, code)
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(_LOCK_CHALLENGE, (tenant_id, challenge_hash))
+        rows = cur.fetchall()
+        if not rows:
+            return "no_challenge", None
+        if sum(r[5] for r in rows) >= MAX_TRIES:
+            return "too_many", None
+        matched = [r for r in rows if r[2] is not None and hmac.compare_digest(bytes(r[1]), mine)
+                   and hmac.compare_digest(bytes(r[2]), typed)]
+        live = [r for r in matched if r[3] and r[4] is None]
+        if live:
+            sign_in_id = live[0][0]
+            seat = _fresh(cur, tenant_id, endpoint)
+            if seat is None:
+                _consume(cur, tenant_id, sign_in_id, "not_fresh")
+                return "not_fresh", None
+            token = new_token()
+            cur.execute("INSERT INTO spine.member_sign_ins (tenant_id, kind, channel, token_hash, member_ref, "
+                        "contact_id, proof, started_at, ends_at) VALUES (%s, 'session', 'sms', %s, %s, %s, "
+                        "'code_sms', now(), now() + make_interval(hours => %s))",
+                        (tenant_id, token_hash(token), seat[0], seat[1], SESSION_HOURS))
+            _consume(cur, tenant_id, sign_in_id, "fresh")
+            return "fresh", token
+        used = [r for r in matched if r[4] is not None]
+        if used:
+            return f"again_{used[0][4]}", None
+        newest = max(rows, key=lambda r: (r[6], r[0]))[0]
+        cur.execute("UPDATE spine.member_sign_ins SET tries = tries + 1 WHERE tenant_id = %s AND sign_in_id = %s",
+                    (tenant_id, newest))
+        return "wrong", None
+
+
+def _consume(cur, tenant_id: str, sign_in_id: str, how: str) -> None:
+    cur.execute("UPDATE spine.member_sign_ins SET consumed_at = now(), consumed_as = %s WHERE tenant_id = %s "
+                "AND sign_in_id = %s AND consumed_at IS NULL", (how, tenant_id, sign_in_id))
+
+
+def _fresh(cur, tenant_id: str, endpoint: str) -> tuple[str, str] | None:
+    """FRESH, read now: `(member_ref, contact_id)` when (a) exactly one CURRENT member (a membership of any relation,
+    unsuperseded and valid now) holds a live contact on this number, and (b) her newest `sis.` contact row for the
+    channel (latest `mirrored_at`, live or superseded; a tie with two numbers fails) names this number. (c), a live
+    membership, follows from (a). Otherwise None."""
+    cur.execute(
+        "SELECT DISTINCT c.member_ref FROM spine.member_contacts c WHERE c.tenant_id = %s AND c.channel = 'sms' "
+        "AND c.endpoint = %s AND c.superseded_at IS NULL AND EXISTS (SELECT 1 FROM spine.memberships m "
+        "WHERE m.tenant_id = %s AND m.member_ref = c.member_ref AND m.superseded_at IS NULL "
+        "AND m.valid_from <= now() AND (m.valid_to IS NULL OR m.valid_to > now()))",
+        (tenant_id, endpoint, tenant_id))
+    holders = cur.fetchall()
+    if len(holders) != 1:
+        return None
+    [(member_ref,)] = holders
+    cur.execute(
+        "SELECT DISTINCT c.endpoint FROM spine.member_contacts c WHERE c.tenant_id = %s AND c.member_ref = %s "
+        "AND c.channel = 'sms' AND left(c.source, 4) = 'sis.' AND c.mirrored_at = (SELECT max(d.mirrored_at) "
+        "FROM spine.member_contacts d WHERE d.tenant_id = %s AND d.member_ref = %s AND d.channel = 'sms' "
+        "AND left(d.source, 4) = 'sis.')", (tenant_id, member_ref, tenant_id, member_ref))
+    if cur.fetchall() != [(endpoint,)]:
+        return None
+    cur.execute("SELECT c.contact_id::text FROM spine.member_contacts c WHERE c.tenant_id = %s "
+                "AND c.member_ref = %s AND c.channel = 'sms' AND c.endpoint = %s AND c.superseded_at IS NULL "
+                "ORDER BY c.mirrored_at DESC, c.contact_id LIMIT 1", (tenant_id, member_ref, endpoint))
+    return member_ref, cur.fetchone()[0]

@@ -136,6 +136,10 @@ app.include_router(ask_router)
 # (its `Location` would carry her link)
 from packages.spine.api.ask_door import DoorPolicy  # noqa: E402
 app.add_middleware(DoorPolicy)
+# Issue #504 slice 1.1: the member's code door (`/m/code`, `/m/verify`), before
+# the console's catch-all; the door's policy above covers `/m` too.
+from packages.spine.api.member_code import router as member_code_router  # noqa: E402
+app.include_router(member_code_router)
 from packages.spine.api.record_requests_api import router as record_requests_router  # noqa: E402,E501
 app.include_router(record_requests_router)
 

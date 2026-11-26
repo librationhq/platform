@@ -327,7 +327,22 @@ SESSIONLESS = {
     #:   through the report door, answering with that report's receipt
     #:   link; like `POST /api/reports` it reads no id. Not probed, as the
     #:   other POSTs are not.
-    "GET /ask", "POST /ask", "GET /ask/{token}", "POST /ask/report"}
+    "GET /ask", "POST /ask", "GET /ask/{token}", "POST /ask/report",
+    #: 2026-11-26 (issue #504 slice 1.1, the member's code door,
+    #: `api/member_code.py`): a member who lost her receipt asks for a code
+    #: and types it in the same browser. The set grows 24 → 27. What each
+    #: gives a holder of a member's ids:
+    #:   `GET /m/code`: nothing of anyone. The form; it reads only whether the
+    #:   campus is fictional, and mints a browser challenge. The drive asks it.
+    #:   `POST /m/code`: nothing. It takes one field, `handle`, and answers
+    #:   ONE page whatever the database holds (on file or not, shared,
+    #:   departed, stopped, throttled), so it cannot even tell whether a
+    #:   number is on file; the code goes to the number's own phone.
+    #:   `POST /m/verify`: nothing but rows 11-14's words. A code opens a
+    #:   session only in the browser that asked for it, when one current
+    #:   member holds that number; its page shows no record, ref or contact.
+    #:   Not probed, as the other POSTs are not.
+    "GET /m/code", "POST /m/code", "POST /m/verify"}
 #: What the three open reads that know her card give back, field by field.
 QUEUE_ROW = ["assist_state", "base", "card_created_at", "card_id",
              "content_shredded", "content_text", "content_withheld",

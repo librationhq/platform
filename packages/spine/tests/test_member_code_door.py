@@ -884,8 +884,8 @@ class TheDoor(_Door):
         ref = self.member(ep)
         c = self.browser()
         c.get("/m/code")
-        self.send(c, ep)
-        self.send(c, ep)
+        self.door(self.send(c, ep))
+        self.door(self.send(c, ep))
         self.assertEqual(len(self.rows(ep)), 1)
         before = self.count()
         page = self.door(c.get("/m/code"))
@@ -1056,19 +1056,20 @@ class TheDoor(_Door):
 
     # ── F17 · refusals ─────────────────────────────────────────────────────────────────────────────────────────
     def test_F17_every_REFUSAL_reads_alike_and_runs_alike_and_no_cookie_is_DNC(self):
-        """F17 (T-refuse). A wrong code, an expired code, another browser's code, a stranger's handle, and another
-        member's handle: identical H-14 bytes apart from the echo, and the same statement texts in the same order.
+        """F17 (T-refuse). A wrong code, an expired code, another browser's code for the same number, a stranger's
+        handle, and another member's handle: identical H-14 bytes apart from the echo, and the same statement texts in the same order.
         With no challenge cookie: D-NC, never H-14."""
         eps = [number() for _ in range(6)]
         for ep in eps:
             self.member(ep)
         fake = self.fake()
         coded = [self.coded(ep, fake=fake)[:2] for ep in eps[:5]]
+        _other, theirs = self.coded(eps[2], fake=fake)[:2]
         self.earlier(eps[1], 11, "requested_at", "sent_at", "expires_at")
         stranger = number()
         cases = {"wrong": (coded[0][0], eps[0], self.wrong(coded[0][1])),
                  "expired": (coded[1][0], eps[1], coded[1][1]),
-                 "another browser's": (coded[2][0], eps[2], coded[3][1]),
+                 "another browser's": (coded[2][0], eps[2], theirs),
                  "a stranger's handle": (coded[4][0], stranger, coded[4][1]),
                  "another member's handle": (coded[3][0], eps[5], coded[3][1])}
         log = self.recorded()

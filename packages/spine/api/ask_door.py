@@ -192,13 +192,24 @@ def _page(title: str, *parts: str, status: int = 200) -> HTMLResponse:
         status_code=status)
 
 
+#: The doors this policy covers: the ask door, and the member's code door
+#: (issue #504, `api/member_code.py`).
+_PREFIXES = ("/ask", "/m")
+
+
+def _door_of(path: str) -> str | None:
+    return next((p for p in _PREFIXES if path == p or path.startswith(p + "/")),
+                None)
+
+
 def _under_door(path: str) -> bool:
-    return path == "/ask" or path.startswith("/ask/")
+    return _door_of(path) is not None
 
 
 class DoorPolicy:
-    """Every response under `/ask` carries the door's six headers (round
-    two, item E1): the pages the door renders and those the framework
+    """Every response under `/ask` and `/m` (`_PREFIXES`) carries the door's
+    six headers (round two, item E1): the pages the door renders and those
+    the framework
     answers (a deeper path's 404, a method's 405, a validation error), and
     (round three) a handler's unhandled error, answered here as a 500 with
     no detail.
@@ -214,8 +225,9 @@ class DoorPolicy:
             await self.app(scope, receive, send)
             return
         path = scope["path"]
-        if path.endswith("/") and len(path) > len("/ask"):
-            bare = path.rstrip("/") or "/ask"
+        door = _door_of(path)
+        if path.endswith("/") and len(path) > len(door):
+            bare = path.rstrip("/") or door
             scope = {**scope, "path": bare,
                      "raw_path": bare.encode("ascii", "replace")}
         policy = [(k.lower().encode("latin-1"), v.encode("latin-1"))

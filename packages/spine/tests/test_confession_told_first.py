@@ -692,6 +692,13 @@ class ConfessionToldFirst(unittest.TestCase):
         "POST /ask": True,
         "GET /ask/{token}": True,
         "POST /ask/report": True,
+        # (2026-11-26, issue #504 slice 1.1) the member's code door: none
+        # reads a card, a notice or a correction; each is driven. `POST
+        # /m/code` with the outsider's number (its one acknowledgement page)
+        # and `POST /m/verify` with it and a code (bodies in `_drive`).
+        "GET /m/code": True,
+        "POST /m/code": True,
+        "POST /m/verify": True,
     }
 
     def _fence_fixture(self):
@@ -766,6 +773,8 @@ class ConfessionToldFirst(unittest.TestCase):
             "/ask": {"data": {"words": "Was I told about the hall's power?"}},
             "/ask/report": {"data": {
                 "words": "Is the hall still dark tonight?"}},
+            "/m/code": {"data": {"handle": _phone(9)}},
+            "/m/verify": {"data": {"handle": _phone(9), "code": "12345678"}},
         }
         return self.client.request(verb, filled, **bodies.get(path, {}))
 
