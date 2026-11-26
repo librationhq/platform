@@ -20,11 +20,12 @@
 // the lift of a later one. Round three found that keying a lift by the
 // episode the read names fails while the PLATFORM switch stands. In part one
 // of issue 941 slice 0 the keys are main's again (`freeze:throw`,
-// `freeze:lift`), and one rule stands in their place: an act of hers that the
-// switch accepts empties both of her unsent reasons. The cases below are
-// fitted to that: what the rule holds passes; what needs a read naming the
-// campus's own episode waits for part two. Round four (its own section, last)
-// finds words the rule empties that she typed AFTER her act was sent.
+// `freeze:lift`). Its first rule (an accepted act of hers empties both of her
+// unsent reasons) emptied words she typed AFTER her act was sent: round four,
+// its own section, last. In its place, a mounted box whose key changes starts
+// empty, as on main (`session.ts::useDraft`). The cases below are fitted to
+// that: what the same mount holds passes; what needs a read naming the
+// campus's own episode waits for part two.
 //
 // A BLOCKING defect fails plainly. An OPEN defect is `it.fails` (vitest's
 // expected-failure form: the case passes only while its assertion fails, and
@@ -342,7 +343,7 @@ describe('issue 941 slice 0, attack round two: a lift reason belongs to one free
   // FINDING OPEN (round two). `ConsoleShell.tsx::FreezeSwitch` keys her words
   // by direction alone, and on main and here this road is open whenever the
   // switch mounts again while a later freeze stands: no act of hers came in
-  // between, so part one's rule does not reach it. It waits for part two: a
+  // between, so nothing in part one reaches it. It waits for part two: a
   // read that names the campus's own episode, and words keyed by it.
   // EXPECTED_FAILURE: #TBD-console-freeze-reason-belongs-to-its-freeze (at the switch's next mount, a reason typed for one freeze is not offered, armed, beside the act of another)
   // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
@@ -369,8 +370,8 @@ describe('issue 941 slice 0, attack round two: a lift reason belongs to one free
   // its key on the same mount (`session.ts::useDraft`), so right after HER
   // OWN throw the lift beside it showed the reason she typed for an earlier
   // freeze, armed, where main showed an empty box until the next mount.
-  // Part one's rule (her accepted throw empties her unsent lift words) closes
-  // it, and this case holds it.
+  // In part one the box her own act flips to starts empty, as on main
+  // (`session.ts::useDraft`), and this case holds it.
   it('a lift reason typed while one freeze stood is not offered, armed, beside the '
      + 'lift of the freeze she throws later on the same mount', async () => {
     const w = world()
@@ -407,9 +408,9 @@ describe('issue 941 slice 0, attack round two: a lift reason belongs to one free
 // claims_OPEN_while_the_PLATFORM_stands` reads `scope` "global" and the
 // platform's thrower back), while the campus switch still offers the campus
 // lift (it reads `frozen_for_campus`). Part one keys by direction and reads
-// no episode, so its rule holds the same-mount road under the platform
-// freeze; the next-mount road waits for part two, as on main; and her words
-// for the campus freeze that still stands are shown, as on main.
+// no episode, so the box her own act flips to starts empty under the
+// platform freeze too; the next-mount road waits for part two, as on main;
+// and her words for the campus freeze that still stands are shown, as on main.
 
 /** One platform freeze (fictional), and the read while it stands: the
  *  platform's episode, whether or not the campus is frozen beneath it. */
@@ -425,8 +426,8 @@ const CAMPUS_ONLY: Posture = { ...FREEZE_ONE, frozen_globally: false, scope: 'te
 describe('issue 941 slice 0, attack round three: a lift reason under the platform switch', () => {
   // Round three's blocking same-mount road, under a standing platform freeze:
   // right after her own throw, the lift must not offer, armed, a reason she
-  // typed to lift an earlier campus freeze (main showed an empty box). Part
-  // one's rule holds it whichever episode the read names.
+  // typed to lift an earlier campus freeze (main showed an empty box). The
+  // box her own act flips to starts empty, whichever episode the read names.
   it('under a standing platform freeze, a lift reason typed while one campus freeze stood is '
      + 'not offered, armed, beside the lift of the campus freeze she throws later on the same '
      + 'mount', async () => {
@@ -499,29 +500,26 @@ describe('issue 941 slice 0, attack round three: a lift reason under the platfor
 
 // ── round four: words she typed after her act was sent ──────────────────
 //
-// Part one's rule: an act of hers that the switch accepts empties both of
-// her unsent reasons (`ConsoleShell.tsx::FreezeSwitch`, `useAct(setReason,
-// setOtherWay)`). Its reason, in the comment and the description: "when her
-// throw is accepted, any lift words she has are from an earlier freeze,
-// because the lift is not offered while the campus is open". The lift IS
-// offered while her throw is out, once the switch mounts again and its read
-// shows her freeze recorded (her session ended and she signed in, her
+// Part one's first rule (round one of pull request 982, BLOCKED): an act of
+// hers that the switch accepted emptied both of her unsent reasons. The lift
+// IS offered while her throw is out, once the switch mounts again and its
+// read shows her freeze recorded (her session ended and she signed in, her
 // throw's answer still on the wire): the two directions keep their own
-// marks, so the lift is armed beside her throw in flight. Words she types
-// there are for the freeze her own throw made, and the throw's answer,
-// arriving, empties them as she types. The lift's side is the mirror: her
-// new throw reason, typed while her lift is out, is emptied when the lift's
-// answer lands. On main each act emptied only its own direction's words.
+// marks, so the lift is armed beside her throw in flight. Words she typed
+// there, for the freeze her own throw made, were emptied when the throw's
+// answer arrived; the lift's side was the mirror. On main each act empties
+// only its own direction's words. The rule is gone (each act's answer
+// empties only the reason it sent); these two cases pass, on main as here,
+// and hold that nothing empties words typed after the act was sent.
 
 /** Her lift reason for the freeze her own throw made (fictional). */
 const LIFT_MINE = 'thrown on the wrong card; sends may resume'
 /** A new hazard she types a throw reason for while her lift is out (fictional). */
 const THROW_NEW = 'smoke in the Hargrove Hall stairwell'
 
-describe('issue 941 slice 0, attack round four: the rule empties words typed after the act', () => {
-  // FINDING BLOCKING. Fault: `web/src/console/ConsoleShell.tsx::FreezeSwitch`,
-  // `useAct(setReason, setOtherWay)` empties the other direction's words at
-  // the acceptance, whenever they were typed. Her words lost, worse than main.
+describe('issue 941 slice 0, attack round four: words typed after the act was sent', () => {
+  // Round four's finding, cured in part one: the throw's answer, accepted,
+  // leaves the lift reason she typed after the throw was sent.
   it('her throw out and recorded, she signs in again and types a lift reason for her own '
      + 'freeze: her throw\'s answer, accepted, leaves those words', async () => {
     const w = world()
@@ -548,9 +546,9 @@ describe('issue 941 slice 0, attack round four: the rule empties words typed aft
     expect(freezeHold(c).disabled, 'the lift of her own freeze is no longer armed').toBe(false)
   }, 30000)
 
-  // FINDING BLOCKING, the mirror: her lift out and recorded, she signs in to an
+  // The mirror, cured with it: her lift out and recorded, she signs in to an
   // open campus and types a throw reason for a new hazard; the lift's answer,
-  // accepted, empties it.
+  // accepted, leaves it.
   it('her lift out and recorded, she signs in again and types a throw reason for a new '
      + 'hazard: her lift\'s answer, accepted, leaves those words', async () => {
     const w = world()
