@@ -399,9 +399,11 @@ function SignPanel(
 ) {
   const [reason, setReason] = useDraft(`sign:${n.notice_id}`)
   const answer = useAct(setReason)
-  const route = `/api/console/notices/${n.notice_id}/approve`
-  // in flight is the seat's, not this mount's (issue 941, slice 0)
-  const [sending, once] = useInFlight(route)
+  // in flight is the seat's, not this mount's (issue 941, slice 0), keyed
+  // by the address the fetch below posts to. The fetch keeps its address
+  // written in place: the completion walk's census and its attack read
+  // this call as it is spelled there.
+  const [sending, once] = useInFlight(`/api/console/notices/${n.notice_id}/approve`)
   const [holding, setHolding] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -422,7 +424,7 @@ function SignPanel(
   async function sign() {
     setRefused(null)
     try {
-      const r = answer(await fetch(route, {
+      const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no approver
@@ -698,9 +700,9 @@ function RefusePanel(
 ) {
   const [reason, setReason] = useDraft(`reject:${n.notice_id}`)
   const answer = useAct(setReason)
-  const route = `/api/console/notices/${n.notice_id}/reject`
-  // in flight is the seat's, not this mount's (issue 941, slice 0)
-  const [sending, once] = useInFlight(route)
+  // in flight is the seat's, not this mount's (issue 941, slice 0), keyed
+  // by the address the fetch below posts to, written in place as above
+  const [sending, once] = useInFlight(`/api/console/notices/${n.notice_id}/reject`)
   const [holding, setHolding] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -721,7 +723,7 @@ function RefusePanel(
   async function refuse() {
     setRefused(null)
     try {
-      const r = answer(await fetch(route, {
+      const r = answer(await fetch(`/api/console/notices/${n.notice_id}/reject`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // A REASON AND NOTHING ELSE. There is no refuser field here and the
