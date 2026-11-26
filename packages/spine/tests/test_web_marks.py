@@ -383,6 +383,10 @@ class UnreadableShapeTest(AgreementMixin, unittest.TestCase):
                          [f"web/src/shape{list(self.SHAPES).index('unknown modifier')}.test.tsx"])
         self.assert_agrees_with_vitest(census, collected)
 
+    def test_a_tagged_template_table_alone_is_refused_by_the_census(self):
+        census = _census({"web/src/t.test.tsx": "it.each`\n  a\n  ${1}\n`('x $a', () => {})\n"})
+        self.assertIn("tagged-template", " ".join(r.words for r in _refused(census, "web/src/t.test.tsx")))
+
     def test_globalThis_alone_is_refused_by_the_census(self):
         census = _census({"web/src/g.test.tsx": "globalThis.it('x', () => {})\n"})
         self.assertTrue(_refused(census, "web/src/g.test.tsx"))
@@ -567,6 +571,8 @@ class CompareDirectionsTest(unittest.TestCase):
         self.assertEqual(self.compare([(3, 3, None)], [self.t(3)] * 3), [])
         self.assertEqual(self.compare([(3, 3, 1), (3, 3, 1)], [self.t(3)] * 2), [])
         self.assertEqual(len(self.compare([(3, 3, 0)], [])), 1, "a table with no row registers nothing")
+        self.assertEqual(len(self.compare([(3, 3, None), (3, 3, None)], [self.t(3)])), 1,
+                         "two uncounted registrations on one line, one collected test")
 
     def test_the_files_in_both_directions(self):
         other = "web/src/b.test.tsx"
