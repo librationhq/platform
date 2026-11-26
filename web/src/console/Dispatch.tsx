@@ -107,6 +107,9 @@ export type DispatchUnreadCard = {
   channel: string | null
   waited_minutes: number | null
   opened: boolean
+  /** (round three) the terminal base of a report closed since its page
+   *  named it, the machine's own word; absent or null otherwise */
+  closed?: string | null
   reason: string
 }
 export type DispatchUnread = {
@@ -163,8 +166,11 @@ function UnreadCard(
           a card nobody had opened when the lane was read, and the seat's
           own click here opens it, so the row stops saying it at once. */}
       {!opened && c.reason && <> {'·'} <span>{c.reason}</span></>}
+      {/* a report closed since the page named it: its own state, in the
+          machine's voice, and no open (its words are no longer served) */}
+      {c.closed && <> {'·'} <span className="mono">{c.closed}</span></>}
       {opened && <> {'·'} <span>opened</span></>}
-      {signedIn && !words && (
+      {signedIn && !words && !c.closed && (
         <>
           {' '}
           <button type="button" onClick={open} disabled={busy}>
@@ -193,9 +199,15 @@ function UnreadCard(
  *  it carries no draft). Her words are already on the row, so the row then
  *  says only that it is opened, as the lane's card does; a refused open says
  *  the server's own words and keeps the button. */
-export function OpenThisReport({ cardId }: { cardId: string }) {
+export function OpenThisReport(
+  { cardId, opened: openedBefore = false }:
+  { cardId: string; opened?: boolean },
+) {
   const answer = useAct()
-  const [opened, setOpened] = useState(false)
+  // `opened`: this seat's own open; `already`: the server answered that the
+  // report had already been opened (by a seat this row does not name)
+  const [opened, setOpened] = useState(openedBefore)
+  const [already, setAlready] = useState(false)
   const [said, setSaid] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -204,8 +216,10 @@ export function OpenThisReport({ cardId }: { cardId: string }) {
     setBusy(true)
     setSaid('')
     try {
-      await post(`/api/console/cards/${cardId}/open`, {},
-                 'the open was refused', answer)
+      const r = await post(`/api/console/cards/${cardId}/open`, {},
+                           'the open was refused', answer)
+      const got = await r.json().catch(() => null)
+      setAlready(got?.first === false)
       setOpened(true)
     } catch (err) {
       setSaid((err as Error).message)
@@ -214,7 +228,9 @@ export function OpenThisReport({ cardId }: { cardId: string }) {
     }
   }
 
-  if (opened) return <>{' · '}<span>opened</span></>
+  if (opened) {
+    return <>{' · '}<span>{already ? 'already opened' : 'opened'}</span></>
+  }
   return (
     <>
       {' '}
@@ -460,6 +476,8 @@ async function post(url: string, body: unknown, fallback: string,
     const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
     throw new Error(detail || `${fallback} (${r.status})`)
   }
+  // the accepted answer, for an act that reads it (the open's `first`)
+  return r
 }
 
 /** DON'T 11 / §5.9's atom, the ruled CLASS: the drawn lead clause, then one

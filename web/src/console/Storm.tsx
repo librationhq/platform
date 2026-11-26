@@ -78,6 +78,11 @@ type QueueRow = {
   card_created_at: string
   content_shredded: boolean
   report_count: number
+  /** (issue 892) the queue's read: whether the open can succeed for this
+   *  card (an ordinary member door marked it), and whether it was opened.
+   *  Absent from an older read: the open is then offered as before. */
+  openable?: boolean
+  opened?: boolean
 }
 
 type QueuePage = {
@@ -166,8 +171,9 @@ function Row({ r }: { r: QueueRow }) {
         {/* (issue 892) the open, where the desk reads her: only on a report
             one of the two ordinary member doors can have made (the server
             answers the flat miss for any other card, and records nothing) */}
-        {ORDINARY_CHANNELS.includes(r.source_channel) && (
-          <OpenThisReport cardId={r.card_id} />
+        {ORDINARY_CHANNELS.includes(r.source_channel)
+          && r.openable !== false && (
+          <OpenThisReport cardId={r.card_id} opened={r.opened === true} />
         )}
       </div>
       </div>
