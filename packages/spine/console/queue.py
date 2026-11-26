@@ -51,6 +51,8 @@ from datetime import datetime
 import psycopg
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine.tenancy import assert_session_tenant
+
 #: The read transaction's role. NOLOGIN — it is assumed, never connected
 #: as, so there is no second credential to manage or leak.
 READER_ROLE = "spine_console_reader"
@@ -180,6 +182,15 @@ class QueueRow(BaseModel):
     #: cannot tell a lone report from a pattern of six is being shown a
     #: number without its meaning (0016).
     report_count: int
+    #: (issue #892) whether the open can succeed for this card: one of the
+    #: two ordinary member doors marked its report, so the console offers
+    #: the open only where it can (a row with no door mark, from before the
+    #: mark or from another door, would answer the flat miss). Not a fact
+    #: about her: the server's own door mark.
+    openable: bool = False
+    #: (issue #892) whether a seat has opened it (the open's own record,
+    #: never who): the row then offers no second open.
+    opened: bool = False
 
 
 _BACKLOG_SQL = """
@@ -387,15 +398,45 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
             b = dict(zip([d.name for d in cur.description],
                          cur.fetchone()))
     total = rows[0]["total_matching"] if rows else 0
+    facts = _open_facts(conn, tenant_id,
+                        [str(r["card_id"]) for r in rows]) if rows else {}
     return QueuePage(
         rows=[QueueRow(**{k: v for k, v in r.items() if k != "total_matching"}
                        | {"card_id": str(r["card_id"]),
-                          "report_id": str(r["report_id"])})
+                          "report_id": str(r["report_id"])}
+                       | facts.get(str(r["card_id"]), {}))
               for r in ({k: v for k, v in row.items()
                          if k != "any_degraded"} for row in rows)],
         total=total, backlog=Backlog(**b),
         assist_banner=(ASSIST_DEGRADED_BANNER
                        if rows and rows[0]["any_degraded"] else None))
+
+
+def _open_facts(conn, tenant_id: str, card_ids: list[str]) -> dict:
+    """(issue #892) Two facts per row for the open the queue's row offers,
+    read AFTER the reduced-privilege transaction above has ended, as the
+    connection's own role: whether an ordinary member door marked the
+    card's report (`provenance->>'door'`, the server's own mark; the value
+    is `unread.ORDINARY_DOOR`, spelled here because `unread` imports this
+    module), and whether the card was opened (`open_clocks.opened_at`).
+    Neither is a fact about her, and nothing of her report is read here:
+    her words still reach the seat only through the view above. Its own
+    READ ONLY transaction carries the tenant as a LOCAL setting, as the read
+    above does, so nothing of it outlives the call."""
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SET TRANSACTION READ ONLY")
+        cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                    (tenant_id,))
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT r.card_id::text, bool_or(r.provenance->>'door' = "
+            "'ordinary'), EXISTS (SELECT 1 FROM spine.open_clocks o WHERE "
+            "o.tenant_id = r.tenant_id AND o.card_id = r.card_id AND "
+            "o.opened_at IS NOT NULL) FROM spine.reports r WHERE "
+            "r.tenant_id = %s AND r.card_id = ANY(%s::uuid[]) "
+            "GROUP BY r.tenant_id, r.card_id", (tenant_id, card_ids))
+        return {card: {"openable": bool(door), "opened": bool(opened)}
+                for card, door, opened in cur.fetchall()}
 
 
 class EvidenceRow(BaseModel):

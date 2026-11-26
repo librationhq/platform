@@ -159,7 +159,10 @@ class DispatchUnreadCard(BaseModel):
     channel: str | None
     waited_minutes: int | None
     opened: bool
-    #: D2 (DRAFT, `unread.py`): why it paged.
+    #: (round three) the card's terminal base when it has closed since its
+    #: page named it (the machine's word), else None
+    closed: str | None = None
+    #: D2 (DRAFT, `unread.py`): why it paged; empty when opened or closed.
     reason: str
 
 
@@ -220,7 +223,8 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
     # either
     over = {u["page_id"] for u in unread_rows
             if not u["tried"] and u["queued"] == 0
-            and not any(not c["opened"] for c in u["cards"])}
+            and not any(not c["opened"] and c["closed"] is None
+                        for c in u["cards"])}
     page_rows = [r for r in page_rows if str(r[0]) not in over]
     unread_rows = [{k: v for k, v in u.items() if k != "tried"}
                    for u in unread_rows if u["page_id"] not in over]
