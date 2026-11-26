@@ -23,9 +23,11 @@
 // `freeze:lift`). Its first rule (an accepted act of hers empties both of her
 // unsent reasons) emptied words she typed AFTER her act was sent: round four,
 // its own section, last. In its place, a mounted box whose key changes starts
-// empty, as on main (`session.ts::useDraft`). The cases below are fitted to
-// that: what the same mount holds passes; what needs a read naming the
-// campus's own episode waits for part two.
+// empty, as on main (`session.ts::useDraft`). Slice 0b-1 then gave the read
+// the campus's own episode (`campus_episode`, an id never shown) and keyed her
+// freeze reasons by it, and the cases below are fitted to that: every posture
+// names its episode, one id per real episode, so two freezes, or two open
+// periods, differ as they would on the wire.
 //
 // A BLOCKING defect fails plainly. An OPEN defect is `it.fails` (vitest's
 // expected-failure form: the case passes only while its assertion fails, and
@@ -135,9 +137,26 @@ type Posture = {
   sends_open: boolean; frozen_for_campus: boolean; thrown_by: string | null
   reason: string | null; at: string | null; last_beat_at: string | null
   frozen_globally?: boolean; scope?: 'global' | 'tenant'
+  /** The episode in which the campus's own switch took its present position
+   *  (`console/posture.py`, slice 0b-1): an id, never shown. */
+  campus_episode: string | null
 }
+/** One id per real episode of this campus's switch (fictional). */
+const EPISODE = {
+  open: '77777777-0000-4000-8000-0000000000a0',
+  openAfterOne: '77777777-0000-4000-8000-0000000000a1',
+  openAfterHerLift: '77777777-0000-4000-8000-0000000000a2',
+  freezeOne: '77777777-0000-4000-8000-0000000000f1',
+  freezeTwo: '77777777-0000-4000-8000-0000000000f2',
+  hers: '77777777-0000-4000-8000-0000000000f3',
+}
+/** The campus open, in the open period the world starts in. */
 const OPEN: Posture = { sends_open: true, frozen_for_campus: false, thrown_by: null,
-  reason: null, at: null, last_beat_at: null }
+  reason: null, at: null, last_beat_at: null, campus_episode: EPISODE.open }
+/** The campus open again after a colleague lifted freeze one: a new open period. */
+const OPEN_AFTER_ONE: Posture = { ...OPEN, campus_episode: EPISODE.openAfterOne }
+/** The campus open again after her own lift: a new open period. */
+const OPEN_AFTER_HER_LIFT: Posture = { ...OPEN, campus_episode: EPISODE.openAfterHerLift }
 
 /** The wire: every read answers at once; every POST is logged and HELD
  *  open (her request is still out) for the rest of the case, unless
@@ -297,9 +316,9 @@ describe('issue 941 slice 0, attack round one: the shell is not the page', () =>
 
 // ── round two: the freeze switch's words, and which freeze they are for ──
 //
-// The freeze switch keeps her words under `freeze:throw` and `freeze:lift`
-// (`ConsoleShell.tsx::FreezeSwitch`): the key names the direction, never the
-// freeze the act would end. `session.ts`'s own law is that a key names one act
+// Until slice 0b-1 the freeze switch kept her words under `freeze:throw` and
+// `freeze:lift` (`ConsoleShell.tsx::FreezeSwitch`): the key named the
+// direction, never the freeze the act would end. `session.ts`'s own law is that a key names one act
 // on ONE ITEM, so words are shown only beside the act they were typed for; a
 // lift of one freeze and the lift of a later one are two acts (§5.8, as
 // `console_api.py::console_lift_freeze` quotes it: a lift "is a new episode,
@@ -311,9 +330,13 @@ describe('issue 941 slice 0, attack round one: the shell is not the page', () =>
 
 /** Two freezes of one campus, each its own episode (fictional). */
 const FREEZE_ONE: Posture = { sends_open: false, frozen_for_campus: true, thrown_by: 'ops-lead',
-  reason: 'a burst main in Cadwell Commons', at: '2026-09-28T00:00:00Z', last_beat_at: null }
+  reason: 'a burst main in Cadwell Commons', at: '2026-09-28T00:00:00Z', last_beat_at: null,
+  campus_episode: EPISODE.freezeOne }
 const FREEZE_TWO: Posture = { sends_open: false, frozen_for_campus: true, thrown_by: 'ops-lead',
-  reason: 'a gas smell at Hargrove Hall', at: '2026-09-29T08:00:00Z', last_beat_at: null }
+  reason: 'a gas smell at Hargrove Hall', at: '2026-09-29T08:00:00Z', last_beat_at: null,
+  campus_episode: EPISODE.freezeTwo }
+/** Her own campus freeze, thrown for the gas smell: its own episode. */
+const HERS: Posture = { ...FREEZE_TWO, thrown_by: DEAN.handle, campus_episode: EPISODE.hers }
 /** Her reason for lifting freeze one, typed and never sent (fictional). */
 const LIFT_ONE = 'the main is repaired; sends may resume'
 
@@ -340,15 +363,11 @@ async function endAndSignIn(c: HTMLElement, w: World) {
 }
 
 describe('issue 941 slice 0, attack round two: a lift reason belongs to one freeze', () => {
-  // FINDING OPEN (round two). `ConsoleShell.tsx::FreezeSwitch` keys her words
-  // by direction alone, and on main and here this road is open whenever the
-  // switch mounts again while a later freeze stands: no act of hers came in
-  // between, so nothing in part one reaches it. It waits for part two: a
-  // read that names the campus's own episode, and words keyed by it.
-  // EXPECTED_FAILURE: #TBD-console-freeze-reason-belongs-to-its-freeze (at the switch's next mount, a reason typed for one freeze is not offered, armed, beside the act of another)
-  // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
-  // EXPECTED_FAILURE_PATH: packages/spine/console/posture.py
-  it.fails('a lift reason typed while one freeze stood is not offered, armed, beside the '
+  // Round two's finding at the switch's next mount (on main the key named the
+  // direction alone, and her reason for freeze one came back, armed, beside
+  // the lift of freeze two). Cured in slice 0b-1: her words are keyed by the
+  // campus episode the read names, and this case holds it.
+  it('a lift reason typed while one freeze stood is not offered, armed, beside the '
      + 'lift of a later freeze when she signs in again', async () => {
     const w = world()
     w.posture = FREEZE_ONE
@@ -380,14 +399,13 @@ describe('issue 941 slice 0, attack round two: a lift reason belongs to one free
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: LIFT_ONE } })
     // a colleague lifts freeze one; she signs in again and finds the campus open
-    w.posture = OPEN
+    w.posture = OPEN_AFTER_ONE
     await endAndSignIn(c, w)
     await waitFor(() => expect(coverSays(c)).toBe('Lift the cover'))
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: FREEZE_TWO.reason! } })
-    // her throw is accepted: its answer is the rail's own read, freeze two, hers
-    const hers: Posture = { ...FREEZE_TWO, thrown_by: DEAN.handle }
-    w.answer = (url) => (url.endsWith('/send-posture/freeze') ? json(hers) : null)
+    // her throw is accepted: its answer is the rail's own read, her own freeze
+    w.answer = (url) => (url.endsWith('/send-posture/freeze') ? json(HERS) : null)
     fireEvent.pointerDown(freezeHold(c))
     await waitFor(() => expect(coverSays(c)).toBe('Lift the cover to thaw'),
       { timeout: FREEZE_HOLD_MS * 3 })
@@ -407,20 +425,26 @@ describe('issue 941 slice 0, attack round two: a lift reason belongs to one free
 // posture.frozen_globally`; `test_console_freeze::test_a_CAMPUS_LIFT_never_
 // claims_OPEN_while_the_PLATFORM_stands` reads `scope` "global" and the
 // platform's thrower back), while the campus switch still offers the campus
-// lift (it reads `frozen_for_campus`). Part one keys by direction and reads
-// no episode, so the box her own act flips to starts empty under the
-// platform freeze too; the next-mount road waits for part two, as on main;
-// and her words for the campus freeze that still stands are shown, as on main.
+// lift (it reads `frozen_for_campus`). Slice 0b-1's `campus_episode` is the
+// campus's OWN episode whatever the platform's switch says, so under one
+// platform freeze two campus freezes are two episodes, and the platform's
+// switch thrown over a campus freeze that still stands moves nothing.
 
 /** One platform freeze (fictional), and the read while it stands: the
  *  platform's episode, whether or not the campus is frozen beneath it. */
 const PLATFORM = { frozen_globally: true, scope: 'global' as const, thrown_by: 'platform-ops',
   reason: 'a platform-wide incident', at: '2026-10-01T09:00:00Z' }
+/** Campus freeze one standing under the platform's. */
 const PLATFORM_AND_CAMPUS: Posture = { sends_open: false, frozen_for_campus: true,
-  last_beat_at: null, ...PLATFORM }
+  last_beat_at: null, ...PLATFORM, campus_episode: EPISODE.freezeOne }
+/** A later campus freeze, freeze two, under the same platform freeze. */
+const PLATFORM_AND_CAMPUS_TWO: Posture = { ...PLATFORM_AND_CAMPUS, campus_episode: EPISODE.freezeTwo }
+/** Her own campus freeze under the platform's. */
+const PLATFORM_AND_HERS: Posture = { ...PLATFORM_AND_CAMPUS, campus_episode: EPISODE.hers }
+/** The campus open under the platform's, after a colleague lifted freeze one. */
 const PLATFORM_ONLY: Posture = { sends_open: false, frozen_for_campus: false,
-  last_beat_at: null, ...PLATFORM }
-/** A campus freeze with no platform freeze: the read names the campus's own episode. */
+  last_beat_at: null, ...PLATFORM, campus_episode: EPISODE.openAfterOne }
+/** Campus freeze one with no platform freeze: the read names the campus's own episode. */
 const CAMPUS_ONLY: Posture = { ...FREEZE_ONE, frozen_globally: false, scope: 'tenant' }
 
 describe('issue 941 slice 0, attack round three: a lift reason under the platform switch', () => {
@@ -443,7 +467,7 @@ describe('issue 941 slice 0, attack round three: a lift reason under the platfor
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: FREEZE_TWO.reason! } })
     // her campus throw is accepted; the answer is the read, which still names the platform
-    w.answer = (url) => (url.endsWith('/send-posture/freeze') ? json(PLATFORM_AND_CAMPUS) : null)
+    w.answer = (url) => (url.endsWith('/send-posture/freeze') ? json(PLATFORM_AND_HERS) : null)
     fireEvent.pointerDown(freezeHold(c))
     await waitFor(() => expect(coverSays(c)).toBe('Lift the cover to thaw'),
       { timeout: FREEZE_HOLD_MS * 3 })
@@ -454,13 +478,11 @@ describe('issue 941 slice 0, attack round three: a lift reason under the platfor
       'the lift of her own campus freeze is armed with a reason typed for another').toBe(true)
   }, 30000)
 
-  // FINDING OPEN (round three's next-mount road): one platform freeze spans
-  // two campus freezes, the read is the same for both, and no act of hers
-  // came in between. Main does the same. Part two's acceptance.
-  // EXPECTED_FAILURE: #TBD-console-freeze-reason-belongs-to-its-freeze (at the switch's next mount, a reason typed for one freeze is not offered, armed, beside the act of another)
-  // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
-  // EXPECTED_FAILURE_PATH: packages/spine/console/posture.py
-  it.fails('under a standing platform freeze, a lift reason typed while one campus freeze stood is '
+  // Round three's next-mount road: one platform freeze spans two campus
+  // freezes and no act of hers came in between. On main her reason for the
+  // first came back, armed, beside the lift of the second. Cured in slice
+  // 0b-1 (the read names the campus's own episode), and this case holds it.
+  it('under a standing platform freeze, a lift reason typed while one campus freeze stood is '
      + 'not offered, armed, beside the lift of a later campus freeze when she signs in '
      + 'again', async () => {
     const w = world()
@@ -469,6 +491,7 @@ describe('issue 941 slice 0, attack round three: a lift reason under the platfor
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: LIFT_ONE } })
     // a colleague lifts the campus freeze and another throws a new one; the platform's stands
+    w.posture = PLATFORM_AND_CAMPUS_TWO
     await endAndSignIn(c, w)
     uncover(c)
     expect(freezeBox(c).value === LIFT_ONE,
@@ -479,10 +502,10 @@ describe('issue 941 slice 0, attack round three: a lift reason under the platfor
 
   // Her reason for lifting the campus freeze that STILL stands must survive
   // the platform switch being thrown: a colleague's act empties nothing.
-  // Round three found it hidden under the episode-keyed cure; main keeps it,
-  // and so does part one. Part two must keep it too.
+  // Round three found it hidden under a key taken from the platform's episode;
+  // main keeps it, and slice 0b-1, keyed by the campus's own episode, keeps it.
   it('her reason for lifting the campus freeze that still stands comes back after a '
-           + 'sign-in, though the platform switch was thrown meanwhile', async () => {
+     + 'sign-in, though the platform switch was thrown meanwhile', async () => {
     const w = world()
     w.posture = CAMPUS_ONLY
     const c = await open()
@@ -530,15 +553,14 @@ describe('issue 941 slice 0, attack round four: words typed after the act was se
     await waitFor(() => expect(w.posts).toEqual(['/api/console/send-posture/freeze']),
       { timeout: FREEZE_HOLD_MS * 3 })
     // her session ends while her throw is out; the server has recorded it
-    const hers: Posture = { ...FREEZE_TWO, thrown_by: DEAN.handle }
-    w.posture = hers
+    w.posture = HERS
     await endAndSignIn(c, w)
     await waitFor(() => expect(coverSays(c)).toBe('Lift the cover to thaw'))
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: LIFT_MINE } })
     expect(freezeHold(c).disabled, 'the lift is not armed with her words').toBe(false)
     // her throw's answer arrives: accepted
-    await act(async () => { w.held[0](json(hers)) })
+    await act(async () => { w.held[0](json(HERS)) })
     // long enough for the answer's emptying to land, measured off the drawn clock
     await act(async () => { await new Promise((r) => setTimeout(r, HOLD_MS)) })
     expect(freezeBox(c).value === LIFT_MINE,
@@ -560,14 +582,14 @@ describe('issue 941 slice 0, attack round four: words typed after the act was se
     await waitFor(() => expect(w.posts).toEqual(['/api/console/send-posture/freeze/lift']),
       { timeout: FREEZE_HOLD_MS * 3 })
     // her session ends while her lift is out; the server has recorded it
-    w.posture = OPEN
+    w.posture = OPEN_AFTER_HER_LIFT
     await endAndSignIn(c, w)
     await waitFor(() => expect(coverSays(c)).toBe('Lift the cover'))
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: THROW_NEW } })
     expect(freezeHold(c).disabled, 'the throw is not armed with her words').toBe(false)
     // her lift's answer arrives: accepted
-    await act(async () => { w.held[0](json(OPEN)) })
+    await act(async () => { w.held[0](json(OPEN_AFTER_HER_LIFT)) })
     // long enough for the answer's emptying to land, measured off the drawn clock
     await act(async () => { await new Promise((r) => setTimeout(r, HOLD_MS)) })
     expect(freezeBox(c).value === THROW_NEW,
