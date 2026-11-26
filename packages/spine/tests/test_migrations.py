@@ -2827,6 +2827,7 @@ def _witness_cases(ctx: dict) -> list:
     A plant maps a path to its text, or to ("symlink", target); "@module"
     holds (old, new) edits to the copied module."""
     n, st = ctx["N"], ctx["stems"]
+    n1 = f"{int(n) + 1:04d}"
     s = f"{n}_witness"
     sql, led = f"db/migrations/{s}.sql", f"db/migrations/{s}.ledger.toml"
     vocab = f"spine.zz_witness_{n}.kind"
@@ -2921,6 +2922,15 @@ def _witness_cases(ctx: dict) -> list:
          f"{wide} is declared twice: KNOWN_WIDENINGS holds a widening at it "
          f"and {kl} has widening; keep the ledger file and delete the "
          "KNOWN_WIDENINGS tuple"),
+        ("W6", {sql: _witness_sql(n, _W_DROP + _W_DROP),
+                led: 'weakenings = ["DROP CONSTRAINT"]\n'},
+         f"{s}.sql: L6 — weakening shape(s) not declared in {led}: "
+         "['DROP CONSTRAINT', 'DROP CONSTRAINT'] vs ['DROP CONSTRAINT']."),
+        ("V8", {**widen, led: "# witness: one word joins\n" + v1,
+                f"db/migrations/{n1}_witness.sql": _witness_sql(n1),
+                f"db/migrations/{n1}_witness.ledger.toml": "# witness: b\n"},
+         f"{n} widens {vocab} (stated at {n}) with ['b'], and {led} does not "
+         "name it on a # line"),
         ("C1", {**plain, led: "# witness cites " + 'named="zz_no_such_probe"\n'},
          f"['zz_no_such_probe'] are cited in {led} as the re-witness"),
         ("C2", {**plain, led: "# witness cites " + f'named="{ctx["live"]}"\n'},
@@ -2936,6 +2946,9 @@ def _witness_cases(ctx: dict) -> list:
         ("L5", bad("always_triggers = -1\n"),
          f"{led}: always_triggers must be a whole number of 0 or more; found -1"),
         ("L6", bad("weakenings = ['''DROP CONSTRAINT''']\n"), multi),
+        ("L17", {**drop, led: 'weakenings = [\n  "DROP CONSTRAINT",  # witness\n]\n'},
+         f"{led} line 2 carries a # after a value: put the reason on its own "
+         "# line"),
         ("L7", bad("weakenings = []  # witness\n"),
          f"{led} line 1 carries a # after a value: put the reason on its own "
          "# line"),
