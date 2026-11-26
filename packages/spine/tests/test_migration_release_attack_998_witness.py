@@ -49,8 +49,6 @@ class BundledMigrationEditedAfterTheBuild(release._MigrationReleaseFixture):
         path>'`, where the description promises `bundle file <path> cannot
         be read` (not witnessed here: it depends on the user running the
         suite).
-        EXPECTED_FAILURE: issue 556, the bundle check compares each listed migration's SHA-256 with the manifest before capture() lexes it, so an edited migration is refused as changed, by name, whatever the edit does to its SQL
-        EXPECTED_FAILURE_PATH: infra/migrate.py
         """
         def colon(data):
             last = data.rindex(b';')
