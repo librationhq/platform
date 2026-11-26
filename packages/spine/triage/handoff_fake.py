@@ -179,17 +179,21 @@ def _new_store_uuid():
 
 
 def _enrollment_path(enrollment, directory):
-    """A canonical, absent path whose parent lies outside the fixture."""
+    """A canonical, absent path whose parent is, by identity (device and
+    inode, whatever its spelling), neither the fixture nor inside it."""
     if not isinstance(enrollment, (str, os.PathLike)):
         raise ValueError("enrollment path required")
     enrollment = Path(enrollment)
     parent = enrollment.parent
-    if (not enrollment.is_absolute() or enrollment.name in ("", ".", "..")
-            or parent.is_symlink() or not parent.is_dir()
-            or parent.resolve(strict=True) != parent
-            or os.path.lexists(enrollment)
-            or parent == directory or directory in parent.parents):
-        raise ValueError("absent canonical enrollment path outside the fixture required")
+    try:
+        if (not enrollment.is_absolute() or enrollment.name in ("", ".", "..")
+                or parent.is_symlink() or not parent.is_dir()
+                or parent.resolve(strict=True) != parent
+                or os.path.lexists(enrollment)
+                or any(os.path.samefile(folder, directory) for folder in (parent, *parent.parents))):
+            raise ValueError("absent canonical enrollment path outside the fixture required")
+    except OSError:
+        raise ValueError("absent canonical enrollment path outside the fixture required") from None
     return enrollment
 
 
