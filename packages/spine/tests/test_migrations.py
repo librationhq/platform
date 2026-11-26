@@ -2612,6 +2612,36 @@ class TestMigrationCorpus(unittest.TestCase):
         if refused:
             self.fail("\n".join(refused))
 
+    def test_db_migrations_holds_only_MIGRATIONS_and_LEDGERS(self):
+        """Issue 990 (B8b): an entry the floor would not read is refused, not
+        passed over: a directory, a symbolic link, another extension, other
+        letter case."""
+        folder = pathlib.Path(__file__).resolve().parents[3] / "db" / "migrations"
+        stray = []
+        for entry in sorted(folder.iterdir()):
+            if entry.is_symlink():
+                kind = "a symbolic link"
+            elif entry.is_dir():
+                kind = "a directory"
+            elif not entry.is_file():
+                kind = "not a regular file"
+            elif not re.fullmatch(r"[0-9]{4}_[a-z0-9_]+\.(?:sql|ledger\.toml)",
+                                  entry.name):
+                kind = "a file of another name"
+            else:
+                continue
+            stray.append(
+                f"db/migrations/{entry.name} is {kind}. db/migrations holds "
+                "only regular files named NNNN_slug.sql or "
+                "NNNN_slug.ledger.toml, in lowercase. This test reads the "
+                "folder on disk, so a file git does not track (a .DS_Store, "
+                "say) is red on this machine while CI, which checks out "
+                "tracked files only, stays green: if git does not track it, "
+                "delete it; if it does, rename it or remove it in its own "
+                "change")
+        if stray:
+            self.fail("\n".join(stray))
+
     def test_rls_law_every_table(self):
         for p in MIGRATIONS:
             text = strip_comments(p.read_text())
