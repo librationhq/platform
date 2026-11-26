@@ -327,8 +327,9 @@ class GovernedHandoffFake:
         conn = sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True,
                                timeout=0.1, isolation_level=None)
         try:
-            # Before any statement: the file this connection opened is the
-            # enrolled one (a rename between the two stats is a stated limit).
+            # Before any statement, the file at the path is still the
+            # enrolled one (a swap and swap-back between the two stats is a
+            # stated limit).
             self._is_enrolled_file(identity)
             conn.execute("PRAGMA busy_timeout=100")
             conn.execute("PRAGMA synchronous=FULL")
