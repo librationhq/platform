@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,33 @@ INSERT INTO spine.schema_migrations (version,file_sha256)
  VALUES ('0001','{PLACEHOLDER}');
 COMMIT;
 """
+SECOND = f"""BEGIN;
+INSERT INTO spine.release_effects VALUES (2);
+INSERT INTO spine.schema_migrations (version,file_sha256)
+ VALUES ('0002','{PLACEHOLDER}');
+COMMIT;
+"""
+BUNDLER = ROOT / 'infra/release_bundle.py'
+BUILT = re.compile(r'release-bundle: built (\S+) manifest ([0-9a-f]{64}) \(([0-9]+) migrations\)\n')
+
+
+def fixture_corpus(directory: Path, second=SECOND) -> Path:
+    """A two-migration fiction corpus outside the repository: FIXTURE as 0001, `second` as 0002."""
+    directory.mkdir(parents=True)
+    (directory / '0001_fixture.sql').write_text(FIXTURE, encoding='utf-8')
+    (directory / '0002_fixture.sql').write_text(second, encoding='utf-8')
+    return directory
+
+
+def bundler(*args):
+    """The bundle builder's own command line, as an operator runs it."""
+    return subprocess.run([sys.executable, str(BUNDLER), *map(str, args)],
+                          capture_output=True, text=True, timeout=60)
+
+
+def tree(directory: Path) -> dict:
+    return {p.relative_to(directory).as_posix(): p.read_bytes()
+            for p in sorted(directory.rglob('*')) if p.is_file()}
 
 
 def psql_proxy() -> int:
@@ -704,6 +732,77 @@ class BootstrapReleaseRecovery(_MigrationReleaseFixture):
         out, _, _ = self.run_release()
         self.assertNotIn('BOOTSTRAP_COMMITTED:', out)
         self.assertEqual(self.ledger(), before)
+
+
+class ReleaseBundleBuilderTests(unittest.TestCase):
+    """Issue 556: the bundle builder, through its command line. No container."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix='spine-release-bundle-')
+        self.addCleanup(temp.cleanup)
+        self.scratch = Path(temp.name)
+        self.corpus = fixture_corpus(self.scratch / 'corpus')
+
+    def build(self, out, version='fiction-1', corpus=None):
+        result = bundler('build', '--source', ROOT, '--migrations', corpus or self.corpus,
+                         '--version', version, '--out', out)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        match = BUILT.fullmatch(result.stdout)
+        self.assertTrue(match, result.stdout)
+        self.assertEqual(match.group(1, 3), (version, '2'))
+        return match.group(2)
+
+    def refused(self, result):
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('release-bundle: REFUSED: ', result.stderr)
+        return result.stderr
+
+    def test_b1_two_builds_of_one_input_have_one_identity(self):
+        shas = [self.build(self.scratch / name) for name in ('one', 'two')]
+        one, two = tree(self.scratch / 'one'), tree(self.scratch / 'two')
+        self.assertEqual(one, two)
+        self.assertEqual(shas[0], shas[1])
+        manifest = one['RELEASE_MANIFEST.json']
+        self.assertEqual(hashlib.sha256(manifest).hexdigest(), shas[0])
+        sources = {rel: (ROOT / rel).read_bytes() for rel in (
+            'infra/migrate.sh', 'infra/migrate.py', 'db/__init__.py', 'db/bootstrap.py',
+            'db/bootstrap/pre0046_ri_always_v1.sql')}
+        sources.update({'db/migrations/' + p.name: p.read_bytes() for p in self.corpus.iterdir()})
+        self.assertEqual(one, {**sources, 'RELEASE_MANIFEST.json': manifest},
+                         'the bundle holds exactly the named files, byte for byte')
+        obj = {'format': 'libration-release-bundle/1', 'version': 'fiction-1',
+               'files': [[rel, hashlib.sha256(sources[rel]).hexdigest()]
+                         for rel in sorted(sources) if not rel.startswith('db/migrations/')],
+               'migrations': [[name[:4], name, hashlib.sha256(sources['db/migrations/' + name]).hexdigest()]
+                              for name in ('0001_fixture.sql', '0002_fixture.sql')]}
+        self.assertEqual(manifest, (json.dumps(obj, sort_keys=True, separators=(',', ':'),
+                                               ensure_ascii=True) + '\n').encode())
+
+    def test_b2_malformed_version_is_refused_and_writes_nothing(self):
+        for version in ('fic\ntion\\1', '-fiction-1', 'f' * 65):
+            with self.subTest(version=version):
+                out = self.scratch / 'out'
+                error = self.refused(bundler('build', '--source', ROOT, '--migrations', self.corpus,
+                                             '--version=' + version, '--out', out))
+                self.assertNotIn(version, error)
+                self.assertFalse(out.exists() or out.is_symlink())
+
+    def test_b3_corpus_the_runner_refuses_is_not_packaged(self):
+        (self.corpus / '0002_fixture.sql').rename(self.corpus / '0003_fixture.sql')
+        out = self.scratch / 'out'
+        self.refused(bundler('build', '--source', ROOT, '--migrations', self.corpus,
+                             '--version', 'fiction-1', '--out', out))
+        self.assertFalse(out.exists() or out.is_symlink())
+
+    def test_b4_non_empty_out_is_left_unchanged(self):
+        out = self.scratch / 'out'
+        out.mkdir()
+        (out / 'kept.txt').write_bytes(b'fiction\n')
+        before = tree(out)
+        self.refused(bundler('build', '--source', ROOT, '--migrations', self.corpus,
+                             '--version', 'fiction-1', '--out', out))
+        self.assertEqual(tree(out), before)
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ['kept.txt'])
 
 
 if __name__ == '__main__':
