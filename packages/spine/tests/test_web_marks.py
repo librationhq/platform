@@ -99,7 +99,8 @@ class AgreementMixin:
 class RealTreeTest(AgreementMixin, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # The real tree is read once and collected once: the collection is the module's dearest step.
+        # The real tree is collected once (the module's dearest step) and read here once; `read_tree` reads it
+        # again below, because that entry is what the test asks about.
         cls.census = web_marks.census(REPO)
         cls.collected = web_marks.vitest_collect(REPO)
 
@@ -481,6 +482,7 @@ class LineComparisonTest(AgreementMixin, unittest.TestCase):
         "a function nobody calls": ("function shared() {\n  it('shared', () => {})\n}\nit('runs', () => {})\n", 2),
         "after collection": ("it('runs', () => {})\nsetTimeout(() => { it('late', () => {}) }, 0)\n", 2),
         "a helper in another file": ("import { register } from './register'\nit('runs', () => {})\nregister()\n", 3),
+        "a test inside a test": ("it('runs', () => {\n  it('inner', () => {})\n})\n", 2),
     }
     COLLECTED = {
         "a loop over three": "for (const n of ['a', 'b', 'c']) {\n  it(`loop ${n}`, () => {})\n}\n",
@@ -645,6 +647,8 @@ class LawfulShapesTest(AgreementMixin, unittest.TestCase):
     def test_an_option_the_census_cannot_evaluate_is_refused(self):
         census = _census({"web/src/m.test.tsx": "const flag = Math.random() > 2\nit('x', { skip: flag }, () => {})\n"})
         self.assertIn("cannot evaluate", " ".join(r.words for r in _refused(census, "web/src/m.test.tsx")))
+        census = _census({"web/src/m.test.tsx": "const flag = Math.random() > 2\nit('x', { fails: flag }, () => {})\n"})
+        self.assertIn("fails", " ".join(r.words for r in _refused(census, "web/src/m.test.tsx")))
 
 
 class SmallerTest(unittest.TestCase):
@@ -690,6 +694,106 @@ class SmallerTest(unittest.TestCase):
                 except ValueError:
                     road = False
                 self.assertEqual(bool(web_marks.valid_path(path)), road)
+
+
+class ShadowedBindingTest(AgreementMixin, unittest.TestCase):
+    """Round two's finding on #981: a call through a binding named like the API that is not vitest's (a parameter,
+    a local, a binding taken from globalThis) registered nothing the census could read, and when vitest collected
+    nothing there either, both sides were empty and agreed. Such a call is now refused at its line, in the files
+    the test rules hold (the files vitest collects, and scripts that use vitest's API); an ambient `declare` is
+    no binding, so its calls are vitest's and go through the line comparison."""
+    # shape -> (the test file, the line of the call through the other binding)
+    REFUSED = {
+        "the test vitest hands a describe body": (
+            "describe('d', (test) => {\n  it('runs', () => {})\n"
+            f"  if ('ResizeObserver' in globalThis) test('dead', {BODY})\n}})\n", 3),
+        "a local it that parks the tests": (
+            f"const it = (..._parked: unknown[]) => undefined\ntest('runs', () => {{}})\nit('parked', {BODY})\n", 3),
+        "a binding taken from globalThis": (
+            "const { test } = globalThis as unknown as { test: (n: string, f: () => void) => void }\n"
+            f"it('runs', () => {{}})\nif ('ResizeObserver' in globalThis) test('dead', {BODY})\n", 3),
+        "a parameter named it": (
+            f"function run(it: (n: string, f: () => void) => void) {{\n  it('x', {BODY})\n}}\nvoid run\n"
+            "it('runs', () => {})\n", 2),
+        "a table through a local": (
+            "const test: any = Object.assign(() => {}, { each: () => () => {} })\nit('runs', () => {})\n"
+            "test.each([1])('x %s', () => {})\n", 3),
+        "a tagged template through a local": ("const it: any = () => {}\ntest('runs', () => {})\nit`x`\n", 3),
+    }
+    # shape -> ({path: text}, the test file, the line of the test vitest never collects)
+    AMBIENT = {
+        "declare const test": ({"web/src/amb0.test.tsx": (
+            "declare const test: (n: string, f: () => void) => void\nit('runs', () => {})\n"
+            f"if ('ResizeObserver' in globalThis) test('dead', {BODY})\n")}, "web/src/amb0.test.tsx", 3),
+        "declare const it over an empty list": ({"web/src/amb1.test.tsx": (
+            "declare const it: (n: string, f: () => void) => void\nconst SURFACES: string[] = []\n"
+            f"test('runs', () => {{}})\nfor (const s of SURFACES) it(`${{s}} names its owner`, {BODY})\n")},
+            "web/src/amb1.test.tsx", 4),
+        "declare global in a declaration file": ({
+            "web/src/vitest-env.d.ts": "declare global {\n  const it: (n: string, f: () => void) => void\n}\nexport {}\n",
+            "web/src/amb2.test.tsx": f"it('runs', () => {{}})\nif ('ResizeObserver' in globalThis) it('dead', {BODY})\n"},
+            "web/src/amb2.test.tsx", 2),
+    }
+    LAWFUL = {
+        "a loop variable named test, read": ("const CASES = [{ name: 'a' }, { name: 'b' }]\n"
+                                             "for (const test of CASES) {\n  it(test.name.toUpperCase(), () => {})\n}\n"),
+        "fields named test and it": ("const record = { test: 'x', it: 1 }\nit('reads fields', () => {\n"
+                                     "  expect(record.test + record.it).toBeTruthy()\n"
+                                     "  expect(/x/.test(record.test)).toBe(true)\n})\n"),
+        "typeof it": ("type Registrar = typeof it\nconst none: Registrar | null = null\n"
+                      "it('typed', () => { expect(none).toBeNull() })\n"),
+    }
+
+    def test_shadowed_names_are_refused_ambient_ones_compared_lawful_ones_read(self):
+        files = {f"web/src/shadow{i}.test.tsx": code for i, (code, _line) in enumerate(self.REFUSED.values())}
+        for planted, _path, _line in self.AMBIENT.values():
+            files.update(planted)
+        files.update({f"web/src/lawful{i}.test.tsx": code for i, code in enumerate(self.LAWFUL.values())})
+        census, collected = _both(files)
+        disagreements = web_marks.compare(census, collected)
+        for i, (shape, (_code, line)) in enumerate(self.REFUSED.items()):
+            with self.subTest(shape=shape):
+                refused = _refused(census, f"web/src/shadow{i}.test.tsx")
+                self.assertEqual([r.line for r in refused if "not vitest's" in r.words], [line],
+                                 [str(r) for r in refused])
+                self.assertIn("rename the binding", refused[0].words)
+        for shape, (_planted, path, line) in self.AMBIENT.items():
+            with self.subTest(shape=shape):
+                self.assertEqual(_refused(census, path), [])
+                self.assertEqual([r.line for r in disagreements if r.path == path], [line],
+                                 [str(r) for r in disagreements])
+        self.assertEqual(_refused(census, "web/src/vitest-env.d.ts"), [])
+        for i, shape in enumerate(self.LAWFUL):
+            with self.subTest(shape=shape):
+                path = f"web/src/lawful{i}.test.tsx"
+                self.assertEqual([str(r) for r in _refused(census, path)]
+                                 + [str(r) for r in disagreements if r.path == path], [])
+
+    def test_globalThis_through_a_cast_is_refused_as_plain_globalThis_is(self):
+        for code in ("(globalThis as any).it('x', () => {})\n", "(globalThis!).test('x', () => {})\n",
+                     "((globalThis satisfies object) as any).describe('d', () => {})\n"):
+            with self.subTest(code=code):
+                self.assertIn("globalThis", " ".join(
+                    r.words for r in _refused(_census({"web/src/g.test.tsx": code}), "web/src/g.test.tsx")))
+        census = _census({"web/src/later.ts": "export const later = () => (globalThis as any).it('x', () => {})\n"})
+        self.assertTrue(_refused(census, "web/src/later.ts"), "a script reaching vitest's global by name was not refused")
+
+    def test_product_code_may_call_its_own_names(self):
+        census = _census({
+            "web/src/hazard.ts": ("export function describe(kind: string) { return `a fictional ${kind}` }\n"
+                                  "export const said = describe('spill')\n"
+                                  "export const test = (s: string) => s.length > 0\n"),
+            "web/src/uses.ts": "import { test } from './hazard'\nexport const ok = test('x')\n",
+        })
+        self.assertEqual([str(r) for r in census.refusals], [])
+
+    def test_a_shorthand_it_is_a_use_of_vitests_it(self):
+        census = _census({"web/src/s.test.tsx": "const api = { it }\nvoid api\nit('runs', () => {})\n"})
+        self.assertIn("used as a value", " ".join(r.words for r in _refused(census, "web/src/s.test.tsx")))
+
+    def test_the_mark_word_in_a_product_script_is_refused(self):
+        census = _census({"web/src/p.ts": "// EXPECTED_FAILURE: the fictional writer produces a receipt\nexport {}\n"})
+        self.assertTrue(_refused(census, "web/src/p.ts"))
 
 
 if __name__ == "__main__":
