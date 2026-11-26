@@ -439,6 +439,15 @@ class ReceiptKeyRotation(unittest.TestCase):
         with keys(S2, K3, K1):
             self._refused(self.her.get(f"/r/{report['receipt']}"),
                           "K2 neither current nor accepted")
+            # with a receipt key set, the session key is neither current nor
+            # accepted: a MAC under it opens nothing (a break of the kill
+            # table that accepted the session key beside them survived)
+            forged = _forged(TENANT, report["report_id"], self.door._DOMAIN,
+                             S2.encode())
+            with self._no_database() as conn:
+                self._refused(self.her.get(f"/r/{forged}"),
+                              "a MAC under the session key")
+                conn.assert_not_called()
 
     def test_T9_a_ROLLING_rotation_across_TWO_workers(self):
         a, b = (S1, K1, K2), (S1, K2, K1)
