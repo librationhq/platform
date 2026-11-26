@@ -1,16 +1,17 @@
 """The attacker's round one on the web suite's census of expected-failure marks and skips (issue 976, step one).
 
-Each finding is a test that fails on the candidate, driven through the guard's own entries: `web_marks.census`,
+Each finding was a test that failed on 9f2eb30e, driven through the guard's own entries: `web_marks.census`,
 `web_marks.vitest_collect` and the guard's comparison of the two (`AgreementMixin.assert_agrees_with_vitest`).
-Every tree is planted in a temporary folder, never the real one, and holds fictional code only.
+Every tree is planted in a temporary folder, never the real one, and holds fictional code only. Both findings
+are cured as of round two (fad0758b); the tests stay as the witnesses of their cures.
 
-FINDING BLOCKING: a web test that vitest never collects (registered under a condition that is false, after a
-`return` in a describe body, in a loop or `.each` over an empty list, or in shared cases nobody calls) never runs, and neither the census nor its comparison with vitest says a word. The census counts the
-registration; vitest collects nothing for it; nothing compares the two. `it.runIf(false)(...)` is refused as
-hidden, while `if (false) { it(...) }`, which vitest does not even report as skipped, passes.
+FINDING BLOCKING, cured: a web test that vitest never collects (registered under a condition that is false,
+after a `return` in a describe body, in a loop or `.each` over an empty list, or in shared cases nobody calls)
+never ran, and neither the census nor its comparison with vitest said a word. The comparison by line
+(`web_marks.compare`) now names the file and the line of each.
 
-FINDING OPEN: lawful product code under `web/` that names a field `only`, `skip` or `todo`, binds `suite`, or
-declares a function `describe` is refused as "vitest's test API used outside a test file".
+FINDING OPEN, cured: lawful product code under `web/` that names a field `only`, `skip` or `todo`, binds `suite`,
+or declares a function `describe` was refused as "vitest's test API used outside a test file"; it now passes.
 """
 import os
 import pathlib
@@ -37,9 +38,10 @@ def _plant(files):
 
 
 class NeverCollectedTest(AgreementMixin, unittest.TestCase):
-    """FINDING BLOCKING (issue 976): a web test vitest never collects is seen by neither the census nor the guard.
+    """FINDING BLOCKING (issue 976), cured at round two: a web test vitest never collects must be named.
 
-    Where: `packages/spine/tests/web_marks.py`, `census` (it counts each registration, `Census.tests`, and keeps
+    The test requires, for each planted file, a census refusal or a disagreement that names the file at the line
+    of the test that never runs. What follows is the finding as it stood on 9f2eb30e. Where: `packages/spine/tests/web_marks.py`, `census` (it counts each registration, `Census.tests`, and keeps
     no record of where each stands) and `packages/spine/tests/test_web_marks.py`, `assert_agrees_with_vitest` (it
     asks only whether what vitest collects as skipped or expected to fail was read by the census, never whether
     what the census read as registered was collected by vitest). The real-tree guard compares only
@@ -97,15 +99,16 @@ class NeverCollectedTest(AgreementMixin, unittest.TestCase):
             disagreement = ""
         except AssertionError as error:
             disagreement = str(error)
-        for i, shape in enumerate(self.SHAPES):
+        for i, (shape, code) in enumerate(self.SHAPES.items()):
             path = f"web/src/gone{i}.test.tsx"
+            (dead,) = [n for n, text in enumerate(code.splitlines(), 1) if "fictional defect" in text]
             with self.subTest(shape=shape):
                 names = [t.name for t in collected.tests if t.file == path]
                 self.assertEqual(len(names), 1, f"precondition: vitest collects only the passing test: {names}")
                 self.assertTrue(names[0].endswith("runs"), names)
                 refused = [str(r) for r in census.refusals if r.path == path]
                 self.assertTrue(
-                    refused or path in disagreement,
+                    refused or f"{path}:{dead}:" in disagreement,
                     f"{path}: a failing web test is never collected, never run, and the guard says nothing "
                     f"(the census counted {census.tests} registrations in the tree, vitest collected "
                     f"{len(collected.tests)}; no refusal, the comparison agrees)")
@@ -113,9 +116,9 @@ class NeverCollectedTest(AgreementMixin, unittest.TestCase):
 
 class ProductCodeNamedLikeTheApiTest(unittest.TestCase):
     def test_product_code_that_names_a_field_like_the_test_api_is_not_refused(self):
-        """FINDING OPEN (issue 976): lawful product code under web/ is refused as a use of vitest's test API.
+        """FINDING OPEN (issue 976), cured at round two: lawful product code under web/ is not refused.
 
-        Where: `web_marks.py`, `census` reads every script under `web/` with the test files' rules (`.only`,
+        The finding as it stood on 9f2eb30e. Where: `web_marks.py`, `census` reads every script under `web/` with the test files' rules (`.only`,
         `.skip`, `.todo` on anything, a binding named `it`, `test`, `describe` or `suite`), and refuses the file
         with the words "vitest's test API used outside a test file", which is untrue of these files. What happens:
         a console filter `{ only: 'mine' }`, an address's `suite`, a checklist's `todo` or a function `describe`
