@@ -331,6 +331,42 @@ class DispatchTellsAttemptFromReach(unittest.TestCase):
         self.assertEqual([s[0] for s in wire.sent], [EP_B])
         self._times_agree(page)
 
+    # ── found by the kill table (commit 3) ─────────────────────────────────
+    def test_A9_an_ANSWERED_page_with_attempts_leaves_the_lane_and_the_lane_still_ANSWERS(self):
+        """A read of every attempt row, not only the listed pages', met an answered page's rows and blanked the
+        whole lane with a 500 (kill K07)."""
+        self._roster((SEAT_A, EP_A))
+        answered_card = self._breach()
+        self._clean(self._beat(Wire()))
+        answered = self._page_of(answered_card)
+        waiting_card = self._breach()
+        self._clean(self._beat(Wire(refuse={EP_A})))
+        waiting = self._page_of(waiting_card)
+        self._sign_in()
+        r = self.client.post(f"/api/console/pages/{answered}/acknowledge", json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        lane, _ = self._lane()
+        self.assertNotIn(answered, lane)
+        self.assertEqual(self._shown(waiting), [("primary", 1, "refused", SEAT_A)])
+        self.assertEqual(len(self._rows(answered)), 1)
+
+    def test_A10_another_campus_s_roster_at_the_SAME_revision_never_names_the_seat(self):
+        """The attempt's seat is joined on revision and slot; another campus holds the same numbers (kills K11, K12
+        are each one of two campus legs; this holds the pair)."""
+        rival = str(uuid.uuid4())
+        with psycopg.connect(db_util.DSN, autocommit=True) as setup:
+            setup.execute("SELECT set_config('app.tenant_id',%s,false)", (rival,))
+            setup.execute("INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                          "VALUES (%s, %s, 'Fictional Rival Campus', true)", (rival, "rival-" + rival[:8]))
+            setup.execute("INSERT INTO spine.oncall_roster (tenant_id, revision, slot, seat_ref, endpoint, set_by) "
+                          "VALUES (%s, 1, 'primary', 'rival-seat-cedar', '+16175550152', 'rival-lead')", (rival,))
+        self._roster((SEAT_A, EP_A))
+        card = self._breach()
+        self._clean(self._beat(Wire()))
+        page = self._page_of(card)
+        self.assertEqual(self._rows(page)[0][3], 1, "FIXTURE: the two campuses' revisions differ")
+        self.assertEqual(self._shown(page), [("primary", 1, "accepted", SEAT_A)])
+
 
 if __name__ == "__main__":
     unittest.main()
