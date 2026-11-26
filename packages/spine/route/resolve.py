@@ -383,8 +383,9 @@ def _one_hop(cur, release_id, start, edge_type, walkable, path):
 #:
 #: PROVISIONAL (ruling 209; decided for issue 956 on 26 November 2026): both
 #: numbers bind the fictional campus only; a real campus sets its own at
-#: seating. Their row in `exchange/PROVISIONAL_SETTINGS.md` is owed (issue
-#: 956). Witnessed through the route entry by `test_ungoverned_seat_clock`.
+#: seating. Their row is in `exchange/PROVISIONAL_SETTINGS.md` (the section
+#: of 2026-11-26, issue 956). Witnessed through the route entry by
+#: `test_ungoverned_seat_clock`.
 _UNGOVERNED_ACK = timedelta(minutes=5)
 _UNGOVERNED_SLA = timedelta(minutes=30)
 
