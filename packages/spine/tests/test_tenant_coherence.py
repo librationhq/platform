@@ -453,9 +453,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 512,
+            len(triggers), 516,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(500 → 512 on 2026-11-25, measured for issue #528's "
+            "(512 → 516 on 2026-11-26, measured for issue #504 slice 1.1's "
+            "a_member_signs_in_with_a_code: one FK, member_sign_ins→tenants, "
+            "×4 = +4, each RI ENABLE ALWAYS like all; its contact_id is a "
+            "plain uuid, never a foreign key. Before: "
+            "500 → 512 on 2026-11-25, measured for issue #528's "
             "anyone_can_ask_a_named_human: three FKs ×4 = +12 — "
             "record_requests→tenants and its two composite edges into "
             "itself (the fold and the flood mark), each RI ENABLE ALWAYS like "
