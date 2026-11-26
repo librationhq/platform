@@ -1,14 +1,22 @@
 """Build the release Dockerfile and check what its final image installs and serves."""
 from contextlib import ExitStack
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from urllib.parse import unquote
 from uuid import uuid4
 
-from dependencies import external_images, locked_wheels
+from dependencies import IMAGE, external_images, locked_wheels
+
+
+SHA256 = re.compile(r"[0-9a-f]{64}")
+PROVENANCE_KEY = "buildx.build.provenance"
+BUILDKIT_V02 = "https://mobyproject.org/buildkit@v1"
+BUILDKIT_V1 = "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md"
 
 
 class PackageMismatch(ValueError):
@@ -43,6 +51,70 @@ def check_receipt(expected, receipt):
         names.add(name)
     if expected.keys() != names:
         raise ValueError("the receipt is missing locked wheels")
+
+
+def image_repository(reference):
+    """Identify the repository independently of its tag or Docker Hub spelling."""
+    prefix, slash, leaf = reference.rpartition("/")
+    name = prefix + slash + leaf.split(":", 1)[0]
+    first, slash, rest = name.partition("/")
+    if slash and ("." in first or ":" in first or first == "localhost"):
+        host, path = ("docker.io" if first == "index.docker.io" else first), rest
+    else:
+        host, path = "docker.io", name
+    if host == "docker.io" and "/" not in path:
+        path = "library/" + path
+    if not re.fullmatch(r"[a-z0-9.-]+(?::[0-9]+)?", host) or not re.fullmatch(
+        r"[a-z0-9]+(?:[a-z0-9._-]*[a-z0-9])?(?:/[a-z0-9]+(?:[a-z0-9._-]*[a-z0-9])?)*", path
+    ):
+        raise ValueError("unrecognized Docker base repository")
+    return f"{host}/{path}"
+
+
+def check_build_bases(declared, image, metadata):
+    """Bind BuildKit's resolved Docker materials to the locally exported image."""
+    if not declared or any(not IMAGE.fullmatch(source) for source in declared):
+        raise ValueError("the release needs digest-pinned external bases")
+    if not isinstance(metadata, dict):
+        raise ValueError("the release build has no readable builder provenance")
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", image) or metadata.get("containerimage.config.digest") != image:
+        raise ValueError("the release build receipt does not match the exported image ID")
+
+    records = [value for key, value in metadata.items()
+               if key == PROVENANCE_KEY or key.startswith(PROVENANCE_KEY + "/")]
+    if len(records) != 1 or not isinstance(records[0], dict):
+        raise ValueError("the release build needs one builder provenance record")
+    predicate = records[0]
+    definition = predicate.get("buildDefinition")
+    if predicate.get("buildType") == BUILDKIT_V02:
+        materials = predicate.get("materials")
+    elif isinstance(definition, dict) and definition.get("buildType") == BUILDKIT_V1:
+        materials = definition.get("resolvedDependencies")
+    else:
+        raise ValueError("unrecognized BuildKit provenance format")
+    if not isinstance(materials, list):
+        raise ValueError("the release builder provenance has no resolved materials")
+
+    expected = set()
+    for source in declared:
+        reference, digest = source.split("@sha256:")
+        expected.add((image_repository(reference), digest))
+    observed = set()
+    for material in materials:
+        if not isinstance(material, dict) or not isinstance(material.get("uri"), str):
+            raise ValueError("unreadable source in the builder provenance")
+        uri = material["uri"]
+        if not uri.startswith("pkg:docker/"):
+            continue
+        reference = uri.removeprefix("pkg:docker/").split("?", 1)[0].split("@", 1)[0]
+        digests = material.get("digest")
+        digest = digests.get("sha256") if isinstance(digests, dict) else None
+        if not isinstance(digest, str) or not SHA256.fullmatch(digest):
+            raise ValueError("Docker base material has no resolved SHA-256 digest")
+        observed.add((image_repository(unquote(reference)), digest))
+    if observed != expected:
+        raise ValueError("the release build resolved different external bases than the Dockerfile declares")
+    return sorted(observed)
 
 
 def docker(*args, **kwargs):
@@ -106,30 +178,41 @@ def verify(tree):
     tree = Path(tree).resolve()
     wheels = locked_wheels(tree / "packages/spine/requirements-runtime.txt")
     expected = {name: version for name, (version, _) in wheels.items()}
+    sources = external_images((tree / "Dockerfile").read_text(encoding="utf-8"))
+    if not sources or any(not IMAGE.fullmatch(source) for source in sources):
+        raise ValueError("the release needs digest-pinned external bases")
+    python_bases = {ref for ref in sources if image_repository(ref.split("@", 1)[0]) == "docker.io/library/python"}
+    if len(python_bases) != 1:
+        raise ValueError("the fresh-stage control needs the repository's pinned Python base")
+    python_base, = python_bases
     prefix = f"spine-proof-{uuid4().hex}"
     with TemporaryDirectory(prefix="spine-image-") as empty, ExitStack() as cleanup:
+        metadata = Path(empty) / "release-metadata.json"
+
         def build(label, fixture=None):
             tag = f"{prefix}:{label}"
             iid = Path(empty) / f"{label}.iid"
-            args = ["build", "--quiet", "--iidfile", str(iid), "-t", tag]
+            args = ["--quiet", "--iidfile", str(iid), "-t", tag]
             if fixture is None:
-                # The release builds the repository context without selecting a target.
-                docker(*args, ".", cwd=tree)
+                # The builder records the evidence outside the context, independently of the image.
+                docker("buildx", "build", "--load", "--metadata-file", str(metadata), *args, ".", cwd=tree,
+                       env={**os.environ, "BUILDX_METADATA_PROVENANCE": "min"})
             else:
-                docker(*args, "--network=none", "-f", "-", empty, input=fixture)
+                docker("build", *args, "--network=none", "-f", "-", empty, input=fixture)
             cleanup.callback(docker, "image", "rm", tag, stdout=subprocess.DEVNULL)
             return tag, iid.read_text().strip()
 
         tag, subject = build("release")
+        try:
+            receipt = json.loads(metadata.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValueError("the release build has no readable builder provenance") from exc
+        observed = check_build_bases(sources, subject, receipt)
+        print(f"PASS release base provenance {subject}: " +
+              ", ".join(f"{repo}@sha256:{digest}" for repo, digest in observed), flush=True)
         docker("network", "create", "--internal", prefix, stdout=subprocess.DEVNULL)
         cleanup.callback(docker, "network", "rm", prefix, stdout=subprocess.DEVNULL)
-        # Only the opposite control needs the repository's pinned standalone Python base.
-        # No Dockerfile text supplies a verdict about the release's actual packages or startup.
-        sources = external_images((tree / "Dockerfile").read_text(encoding="utf-8"))
-        bases = [ref for ref in sources if re.fullmatch(r"python:[^\s@]+@sha256:[0-9a-f]{64}", ref)]
-        if len(set(bases)) != 1:
-            raise ValueError("the fresh-stage control needs the repository's pinned Python base")
-        copy_app = f"FROM {tag} AS installed\nFROM {bases[0]}\nWORKDIR /app\nCOPY --from=installed /app /app\n"
+        copy_app = f"FROM {tag} AS installed\nFROM {python_base}\nWORKDIR /app\nCOPY --from=installed /app /app\n"
         service_cmd = 'CMD ["uvicorn", "packages.spine.api.app:app", "--host", "0.0.0.0", "--port", "8000"]\n'
         _, empty_stage = build("fresh-stage", copy_app + service_cmd)
         empty_rows, _ = installed(empty_stage)

@@ -877,6 +877,37 @@ class DependencyLocks(Tmp):
             with self.subTest(receipt=receipt), self.assertRaises(ValueError):
                 shipping_image.check_receipt(expected, receipt)
 
+    def test_exported_image_and_external_bases_are_bound_by_build_provenance(self):
+        import shipping_image
+
+        image = "sha256:" + "d" * 64
+        sources = self.dependencies.external_images(self.images)
+        materials = [
+            {"uri": "pkg:docker/node@26-slim?platform=linux%2Famd64", "digest": {"sha256": "a" * 64}},
+            {"uri": "pkg:docker/docker.io/library/python@3.14-slim", "digest": {"sha256": "b" * 64}},
+        ]
+        predicate = {"buildType": "https://mobyproject.org/buildkit@v1", "materials": materials}
+        metadata = {"containerimage.config.digest": image, "buildx.build.provenance": predicate}
+        shipping_image.check_build_bases(sources, image, metadata)
+        definition = {
+            "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+            "resolvedDependencies": materials,
+        }
+        shipping_image.check_build_bases(sources, image, {
+            "containerimage.config.digest": image,
+            "buildx.build.provenance/linux/amd64": {"buildDefinition": definition},
+        })
+        mismatched = {**materials[1], "digest": {"sha256": "e" * 64}}
+        for reason, wrong in (
+            ("provenance", {"containerimage.config.digest": image}),
+            ("provenance", {**metadata, "buildx.build.provenance": {}}),
+            ("base", {**metadata, "buildx.build.provenance": {**predicate, "materials": materials[:1]}}),
+            ("base", {**metadata, "buildx.build.provenance": {**predicate, "materials": [materials[0], mismatched]}}),
+            ("image ID", {**metadata, "containerimage.config.digest": "sha256:" + "e" * 64}),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                shipping_image.check_build_bases(sources, image, wrong)
+
     def test_each_base_image_needs_a_digest(self):
         for digest in ("a" * 64, "b" * 64):
             with self.subTest(digest=digest):
@@ -908,6 +939,19 @@ class DependencyLocks(Tmp):
             fh.write(dockerfile.encode())
         self.assertEqual(self.dependencies.external_images(dockerfile), [python])
         self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+
+    def test_declared_bases_support_spacing_and_stage_names(self):
+        node, python = self.dependencies.external_images(self.images)
+        dockerfile = f"  FrOm\t{node} AS console\n\tFROM {python}\nFROM console AS final\n"
+        self.assertEqual(self.dependencies.external_images(dockerfile), [node, python])
+        put(self.dir, "Dockerfile", dockerfile)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+
+    def test_dockerfile_requires_ordinary_indentation(self):
+        put(self.dir, "Dockerfile", self.images + "\N{EM SPACE}RUN echo example\n")
+        status, detail = self.dependencies.check_locks(self.dir)
+        self.assertEqual(status, "FAIL")
+        self.assertIn("indentation", detail)
 
     def test_dockerfile_refuses_unsupported_instruction_forms(self):
         for instruction, expected in (
@@ -1773,10 +1817,15 @@ class Workflows(Tmp):
 
     def test_the_required_hosted_fixed_job_verifies_the_shipping_image_after_the_shared_phases(self):
         text = workflow("checks.yml")
-        fixed = text.split("\n  fixed:\n", 1)[1].split("\n  checks:\n", 1)[0]
-        self.assertIn("    if: needs.tier.outputs.run_fixed == 'true'\n", fixed)
-        self.assertIn("    runs-on: ubuntu-latest\n", fixed)
-        self.assertNotRegex(fixed, r"(?m)^    continue-on-error:")
+        jobs = re.split(r"(?m)^  ([\w-]+):[ \t]*\n", text.split("\njobs:\n", 1)[1])
+        self.assertEqual(jobs[1::2].count("fixed"), 1)
+        self.assertEqual(jobs[1::2].count("checks"), 1)
+        named_jobs = dict(zip(jobs[1::2], jobs[2::2], strict=True))
+        fixed = named_jobs["fixed"]
+        fixed_header = fixed.split("\n    steps:\n", 1)[0].splitlines()
+        self.assertIn("    if: needs.tier.outputs.run_fixed == 'true'", fixed_header)
+        self.assertIn("    runs-on: ubuntu-latest", fixed_header)
+        self.assertFalse(any(line.startswith("    continue-on-error:") for line in fixed_header))
         fixed_steps = steps(fixed)
         shipping = [[line for line in step if line.strip()] for step in fixed_steps
                     if run_of(step) == "python3 road/shipping_image.py ."]
@@ -1784,9 +1833,9 @@ class Workflows(Tmp):
                                       "        run: python3 road/shipping_image.py ."]])
         self.assertEqual([run_of(step) for step in fixed_steps if run_of(step)][-3:],
                          ["python3 road/suite.py fixed --tree .", "npx vitest run", "python3 road/shipping_image.py ."])
-        aggregate = text.split("\n  checks:\n", 1)[1]
-        self.assertIn("    needs: [tier, fast, suite, fixed]\n", aggregate)
-        self.assertIn("        run: python3 road/decide.py verdict --jobs fast,suite,fixed\n", aggregate)
+        aggregate = named_jobs["checks"]
+        self.assertIn("    needs: [tier, fast, suite, fixed]", aggregate.split("\n    steps:\n", 1)[0].splitlines())
+        self.assertIn("python3 road/decide.py verdict --jobs fast,suite,fixed", [run_of(step) for step in steps(aggregate)])
 
     def test_where_the_changes_code_runs_no_checkout_keeps_its_credentials(self):
         checkouts = [step for step in steps(workflow("checks.yml")) if any("uses: actions/checkout@" in line for line in step)]

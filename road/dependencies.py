@@ -51,13 +51,25 @@ def external_images(dockerfile):
     if "\r" in text:
         raise ValueError("Dockerfile dependency checks require LF or CRLF line endings")
     lines = text.split("\n")
+    if any(line.lstrip() != line.lstrip(" \t") for line in lines):
+        raise ValueError("Dockerfile dependency checks require spaces or tabs for indentation")
     escape = "\\"
+    directives = set()
+    declaration = r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*"
     for line in lines:
-        directive = re.fullmatch(r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*", line, re.I)
-        if not directive:
+        directive = re.fullmatch(declaration, line, re.I)
+        if directive is None:
             break
-        if directive[1].lower() == "escape" and directive[2] in ("\\", "`"):
-            escape = directive[2]
+        if re.search(r"[^\S \t]", line):
+            raise ValueError("Dockerfile dependency checks require spaces or tabs in parser directives")
+        name, value = directive[1].lower(), directive[2]
+        if not value or name in directives:
+            raise ValueError("unrecognized or repeated Dockerfile parser directive")
+        directives.add(name)
+        if name == "escape":
+            if value not in ("\\", "`"):
+                raise ValueError("unrecognized Dockerfile escape directive")
+            escape = value
     # Docker drops full-line comments and blank continuations, then joins without an added space.
     instructions = "\n".join(line for line in lines if line.strip() and not line.lstrip().startswith("#"))
     token = re.escape(escape)
@@ -66,20 +78,25 @@ def external_images(dockerfile):
     logical = re.sub(rf"{token}[ \t]*\n", "", instructions)
     if "<<" in logical:
         raise ValueError("Dockerfile dependency checks require instructions without here-documents or << tokens")
-    declarations = re.findall(r"^[ \t]*FROM[ \t]+(.*)$", logical, re.I | re.M)
-    if not declarations:
-        raise ValueError("Dockerfile has no base image declaration")
     stages = {"scratch"}
     images = []
-    for declaration in declarations:
-        source = re.fullmatch(r"(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+([a-z][a-z0-9_.-]*))?",
-                              declaration.strip(), re.I | re.ASCII)
+    declared = False
+    for line in logical.split("\n"):
+        words = line.split(None, 1)
+        if not words or words[0].lower() != "from":
+            continue
+        declared = True
+        source = re.fullmatch(r"[ \t]*FROM[ \t]+(?:--platform=\S+[ \t]+)?(\S+)"
+                              r"(?:[ \t]+AS[ \t]+((?a:[a-z][a-z0-9_.-]*)))?[ \t]*",
+                              line, re.I)
         if not source:
             raise ValueError("unrecognized Dockerfile base image declaration")
         if source[1].lower() not in stages:
             images.append(source[1])
         if source[2]:
             stages.add(source[2].lower())
+    if not declared:
+        raise ValueError("Dockerfile has no base image declaration")
     return images
 
 
