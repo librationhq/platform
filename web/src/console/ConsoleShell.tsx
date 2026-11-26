@@ -334,6 +334,11 @@ function SignIn(
 // honest middle — *"a rail row that says 'last beat 4 minutes ago' with no
 // colour and no verdict"* — and that is what is rendered: an elapsed age, in
 // ordinary ink, and the plain admission when there is none.
+//
+// **`campus_episode` IS READ AND RENDERED BY NOTHING** (issue 941, slice
+// 0b-1): the id of the episode in which this campus's own switch took its
+// present position, whatever the platform's switch says. The freeze switch
+// keys her unsent reasons by it, and no pixel carries it.
 type SendPosture = {
   sends_open: boolean
   frozen_for_campus: boolean
@@ -341,6 +346,7 @@ type SendPosture = {
   reason: string | null
   at: string | null
   last_beat_at: string | null
+  campus_episode: string | null
 }
 
 /** HOW LONG THIS CAMPUS HAS BEEN STOPPED — the `time` in the founder's R2
@@ -415,14 +421,21 @@ function FreezeSwitch(
   const [uncovered, setUncovered] = useState(false)
   // keyed on the direction too: words typed to stop every send must never
   // stand under the lift (one switch, two acts; round three)
-  const [reason, setReason] = useDraft(`freeze:${throwing ? 'throw' : 'lift'}`)
-  // WHEN HER OWN ACCEPTED ACT FLIPS THIS SWITCH, THE BOX IT FLIPS TO STARTS
-  // EMPTY (issue 941, part one; `session.ts::useDraft`), as on main: words
-  // stored for the other direction were typed on an earlier mount, for a
-  // state of the campus that has since ended. Nothing is emptied from the
-  // memory, so words she typed for either direction on any mount, before
-  // or after her act was sent, are lost by nothing here. The keys stay the
-  // direction's alone, whichever episode the read names.
+  const [reason, setReason] = useDraft(
+    `freeze:${throwing ? 'throw' : 'lift'}:${posture.campus_episode || 'none'}`)
+  // AND ON THE CAMPUS'S OWN EPISODE (issue 941, slice 0b-1): the one in
+  // which this campus's switch took its present position, which the read
+  // names whatever the platform's switch says. So at the switch's next
+  // mount a reason typed for one campus freeze, or for one open period, is
+  // not offered beside the act of another; her reason for the freeze that
+  // still stands comes back, the platform's switch thrown or not. A read
+  // with no episode (a campus that never threw its switch) keys as `none`.
+  // When her own accepted act flips this switch, the box it flips to starts
+  // empty, as on main (`session.ts::useDraft`). Nothing is emptied from the
+  // memory: words she typed on any mount, before or after her act was
+  // sent, stay under their own key. A mounted switch does not read again
+  // before its hold sends: a lift still sends the reason she typed if
+  // another freeze has replaced hers since this mount's read.
   const answer = useAct(setReason)
   const route = throwing
     ? '/api/console/send-posture/freeze'

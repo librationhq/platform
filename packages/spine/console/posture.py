@@ -134,6 +134,34 @@ LIMIT 1
 # when a campus has enough episodes for a seq scan to show up in the rail's
 # latency, add (tenant_id, at) as 0083 already prescribes.
 
+#: **THE EPISODE IN WHICH THIS CAMPUS'S OWN SWITCH TOOK ITS PRESENT POSITION**
+#: (issue 941, slice 0b-1): its latest `frozen` episode while the campus is
+#: frozen, its latest `unfrozen` one otherwise, whatever the platform's
+#: switch says. It is an IDENTITY, the console's key for her unsent reasons,
+#: and it never names a human, so it does not follow `_EPISODE`'s law.
+#:
+#: **`episode_seq DESC` ALONE, AND NOT `at` FIRST.** For one campus 0083's
+#: AFTER trigger draws the sequence value while `set_freeze`'s upsert holds
+#: that campus's switch row, which it keeps until COMMIT, so the campus's
+#: episodes' sequence order is their commit order. `at` is the transaction's
+#: START: a lift that began before another seat's lift and throw, and
+#: committed after them, has the smaller `at`, and it is still the lift that
+#: put the switch where it stands. `_EPISODE` orders by the clock first
+#: because between two throws the clock is the human's order; here the one
+#: question is which act the switch's present position belongs to.
+#:
+#: The tenant predicate is in the WHERE, as everywhere in this file (RLS does
+#: not bind as `postgres`). The id is served, never `episode_seq`: the
+#: sequence is global across campuses (0093), so serving it would tell a
+#: campus's seats how many switch writes the rest of the platform made.
+_CAMPUS_EPISODE = """
+SELECT episode_id::text
+FROM spine.send_freeze_episodes
+WHERE scope = 'tenant' AND tenant_id = %(t)s AND action = %(a)s
+ORDER BY episode_seq DESC
+LIMIT 1
+"""
+
 
 class SendPosture(BaseModel):
     """What the rail's `Sends` row may truthfully say.
@@ -203,6 +231,18 @@ class SendPosture(BaseModel):
     #: true, this one is the absence of the fact itself.
     last_beat_at: datetime | None = None
 
+    #: **THE CAMPUS'S OWN EPISODE, AS A KEY, AND NEVER SHOWN** (issue 941,
+    #: slice 0b-1). The `episode_id` of the episode in which this campus's
+    #: own switch took its present position (`_CAMPUS_EPISODE`): its latest
+    #: `frozen` episode while `frozen_for_campus`, its latest `unfrozen`
+    #: one otherwise, whatever the platform's switch says; `None` for a
+    #: campus that has never thrown its switch. The console keys her unsent
+    #: freeze reasons by it, so a reason typed for one freeze, or for one
+    #: open period, is not offered beside the act of another. It is served
+    #: while sends are open, unlike the four fields above, because it names
+    #: no human and no reason: nothing renders it.
+    campus_episode: str | None = None
+
 
 def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
     """The `Sends` row's whole truth. Read-only; opens no transaction."""
@@ -220,6 +260,12 @@ def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
         cur.execute("SELECT last_beat_at FROM spine.tenants "
                     "WHERE tenant_id = %(t)s", {"t": tenant_id})
         beat = cur.fetchone()
+        # Fetched whatever the switches say, open included: an id the console
+        # keys her words by and never renders (`_CAMPUS_EPISODE`).
+        cur.execute(_CAMPUS_EPISODE, {
+            "t": tenant_id,
+            "a": "frozen" if frozen_for_campus else "unfrozen"})
+        episode = cur.fetchone()
         posture = SendPosture(
             sends_open=not frozen_globally and not frozen_for_campus,
             frozen_globally=frozen_globally,
@@ -232,11 +278,14 @@ def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
             # for "no row" and for "row with no beat" is the identical
             # sentence, *no heartbeat recorded*, which is the safe direction
             # in both worlds.
-            last_beat_at=beat[0] if beat else None)
+            last_beat_at=beat[0] if beat else None,
+            campus_episode=episode[0] if episode else None)
         if posture.sends_open:
-            # No episode is fetched when sends are open, deliberately: the
-            # last freeze that was LIFTED is history, and showing it beside
-            # an open switch reads as a live freeze.
+            # No episode is SHOWN when sends are open, deliberately: the
+            # last freeze that was LIFTED is history, and showing its human,
+            # reason or time beside an open switch reads as a live freeze.
+            # Only the campus's episode id is fetched while open, above, and
+            # nothing renders it.
             return posture
         # A GLOBAL freeze stops every campus's sends, so when both are thrown
         # it is the wider truth and the one this seat must be told about.
