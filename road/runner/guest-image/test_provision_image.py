@@ -1,8 +1,11 @@
+import base64
+import hashlib
 import json
 import os
 import shutil
 import stat
 import subprocess
+import sys
 from types import SimpleNamespace
 import tarfile
 from pathlib import Path
@@ -221,6 +224,51 @@ class ProvisionImageTests(unittest.TestCase):
                          {'integrity': ''}, {'link': True}):
             with self.subTest(override=override), self.assertRaises(ValueError):
                 provision.validate_npm_lock(lock(package | override))
+
+    def test_npm_cache_installs_locked_package_offline_with_isolated_configs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            build, inputs, account, restored = (root / name for name in ('build', 'inputs', 'account', 'restored'))
+            for path in (build, inputs, account, restored):
+                path.mkdir()
+            name = 'fictional-cache-package'
+            package = {'name': name, 'version': '1.0.0', 'scripts': {'install': 'node -e "process.exit(83)"'}}
+            source = root / 'source.json'
+            source.write_text(json.dumps(package))
+            tarball = root / 'fixture.tgz'
+            with tarfile.open(tarball, 'w:gz') as archive:
+                archive.add(source, arcname='package/package.json')
+            integrity = 'sha512-' + base64.b64encode(hashlib.sha512(tarball.read_bytes()).digest()).decode()
+            project = {'name': 'fictional-web', 'version': '1.0.0', 'devDependencies': {name: '1.0.0'}}
+            package_lock = {'lockfileVersion': 3, 'packages': {'': project, 'node_modules/' + name: {
+                'version': '1.0.0', 'dev': True, 'hasInstallScript': True, 'integrity': integrity,
+                'resolved': f'https://registry.npmjs.org/{name}/-/{name}-1.0.0.tgz'}}}
+            lock = json.dumps(package_lock).encode()
+            provision.validate_npm_lock(lock)
+            for cwd in (build, restored):
+                (cwd / 'package.json').write_text(json.dumps(project))
+                (cwd / 'package-lock.json').write_bytes(lock)
+            env = {'PATH': os.environ['PATH'], 'HOME': str(root), 'NPM_CONFIG_OFFLINE': 'true',
+                   'NPM_CONFIG_GLOBALCONFIG': str(root / 'empty-global.npmrc')}
+            # Seed only the fictional tarball, retaining npm's real integrity-checked cache format.
+            subprocess.run(['npm', 'cache', 'add', tarball, '--cache', build / 'npm-cache'], env=env, cwd=root, check=True)
+            tarball.unlink()
+            (account / '.npmrc').write_text('omit=dev\n')
+            (account / 'global.npmrc').write_text('dry-run=true\n')
+            real_run = provision.run
+            def run(*args, **kwargs):
+                if args[0] != sys.executable:  # Wheel downloads are outside this npm regression.
+                    return real_run(*args, **kwargs)
+            with patch.object(provision, 'run', side_effect=run):
+                provision.collect_dependencies(inputs, build, {**env, 'HOME': str(account),
+                                               'NPM_CONFIG_GLOBALCONFIG': str(account / 'global.npmrc')})
+            self.assertEqual(json.loads((build / 'node_modules' / name / 'package.json').read_bytes()), package)
+            with tarfile.open(inputs / 'npm-cache.tar.gz') as archive:
+                archive.extractall(restored / 'cache', filter='data')
+            subprocess.run(['npm', 'ci', '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
+                            '--cache', restored / 'cache'], env=env, cwd=restored, check=True)
+            self.assertEqual(json.loads((restored / 'node_modules' / name / 'package.json').read_bytes()), package)
+            self.assertEqual((build / 'package-lock.json').read_bytes(), lock)
 
     def test_snapshots_keep_signatures_and_use_reviewed_primary_keys(self):
         debian = 'D' * 40

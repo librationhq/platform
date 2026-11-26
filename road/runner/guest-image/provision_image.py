@@ -422,8 +422,13 @@ def collect_dependencies(inputs, build, env):
     run(sys.executable, '-I', '-m', 'pip', '--isolated', 'download', '--index-url', 'https://pypi.org/simple',
         '--no-cache-dir', '--disable-pip-version-check', '--only-binary=:all:', '--require-hashes',
         '--dest', wheels, '-r', build / 'requirements.txt', env={**env, 'PIP_CONFIG_FILE': '/dev/null'})
+    # npm loads the user and global configs separately and rejects the same path for both.
+    user_config, global_config = build / 'npm-user.rc', build / 'npm-global.rc'
+    for config in (user_config, global_config):
+        config.touch(mode=0o600, exist_ok=False)
     run('npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org/',
-        '--cache', cache, env={**env, 'NPM_CONFIG_USERCONFIG': '/dev/null', 'NPM_CONFIG_GLOBALCONFIG': '/dev/null'}, cwd=build)
+        '--cache', cache, env={**env, 'NPM_CONFIG_USERCONFIG': str(user_config),
+                               'NPM_CONFIG_GLOBALCONFIG': str(global_config)}, cwd=build)
     run('tar', '-czf', inputs / 'wheelhouse.tar.gz', '-C', wheels, '.', env=env)
     run('tar', '-czf', inputs / 'npm-cache.tar.gz', '-C', cache, '_cacache', env=env)
 
