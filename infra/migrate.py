@@ -12,7 +12,9 @@ serializes cooperating release runners, not arbitrary owner/superuser SQL.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import errno
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -260,6 +262,120 @@ END $release$;
 """.encode())
     # Session lock releases on psql disconnect, after the final check.
     return b''.join(out)
+
+
+# Issue 556: a release bundle is this runner, the bootstrap files and the corpus, beside a canonical manifest of
+# their SHA-256 digests. Its identity is the manifest's own SHA-256. infra/release_bundle.py builds one.
+MANIFEST = 'RELEASE_MANIFEST.json'
+BUNDLE_FORMAT = 'libration-release-bundle/1'
+BUNDLE_FILES = ('db/__init__.py', 'db/bootstrap.py', 'db/bootstrap/pre0046_ri_always_v1.sql',
+                'infra/migrate.py', 'infra/migrate.sh')
+BUNDLE_DIRS = ('', 'db', 'db/bootstrap', 'db/migrations', 'infra')
+RELEASE_VERSION = r'[0-9A-Za-z][0-9A-Za-z._-]{0,63}'
+SHA256 = r'[0-9a-f]{64}'
+
+
+def manifest_bytes(version, files, migrations) -> bytes:
+    obj = {'format': BUNDLE_FORMAT, 'version': version, 'files': files, 'migrations': migrations}
+    return (json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=True) + '\n').encode('ascii')
+
+
+def _read(root: Path, rel: str) -> bytes:
+    """One read of a bundle file, never through a final link; a refusal names the bundle-relative path."""
+    try:
+        fd = os.open(root / rel, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'rb') as stream:
+            return stream.read()
+    except FileNotFoundError:
+        raise ValueError(f'bundle file {rel} is missing') from None
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError(f'bundle path {rel} is a link') from None
+        raise ValueError(f'bundle file {rel} cannot be read') from None
+
+
+def _canonical(data: bytes) -> dict:
+    try:
+        obj = json.loads(data.decode('ascii'))
+        files = [[path, digest] for path, digest in obj['files']]
+        migrations = [[version, name, digest] for version, name, digest in obj['migrations']]
+        canonical = (manifest_bytes(obj['version'], files, migrations) == data
+                     and obj['format'] == BUNDLE_FORMAT
+                     and re.fullmatch(RELEASE_VERSION, obj['version'])
+                     and [path for path, _ in files] == list(BUNDLE_FILES)
+                     and [version for version, _, _ in migrations] == sorted({v for v, _, _ in migrations})
+                     and all(re.fullmatch(r'[0-9]{4}_[a-z0-9_]+\.sql', name) and name[:4] == version
+                             for version, name, _ in migrations)
+                     and all(re.fullmatch(SHA256, entry[-1]) for entry in files + migrations))
+    except (UnicodeError, ValueError, TypeError, KeyError, RecursionError):
+        canonical = False
+    if not canonical:
+        raise ValueError('bundle manifest is not canonical')
+    return obj
+
+
+def _exact_tree(root: Path, listed: set) -> None:
+    """No link, no unlisted file or directory (__pycache__ included), no listed file absent."""
+    seen, queue = set(), ['']
+    for rel_dir in queue:
+        try:
+            with os.scandir(root / rel_dir) as found:
+                entries = sorted(found, key=lambda entry: entry.name)
+        except OSError:
+            raise ValueError(f'bundle path {rel_dir or "."} cannot be read') from None
+        if not entries and rel_dir not in BUNDLE_DIRS:
+            raise ValueError(f'bundle holds an unlisted path {rel_dir}')
+        for entry in entries:
+            rel = f'{rel_dir}/{entry.name}' if rel_dir else entry.name
+            if entry.is_symlink():
+                raise ValueError(f'bundle path {rel} is a link')
+            if entry.is_dir(follow_symlinks=False):
+                queue.append(rel)
+            elif rel in listed and entry.is_file(follow_symlinks=False):
+                seen.add(rel)
+            else:
+                raise ValueError(f'bundle holds an unlisted path {rel}')
+    for rel in sorted(listed - seen):
+        raise ValueError(f'bundle file {rel} is missing')
+
+
+def check_release(root: Path, named, migrations_dir: Path):
+    """Refuse, before anything connects, a bundle that is not exactly the named release.
+
+    -> (version, manifest sha256, the corpus captured by its single read). main() calls it before psql starts.
+    """
+    if named is None:
+        raise ValueError('a release bundle is present; name it in RELEASE_BUNDLE as <version>@<manifest sha256>')
+    if not os.path.lexists(root / MANIFEST):
+        raise ValueError('RELEASE_BUNDLE is set but no RELEASE_MANIFEST.json stands at the bundle root')
+    match = re.fullmatch(f'({RELEASE_VERSION})@({SHA256})', named)
+    if not match:  # Nothing is read and nothing named is echoed before this passes.
+        raise ValueError('RELEASE_BUNDLE must be <version>@<64 lowercase hex digits>')
+    version, sha = match.groups()
+    data = _read(root, MANIFEST)
+    found = hashlib.sha256(data).hexdigest()
+    if found != sha:
+        raise ValueError(f'bundle manifest digest {found} is not the named {sha}')
+    obj = _canonical(data)
+    if obj['version'] != version:
+        raise ValueError(f"bundle version {obj['version']} is not the named release {version}")
+    _exact_tree(root, {MANIFEST, *BUNDLE_FILES, *('db/migrations/' + m[1] for m in obj['migrations'])})
+    for rel, digest in obj['files']:
+        if hashlib.sha256(_read(root, rel)).hexdigest() != digest:
+            raise ValueError(f'bundle file {rel} differs from its manifest digest')
+    if Path(migrations_dir).resolve() != (root / 'db/migrations').resolve():
+        raise ValueError("MIGRATIONS_DIR is not the bundle's own corpus")
+    captured = capture(root / 'db/migrations')
+    listed = {m[0]: (m[1], m[2]) for m in obj['migrations']}
+    read = {m.version: (m.name, m.sha) for m in captured}
+    differ = [(word, sorted(names)) for word, names in (
+        ('missing', [listed[v][0] for v in listed if v not in read]),
+        ('extra', [read[v][0] for v in read if v not in listed]),
+        ('changed', [read[v][0] for v in read if v in listed and read[v] != listed[v]])) if names]
+    if differ:
+        raise ValueError('bundle migrations differ from the manifest ('
+                         + '; '.join(f"{word}: {', '.join(names)}" for word, names in differ) + ')')
+    return version, sha, captured
 
 
 def main() -> int:
