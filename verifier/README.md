@@ -59,6 +59,12 @@ After that first line come two kinds of line (added 2026-09-24):
   this line under `GREEN:` is a stray or tampered checkpoint the card does
   not rest on — shown to you, never hidden.
 
+New machine selections also print a `verified source:` line naming the
+selection and its earlier routing event. A mixed bundle identifies older
+machine selections with no recorded routing link on a `legacy source:`
+line. A signed selection whose declared link fails verification returns
+`RED [source]`. See [the routing source format](EXPORT_FORMAT.md#reading-a-machine-selections-routing-source).
+
 A third kind (also 2026-09-24), `malformed: checkpoint row #<n> …`, names a
 checkpoint row the tool cannot read; the tool reads on past it. Of the
 checkpoint rows, only a bundle that has some and not one readable is

@@ -1556,3 +1556,9 @@ changed by: applied to a queued deflection by ruling 173
 
 kept by: test_criteria_expand.py Expansion (+1 more)
 
+**Machine-selected verification classes · 2026-11-25 UTC · issue #958**
+
+Asked whether a future signed export should let its reader verify exactly which routing event supplied a machine-selected class. The founder answered **“Record and verify the source event.”** The decision was recorded on the issue at 19:31 UTC. [Question, evidence and decision](https://github.com/librationhq/platform/issues/958)
+
+kept by: `test_attestation_source.py`, `AttestationSource.test_machine_attestation_names_and_verifies_the_source_with_either_fold_timing` and `RideBackSource.test_ride_back_approval_records_and_verifies_the_machine_leaf_source`.
+

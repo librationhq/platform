@@ -380,7 +380,7 @@ class PolicyFloors(unittest.TestCase):
                          "a CRITICAL notice was disabled by the campus's "
                          "own opt-out row — E5.3 floor 1: guidance to "
                          "affected people cannot be disabled")
-        self.assertEqual(row[0], "gateway_accepted")
+        self.assertEqual(row[0], "dispatched")
         return ("member_contacts.opted_out=TRUE stopped the routine notice "
                 "and could NOT stop the critical one")
 

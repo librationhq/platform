@@ -1517,6 +1517,23 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # word's own positive and negative probes are in test_appeal_clock.py.
     # The number is the next free on main; re-key with the migration.
     "0142": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # Issue #512 (SMS-1, founder ruling 161: "A provider's accept becomes
+    # "dispatched"; only the carrier's delivery report earns
+    # "gateway-accepted""): 0144 replaces the delivery guard for the FOURTH
+    # declared reason in its history (0088, 0089, 0130). It NARROWS twice
+    # and widens once: `sending → gateway_accepted` is removed (no accept
+    # earns the ceiling on either channel), and the reconcile's SMS edge
+    # moves from `outcome_ambiguous → gateway_accepted` to `→ dispatched`
+    # (the provider's message list is the provider's word). MEASURED: a
+    # unified diff of 0130's and 0144's function texts is ten added lines
+    # and three removed, the edges and their comments; every refusal
+    # sentence and the mutable array are 0130's. RE-WITNESSED by the
+    # delivery-receipt matrix's every-ordered-pair walk (its independent
+    # model carries the new list), by test_sms_accept_is_dispatched (the old
+    # writer refused, the reconcile landing at `dispatched`), and live in
+    # db/apply_harness.py's 0130 block, re-spelled for 0144 (a founder
+    # path). Number given by the orchestrator.
+    "0144": ["CREATE OR REPLACE FUNCTION"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1592,7 +1609,7 @@ _WEAKENING = re.compile(
     # F-B1 itself creates no new catalog trigger or RLS table.
     # Re-measured 2026-11-22 (issue #634, 0142): the appeal clock's row and
     # truncate guards make 118 ALWAYS, and spine.appeal_clocks 70 RLS; 116
-    # and 69 are history.
+    # and 69 are history. Issue #651's 0143 keeper makes 119 ALWAYS.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -2022,6 +2039,8 @@ class TestMigrationCorpus(unittest.TestCase):
         REG-1, planned provisional0137, adds its enclosure ALWAYS trigger
         and operator_roles RLS table; planned 0138 only replaces the zone
         CHECK. The full 138-file union therefore carries 116 and 69.
+        #634's 0142 makes it 118 and 70; #651's 0143, the keeper of an
+        appeal act's moment, 119 and 70.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -2060,9 +2079,12 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-11-22 (issue #634, 0142): 118 = 116 plus the
         # appeal clock's two ENABLE ALWAYS guards (its row trigger and its
         # truncate trigger); ENABLE RLS 70 = 69 plus spine.appeal_clocks.
+        # Re-measured 2026-11-25 (issue #651, 0143): 119 = 118 plus the
+        # keeper of an appeal act's moment, one ALWAYS row trigger; ENABLE
+        # RLS stays 70.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 118,
+                for s in stripped), 119,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

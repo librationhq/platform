@@ -30,6 +30,11 @@ class FictionalStore:
         self.rows = []
         self.rowcount = 0
         self.closed = False
+        # #690 slice one: the waiting-alarm read's two answers, and whether
+        # the act's transaction-level try on the web door's lock is held
+        self.alarm_waits = False
+        self.door_busy = False
+        self.door_held = False
         self.connection = self
         self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
 
@@ -38,6 +43,16 @@ class FictionalStore:
 
     @contextmanager
     def transaction(self):
+        if self.info.transaction_status == TransactionStatus.INTRANS:
+            # a savepoint inside the open transaction (#690: the seal's
+            # payload is computed in one before the door's lock is tried)
+            state, events = self.state, self.events[:]
+            try:
+                yield
+            except BaseException:
+                self.state, self.events = state, events
+                raise
+            return
         self.info.transaction_status = TransactionStatus.INTRANS
         state, events = self.state, self.events[:]
         self.order.append("begin")
@@ -51,6 +66,8 @@ class FictionalStore:
             self.order.append("commit")
         finally:
             self.info.transaction_status = TransactionStatus.IDLE
+            # a transaction-level lock goes with its transaction (#690)
+            self.door_held = False
 
     def execute(self, sql, args=()):
         self.rows = []
@@ -70,6 +87,11 @@ class FictionalStore:
         elif sql.startswith("SELECT c.card_id::text, n.ask_id::text"):
             if self.state == ACTIVE and self.ask_state == "lapsed":
                 self.rows = [(CARD, ASK)]
+        elif sql.startswith("SELECT CASE WHEN payload->>'leaf_source'"):
+            if args != (TENANT, CARD):
+                raise AssertionError(f"selection used the wrong scope: {args}")
+            # This fixture predates the routing-source proof, so it owes no link.
+            self.rows = [(None,)]
         elif sql.startswith("SELECT base, resolve, protect, overlay"):
             self.order.append("card lock")
             self.rows = [self.state + (False,)]
@@ -77,6 +99,19 @@ class FictionalStore:
             return
         elif sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.escalation_tasks"):
             self.rows = [(False,)]
+        elif sql.startswith("SELECT pg_try_advisory_xact_lock_shared("):
+            # #690 slice one: the act's try on the web door's channel lock,
+            # inside the write transaction, never a wait
+            if self.info.transaction_status != TransactionStatus.INTRANS:
+                raise AssertionError("the door's lock is tried outside the act's transaction")
+            self.order.append("door try")
+            self.door_held = not self.door_busy
+            self.rows = [(self.door_held,)]
+        elif sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.intake_overflow"):
+            if not self.door_held:
+                raise AssertionError("the queue is read without the door's lock")
+            self.order.append("alarm read")
+            self.rows = [(self.alarm_waits,)]
         elif sql.startswith("UPDATE spine.cards SET base"):
             self.order.append("write card")
             self.state = args[:5]
@@ -143,8 +178,11 @@ class FictionalTerminalEligibility(unittest.TestCase):
         [(word, payload)] = self.store.events
         self.assertEqual((word, payload["ask_id"]), ("verification.unobtainable", ASK))
         self.assertEqual(self.store.order, [
-            "begin", "card lock", "tenant lock", "write card", "stage proof", "commit",
+            "begin", "card lock", "tenant lock", "door try", "alarm read", "write card",
+            "stage proof", "commit",
         ])
+        # #690 slice one: the try's lock went with the act's transaction
+        self.assertFalse(self.store.door_held)
         self.assertEqual(self.beat(), {"resolved": 0, "returned": 0, "held": []})
         self.assertEqual(len(self.store.events), 1)
         self.checkpoint.assert_called_once()

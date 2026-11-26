@@ -17,6 +17,7 @@ import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Dispatch, HOLD_MS } from './Dispatch'
+import { SessionEnds } from './session'
 import type { DispatchAssignment, DispatchPage, OpenDispatch, Seat }
   from './Dispatch'
 
@@ -629,4 +630,28 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       expect(said).toContain(shown)
       expect(said).not.toContain('[object Object]')
     })
+})
+
+
+// ── ruling 213 (issue 534, round two): an ACT answered 401 asks the session
+// seam, as every read does, and the act is not shown as done ──────────────
+describe('an act answered 401 asks the session seam', () => {
+  it('an act through the lane\'s shared poster, refused for want of a '
+     + 'session, asks the seam once and leaves the row standing', async () => {
+    const asked = vi.fn()
+    const calls = mockWire(lane(), [{ detail: 'this seat has no witnessed session — an operator must sign in.' }, 401])
+    const { container } = render(
+      <SessionEnds.Provider value={asked}>
+        <main className="console"><Dispatch seat={SEAT} /></main>
+      </SessionEnds.Provider>)
+    await waitFor(() => expect(container.querySelector('.esccard')).toBeTruthy())
+    const btn = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('acknowledge the page'))!
+    fireEvent.pointerDown(btn)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
+                  { timeout: HOLD_MS * 3 })
+    expect(container.querySelector('.escact .refused')).toBeTruthy()
+    expect(container.textContent).toContain('escalation_task')
+    expect(posts(calls)).toHaveLength(1)
+  })
 })

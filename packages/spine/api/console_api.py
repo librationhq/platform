@@ -11,15 +11,22 @@ per route. The two routes that already exist there (`/api/console/queue`,
 where they are — moving them would be a large diff in the shared file to buy
 tidiness, which is the trade this boundary exists to refuse.
 
-**AUTH: THE AGGREGATE READS ARE UNAUTHENTICATED BY DECLARED HOUSE POSTURE;
-THOSE THAT SERVE A MEMBER'S OR A REPORTER'S REF ARE NOT (R3, ruled
+**AUTH: EVERY READ ON THIS ROUTER IS BEHIND `require_operator` (ruling 213,
+2026-10-01, *"Every console route requires a witnessed operator session"*;
+landed 2026-11-24, #534).** The history below is kept because each step of it
+was a ruling, but its present tense about open reads is retired: the
+aggregate reads' open posture ended with ruling 213.
+
+~~**AUTH: THE AGGREGATE READS ARE UNAUTHENTICATED BY DECLARED HOUSE POSTURE;
+THOSE THAT SERVE A MEMBER'S OR A REPORTER'S REF ARE NOT** (R3, ruled
 2026-08-12; C2-3, ruled 2026-08-13; the card ledger, by the reporter-shield
 ruling of 2026-08-27).** The house sentence is `app.py::_witnessed_tier`'s
 (cited by NAME — the line reference that stood here, `app.py:376-378`, had
 already rotted onto an unrelated docstring): §6 puts SSO in Phase 2, so
 there is no session layer to authenticate against and the tier reads
 `unverified` for the same reason. That posture still governs
-`/send-posture` and the card notices — aggregates and operational facts.
+`/send-posture` and the card notices — aggregates and operational facts.~~
+(RETIRED 2026-11-24, #534: ruling 213 ended that posture for both.)
 (~~"`/send-posture`, the card ledger and the card notices — aggregates, chain
 entries and operational facts"~~ — RETIRED 2026-09-26, old words kept: the
 card ledger left the open posture with the reporter-shield ruling of
@@ -67,18 +74,20 @@ one guard, which is the shape R3 was already reaching for: what a witnessed
 seat may SEE about an unreached person and what it may DO about them are the
 same seat's business and nobody else's.
 
-**`/send-posture` STAYS OPEN and is worth naming beside it**, because it does
+**~~`/send-posture` STAYS OPEN~~ `/send-posture` IS GATED TOO (ruling 213,
+#534) and is worth naming beside it**, because it does
 carry a wider posture than the queue's: it reports whether the campus's sends
 are frozen and names the human who threw the switch — operational intelligence
 about a campus's safety machinery, but not reporter data and not person-data.
-That is the line R3 draws: a person's ref is behind the seat, a campus's
-posture is not.
+That is the line R3 drew: a person's ref is behind the seat, a campus's
+posture ~~is not~~ was not, until ruling 213 put every console read behind it.
 
 **AND SINCE R2 THAT READ HAS THE GRAVEST ACT IN THE PRODUCT UNDER IT** —
 `POST /api/console/send-posture/freeze` and `…/freeze/lift`, behind the same
-`require_operator` and fed the same `operator.handle`. The READ stays open and
-the ACTS are gated, which is the whole shape of this router: seeing a campus's
-posture is not the same permission as stopping every send on it.
+`require_operator` and fed the same `operator.handle`. ~~The READ stays open
+and the ACTS are gated~~ The READ and the ACTS are both gated now (ruling 213),
+and seeing a campus's posture is still not the same act as stopping every send
+on it: the read takes a seat; the throw takes a seat, a reason and the hold.
 
 **AND SINCE C4-3 THE DEAD-LETTER HAS A READER AND A HAND** — `GET
 /api/console/quarantine` and `POST /api/console/quarantine/{id}/readmit`, the
@@ -123,7 +132,9 @@ RE-MEASURED 2026-09-24 (U11g)~~ ~~TWENTY-NINE, RE-MEASURED 2026-09-30
 (U-CU, maker 4721)~~ ~~THIRTY, RE-MEASURED 2026-10-01 (EM-1, maker 4788)~~
 ~~THIRTY, RE-MEASURED 2026-10-11 (ruling 252, maker 4976)~~ THIRTY-ONE,
 RE-MEASURED 2026-10-25 (EM-1 re-cut onto main, maker 6340: each of those
-two THIRTYs was true of its own tree, and the re-cut carries both routes)**
+two THIRTYs was true of its own tree, and the re-cut carries both routes)** (2026-11-22, issue #651: ~~THIRTY-ONE~~ THIRTY-TWO,
+re-measured by the same anchored count: **appeal-take-over** joins
+appeal-answer, a seat's own recorded act that makes an appeal its own)
 (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
@@ -153,7 +164,9 @@ emergency-handoff claim** (the governed emergency handoff, 2026-09-29 —
 2026-09-30 — a named operator approves one ride-back ask, ruling 136) ·
 **appeal-answer** (ruling 252, 2026-10-11 — a witnessed seat answers an
 appeal the report door opened; its gated read, `GET /appeals`, came with
-it) · **contact-attempted** (EM-1, 2026-10-01 — a named human logs their
+it; and **appeal-take-over**, issue #651, 2026-11-22 — another seat makes an
+appeal its own by a recorded act with a reason) · **contact-attempted**
+(EM-1, 2026-10-01 — a named human logs their
 own try at reaching someone who had texted a danger word, ruling 126) —
 every
 `@router.post` on this router, every one behind
@@ -190,8 +203,11 @@ further down.
 reporter-shield ruling of 2026-08-27, `/stale`, born gated with its acting
 sibling, `/dispatch` since 2026-08-29, born gated with its three acts, and
 `/cards/{id}/holds` since 2026-08-30, born gated with its two;
-`console/escalation_read.py` records them beside those that stay open under
-the declared T0 posture. `/holds` carries NO person-data at all — ids, slot
+`console/escalation_read.py` records them beside those that ~~stay open under
+the declared T0 posture~~ stayed open until ruling 213; since #534 the
+send-posture and notices reads here, and the queue and evidence reads in
+`app.py`, are gated too, and the census in `test_console_route_guard.py` holds
+every console route but the four sign-in doors to the guard. `/holds` carries NO person-data at all — ids, slot
 indices, machine state words and timestamps — so its gate is the
 quarantine's shape (C4-3), not R3's: the list exists for the hand that
 works it.)
@@ -214,10 +230,12 @@ from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine import ride_back
-from packages.spine.appeal import answer_appeal, open_appeals
+from packages.spine.appeal import (
+    RETRY_CLEARS, SETTLE_SECONDS, CardBusy, NotThisSeat, answer_appeal,
+    open_appeals, take_over_appeal)
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
 from packages.spine.assign.store import (
@@ -267,9 +285,11 @@ from packages.spine.workorder.store import CLOSE_CAUSES, close_work_order
 
 router = APIRouter(prefix="/api/console", tags=["console"])
 
-#: **THE FLAT REFUSAL — ONE SENTENCE FOR EVERY CARD-SCOPED MISS.** The ledger
-#: and the notices are unauthenticated (see the module docstring) and the
-#: export is gated since C2-3 — but the flatness is owed on all three, because
+#: **THE FLAT REFUSAL — ONE SENTENCE FOR EVERY CARD-SCOPED MISS.** ~~The
+#: ledger and the notices are unauthenticated (see the module docstring) and
+#: the export is gated since C2-3~~ All three are gated now (the export since
+#: C2-3, the ledger since 2026-08-27, the notices since ruling 213, #534) —
+#: but the flatness is owed on all three, because
 #: a refusal that distinguished "no such card" from "a card in another campus"
 #: from "a card nothing has sealed yet" would let a caller walk the id space
 #: and learn which cards exist. A gate narrows WHO may walk it; it does not
@@ -408,7 +428,8 @@ def _conn():
         conn.close()
 
 
-@router.get("/send-posture", response_model=SendPosture)
+@router.get("/send-posture", response_model=SendPosture,
+            dependencies=[Depends(require_operator)])
 def console_send_posture() -> SendPosture:
     """The rail's `Sends` row — may this campus send right now, and if not,
     who stopped it and why.
@@ -419,8 +440,10 @@ def console_send_posture() -> SendPosture:
     *"a cover, a 3-second hold, a name and a typed reason (DESIGN.md §5.8)"*;
     they landed on exactly that shape, and the 3-second hold is §5.8's own
     drawn `3000ms` press (`--dur-freeze-throw`), not the 900ms sign-hold.
-    THIS endpoint still cannot change the switch: it has no body, no
-    dependency, and no writer.
+    THIS endpoint still cannot change the switch: it has no body and no
+    writer, and its one dependency is the seat (~~"no dependency"~~ —
+    ruling 213, #534: `require_operator`, on the decorator, so the body is
+    the same read it always was).
 
     **AND IT IS THE ACTS' OWN ANSWER.** Both freeze routes return this exact
     model from this exact function, so the rail's standing row and the act's
@@ -655,8 +678,9 @@ def console_escalations(
     ruled 2026-08-12: *"gate that one read now; the named-person surface
     stays on this seat"*).** It was the only one until C2-3 gated the export
     (2026-08-13) on this exact precedent; the AGGREGATE siblings — the
-    posture, the ledger, the notices — are unauthenticated by the declared
-    T0 house posture and stay that way. This is the one
+    posture, the ledger, the notices — ~~are unauthenticated by the declared
+    T0 house posture and stay that way~~ are gated too since (the ledger
+    2026-08-27; the posture and notices by ruling 213, #534). This is the one
     read whose RESPONSE MODEL carries `member_ref`; the export reaches refs
     the other way, inside verbatim sealed payloads (the module docstring +
     its own route say so), which is why it is now beside this one rather
@@ -930,9 +954,10 @@ def console_card_ledger(
     from the open queue, breaching E5.3 floor 2 (reporter identity is never
     exposed to accused parties, vendors, or recipients). Extending the C2-3 /
     R3 gate from the export route to the ledger closes it; an operator is a
-    witnessed seat, not an accused party, so the floor is satisfied. The
-    queue stays open — `console.queue` is the shield's own projection and
-    serves no `actor.ref`.
+    witnessed seat, not an accused party, so the floor is satisfied. ~~The
+    queue stays open~~ The queue is gated too since ruling 213 (#534);
+    `console.queue` is the shield's own projection and serves no
+    `actor.ref`.
 
     **AND SINCE #675 (2026-11-22, the founder's standing delegation) THE
     SEAT IS NOT HANDED THE MEMBER EITHER.** A member's act — her report, her
@@ -990,12 +1015,19 @@ def console_card_ledger_as_recorded(
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
 
 
-@router.get("/cards/{card_id}/notices", response_model=CardNotices)
+@router.get("/cards/{card_id}/notices", response_model=CardNotices,
+            dependencies=[Depends(require_operator)])
 def console_card_notices(card_id: uuid.UUID) -> CardNotices:
     """One card's notices — §5.6's case-room read: each notice's triad
     (owner · the named approver + reason + time · expiry), its per-channel
     delivery ladder classed presumed-vs-confirmed, and its confession
     linkage where it corrects a sealed event.
+
+    **BEHIND `require_operator`** since ruling 213 (2026-10-01, landed
+    2026-11-24, #534). It was the one route on the guard census's docket
+    (`DOCKETED_OPEN`): it serves the signed body, the operator's
+    instruction, the approver and their reason, and that answered a caller
+    with no session until the ruling emptied the docket.
 
     A READ, and only a read. This endpoint cannot change a notice; the acts
     are their own routes behind `require_operator` (`…/approve` and
@@ -2780,7 +2812,7 @@ class ConfessIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     correction_event_id: uuid.UUID
-    expiry: datetime
+    expiry: AwareDatetime
 
 
 @router.post("/cards/{card_id}/confessions")
@@ -2800,20 +2832,15 @@ def console_authorize_confession(
     suppressed person's obligation opens a restore-reach task for a named
     human to carry by hand.
 
-    **THE HUMAN WHO POSTS THIS IS NOT NECESSARILY THE HUMAN WHO SIGNS IT, AND
-    THE ASYMMETRY IS THE RULED LAW RATHER THAN A HOLE I LEFT.** The approver
-    is the correction's actor, off the chain. This seat chooses the EXPIRY —
-    §5.6's third triad leg — and nothing else. Whether one operator may seat
-    the clock on a colleague's confession is a question canon does not answer
-    and this route does not decide: it is **flagged §11-A39** rather than
-    settled by a rule I invented. What is NOT in doubt is the one that matters: no
-    caller, witnessed or not, can put a name on a confession.
+    The approver is the human recorded in the sealed correction. Under C3-3
+    any witnessed seat may choose the expiry, including the approver. The
+    approval records the posting seat and selected window. The response reads
+    both names from the approval record.
 
     The refusals, each its own honest answer:
       * no session → 401 (the guard, before this body runs);
       * a body naming an approver or a reason → 422 (`extra="forbid"`);
-      * an expiry that is not in the future → 422 (an apology that is over
-        before it is sent);
+      * an expiry without a timezone or already past → 422;
       * a correction id that is not a FOLDED `correction.issued` on this card
         in this campus → 404, FLAT (`_FLAT_MISS_CORRECTION`), asked of the
         database HERE for the reason `console_approve_notice` documents: the
@@ -2856,22 +2883,32 @@ def console_authorize_confession(
             notice_id = authorize_confession_send(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
                 correction_event_id=str(body.correction_event_id),
-                expiry=body.expiry)
+                expiry=body.expiry,
+                authorizer={"operator_id": operator.operator_id,
+                            "handle": operator.handle})
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
         with conn.cursor() as cur:
-            # WHO IT FLIES UNDER, read from the record rather than assumed.
-            # The seat that posted this must not be able to read its own
-            # handle back and believe it signed the apology.
+            # Staging keeps the original payload after the worker folds it.
             cur.execute(
-                "SELECT a.approver_ref FROM spine.notices n "
+                "SELECT a.approver_ref, s.payload->'authorized_by'->>'handle' "
+                "FROM spine.notices n "
                 "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
                 "  AND a.approval_id = n.approval_id "
+                "JOIN spine.event_staging s ON s.tenant_id = n.tenant_id "
+                "  AND s.card_id = n.card_id AND s.literal = 'notice.approved' "
+                "  AND s.payload->>'notice_id' = n.notice_id::text "
+                "  AND s.payload->>'approval_id' = a.approval_id::text "
                 "WHERE n.tenant_id = %s AND n.notice_id = %s",
                 (tenant_id, notice_id))
-            approved_by = cur.fetchone()[0]
+            recorded = cur.fetchone()
+            if recorded is None or recorded[1] is None:
+                raise RuntimeError(
+                    f"confession {notice_id!r} was approved with no recorded "
+                    f"authorizer in its notice.approved")
+            approved_by, authorized_by = recorded
     return {"notice_id": notice_id, "state": "approved",
-            "approved_by": approved_by, "authorized_by": operator.handle}
+            "approved_by": approved_by, "authorized_by": authorized_by}
 
 
 class ReopenIn(BaseModel):
@@ -2941,7 +2978,34 @@ class AppealAnswerIn(BaseModel):
                      "record_expired"]
     reason: str = Field(min_length=1, max_length=2000)
     policy: str | None = Field(default=None, min_length=1, max_length=200)
+    #: (2026-11-22, issue #651) a question with no object's answer names
+    #: each card it was checked against, or none (`[]`: the campus has none
+    #: for that place and time); a contest of a report names none.
+    checked_cards: list[uuid.UUID] | None = Field(default=None,
+                                                  max_length=100)
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+def _card_busy(busy: CardBusy) -> HTTPException:
+    """Round three of #651 (D1): the acts on her card had not settled
+    within the seat's bound. 503, its own sentence, and when to try again:
+    nothing was written, so the retry is safe. (2026-11-25, #651's keeper
+    and #858: `Retry-After` only for a refusal a retry can clear
+    (`appeal.RETRY_CLEARS`); an untracked database or an unkept record
+    needs an operator, and each sentence names an operator as the one who
+    must act. #865's round three: a transaction whose start the wait cannot
+    read, `start_unread`, clears when it ends, so it is retried.)"""
+    headers = ({"Retry-After": str(SETTLE_SECONDS)}
+               if busy.code in RETRY_CLEARS else None)
+    return HTTPException(status_code=503, detail=busy.detail(),
+                         headers=headers)
+
+
+def _not_this_seat(refused: NotThisSeat) -> HTTPException:
+    """Issue #651: a seat this appeal is not for is told so, 403, with the
+    refusal's own sentence, who holds it and whether this seat may take it
+    over — never "no session", the flat miss or "answered already"."""
+    return HTTPException(status_code=403, detail=refused.detail())
 
 
 @router.get("/appeals")
@@ -2950,10 +3014,14 @@ def console_appeals(
 ) -> dict:
     """The appeals this campus has not answered, with what each contests
     and the seat that holds it — never who asked (`appeal.open_appeals`).
-    Gated, as every console read is since ruling 213."""
+    Gated, as every console read is since ruling 213. (2026-11-22, issue
+    #651: each carries `this_seat`, what the signed-in seat may do with it —
+    answer, take it over, or neither and why — so the answering screen,
+    #652, never offers an act that can only fail.)"""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return {"appeals": open_appeals(conn, tenant_id=tenant_id)}
+        return {"appeals": open_appeals(conn, tenant_id=tenant_id,
+                                        seat=operator.handle)}
 
 
 @router.post("/appeals/{appeal_id}/answer")
@@ -2973,6 +3041,15 @@ def console_answer_appeal(
     see → 404 FLAT (`_FLAT_MISS_APPEAL`); an appeal answered already, a
     policy on any other answer, record-expired without a policy, or a
     policy this campus does not run → 409 carrying the store's sentence.
+
+    (2026-11-22, issue #651; decision #626: ~~"A WITNESSED SEAT ANSWERS AN
+    APPEAL"~~: THE SEAT THAT HOLDS IT answers it, checked in the store under
+    the appeal's row lock. A seat she contests, any seat while nobody holds
+    it, and a seat that is not the holder → 403 with the refusal's code, its
+    sentence, `held_by` and `may_take_over`, nothing written. A question
+    with no object is answered with `checked_cards` (but for record-expired,
+    which names none); a contest of a report names none; a named card not of
+    this campus → 409; a holder with its own act on a named card → 403.)
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if not has_visible_character(body.reason):
@@ -2983,10 +3060,73 @@ def console_answer_appeal(
             return answer_appeal(conn, tenant_id=tenant_id,
                                  appeal_id=str(appeal_id),
                                  by=operator.handle, outcome=body.outcome,
-                                 reason=body.reason, policy=body.policy)
+                                 reason=body.reason, policy=body.policy,
+                                 checked_cards=body.checked_cards)
         except LookupError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS_APPEAL) from None
+        except CardBusy as busy:
+            raise _card_busy(busy) from None
+        except NotThisSeat as refused:
+            raise _not_this_seat(refused) from None
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+class AppealTakeOverIn(BaseModel):
+    """The take-over body — a REASON, and only a reason (issue #651).
+    **BOTH NAMES COME FROM THE SESSION AND THE RECORD** (`extra="forbid"` →
+    422), as the on-behalf close's do (`OnBehalfIn`): the taker is the
+    session's witnessed operator and the former holder is the appeal's own
+    row. The reason is the record's answer to why the appeal changed
+    hands."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+@router.post("/appeals/{appeal_id}/take-over")
+def console_take_over_appeal(
+    appeal_id: uuid.UUID, body: AppealTakeOverIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A SEAT TAKES AN APPEAL OVER, AS ITS OWN RECORDED ACT** (issue #651;
+    decision #626). `appeal.take_over_appeal` makes the appeal the session
+    seat's and seals `appeal.routed{to, from, reason}` on its card in the
+    taker's own name, the former holder named from the row. The former
+    holder's answer is refused from then on. Her clock (#634) runs on: only
+    an answer ends it. Her page gains no sentence: a contest that was held
+    reads as it did, and one that nobody held now reads as held, in the
+    sentence her page already has for a held contest.
+
+    The refusals, each writing nothing: no session → 401; a body carrying
+    anything beyond the reason → 422; an invisible reason → 422 with words;
+    an appeal this seat cannot see → 404 FLAT (`_FLAT_MISS_APPEAL`); an
+    appeal answered already → 409 with the store's sentence; the seat that
+    holds it already → 409, and a seat she contests → 403, each with the
+    refusal's code, sentence, `held_by` and `may_take_over`."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail=("taking an appeal over carries its reason: the person "
+                    "who held it, and the stranger who reads the record, are "
+                    "owed why it changed hands"))
+    with _conn() as conn:
+        try:
+            return take_over_appeal(conn, tenant_id=tenant_id,
+                                    appeal_id=str(appeal_id),
+                                    by=operator.handle, reason=body.reason)
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_APPEAL) from None
+        except CardBusy as busy:
+            raise _card_busy(busy) from None
+        except NotThisSeat as refused:
+            if refused.code == "already_yours":
+                raise HTTPException(status_code=409,
+                                    detail=refused.detail()) from None
+            raise _not_this_seat(refused) from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
 
@@ -3274,6 +3414,7 @@ def console_acknowledge_assignment(
         try:
             acknowledge_assignment(conn, tenant_id=tenant_id,
                                    card_id=str(row[0]),
+                                   assignment_id=str(assignment_id),
                                    now=datetime.now(timezone.utc))
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
@@ -3464,6 +3605,7 @@ def console_acknowledge_on_behalf(
         try:
             closed_for = acknowledge_on_behalf(
                 conn, tenant_id=tenant_id, card_id=str(row[0]),
+                assignment_id=str(assignment_id),
                 by=operator.handle, reason=body.reason,
                 now=datetime.now(timezone.utc))
         except ValueError as e:

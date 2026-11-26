@@ -59,7 +59,7 @@ from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT                              # Meridian Ridge (0001 seed)
 SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
-EP_ONCALL, EP_BACKUP = "+15550178", "+15550179"
+EP_ONCALL, EP_BACKUP = "+12015550178", "+12015550179"
 AFTER_HOURS = lambda now: "after_hours"  # noqa: E731
 KIND = "appeal_unanswered"
 VERIFIER = str(pathlib.Path(__file__).resolve().parents[3]
@@ -181,11 +181,20 @@ class _Clock(unittest.TestCase):
         return r.json()["tasks"]
 
     def _answer(self, appeal_id, outcome="covered"):
-        self._sign_in()
+        # (2026-11-22, issue #651: ~~self._sign_in()~~, SEAT: only the seat
+        # that holds her appeal answers it, read here from the record)
+        [(holder, question)] = self._q(
+            "SELECT routed_to, NOT concerns ? 'report_id' FROM spine.appeals "
+            "WHERE appeal_id = %s", appeal_id)
+        self._sign_in(holder)
+        body = {"outcome": outcome,
+                "reason": "Fictional: the notice reached her building."}
+        if question and outcome != "record_expired":
+            # (issue #651) a question with no object's answer names the
+            # cards it was checked against: none here
+            body["checked_cards"] = []
         r = self.client.post(f"/api/console/appeals/{appeal_id}/answer",
-                             json={"outcome": outcome,
-                                   "reason": "Fictional: the notice reached "
-                                             "her building."})
+                             json=body)
         self.client.cookies.clear()
         return r
 
@@ -724,8 +733,9 @@ class AppealClock(_Walks):
         appeal_id = contest["appeal_id"]
         self._age(appeal_id)
         seat = TestClient(app)
+        # (issue #651: ~~SEAT~~ the on-call that holds her appeal answers it)
         r = seat.post("/api/console/session/login",
-                      json={"handle": SEAT, "password": PW})
+                      json={"handle": ONCALL, "password": PW})
         self.assertEqual(r.status_code, 200, r.text)
         answered = {}
 
@@ -1333,8 +1343,9 @@ class AppealClock(_Walks):
         from packages.spine.api.app import app
         [appeal_id] = self._escalated_unpaged("clock-pagefirst", 1)
         seat = TestClient(app)
+        # (issue #651: ~~SEAT~~ the on-call that holds her appeal answers it)
         r = seat.post("/api/console/session/login",
-                      json={"handle": SEAT, "password": PW})
+                      json={"handle": ONCALL, "password": PW})
         self.assertEqual(r.status_code, 200, r.text)
         results, answered = {}, {}
 

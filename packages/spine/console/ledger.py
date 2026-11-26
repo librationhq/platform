@@ -159,6 +159,9 @@ SEAT_ACT_LITERALS = frozenset({
     "redirect.contact_attempted", "redirect.handoff_confirmed",
     "report.dispositioned", "restore_reach.resolved",
     "verification.class_selected",
+    # (2026-11-22, issue #651) a seat's take-over of an appeal, in the
+    # taker's own name; the machine's own route is `machine` by its type
+    "appeal.routed",
     # the five a human OR a machine may seal (MIXED_ACTOR_LITERALS)
     "delivery.endpoint_suppressed", "notice.expired", "route.resolved",
     "workorder.closed", "workorder.linked",

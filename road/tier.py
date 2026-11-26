@@ -17,6 +17,11 @@ While the map's `[trust] widening` is off (as the road lands) no class is widene
 It decides from statuses and path NAMES alone (`git diff --name-status --no-renames -z`: two trees). It never
 opens, stats or follows a changed path. A rename is a delete and an add. A path no rule names is UNKNOWN and
 carries the full weight. A path under the founder's wall is named in `reasons` by its rule, never by its name.
+A path that is, or runs through, a name a wall stands at, in any letter case or Unicode form a file system may
+fold (`fold`), is weighed as that wall too (`measure`): where names fold, git puts it in the wall's place (#721).
+The guard refuses names it cannot judge with the common Unicode 15.0 repertoire of the two supported toolchains.
+It also refuses a path some machine that clones this repository cannot write (`require_writable`, #747): it asks the
+suite, an attack and the founder for it (the walls it can keep from arriving are his), and never shows its name.
 `--changes`: a line that cannot be read makes the program exit 2; a name with a tab or a newline has no such form.
 
 The ONE place it reads file contents is `--tree <dir>`, and there only the test files of that checkout (the
@@ -24,7 +29,8 @@ base's: `packages/*/tests/**/*.py`, `web/src/**/*.test.*`; never one whose own n
 a changed path of class PROSE or TOOL whose path or base name one of them names needs the suite ("named by
 <test file>"). Their words are collected once per run. If the scan cannot run, the suite is needed.
 Standard library only; runs on Python 3.12."""
-import argparse, json, os, re, subprocess, sys, tomllib
+import argparse, json, os, re, subprocess, sys, tomllib, unicodedata
+from bisect import bisect_right
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -105,8 +111,198 @@ def _norm(path):
     return "/".join(out)
 
 
-def classify(path, m):
-    """-> (class, rule or None). First matching rule wins."""
+# The road gate uses Python 3.12 (UCD 15.0); checks uses Python 3.14
+# (UCD 16.0). Compare only scalar values both can represent. This sorted
+# delta records assigned scalar intervals in the Python 3.14 Unicode
+# database that are unassigned in Python 3.12's database. It is derived
+# from unicodedata.category, excluding Cn and Cs in both versions.
+# Use only these two Unicode data versions until their common repertoire
+# and normalization are deliberately checked again.
+_PORTABLE_DATABASES = {"15.0.0", "16.0.0"}
+_ASSIGNED_AFTER_15 = (
+    (0x897, 0x897),
+    (0x1B4E, 0x1B4F),
+    (0x1B7F, 0x1B7F),
+    (0x1C89, 0x1C8A),
+    (0x2427, 0x2429),
+    (0x2FFC, 0x2FFF),
+    (0x31E4, 0x31E5),
+    (0x31EF, 0x31EF),
+    (0xA7CB, 0xA7CD),
+    (0xA7DA, 0xA7DC),
+    (0x105C0, 0x105F3),
+    (0x10D40, 0x10D65),
+    (0x10D69, 0x10D85),
+    (0x10D8E, 0x10D8F),
+    (0x10EC2, 0x10EC4),
+    (0x10EFC, 0x10EFC),
+    (0x11380, 0x11389),
+    (0x1138B, 0x1138B),
+    (0x1138E, 0x1138E),
+    (0x11390, 0x113B5),
+    (0x113B7, 0x113C0),
+    (0x113C2, 0x113C2),
+    (0x113C5, 0x113C5),
+    (0x113C7, 0x113CA),
+    (0x113CC, 0x113D5),
+    (0x113D7, 0x113D8),
+    (0x113E1, 0x113E2),
+    (0x116D0, 0x116E3),
+    (0x11BC0, 0x11BE1),
+    (0x11BF0, 0x11BF9),
+    (0x11F5A, 0x11F5A),
+    (0x13460, 0x143FA),
+    (0x16100, 0x16139),
+    (0x16D40, 0x16D79),
+    (0x18CFF, 0x18CFF),
+    (0x1CC00, 0x1CCF9),
+    (0x1CD00, 0x1CEB3),
+    (0x1E5D0, 0x1E5FA),
+    (0x1E5FF, 0x1E5FF),
+    (0x1F8B2, 0x1F8BB),
+    (0x1F8C0, 0x1F8C1),
+    (0x1FA89, 0x1FA89),
+    (0x1FA8F, 0x1FA8F),
+    (0x1FABE, 0x1FABE),
+    (0x1FAC6, 0x1FAC6),
+    (0x1FADC, 0x1FADC),
+    (0x1FADF, 0x1FADF),
+    (0x1FAE9, 0x1FAE9),
+    (0x1FBCB, 0x1FBEF),
+    (0x2EBF0, 0x2EE5D),
+)
+
+
+class PortableNameError(ValueError):
+    """A Git path cannot be judged under the common Unicode policy."""
+
+
+def _require_portable_database():
+    if unicodedata.unidata_version not in _PORTABLE_DATABASES:
+        raise PortableNameError("portable Unicode comparison needs Unicode data 15.0 or 16.0")
+
+
+def require_portable_name(path):
+    _require_portable_database()
+    for character in path:
+        if character.isascii():
+            continue
+        cp = ord(character)
+        index = bisect_right(_ASSIGNED_AFTER_15, (cp, 0x10FFFF)) - 1
+        if unicodedata.category(character) in ("Cn", "Cs") or (
+            index >= 0 and cp <= _ASSIGNED_AFTER_15[index][1]
+        ):
+            # A name might belong to the founder. Keep both the name and
+            # its unsupported character out of diagnostics.
+            raise PortableNameError("name contains a character outside portable Unicode 15.0")
+
+
+# #747: what every machine that clones this repository can write, measured on the agents' Mac (APFS, git 2.56.1): a
+# path arrives while the clone's folder and the path together are at most 1,023 bytes of UTF-8 as stored; a name may be
+# 255 UTF-16 units there and 255 BYTES on Linux, where the workflows run; a symbolic link whose target is 1,024 bytes or
+# more stops a clone; git refuses a name that folds to `.git`, and `git~1`, and a tree holding one aborts the clone.
+# The bound leaves 511 bytes for the clone's folder (the largest in use is 137) and is far above main's longest
+# path (77). A whole path is taken in the longer of its stored and its decomposed UTF-8 form (a tree may hold either);
+# a name is held to 255 bytes as stored (Linux) and 255 UTF-16 units once decomposed (HFS+ stores names so).
+PATH_BOUND, NAME_BOUND = 512, 255
+
+
+class UnwritablePathError(PortableNameError):
+    """A path some machine that clones this repository cannot write."""
+
+
+def _bytes(text):
+    return max(len(text.encode("utf-8", "surrogateescape")),
+               len(unicodedata.normalize("NFD", text).encode("utf-8", "surrogateescape")))
+
+
+def require_writable(path):
+    """Refuse a path longer than PATH_BOUND bytes, a name longer than NAME_BOUND bytes (or UTF-16 units once
+    decomposed), or a name git refuses to write (it folds to `.git`, or is `git~1`). The message never holds the name: it may be the founder's."""
+    require_portable_name(path)
+    p = _norm(path) or path
+    if _bytes(p) > PATH_BOUND:
+        raise UnwritablePathError(f"a path longer than {PATH_BOUND} bytes: a machine that clones this repository may not write it")
+    for seg in p.split("/"):
+        if (len(seg.encode("utf-8", "surrogateescape")) > NAME_BOUND
+                or len(unicodedata.normalize("NFD", seg).encode("utf-16-le", "surrogatepass")) // 2 > NAME_BOUND):
+            raise UnwritablePathError(f"a name longer than {NAME_BOUND} bytes: a machine that clones this repository may not write it")
+        if fold(seg) in (".git", "git~1"):
+            raise UnwritablePathError("a name git refuses to write (.git or git~1 in some form): a clone of it stops")
+
+
+def require_writable_target(target):
+    """A symbolic link's target: at most PATH_BOUND bytes (at 1,024 the agents' Mac cannot make the link)."""
+    if _bytes(target) > PATH_BOUND:
+        raise UnwritablePathError(f"a symbolic link whose target is longer than {PATH_BOUND} bytes: a clone of it stops")
+
+
+# Code points a file system may read away (Unicode's Default_Ignorable_Code_Point; HFS+ and Linux casefold drop them).
+_IGNORABLE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e"
+                        "\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8"
+                        "\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
+
+
+def fold(path):
+    """Return the road's comparison key for supported names, segment by segment.
+
+    Decompose compatibility forms, drop ignorable and format characters,
+    case-fold, decompose again and strip trailing dots and spaces. These
+    comparisons cover the name equivalences measured for this guard.
+    """
+    require_portable_name(path)
+
+    def one(seg):
+        s = "".join(c for c in unicodedata.normalize("NFKD", seg)
+                    if not _IGNORABLE.match(c) and unicodedata.category(c) != "Cf")
+        s = unicodedata.normalize("NFKD", s.casefold())
+        return s.rstrip(". ") or s
+    return "/".join(one(seg) for seg in path.split("/"))
+
+
+_held = {}  # id(rules) -> (rules, [(folded-name regex, exact-name regex, rule)] of the folders that hold a rule)
+
+
+def _folders(m):
+    """The folders an any-case rule's glob names before its last segment (`road` of `road/**`, `.claude` at any
+    depth of `**/.claude/**`): a file, link or submodule in such a folder's place replaces what the rule walls."""
+    rules = m["rules"]
+    if id(rules) not in _held or _held[id(rules)][0] is not rules:
+        out = []
+        for r in (r for r in rules if _any_case(r["class"])):
+            segs = r["glob"].split("/")
+            deep = segs[0] == "**"
+            for i in range(1 + deep, len(segs)):
+                if "**" in segs[i - 1]:
+                    break
+                glob = "/".join(segs[:i])
+                out.append((_glob_re(glob, True), _glob_re(glob, False), r))
+        _held[id(rules)] = (rules, out)
+    return _held[id(rules)][1]
+
+
+def _through(p, m):
+    """The any-case rules whose place the path `p` takes where a file system folds names, read through `fold`, in
+    order from the root: for each node (each folder on the way, and the path itself) the first rule its folded name
+    matches (a folder where a wall file was, or the wall path itself); and, for the path itself, each rule whose
+    folder its folded name is (a file, link or submodule where that folder was). A twin of a folder ON THE WAY
+    takes no place: its files join the folder's, and the path itself says what they become."""
+    segs, found = p.split("/"), []
+    folded = [fold(s) for s in segs]
+    walls = [r for r in m["rules"] if _any_case(r["class"])]
+    for i in range(1, len(segs) + 1):
+        name = "/".join(folded[:i])
+        found += [r for r in walls if r["re"].fullmatch(name)][:1]  # the first, as for any path
+    return found + [r for f, _exact, r in _folders(m) if f.fullmatch("/".join(folded))]
+
+
+def measure(path, m):
+    """-> (class, rule or None, needs). The first rule that matches the path gives its own class. A path that is,
+    or runs through, a name a wall (or a floor) stands at, in any letter case or Unicode form a file system may
+    fold, is ALSO that wall: on such a file system git puts it in the wall's place. Its needs are then its own
+    class's and every such wall's together, and its class is the heaviest such wall (the founder's own first)
+    whenever that adds a need or takes the path off trust's ladder."""
+    require_writable(path)
     p = _norm(path)
     klass, rule = "UNKNOWN", None
     if p:
@@ -116,7 +312,33 @@ def classify(path, m):
                 break
     if not _any_case(klass) and any(ord(c) < 32 or ord(c) == 127 for c in path):
         klass, rule = "UNKNOWN", None  # a control character in a name: never a light class
-    return klass, rule
+    needs = set(NEEDS[klass])
+    stood = [r for r in (_through(p, m) if p else []) if r["class"] != klass]
+    for r in stood:
+        needs |= set(NEEDS[r["class"]])
+    heaviest = max(stood, key=lambda r: (r["class"] == "WALL-FOUNDER", len(NEEDS[r["class"]])), default=None)
+    if heaviest and klass != "WALL-FOUNDER" and (heaviest["class"] == "WALL-FOUNDER" or needs != set(NEEDS[klass])
+                                                 or klass in LADDER_CLASSES):  # trust never moves a floor's place
+        klass, rule = heaviest["class"], heaviest
+    return klass, rule, tuple(f for f in FLAGS if f in needs)
+
+
+def classify(path, m):
+    """-> (class, rule or None): `measure` without the needs."""
+    return measure(path, m)[:2]
+
+
+def twins(paths):
+    """The names a tree holding `paths` (files, links, submodules) cannot hold where a file system folds names:
+    -> sorted [[name, name, ...]], one list for each set of two or more distinct nodes whose names `fold` to one
+    (given where they first meet: their folders are the same), and [name, name + "/"] for a name that is both a
+    file and a folder."""
+    files, groups = set(paths), {}
+    folders = {"/".join(p.split("/")[:i]) for p in files for i in range(1, p.count("/") + 1)}
+    for n in files | folders:
+        groups.setdefault(fold(n), set()).add(n)
+    out = [sorted(g) for g in groups.values() if len(g) > 1 and len({n.rpartition("/")[0] for n in g}) == 1]
+    return sorted(out + [[n, n + "/"] for n in files & folders])
 
 
 def read_tests(tree, m):
@@ -159,17 +381,28 @@ def named_by(path, tests):
 def compute(changes, m, trust_states=None, tests=None):
     """changes: (status, path). trust_states: class -> "EVERY" or "AFTER" (None: every class EVERY).
     tests: None (no --tree), read_tests()'s result, or UNREADABLE."""
+    _require_portable_database()
     classes, reasons, unknown = Counter(), {f: [] for f in FLAGS}, []
     held = False  # some path needs its attack BEFORE the merge
     for _status, path in changes:
-        klass, rule = classify(path, m)
+        try:
+            klass, rule, wants = measure(path, m)
+            shown = f"<founder's path: {rule['glob']}>" if klass == "WALL-FOUNDER" else path
+        except UnwritablePathError:
+            # The mandatory fast scan refuses it. It can keep every wall from arriving: the founder's, with the rest.
+            klass, wants = "UNKNOWN", ("suite", "attack", "founder")
+            shown = "<path a clone cannot write>"
+        except PortableNameError:
+            # The mandatory fast scan refuses this metadata. The planner
+            # can still name the other paths without showing this one.
+            klass, wants = "UNKNOWN", NEEDS["UNKNOWN"]
+            shown = "<name outside portable Unicode 15.0>"
         classes[klass] += 1
-        shown = f"<founder's path: {rule['glob']}>" if klass == "WALL-FOUNDER" else path
         if klass == "UNKNOWN":
-            unknown.append(path)
-        for flag in NEEDS[klass]:
+            unknown.append(shown)
+        for flag in wants:
             reasons[flag].append(shown)
-        if "attack" in NEEDS[klass] and not (klass in LADDER_CLASSES and (trust_states or {}).get(klass) == "AFTER"):
+        if "attack" in wants and not (klass in LADDER_CLASSES and (trust_states or {}).get(klass) == "AFTER"):
             held = True
         if klass in FREE_CLASSES and tests is not None:
             namer = None if tests is UNREADABLE else named_by(path, tests)
@@ -225,23 +458,29 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if bool(a.changes) == bool(a.base and a.head) or (a.trust_at and a.changes):
         ap.error("give --base and --head (and, with them, --trust-at), or --changes")
+    changes = read_changes_file(a.changes) if a.changes else read_changes_git(a.base, a.head)
     m = load_map()
     tests = None
     if a.tree is not None:
         try:
+            for _status, path in changes:
+                require_portable_name(path)
             tests = read_tests(a.tree, m)
         except Exception:
             tests = UNREADABLE
-    changes = read_changes_file(a.changes) if a.changes else read_changes_git(a.base, a.head)
     result, trust_at = compute(changes, m, None, tests), None
     if not a.changes and result["needs"]["attack"]:  # has trust widened its classes? history is read only when it matters
         sys.path.insert(0, HERE)
         import trust
         trust_at = a.trust_at or a.base
-        states = {k: v["state"] for k, v in trust.final(trust.read_history(trust_at, ".", m["trust"]["since"]), m).items()}
-        result = compute(changes, m, states, tests)
-        if not a.trust_at:
-            result["line"] += "; trust was read at the change's own base (no --trust-at given)"
+        try:
+            states = {k: v["state"] for k, v in trust.final(trust.read_history(trust_at, ".", m["trust"]["since"]), m).items()}
+        except trust.tier.PortableNameError:
+            result["line"] += "; an unsupported name in history prevents trust from widening"
+        else:
+            result = compute(changes, m, states, tests)
+            if not a.trust_at:
+                result["line"] += "; trust was read at the change's own base (no --trust-at given)"
     result["trust_at"] = trust_at
     print(json.dumps(result, indent=1))
     return 0
