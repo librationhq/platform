@@ -75,12 +75,9 @@ class InSourceTestTest(unittest.TestCase):
             "import.meta.vitest?.test('labels a flood', () => { throw new Error('fictional defect') })\n"),
     }
 
-    @unittest.expectedFailure
     def test_an_in_source_test_that_never_runs_is_refused_or_named(self):
         """FINDING OPEN (issue 976): vitest's in-source tests in product code never run, and nothing says so.
 
-        EXPECTED_FAILURE: the census takes import.meta.vitest for a use of vitest's API, so a test registered through it in a product script under web/, which web/vitest.config.ts does not collect, is refused (part two of the split of pull request 981, issue 976)
-        EXPECTED_FAILURE_PATH: packages/spine/tests/web_marks.py
         """
         self._an_in_source_test_that_never_runs_is_refused_or_named()
 
