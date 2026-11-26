@@ -333,6 +333,11 @@ export function ReportPage() {
           <p className="dim"><small>DRAFT — not seated</small></p>
         </form>
       )}
+      {/* #528: any person may ask a named human what the campus holds or
+          did about her. After the guidance, outside the banner. H-29 is
+          the founder's DRAFT (ruling 69). */}
+      <p><a href="/ask">Ask a person at the campus</a>{' '}
+        <small>DRAFT — not seated</small></p>
     </main>
   )
 }

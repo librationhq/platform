@@ -827,6 +827,8 @@ main.console {
 .console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
 .console .ledger-cutoff-controls button { min-height: 44px; }
 .console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
+/* issue 528: a record request's words keep her line breaks and never overflow */
+.console .askwords { white-space: pre-wrap; overflow-wrap: anywhere; }
 .console .ledger-cutoff-result dl { margin: 0; }
 .console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
 .console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
