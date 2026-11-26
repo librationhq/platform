@@ -65,13 +65,10 @@ ONCALL = "fictional-due-oncall"
 #: the worker's 30 s beat, so it has passed by the beat after the one that
 #: discovers her.
 D6_AHEAD = 8
-#: D7: how far ahead her render is dated, and how much of that lead beat 2
-#: must still have when it BEGINS for its handover to be decided. The
-#: worker's beat runs the handoff organ first, and pass 1e comes after only
-#: its discovery passes, so a beat that begins with this much left reaches
-#: pass 1e with her callback still ahead.
+#: D7: how far ahead her render is dated. Its handover is decided only when
+#: beat 2 has ENDED before her callback's moment: then the pass that hands
+#: her over ran while she was still ahead, whatever the beat's speed.
 D7_AHEAD = 20
-HANDOVER_MARGIN = 10
 #: D9: how far behind the database's clock the handoff organ's own
 #: statements read it (a day), and how far ahead her render is dated (two
 #: days): far enough from either boundary that no run can lose them, so only
@@ -618,9 +615,8 @@ class FoldSealsWhatIsDue(unittest.TestCase):
 
     def test_D7_once_the_clock_passes_her_callback_seals_and_the_human_keeps_it(self):  # noqa: E501
         """Her render dated `D7_AHEAD` seconds ahead. Beat 1 discovers her;
-        beat 2, if it begins with at least `HANDOVER_MARGIN` seconds of her
-        lead left, hands her to the on-call (`manual_required /
-        clock_uncertain`, one page). Then the clock passes the moment (the
+        beat 2, if it ends before her callback's moment, hands her to the
+        on-call (`manual_required / clock_uncertain`, one page). Then the clock passes the moment (the
         named instant) and beat 3 folds; beat 4, whose handoff organ is the
         first to see the seal, follows. Her callback is sealed with a
         `recorded_at` at or after its moment, its predecessor reads
@@ -628,21 +624,25 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         `clock_uncertain`, the one page, no automatic contact, and no
         attempt by the organ to take her back (0127: only the two seam
         outages return to the automatic path). The checks that hold at any
-        speed come first; the handover and the human's keeping are decided
-        only when beat 2 began with the margin left, and are then named as
-        the product's. A run whose beat 2 began with less decided nothing
-        about them, and fails last, saying so, with the numbers only."""
+        speed come first. The handover and the human's keeping are decided
+        only when beat 2 ended, on the database's clock, before her
+        callback's moment: every step of its pass 1e then ran while she was
+        still ahead, so a correct product must have handed her over, and a
+        failure is named as the product's. A run whose beat 2 ended at or
+        after her moment may have run that pass after it, when a correct
+        product rightly hands nobody over; it decided nothing about them,
+        and fails last, saying so, with the numbers only."""
         fake, card, at = self._campus_with_her_callback_ahead(D7_AHEAD)
         clocks = []
         for n in (1, 2):
             beat, ran = self._beat_on_the_clock(fake, f"fictional-due-d7-{n}")
             clocks.append(ran)
         s2 = self._state(card, beat)
-        left = (at - clocks[1][0]).total_seconds()
+        left = (at - clocks[1][1]).total_seconds()
         split = (f"her callback dated {at}; " + "; ".join(
             f"beat {i + 1} ran on the database's clock from {a} to {b}"
             for i, (a, b) in enumerate(clocks))
-            + f"; beat 2 began {left:.3f} s before her callback's moment")
+            + f"; beat 2 ended {left:.3f} s before her callback's moment")
         # PROPERTY, at any speed: never two pages, never both a page and an
         # automatic contact, and no refusal of her episode
         self.assertEqual(
@@ -651,7 +651,7 @@ class FoldSealsWhatIsDue(unittest.TestCase):
             (True, False, []),
             "beat 2 paged twice, both paged and contacted her, or its handoff "
             f"organ was refused on her episode: {s2}; " + split)
-        decided = left >= HANDOVER_MARGIN
+        decided = left > 0
         if decided:
             # PROPERTY (D5's second, on a shorter lead): one beat after the
             # beat that discovered her, her callback still ahead, she is
@@ -660,9 +660,9 @@ class FoldSealsWhatIsDue(unittest.TestCase):
                 (s2["phase"], s2["reason"], s2["pages"], s2["attempts"],
                  s2["callback_folded"]),
                 ("manual_required", "clock_uncertain", 1, 0, False),
-                f"beat 2 began with her callback {left:.3f} s ahead of the "
-                "database's clock and did not hand her to the on-call: "
-                f"{s2}; " + split)
+                f"beat 2 ended with her callback {left:.3f} s ahead of the "
+                "database's clock, so its pass 1e ran while she was ahead, "
+                f"and it did not hand her to the on-call: {s2}; " + split)
         self.conn.execute("SELECT pg_sleep_until(%s)", (at,))
         beat = gh.cutc_beat(self, fake, "fictional-due-d7-3")
         s3 = self._state(card, beat)
@@ -711,9 +711,9 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         # what this run decided: read last, the numbers only
         if not decided:
             self.fail("this run decided nothing about the handover or the "
-                      f"human's keeping: beat 2 began {left:.3f} s before her "
-                      f"callback's moment, and they are decided only with at "
-                      f"least {HANDOVER_MARGIN} s left; " + split)
+                      f"human's keeping: beat 2 ended {-left:.3f} s after her "
+                      "callback's moment, and they are decided only when it "
+                      "ends before it; " + split)
 
     def test_D8_with_no_on_call_contact_the_episode_says_so_and_no_page_is_made(self):  # noqa: E501
         """0127's existing rule for a manual episode on a campus with no
