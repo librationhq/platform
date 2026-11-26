@@ -1570,6 +1570,20 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # restates both lists too, and whichever lands second carries the other's
     # entries).
     "0147": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # Issue #635 (a_contested_handling_has_its_own_answers): its ONE drop is
+    # 0103's shape, a closed CHECK restated whole and WIDENED: 0004's
+    # `appeals_answer_class_check` keeps its four answers in their order and
+    # gains two, handling_stands and handling_was_wrong, the answers to a
+    # contest of her report's handling. Nothing is taken away and every
+    # stored row keeps its meaning; the ADD is not NOT VALID, so it applies
+    # only where every stored class is admitted. Re-witnessed, as 0103's
+    # vocabulary is in a test module of its own, by
+    # test_contest_answer_true_of_handling.py's test 7 (the live CHECK, the
+    # organ's OUTCOMES and the route's Literal read as one list; a word
+    # outside it refused by name; the statement run again over stored
+    # answers, changing none). The number is taken at the landing; re-key
+    # with the migration.
+    "0148": ["DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1733,6 +1747,10 @@ KNOWN_WIDENINGS = {
     # them, join 0142's five subjects (re-key with the migration).
     ("0147", "spine.pages.subject_kind", "0142",
      ("record_request_flood", "record_request_unanswered")),
+    # issue #635: the two answers to a contest of her report's handling
+    # join 0004's four (re-key with the migration).
+    ("0148", "spine.appeals.answer_class", "0004",
+     ("handling_stands", "handling_was_wrong")),
 
     ("0031", "spine.releases.kind", "0005", ("graph",)),
     ("0070", "spine.delivery_projections.state", "0006",

@@ -273,6 +273,7 @@ from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
 from packages.spine.reasons import has_visible_character
+from packages.spine.statespec.model import REOPENABLE
 from packages.spine.tenancy import assert_session_tenant
 
 #: Registry seed #19 (GROUNDWORK §7d, ratified wholesale D-048): the appeal
@@ -280,9 +281,23 @@ from packages.spine.tenancy import assert_session_tenant
 #: replaces a constant rather than a design.
 APPEAL_BURST = {"window_seconds": 24 * 60 * 60}
 
-#: 0004's `answer_class` CHECK, in its order.
-OUTCOMES = ("covered", "should_have_been", "correctly_not_covered",
-            "record_expired")
+#: ~~0004's `answer_class` CHECK, in its order.~~ (2026-11-26, issue #635,
+#: first slice:) the answers a seat may give, in the order of the
+#: `answer_class` CHECK that 0004 stated and #635's migration
+#: (`*_a_contested_handling_has_its_own_answers.sql`) restates, and of the
+#: console's `AppealAnswerIn.outcome`: one list in three homes, read together
+#: by `test_contest_answer_true_of_handling`. Two named kinds:
+#: `COVERAGE_OUTCOMES` answer "should I have been told?" (0004's question,
+#: and the only kind a question with no object takes); `HANDLING_OUTCOMES`
+#: answer a contest of her report's handling (the names recommended to the
+#: founder on #627). `record_expired` is shared by both. This slice adds
+#: answers and takes none away: a contest of her report can still be
+#: answered in coverage words (her contest may be "I was not told"; #627
+#: decides whether that stays).
+COVERAGE_OUTCOMES = ("covered", "should_have_been", "correctly_not_covered")
+HANDLING_STANDS, HANDLING_WAS_WRONG = "handling_stands", "handling_was_wrong"
+HANDLING_OUTCOMES = (HANDLING_STANDS, HANDLING_WAS_WRONG)
+OUTCOMES = (*COVERAGE_OUTCOMES, "record_expired", *HANDLING_OUTCOMES)
 
 #: The person's words — the hand's, under the DRAFT mark (ruling 252).
 #: ~~"You said this was wrong. A named human holds that: {who}."~~ — the
@@ -305,6 +320,11 @@ OUTCOME_WORDS = {
     "correctly_not_covered": "you were correctly not covered",
     # canon: cited by POLICY, never by the record's own dates (W8-P3c)
     "record_expired": "the record has expired under {policy}",
+    # (2026-11-26, issue #635) a contest of her report's handling: the
+    # hand's drafts under the mark (ruling 252), his to seat or strike on
+    # his review page (ruling 323); neither promises a correction
+    HANDLING_STANDS: "the way your report was handled was right",
+    HANDLING_WAS_WRONG: "the way your report was handled was wrong",
 }
 #: Her page's "why not", one sentence per outcome `OUTCOMES` names — the
 #: founder's ruling 263 of 2026-10-13, as selected: "Seated sentences per
@@ -322,6 +342,14 @@ WHY_NOT = {
                              "not where you were, so no notice went to you.",
     "record_expired": "We no longer keep the record that would show what "
                       "happened, so we cannot say more than this.",
+    # (2026-11-26, issue #635) one sentence per handling answer (ruling
+    # 263), the hand's DRAFTS under the mark (ruling 252): "what you said"
+    # ties the finding to her contest, and "had been" to the moment it was
+    # checked; neither speaks of a notice or promises a correction
+    HANDLING_STANDS: "The person who checked what you said found that your "
+                     "report had been handled correctly.",
+    HANDLING_WAS_WRONG: "The person who checked what you said found that "
+                        "your report had been handled wrongly.",
 }
 
 
@@ -1097,6 +1125,23 @@ SHIELD_SEAT = ("A shield seat stands outside the dispatch and approval chain, "
                "seat must. Nothing was written.")
 ANSWERED_ALREADY = ("this appeal is answered already, and an answer is "
                     "sealed (0112)")
+#: (2026-11-26, issue #635, first slice) the three refusals of a handling
+#: answer, each a routine 409 a seat reads; nothing is written. KIND: a
+#: question with no object has no handling to answer. STILL_CLOSED: "was
+#: wrong" is sealed only once a seat has reopened her report for correction,
+#: so her page never says "was wrong" beside a closed verdict with nobody
+#: tasked (ruling 117). CORRECTED: "was right" is never sealed on a report
+#: reopened for correction or returned to triage as a verdict error.
+HANDLING_KIND = (
+    "a question with no object is answered in one of "
+    + ", ".join(COVERAGE_OUTCOMES) + " or record_expired; "
+    + " and ".join(HANDLING_OUTCOMES) + " answer a contest of a report")
+HANDLING_STILL_CLOSED = (
+    "her report is still closed; reopen it for correction (the card's "
+    "…/reopen) before answering that its handling was wrong")
+HANDLING_CORRECTED = (
+    "her report was reopened for correction, or its verdict was found to be "
+    "the error, so its handling is not answered as right")
 
 
 #: How long a seat's answer or take-over waits for the acts on her report's
@@ -1452,6 +1497,36 @@ def _named_cards(cur, tenant_id, cards, since, by, appeal_id):
                           may_take_over=False)
 
 
+def _handling_answerable(cur, tenant_id, card_id, anchored, outcome):
+    """A handling answer's three refusals (issue #635, first slice), read
+    after the seat checks and before every card or policy check, under the
+    card lock `_hold_cards` already holds for a contest of a report (no
+    second lock, no new order). Each raises `ValueError`, which the route
+    answers 409 with its sentence; nothing is written. A question with no
+    object has no handling (`HANDLING_KIND`). "Was wrong" while her card's
+    base is still one the reopen row starts from (`REOPENABLE`) is
+    `HANDLING_STILL_CLOSED`. "Was right" once her card is reopened for
+    correction, or carries a staged verdict error (the mark her page's
+    `REENTERED_TRIAGE` reads), is `HANDLING_CORRECTED`. Decided under the
+    founder's standing delegation and recorded on #635 and #627."""
+    if not anchored:
+        raise ValueError(HANDLING_KIND)
+    cur.execute(
+        "SELECT c.base, EXISTS (SELECT 1 FROM spine.event_staging s "
+        "WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
+        "AND s.literal = 'card.reterminalized' "
+        "AND s.payload ? 'verdict_error') "
+        "FROM spine.cards c WHERE c.tenant_id = %s AND c.card_id = %s",
+        (tenant_id, card_id))
+    base, verdict_error = cur.fetchone()
+    if outcome == HANDLING_WAS_WRONG and base in {b.value for b in
+                                                  REOPENABLE}:
+        raise ValueError(HANDLING_STILL_CLOSED)
+    if outcome == HANDLING_STANDS and (
+            base == "reopened_for_correction" or verdict_error):
+        raise ValueError(HANDLING_CORRECTED)
+
+
 def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
                   outcome: str, reason: str, policy: str | None = None,
                   checked_cards: list[str] | None = None) -> dict:
@@ -1469,7 +1544,13 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     the sealed answer carries them, and a holder with its own act on a named
     card from before she asked is refused, so another seat must take the
     appeal over. A contest of a report names no card: it is checked against
-    her report's own.)"""
+    her report's own.)
+
+    (2026-11-26, issue #635, first slice: a contest of her report may also
+    be answered in `HANDLING_OUTCOMES`; right after the seat checks, a
+    handling answer is refused on a question with no object, "was wrong" on
+    a report still closed, and "was right" on one reopened for correction or
+    found a verdict error (`_handling_answerable`).)"""
     if outcome not in OUTCOMES:
         raise ValueError(f"an appeal is answered in one of {OUTCOMES}")
     if not has_visible_character(by):
@@ -1500,6 +1581,8 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         if held_by != by:
             raise NotThisSeat("not_yours", NOT_YOURS, held_by=held_by,
                               may_take_over=True)
+        if outcome in HANDLING_OUTCOMES:
+            _handling_answerable(cur, tenant_id, card_id, anchored, outcome)
         if anchored and checked_cards is not None:
             raise ValueError(
                 "a contest of a report is checked against her report's own "
