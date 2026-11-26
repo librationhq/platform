@@ -2,6 +2,7 @@
 from datetime import date
 from pathlib import Path
 import re
+from stat import S_ISLNK, S_ISREG
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -33,11 +34,11 @@ class ConsoleScreenCensus(unittest.TestCase):
             for filename in files:
                 path = folder / filename
                 name = path.relative_to(console).as_posix()
-                if path.is_symlink():
+                mode = path.lstat().st_mode
+                if S_ISLNK(mode):
                     errors.append(f"unsupported linked console path: {name}")
-                elif (path.suffix in SCRIPT_SUFFIXES
-                      and not filename.endswith(EXCLUDED_SUFFIXES)
-                      and path.is_file(follow_symlinks=False)):
+                elif (S_ISREG(mode) and path.suffix in SCRIPT_SUFFIXES
+                      and not filename.endswith(EXCLUDED_SUFFIXES)):
                     sources.add(name)
 
         dated = set()
