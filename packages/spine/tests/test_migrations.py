@@ -1550,8 +1550,8 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the beat and the console), G1 (0127's refusals of clock_uncertain on a
     # live episode with a past origin and on an episode manual for another
     # reason), D1 (a callback that only waited one fold is never moved or
-    # refused) and D6 (a lead shorter than a beat is never manual). The
-    # number is provisional; re-key with the migration.
+    # refused) and D6 (a lead shorter than a beat is never manual). It
+    # landed as 0146, and a landed migration is never renumbered.
     "0146": ["CREATE OR REPLACE FUNCTION"],
 }
 
