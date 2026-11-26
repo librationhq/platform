@@ -1002,6 +1002,10 @@ class ReleaseBundleRefusals(_MigrationReleaseFixture):
                 (bundle / rel).write_text('fiction\n')
                 error = self.refused(words, bundle, named)
                 self.assertTrue(error.isascii() and error.rstrip('\n').isprintable(), ascii(error))
+        with self.subTest('empty directory'):
+            bundle, named = self.bundle('empty-directory')
+            (bundle / 'db' / ('\x1b[2K\r' + verified)).mkdir()
+            self.refused("bundle holds an unlisted path $'db/\\033[2K\\r" + verified + "'", bundle, named)
 
     def test_f6b_accepted_lines_stand_where_they_say(self):
         bundle, named = self.bundle()
