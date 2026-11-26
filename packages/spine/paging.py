@@ -136,7 +136,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     # ── the STALE arm, window-blind: overdue pages seal exactly once ──
     # (#892, round three: never an unread page that has ENDED because
     # nothing it named still waits: no page is owed for it)
-    from packages.spine.unread import page_not_ended
+    from packages.spine.unread import page_not_ended, still_owed
     with conn.cursor() as cur:
         cur.execute(
             "SELECT page_id, subject_kind, subject_id, card_id, "
@@ -149,6 +149,14 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     for page_id, subject_kind, subject_id, card_id, deadline in overdue:
         with conn.transaction():
             with conn.cursor() as cur:
+                # (#892) an unread page is re-read under its own lock before
+                # it is sealed: an open that emptied it after the pick above
+                # has ended it, and the record must never say a page went
+                # stale after everything it named was opened
+                if (subject_kind == "unread_reports"
+                        and not still_owed(cur, tenant_id=tenant_id,
+                                           page_id=str(page_id))):
+                    continue
                 cur.execute(
                     "UPDATE spine.pages SET stale_sealed_at = now() "
                     "WHERE tenant_id = %s AND page_id = %s "

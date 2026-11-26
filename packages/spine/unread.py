@@ -832,6 +832,18 @@ def end_if_nothing_waits(cur, *, tenant_id: str, page_id: str) -> bool:
     return cur.fetchone() is not None
 
 
+def still_owed(cur, *, tenant_id: str, page_id: str) -> bool:
+    """For the page lane's stale arm: under the page row's lock, end the
+    page if nothing it named still waits, then say whether it is still owed
+    (not ended). Read in statements of their own after the lock, so an end
+    written by an open while the arm waited is seen."""
+    end_if_nothing_waits(cur, tenant_id=tenant_id, page_id=page_id)
+    cur.execute("SELECT NOT EXISTS (SELECT 1 FROM spine.unread_batches WHERE "
+                "tenant_id = %s AND page_id = %s AND ended_at IS NOT NULL)",
+                (tenant_id, page_id))
+    return cur.fetchone()[0]
+
+
 def page_listed(alias: str = "p") -> str:
     """The dispatch lane's filter (round three, decision 3): an ended page is
     left off the lane only if no text of it was ever tried (nobody was told
@@ -945,18 +957,22 @@ def dispatch_entries(cur, *, tenant_id: str, page_ids: list[str]) -> list[dict]:
                 f"SELECT min(r.source_channel), floor(extract(epoch FROM "
                 f"now() - min({_ARRIVAL.format(r='r')})) / 60)::int, "
                 f"{_UNOPENED.format(card='%(c)s')}, "
-                f"{_TERMINAL.format(card='%(c)s')} "
+                f"(SELECT tc.base FROM spine.cards tc WHERE tc.tenant_id = "
+                f"%(t)s AND tc.card_id = %(c)s AND tc.base = ANY(%(terminals)s)) "
                 f"FROM spine.reports r WHERE r.tenant_id = %(t)s "
                 f"AND r.card_id = %(c)s",
                 {**params, "c": card_id})
-            channel, waited, unopened, terminal = cur.fetchone()
-            if terminal:
-                continue
+            channel, waited, unopened, closed = cur.fetchone()
+            # a report the page named that has since reached a terminal is
+            # listed by its own state (its base, the machine's word), never
+            # with D2: the on-call sees what became of each report named
             cards.append({"card_id": str(card_id), "channel": channel,
                           "waited_minutes": waited,
                           "opened": not unopened,
+                          "closed": closed,
                           "reason": (REASON_TEXT.format(minutes=waited)
-                                     if unopened else "")})
+                                     if unopened and closed is None
+                                     else "")})
         queued = 0
         if counted > 0:
             cur.execute(_QUEUED, {**params, "m": clock, "since": None})
