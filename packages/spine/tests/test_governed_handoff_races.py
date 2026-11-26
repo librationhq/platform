@@ -23,6 +23,67 @@ def encoded(value):
                       ensure_ascii=True, allow_nan=False).encode()
 
 
+FAKE_LOG = "packages.spine.triage.handoff_fake"
+NOT_ENROLLED = f"WARNING:{FAKE_LOG}:fixture file is not the enrolled store"
+NO_ENROLLMENT = f"WARNING:{FAKE_LOG}:fixture enrollment unavailable"
+
+
+def fresh_folder(case, prefix="fictional-handoff-enrollment-"):
+    folder = tempfile.TemporaryDirectory(prefix=prefix)
+    case.addCleanup(folder.cleanup)
+    return Path(folder.name).resolve()
+
+
+def enrollment_record(case, store_uuid, path, identity=None, **changed):
+    """A hand-written canonical enrollment naming `path` and its own lstat
+    identity unless `identity` (device, inode) is given."""
+    import os
+    named = os.lstat(path)
+    device, inode = identity or (named.st_dev, named.st_ino)
+    record = Path(fresh_folder(case)) / "enrollment.json"
+    record.write_bytes(encoded({
+        "schema": "emergency-handoff-enrollment/v1", "store_uuid": store_uuid,
+        "path": str(path), "device": device, "inode": inode, **changed}))
+    return record
+
+
+def enrolled_fake(path, store_uuid, enrollment):
+    from packages.spine.triage.handoff_fake import GovernedHandoffFake
+    return GovernedHandoffFake(path, store_uuid=store_uuid, enrollment=enrollment)
+
+
+def same_uuid_store(case, store_uuid):
+    """A fresh, lawfully enrolled store in its own folder that carries an
+    existing store's UUID: setup's minting patched, as nothing else can."""
+    from unittest import mock
+    from packages.spine.triage import handoff_fake
+    with mock.patch.object(handoff_fake, "_new_store_uuid", return_value=store_uuid):
+        path, made = handoff_fake.initialize_fake_store(
+            fresh_folder(case, "fictional-handoff-"),
+            enrollment=fresh_folder(case) / "enrollment.json")
+    case.assertEqual(made, store_uuid)
+    return path
+
+
+def swap_in(case, path, aside, substitute):
+    """Rename the store at `path` to `aside` (kept alive, so its inode is
+    never reused) and `substitute` onto `path`; no -wal or -shm may lie
+    beside either end of either rename."""
+    import os
+    for end in (path, aside, substitute):
+        for suffix in ("-wal", "-shm"):
+            case.assertFalse(os.path.lexists(f"{end}{suffix}"), f"{end}{suffix}")
+    os.rename(path, aside)
+    os.rename(substitute, path)
+
+
+def store_rows(path):
+    """Every row of a store file; `mode=rw` never creates a missing file."""
+    with closing(sqlite3.connect(Path(path).as_uri() + "?mode=rw", uri=True)) as conn:
+        return {name: conn.execute(f"SELECT * FROM {name}").fetchall()
+                for name in ("receipts", "calls", "store")}
+
+
 class GovernedFakeReceiptTest(unittest.TestCase):
     def setUp(self):
         self.fake_module = importlib.import_module(
@@ -30,12 +91,12 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="fictional-handoff-")
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name).resolve()
-        self.store_uuid = str(uuid4())
-        self.path = self.fake_module.initialize_fake_store(
-            self.directory, store_uuid=self.store_uuid,
+        self.enrollment = fresh_folder(self) / "enrollment.json"
+        self.path, self.store_uuid = self.fake_module.initialize_fake_store(
+            self.directory, enrollment=self.enrollment,
             refused_contact_refs=("fictional-refusing-desk",))
         self.fake = self.fake_module.GovernedHandoffFake(
-            self.path, store_uuid=self.store_uuid)
+            self.path, store_uuid=self.store_uuid, enrollment=self.enrollment)
         card, report = str(uuid4()), str(uuid4())
         rendered = (f"Fictional emergency handoff for card {card}; report "
                     f"{report}. Use the campus manual safety protocol.")
@@ -89,7 +150,7 @@ class GovernedFakeReceiptTest(unittest.TestCase):
     def test_reopen_and_same_payload_keep_first_entry_despite_new_permit(self):
         first = self.accept().receipt
         self.fake = self.fake_module.GovernedHandoffFake(
-            self.path, store_uuid=self.store_uuid)
+            self.path, store_uuid=self.store_uuid, enrollment=self.enrollment)
         later = dict(self.entry, permit_id=str(uuid4()), lease_generation=2,
                      entry_at_db="2026-01-01T00:00:20Z")
         result = self.fake.accept(json.dumps(self.request, indent=2).encode(),
@@ -247,13 +308,15 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         code = (
             "import os,sys; from packages.spine.triage.handoff_fake import "
             "GovernedHandoffFake; f=GovernedHandoffFake(sys.argv[1],"
-            "store_uuid=sys.argv[2]); r=f.accept(sys.argv[3].encode(),"
+            "store_uuid=sys.argv[2],enrollment=sys.argv[5]); "
+            "r=f.accept(sys.argv[3].encode(),"
             "entry=sys.argv[4].encode()); assert r.status=='accepted'; "
             "os._exit(23)")
         result = subprocess.run([sys.executable, "-B", "-c", code,
                                  str(self.path), self.store_uuid,
                                  encoded(self.request).decode(),
-                                 encoded(self.entry).decode()],
+                                 encoded(self.entry).decode(),
+                                 str(self.enrollment)],
                                 capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 23, result.stderr)
         recovered = self.lookup()
@@ -263,23 +326,29 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         self.assertEqual(len(self.rows()["receipts"]), 1)
 
     def test_missing_wrong_store_and_symlink_do_not_initialize_history(self):
+        # The older guard named beside each fake below is the one that
+        # refuses it: the missing path before its enrollment is read; the
+        # other two carry a record that the enrollment checks would accept.
         missing = self.directory / "absent.sqlite3"
-        fake = self.fake_module.GovernedHandoffFake(
-            missing, store_uuid=self.store_uuid)
+        fake = self.fake_module.GovernedHandoffFake(   # _regular_path
+            missing, store_uuid=self.store_uuid, enrollment=self.enrollment)
         self.assertEqual(fake.lookup(
             tenant_id=self.request["tenant_id"],
             attempt_id=self.request["attempt_id"],
             request_sha256="a" * 64).status, "unavailable")
         self.assertFalse(missing.exists())
-        wrong = self.fake_module.GovernedHandoffFake(
-            self.path, store_uuid=str(uuid4()))
+        other = str(uuid4())
+        wrong = self.fake_module.GovernedHandoffFake(   # the in-file UUID
+            self.path, store_uuid=other,
+            enrollment=enrollment_record(self, other, self.path))
         self.assertEqual(wrong.accept(encoded(self.request),
                                       entry=encoded(self.entry)).status,
                          "unavailable")
         link = self.directory / "linked.sqlite3"
         link.symlink_to(self.path)
-        linked = self.fake_module.GovernedHandoffFake(
-            link, store_uuid=self.store_uuid)
+        linked = self.fake_module.GovernedHandoffFake(   # _regular_path
+            link, store_uuid=self.store_uuid,
+            enrollment=enrollment_record(self, self.store_uuid, link))
         self.assertEqual(linked.accept(encoded(self.request),
                                        entry=encoded(self.entry)).status,
                          "unavailable")
@@ -290,7 +359,7 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         before = self.rows()
         with self.assertRaises(ValueError):
             self.fake_module.initialize_fake_store(
-                self.directory, store_uuid=str(uuid4()))
+                self.directory, enrollment=fresh_folder(self) / "enrollment.json")
         with closing(sqlite3.Connection(self.path)) as conn:
             for sql in ("DELETE FROM receipts", "UPDATE receipts SET receipt='{}'",
                         "DELETE FROM store", "DELETE FROM calls"):
@@ -335,6 +404,248 @@ class GovernedFakeReceiptTest(unittest.TestCase):
                 self.assertEqual(result.status, "conflict")
                 self.assertIsNone(result.receipt)
                 self.assertEqual(self.rows(), before)
+
+    # ── #539 (ruling 222): one enrolled store per fixture ──────────────────
+    def test_E539_F1_a_copy_put_back_after_a_contact_is_refused_and_nothing_is_written_into_it(self):
+        """#539 F1: a copy of the store taken before a contact is put back.
+
+        Failure modes: a copy of the store made before `accept` (or any other
+        file carrying the same in-file UUID) is renamed onto the store's
+        path after the contact; the fake reads it as the store, answers
+        `not_seen`, and a second `accept` makes the contact again and writes
+        it into the copy. Expected: `lookup`, `accept` and `accept` again
+        each answer `unavailable`, each with one warning "fixture file is
+        not the enrolled store"; the copy's receipts and calls stay empty;
+        the original, renamed aside, still holds exactly one receipt.
+        σ: remove the identity check before the open (`_connect` step 4) →
+        the copy answers `not_seen`, then `accepted` (handoff_fake.py).
+        Role: none (the SQLite fixture only). Real wait: none.
+        First RED on main 113f404f: the copy answered
+        ['not_seen', 'accepted', 'accepted'] (a second contact).
+        """
+        import os
+        import shutil
+        copy = self.directory / "fictional-copy.sqlite3"
+        shutil.copy2(self.path, copy)
+        self.assertEqual(self.accept().status, "accepted")
+        aside = self.directory / "fictional-original-aside.sqlite3"
+        swap_in(self, self.path, aside, copy)
+        self.assertNotEqual(os.lstat(self.path).st_ino, os.lstat(aside).st_ino)
+        with self.assertLogs(FAKE_LOG, "WARNING") as logs:
+            answers = [self.lookup().status, self.accept().status, self.accept().status]
+            self.assertEqual(answers, ["unavailable"] * 3)
+        rows = store_rows(self.path)
+        self.assertEqual((rows["receipts"], rows["calls"]), ([], []))
+        original = store_rows(aside)
+        self.assertEqual((len(original["receipts"]), [c[-1] for c in original["calls"]]),
+                         (1, ["accepted"]))
+        self.assertEqual(logs.output, [NOT_ENROLLED] * 3)
+
+    def test_E539_F2_a_fake_declared_with_another_fixtures_enrollment_path_or_uuid_is_refused(self):
+        """#539 F2: two fixtures, A (setUp's) and B, and fakes that mix them.
+
+        Failure modes: a fake declared with one fixture's path and another
+        fixture's enrollment, or with a store UUID its enrollment does not
+        name, opens a store the enrollment never enrolled. Cases and the
+        check that refuses each (`_connect`'s steps, handoff_fake.py):
+        (a) A's path and UUID with B's enrollment: step 3 (the record names
+        B's UUID and path); step 4 backs it up (B's device and inode are
+        not A's file's). (b) B's path and UUID with A's enrollment: step 3;
+        step 4 backs it up. (c) A's path and enrollment with another UUID:
+        step 3 (the record's UUID); the in-file UUID check (step 7) backs
+        it up. Expected: each answers `unavailable` to `lookup` and
+        `accept`, with one warning "fixture enrollment unavailable" each;
+        both stores' rows unchanged.
+        σ: drop step 3's `path`/`store_uuid` comparisons → (a) and (b)
+        still refuse at step 4 and (c) at step 7: a backed-up check, so
+        this σ is not red alone; σ: remove step 3's comparisons AND step 4
+        → (a) answers `accepted` into A (handoff_fake.py).
+        Role: none (the SQLite fixture only). Real wait: none.
+        First RED on main 113f404f: (a) and (b) answered
+        ['not_seen', 'accepted']; (c) was refused by the in-file UUID alone.
+        """
+        b_enrollment = fresh_folder(self) / "enrollment.json"
+        b_path, b_uuid = self.fake_module.initialize_fake_store(
+            fresh_folder(self, "fictional-handoff-"), enrollment=b_enrollment)
+        before = (store_rows(self.path), store_rows(b_path))
+        cases = {"A's path with B's enrollment": (self.path, self.store_uuid, b_enrollment),
+                 "B's path with A's enrollment": (b_path, b_uuid, self.enrollment),
+                 "A's path and enrollment, another UUID": (self.path, str(uuid4()), self.enrollment)}
+        for label, (path, store_uuid, enrollment) in cases.items():
+            with self.subTest(case=label):
+                self.fake = enrolled_fake(path, store_uuid, enrollment)
+                with self.assertLogs(FAKE_LOG, "WARNING") as logs:
+                    answers = [self.lookup().status, self.accept().status]
+                    self.assertEqual(answers, ["unavailable", "unavailable"])
+                self.assertEqual(logs.output, [NO_ENROLLMENT] * 2)
+                self.assertEqual((store_rows(self.path), store_rows(b_path)), before)
+
+    def test_E539_F3_one_enrollment_enrolls_one_store_and_bad_enrollment_paths_create_nothing(self):
+        """#539 F3: setup mints the UUID and refuses a bad enrollment path.
+
+        Failure modes: setup accepts an enrollment path that already exists
+        (a second store enrolled over the first's record), or one that is
+        relative, not canonical, reached through a symlink, a dangling link,
+        or inside the fixture directory (where the record would be swapped
+        with the file it names); or two setups share one UUID. Expected:
+        two setups mint different UUIDs; each bad path raises `ValueError`
+        before anything is created: the fixture directory stays empty (the
+        "inside" case holds only the folder the test made there) and the
+        first enrollment's bytes are unchanged.
+        σ: drop the "parent is the fixture directory" check → the record is
+        written inside the fixture directory (handoff_fake.py,
+        `_enrollment_path`); σ: drop the `lexists` check → the existing
+        enrollment case raises only after creating the store.
+        Role: none (the filesystem only). Real wait: none.
+        First RED on main 113f404f: "ValueError not raised"
+        for every bad path (each made a store).
+        """
+        import os
+        first = self.enrollment.read_bytes()
+        _, other_uuid = self.fake_module.initialize_fake_store(
+            fresh_folder(self, "fictional-handoff-"),
+            enrollment=fresh_folder(self) / "enrollment.json")
+        self.assertNotEqual(other_uuid, self.store_uuid)
+        base = fresh_folder(self, "fictional-enrollment-paths-")
+        (base / "real" / "sub").mkdir(parents=True)
+        (base / "link").symlink_to(base / "real")
+        (base / "alias").symlink_to(base / "real")
+        (base / "dangling.json").symlink_to(base / "nowhere.json")
+        cases = {"an existing enrollment": lambda d: self.enrollment,
+                 "a relative path": lambda d: Path("fictional-enrollment.json"),
+                 "a path containing ..": lambda d: base / "real" / "sub" / ".." / "e.json",
+                 "a symlinked parent": lambda d: base / "link" / "e.json",
+                 "a symlinked ancestor": lambda d: base / "alias" / "sub" / "e.json",
+                 "the fixture directory itself": lambda d: d / "e.json",
+                 "a dangling symlink": lambda d: base / "dangling.json"}
+        for label, enrollment in cases.items():
+            with self.subTest(case=label):
+                directory = fresh_folder(self, "fictional-handoff-")
+                with self.assertRaises(ValueError):
+                    self.fake_module.initialize_fake_store(directory, enrollment=enrollment(directory))
+                self.assertEqual(list(directory.iterdir()), [])
+        with self.subTest(case="a parent inside the fixture directory"):
+            directory = fresh_folder(self, "fictional-handoff-")
+            (directory / "inner").mkdir()
+            with self.assertRaises(ValueError):
+                self.fake_module.initialize_fake_store(directory, enrollment=directory / "inner" / "e.json")
+            self.assertEqual(list(directory.iterdir()), [directory / "inner"])
+            self.assertEqual(list((directory / "inner").iterdir()), [])
+        self.assertEqual(self.enrollment.read_bytes(), first)
+        self.assertFalse(os.path.lexists(base / "nowhere.json"))
+
+    def test_E539_F4_a_store_whose_enrollment_was_never_written_is_never_opened(self):
+        """#539 F4: setup's store committed and its enrollment write failed.
+
+        Failure modes: setup fails after the store committed and before its
+        enrollment exists; the file is left without a record and a fake
+        opens it anyway, or setup reports success. Expected: setup raises
+        the writer's `OSError`; the store file exists (its `store` row
+        committed) and the enrollment does not; a fake given that
+        enrollment path answers `unavailable` to `lookup` and `accept`;
+        `calls` and `receipts` stay empty.
+        σ: setup swallows the writer's failure → no `OSError` raised
+        (handoff_fake.py, `initialize_fake_store`).
+        Role: none (the SQLite fixture only). Real wait: none.
+        First RED on main 113f404f: "OSError not raised".
+        """
+        import os
+        from unittest import mock
+        directory = fresh_folder(self, "fictional-handoff-")
+        enrollment = fresh_folder(self) / "enrollment.json"
+        with mock.patch.object(self.fake_module, "_write_enrollment",
+                               side_effect=OSError("fictional enrollment write failure")), \
+                self.assertRaises(OSError):
+            self.fake_module.initialize_fake_store(directory, enrollment=enrollment)
+        store = directory / "handoff-receipts.sqlite3"
+        rows = store_rows(store)
+        self.assertEqual((len(rows["store"]), os.path.lexists(enrollment)), (1, False))
+        self.fake = enrolled_fake(store, rows["store"][0][2], enrollment)
+        with self.assertLogs(FAKE_LOG, "WARNING"):
+            self.assertEqual([self.lookup().status, self.accept().status], ["unavailable"] * 2)
+        self.assertEqual(store_rows(store), rows)
+        self.assertEqual((rows["receipts"], rows["calls"]), ([], []))
+
+    def test_E539_F5_a_malformed_or_altered_enrollment_fails_closed_and_never_raises(self):
+        """#539 F5: the enrollment record is altered, malformed or absent.
+
+        Failure modes: a record that is not exactly the canonical bytes
+        setup wrote is read as an enrollment, or an exception escapes
+        `lookup`/`accept` (it would reach `_enter` as `callback_error`).
+        Cases: truncated; a duplicate key; a JSON list; 1000 open brackets
+        (a `RecursionError` in the parser); non-canonical spacing; over
+        1024 bytes; a wrong device (computed); another path; a symlink to a
+        valid enrollment; missing. Expected: each answers `unavailable` to
+        `lookup` and `accept` without raising, with a warning; the store's
+        rows unchanged.
+        σ: drop the canonical-bytes comparison → the non-canonical spacing
+        case answers `not_seen`, then `accepted` (handoff_fake.py, step 3).
+        Role: none (the SQLite fixture only). Real wait: none.
+        First RED on main 113f404f: "truncated" answered
+        ['not_seen', 'accepted'].
+        """
+        import os
+        valid = self.enrollment.read_bytes()
+        record = json.loads(valid)
+        named = os.lstat(self.path)
+        held = fresh_folder(self)
+        (held / "link.json").symlink_to(self.enrollment)
+        cases = {"truncated": valid[:-1],
+                 "a duplicate key": valid[:-1] + b',"inode":' + str(named.st_ino).encode() + b"}",
+                 "a JSON list": encoded([record]),
+                 "1000 open brackets": b"[" * 1000,
+                 "non-canonical spacing": json.dumps(record, sort_keys=True, indent=1).encode(),
+                 "over 1024 bytes": valid + b" " * 1100,
+                 "a wrong device": encoded(dict(record, device=named.st_dev + 1)),
+                 "another path": encoded(dict(record, path=str(self.directory / "other.sqlite3"))),
+                 "a symlink to a valid enrollment": None,
+                 "missing": None}
+        before = self.rows()
+        for label, raw in cases.items():
+            with self.subTest(case=label):
+                enrollment = {"a symlink to a valid enrollment": held / "link.json",
+                              "missing": held / "absent.json"}.get(label)
+                if enrollment is None:
+                    enrollment = fresh_folder(self) / "enrollment.json"
+                    enrollment.write_bytes(raw)
+                self.fake = enrolled_fake(self.path, self.store_uuid, enrollment)
+                with self.assertLogs(FAKE_LOG, "WARNING"):
+                    answers = [self.lookup().status, self.accept().status]
+                    self.assertEqual(answers, ["unavailable", "unavailable"])
+                self.assertEqual(self.rows(), before)
+
+    def test_E539_F6_a_swap_inside_the_open_is_caught_by_the_second_stat(self):
+        """#539 F6: the file is swapped between the first stat and the open.
+
+        Failure modes: a same-UUID substitute is renamed onto the path after
+        the identity check before the open and before the connection opens
+        its file; the fake writes into it. Built, not raced: the fake's own
+        `sqlite3.connect` renames the original aside and the substitute in,
+        then connects. Expected: `accept` answers `unavailable` with one
+        warning "fixture file is not the enrolled store"; the substitute's
+        receipts and calls unchanged.
+        σ: remove the identity check after the open (`_connect` step 6) →
+        `accepted`, written into the substitute (handoff_fake.py).
+        Role: none (the SQLite fixture only). Real wait: none.
+        First RED on main 113f404f: 'accepted' != 'unavailable'.
+        """
+        from unittest import mock
+        substitute = same_uuid_store(self, self.store_uuid)
+        before = store_rows(substitute)
+        aside, connect, swapped = self.directory / "fictional-original-aside.sqlite3", sqlite3.connect, []
+
+        def connecting(*args, **kwargs):
+            if kwargs.get("uri") and not swapped:   # the fake's own connection
+                swap_in(self, self.path, aside, substitute)
+                swapped.append(str(args[0]))
+            return connect(*args, **kwargs)
+        with mock.patch.object(sqlite3, "connect", connecting), \
+                self.assertLogs(FAKE_LOG, "WARNING") as logs:
+            result = self.accept()
+            self.assertEqual(swapped, [self.path.as_uri() + "?mode=rw"])
+            self.assertEqual(result.status, "unavailable")
+        self.assertEqual(store_rows(self.path), before)
+        self.assertEqual(logs.output, [NOT_ENROLLED])
 
 
 # ═════════════════════════════════════════════════════════════════════════
@@ -518,7 +829,8 @@ def cutc_child_main(spec):
                           'lose_ack' if any('eh_validate_entry' in s for s in seen) else None)
     else:
         conn = worker._connect(args['dsn'], args['tenant'])
-    fake = GovernedHandoffFake(Path(args['path']), store_uuid=args['store_uuid'])
+    fake = GovernedHandoffFake(Path(args['path']), store_uuid=args['store_uuid'],
+                               enrollment=Path(args['enrollment']))
     beats = []
     try:
         beats.append(worker.beat(conn, tenant_id=args['tenant'], adapter=fake, claimant='fictional-cutc-child'))
@@ -559,7 +871,8 @@ def cutc_child_sessions(path):
 def cutc_child_spec(path, fake, mode, sessions, **extra):
     """The child records its sessions' server identities in `sessions`."""
     return json.dumps({'mode': mode, 'dsn': db_util.DSN, 'tenant': db_util.TENANT, 'path': str(path),
-                       'store_uuid': fake.store_uuid, 'sessions': str(sessions), **extra})
+                       'store_uuid': fake.store_uuid, 'enrollment': str(fake.enrollment),
+                       'sessions': str(sessions), **extra})
 
 
 def cutc_sessions_ended(case, sessions, bound=15):
@@ -890,6 +1203,88 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
         self.assertEqual([(a['status'], a['outcome'], a['result_provenance']) for a in gh.cutc_attempts(self, x.card)],
                          [('observed', 'accepted', 'lookup_result')], out)
         self.assertEqual(gh.cutc_store(x.path, x.tenant)[1], {'accepted': 1})
+    def _listed_open(self, episode_id):
+        """The episode's (phase, manual_reason, recovery_pending) as the
+        operator's open list shows it, or None when it is not listed."""
+        gh.handoff_login(self)
+        listed = self.client.get('/api/console/emergency-handoffs?scope=open')
+        self.assertEqual(listed.status_code, 200, listed.text)
+        items = [i for i in listed.json()['items'] if i['episode_id'] == episode_id]
+        return (items[0]['phase'], items[0]['manual_reason'], items[0]['recovery_pending']) if items else None
+
+    def test_C_W20b_a_fresh_store_substituted_after_a_death_is_refused_and_the_attempt_kept(self):
+        """C-W20b — #539 S1 (ruling 222), through the worker's beat.
+
+        Failure modes: a worker dies after the fake committed a contact; a
+        fresh store carrying the same in-file UUID is then put at the
+        store's path; the next worker's lookup reads it, answers `not_seen`,
+        settles the uncertain attempt as never entered and makes the
+        contact again (or under a new attempt id). Built: a real child
+        process dies after the real accept (`exit_after_accept`); the
+        parent renames the original aside (kept alive) and a lawfully
+        enrolled same-UUID store onto the path, then builds a NEW fake with
+        the original's enrollment, as a restarted worker would. Expected,
+        after each of three beats: the attempt ids are the child's one id;
+        no `not_seen` observation; `recovery_pending` true; contact_index 0
+        and no attempt at index 1; the outbox `reconcile`; the substitute
+        untouched; the open list shows the episode `manual_required/
+        backend_unavailable` with recovery pending; exactly one page, bound
+        to the episode (an on-call contact exists). Swapped back, the same
+        attempt id is observed `accepted` by `lookup_result`, the original's
+        calls stay `{'accepted': 1}` (no `replay`), recovery_pending false,
+        the episode stays `manual_required/backend_unavailable` and listed
+        open (the guard does not move a manual episode once an accepted
+        contact is known), still one page.
+        σ: remove the identity check before the open (`_connect` step 4,
+        handoff_fake.py) → a second contact in the substitute.
+        Role: owner DSN. Real wait: one 10-s lease on the database clock,
+        and another before a beat after the swap back if one was taken.
+        First RED on main 113f404f: the substitute's calls and
+        receipts were ({'accepted': 1}, 1): a second contact.
+        """
+        x = self._campus(db_util.TENANT, 'exit_after_accept')
+        self.assertEqual((x.child.returncode, gh.cutc_store(x.path, x.tenant)[1]), (23, {'accepted': 1}),
+                         x.child.stderr[-3000:])
+        child = [a['attempt_id'] for a in gh.cutc_attempts(self, x.card)]
+        self.assertEqual(len(child), 1)
+        self.conn.execute('INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) VALUES(%s,%s)',
+                          (db_util.TENANT, 'fictional-handoff-oncall'))
+        aside = x.path.with_name('fictional-original-aside.sqlite3')
+        swap_in(self, x.path, aside, same_uuid_store(self, x.fake.store_uuid))
+        fake = enrolled_fake(x.path, x.fake.store_uuid, x.fake.enrollment)
+        gh.cutc_leases_expired(self)
+        with self.assertLogs(FAKE_LOG, 'WARNING') as logs:
+            for _ in range(3):
+                out = gh.cutc_beat(self, fake, 'fictional-cutc-w20b')
+                receipts, calls = gh.cutc_store(x.path, x.tenant)
+                self.assertEqual((calls, len(receipts)), ({}, 0), out)
+                attempts, episode = gh.cutc_attempts(self, x.card), gh.cutc_episode(self, x.card)
+                self.assertEqual([a['attempt_id'] for a in attempts], child, out)
+                self.assertEqual([o['kind'] for o in attempts[0]['lookup_observations'] if o['kind'] == 'not_seen'], [])
+                self.assertEqual((episode['recovery_pending'], episode['contact_index'],
+                                  [a['contact_index'] for a in attempts], attempts[0]['outbox']['state']),
+                                 (True, 0, [0], 'reconcile'), out)
+                self.assertEqual(self._listed_open(episode['episode_id']),
+                                 ('manual_required', 'backend_unavailable', True))
+                self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']])
+        self.assertEqual(set(logs.output), {NOT_ENROLLED})
+        self.assertEqual(gh.cutc_store(x.path, x.tenant), ([], {}))
+        swap_in(self, x.path, x.path.with_name('fictional-substitute-aside.sqlite3'), aside)
+        for _ in range(4):
+            gh.cutc_leases_expired(self)
+            out = gh.cutc_beat(self, fake, 'fictional-cutc-w20b')
+            if gh.cutc_attempts(self, x.card)[0]['status'] == 'observed':
+                break
+        else:
+            self.fail(f'bound reached: the attempt was not observed in 4 beats after the swap back: {out}')
+        attempts, episode = gh.cutc_attempts(self, x.card), gh.cutc_episode(self, x.card)
+        self.assertEqual([(a['attempt_id'], a['status'], a['outcome'], a['result_provenance']) for a in attempts],
+                         [(child[0], 'observed', 'accepted', 'lookup_result')], out)
+        self.assertEqual(gh.cutc_store(x.path, x.tenant)[1], {'accepted': 1})
+        self.assertEqual((episode['phase'], episode['manual_reason'], episode['recovery_pending']),
+                         ('manual_required', 'backend_unavailable', False))
+        self.assertEqual(self._listed_open(episode['episode_id']), ('manual_required', 'backend_unavailable', False))
+        self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']])
 
 
 class GovernedHandoffCutCConcurrency(unittest.TestCase):
@@ -1441,6 +1836,42 @@ class GovernedHandoffCutCSqliteBoundary(unittest.TestCase):
         self._beat_until_receipt(path, fake, 'fictional-cutc-w20')
         self.assertEqual(gh.cutc_store(path, db_util.TENANT)[1], {'accepted': 1})
         self.assertFalse(self._pending(card))
+    def test_E539_F7_a_fresh_card_beaten_while_the_store_is_substituted_makes_no_contact(self):
+        """#539 F7 (ruling 222), through `_intent` and `_enter`.
+
+        Failure modes: before the first contact of a fresh card, a fresh
+        store carrying the same in-file UUID is put at the store's path;
+        the fence's lookup reads it as the store, `accept` makes the
+        contact into a file that is not the enrolled one, and its receipt
+        proves nothing about the real store. Built: the original renamed
+        aside (kept alive) and a lawfully enrolled same-UUID store renamed
+        onto the path; the fake's calls counted; one beat. Expected: the
+        substitute untouched and `accept` called 0 times; the attempt in
+        `reconcile` with an `unavailable` lookup observation; the episode
+        `manual_required/backend_unavailable` with recovery pending; the
+        fake's warnings all "fixture file is not the enrolled store".
+        σ: remove the identity check before the open (`_connect` step 4,
+        handoff_fake.py) → the substitute holds `{'accepted': 1}`.
+        Role: owner DSN. Real wait: none.
+        First RED on main 113f404f: the substitute's calls, the
+        accept count and its receipts were ({'accepted': 1}, 1, 1).
+        """
+        gh.cutc_ratify(self)
+        _, card = gh.cutc_card(self)
+        path, fake = gh.cutc_fake(self)
+        swap_in(self, path, path.with_name('fictional-original-aside.sqlite3'),
+                same_uuid_store(self, fake.store_uuid))
+        counts = gh.cutc_counting(fake)
+        with self.assertLogs(FAKE_LOG, 'WARNING') as logs:
+            out = gh.cutc_beat(self, fake, 'fictional-cutc-f7')
+            receipts, calls = gh.cutc_store(path, db_util.TENANT)
+            self.assertEqual((calls, counts['accept'], len(receipts)), ({}, 0, 0), out)
+        attempts, episode = gh.cutc_attempts(self, card), gh.cutc_episode(self, card)
+        self.assertEqual([(a['outbox']['state'], [o['kind'] for o in a['lookup_observations']]) for a in attempts],
+                         [('reconcile', ['unavailable'])], out)
+        self.assertEqual((episode['phase'], episode['manual_reason'], episode['recovery_pending']),
+                         ('manual_required', 'backend_unavailable', True))
+        self.assertEqual(set(logs.output), {NOT_ENROLLED})
 
 
 class GovernedHandoffCutCCap(unittest.TestCase):
