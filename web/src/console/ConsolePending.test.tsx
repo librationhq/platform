@@ -35,7 +35,9 @@
 //       card) do not disarm each other.
 //   P8  another seat signing in on the same page does not inherit the first
 //       seat's mark, and the first seat's late answer neither arms nor empties
-//       anything of the second's.
+//       anything of the second's; and the other seat sitting in between does
+//       not clear the first seat's mark, so she cannot send her act again
+//       when she comes back while it is still out.
 //
 // Not tested here, and why: a reload of the page (page memory is gone by
 // design, as her words are; nothing would ever clear a mark that survived
@@ -673,5 +675,23 @@ describe('issue 941 slice 0 — P8: another seat signs in on the same page', () 
     expectDisarmed(c, leads, 'remounted, her own request still in flight')
     await act(async () => { w.held[1].answer([{ detail: COLLEAGUE }, 409]) })
     await waitFor(() => expectArmed(c, leads, 'her own act refused'))
+  }, 30000)
+
+  it('the first seat, back at the page while her act is still out, finds it '
+     + 'disarmed: another seat sitting in between did not clear her mark', async () => {
+    // an act that keeps no words: nothing else would disarm it once her
+    // words are dropped for the other seat
+    const w = world()
+    const ack = form('the page acknowledgment')
+    w.pending = (url) => url === ack.route
+    const c = await open()
+    await press(c, ack, w)
+    await endAndSignIn(c, w, LEAD)
+    await endAndSignIn(c, w, DEAN)
+    await tryAgain(c, ack)
+    expect(sent(w, ack), 'her acknowledgment sent twice, though she made one').toBe(1)
+    expectDisarmed(c, ack, 'back at the page, her request still out')
+    await act(async () => { w.held[0].drop() })
+    await waitFor(() => expectArmed(c, ack, 'after a request that failed with no answer'))
   }, 30000)
 })
