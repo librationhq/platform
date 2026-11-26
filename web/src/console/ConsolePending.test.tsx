@@ -56,16 +56,20 @@
 //
 //   P9  the freeze switch, whose direction flips on a mounted form when the
 //       posture its own act returns says so. Her lift reason stays while she
-//       types elsewhere. An act of hers the switch ACCEPTS empties both of
-//       her unsent reasons: after her own throw, words she typed to lift an
-//       earlier freeze are not offered beside the lift; after her own lift,
-//       a throw reason typed before a colleague's freeze is not offered
-//       beside the throw; both with the platform's switch standing too (its
-//       read names the platform's episode). What she types now survives a
-//       sign-in and her refused act; a colleague's act empties nothing.
-//       (At the switch's NEXT mount, with no accepted act of hers between,
-//       a stale reason still comes back, as on main: part two, with a read
-//       that names the campus's own episode.)
+//       types elsewhere. When her own accepted act flips the switch, the box
+//       it flips to starts empty, as on main: after her own throw, words she
+//       typed to lift an earlier freeze are not offered beside the lift;
+//       after her own lift, a throw reason typed before a colleague's freeze
+//       is not offered beside the throw; both with the platform's switch
+//       standing too (its read names the platform's episode), and under
+//       React's StrictMode. Nothing is emptied from the memory: a reason she
+//       types after the flip is kept across a sign-in; what she types now
+//       survives a sign-in and her refused act; a colleague's act empties
+//       nothing; and words she typed after her act was sent survive its
+//       acceptance (the attacker's round four, in its own file). (At the
+//       switch's NEXT mount, with no accepted act of hers between, a stale
+//       reason still comes back, as on main: part two, with a read that
+//       names the campus's own episode.)
 //
 // Not tested here, and why: a reload of the page (the memory is gone by
 // design, as her words are; nothing would ever clear a mark that survived
@@ -825,7 +829,8 @@ describe('issue 941 slice 0 — P9: the freeze switch\'s direction flips on the 
   // (Until part one of the split of pull request 974 this case asserted the
   // opposite: that the words she typed to lift an earlier freeze come back
   // beside the lift after her own throw. They were typed for a freeze that
-  // is over; her accepted throw now empties them, and the case says so.)
+  // is over. On the mount her own throw flips, the lift box starts empty,
+  // as on main, and the case says so.)
   it.each([
     ['a campus freeze alone', FREEZE_ONE, OPEN_POSTURE, FROZEN_POSTURE],
     ['the platform freeze standing', PLATFORM_CAMPUS_FROZEN, PLATFORM_CAMPUS_OPEN, PLATFORM_CAMPUS_FROZEN],

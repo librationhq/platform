@@ -416,18 +416,14 @@ function FreezeSwitch(
   // keyed on the direction too: words typed to stop every send must never
   // stand under the lift (one switch, two acts; round three)
   const [reason, setReason] = useDraft(`freeze:${throwing ? 'throw' : 'lift'}`)
-  // AN ACT OF HERS THAT THE SWITCH ACCEPTS EMPTIES BOTH OF HER UNSENT
-  // REASONS (issue 941, part one). When her throw is accepted, any lift
-  // words she has are from an earlier freeze (the lift is not offered
-  // while the campus is open); when her lift is accepted, any throw words
-  // she has are from before the freeze she has just ended. Neither is
-  // anything she could still mean, and since every mount now follows its
-  // key, either would otherwise stand, armed, in the box her own act just
-  // flipped to. A refused act, a colleague's act and a re-read empty
-  // nothing (`useAct` empties only on an accepted answer). The keys stay
-  // the direction's alone, whichever episode the read names.
-  const [, setOtherWay] = useDraft(`freeze:${throwing ? 'lift' : 'throw'}`)
-  const answer = useAct(setReason, setOtherWay)
+  // WHEN HER OWN ACCEPTED ACT FLIPS THIS SWITCH, THE BOX IT FLIPS TO STARTS
+  // EMPTY (issue 941, part one; `session.ts::useDraft`), as on main: words
+  // stored for the other direction were typed on an earlier mount, for a
+  // state of the campus that has since ended. Nothing is emptied from the
+  // memory, so words she typed for either direction on any mount, before
+  // or after her act was sent, are lost by nothing here. The keys stay the
+  // direction's alone, whichever episode the read names.
+  const answer = useAct(setReason)
   const route = throwing
     ? '/api/console/send-posture/freeze'
     : '/api/console/send-posture/freeze/lift'

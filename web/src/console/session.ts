@@ -141,18 +141,38 @@ const NOBODY = () => () => {}
 export function useDraft(key: string): [string, (value: string) => void] {
   const store = useContext(Drafts)
   const [value, setValue] = useState(() => (store ? store.get(key) : ''))
+  // A MOUNTED BOX WHOSE KEY CHANGES STARTS EMPTY, as it did before the
+  // memory was followed (issue 941, part one). The one form whose key
+  // changes while mounted is the freeze switch, flipped by her own
+  // accepted act: words stored under the new key were typed on an earlier
+  // mount, for a state of the campus that has since ended (an earlier
+  // freeze, or the open campus before one), and must not stand, armed,
+  // beside the act her own act has just offered. They are not dropped:
+  // they stay in the memory, as main kept them, and the box shows them
+  // again only where main did, at the form's next mount. A box that merely
+  // mounts reads its stored words, and what she types after the change is
+  // hers and followed as any other.
+  const [shown, setShown] = useState(key)
+  const [fresh, setFresh] = useState<string | null>(null)
+  if (shown !== key) {
+    setShown(key)
+    setFresh(key)
+    setValue('')
+  }
   // what another mount (or an act's answer) writes under this key reaches
   // this one; her own keystrokes are set here at once, so a box she types
-  // into never waits on the store to show them
+  // into never waits on the store to show them. A box that started empty
+  // at a key change follows nothing until she types in it.
   useEffect(() => {
-    if (!store) return
+    if (!store || fresh === key) return
     const follow = () => setValue(store.get(key))
     follow()
     return store.subscribe(follow)
-  }, [store, key])
+  }, [store, key, fresh])
   const set = useCallback((next: string) => {
     store?.set(key, next)
     setValue(next)
+    setFresh(null)
   }, [store, key])
   return [value, set]
 }
