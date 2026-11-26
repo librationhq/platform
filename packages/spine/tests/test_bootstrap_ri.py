@@ -108,6 +108,19 @@ class RunnerTooSlow(AssertionError):
 #: the runner, never a product assertion.
 BACKEND_EXIT_BOUND_S = 30
 
+#: #991: how long the hold's write to the relay's upstream may take. 35
+#: bytes into an empty send queue take microseconds; a peer that stops
+#: reading would otherwise block the write, the gate around it and the job
+#: with no end. Running out fails the run with the write's own error.
+HOLD_WRITE_BOUND_S = 5
+
+
+def _write_bounded(sock, data, timeout):
+    """#991: write `data` to `sock` within `timeout` seconds, or raise
+    TimeoutError: never a write with no end."""
+    socket.socket.settimeout(sock, timeout)
+    socket.socket.sendall(sock, data)
+
 
 def _clients_on(watch, datname):
     """What the bridge's exclusive-client rule reads, read from outside the
@@ -531,13 +544,16 @@ class BootstrapBoundary(unittest.TestCase):
         for the held backend to leave, at a moment the test controls, the
         server's own record must show that backend running the hold
         (`_confirm_hold`); a run where it did not proves nothing and fails.
+        Then, as on main before #991, a read made BY THE WAIT ITSELF
+        (`_clients_on`) must see that backend present: a wait that does not
+        read the server, and only sleeps past the hold, fails.
         `sent_query` replaces the hold's text on the wire, only for the
         self-check's own witness. Returns the confirmation."""
         query = f'SELECT pg_catalog.pg_sleep({self.HOLD_S})'
         payload = sent_query or query
         wire = b'Q' + (len(payload) + 5).to_bytes(4, 'big') + payload.encode() + b'\0'
-        held = {'tried': False, 'sent': False, 'at': None}
-        confirmed = []
+        held = {'tried': False, 'sent': False, 'at': None, 'error': None}
+        confirmed, looked = [], []
         # #991: the relay's upstream is shut by two threads (the relay's own
         # end and the fixture's exit). The hold used to be marked sent before
         # its bytes were written, so the other thread could close the socket
@@ -553,9 +569,12 @@ class BootstrapBoundary(unittest.TestCase):
                 with gate:
                     if not held['tried']:
                         held['tried'] = True
-                        socket.socket.setblocking(self, True)
                         held['at'] = time.monotonic()
-                        socket.socket.sendall(self, wire)
+                        try:
+                            _write_bounded(self, wire, HOLD_WRITE_BOUND_S)
+                        except OSError as exc:  # close_all swallows it: keep its cause
+                            held['error'] = repr(exc)
+                            raise
                         held['sent'] = True
                     socket.socket.shutdown(self, how)
 
@@ -581,23 +600,36 @@ class BootstrapBoundary(unittest.TestCase):
             return real_close(conn)
         module = sys.modules[__name__]
         real_wait = module._await_sole_client
+        real_read = module._clients_on
+        present = []
+
+        def observed_read(*args, **kwargs):
+            clients = real_read(*args, **kwargs)
+            if confirmed:
+                present.append(bool(set(confirmed) & set(clients)))
+            return clients
 
         def confirmed_wait(pids, what, executor=None):
-            if held['sent'] and not confirmed:
+            if held['sent'] and not looked:  # one confirmation, at the first wait after the hold
+                looked.append(sorted(pids))
                 confirmed.extend(self._confirm_hold(pids, query, held['at'], which))
             return real_wait(pids, what, executor)
         with mock.patch.object(socket, 'create_connection', create_connection), \
                 mock.patch.object(psycopg.Connection, 'close', close), \
-                mock.patch.object(module, '_await_sole_client', confirmed_wait):
+                mock.patch.object(module, '_await_sole_client', confirmed_wait), \
+                mock.patch.object(module, '_clients_on', observed_read):
             try:
                 self.test_server_committed_but_real_COMMIT_reply_is_withheld()
             except psycopg.errors.RaiseException as exc:
                 self.fail(f'a bridge ran while the held {which} backend was still connected '
                           f'(the server showed it holding: {confirmed}): {exc}')
-        self.assertTrue(held['sent'], f'the {which} hold was never put on the wire')
+        self.assertTrue(held['sent'], f'the {which} hold was never put on the wire: {held["error"]}')
         self.assertTrue(confirmed,
                         f'the server never showed the held {which} backend running the hold '
                         'before the wait for it to leave: the hold proved nothing')
+        self.assertTrue(any(present),
+                        f'the wait never read the held {which} backend {confirmed} present after the '
+                        'server showed it holding: it did not wait for that backend to leave')
         return confirmed
 
     def _confirm_hold(self, pids, query, sent_at, which):
@@ -627,10 +659,10 @@ class BootstrapBoundary(unittest.TestCase):
                 if not rows:
                     if looked - sent_at >= self.HOLD_S:
                         raise RunnerTooSlow(
-                            f'RunnerTooSlow: the test first looked for the held {which} '
-                            f'backend {looked - sent_at:.1f}s after the hold was sent, '
-                            f'after the {self.HOLD_S}s hold could have ended; this runner '
-                            'did not reach the read in time')
+                            f'RunnerTooSlow: the test found the held {which} backend '
+                            f'{sorted(pids)} gone by a look {looked - sent_at:.1f}s after the '
+                            f'hold was sent, after the {self.HOLD_S}s hold could have ended; '
+                            'this runner did not reach the confirmation in time')
                     return []
                 if looked >= deadline:
                     raise RunnerTooSlow(
@@ -639,18 +671,20 @@ class BootstrapBoundary(unittest.TestCase):
                         f'it was sent: {rows}')
 
     def test_the_retry_waits_for_the_relay_backend_the_server_holds(self):
-        """#902, the retry's wait (the relay's session, line ~420). Speed
-        cannot pass it: the server keeps the relay's backend for HOLD_S
-        seconds whatever the client does, so any retry that does not wait for
-        that backend to LEAVE meets it, and a faster runner only meets it
-        sooner."""
+        """#902, the retry's wait (the relay's session, line ~420). The
+        server keeps the relay's backend for HOLD_S seconds whatever the
+        client does. A retry that comes before that backend has left meets
+        it, and the bridge refuses; a wait that does not read the server and
+        only sleeps past the hold never reads it present, and the witness
+        fails (#991). Either way speed does not pass it."""
         self._lost_ack_with_held('relay')
 
     def test_the_relay_bridge_waits_for_the_first_session_the_server_holds(self):
         """#902, the first wait (the test's own first session, before the
-        relay's bridge). Speed cannot pass it, for the same reason: the
-        server keeps that backend for HOLD_S seconds, and a relay bridge
-        that does not wait for it to leave meets it, at any speed."""
+        relay's bridge). The same two ways: the server keeps that backend for
+        HOLD_S seconds, so a relay bridge that comes before it has left meets
+        it and is refused, and a wait that only sleeps past the hold never
+        reads it present, and the witness fails (#991)."""
         self._lost_ack_with_held('first')
 
     def test_a_hold_the_server_never_ran_proves_nothing(self):
@@ -660,3 +694,34 @@ class BootstrapBoundary(unittest.TestCase):
         never pass empty."""
         with self.assertRaisesRegex(AssertionError, 'the hold proved nothing'):
             self._lost_ack_with_held('relay', sent_query='SELECT 1')
+
+
+class HoldWrite(unittest.TestCase):
+    def test_a_hold_write_to_a_peer_that_stops_reading_ends_within_its_bound(self):
+        """#991: the hold's write runs under the relay's gate, so a write
+        with no end would hold the gate and the job until the runner's
+        limit. A peer that never reads, with its send queue filled first:
+        the bounded write must raise TimeoutError within its bound."""
+        a, b = socket.socketpair()
+        self.addCleanup(b.close)
+        self.addCleanup(a.close)
+        a.setblocking(False)
+        try:
+            while True:
+                a.send(b'\0' * 65536)
+        except BlockingIOError:
+            pass  # the send queue is full and b never reads
+        outcome = []
+
+        def write():
+            started = time.monotonic()
+            try:
+                _write_bounded(a, b'\0' * 65536, 0.2)
+                outcome.append(('returned', time.monotonic() - started))
+            except TimeoutError:
+                outcome.append(('timeout', time.monotonic() - started))
+        writer = threading.Thread(target=write, daemon=True)
+        writer.start()
+        writer.join(5)
+        self.assertFalse(writer.is_alive(), 'the bounded write did not end within 5 s')
+        self.assertEqual(outcome[0][0], 'timeout', outcome)
