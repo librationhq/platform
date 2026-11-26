@@ -621,7 +621,8 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         beat 2, if it begins with at least `HANDOVER_MARGIN` seconds of her
         lead left, hands her to the on-call (`manual_required /
         clock_uncertain`, one page). Then the clock passes the moment (the
-        named instant) and beat 3 folds: her callback is sealed with a
+        named instant) and beat 3 folds; beat 4, whose handoff organ is the
+        first to see the seal, follows. Her callback is sealed with a
         `recorded_at` at or after its moment, its predecessor reads
         `eligible`, and the episode stays with the human who was told:
         `clock_uncertain`, the one page, no automatic contact, and no
@@ -674,8 +675,9 @@ class FoldSealsWhatIsDue(unittest.TestCase):
             "ORDER BY e.seq", db_util.TENANT, card)
         [(status,)] = self._q("SELECT spine.eh_predecessor(%s, %s)->>'status'",
                               db_util.TENANT, card)
-        print(f"D7: {split}; beat 2: {s2}; beat 3: {s3}; sealed {sealed}; "
-              f"predecessor {status}", flush=True)
+        s4 = self._state(card, gh.cutc_beat(self, fake, "fictional-due-d7-4"))
+        print(f"D7: {split}; beat 2: {s2}; beat 3: {s3}; beat 4: {s4}; "
+              f"sealed {sealed}; predecessor {status}", flush=True)
         # PROPERTY, at any speed: once the clock passes, her callback is
         # sealed honestly (recorded at or after its moment) and is eligible
         self.assertEqual(sealed, [("redirect.deflection_sealed", True),
@@ -684,17 +686,28 @@ class FoldSealsWhatIsDue(unittest.TestCase):
                          f"clock passed its moment: {sealed}; " + split)
         self.assertEqual(status, "eligible", "her sealed callback's "
                          f"predecessor is not eligible: {status}; " + split)
+        # PROPERTY, at any speed: the beats after the seal (the organ runs
+        # before the fold, so beat 4 is the first to see her callback sealed)
+        # never page twice, never both page and contact her, and never try
+        # to move her and get refused
+        self.assertEqual(
+            [(s["pages"] <= 1, bool(s["pages"] and s["attempts"]),
+              s["organ_failures"]) for s in (s3, s4)],
+            [(True, False, [])] * 2,
+            "after the clock passed, a beat paged twice, both paged and "
+            "contacted her, or its handoff organ was refused on her episode: "
+            f"{s3}; {s4}; " + split)
         if decided:
             # PROPERTY: the human who was told keeps her: no second page, no
             # automatic contact, and no beat's organ tries to take her back
             self.assertEqual(
-                (s3["phase"], s3["reason"], s3["pages"], s3["page_sent"],
-                 s3["attempts"], s3["console_eligibility"],
-                 s3["organ_manual"], s3["organ_failures"]),
-                ("manual_required", "clock_uncertain", 1, 1, 0, "eligible",
-                 {}, []),
+                [(s["phase"], s["reason"], s["pages"], s["page_sent"],
+                  s["attempts"], s["console_eligibility"], s["organ_manual"],
+                  s["organ_failures"]) for s in (s3, s4)],
+                [("manual_required", "clock_uncertain", 1, 1, 0, "eligible",
+                  {}, [])] * 2,
                 "after the clock passed, the human who was told did not keep "
-                f"her episode alone: {s3}; " + split)
+                f"her episode alone: {s3}; {s4}; " + split)
         # what this run decided: read last, the numbers only
         if not decided:
             self.fail("this run decided nothing about the handover or the "
