@@ -2369,18 +2369,14 @@ class CompletionWalk(unittest.TestCase):
                      f"a seat with no approval right approved: "
                      f"{signed.status_code}, the notice is {state}")
 
-    @unittest.expectedFailure
     def test_87_the_answer_to_her_contest_is_true_of_what_she_contested(self):
-        """EXPECTED_FAILURE: #635 the answer to a contested handling is true of it; this step cannot flip on #635's landing alone: the change that lands #635 must have this step give one of the answers #635 defines for a contested handling and remove this mark.
-        (Pins today's answer route and ~~today's word `covered`~~ the
+        """(Pins today's answer route and ~~today's word `covered`~~ the
         handling answer `handling_stands` (2026-11-26, #635's first slice),
         given by the seat the product routed her contest to. ~~#635 names
         the answers a seat may give to a contested handling, and its change
         gives one of them here. Before the promise,~~ Her page must first
         show that an answer was given, then show exactly the answer the seat
         gave, then say nothing about a notice.)
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         """
         receipt, appeal_id, holder = self.need("a_receipt", "a_appeal",
                                                "a_holder")
