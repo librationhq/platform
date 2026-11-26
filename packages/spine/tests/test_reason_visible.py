@@ -335,18 +335,24 @@ function parameterProps(component, names, symbolAt) {
 }
 
 function reasonBinding(node) {
-  // The acting-panel census uses the same hook pattern: [reason, set…]
-  // initialized by useState or useDraft. Walk all syntax, including acts
-  // with component declarations the arming reader does not recognize.
-  if (!ts.isVariableDeclaration(node) || !ts.isArrayBindingPattern(node.name)
-      || !node.initializer || !ts.isCallExpression(node.initializer)) return
-  const hook = node.initializer.expression
+  // Find the reason-state tuple before reading its initializer, so an
+  // unreadable initializer does not hide an act from the census.
+  if (!ts.isVariableDeclaration(node) || !ts.isArrayBindingPattern(node.name)) return
   const [reason, setter] = node.name.elements
-  if (ts.isIdentifier(hook) && ['useState', 'useDraft'].includes(hook.text)
-      && reason && ts.isBindingElement(reason) && ts.isIdentifier(reason.name) && reason.name.text === 'reason'
+  if (reason && ts.isBindingElement(reason) && ts.isIdentifier(reason.name) && reason.name.text === 'reason'
       && setter && ts.isBindingElement(setter) && ts.isIdentifier(setter.name) && /^set\w+$/.test(setter.name.text)) {
     return reason.name
   }
+}
+
+function isReasonHook(value) {
+  // These forms leave the value of the hook call unchanged at runtime.
+  while (value && (ts.isParenthesizedExpression(value) || ts.isAsExpression(value)
+      || ts.isNonNullExpression(value) || ts.isSatisfiesExpression(value))) {
+    value = value.expression
+  }
+  return value && ts.isCallExpression(value) && !value.questionDotToken
+    && ts.isIdentifier(value.expression) && ['useState', 'useDraft'].includes(value.expression.text)
 }
 
 function panelArming(filename, text) {
@@ -402,6 +408,9 @@ function panelArming(filename, text) {
     while (owner && !ts.isFunctionLike(owner)) owner = owner.parent
     const act = components.get(owner)
     const { line } = source.getLineAndCharacterOfPosition(binding.getStart())
+    if (!isReasonHook(node.initializer)) {
+      throw new Error(`${filename}:${line + 1}: unreadable reason hook initializer`)
+    }
     const symbol = symbolAt(binding)
     if (!act || act.reason || !symbol) {
       throw new Error(`${filename}:${line + 1}: could not identify the act that collects this reason`)
