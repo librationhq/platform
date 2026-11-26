@@ -19,8 +19,9 @@ everything under `road/`, every workflow file, a harness's settings and the file
 write ask for him, through the code-owner file.
 
 **What the road cannot tell yet.** Until the founder names an approver's own login in
-`road/approval_identity.toml`, any agent's token can set the status, by the tool or by hand: that the approver
-is not the maker rests on the record below, and the approval job's summary says so each time it judges.
+`road/approval_identity.toml`, any token that may write a status on this repository can set it, by the tool or
+by hand: that the approver is not the maker, the attacker or the orchestrator rests on the record below, and the
+approval job's summary says so each time it judges.
 
 **Before granting, on the exact head (evidence, not assurance):**
 
@@ -47,7 +48,7 @@ grant, add a line that names it to the description. Whoever merges reads the hea
 itself at the merge; a refusal stops the landing even while an older `road` result still shows green.
 
 **The record.** The approver posts its answers on the pull request, beginning with the lines the tool reads
-(`APPROVAL:`, `Commit approved:`, `Approved by:`, `Orchestrated by:`, `Attacked by:`, `Integration:`), and adds the change to the
+(`APPROVAL:`, `Commit approved:`, `Approved by:`, `Made by:`, `Attacked by:`, `Orchestrated by:`, `Integration:`), and adds the change to the
 list on issue #829, where the founder can strike it. When he strikes one, its revert lands before anything else.
 
 **Speed.** Answer inside thirty minutes. Begin while the hosted suite runs. Never wait to be asked twice.
