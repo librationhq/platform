@@ -28,7 +28,9 @@
 //   P5  the answer arrives after the re-read: accepted empties her words in
 //       the remounted form and leaves it as after any accepted act; refused
 //       keeps them and arms it; a session that ended keeps them (as issue
-//       534 built it).
+//       534 built it). And for every form that keeps her words: accepted
+//       after a remount whose panel is not the one that sent the act (so
+//       nothing re-reads it), the form on screen is emptied all the same.
 //   P6  a second copy of the same form on the page is disarmed too, and two
 //       holds started on two copies before either was sent send ONE request.
 //   P7  two different acts at once (another item; another act on the same
@@ -609,6 +611,31 @@ describe('issue 941 slice 0 — P3, P4: every act form, remounted while its act 
       // P4: the request fails without an answer: no dead control
       await act(async () => { w.held[0].drop() })
       await waitFor(() => expectArmed(c, f, 'after a request that failed with no answer'))
+    }, 30000)
+})
+
+describe('issue 941 slice 0 — P5: accepted after a remount, every form that keeps her words', () => {
+  it.each(FORMS.filter((f) => f.words.length > 0).map((f) => [f.name, f] as const))(
+    '%s: held and pending, the session ends and the same seat signs in; accepted, '
+    + 'the form now on screen is emptied, and no sealed words stand armed', async (_n, f) => {
+      const w = world()
+      w.pending = (url) => url === f.route
+      const c = await open()
+      fill(c, f)
+      await press(c, f, w)
+      await endAndSignIn(c, w)
+      f.uncover?.(c)
+      // the answer reaches the form that sent it, which is gone; the form on
+      // screen is another mount, and must show what the answer did
+      await act(async () => { w.held[0].answer([{}, 200]) })
+      await waitFor(() => expect(held(c, f).filter((v) => v !== null && v !== ''),
+        `${f.name}: the words just sealed stand in the form on screen`).toEqual([]))
+      expect(f.button(c).disabled, `${f.name}: the act is armed with nothing typed`).toBe(true)
+      for (const [id] of f.words) {
+        const el = box(c, id)
+        if (el) expect(el.matches(':disabled'), `${f.name}: the box ${id} is dead`).toBe(false)
+      }
+      expect(sent(w, f)).toBe(1)
     }, 30000)
 })
 
