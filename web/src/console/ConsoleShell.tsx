@@ -11,6 +11,7 @@ import { Holds } from './Holds'
 import { LateDisposition } from './LateDisposition'
 import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
+import { RecordRequests } from './RecordRequests'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
 import {
@@ -1086,6 +1087,11 @@ export function ConsoleShell() {
               the signed cookie, never from this prop. */}
           {reading && <SessionRead session={seat}>
             <Dispatch seat={who} />
+          </SessionRead>}
+          {/* Issue 528: the shield seats' record requests; any other seat's
+              read answers 403 and the panel renders nothing. */}
+          {reading && <SessionRead session={seat}>
+            <RecordRequests seat={who} />
           </SessionRead>}
           {seat.at === 'out' && <SignIn onSignedIn={refresh} ended={seat.ended} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
