@@ -68,7 +68,6 @@ class TheLedgerLoaderRefusesByName(unittest.TestCase):
         got = _plant_and_load("weakenings = [\n")
         self.assertEqual(("AssertionError", True), (got["raised"], got["names_the_file"]), got)
 
-    @unittest.expectedFailure
     def test_OPEN_a_ledger_tomllib_cannot_finish_is_refused_by_name_not_raised(self):
         """OPEN. A ledger whose integer has more digits than Python converts (the 4300-digit limit), or whose
         arrays nest past the recursion limit, is not refused as the loader promises: `tomllib.loads` raises
@@ -77,8 +76,6 @@ class TheLedgerLoaderRefusesByName(unittest.TestCase):
         test that reads the ledgers then ERRORS with a traceback that names no file, which the change's own
         witnesses call "not a refusal". OPEN, not blocking: the floor stays red and admits nothing, so nobody is
         worse off than on main; the condition (a ledger written to defeat the parser) is one nobody supports.
-        EXPECTED_FAILURE: issue 990, `_ledgers()` turns every exception that parsing a ledger raises into its named refusal (an AssertionError whose message names the ledger's path and its cure)
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_migrations.py
         """
         cases = {
             "an integer of 5001 digits": "always_triggers = 1" + "0" * 5000 + "\n",
