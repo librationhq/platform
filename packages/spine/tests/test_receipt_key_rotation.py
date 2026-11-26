@@ -27,8 +27,9 @@ the environment, scoped to one block; one test reads her receipt in a fresh
 interpreter, as a restarted server would.
 
 **PARTS.** A (the accepted key and the domain scope): T1, T1b, T2, T3, T5,
-T6, T7's first two legs, T10a. B (the dedicated key): T4, T7's third leg,
-T8, T9, T10b.
+T6, T7's first two legs, T10a, T10c. B (the dedicated key): T4, T5b, T7's
+third leg, T8, T8b, T9, T10b. (Round two, 2026-11-27: T5b, T8b and T10c
+answer the attack's W3, W1 and W2.)
 
 **NOT COVERED.** Words of its own for a revoked receipt (a later slice);
 any expiry (the founder's, PLAN-V2 F-6); the access log; the deploy's secret
@@ -73,14 +74,18 @@ ANSWERED = (" Answered: you should have been covered, and a correction "
 S0 = "fictional-session-secret-zero"
 S1 = "fictional-session-secret-one"
 S2 = "fictional-session-secret-two"
+S3 = "fictional-session-secret-three"
 K0 = "fictional-receipt-key-zero"
 K1 = "fictional-receipt-key-one"
 K2 = "fictional-receipt-key-two"
 K3 = "fictional-receipt-key-three"
-KEYS = (S0, S1, S2, K0, K1, K2, K3)
+KEYS = (S0, S1, S2, S3, K0, K1, K2, K3)
 
 CURRENT, ACCEPTED = "SPINE_RECEIPT_KEY", "SPINE_RECEIPT_KEY_ACCEPTED"
 LOGGER = "packages.spine.api.receipt_door"
+#: The one warning, whole: it names the variable and nothing else.
+WARNING = (f"WARNING:{LOGGER}:receipt door: SPINE_RECEIPT_KEY is set but "
+           "blank; signing receipts with the session key")
 
 #: A fresh interpreter that imports the app and reads one link, as a
 #: restarted server would (test_receipt_every_contest's restart witness).
@@ -349,6 +354,33 @@ class ReceiptKeyRotation(unittest.TestCase):
             conn.assert_not_called()
         self.assertEqual(self._stored(report["report_id"]), 0)
 
+    def test_T5b_the_SESSION_secret_opens_NOTHING_once_a_receipt_key_is_set(self):
+        """Round one's W3: the steady state between rotations, a receipt
+        key set and nothing accepted. A MAC under the session secret over
+        her report, or over her un-anchored appeal, opens nothing at any
+        door: GET and POST before any database, the JSON contest after its
+        connection as on main; nothing is stored."""
+        with keys(S2, K2):
+            report, _ = self._report()
+            asked = self._unanchored()
+            forged = _forged(TENANT, report["report_id"], self.door._DOMAIN,
+                             S2.encode())
+            appeal = _forged(TENANT, asked["appeal_id"],
+                             self.door.APPEAL_DOMAIN, S2.encode())
+            with self._no_database() as conn:
+                self._refused(self.her.get(f"/r/{forged}"),
+                              "a session-key MAC at GET")
+                self._refused(self.her.get(f"/r/{appeal}"),
+                              "a session-key appeal MAC at GET")
+                self._refused(self.her.post(f"/r/{forged}",
+                                            data={"why": "This was wrong."}),
+                              "a session-key MAC at POST")
+                conn.assert_not_called()
+            self._refused(self.her.post("/api/reports", json={
+                "content_text": "This was wrong.",
+                "appeal": {"receipt": forged}}), "a session-key MAC at JSON")
+        self.assertEqual(self._stored(report["report_id"]), 0)
+
     # ── T6: the receipt keys let no other campus or purpose through ──────
     def test_T6a_ANOTHER_CAMPUS_under_the_accepted_key_is_refused(self):
         with keys(S1, K1):
@@ -408,10 +440,12 @@ class ReceiptKeyRotation(unittest.TestCase):
     def test_T7_a_BLANK_accepted_key_admits_NO_forgery(self):
         with keys(S2, K2):
             report, _ = self._report()
-        for blank in ("", "   "):
+        # a tab and a newline are blank too (round one's A14: a strip of
+        # spaces alone would count them as keys)
+        for blank in ("", "   ", "\t", "\n"):
             forged = _forged(TENANT, report["report_id"],
                              self.door._DOMAIN, blank.encode())
-            with self.subTest(blank=len(blank)), keys(S2, K2, blank):
+            with self.subTest(blank=repr(blank)), keys(S2, K2, blank):
                 with self._no_database() as conn:
                     self._refused(self.her.get(f"/r/{forged}"),
                                   "a MAC under a blank key")
@@ -422,7 +456,9 @@ class ReceiptKeyRotation(unittest.TestCase):
         with keys(S2, "  "):
             with self.assertLogs(LOGGER, logging.WARNING) as said:
                 report, _ = self._report()
-            self.assertEqual(len(said.records), 1, said.output)
+            # the whole line, pinned: no value, report or receipt in it
+            # (round one's A13 and A23)
+            self.assertEqual(said.output, [WARNING])
             for value in KEYS:
                 self.assertNotIn(value, said.output[0])
             with self.assertNoLogs(LOGGER, logging.WARNING):
@@ -448,6 +484,25 @@ class ReceiptKeyRotation(unittest.TestCase):
                 self._refused(self.her.get(f"/r/{forged}"),
                               "a MAC under the session key")
                 conn.assert_not_called()
+
+    def test_T8b_the_CURRENT_key_opens_while_an_ACCEPTED_key_is_listed(self):
+        """Round one's W1: after step (b), {current K2, accepted K1}, a
+        receipt minted now under K2 opens at her page, her page's contest
+        and the JSON contest, beside her older K1 receipt."""
+        with keys(S1, K1):
+            older, _ = self._report()
+        with keys(S2, K2, K1):
+            page, tag = self._report()
+            json_door, json_tag = self._report()
+            self._opens(page["receipt"], "minted under the current key")
+            self._opens(older["receipt"], "minted under the accepted key")
+            r = self.her.post(f"/r/{page['receipt']}", data={
+                "why": f"Nobody told me the fictional {tag} hall was shut."})
+            self.assertEqual(r.status_code, 200, r.text[-300:])
+            self._contest(json_door["receipt"], "Nobody told me the "
+                          f"fictional {json_tag} hall was shut.")
+        self.assertEqual(self._stored(page["report_id"]), 1)
+        self.assertEqual(self._stored(json_door["report_id"]), 1)
 
     def test_T9_a_ROLLING_rotation_across_TWO_workers(self):
         a, b = (S1, K1, K2), (S1, K2, K1)
@@ -481,6 +536,31 @@ class ReceiptKeyRotation(unittest.TestCase):
             report, _ = self._report()
         with keys(S2, K2, S1):
             self._opens(report["receipt"], "the old session key accepted")
+
+    def test_T10c_the_ACCEPTED_key_never_SIGNS_without_a_receipt_key(self):
+        """Round one's W2 (and A09). In Part A's own state, no receipt key
+        (absent, or blank) and the old session secret S1 accepted, the
+        receipt she is handed now is signed under the session secret now
+        current, S2: it equals the MAC computed here under S2. So when the
+        session secret moves on to S3 with only S1 still accepted, it is
+        refused, because S2 is neither current nor accepted (the change's
+        rule: only those two open). Had the accepted key signed it, it
+        would open there, and would die instead when S1 is dropped."""
+        for current in (None, "  "):
+            with self.subTest(receipt_key=repr(current)):
+                with keys(S2, current, S1):
+                    report, _ = self._report()
+                    self._opens(report["receipt"], "under its own state")
+                self.assertEqual(
+                    report["receipt"],
+                    _forged(TENANT, report["report_id"], self.door._DOMAIN,
+                            S2.encode()),
+                    "a receipt was not signed under the session secret")
+                with keys(S2):
+                    self._opens(report["receipt"], "S1 dropped")
+                with keys(S3, None, S1):
+                    self._refused(self.her.get(f"/r/{report['receipt']}"),
+                                  "S2 neither current nor accepted")
 
 
 if __name__ == "__main__":
