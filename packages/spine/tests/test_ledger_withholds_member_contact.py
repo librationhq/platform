@@ -885,7 +885,7 @@ def _sql_sites(directory=MIGRATIONS):
     """Every file in the migrations folder that names the human actor type
     or stages an event: name -> (human-type constants, staging INSERTs)."""
     found = {}
-    for path in sorted(directory.iterdir()):
+    for path in sorted(directory.glob("*.sql")):
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8")
