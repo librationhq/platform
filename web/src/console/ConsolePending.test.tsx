@@ -1,0 +1,677 @@
+// A PENDING ACT SURVIVES A PANEL'S RE-READ — issue 941, slice 0.
+//
+// A seat holds an act (her attempt to reach a person, with her words). While
+// its request is still pending, something else makes the panel read again:
+// she answers the clock on the same card, or another act's answer arrives,
+// or her session ends and she signs in again. The form remounts. When "in
+// flight" lived in the form's own state, the remounted form came back ARMED
+// with her words, and one more hold sent a second request while the first
+// was still on the wire: two acts sealed in her name, though she made one
+// (measured on main by the attacker's probe OWN-3).
+//
+// "In flight" now lives in the seat's page memory, beside her words
+// (`session.ts`), keyed by the act's route. The failure modes, each case
+// named after the mode it witnesses:
+//
+//   P1  the measured defect (OWN-3): on the holds panel, a re-read while the
+//       attempt is pending remounts the form armed, and a second hold sends
+//       a second request.
+//   P2  the same, through each other acting panel's own re-read: the last
+//       inch, the quarantine, the dispatch lane, the case room.
+//   P3  every act form the console has (the freeze switch and the two acts
+//       that keep no words among them): after a remount (the session ends,
+//       the same seat signs in) the form shows her words and is disarmed for
+//       pointer, Space, Enter and click, its boxes cannot be edited, and the
+//       disarming is in the accessibility tree (`disabled`), not in a colour.
+//   P4  no dead control: a request that fails with no answer (the network
+//       drops) arms the form again, with her words.
+//   P5  the answer arrives after the re-read: accepted empties her words in
+//       the remounted form and leaves it as after any accepted act; refused
+//       keeps them and arms it; a session that ended keeps them (as issue
+//       534 built it).
+//   P6  a second copy of the same form on the page is disarmed too, and two
+//       holds started on two copies before either was sent send ONE request.
+//   P7  two different acts at once (another item; another act on the same
+//       card) do not disarm each other.
+//   P8  another seat signing in on the same page does not inherit the first
+//       seat's mark, and the first seat's late answer neither arms nor empties
+//       anything of the second's.
+//
+// Not tested here, and why: a reload of the page (page memory is gone by
+// design, as her words are; nothing would ever clear a mark that survived
+// one); a request that never settles at all (this slice has no timeout: the
+// form stays disarmed for as long as the browser keeps the request open, as
+// it did before); an answer lost AFTER the server recorded the act (issue
+// 941's main question, slices 1 and 2; `ConsoleSeat.attack.r3.test.tsx`
+// keeps it as an expected failure).
+//
+// Everything drives the PRODUCTION router and shell, with `fetch` answered by
+// one hand-written world, as `ConsoleDrafts.test.tsx` does.
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { CardNotice } from './CaseRoom'
+import { FREEZE_HOLD_MS } from './ConsoleShell'
+import type { DispatchAssignment, DispatchPage, OpenDispatch } from './Dispatch'
+import type { Escalation } from './Escalations'
+import { HOLD_MS } from './Holds'
+import type { CardHolds } from './Holds'
+import type { Quarantined } from './Quarantine'
+import { router } from '../router'
+
+const DEAN = {
+  operator_id: '00000000-0000-4000-8000-0000000000aa',
+  handle: 'dean-rivera',
+  display_name: 'Dean Rivera',
+  tenant_id: '00000000-0000-4000-8000-000000000001',
+  seat: 'Meridian Ridge University (synthetic) · Dean Rivera',
+}
+const LEAD = {
+  operator_id: '00000000-0000-4000-8000-0000000000bb',
+  handle: 'ops-lead',
+  display_name: 'Ops Lead',
+  tenant_id: '00000000-0000-4000-8000-000000000001',
+  seat: 'Meridian Ridge University (synthetic) · Ops Lead',
+}
+const SEAM = 'this seat has no witnessed session — an operator must sign in. '
+  + 'This refusal does not say whether a session was absent, expired, or forged, deliberately.'
+/** A refusal that is not a session end: the server's own sentence (fictional). */
+const COLLEAGUE = 'a colleague already answered this one a moment ago'
+
+const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
+const NOTICE = 'aaaaaaaa-0000-4000-8000-000000000001'
+const LIVE_NOTICE = 'aaaaaaaa-0000-4000-8000-000000000002'
+const OTHER_NOTICE = 'aaaaaaaa-0000-4000-8000-000000000003'
+const TASK_A = 'bbbbbbbb-0000-4000-8000-000000000001'
+const TASK_C = 'bbbbbbbb-0000-4000-8000-000000000003'
+const STALE_A = 'bbbbbbbb-0000-4000-8000-000000000011'
+const QID = 'cccccccc-0000-4000-8000-000000000001'
+const QID_2 = 'cccccccc-0000-4000-8000-000000000002'
+const PAGE = 'cccccccc-0000-4000-8000-000000000011'
+const ASSIGNMENT = 'dddddddd-0000-4000-8000-000000000001'
+/** An assignment to Dean's own seat: the one the plain acknowledgment is offered on. */
+const MINE = 'dddddddd-0000-4000-8000-000000000002'
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status, headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+// ── the world: one card, every act form the console has ─────────────────
+
+const OPEN_POSTURE = {
+  sends_open: true, frozen_for_campus: false, thrown_by: null, reason: null,
+  at: null, last_beat_at: null,
+}
+
+function escalation(task_id: string, member_ref: string, notice_id = NOTICE): Escalation {
+  return {
+    task_id, member_ref, notice_id, reason: 'unreached_timeout',
+    high_need: false, opened_at: '2026-08-11T14:31:00.000Z',
+    notice_owner_ref: 'ops-lead', notice_urgency: 'urgent',
+    notice_harm_correction: false, notice_state: 'notice_active',
+  }
+}
+function quarantined(quarantine_id = QID): Quarantined {
+  return {
+    quarantine_id, reason: 'undrainable intake_overflow row: ValueError',
+    quarantined_at: '2026-08-14T09:00:00.000Z', source: 'spine.intake_overflow',
+    readmittable: true, claimed_channel: 'member_sms', claimed_tier: 'unverified',
+    claimed_lane: 'normal',
+  }
+}
+function lane(): OpenDispatch {
+  const page: DispatchPage = {
+    page_id: PAGE, subject_kind: 'escalation_task',
+    subject_id: 'ffffffff-0000-4000-8000-000000000001', card_id: CARD,
+    contact_ref: 'oncall-night', channel: 'seam',
+    sent_at: '2026-08-11T12:00:00.000Z', ack_deadline: '2026-08-11T12:30:00.000Z',
+    stale_sealed_at: null, manual_required_at: '2026-08-11T12:30:00.000Z',
+  }
+  // one assigned to a seat that is not Dean's (the on-behalf close is
+  // offered), one to Dean's own (the plain acknowledgment is offered)
+  const theirs: DispatchAssignment = {
+    assignment_id: ASSIGNMENT, card_id: CARD, assignee_ref: 'facilities-day',
+    assigned_at: '2026-08-11T12:00:00.000Z', ack_deadline: '2026-08-11T12:30:00.000Z',
+  }
+  const mine: DispatchAssignment = {
+    assignment_id: MINE, card_id: CARD, assignee_ref: DEAN.handle,
+    assigned_at: '2026-08-11T12:00:00.000Z', ack_deadline: '2026-08-11T12:30:00.000Z',
+  }
+  return { pages: [page], assignments: [theirs, mine] } as OpenDispatch
+}
+/** A notice awaiting its signature: both the sign and the refuse are offered. */
+function draftNotice(notice_id = NOTICE): CardNotice {
+  return {
+    notice_id, state: 'draft', owner_ref: 'ops-lead', urgency: 'urgent',
+    harm_correction: false, expiry: '2026-08-14T20:00:00.000Z', approval: null,
+    recipient_count: 143, deliveries: [], confession: null,
+    words: {
+      source: 'notice_columns',
+      body: 'Campus notice about Cadwell Commons. Use the Hargrove Hall entrance '
+        + 'until this is cleared. If this is an emergency, call 911. — Meridian Ridge College',
+      refusal: null,
+      instruction: 'Use the Hargrove Hall entrance until this is cleared.',
+    },
+  }
+}
+/** A texted emergency card at `contact_attempted`: the attempt is offered
+ *  again beside the handoff; one audience still owed (slot 0), one with a
+ *  live notice (slot 1), and an open clock. */
+function cardHolds(): CardHolds {
+  return {
+    card_id: CARD, overlay: 'contact_attempted',
+    live_overlays: ['contact_attempted', 'engaged'],
+    unserved: [{ audience_idx: 0, status: 'unserved' },
+               { audience_idx: 1, status: 'unserved' }],
+    in_flight: [{ notice_id: LIVE_NOTICE, audience_idx: 1, state: 'notice_active' }],
+    open_tasks: [{ task_id: STALE_A, kind: 'waiting_card', opened_at: '2026-08-11T12:00:00.000Z' }],
+    correction_holds: [], rest_holds: [], sms_only: true, attempt_open: true,
+  } as CardHolds
+}
+
+type Answer = Response | [unknown, number]
+const response = (a: Answer) => (a instanceof Response ? a : json(a[0], a[1]))
+
+/** One POST the world is holding: its answer has not come back yet. */
+type Held = {
+  url: string
+  /** The answer arrives. */
+  answer: (a: Answer) => void
+  /** The request fails with no answer at all (the network dropped). */
+  drop: () => void
+}
+
+/** The wire. Reads answer from `w.reads`; every POST is logged; a POST whose
+ *  route `w.pending` names is HELD until the test answers it, every other
+ *  one is answered at once by `w.answer`; the seam answers 401 while
+ *  `w.ended`. */
+function world() {
+  const w = {
+    who: DEAN,
+    ended: false,
+    reads: {
+      escalations: [escalation(TASK_A, 'esc-plain')],
+      quarantined: [quarantined()],
+      dispatch: lane(),
+      notices: [draftNotice()],
+      holds: cardHolds(),
+      posture: OPEN_POSTURE,
+    },
+    /** How many times each read was asked: a re-read is one more. */
+    asked: {} as Record<string, number>,
+    answer: (_url: string): Answer => [{}, 200],
+    pending: (_url: string): boolean => false,
+    posts: [] as Array<{ url: string; body: string }>,
+    held: [] as Held[],
+    /** When set, the next read of that name is held until the test lets it
+     *  through: a real network's latency, during which the panel shows
+     *  nothing and its rows unmount. */
+    slow: null as string | null,
+    slowed: [] as Array<() => void>,
+  }
+  const read = (name: string, body: unknown) => {
+    w.asked[name] = (w.asked[name] ?? 0) + 1
+    if (w.slow === name) {
+      w.slow = null
+      return new Promise<Response>((yes) => { w.slowed.push(() => yes(json(body))) })
+    }
+    return Promise.resolve(json(body))
+  }
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    const url = String(input)
+    if (url.endsWith('/session/login')) {
+      const { handle } = JSON.parse(String(init?.body)) as { handle: string }
+      w.ended = false
+      w.who = handle === LEAD.handle ? LEAD : DEAN
+      return Promise.resolve(json(w.who))
+    }
+    if (url.endsWith('/session/whoami')) {
+      return Promise.resolve(w.ended ? json({ detail: SEAM }, 401) : json(w.who))
+    }
+    if (init?.method === 'POST') {
+      w.posts.push({ url, body: String(init.body) })
+      if (w.pending(url)) {
+        return new Promise<Response>((yes, no) => {
+          w.held.push({
+            url,
+            answer: (a) => yes(response(a)),
+            drop: () => no(new TypeError('Failed to fetch')),
+          })
+        })
+      }
+      return Promise.resolve(response(w.answer(url)))
+    }
+    if (url.endsWith('/escalations')) return read('escalations', { escalations: w.reads.escalations })
+    if (url.endsWith('/quarantine')) return read('quarantine', { quarantined: w.reads.quarantined })
+    if (url.endsWith('/dispatch')) return read('dispatch', w.reads.dispatch)
+    if (url.endsWith('/queue')) {
+      return Promise.resolve(json({ rows: [], total: 0, assist_banner: null,
+        backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }))
+    }
+    if (url.endsWith('/notices')) return read('notices', { card_id: CARD, notices: w.reads.notices })
+    if (url.endsWith('/holds')) return read('holds', w.reads.holds)
+    if (url.endsWith('/late-disposition')) return Promise.resolve(json({ detail: 'no such card' }, 404))
+    if (url.includes('/ledger')) {
+      return Promise.resolve(json({ card_id: CARD, entries: [], chain: { entries: 0, breaks: 0,
+        first_break: null, at: '2026-09-28T00:00:00Z', checked: ['canonical', 'chain'],
+        unchecked: ['merkle', 'timestamp', 'coverage'] } }))
+    }
+    if (url.endsWith('/send-posture')) return read('posture', w.reads.posture)
+    return Promise.resolve(json({ detail: `this world serves no ${url}` }, 404))
+  })
+  return w
+}
+type World = ReturnType<typeof world>
+
+async function open() {
+  window.history.replaceState({}, '', `/console?card=${CARD}`)
+  router.update({ history: createMemoryHistory({ initialEntries: ['/console'] }) })
+  const view = render(<RouterProvider router={router} />)
+  await panelsStand(view.container)
+  return view.container
+}
+
+/** Every panel of the world has read and mounted its act forms. */
+async function panelsStand(c: HTMLElement) {
+  await waitFor(() => {
+    for (const id of [`walk-${TASK_A}`, `put-${QID}`, 'assign-card', `why-${NOTICE}`,
+                      `hold-attempt-${CARD}`]) {
+      expect(c.querySelector(`[id="${id}"]`), id).toBeTruthy()
+    }
+    expect(c.querySelector('.freezebox .freezecover')).toBeTruthy()
+  })
+}
+
+const masthead = (c: HTMLElement) => c.querySelector('.console .mast .meta')!.textContent
+
+function signIn(handle: string) {
+  fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: handle } })
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+}
+
+/** The session ends while she works (found by the tab's look), and `who`
+ *  signs in again: every panel unmounts and mounts again from its read. */
+async function endAndSignIn(c: HTMLElement, w: World, who = DEAN) {
+  w.ended = true
+  await act(async () => { window.dispatchEvent(new Event('focus')) })
+  await screen.findByRole('alert')
+  signIn(who.handle)
+  await waitFor(() => expect(masthead(c)).toBe(who.seat))
+  await panelsStand(c)
+}
+
+type Box = HTMLInputElement | HTMLSelectElement
+const box = (c: HTMLElement, id: string) => c.querySelector(`[id="${id}"]`) as Box | null
+
+function set(el: Box, value: string) {
+  fireEvent.change(el, { target: { value } })
+}
+
+/** Long enough for any hold to have committed, measured off the drawn clock. */
+function outlast(ms: number) {
+  return new Promise((r) => setTimeout(r, ms === FREEZE_HOLD_MS ? 2 * FREEZE_HOLD_MS : 2 * HOLD_MS))
+}
+
+// ── the drivers: every act form the console has ─────────────────────────
+
+type Form = {
+  name: string
+  /** The boxes that carry her words for this act, in the order they are
+   *  filled, with what is put in each (none for the two acknowledgments). */
+  words: Array<[string, string]>
+  /** The act's route, as the POST is logged. */
+  route: string
+  ms: number
+  /** Whatever must be done before its boxes are on screen. */
+  uncover?: (c: HTMLElement) => void
+  /** The form's hold control. */
+  button: (c: HTMLElement) => HTMLButtonElement
+}
+
+const lifted = (c: HTMLElement) => {
+  const cover = c.querySelector('.freezebox .freezecover') as HTMLElement | null
+  if (cover) fireEvent.click(cover)
+}
+/** The hold control in the form that holds box `id`. */
+const within = (id: string, form: string) => (c: HTMLElement) =>
+  box(c, id)!.closest(form)!.querySelector('.signhold') as HTMLButtonElement
+/** The hold control whose label names `act`. */
+const labelled = (act: string) => (c: HTMLElement) =>
+  [...c.querySelectorAll('.signhold')]
+    .find((el) => el.textContent!.includes(act)) as HTMLButtonElement
+
+const FORMS: Form[] = [
+  { name: 'the freeze switch', words: [['freeze-reason', 'a burst main in Cadwell Commons']],
+    route: '/api/console/send-posture/freeze', ms: FREEZE_HOLD_MS, uncover: lifted,
+    button: within('freeze-reason', '.freezebox') },
+  { name: 'the case room signature', words: [[`why-${NOTICE}`, 'the outage is real; the entrance is open']],
+    route: `/api/console/notices/${NOTICE}/approve`, ms: HOLD_MS, button: within(`why-${NOTICE}`, '.theact') },
+  { name: 'the case room refusal', words: [[`no-${NOTICE}`, 'the entrance named is closed too']],
+    route: `/api/console/notices/${NOTICE}/reject`, ms: HOLD_MS, button: within(`no-${NOTICE}`, '.theact') },
+  { name: 'the last inch close', words: [[`walk-${TASK_A}`, 'walked to the room; she answered the door']],
+    route: `/api/console/escalations/${TASK_A}/resolve`, ms: HOLD_MS, button: within(`walk-${TASK_A}`, '.escact') },
+  { name: 'the re-admission', words: [[`put-${QID}`, 'the row is a real report; it goes back to intake']],
+    route: `/api/console/quarantine/${QID}/readmit`, ms: HOLD_MS, button: within(`put-${QID}`, '.escact') },
+  { name: 'the page acknowledgment', words: [],
+    route: `/api/console/pages/${PAGE}/acknowledge`, ms: HOLD_MS,
+    button: labelled('Hold to acknowledge the page') },
+  { name: 'the manual path', words: [[`manual-outcome-${PAGE}`, 'reached'], [`manual-reached-${PAGE}`, 'desk-log-17']],
+    route: `/api/console/pages/${PAGE}/manual-fallback`, ms: HOLD_MS,
+    button: within(`manual-outcome-${PAGE}`, '.escact') },
+  { name: 'the on-behalf close', words: [[`behalf-${ASSIGNMENT}`, 'the day seat is off shift; I took it']],
+    route: `/api/console/assignments/${ASSIGNMENT}/acknowledge-on-behalf`, ms: HOLD_MS,
+    button: within(`behalf-${ASSIGNMENT}`, '.escact') },
+  { name: 'the reassignment',
+    words: [[`reseat-${ASSIGNMENT}`, 'facilities-night'], [`rewhy-${ASSIGNMENT}`, 'the day seat went home']],
+    route: `/api/console/assignments/${ASSIGNMENT}/reassign`, ms: HOLD_MS,
+    button: within(`reseat-${ASSIGNMENT}`, '.escact') },
+  { name: 'the assignment acknowledgment', words: [],
+    route: `/api/console/assignments/${MINE}/acknowledge`, ms: HOLD_MS,
+    button: labelled('Hold to acknowledge the assignment') },
+  { name: 'the assign form', words: [['assign-card', CARD], ['assign-seat', 'facilities-night']],
+    route: `/api/console/cards/${CARD}/assign`, ms: HOLD_MS, button: within('assign-card', '.escact') },
+  { name: 'the attempt to reach', words: [[`hold-attempt-${CARD}`, 'rang back from the campus desk; no answer']],
+    route: `/api/console/cards/${CARD}/contact-attempted`, ms: HOLD_MS,
+    button: within(`hold-attempt-${CARD}`, '.escact') },
+  { name: 'the handoff', words: [[`hold-overlay-${CARD}`, 'she was on the line with the dispatcher']],
+    route: `/api/console/cards/${CARD}/handoff-confirmed`, ms: HOLD_MS,
+    button: within(`hold-overlay-${CARD}`, '.escact') },
+  { name: 'the discharge', words: [[`hold-aud-${CARD}-0`, 'these residents moved out last week']],
+    route: `/api/console/cards/${CARD}/audiences/0/discharge`, ms: HOLD_MS,
+    button: within(`hold-aud-${CARD}-0`, '.escact') },
+  { name: 'the notice resolve', words: [[`hold-notice-${LIVE_NOTICE}`, 'the water is back on']],
+    route: `/api/console/notices/${LIVE_NOTICE}/resolve`, ms: HOLD_MS,
+    button: within(`hold-notice-${LIVE_NOTICE}`, '.escact') },
+  { name: 'the clock answer', words: [[`hold-task-${STALE_A}`, 'called the hall office; on its way']],
+    route: `/api/console/stale/${STALE_A}/resolve`, ms: HOLD_MS,
+    button: within(`hold-task-${STALE_A}`, '.escact') },
+]
+const form = (name: string) => FORMS.find((f) => f.name === name)!
+
+function fill(c: HTMLElement, f: Form) {
+  f.uncover?.(c)
+  for (const [id, value] of f.words) set(box(c, id)!, value)
+}
+/** Hold the form's control and wait until its request has left. */
+async function press(c: HTMLElement, f: Form, w: World) {
+  const before = w.posts.length
+  const control = f.button(c)
+  expect(control.disabled, `${f.name}: the act is not armed`).toBe(false)
+  fireEvent.pointerDown(control)
+  await waitFor(() => expect(w.posts.length).toBe(before + 1), { timeout: f.ms * 3 })
+  expect(w.posts[before].url).toBe(f.route)
+}
+/** What each of the form's boxes holds now (absent: null). */
+const held = (c: HTMLElement, f: Form) => f.words.map(([id]) => box(c, id)?.value ?? null)
+const typed = (f: Form) => f.words.map(([, value]) => value)
+const sent = (w: World, f: Form) => w.posts.filter((p) => p.url === f.route).length
+
+/** The form stands disarmed: her words shown, no box she can edit, and the
+ *  hold control disabled, all of it in the accessibility tree (`disabled`
+ *  is what an assistive technology reads), never a colour alone. */
+function expectDisarmed(c: HTMLElement, f: Form, why: string) {
+  expect(held(c, f), `${f.name}: ${why}: her words are not shown`).toEqual(typed(f))
+  for (const [id] of f.words) {
+    expect(box(c, id)!.matches(':disabled'), `${f.name}: ${why}: the box ${id} can be edited`)
+      .toBe(true)
+  }
+  expect(f.button(c).matches(':disabled'), `${f.name}: ${why}: the hold is armed`).toBe(true)
+}
+/** The form stands armed with her words, every box editable. */
+function expectArmed(c: HTMLElement, f: Form, why: string) {
+  expect(held(c, f), `${f.name}: ${why}: her words are lost`).toEqual(typed(f))
+  for (const [id] of f.words) {
+    expect(box(c, id)!.matches(':disabled'), `${f.name}: ${why}: the box ${id} is dead`).toBe(false)
+  }
+  expect(f.button(c).disabled, `${f.name}: ${why}: the hold is dead`).toBe(false)
+}
+/** Every way a seat could try the act again: a pointer hold, a Space hold,
+ *  Enter, a click. Each is held past the act's own clock. */
+async function tryAgain(c: HTMLElement, f: Form) {
+  const control = f.button(c)
+  fireEvent.keyDown(control, { key: 'Enter' })
+  fireEvent.click(control)
+  fireEvent.keyDown(control, { key: ' ' })
+  fireEvent.pointerDown(control)
+  await act(async () => { await outlast(f.ms) })
+  fireEvent.pointerUp(control)
+  fireEvent.keyUp(control, { key: ' ' })
+}
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  window.history.replaceState({}, '', '/')
+})
+
+// ── P1, P5, P7: the measured defect, on the holds panel ──────────────────
+
+/** OWN-3's road: the attempt held and pending, the clock on the same card
+ *  answered, the holds panel reads again and the attempt's form remounts. */
+async function attemptPendingThroughAReread(w: World) {
+  const attempt = form('the attempt to reach')
+  const clock = form('the clock answer')
+  const handoff = form('the handoff')
+  w.pending = (url) => url === attempt.route
+  const c = await open()
+  fill(c, attempt)
+  await press(c, attempt, w)
+  // P7: other acts on the same card are not disarmed by this one
+  fill(c, clock)
+  fill(c, handoff)
+  expectArmed(c, handoff, 'another act on the same card, while the attempt is in flight')
+  expectDisarmed(c, attempt, 'the form that sent it, while its request is in flight')
+  // the clock's answer comes back: the holds panel reads again, and while
+  // that read is on the wire every row is gone; then every row remounts
+  w.slow = 'holds'
+  await press(c, clock, w)
+  await waitFor(() => expect(w.slowed).toHaveLength(1))
+  await waitFor(() => expect(box(c, `hold-attempt-${CARD}`), 'the rows did not unmount').toBeNull())
+  await act(async () => { w.slowed[0]() })
+  await waitFor(() => expect(box(c, `hold-attempt-${CARD}`)).toBeTruthy())
+  return { c, attempt }
+}
+
+describe('issue 941 slice 0 — P1: the measured defect (OWN-3), on the holds panel', () => {
+  it('the attempt held and pending, the clock answered on the same card: after the '
+     + 'panel reads again her words are shown, the form is disarmed, and a second hold '
+     + 'sends nothing; accepted, the remounted form is emptied (P5)', async () => {
+    const w = world()
+    const { c, attempt } = await attemptPendingThroughAReread(w)
+    await tryAgain(c, attempt)
+    expect(sent(w, attempt), 'two attempts sent in her name, though she made one').toBe(1)
+    expectDisarmed(c, attempt, 'remounted by the re-read, its request still in flight')
+
+    // P5, accepted: her words are emptied in the form now on screen, and it
+    // is as after any accepted act (empty, editable, nothing armed)
+    await act(async () => { w.held[0].answer([{}, 200]) })
+    await waitFor(() => expect(box(c, `hold-attempt-${CARD}`)?.value).toBe(''))
+    expect(box(c, `hold-attempt-${CARD}`)!.matches(':disabled')).toBe(false)
+    expect(attempt.button(c).disabled, 'the act is armed with nothing typed').toBe(true)
+    expect(sent(w, attempt)).toBe(1)
+  }, 30000)
+
+  it('P5, refused: the answer arrives after the re-read; her words stay and the '
+     + 'remounted form is armed again', async () => {
+    const w = world()
+    const { c, attempt } = await attemptPendingThroughAReread(w)
+    expectDisarmed(c, attempt, 'remounted by the re-read, its request still in flight')
+    await act(async () => { w.held[0].answer([{ detail: COLLEAGUE }, 409]) })
+    await waitFor(() => expectArmed(c, attempt, 'refused'))
+    // armed means armed: one more hold is a new act, and it is sent
+    await press(c, attempt, w)
+    expect(sent(w, attempt)).toBe(2)
+  }, 30000)
+
+  it('P5, the session ended: the answer is a 401 after the re-read; the same seat '
+     + 'signs in again and finds her words, armed, the act sent once', async () => {
+    const w = world()
+    const { c, attempt } = await attemptPendingThroughAReread(w)
+    expectDisarmed(c, attempt, 'remounted by the re-read, its request still in flight')
+    w.ended = true
+    await act(async () => { w.held[0].answer([{ detail: SEAM }, 401]) })
+    await screen.findByRole('alert')
+    signIn(DEAN.handle)
+    await waitFor(() => expect(masthead(c)).toBe(DEAN.seat))
+    await panelsStand(c)
+    await waitFor(() => expectArmed(c, attempt, 'after the sign-in'))
+    expect(sent(w, attempt)).toBe(1)
+  }, 30000)
+})
+
+// ── P2, P7: each other acting panel, through its own re-read ─────────────
+
+type Reread = {
+  panel: string
+  /** The act held while its request is pending. */
+  held: Form
+  /** Another act on the same panel, answered at once: the panel reads again. */
+  other: Form
+  read: string
+  setup: (w: World) => void
+}
+const REREADS: Reread[] = [
+  { panel: 'the last inch', read: 'escalations', held: form('the last inch close'),
+    other: { ...form('the last inch close'), name: 'the other close',
+             words: [[`walk-${TASK_C}`, 'she called back from the library']],
+             route: `/api/console/escalations/${TASK_C}/resolve`, button: within(`walk-${TASK_C}`, '.escact') },
+    setup: (w) => { w.reads.escalations = [escalation(TASK_A, 'esc-plain'), escalation(TASK_C, 'esc-other')] } },
+  { panel: 'the quarantine', read: 'quarantine', held: form('the re-admission'),
+    other: { ...form('the re-admission'), name: 'the other re-admission',
+             words: [[`put-${QID_2}`, 'a second real report, destroyed by the same fault']],
+             route: `/api/console/quarantine/${QID_2}/readmit`, button: within(`put-${QID_2}`, '.escact') },
+    setup: (w) => { w.reads.quarantined = [quarantined(QID), quarantined(QID_2)] } },
+  { panel: 'the dispatch lane', read: 'dispatch', held: form('the on-behalf close'),
+    other: form('the page acknowledgment'), setup: () => {} },
+  { panel: 'the case room', read: 'notices', held: form('the case room signature'),
+    other: { ...form('the case room refusal'), name: 'the other notice\'s refusal',
+             words: [[`no-${OTHER_NOTICE}`, 'this one names the wrong building']],
+             route: `/api/console/notices/${OTHER_NOTICE}/reject`,
+             button: within(`no-${OTHER_NOTICE}`, '.theact') },
+    setup: (w) => { w.reads.notices = [draftNotice(NOTICE), draftNotice(OTHER_NOTICE)] } },
+]
+
+describe('issue 941 slice 0 — P2: each acting panel\'s own re-read', () => {
+  it.each(REREADS.map((r) => [r.panel, r] as const))(
+    '%s: one act held and pending, another answered on the same panel; after the '
+    + 'panel reads again the first is shown disarmed, a second hold sends nothing, '
+    + 'and its answer, when it comes, empties it', async (_n, r) => {
+      const w = world()
+      r.setup(w)
+      w.pending = (url) => url === r.held.route
+      const c = await open()
+      fill(c, r.held)
+      await press(c, r.held, w)
+      // P7: another item's act on the same panel is not disarmed by this one
+      fill(c, r.other)
+      if (r.other.words.length) expectArmed(c, r.other, 'another act, while the first is in flight')
+      // the other act's answer comes back: the panel reads again, its rows
+      // are gone while that read is on the wire, then they remount
+      w.slow = r.read
+      await press(c, r.other, w)
+      await waitFor(() => expect(w.slowed).toHaveLength(1))
+      await waitFor(() => expect(box(c, r.held.words[0][0]), 'the rows did not unmount').toBeNull())
+      await act(async () => { w.slowed[0]() })
+      await waitFor(() => expect(box(c, r.held.words[0][0])).toBeTruthy())
+      await tryAgain(c, r.held)
+      expect(sent(w, r.held), `two of ${r.held.name} sent in her name, though she made one`).toBe(1)
+      expectDisarmed(c, r.held, 'remounted by the re-read, its request still in flight')
+      await act(async () => { w.held[0].answer([{}, 200]) })
+      await waitFor(() => expect(held(c, r.held)[0]).toBe(''))
+      expect(r.held.button(c).disabled, 'the act is armed with nothing typed').toBe(true)
+    }, 30000)
+})
+
+// ── P3, P4: every act form, across a remount ─────────────────────────────
+
+describe('issue 941 slice 0 — P3, P4: every act form, remounted while its act is in flight', () => {
+  it.each(FORMS.map((f) => [f.name, f] as const))(
+    '%s: held and pending, the session ends and the same seat signs in: disarmed with '
+    + 'her words for every kind of press; the request then fails with no answer, and '
+    + 'the form is armed again with her words', async (_n, f) => {
+      const w = world()
+      w.pending = (url) => url === f.route
+      const c = await open()
+      fill(c, f)
+      await press(c, f, w)
+      expectDisarmed(c, f, 'the form that sent it, while its request is in flight')
+      await endAndSignIn(c, w)
+      f.uncover?.(c)
+      await tryAgain(c, f)
+      expect(sent(w, f), `two of ${f.name} sent in her name, though she made one`).toBe(1)
+      expectDisarmed(c, f, 'remounted after the sign-in, its request still in flight')
+      // P4: the request fails without an answer: no dead control
+      await act(async () => { w.held[0].drop() })
+      await waitFor(() => expectArmed(c, f, 'after a request that failed with no answer'))
+    }, 30000)
+})
+
+// ── P6: a second copy of the same form ───────────────────────────────────
+
+describe('issue 941 slice 0 — P6: a second copy of the same act on the page', () => {
+  it('two copies of one close: a hold on each, started before either is sent, '
+     + 'sends one request; while it is in flight both copies are disarmed; '
+     + 'refused, both are armed again', async () => {
+    const w = world()
+    // the same task listed twice (two rows, one act): a constructed read,
+    // standing for any page that shows one act in two places
+    w.reads.escalations = [escalation(TASK_A, 'esc-plain'), escalation(TASK_A, 'esc-again', LIVE_NOTICE)]
+    const close = form('the last inch close')
+    w.pending = (url) => url === close.route
+    const c = await open()
+    await waitFor(() => expect(c.querySelectorAll(`[id="walk-${TASK_A}"]`)).toHaveLength(2))
+    const copies = () => [...c.querySelectorAll(`[id="walk-${TASK_A}"]`)] as HTMLInputElement[]
+    const holds = () => copies().map((el) => el.closest('.escact')!.querySelector('.signhold') as HTMLButtonElement)
+    const words = 'walked to the room; she answered the door'
+    for (const el of copies()) set(el, words)
+    for (const b of holds()) expect(b.disabled).toBe(false)
+    for (const b of holds()) fireEvent.pointerDown(b)
+    await act(async () => { await outlast(HOLD_MS) })
+    expect(sent(w, close), 'one act, held in two places, sent twice').toBe(1)
+    for (const [i, el] of copies().entries()) {
+      expect(el.value, `copy ${i}: her words`).toBe(words)
+      expect(el.matches(':disabled'), `copy ${i}: the box can be edited`).toBe(true)
+      expect(holds()[i].matches(':disabled'), `copy ${i}: the hold is armed`).toBe(true)
+    }
+    await act(async () => { w.held[0].answer([{ detail: COLLEAGUE }, 409]) })
+    await waitFor(() => { for (const b of holds()) expect(b.disabled).toBe(false) })
+    for (const el of copies()) expect(el.value).toBe(words)
+  }, 30000)
+})
+
+// ── P8: another seat on the same page ───────────────────────────────────
+
+describe('issue 941 slice 0 — P8: another seat signs in on the same page', () => {
+  it('the second seat does not inherit the first seat\'s mark; the first seat\'s '
+     + 'late answer neither arms nor empties anything of the second\'s', async () => {
+    const w = world()
+    const attempt = form('the attempt to reach')
+    w.pending = (url) => url === attempt.route
+    const c = await open()
+    fill(c, attempt)
+    await press(c, attempt, w)
+    // Dean's session ends while her attempt is on the wire; Lead sits down
+    await endAndSignIn(c, w, LEAD)
+    expect(box(c, `hold-attempt-${CARD}`)!.value, 'Dean\'s words stand before Lead').toBe('')
+    expect(box(c, `hold-attempt-${CARD}`)!.matches(':disabled'),
+      'Lead inherited Dean\'s act in flight').toBe(false)
+    // Lead makes her own attempt, with her own words, and it is on the wire too
+    const leads = { ...attempt, words: [[`hold-attempt-${CARD}`, 'walked to the hall; nobody at the door']] as Array<[string, string]> }
+    fill(c, leads)
+    await press(c, leads, w)
+    // Dean's answer comes back late: accepted
+    await act(async () => { w.held[0].answer([{}, 200]) })
+    expectDisarmed(c, leads, 'after the other seat\'s late answer')
+    // Lead's room remounts (her session ends, she signs in again): still hers, still in flight
+    await endAndSignIn(c, w, LEAD)
+    await tryAgain(c, leads)
+    expect(sent(w, attempt), 'one attempt each, and no more').toBe(2)
+    expectDisarmed(c, leads, 'remounted, her own request still in flight')
+    await act(async () => { w.held[1].answer([{ detail: COLLEAGUE }, 409]) })
+    await waitFor(() => expectArmed(c, leads, 'her own act refused'))
+  }, 30000)
+})
