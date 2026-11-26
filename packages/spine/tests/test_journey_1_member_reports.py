@@ -1144,7 +1144,12 @@ class JourneyOne(unittest.TestCase):
             self.assertNotIn(kept, contested.text,
                              "her read says more than the contest")
         answer = f"/api/console/appeals/{appealed.json()['appeal_id']}/answer"
-        why = {"outcome": "should_have_been",
+        # (2026-11-26, issue #635: ~~"outcome": "should_have_been"~~, an
+        # answer about a notice she never contested. She contested the
+        # verdict on her report; the seat answers that its handling was
+        # wrong. Her card was reopened and routed again before she
+        # contested, so the answer is not refused as "still closed".)
+        why = {"outcome": "handling_was_wrong",
                "reason": "The smoke was the hall's own; the desk has it "
                          "again."}
         self.client.cookies.clear()
@@ -1176,11 +1181,19 @@ class JourneyOne(unittest.TestCase):
         # round 7 (ruling 263): then the outcome's seated why-not sentence,
         # written out here; the page also carries the contest form after
         # D12, which `_page_html` writes out (ruling 261)
+        # (2026-11-26, issue #635: ~~" Answered: you should have been
+        # covered, and a correction follows. The person who checked found
+        # that you should have been told, and that we did not tell you."~~
+        # — a sentence about a notice, answering a contest of a verdict. The
+        # handling answer's pair, the hand's DRAFTS under the mark, written
+        # out here, and nothing about a notice.)
         told = shown("once her contest is answered", page(
-            drafted(held + " Answered: you should have been covered, and a "
-                           "correction follows. The person who checked "
-                           "found that you should have been told, and that "
-                           "we did not tell you."), routed, still, private))
+            drafted(held + " Answered: the way your report was handled was "
+                           "wrong. The person who checked what you said "
+                           "found that your report had been handled "
+                           "wrongly."), routed, still, private))
+        self.assertNotIn("notice", told.text.split("</h1>", 1)[1].split(
+            "<form", 1)[0].lower(), "her answer speaks of a notice")
         self.assertNotIn(why["reason"], told.text,
                          "her page shows the reason a seat typed")
         uncovered = self.client.post("/api/reports", json={

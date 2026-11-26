@@ -112,6 +112,14 @@ DRAFT_ANSWERED_LEAD = "Answered:"
 #: OUTCOME_WORDS["covered"]), the walk's copy; its "why not" is the first of
 #: `DRAFT_ABOUT_A_NOTICE`.
 DRAFT_ANSWERED_COVERED = "Answered: you were covered."
+#: The answer "handling_stands" as her page shows it (`appeal.py` ANSWERED
+#: with OUTCOME_WORDS["handling_stands"]) and its "why" (`appeal.py`
+#: WHY_NOT["handling_stands"]), the walk's copies of the hand's drafts
+#: (issue #635): step 4c's answer to her contest of her report's handling.
+DRAFT_ANSWERED_HANDLING_STANDS = ("Answered: the way your report was handled "
+                                  "was right.")
+DRAFT_WHY_HANDLING_STANDS = ("The person who checked what you said found "
+                             "that your report had been handled correctly.")
 #: The three answers that speak of a notice (`appeal.py` WHY_NOT's
 #: "covered", "should_have_been", "correctly_not_covered"), the walk's copies
 #: of today's drafts: step 4c's promise is that her answer holds none.

@@ -172,7 +172,7 @@ class Breaks(ReadsTheResult):
     SOUND = {
         "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
-        "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
+        "1.5b": "NOT BUILT #636",
         "5.2": "NOT BUILT #483",
         "F": "NOT BUILT #461",
         "R1": "REFUSED AS EXPECTED", "R2": "REFUSED AS EXPECTED",
@@ -1115,12 +1115,14 @@ def _refused_page_carrying_her_status():
 
 
 #: 4c (class D): her page shows another answer than the one the seat gave
-#: (the seat answers `covered`; her page says she should have been covered
-#: and a correction follows).
+#: (the seat answers ~~`covered`~~ `handling_stands`; her page says ~~she
+#: should have been covered and a correction follows~~ her report was
+#: handled wrongly: #635).
 _SHOWN_INSTEAD = [
-    (appeal, "OUTCOME_WORDS", "covered",
-     appeal.OUTCOME_WORDS["should_have_been"]),
-    (appeal, "WHY_NOT", "covered", appeal.WHY_NOT["should_have_been"])]
+    (appeal, "OUTCOME_WORDS", "handling_stands",
+     appeal.OUTCOME_WORDS["handling_was_wrong"]),
+    (appeal, "WHY_NOT", "handling_stands",
+     appeal.WHY_NOT["handling_was_wrong"])]
 
 _submit_r4 = api.submit_report
 _R4_DELIVERIES: dict = {}

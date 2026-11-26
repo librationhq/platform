@@ -13,8 +13,10 @@ the mark. The result never says so: a marked step that passes prints FAILED,
 "passed without its issue's change: find out why", because a pass the walk
 did not expect may have another cause (a login that can become the owner
 passes #464's step, and passed #510's before it landed). A step that fails with no owning issue is
-not marked. Four marks cannot
-flip on their issue's landing alone (R4 #486, R5 #619, 4c #635, F #461):
+not marked. ~~Four marks~~ Three marks cannot
+flip on their issue's landing alone (R4 #486, R5 #619, F #461; ~~4c #635~~
+was the fourth until 2026-11-26, when #635's first slice gave step 4c a
+handling answer and removed its mark):
 each says so in its mark and its row, and names what the change that lands
 its issue must update in the step.
 
@@ -529,11 +531,10 @@ STEPS = {
         "step FAILED"),
     "test_87_the_answer_to_her_contest_is_true_of_what_she_contested": (
         "4c", "appeal: the seat the product routed her contest to answers it "
-        "(today's only answers speak of a notice); her page, as served, "
-        "shows an answer, and the answer says nothing about a notice she "
-        "never contested. This step cannot flip on #635's landing alone: "
-        "the change that lands #635 must have it give one of the answers "
-        "#635 defines for a contested handling"),
+        "that the way her report was handled was right (handling_stands, "
+        "#635); her page, as served, shows that answer in the walk's copies "
+        "of the hand's drafts, and the answer says nothing about a notice "
+        "she never contested"),
     "test_88_a_second_contest_is_filed_and_listed": (
         "4b.1", "appeal: the witness contests card B's handling through her "
         "receipt page; every seat the routing order names, and the "
@@ -2371,31 +2372,41 @@ class CompletionWalk(unittest.TestCase):
     @unittest.expectedFailure
     def test_87_the_answer_to_her_contest_is_true_of_what_she_contested(self):
         """EXPECTED_FAILURE: #635 the answer to a contested handling is true of it; this step cannot flip on #635's landing alone: the change that lands #635 must have this step give one of the answers #635 defines for a contested handling and remove this mark.
-        (Pins today's answer route and today's word `covered`, given by the
-        seat the product routed her contest to; #635 names the answers a
-        seat may give to a contested handling, and its change gives one of
-        them here. Before the promise, her page must show that an answer was
-        given: that is checked loudly, outside the mark.)
+        (Pins today's answer route and ~~today's word `covered`~~ the
+        handling answer `handling_stands` (2026-11-26, #635's first slice),
+        given by the seat the product routed her contest to. ~~#635 names
+        the answers a seat may give to a contested handling, and its change
+        gives one of them here. Before the promise,~~ Her page must first
+        show that an answer was given, then show exactly the answer the seat
+        gave, then say nothing about a notice.)
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         """
         receipt, appeal_id, holder = self.need("a_receipt", "a_appeal",
                                                "a_holder")
+        # (#635: ~~"outcome": "covered"~~, a word about a notice)
         answer = self.seat(holder).post(
             f"/api/console/appeals/{appeal_id}/answer",
-            json={"outcome": "covered",
-                  "reason": "the desk reopened the work at the west door"})
+            json={"outcome": "handling_stands",
+                  "reason": "the desk's record shows the opener was closed "
+                            "as fixed and verified"})
         self.assertEqual(answer.status_code, 200, answer.text)
         said = self.page(receipt)
         [contest] = [p for p in said if p.startswith(case.DRAFT_HELD)]
         self.assertIn(case.DRAFT_ANSWERED_LEAD, contest,
                       "her page does not show the answer given")
+        self.assertEqual(
+            contest, f"{case.DRAFT_HELD} {case.DRAFT_ANSWERED_HANDLING_STANDS}"
+            f" {case.DRAFT_WHY_HANDLING_STANDS} {case.DRAFT_MARK}",
+            f"her page shows another answer than the one the seat gave: "
+            f"{contest!r}")
         about_a_notice = [s for s in case.DRAFT_ABOUT_A_NOTICE
                           if s in contest] + (
             ["the word 'notice'"] if "notice" in contest.lower() else [])
-        self.promise("#635", not about_a_notice,
-                     f"her contest was of the close of her report; the "
-                     f"answer on her page speaks of a notice: {contest!r}")
+        # (#635: ~~self.promise("#635", …)~~: the promise is built)
+        self.assertEqual(about_a_notice, [],
+                         f"her contest was of the close of her report; the "
+                         f"answer on her page speaks of a notice: {contest!r}")
 
     def appeals_as(self, seat):
         """The open appeals as `seat`'s own signed-in session reads them
