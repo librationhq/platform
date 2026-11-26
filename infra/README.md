@@ -179,6 +179,19 @@ Before an authorized release act, the host needs:
   `MIGRATIONS_DIR` at that release's corpus. The helper captures the files
   before connecting and refuses an empty corpus, invalid names, duplicate or
   missing versions, and unsupported SQL envelopes.
+
+  Optionally, build the release as one bundle with
+  `python3 infra/release_bundle.py build`. When
+  `RELEASE_BUNDLE=<version>@<manifest sha256>` is set, the runner refuses
+  before connecting a bundle whose manifest digest or version differs from
+  the named one, whose tree holds an unlisted, missing or linked path, whose
+  listed files or migrations differ from the manifest, or whose
+  `MIGRATIONS_DIR` is not its own corpus. Take the manifest digest from a
+  rebuild at the reviewed commit with that commit's own
+  `infra/release_bundle.py`, never from the bundle being checked. The
+  runner's check of its own file detects an accidental change, not a
+  deliberate one. Runs without `RELEASE_BUNDLE` and without a manifest are
+  unchanged.
 - **Tools and local access:** `bash`, `python3` and PostgreSQL `psql` on PATH.
   Python must support the checked-in helper's future annotations, dataclasses,
   type annotations and f-strings; the helper uses only the standard library.
@@ -202,8 +215,10 @@ Before an authorized release act, the host needs:
 and the final `migrate: verified N captured migrations; previously applied M`
 line: N is the captured corpus size, M the previously applied prefix. The
 initial `migrate: captured N migration files before connecting` line alone is
-not success. The runner reconciles versions and hashes in
-`spine.schema_migrations`, applies only the pending suffix, and uses
+not success, and neither is a bundled run's
+`migrate: bundle … checked before connecting; nothing applied yet` line.
+The runner reconciles versions and hashes in `spine.schema_migrations`,
+applies only the pending suffix, and uses
 `ON_ERROR_STOP=1`. The shell refuses a missing gate word or owner DSN with
 exit 2; missing tools and caught helper errors exit 1; once psql takes over,
 its status propagates. Treat any nonzero status as failure. Earlier migrations

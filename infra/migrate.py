@@ -21,9 +21,6 @@ import re
 import sys
 import tempfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from db import bootstrap
-
 PLACEHOLDER = '(computed by the apply harness at apply time)'
 # Stable, database-local, two-int advisory key; every release uses this key.
 LOCK = '1279873618, 1296648018'
@@ -186,7 +183,17 @@ END IF;
 """
 
 
+def _bootstrap():
+    """db.bootstrap, imported at first use: in a bundled run only after check_release() has passed."""
+    root = str(Path(__file__).resolve().parents[1])
+    if sys.path[:1] != [root]:
+        sys.path.insert(0, root)
+    from db import bootstrap
+    return bootstrap
+
+
 def script(migrations: list[Migration]) -> bytes:
+    bootstrap = _bootstrap()
     captured = bootstrap.from_sources(tuple(bootstrap.Source(m.name,m.version,m.source,m.sha)
                                             for m in migrations), ledger_mode='reconciled')
     count = len(migrations)
@@ -383,12 +390,24 @@ def main() -> int:
         raise ValueError('explicit gated release word is required')
     dsn = os.environ.get('SPINE_MIGRATE_DATABASE_URL')
     if not dsn: raise ValueError('SPINE_MIGRATE_DATABASE_URL is required')
-    migrations = capture(Path(sys.argv[1]))
+    root = Path(__file__).resolve().parents[1]
+    named = os.environ.get('RELEASE_BUNDLE')
+    bundle = None
+    if named is not None or os.path.lexists(root / MANIFEST):
+        bundle = check_release(root, named, Path(sys.argv[1]))
+        migrations = bundle[2]
+    else:
+        migrations = capture(Path(sys.argv[1]))
     payload = script(migrations)
     # Also bind psql's startup encoding; the ASCII-only SQL preamble explicitly
     # seats/checks it even when the connection DSN overrides startup defaults.
     os.environ['PGCLIENTENCODING'] = 'UTF8'
     print(f'migrate: captured {len(migrations)} migration files before connecting',flush=True)
+    if bundle:
+        version, sha, _ = bundle
+        print(f'migrate: bundle {version} manifest {sha} checked before connecting; nothing applied yet', flush=True)
+        # After the final verify: ON_ERROR_STOP prints it only when that verify passed.
+        payload += f'\\echo migrate: bundle {version} manifest {sha} matches the verified ledger\n'.encode()
     # No producer subprocess or process-substitution status to lose. exec makes
     # psql's status/signals the outer command's status. Anonymous temporary file
     # holds the complete captured script; psql never reopens migration paths.

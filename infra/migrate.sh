@@ -57,4 +57,4 @@ command -v psql >/dev/null || { echo "migrate: psql not on PATH" >&2; exit 1; }
 # Capture and validate the corpus before psql connects. The helper uses only
 # Python's standard library; SQL still runs in order through psql.
 command -v python3 >/dev/null || { echo "migrate: python3 not on PATH" >&2; exit 1; }
-exec python3 "$(dirname "$0")/migrate.py" "$MIGRATIONS_DIR"
+exec python3 -I -B "$(dirname "$0")/migrate.py" "$MIGRATIONS_DIR"
