@@ -61,7 +61,7 @@ from packages.spine.understand.client import (
     StreamTruncated)
 from packages.spine.understand.contracts import (
     Abstained, CLAIM_TYPES, EvaluatedFields, MODEL_DECLINABLE_CAUSES,
-    U2Classification, U3Resolution,
+    U2Classification, U3Resolution, U6MissingInfo,
 )
 from packages.spine.pii import addresses_a_person, assert_no_person_data
 from packages.spine.understand.prompts import (
@@ -1487,8 +1487,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     caller and `_seal`'s loud unpack rely on. `None` seals NULL — the
     legacy/history shape — and is never back-filled.
 
-    Each returned claim records, as `EvaluatedFields`, that the pass
-    evaluated every one of its fields, defaults included (#800).
+    Each returned claim records its evaluated fields, including defaults.
+    A U6 draft is observed only if the answer supplied the field.
     """
     with _card_lease(conn, tenant_id, card_id):
         try:
@@ -1508,7 +1508,10 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     for step, claim in list(result["claims"].items()):
         if isinstance(claim, (Abstained, *CLAIM_TYPES.values())):
             claim = claim.model_copy(deep=True)
-            claim._evaluated_fields = EvaluatedFields(type(claim).model_fields)
+            fields = type(claim).model_fields.keys()
+            if isinstance(claim, U6MissingInfo) and "drafted_question" not in claim.model_fields_set:
+                fields = fields - {"drafted_question"}
+            claim._evaluated_fields = EvaluatedFields(fields)
             result["claims"][step] = claim
     return result
 
