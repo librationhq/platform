@@ -54,6 +54,7 @@ class TestTrancheFreshDraft(TestCase):
             "expect_model": {"u6": {"drafted_question": want}},
         }
         conn = MagicMock()
+        conn.__enter__.return_value = conn
         conn.cursor.return_value.__enter__.return_value.fetchone.side_effect = [
             ("example-campus",), ("example-card",)]
         understanding = SimpleNamespace(
