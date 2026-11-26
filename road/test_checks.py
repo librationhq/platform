@@ -2,7 +2,7 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -162,6 +162,17 @@ class Suite(Tmp):
         self.assertEqual(suite.read_weights()["test_new"], 5.0)  # the mean of its two measurements
         self.assertEqual(len(suite.read_weights()), len(checked_in.splitlines()) - 2 + 1)
 
+    def test_weight_refresh_preserves_a_whole_measurement_until_both_parts_are_present(self):
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", f"{suite.HANDOFF}\t350.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        first = put(self.dir, "ladder.log", f"{suite.MARK}\t{suite.LADDER}\t125.2\t1\n")
+        second = put(self.dir, "rest.log", f"{suite.MARK}\t{suite.REMAINDER}\t201.3\t90\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            suite.cmd_weights(None, [first])
+            self.assertEqual(suite.read_weights(), {suite.HANDOFF: 350.0})
+            suite.cmd_weights(None, [first, second])
+            self.assertEqual(suite.read_weights(), {suite.HANDOFF: 326.5})
+
     def test_a_group_runs_in_one_process_and_every_module_is_timed(self):
         tree = self.make(
             test_slow="""
@@ -203,11 +214,76 @@ class Suite(Tmp):
         self.assertRaises(SystemExit, suite.job, "9/8")
         self.assertRaises(SystemExit, suite.job, "0/8")
 
+    def test_long_ladder_and_cadence_run_in_distinct_jobs_without_changing_discovery(self):
+        module = "test_governed_handoff"
+        cls = "GovernedHandoffCutCDiscoveryAndLadder"
+        ladder = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
+        cadence = "test_C_W24_a_clean_refusal_keeps_the_cadence"
+        fixture = f"""
+            import os, unittest
+            class {cls}(unittest.TestCase):
+                def setUp(self):
+                    self.assertNotEqual(os.getenv("FAIL_HANDOFF_CASE"), self._testMethodName)
+                def {ladder}(self): pass
+                def {cadence}(self): pass
+                def test_future_witness(self): pass
+        """
+        tree = self.make(**{module: fixture}, test_a="import unittest\nclass A(unittest.TestCase):\n def test_a(self): pass",
+                         test_b="import unittest\nclass B(unittest.TestCase):\n def test_b(self): pass",
+                         test_c="import unittest\nclass C(unittest.TestCase):\n def test_c(self): pass")
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
+            f"{module}\t360.0\ntest_a\t250.0\ntest_b\t210.0\ntest_c\t200.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        # Qualify the lightweight fixture for this test, just as the measured source was qualified.
+        digest = hashlib.sha256(textwrap.dedent(fixture).encode()).hexdigest()
+        self.enterContext(patch.object(suite, "HANDOFF_SHA256", digest))
+
+        def run_jobs():
+            results = []
+            for job in ("1/2", "2/2"):
+                with contextlib.redirect_stdout(io.StringIO()) as said:
+                    code = suite.cmd_run(tree, job, workers=2)
+                results.append((code, said.getvalue()))
+            return results
+
+        result = run_jobs()
+        self.assertEqual([code for code, _ in result], [0, 0])
+        self.assertNotEqual([ladder + " (" in said for _, said in result],
+                            [cadence + " (" in said for _, said in result])
+        output = "".join(said for _, said in result)
+        self.assertEqual(sum(int(m) for m in re.findall(r"ROAD-SUITE .*?modules=(\d+)", output)), 4)
+        for method in (ladder, cadence, "test_future_witness", "test_a", "test_b", "test_c"):
+            self.assertEqual(output.count(method + " ("), 1, method)
+        for method in (ladder, cadence):
+            name = f"{suite.PKG}.{module}.{cls}.{method}"
+            public = subprocess.run([sys.executable, "-m", "unittest", name], cwd=tree, capture_output=True)
+            self.assertEqual(public.returncode, 0, public.stderr)
+        for method in (ladder, "test_future_witness"):
+            with patch.dict(os.environ, FAIL_HANDOFF_CASE=method):
+                result = run_jobs()
+            self.assertEqual(sorted(code for code, _ in result), [0, 1])
+            self.assertIn("FAIL: " + method, "".join(said for _, said in result))
+
+        # A tree with an ordinary custom discovery hook or a renamed ladder keeps its whole-module deal.
+        for alternate in (fixture + "\n            def load_tests(loader, tests, pattern): return tests\n",
+                          fixture.replace(ladder, "test_renamed")):
+            self.make(**{module: alternate})
+            groups = suite.deal(suite.discover(tree), suite.read_weights(), 4)
+            got = [g for k in (1, 2) for g in suite.job_groups(suite.discover(tree), suite.read_weights(),
+                                                              k, 2, 2, tree=tree)]
+            self.assertEqual(got, groups)
+
     def test_every_module_is_in_exactly_one_process_of_exactly_one_job(self):
         modules, weights = suite.discover(ROOT), suite.read_weights()
         for n, workers in ((8, 2), (8, 1), (3, 4)):
-            jobs = [suite.job_groups(modules, weights, k, n, workers) for k in range(1, n + 1)]  # as cmd_run takes them
-            self.assertEqual(sorted(m for j in jobs for g in j for m in g), modules, (n, workers))
+            jobs = [suite.job_groups(modules, weights, k, n, workers, tree=ROOT) for k in range(1, n + 1)]
+            selections = [m for job in jobs for group in job for m in group]
+            if suite.LADDER in selections:
+                self.assertEqual(selections.count(suite.LADDER), 1)
+                self.assertEqual(selections.count(suite.REMAINDER), 1)
+                selections.remove(suite.LADDER)
+                selections[selections.index(suite.REMAINDER)] = suite.HANDOFF
+            self.assertEqual(sorted(selections), modules, (n, workers))
             self.assertTrue(all(len(j) == workers for j in jobs))
 
     def test_the_database_image_is_read_from_the_test_helper(self):
@@ -1880,4 +1956,6 @@ class Weekly(unittest.TestCase):
         self.assertIn("self-test: OK", done.stdout)
 
 if __name__ == "__main__":
+    sys.path.insert(0, ROOT)
+    from road.test_handoff_shared_suite import SharedDiscovery
     unittest.main()
