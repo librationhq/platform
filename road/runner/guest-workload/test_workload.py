@@ -154,12 +154,22 @@ class GuestWorkload(unittest.TestCase):
         oracle = self.cli(DRIVER, "oracle", "--database-reference", DATABASE, "--node-modules", NODE_MODULES, cwd=tree)
         self.assertEqual(oracle.returncode, 0, oracle.stderr)
         self.assertIn("fictional phase fixed", oracle.stdout)
-        base_env = {key: value for key, value in os.environ.items() if key not in {"FORCE_COLOR", "NO_COLOR"}}
+        # Vitest detects coding agents even in PATH. Expose just the installed Node tools.
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        for name in ("node", "npx"):
+            executable = shutil.which(name)
+            self.assertIsNotNone(executable, f"missing fixture prerequisite: {name}")
+            (bin_dir / name).symlink_to(Path(executable).resolve())
+        tmp_dir = self.root / "tmp"
+        tmp_dir.mkdir(mode=0o700)
+        base_env = {"PATH": str(bin_dir) + os.pathsep + os.defpath, "HOME": str(self.root),
+                    "TMPDIR": str(tmp_dir), "CI": "true"}
         sgr = re.compile(r"\x1b\[[0-9;]*m")
         for color_setting in ("FORCE_COLOR", "NO_COLOR"):
             with self.subTest(color_setting=color_setting):
                 vitest = self.cli(DRIVER, "vitest", "--node-modules", NODE_MODULES, cwd=tree,
-                                  env={**base_env, "CI": "true", color_setting: "1"})
+                                  env={**base_env, color_setting: "1"})
                 self.assertEqual(vitest.returncode, 0, vitest.stdout + vitest.stderr)
                 self.assertEqual(bool(sgr.search(vitest.stdout)), color_setting == "FORCE_COLOR")
                 visible = sgr.sub("", vitest.stdout)
@@ -222,6 +232,17 @@ class GuestWorkload(unittest.TestCase):
         self.assertFalse(path.exists())
         _, good = self.prepare(image)
         self.assertEqual(good.returncode, 0, good.stderr)
+
+    def test_valid_archive_on_unsupported_unicode_database_reports_preparation_failure(self):
+        image = self.pack()
+        target = self.stage / "prepared"
+        entry = ("import runpy, sys, unicodedata; unicodedata.unidata_version = '17.0.0'; "
+                 "runpy.run_path(sys.argv.pop(1), run_name='__main__')")
+        result = subprocess.run([sys.executable, "-I", "-c", entry, str(SUPERVISOR), "prepare",
+                                 str(image), str(target)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 70)
+        self.assertEqual(result.stderr.strip(), "guest workload: preparation, engine, or device failure")
+        self.assertFalse(target.exists())
 
     def test_unsafe_member_refused_before_publication(self):
         image = self.stage / "bad.raw"
