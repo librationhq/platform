@@ -100,6 +100,8 @@ QUEUE_REF = re.compile(r"(?:refs/heads/)?gh-readonly-queue/main/pr-([1-9][0-9]*)
 LOGIN = re.compile(r"[A-Za-z0-9-]+(?:\[bot\])?")
 HEX40 = re.compile(r"[0-9a-f]{40}")
 LEFT = "This pull request has left the merge queue: "
+NONE_COUNTS = ("No status on its head can count while this holds, so it cannot pass a group: do not enqueue it again until "
+               "that changes.")
 AGAIN = "then enqueue the pull request again. Editing its description re-judges only the pull request, not a group."
 _SETTINGS = ("The queue's settings are not what the road expects: report it on #435 with this run, and enqueue nothing "
              "until the settings are read back.")
@@ -120,8 +122,9 @@ SAY = {
               "run.",
     "programs": "Refused: the road's programs were read at {p}, not at the merge group's base {b}. The workflow is not "
                 "what the road expects: report it on #435 with this run; do not enqueue again.",
-    "base": "Refused: the merge group's base {b} is not main's tip {m}: a group is built only on main's tip, one pull "
-            "request at a time. " + _SETTINGS,
+    "base": "Refused: the merge group's base {b} is not main's tip as this job fetched it ({m}). If main moved after the "
+            "group was built, GitHub builds the group again on the new tip, and there is nothing to do. If main did not "
+            "move, a group is built only on main's tip, one pull request at a time: " + _SETTINGS[0].lower() + _SETTINGS[1:],
     "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. "
                + _SETTINGS,
     "parent": "Refused: the candidate's parent {p} is not the merge group's base {b}; a group holds one pull request, "
@@ -130,7 +133,14 @@ SAY = {
             "differs. If the pull request was pushed after it entered the queue, that push removed it: enqueue it "
             "again once its checks pass on the new head. If it was not pushed, " + _BINDING[0].lower() + _BINDING[1:],
     "merge": "Refused: pull request #{n}'s head {h} does not merge onto main's tip {b} by git's own merge, though "
-             "GitHub built a candidate. " + _BINDING,
+             "GitHub built a candidate. If the pull request was pushed after it entered the queue, that push removed it: "
+             "resolve the conflict with main, and enqueue it again once its checks pass on the new head. If it was not "
+             "pushed, " + _BINDING[0].lower() + _BINDING[1:],
+    "fetch": "Refused: pull request #{n}'s head {h}, as GitHub's record names it, could not be fetched by its id: nothing "
+             "about the change was judged. Report it on #435 with this run, and enqueue the pull request again only once "
+             "that fetch is understood.",
+    "bound": "The candidate is pull request #{n}'s head {h}, merged onto main's tip {b}: the attack and the approval are "
+             "read on {h}.",
     "unread": "GitHub's record of pull request #{n} could not be read: nothing about the change was judged, and "
               "enqueuing it again is fine.",
 }
@@ -205,7 +215,7 @@ def held(asks, context, statuses, who, head, author, unnamed, own, untold, cure,
     creator opened the pull request; the author was not given); cure: what is missing and how to get it."""
     creator, unbound_allowed = who
     author = author.strip()  # blanks only: not given
-    left, again = (LEFT, f" {group}") if group else ("", "")  # group: the cure on a merge group (#435)
+    left, again = (LEFT, f" {NONE_COUNTS}") if group else ("", "")  # a group where no status can count (#435)
     if not creator and not unbound_allowed:
         return False, f"{left}the tier asks for {asks} and no status can count: {unnamed}.{again}"
     if creator and (not author or creator.casefold() == author.casefold()):  # GitHub compares logins without case
@@ -335,7 +345,7 @@ def bind(ref, pull, base, cand):
     if not isinstance(pull, dict):
         return "unread", {"n": n}
     if type(pull.get("number")) is not int or pull["number"] != n:  # (a bool is not a number)
-        return "other", {"n": n, "m": shown(pull.get("number"))}
+        return "other", {"n": n, "m": shown(json.dumps(pull.get("number")))}
     if pull.get("state") != "open" or (pull.get("base") or {}).get("ref") != "main":
         return "closed", {"n": n}
     head, login = (pull.get("head") or {}).get("sha"), (pull.get("user") or {}).get("login")
@@ -350,7 +360,7 @@ def bind(ref, pull, base, cand):
         return "programs", {"p": shown(here), "b": base}
     tip = _git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}").stdout.strip()
     if tip != base:
-        return "base", {"b": base, "m": tip or "(not fetched in this job)"}
+        return "base", {"b": base, "m": tip or "main was not fetched"}
     listed = _git("rev-list", "--parents", "-n", "1", cand + "^{commit}")
     if listed.returncode:
         raise RuntimeError("the candidate commit is not in this checkout")
@@ -360,7 +370,7 @@ def bind(ref, pull, base, cand):
     if parents[0] != base:
         return "parent", {"p": parents[0], "b": base}
     if _git("fetch", "--no-tags", "--filter=blob:none", "origin", head).returncode:
-        return "unread", {"n": n}
+        return "fetch", {"n": n, "h": head}
     merged = _git("merge-tree", "--write-tree", base, head)
     if merged.returncode == 1:
         return "merge", {"n": n, "h": head, "b": base}
@@ -381,7 +391,8 @@ def cmd_group(a):
     if key:
         return _refuse(key, **values)
     _out(head=values["head"], author=values["author"])
-    _say(SAY["names"].format(n=values["n"]) + "\n" + SAY["read_at"].format(b=a.base))
+    _say("\n".join((SAY["names"].format(n=values["n"]), SAY["read_at"].format(b=a.base),
+                     SAY["bound"].format(n=values["n"], h=values["head"], b=a.base))))
     return 0
 
 
