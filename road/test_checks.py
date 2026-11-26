@@ -2458,15 +2458,25 @@ def job_block(lines, key):
     return out
 
 
+STEP_KEYS = ("name", "id", "if", "uses", "with", "env", "run")  # #435: the step keys the harness reads, and no other
+WITH_KEYS = ("ref", "fetch-depth", "filter", "sparse-checkout", "persist-credentials", "python-version")  # `ref` decides
+JOB_KEYS = ("needs", "if", "outputs", "steps")  # the job keys the harness reads (its `needs` it requires as written)
+JOB_KEYS_PINNED = ("name", "runs-on", "timeout-minutes", "permissions")  # held by the Workflows pins, not run here
+
+
 def fields(step):
     """#435: a step's own keys as GitHub reads them: `env:` and `with:` as maps; `run:` as the script, a `>` block
-    folded as YAML folds it (its lines joined by single spaces, a final newline), a `|` block kept literal."""
+    folded as YAML folds it (its lines joined by single spaces, a final newline), a `|` block kept literal. A key the
+    harness does not read (`continue-on-error`, `shell`, `working-directory`, a `with:` key that is not in WITH_KEYS)
+    fails the test, as an expression outside its grammar does: a step it misreads must not pass for the wrong reason."""
     lines, out, i = ["        " + step[0][8:]] + step[1:], {}, 0
     while i < len(lines):
         found, i = re.fullmatch(r"        ([\w-]+):\s*(.*)", lines[i]), i + 1
         if not found:
             continue
         key, value, body = *found.groups(), []
+        if key not in STEP_KEYS:
+            raise AssertionError(f"a step key the harness does not read: {key!r}, in the step {lines[0].strip()!r}")
         while i < len(lines) and (lines[i].startswith("          ") or not lines[i].strip()):
             body.append(lines[i][10:]); i += 1
         while body and not body[-1].strip():
@@ -2475,6 +2485,9 @@ def fields(step):
             out[key] = {">": " ".join(body) + "\n", "|": "\n".join(body) + "\n"}.get(value, value)
         elif body:
             out[key] = dict(re.fullmatch(r"([\w-]+):\s*(.*)", b).groups() for b in body if b.strip())
+            if key == "with" and set(out[key]) - set(WITH_KEYS):
+                raise AssertionError(f"a `with:` key the harness does not read: {sorted(set(out[key]) - set(WITH_KEYS))}, "
+                                     f"in the step {lines[0].strip()!r}")
         else:
             out[key] = value.split(" #")[0].strip()
     return out
@@ -2731,8 +2744,17 @@ class Workflows(Tmp):
 
     def test_the_triggers_are_what_the_road_says_and_no_others(self):
         def triggers(text):
-            body = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
-            return [line for line in body.split("\n") if not line.lstrip().startswith("#")]
+            """The lines of `on:` up to the next key at the left margin, blank lines and comments left out (#435: a
+            trigger written after a blank line is read too)."""
+            body, out = text.split("\non:\n", 1)[1], []
+            for line in body.split("\n"):
+                if line.strip() and not line.startswith((" ", "#")):
+                    break
+                if line.strip() and not line.lstrip().startswith("#"):
+                    out.append(line)
+            return out
+        self.assertEqual(triggers("name: x\non:\n  pull_request:\n\n  # a comment\n  push:\n\npermissions: {}\n"),
+                         ["  pull_request:", "  push:"])
         # an edit of the pull request's title or description starts `road` again: the maker's way to have it judge
         # again after the verdict (the agents may not re-run a job); `checks` keeps GitHub's default types
         self.assertEqual(triggers(workflow("road.yml")), ["  pull_request_target:", "    types: [opened, synchronize, reopened, edited]",
@@ -2935,14 +2957,24 @@ SAID = {  # the routine lines of #435's brief, section 5, written here and never
              "this run; do not enqueue again.",
     "closed": "Refused: pull request #{n} is not open into main. The queue has dropped it; reopen it into main and enqueue "
               "it again only if it should land.",
-    "base": "Refused: the merge group's base {b} is not main's tip {m}: a group is built only on main's tip, one pull "
-            "request at a time. " + QUEUE,
+    "base": "Refused: the merge group's base {b} is not main's tip as this job fetched it ({m}). If main moved after the "
+            "group was built, GitHub builds the group again on the new tip, and there is nothing to do. If main did not "
+            "move, a group is built only on main's tip, one pull request at a time: " + QUEUE[0].lower() + QUEUE[1:],
     "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. " + QUEUE,
     "tree": "Refused: the candidate is not pull request #{n}'s current head {h} merged onto main's tip {b}: its tree "
             "differs. If the pull request was pushed after it entered the queue, that push removed it: enqueue it again "
             "once its checks pass on the new head. If it was not pushed, " + BOUND[0].lower() + BOUND[1:],
     "merge": "Refused: pull request #{n}'s head {h} does not merge onto main's tip {b} by git's own merge, though GitHub "
-             "built a candidate. " + BOUND,
+             "built a candidate. If the pull request was pushed after it entered the queue, that push removed it: resolve "
+             "the conflict with main, and enqueue it again once its checks pass on the new head. If it was not pushed, "
+             + BOUND[0].lower() + BOUND[1:],
+    "fetch": "Refused: pull request #{n}'s head {h}, as GitHub's record names it, could not be fetched by its id: nothing "
+             "about the change was judged. Report it on #435 with this run, and enqueue the pull request again only once "
+             "that fetch is understood.",
+    "none": "No status on its head can count while this holds, so it cannot pass a group: do not enqueue it again until "
+            "that changes.",
+    "bound": "The candidate is pull request #{n}'s head {h}, merged onto main's tip {b}: the attack and the approval are "
+             "read on {h}.",
     "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this run.",
     "unread": "GitHub's record of pull request #{n} could not be read: nothing about the change was judged, and "
               "enqueuing it again is fine.",
@@ -2999,10 +3031,11 @@ class MergeGroup(Tmp):
                                 "base_ref": "refs/heads/main"}}
 
     def serve(self, sha, login="the-maker", statuses=(), **record):
-        """GitHub's record of pull request N, its head `sha` (a key of `record` replaces its own), and commits' statuses."""
+        """GitHub's record of pull request N, its head `sha` (a key of `record` replaces its own; None leaves it out),
+        and commits' statuses."""
         pull = {"number": self.N, "state": "open", "base": {"ref": "main"}, "head": {"sha": sha}, "user": {"login": login},
                 **record}
-        put(self.served, f"pulls-{self.N}.json", json.dumps(pull))
+        put(self.served, f"pulls-{self.N}.json", json.dumps({k: v for k, v in pull.items() if v is not None}))
         for sha, listed in dict(statuses).items():
             put(self.served, f"commits-{sha}-statuses.json", json.dumps(listed))
 
@@ -3016,6 +3049,15 @@ class MergeGroup(Tmp):
         log = put(self.dir, "gh-calls.log")
         ctx = {"github": {"event_name": event_name, "event": event, "repository": "o/r", "token": "fictional-token"}, "needs": {}}
         found, ran, refs = jobs_of(workflow("road.yml")), {}, {}
+        needs = {"tier": None, "attack": "tier", "approval": "tier", "road": "[tier, attack, approval]"}
+        if {j: job_key(found.get(j, []), "needs") for j in found} != needs:
+            raise AssertionError(f"jobs or their `needs` the harness does not read: {[(j, job_key(l, 'needs')) for j, l in found.items()]}")
+        for name, lines in found.items():  # a key it does not read fails the test (`continue-on-error`, `env`, `strategy`)
+            other = [k for k in re.findall(r"(?m)^    ([\w-]+):", "\n".join(lines)) if k not in JOB_KEYS + JOB_KEYS_PINNED]
+            if other:
+                raise AssertionError(f"a job key the harness does not read: {other}, in the job {name!r}")
+            for step in steps("\n".join(lines)):
+                fields(step)
 
         def job(name):
             here, said, out_log, result, ctx["steps"] = None, [], [], "success", {}
@@ -3083,6 +3125,7 @@ class MergeGroup(Tmp):
                          (head, "the-maker", "true", "true"))
         self.assertIn(SAID["names"].format(n=self.N), summary.splitlines())
         self.assertIn(SAID["read_at"].format(b=self.base), summary.splitlines())
+        self.assertIn(SAID["bound"].format(n=self.N, h=head, b=self.base), summary.splitlines())  # the record Consolidation asks for
         self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), self.base))  # never the candidate
         self.assertEqual([r.jobs[j][0] for j in ("attack", "approval")], ["success", "success"])
         self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]] + [self.statuses_call(head)] * 2)
@@ -3123,14 +3166,20 @@ class MergeGroup(Tmp):
                               capture_output=True, text=True, env=own_env())
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assertIn(SAID["programs"].format(p=self.start, b=self.base), done.stdout.splitlines())
+        git(here, "checkout", "-q", "--detach", self.base); git(here, "update-ref", "-d", "refs/remotes/origin/main")
+        done = subprocess.run(done.args, cwd=here, capture_output=True, text=True, env=own_env())  # main not fetched at all
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(SAID["base"].format(b=self.base, m="main was not fetched"), done.stdout.splitlines())
 
     def test_a_branch_name_or_a_record_of_another_pull_request_is_refused(self):
         head = self.pull()
         cand = self.squash(self.base, head)
-        for record, key, more in (({"number": 8}, "other", {"m": 8}), ({"state": "closed"}, "closed", {}),
+        for record, key, more in (({"number": 8}, "other", {"m": 8}), ({"number": str(self.N)}, "other", {"m": f'"{self.N}"'}),
+                                  ({"state": "closed"}, "closed", {}), ({"state": None}, "closed", {}), ({"base": None}, "closed", {}),
                                   ({"base": {"ref": "release"}}, "closed", {}), ({"head": {"sha": head[:39]}}, "head", {}),
+                                  ({"head": {"sha": head + "0"}}, "head", {}),  # matched in full, not by its first 40
                                   ({"user": {"login": ""}}, "author", {}), ({"user": {"login": "the maker"}}, "author", {}),
-                                  ({"head": {"sha": "e" * 40}}, "unread", {})):  # a head the origin does not have: its fetch fails
+                                  ({"head": {"sha": "e" * 40}}, "fetch", {"h": "e" * 40})):  # a head the origin lacks
             with self.subTest(record=record):
                 self.serve(head, **record)
                 self.refused(self.road("merge_group", self.group(self.base, cand)), key, **more)
@@ -3139,10 +3188,13 @@ class MergeGroup(Tmp):
         self.refused(r, "branch"); self.assertEqual(r.calls, [])
         good = f"gh-readonly-queue/main/pr-{self.N}-{self.base}"
         for ref in (good.replace(f"pr-{self.N}-", f"pr-0{self.N}-"), good[:-1], good + "\n", good.upper(), good + "x",
-                    good.replace("/main/", "/release/"), "", "refs/heads/" + good.replace(f"pr-{self.N}", "pr-\u0667")):
+                    good.replace("/main/", "/release/"), "", "refs/heads/" + good.replace(f"pr-{self.N}", "pr-\u0667"), "x/" + good):
             done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "number", "--ref", ref], capture_output=True,
                                   text=True, env=dict(own_env(), GITHUB_OUTPUT=put(self.dir, "out")))
             self.assertEqual((done.returncode, done.stdout.splitlines()[:1]), (1, [SAID["branch"]]), repr(ref))
+            done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "group", "--ref", ref, "--pull", "none",
+                                   "--base", self.base, "--head", cand], capture_output=True, text=True, cwd=self.dir, env=own_env())
+            self.assertEqual((done.returncode, done.stdout.splitlines()), (1, [SAID["branch"]]), repr(ref))  # `group` reads it in full too
             with open(os.path.join(self.dir, "out"), encoding="utf-8") as fh:
                 self.assertEqual(fh.read(), "")
         for ref in (good, "refs/heads/" + good):
@@ -3153,6 +3205,7 @@ class MergeGroup(Tmp):
                 self.assertEqual(fh.read(), f"number={self.N}\n")
 
     def test_a_head_that_moved_after_entry_is_refused_and_no_status_is_read(self):
+        self.N = 12  # another pull request than the others' #7: no number is wired into the road
         head = self.pull()
         cand = self.squash(self.base, head)
         moved = git(self.work, "commit-tree", git(self.work, "rev-parse", "main^{tree}"), "-p", head, "-m", "pushed later")
@@ -3256,6 +3309,31 @@ class MergeGroup(Tmp):
             done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", event, "--mode", "QUEUE",
                                    "--for", "road", "--base", narrowed, "--head", twin, "--repo", repo], capture_output=True, text=True)
             self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+
+    def test_the_harness_refuses_a_key_it_does_not_read(self):
+        """Line B's Q-B1: on GitHub `continue-on-error` goes on past a failing step (or job) where the harness stops; a key
+        the harness does not read fails the test, so that no witness here passes for the wrong reason."""
+        text, cand = workflow("road.yml"), self.squash(self.base, self.pull())
+        for old, new, key in (("        id: group\n", "        id: group\n        continue-on-error: true\n", "continue-on-error"),
+                              ("  tier:\n    name: tier\n", "  tier:\n    name: tier\n    continue-on-error: true\n", "continue-on-error"),
+                              ("  attack:\n    name: attack\n", "  attack:\n    name: attack\n    env:\n      X: y\n", "env"),
+                              ("          persist-credentials: false\n", "          repository: o/other\n          persist-credentials: false\n", "repository"),
+                              ("    needs: tier\n", "    needs: [tier, road]\n", "needs")):
+            with self.subTest(key=key), patch.object(sys.modules[__name__], "workflow", lambda name: text.replace(old, new, 1)):
+                with self.assertRaises(AssertionError) as caught:
+                    self.road("merge_group", self.group(self.base, cand))
+                self.assertIn(key, str(caught.exception))
+        self.assertEqual(self.road("pull_request_target", {"pull_request": {}}).refs["road"], "")  # the text as it is: read
+
+    def test_on_a_group_where_no_status_can_count_the_words_do_not_say_enqueue_again(self):
+        """Line C's Q5: in a closed identity mode, or when the named reviewer or approver opened the pull request, no record
+        on the head can count: a group's words must not send the maker to record one and enqueue again."""
+        for who, author in ((NOBODY, "the-maker"), (BOT, "reviewer-bot"), (BOT, "")):
+            for words in (decide.attack(True, False, [], who, SHA, author, True)[1],
+                          decide.approval(True, [], who, SHA, author, True)[1]):
+                self.assertTrue(words.startswith("This pull request has left the merge queue: "), words)
+                self.assertIn(SAID["none"], words); self.assertNotIn("enqueue the pull request again", words)
+        self.assertIn("enqueue the pull request again", decide.attack(True, False, [], BOT, SHA, "the-maker", True)[1])  # a reviewer can
 
     def test_each_verb_takes_only_its_own_options_and_a_group_never_takes_an_empty_author(self):
         listed = put(self.dir, "s.json", json.dumps([]))
