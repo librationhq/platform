@@ -255,6 +255,8 @@ jobs:
       - name: The console's witnesses
         run: npx vitest run
         working-directory: web
+      - name: Verify the built shipping image
+        run: python3 road/shipping_image.py .
 
   checks:
     name: checks
