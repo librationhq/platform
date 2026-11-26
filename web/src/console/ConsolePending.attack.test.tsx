@@ -330,10 +330,10 @@ describe('issue 941 slice 0, attack round two: a lift reason belongs to one free
   // FINDING OPEN. Fault: `web/src/console/ConsoleShell.tsx::FreezeSwitch`
   // keys her words by direction alone. On main this road is open whenever
   // the switch mounts again while a later freeze stands: she signs in again.
-  // EXPECTED_FAILURE: #TBD-console-freeze-reason-outlives-its-freeze (a reason typed to lift one freeze is not offered, armed, beside the lift of a later freeze)
+  // CURED by the maker (issue 941, ConsoleShell.tsx keys a lift by the freeze it would end): a reason typed to lift one freeze is not offered, armed, beside the lift of a later freeze
   // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
   // EXPECTED_FAILURE_PATH: web/src/console/session.ts
-  it.fails('a lift reason typed while one freeze stood is not offered, armed, beside the '
+  it('a lift reason typed while one freeze stood is not offered, armed, beside the '
            + 'lift of a later freeze when she signs in again', async () => {
     const w = world()
     w.posture = FREEZE_ONE
@@ -358,10 +358,10 @@ describe('issue 941 slice 0, attack round two: a lift reason belongs to one free
   // emptied throw key) until the next mount. `ConsolePending.test.tsx`'s P9
   // second case pins this showing as intended; its world answers her throw
   // with the earlier freeze's own episode, so there the two are one freeze.
-  // EXPECTED_FAILURE: #TBD-console-freeze-reason-outlives-its-freeze (a reason typed to lift one freeze is not offered, armed, beside the lift of a later freeze)
+  // CURED by the maker (issue 941, ConsoleShell.tsx keys a lift by the freeze it would end): a reason typed to lift one freeze is not offered, armed, beside the lift of a later freeze
   // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
   // EXPECTED_FAILURE_PATH: web/src/console/session.ts
-  it.fails('a lift reason typed while one freeze stood is not offered, armed, beside the '
+  it('a lift reason typed while one freeze stood is not offered, armed, beside the '
            + 'lift of the freeze she throws later on the same mount', async () => {
     const w = world()
     w.posture = FREEZE_ONE
