@@ -9,8 +9,10 @@
 // was still on the wire: two acts sealed in her name, though she made one
 // (measured on main by the attacker's probe OWN-3).
 //
-// "In flight" now lives in the seat's page memory, beside her words
-// (`session.ts`), keyed by the act's route. The failure modes, each case
+// "In flight" now lives in the seat's memory in the console's shell, beside
+// her words (`session.ts`), keyed by the act's route. It lives as long as the
+// shell is mounted: leaving the console's route inside the page and coming
+// back loses it (`ConsolePending.attack.test.tsx`, slice 0b). The failure modes, each case
 // named after the mode it witnesses:
 //
 //   P1  the measured defect (OWN-3): on the holds panel, a re-read while the
@@ -41,13 +43,16 @@
 //       not clear the first seat's mark, so she cannot send her act again
 //       when she comes back while it is still out.
 //
-// Not tested here, and why: a reload of the page (page memory is gone by
+// Not tested here, and why: a reload of the page (the memory is gone by
 // design, as her words are; nothing would ever clear a mark that survived
-// one); a request that never settles at all (this slice has no timeout: the
-// form stays disarmed for as long as the browser keeps the request open, as
-// it did before); an answer lost AFTER the server recorded the act (issue
-// 941's main question, slices 1 and 2; `ConsoleSeat.attack.r3.test.tsx`
-// keeps it as an expected failure).
+// one); a request that never settles at all (this slice has no timeout. On
+// main a remount armed the act again; here every mount of that act under the
+// shell stays disarmed until the request settles or the page reloads (or
+// she leaves the console's route, the open finding above), through a session
+// end and while another seat sits in between, and nothing on screen says the
+// act is pending); an answer lost AFTER the server
+// recorded the act (issue 941's main question, slices 1 and 2;
+// `ConsoleSeat.attack.r3.test.tsx` keeps it as an expected failure).
 //
 // Everything drives the PRODUCTION router and shell, with `fetch` answered by
 // one hand-written world, as `ConsoleDrafts.test.tsx` does.

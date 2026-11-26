@@ -33,9 +33,10 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
   )
 }
 
-// HER TYPED WORDS OUTLIVE A SESSION THAT ENDED, IN THIS PAGE'S MEMORY ONLY.
-// A reason can hold a person's words, so it is never written to browser
-// storage: the shell keeps a map in memory, scoped to the seat that typed
+// HER TYPED WORDS OUTLIVE A SESSION THAT ENDED, IN MEMORY ONLY, FOR AS LONG
+// AS THE CONSOLE'S SHELL IS MOUNTED. A reason can hold a person's words, so
+// it is never written to browser storage: the shell keeps a map in memory,
+// scoped to the seat that typed
 // it, and drops every other seat's words when a different seat signs in.
 // When the session ends the act panels unmount; when the same seat signs in
 // again each panel's well is handed back what she had typed. Outside the
@@ -61,17 +62,21 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
 //     its draft's key: the route names the act the server records (one
 //     item, one act), two forms offering one act share it, and the two
 //     acknowledgments that keep no draft have a route and no draft key.
-//   * SCOPED TO THE SEAT, as her words are: another seat at this page never
+//   * SCOPED TO THE SEAT, as her words are: another seat at this console never
 //     sees it. Unlike her words it is NOT dropped when another seat signs
 //     in: it holds no words, and dropping it would let the first seat, back
-//     at the page while her request is still out, send it again. Each mark
+//     at the console while her request is still out, send it again. Each mark
 //     is cleared only by the request that set it.
 //   * SET BEFORE THE REQUEST IS SENT, CLEARED WHEN IT SETTLES: an answer of
 //     any kind (accepted, refused, the session ended) or a request that
 //     failed with no answer, so a form is never left dead. Nothing here asks
 //     the server whether the act was recorded (issue 941's later slices).
-//   * PAGE MEMORY ONLY: a reload loses it, as it loses her words. Nothing
-//     would ever clear a mark that outlived the page.
+//   * THE SHELL'S MEMORY ONLY: it lives as long as the console's shell is
+//     mounted. A reload loses it, as it loses her words, and so does leaving
+//     the console's route inside the page and coming back (a new shell
+//     starts with none; slice 0b of issue 941 moves it to the page). Nothing
+//     would ever clear a mark that outlived the page. Two tabs, or two
+//     shells in one page, share nothing.
 export type DraftStore = {
   get: (key: string) => string
   set: (key: string, value: string) => void
@@ -84,7 +89,8 @@ export type DraftStore = {
 
 export const Drafts = createContext<DraftStore | null>(null)
 
-/** The shell's page memory for the seat at it (`null` while no seat is). */
+/** The shell's memory for the seat at it (`null` while no seat is): it
+ *  lives as long as the shell is mounted. */
 export function useSeatMemory(seat: string | null): DraftStore | null {
   const words = useRef(new Map<string, string>())
   const marks = useRef(new Map<string, object>())
@@ -150,14 +156,15 @@ export function useDraft(key: string): [string, (value: string) => void] {
  *  act in flight, runs `send` (the whole act: the request and the handling
  *  of its answer), and clears the mark when `send` settles, however it
  *  settles. While the act is in flight `once` runs nothing at all: a second
- *  hold, from this mount or any other, sends nothing. Every form arms on
+ *  hold, from this mount or any other mount under the same shell, sends
+ *  nothing. Every form arms on
  *  `!inFlight` and disables her boxes on `inFlight`. */
 export function useInFlight(
   route: string,
 ): [boolean, (send: () => Promise<void>) => Promise<void>] {
   const store = useContext(Drafts)
   // outside the shell (a panel rendered on its own, as its own tests do)
-  // there is no page memory, and the mark is this mount's alone
+  // there is no shell and so no memory: the mark is this mount's alone
   const [own, setOwn] = useState(false)
   const going = useRef(false)
   const marked = useSyncExternalStore(

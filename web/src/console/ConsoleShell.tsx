@@ -851,7 +851,8 @@ export function ConsoleShell() {
       document.removeEventListener('visibilitychange', look)
     }
   }, [seat, recheck])
-  // HER TYPED WORDS, in this page's memory only (never browser storage: a
+  // HER TYPED WORDS, in memory only while this shell is mounted (never
+  // browser storage: a
   // reason can hold a person's words), under the seat that typed them. They
   // outlive a session that ended, so the same seat signing in again gets
   // them back; a different seat signing in drops every other seat's words;
@@ -859,8 +860,10 @@ export function ConsoleShell() {
   // emptied (`session.ts::useAct`, round three): a draft survives a refusal,
   // never its own act.
   // Beside them, which of her acts are in flight, under the same seat, so a
-  // form that remounts while its act is pending comes back disarmed
-  // (`session.ts::useSeatMemory`, issue 941, slice 0).
+  // form that remounts while its act is pending comes back disarmed, for as
+  // long as this shell stays mounted: leaving the console's route and coming
+  // back mounts a new shell with none (`session.ts::useSeatMemory`, issue
+  // 941, slice 0; slice 0b moves it to the page).
   const drafts = useSeatMemory(typist)
   // RULING 213 (2026-10-01, issue 534): "Every console route requires a witnessed
   // operator session." So the console SIGNS IN BEFORE IT READS: every read
