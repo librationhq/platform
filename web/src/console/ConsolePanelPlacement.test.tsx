@@ -1,10 +1,12 @@
 import './console-tokens.css'
 import './console-shell.css'
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { router } from '../router'
 import { CaseRoom } from './CaseRoom'
 import { Dispatch, type OpenDispatch } from './Dispatch'
 import { Escalations } from './Escalations'
@@ -49,7 +51,8 @@ function inputFace(input: HTMLInputElement): string {
 // Local notice and hold-note assertions still require visible text in that
 // element. Layout, occlusion, CSS-generated content and the accessibility
 // tree are outside what this jsdom observer measures.
-function displayedText(element: Element, nativeLabels?: string[]): string {
+function displayedText(element: Element, nativeLabels?: string[], omit?: Element): string {
+  if (element === omit) return ' '
   const computed = getComputedStyle(element)
   if (computed.display === 'none') return ''
   if (element.tagName === 'BR') return ' '
@@ -67,7 +70,7 @@ function displayedText(element: Element, nativeLabels?: string[]): string {
   let text = ''
   for (const child of children) {
     if (child instanceof Element) {
-      text += displayedText(child, nativeLabels)
+      text += displayedText(child, nativeLabels, omit)
     } else if (child instanceof Text && computed.visibility === 'visible') {
       text += child.data
     }
@@ -76,13 +79,16 @@ function displayedText(element: Element, nativeLabels?: string[]): string {
   return inline ? text : ` ${text} `
 }
 
-function expectPlacement(surface: HTMLElement, expected: Counts = {}) {
+function placementCounts(surface: HTMLElement, omit?: Element) {
   const nativeLabels: string[] = []
-  const text = displayedText(surface, surface === document.body ? nativeLabels : undefined)
+  const text = displayedText(surface, surface === document.body ? nativeLabels : undefined, omit)
   const runs = [text, ...nativeLabels].map((part) => part.replace(/\s+/gu, ' ').trim())
-  const counts = Object.entries(wording).map(([row, copy]) =>
-    [row, runs.reduce((sum, part) => sum + part.split(copy).length - 1, 0)] as const)
-  expect(Object.fromEntries(counts)).toEqual({
+  return Object.fromEntries(Object.entries(wording).map(([row, copy]) =>
+    [row, runs.reduce((sum, part) => sum + part.split(copy).length - 1, 0)] as const))
+}
+
+function expectPlacement(surface: HTMLElement, expected: Counts = {}) {
+  expect(placementCounts(surface)).toEqual({
     calm: 0, noRecord: 0, fallback: 0, hold: 0, ...expected,
   })
 }
@@ -97,12 +103,16 @@ function answer(path: string, body: unknown, status = 200) {
   return { path, body, status }
 }
 
-function mount(panel: ReactElement, ...answers: ReturnType<typeof answer>[]) {
-  const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+function mockReads(answers: ReturnType<typeof answer>[]) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const reply = answers.find(({ path }) => path === String(input))
     if (!reply) throw new Error('Missing fictional response for console read')
     return Response.json(reply.body, { status: reply.status })
   })
+}
+
+function mount(panel: ReactElement, ...answers: ReturnType<typeof answer>[]) {
+  const request = mockReads(answers)
   return { ...render(<main className="console">{panel}</main>), request }
 }
 
@@ -118,6 +128,74 @@ async function warning(container: HTMLElement, selector: string) {
     return notice
   })
 }
+
+const CONSOLE = '/console'
+const WHOAMI = '/api/console/session/whoami'
+const QUARANTINE_READ = '/api/console/quarantine'
+const CONSOLE_READS = [
+  answer(WHOAMI, { ...SEAT, operator_id: 'fixture-operator', tenant_id: 'fixture-campus',
+    seat: 'Fixture University (synthetic)' }),
+  answer('/api/console/send-posture', { sends_open: true, thrown_by: null, reason: null }),
+  answer('/api/console/escalations', { escalations: [] }),
+  answer(QUARANTINE_READ, { quarantined: [] }),
+  answer('/api/console/queue', { rows: [], total: 0, assist_banner: null,
+    backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }),
+  answer('/api/console/dispatch', { pages: [], assignments: [] }),
+  answer('/api/console/record-requests', { requests: [], floods: [], second_seat: true,
+    reference_is: 'Fixture request reference' }),
+]
+
+async function mountConsoleRoute(path: string, ...overrides: ReturnType<typeof answer>[]) {
+  const answers = [...overrides, ...CONSOLE_READS]
+  const request = mockReads(answers)
+  router.update({ history: createMemoryHistory({ initialEntries: [path] }) })
+  // Load first so the singleton cannot initially render the previous route.
+  await router.load()
+  await act(async () => { render(<RouterProvider router={router} />) })
+  expect(router.state.location.pathname).toBe(path)
+  expect(router.state.matches.at(-1)).toMatchObject({ fullPath: path, status: 'success' })
+  expect(document.querySelector('[data-standing-safety-fallback]')).toBeNull()
+  const reads = request.mock.calls.map(([input]) => String(input))
+  expect(reads.filter((url) => !answers.some(({ path }) => path === url)), 'Missing fictional console reads').toEqual([])
+  return reads
+}
+
+describe('registered console calm placement', () => {
+  // Like the axe route census, use the router's flat index so registration
+  // supplies the test path at any depth. These are initial rendered states.
+  const paths = [...new Set(Object.values(router.routesById)
+    .map(({ fullPath }) => fullPath)
+    .filter((path) => path === CONSOLE || path.startsWith(`${CONSOLE}/`)))]
+
+  it('includes the console entry', () => {
+    expect(paths).toContain(CONSOLE)
+  })
+
+  it.each(paths)('keeps Quarantine calm on its own panel on %s', async (path) => {
+    const reads = await mountConsoleRoute(path)
+    // Only the calm note in Quarantine earns this allowance, after an empty
+    // successful read. The rest of the document-body observation still
+    // includes portals and native faces.
+    const ownCalm = reads.includes(QUARANTINE_READ)
+      ? document.querySelector<HTMLElement>('.quarantine > .esccalm') ?? undefined : undefined
+    if (ownCalm) expect(placementCounts(ownCalm).calm).toBeLessThanOrEqual(1)
+    expect(placementCounts(document.body, ownCalm).calm, 'Quarantine calm outside its panel').toBe(0)
+    if (path === CONSOLE) expect(placementCounts(document.body).calm).toBe(1)
+  })
+
+  it('leaves calm absent while signed out', async () => {
+    const reads = await mountConsoleRoute(CONSOLE, answer(WHOAMI, null, 401))
+    await screen.findByRole('region', { name: 'Operator sign-in' })
+    expect(reads).not.toContain(QUARANTINE_READ)
+    expect(placementCounts(document.body).calm).toBe(0)
+  })
+
+  it('leaves calm absent when the Quarantine read is refused', async () => {
+    await mountConsoleRoute(CONSOLE, answer(QUARANTINE_READ, {}, 403))
+    await warning(document.body, '.quarantine .escrefused')
+    expect(placementCounts(document.body).calm).toBe(0)
+  })
+})
 
 const readers = [
   { name: 'CaseRoom', panel: <CaseRoom cardId={CARD} />, path: `${ROOT}/notices`, failure: '.caseroom .who' },
