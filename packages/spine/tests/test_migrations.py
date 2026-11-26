@@ -1793,8 +1793,13 @@ def _authorization_comments() -> dict[str, str]:
 #: db/migrations/NNNN_slug.ledger.toml, so two changes that each carry a
 #: migration no longer edit the same lines here. Its `#` lines are its
 #: authorization, read as the comment block above a registry key is read.
-#: The registries above and the two base sums keep every version up to
-#: FROZEN_THROUGH, and take no new one. Read only inside test methods:
+#: ALLOWED_WEAKENINGS and KNOWN_WIDENINGS take no version after
+#: FROZEN_THROUGH. A version up to it may still gain a registry key, as on
+#: main, or declare its weakenings and widenings (not its counts) in a
+#: ledger, but not in both places; the two base sums count the versions up
+#: to FROZEN_THROUGH. Only a reviewer stops a change from raising
+#: FROZEN_THROUGH, which returns those versions to the registries, an edit
+#: of this file as today. Read only inside test methods:
 #: test_rls_probe imports GLOBAL_TABLES, and a bad ledger must not stop it.
 FROZEN_THROUGH = "0147"
 BASE_ALWAYS_TRIGGERS = 121
@@ -1862,9 +1867,14 @@ def _ledger_shape(path: str, data: dict) -> list[str]:
 def _ledgers() -> dict[str, dict]:
     """version → its ledger: {"path", "data", "authorization"}.
 
-    Refuses, naming the file and the cure, every ledger it cannot read
-    whole; it never skips one. A refusal is an AssertionError, so every
-    test that reads the ledgers fails rather than errors."""
+    Reads each entry whose name ends .toml or holds "ledger" in any letter
+    case, but not a name ending .sql, which is a migration. Each such entry
+    it cannot read whole as a ledger, a parse the TOML reader cannot finish
+    included, is refused with its file and its cure as one AssertionError,
+    so the tests that read the ledgers fail rather than error. Another
+    name that is not a lawful migration is refused by the folder test, and
+    a ledger left unread declares nothing, so the floor only grows
+    stricter."""
     folder = pathlib.Path(__file__).resolve().parents[3] / "db" / "migrations"
     sql_stems = {p.stem for p in MIGRATIONS}
     problems, found = [], {}
@@ -1922,7 +1932,9 @@ def _ledgers() -> dict[str, dict]:
         if version in found:
             problems.append(f"{found[version]['path']} and {path} are two "
                             f"ledgers for {version}: a migration has one "
-                            "ledger, named for it; merge them")
+                            "ledger, named for its own stem; when two changes "
+                            "took one number, renumber the later one, its "
+                            "ledger with it")
             continue
         found[version] = {"path": path, "data": data, "authorization": "\n".join(
             line.lstrip() for line in text.splitlines()
@@ -3064,15 +3076,16 @@ def _ladder_refusal(map_path: pathlib.Path) -> str | None:
         return (f"{path} is classed {klass}, on trust's ladder, and [trust] "
                 "widening is on: a ledger holds a weakening's authorization, "
                 "which this file kept off the ladder as class FLOOR, so the "
-                "ledger path must be classed FLOOR in road/path_map.toml before "
-                "trust widens")
+                "ledger path must be classed off the ladder (FLOOR, as this "
+                "file is) in road/path_map.toml before trust widens")
     return None
 
 
 class TestLedgerOffTheTrustLadder(unittest.TestCase):
     """Issue 990 (B9): a weakening's authorization moved from this file
     (class FLOOR, never on trust's ladder) to db/** (class PRODUCT, on it).
-    Until the path map classes the ledger FLOOR, trust may not widen."""
+    Until the path map classes the ledger off the ladder, trust may not
+    widen."""
 
     def test_a_LEDGER_is_off_the_ladder_while_trust_may_widen(self):
         root = pathlib.Path(__file__).resolve().parents[3]
@@ -3092,7 +3105,8 @@ class TestLedgerOffTheTrustLadder(unittest.TestCase):
         self.assertIsNotNone(sentence)
         self.assertTrue(sentence.startswith(
             "db/migrations/0999_x.ledger.toml is classed "), sentence)
-        self.assertIn("must be classed FLOOR in road/path_map.toml before "
+        self.assertIn("must be classed off the ladder (FLOOR, as this file "
+                      "is) in road/path_map.toml before "
                       "trust widens", sentence)
 
 
