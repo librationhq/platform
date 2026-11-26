@@ -1,4 +1,7 @@
-import { createContext, useCallback, useContext, useState } from 'react'
+import {
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
+  useSyncExternalStore,
+} from 'react'
 
 // EVERY CONSOLE READ NEEDS A SEAT — ruling 213 (2026-10-01; issue 534): "Every
 // console route requires a witnessed operator session." So a 401 from any
@@ -30,9 +33,10 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
   )
 }
 
-// HER TYPED WORDS OUTLIVE A SESSION THAT ENDED, IN THIS PAGE'S MEMORY ONLY.
-// A reason can hold a person's words, so it is never written to browser
-// storage: the shell keeps a map in memory, scoped to the seat that typed
+// HER TYPED WORDS OUTLIVE A SESSION THAT ENDED, IN MEMORY ONLY, FOR AS LONG
+// AS THE CONSOLE'S SHELL IS MOUNTED. A reason can hold a person's words, so
+// it is never written to browser storage: the shell keeps a map in memory,
+// scoped to the seat that typed
 // it, and drops every other seat's words when a different seat signs in.
 // When the session ends the act panels unmount; when the same seat signs in
 // again each panel's well is handed back what she had typed. Outside the
@@ -42,21 +46,169 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
 // position, and the act's direction where one control offers two (the
 // freeze switch's throw and lift), so words are shown only beside the act
 // they were typed for.
+//
+// EVERY MOUNT READS THE STORE, NOT A COPY OF IT (issue 941, slice 0). A
+// form that remounts while its act is in flight is not the form that sent
+// it; when the answer empties her words, the form on screen must show them
+// emptied, or it stands armed with words already sealed. So the store is
+// one the forms subscribe to, and two mounts of one key show one value.
+//
+// AN ACT IN FLIGHT IS THE SEAT'S, NOT THE FORM'S (issue 941, slice 0). It
+// was the form's own state, so a panel that read again while an act was
+// pending remounted the form ARMED, with her words, and one more hold sent
+// a second request in her name (the attacker's probe OWN-3, measured on
+// main). The mark lives here, beside her words:
+//   * KEYED BY THE ACT'S ROUTE, the URL its request is posted to, not by
+//     its draft's key: the route names the act the server records (one
+//     item, one act), two forms offering one act share it, and the two
+//     acknowledgments that keep no draft have a route and no draft key.
+//   * SCOPED TO THE SEAT, as her words are: another seat at this console never
+//     sees it. Unlike her words it is NOT dropped when another seat signs
+//     in: it holds no words, and dropping it would let the first seat, back
+//     at the console while her request is still out, send it again. Each mark
+//     is cleared only by the request that set it.
+//   * SET BEFORE THE REQUEST IS SENT, CLEARED WHEN IT SETTLES: an answer of
+//     any kind (accepted, refused, the session ended) or a request that
+//     failed with no answer arms the form again, so neither leaves it dead.
+//     A request that never settles is not cleared: there is no timeout in
+//     this slice, so every mount of its act under the shell stays disarmed
+//     until it settles, the page reloads, or she leaves the console's
+//     route, and nothing on screen says the act is pending. Nothing here
+//     asks the server whether the act was recorded (issue 941's later
+//     slices).
+//   * THE SHELL'S MEMORY ONLY: it lives as long as the console's shell is
+//     mounted. A reload loses it, as it loses her words, and so does leaving
+//     the console's route inside the page and coming back (a new shell
+//     starts with none; slice 0b of issue 941 moves it to the page). Nothing
+//     would ever clear a mark that outlived the page. Two tabs, or two
+//     shells in one page, share nothing.
 export type DraftStore = {
   get: (key: string) => string
   set: (key: string, value: string) => void
+  /** Whether the act posted to `route` is in flight for this seat. */
+  sending: (route: string) => boolean
+  /** Marks the act in flight; the returned call clears this mark only. */
+  send: (route: string) => () => void
+  subscribe: (changed: () => void) => () => void
 }
 
 export const Drafts = createContext<DraftStore | null>(null)
 
+/** The shell's memory for the seat at it (`null` while no seat is): it
+ *  lives as long as the shell is mounted. */
+export function useSeatMemory(seat: string | null): DraftStore | null {
+  const words = useRef(new Map<string, string>())
+  const marks = useRef(new Map<string, object>())
+  const heard = useRef(new Set<() => void>())
+  useEffect(() => {
+    if (seat === null) return
+    for (const key of [...words.current.keys()]) {
+      if (!key.startsWith(`${seat}|`)) words.current.delete(key)
+    }
+  }, [seat])
+  return useMemo<DraftStore | null>(() => {
+    if (seat === null) return null
+    const tell = () => { for (const changed of [...heard.current]) changed() }
+    return {
+      get: (key) => words.current.get(`${seat}|${key}`) || '',
+      set: (key, value) => {
+        if (value) words.current.set(`${seat}|${key}`, value)
+        else words.current.delete(`${seat}|${key}`)
+        tell()
+      },
+      sending: (route) => marks.current.has(`${seat}|${route}`),
+      send: (route) => {
+        const at = `${seat}|${route}`
+        const mine = {}
+        marks.current.set(at, mine)
+        tell()
+        return () => {
+          if (marks.current.get(at) !== mine) return
+          marks.current.delete(at)
+          tell()
+        }
+      },
+      subscribe: (changed) => {
+        heard.current.add(changed)
+        return () => { heard.current.delete(changed) }
+      },
+    }
+  }, [seat])
+}
+
+const NOBODY = () => () => {}
+
 export function useDraft(key: string): [string, (value: string) => void] {
   const store = useContext(Drafts)
   const [value, setValue] = useState(() => (store ? store.get(key) : ''))
+  // A MOUNTED BOX WHOSE KEY CHANGES STARTS EMPTY, as it did before the
+  // memory was followed (issue 941, part one). The one form whose key
+  // changes while mounted is the freeze switch, flipped by her own
+  // accepted act: words stored under the new key were typed on an earlier
+  // mount, for a state of the campus that has since ended (an earlier
+  // freeze, or the open campus before one), and must not stand, armed,
+  // beside the act her own act has just offered. They are not dropped:
+  // they stay in the memory, as main kept them, and the box shows them
+  // again only where main did, at the form's next mount. A box that merely
+  // mounts reads its stored words, and what she types after the change is
+  // hers and followed as any other.
+  const [shown, setShown] = useState(key)
+  const [fresh, setFresh] = useState<string | null>(null)
+  if (shown !== key) {
+    setShown(key)
+    setFresh(key)
+    setValue('')
+  }
+  // what another mount (or an act's answer) writes under this key reaches
+  // this one; her own keystrokes are set here at once, so a box she types
+  // into never waits on the store to show them. A box that started empty
+  // at a key change follows nothing until she types in it.
+  useEffect(() => {
+    if (!store || fresh === key) return
+    const follow = () => setValue(store.get(key))
+    follow()
+    return store.subscribe(follow)
+  }, [store, key, fresh])
   const set = useCallback((next: string) => {
     store?.set(key, next)
     setValue(next)
+    setFresh(null)
   }, [store, key])
   return [value, set]
+}
+
+/** `[inFlight, once]` for the act posted to `route`. `once(send)` marks the
+ *  act in flight, runs `send` (the whole act: the request and the handling
+ *  of its answer), and clears the mark when `send` settles, however it
+ *  settles. While the act is in flight `once` runs nothing at all: a second
+ *  hold, from this mount or any other mount under the same shell, sends
+ *  nothing. Every form arms on
+ *  `!inFlight` and disables her boxes on `inFlight`. */
+export function useInFlight(
+  route: string,
+): [boolean, (send: () => Promise<void>) => Promise<void>] {
+  const store = useContext(Drafts)
+  // outside the shell (a panel rendered on its own, as its own tests do)
+  // there is no shell and so no memory: the mark is this mount's alone
+  const [own, setOwn] = useState(false)
+  const going = useRef(false)
+  const marked = useSyncExternalStore(
+    store ? store.subscribe : NOBODY, () => (store ? store.sending(route) : false))
+  const once = useCallback(async (send: () => Promise<void>) => {
+    if (store ? store.sending(route) : going.current) return
+    const done = store ? store.send(route) : alone()
+    function alone() {
+      going.current = true
+      setOwn(true)
+      return () => { going.current = false; setOwn(false) }
+    }
+    try {
+      await send()
+    } finally {
+      done()
+    }
+  }, [store, route])
+  return [store ? marked : own, once]
 }
 
 // EVERY CONSOLE ACT'S ANSWER PASSES HERE, AND THE ONE RULE FOR HER WORDS

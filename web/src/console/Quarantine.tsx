@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
-import { useAct, useConsoleRead, useDraft } from './session'
+import { useAct, useConsoleRead, useDraft, useInFlight } from './session'
 
 // WHAT THE MACHINE DESTROYED — the OPEN `spine.staging_quarantine` rows for
 // this campus, and the named human who can put one back. Read from
@@ -160,8 +160,10 @@ function ReadmitAct(
 ) {
   const [reason, setReason] = useDraft(`readmit:${q.quarantine_id}`)
   const answer = useAct(setReason)
+  const route = `/api/console/quarantine/${q.quarantine_id}/readmit`
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
-  const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -175,11 +177,14 @@ function ReadmitAct(
 
   async function commit() {
     stop()
-    setSending(true)
+    await once(readmit)
+  }
+
+  async function readmit() {
     setRefused(null)
     try {
       const r = answer(await fetch(
-        `/api/console/quarantine/${q.quarantine_id}/readmit`,
+        route,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -211,8 +216,6 @@ function ReadmitAct(
         ? body.disposition : '')
     } catch (err) {
       setRefused((err as Error).message)
-    } finally {
-      setSending(false)
     }
   }
 
