@@ -21,6 +21,7 @@
 /evals/check_pins.py                                           @librationhq/keepers
 /evals/statespec_shards.py                                     @librationhq/keepers
 /web/vitest.config.*                                           @librationhq/keepers
+/packages/spine/tests/web_marks.py                             @librationhq/keepers
 **/.gitignore                                                  @librationhq/keepers
 **/.gitattributes                                              @librationhq/keepers
 **/.lfsconfig                                                  @librationhq/keepers

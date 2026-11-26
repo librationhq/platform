@@ -18,6 +18,8 @@ One line per check with its seconds; exit 0 when none failed, else 1.
                   or Unicode form reads as one, and for a path a cloning machine cannot write (tier.PATH_BOUND);
                   the founder's own paths, by the map, are counted and not opened
   expected failures  deferred test marks whose declared paths changed, and mark edits when the base is available
+  web expected failures  the same for the web suite's marks (`it.fails` under web/src, read by
+                  packages/spine/tests/web_marks.py); fails when they cannot be read, never answers none
   road tests      road/test_road.py and road/test_checks.py of the tree
   card, pins      the Card's hash and the pins, as the oracle (evals/run_evals.py) runs them
   pii-lint        the oracle's row of that name, less its modules that need a database
@@ -30,9 +32,11 @@ One line per check with its seconds; exit 0 when none failed, else 1.
 `entry files` and `size caps` BIND ONCE MAIN MEETS THEM: where main's own copy (the file at the commit the
 change starts from) already breaks the rule, as the old files do, the line is a report; once main keeps the
 rule a change that breaks it fails. A copy of main's that cannot be read binds.
-Standard library only. The required fast job uses the shipping Python and Node versions.
+Standard library only. The `web expected failures` row reads the web marks with node and the TypeScript of
+web/node_modules, installed by `npm ci` in web/ as the fast job does. The required fast job uses the shipping
+Python and Node versions.
 The tests need the tree's own toolchain on PATH."""
-import argparse, concurrent.futures, json, os, shlex, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, importlib.util, json, os, shlex, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -42,6 +46,9 @@ from codeowners import tier  # noqa: E402
 CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 120}
 ENTRY = ("AGENTS.md", "CLAUDE.md")
 PII_ROW, PINS_ROW = "pii-lint", "canon-pins"
+#: The web marks' reader and its toolchain: the road's own (a change cannot alter the check that judges it).
+WEB_READER = os.path.join(os.path.dirname(HERE), "packages", "spine", "tests", "web_marks.py")
+WEB_MODULES = os.path.join(os.path.dirname(HERE), "web", "node_modules")
 CARD = "import sys; sys.path.insert(0, 'evals'); import run_evals; sys.exit(0 if run_evals.run_card_guard() else 1)"
 
 
@@ -297,6 +304,112 @@ def check_expected_failures(tree, found, history=None, base_tests=None):
     return "note", "\n".join(words)
 
 
+def web_reader():
+    """The web marks' reader, loaded fresh by its file from the road's own tree. Never imported as
+    `packages.spine.tests.web_marks`: that would arm the socket tripwire of the tests package in this process.
+    Its one import of ours, `road.expected_failures`, resolves from the road's tree."""
+    root = os.path.dirname(HERE)
+    spec = importlib.util.spec_from_file_location("road_web_marks", WEB_READER)
+    reader = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, root)
+    try:
+        spec.loader.exec_module(reader)
+    finally:
+        sys.path.remove(root)
+    return reader
+
+
+def walled_web_sources(reader, tree, his):
+    """How many names under the tree's web/ that the census would read or name are the founder's (by the map):
+    counted by name; no link is followed and nothing is opened."""
+    count = 0
+    for folder, dirs, files in os.walk(os.path.join(tree, "web")):
+        dirs[:] = [d for d in dirs if d not in reader.NOT_OURS]
+        for name in dirs + files:
+            full = os.path.join(folder, name)
+            rel = os.path.relpath(full, tree).replace(os.sep, "/")
+            read = name in files and (reader.is_test_source(rel) or name.endswith(reader.SCRIPT_SUFFIXES))
+            count += (read or os.path.islink(full)) and his(rel)
+    return count
+
+
+def check_web_expected_failures(tree, found, history=None):
+    """The web suite's marks a change touches, as `expected failures` lists the Python ones. It never answers
+    "none touched" when it could not read: node, the TypeScript or the reader missing or failing, a mark the
+    census refuses, or web/ paths this checkout lacks, fail the row; main's copy of a changed web test file that
+    cannot be read here makes what it lists unconfirmed, and it says so."""
+    reader = web_reader()
+    try:
+        return _web_marks(reader, tree, found, history)
+    except subprocess.TimeoutExpired:  # its words would carry node's path and the reader's source
+        return "FAIL", f"the web marks' reader gave no answer within {reader.TIMEOUT} s"
+
+
+def _web_marks(reader, tree, found, history):
+    start, changes, _messages = found
+    changed = {path for _status, path in changes}
+    path_map = tier.load_map()
+    his = lambda path: tier.classify(path, path_map)[0] == "WALL-FOUNDER"  # noqa: E731
+    web = os.path.join(tree, "web")
+    on_disk = os.path.isdir(web) and not os.path.islink(web)
+    verdict, place, unread, clean, now, now_file = "note", [], [], False, {}, {}
+    if not on_disk:  # git's names of the tree after the change (nothing is read or fetched) say whether it has one
+        if any(path.startswith("web/") for path in tree_after(history or tree, start, changes)):
+            verdict = "FAIL"
+            place.append("this checkout has no web/ folder, but the tree after this change holds web/ paths: "
+                         "the web marks were not read")
+        else:
+            place.append("this tree has no web/ folder")
+    elif walled := walled_web_sources(reader, tree, his):
+        place.append(f"{walled} of the founder's paths under web/: not opened; this tree's web marks were not read")
+    else:
+        census = reader.census(tree, WEB_MODULES)
+        now = {test_id: web_mark.mark for test_id, web_mark in census.marks.items()}
+        now_file = {test_id: web_mark.file for test_id, web_mark in census.marks.items()}
+        refused = [str(r) for r in census.refusals if r.kind != "hidden"]  # a hidden test is the suite's to refuse
+        verdict, clean = ("FAIL" if refused else verdict), not refused
+        unread = [f"web marks unread: {scan.shown(r, '')}" for r in refused[:20]]
+        unread += [f"… and {len(refused) - 20} more"] if len(refused) > 20 else []
+    before, unavailable, unreadable = {}, set(), set()
+    for status, path in changes:
+        if status != "A" and reader.is_test_source(path) and not his(path):
+            old = on_main(history or tree, start, path, local_only=True)
+            if old is None:
+                unavailable.add(path)
+                continue
+            try:
+                before.update(reader.read_marks(old.decode("utf-8"), path, WEB_MODULES))
+            except json.JSONDecodeError:  # the reader's answer, not the file: it fails the row
+                raise
+            except ValueError:  # the reader refuses main's copy (a UnicodeDecodeError among them)
+                unreadable.add(path)
+    unconfirmed_files = unavailable | unreadable
+    comparable = changed - unconfirmed_files
+    marks = before | now
+    touched = {test_id for test_id, mark in marks.items() if changed.intersection(mark.paths)}
+    touched.update(test_id for test_id, mark in before.items() if mark != now.get(test_id))
+    touched.update(test_id for test_id, mark in now.items()
+                   if now_file[test_id] in comparable and mark != before.get(test_id))
+    unconfirmed = {test_id for test_id in now if now_file[test_id] in unconfirmed_files} - touched
+    shown = lambda text: scan.shown(text, "")  # noqa: E731  (a title can hold a line break)
+    words = [f"not confirmed: main's copy of {len(unconfirmed_files)} changed web test file(s) could not be read; "
+             "a mark removed or edited there is not listed"] if unconfirmed_files else []
+    words += [f"{shown(test_id)}: {shown(marks[test_id].condition)}" for test_id in sorted(touched)]
+    words += [f"{shown(test_id)}: {shown(now[test_id].condition)} (unconfirmed: main's copy of this file was not read)"
+              for test_id in sorted(unconfirmed)]
+    if not words and clean:
+        words.append("none touched")
+    words += [f"base web test source unavailable: {shown(path)}" for path in sorted(unavailable)]
+    words += [f"base web test source unreadable: {shown(path)}" for path in sorted(unreadable)]
+    words += place
+    if changed & {"packages/spine/tests/web_marks.py", "road/expected_failures.py"}:
+        words.append("the web reader is changed by this change: this row was read by the changed reader")
+    if changed & {"web/package.json", "web/package-lock.json"}:
+        words.append("the web reader's toolchain may be changed by this change: this row read with the TypeScript "
+                     "web/node_modules holds")
+    return verdict, "\n".join(words + unread)
+
+
 def check_tier(found):
     if isinstance(found, Exception):
         return "note", str(found)
@@ -377,6 +490,7 @@ def main(argv=None):
         line("tier", lambda: check_tier(found))
         line("scan", lambda: check_scan(tree, found, a.history, names))
         line("expected failures", lambda: check_expected_failures(tree, found, a.history, a.base_tests))
+        line("web expected failures", lambda: check_web_expected_failures(tree, found, a.history))
         for name in ("road/test_road.py", "road/test_checks.py"):
             line(name, lambda: command(tree, [sys.executable, name]))
         line("card", lambda: command(tree, [sys.executable, "-c", CARD]))

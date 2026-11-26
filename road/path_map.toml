@@ -33,6 +33,9 @@ rules = [
   { glob = "evals/check_pins.py", class = "WALL-CHECKS" },
   { glob = "evals/statespec_shards.py", class = "WALL-CHECKS" },
   { glob = "web/vitest.config.*", class = "WALL-CHECKS" },
+  # The reader of the web expected-failure marks, which the fast checks run (issue 976): main's own, like the
+  # oracle's programs above, unless a change touches it.
+  { glob = "packages/spine/tests/web_marks.py", class = "WALL-CHECKS" },
   { glob = "**/.gitignore", class = "WALL-CHECKS" },
   # The files that tell git what bytes to write at checkout (#748): at any level, an attributes file can make every
   # clone write other bytes at a wall file (an encoding, line endings, an expanded keyword) while `git status` stays
