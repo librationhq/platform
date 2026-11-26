@@ -10,16 +10,17 @@ the session that orchestrated it, running on the other model family. If it canno
 the other programme's side-kick or orchestrator approves. Nobody approves a change they made, attacked or
 orchestrated. The founder may approve anything himself.
 
-**What the road asks.** `road/tier.py` names `approval` for a change to the checks, to the founder's words as
+**What the road asks.** `road/tier.py` names `approval` for a change to a check that is neither under `road/`
+nor a workflow (the eval gates, the web test configuration, the ignore files), to the founder's words as
 implemented, or to a floor's probe. `road` passes only when the head commit carries an `approval` status that
 counts (`road/approval_identity.toml` says whose). The approver sets it with `road/approval_status.py --apply`,
 which refuses a record that is not whole. A new head needs a new approval. The founder's own paths, the law,
-every workflow file, a harness's settings, the files that tell git what bytes to write, and every file under
-`road/` that the path map does not name as handed over ask for him, through the code-owner file.
+everything under `road/`, every workflow file, a harness's settings and the files that tell git what bytes to
+write ask for him, through the code-owner file.
 
 **What the road cannot tell yet.** Until the founder names an approver's own login in
 `road/approval_identity.toml`, any agent's token can set the status, by the tool or by hand: that the approver
-is not the maker rests on the record below, and every `road` summary says so.
+is not the maker rests on the record below, and the approval job's summary says so each time it judges.
 
 **Before granting, on the exact head (evidence, not assurance):**
 
