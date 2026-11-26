@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+from tools import workflow_transfer
 from tools.workflow_transfer import (
     OwnerRequest,
     PathRegistration,
@@ -165,6 +166,27 @@ class WorkflowTransferTest(unittest.TestCase):
             self.verify()
 
 
+class FictionalPRComments:
+    def __init__(self, publisher):
+        self.publisher = publisher
+        self.comments = []
+        self.creates = []
+        self.lose_acknowledgement = False
+        self.store_comment = True
+
+    def list_comments(self, repository, pull_request):
+        return tuple(self.comments)
+
+    def create_comment(self, repository, pull_request, body):
+        self.creates.append((repository, pull_request))
+        if self.store_comment:
+            self.comments.append(workflow_transfer.ReceiptComment(
+                len(self.comments) + 1, repository, pull_request, self.publisher, body,
+            ))
+        if self.lose_acknowledgement:
+            raise workflow_transfer.ReceiptAcknowledgementLost
+
+
 class FictionalWorkflowPublication(unittest.TestCase):
     """Exercise the publisher's Git boundary inside two fresh bare fixtures."""
 
@@ -262,6 +284,95 @@ class FictionalWorkflowPublication(unittest.TestCase):
         except subprocess.CalledProcessError as error:
             raise TransferRefused("Git refused the conditional update of the fictional destination") from error
         return receipt_id
+
+    def publish_for_pr_receipt(self):
+        self.publish_fixture(self.registration)
+        return self.git(self.destination, "rev-parse", self.branch)
+
+    def record_on_pr(self, transport, commit, *, create):
+        with patch.dict(os.environ, self.env, clear=True):
+            return workflow_transfer.record_transfer_receipt(
+                self.destination, pull_request=self.pr, request=self.request, grant=self.grant,
+                registrations=(self.registration,), publisher=self.registration.publisher,
+                candidate_commit=commit, transport=transport, create=create,
+            )
+
+    def test_pr_receipt_recovers_lost_acknowledgement_and_suppresses_replay(self):
+        commit = self.publish_for_pr_receipt()
+        refs = self.refs(self.destination)
+        transport = FictionalPRComments(self.registration.publisher)
+        transport.lose_acknowledgement = True
+
+        receipt = self.record_on_pr(transport, commit, create=True)
+        self.assertEqual(receipt, 1)
+        self.assertEqual(self.record_on_pr(transport, commit, create=False), receipt)
+        self.assertEqual(self.record_on_pr(transport, commit, create=True), receipt)
+        self.assertEqual(transport.creates, [(self.pr.repository, self.pr.number)])
+        self.assertEqual(self.refs(self.destination), refs)
+
+        record = json.loads(transport.comments[0].body.split("\n", 1)[1])
+        self.assertEqual(record, {
+            "repository": self.pr.repository, "pull_request": self.pr.number, "destination": self.branch,
+            "expected_head": self.head, "commit": commit, "tree": self.grant.transfer.tree,
+            "publisher": self.registration.publisher, "paths": [self.workflow],
+        })
+
+    def test_pr_receipt_recovery_stays_read_only_while_acknowledgement_is_unclear(self):
+        commit = self.publish_for_pr_receipt()
+        transport = FictionalPRComments(self.registration.publisher)
+        transport.lose_acknowledgement = True
+        transport.store_comment = False
+
+        with self.assertRaisesRegex(workflow_transfer.ReceiptPending, "not confirmed"):
+            self.record_on_pr(transport, commit, create=True)
+        with self.assertRaisesRegex(workflow_transfer.ReceiptPending, "not confirmed"):
+            self.record_on_pr(transport, commit, create=False)
+        self.assertEqual(transport.creates, [(self.pr.repository, self.pr.number)])
+
+    def test_pr_receipt_uses_exact_scope_and_publisher_identity(self):
+        commit = self.publish_for_pr_receipt()
+        native = FictionalPRComments(self.registration.publisher)
+        self.record_on_pr(native, commit, create=True)
+        valid = native.comments[0]
+        transport = FictionalPRComments(self.registration.publisher)
+        transport.comments.extend((
+            replace(valid, repository="example.edu/other-fictional"),
+            replace(valid, id=2, pull_request=self.pr.number + 1),
+            replace(valid, id=3, author="fictional-other-publisher"),
+        ))
+
+        self.assertEqual(self.record_on_pr(transport, commit, create=True), 4)
+        self.assertEqual(transport.creates, [(self.pr.repository, self.pr.number)])
+        self.assertEqual(transport.comments[-1].body, valid.body)
+
+    def test_pr_receipt_refuses_duplicate_or_conflicting_publisher_receipts(self):
+        commit = self.publish_for_pr_receipt()
+        transport = FictionalPRComments(self.registration.publisher)
+        self.record_on_pr(transport, commit, create=True)
+        first = transport.comments[0]
+        for body in (first.body, first.body.replace(self.grant.transfer.tree, self.base_tree)):
+            with self.subTest(body=body):
+                transport.comments[:] = [first, replace(first, id=2, body=body)]
+                with self.assertRaisesRegex(workflow_transfer.ReceiptPending, "conflicting"):
+                    self.record_on_pr(transport, commit, create=True)
+        self.assertEqual(transport.creates, [(self.pr.repository, self.pr.number)])
+
+    def test_pr_receipt_refuses_unpublished_or_moved_destination(self):
+        transport = FictionalPRComments(self.registration.publisher)
+        candidate = self.candidate()
+        self.import_objects(candidate)
+        with self.assertRaisesRegex(TransferRefused, "published commit"):
+            self.record_on_pr(transport, candidate, create=True)
+
+        commit = self.publish_for_pr_receipt()
+        advanced = self.git(self.destination, "commit-tree", self.grant.transfer.tree,
+                            "-p", commit, "-m", "Fictional next revision")
+        self.git(self.destination, "update-ref", self.branch, advanced, commit)
+        with self.assertRaisesRegex(TransferRefused, "published commit"):
+            self.record_on_pr(transport, commit, create=True)
+        with self.assertRaisesRegex(TransferRefused, "sole parent"):
+            self.record_on_pr(transport, advanced, create=True)
+        self.assertEqual(transport.creates, [])
 
     def test_qualified_transfer_writes_one_commit_and_one_verifiable_receipt(self):
         before = dict(line.split() for line in self.refs(self.destination).splitlines())
