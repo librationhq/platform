@@ -1,5 +1,11 @@
--- 0145 — A DISPATCH THE CLOCK OVERTAKES ENDS, AND EVERY PERSON IT DID NOT
+-- 0148 — A DISPATCH THE CLOCK OVERTAKES ENDS, AND EVERY PERSON IT DID NOT
 -- REACH IS OWED A HUMAN'S LAST INCH (EX1, issue #483).
+--
+-- THE NUMBER IS TAKEN AT THE LANDING, in the migration order: 0144 went to
+-- #885, 0145 to #962, 0146 to #957 and 0147 to #948 (the ask door), on
+-- which this change is stacked, so this one is 0148 (it was 0141, then
+-- 0145). If another change lands first, re-key the file name, this
+-- header, the column comment and the version row together.
 --
 -- A notice's expiry is a named human's act (§5.6's triad). Until now the
 -- expiry sweeper ended only `notice_active` notices, as `expired`, which
@@ -66,10 +72,10 @@ COMMENT ON COLUMN spine.restore_reach_tasks.reason IS
     'nobody can know whether it arrived and the machine has stopped trying '
     '(outcome_unknown — ruling 131 of 2026-09-30, 0130), or the notice '
     'expired before its dispatch finished and the record does not confirm '
-    'reach for this person (dispatch_expired — issue #483, 0145). Never '
+    'reach for this person (dispatch_expired — issue #483, 0148). Never '
     'free text: each word is a founder''s question answered.';
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0145', '(computed by the apply harness at apply time)');
+VALUES ('0148', '(computed by the apply harness at apply time)');
 
 COMMIT;

@@ -1589,7 +1589,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # probe admits its own word). The operator sentence
     # for the fifth reason is the one issue #483 approves verbatim.
     # Provisional number: re-key together with the migration at landing.
-    "0145": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    "0148": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1776,8 +1776,8 @@ KNOWN_WIDENINGS = {
      ("outcome_unknown",)),
     # EX1 (#483): the ~~non-serving~~ end of a dispatch the clock overtook, and
     # the fifth person-grain last-inch reason it opens.
-    ("0145", "spine.notices.state", "0003", ("dispatch_expired",)),
-    ("0145", "spine.restore_reach_tasks.reason", "0130",
+    ("0148", "spine.notices.state", "0003", ("dispatch_expired",)),
+    ("0148", "spine.restore_reach_tasks.reason", "0130",
      ("dispatch_expired",)),
 }
 
@@ -2362,7 +2362,7 @@ class TestMigrationCorpus(unittest.TestCase):
         self.assertEqual(check_list("prior_terminal"),
                          {b.value for b in REOPENABLE})
         self.assertEqual(check_list("status"), {a.value for a in Aud})
-        # 0145 (EX1) widens the named notices CHECK. Resolve its latest complete
+        # 0148 (EX1) widens the named notices CHECK. Resolve its latest complete
         # restatement rather than comparing the current model to 0003's
         # superseded definition or merely unioning the new word in a test.
         state_check = check_list("state")

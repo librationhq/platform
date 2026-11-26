@@ -75,7 +75,7 @@
 // `reason` 4 of 5, `delivery` 2 of 8, `channel` 3 of 5. Since 2026-09-30,
 // main added three keys, each `null`: `reason:outcome_unknown` (0130),
 // `event:page.delivery_attempted` (0134) and
-// `event:page.manual_fallback_recorded` (0136); and 0145 minted
+// `event:page.manual_fallback_recorded` (0136); and 0148 minted
 // `notice_state:dispatch_expired` (`null`) and `reason:dispatch_expired`
 // (the sentence issue 483 approves).**
 //
@@ -357,7 +357,7 @@ export const LEXICON: Record<string, string | null> = {
   'notice_state:approved': 'signed, not yet sent', // A35-RAT 2026-08-14
   // Avoids "sent" for the same reason his own delivery panel does.
   'notice_state:dispatching': 'going out now', // A35-RAT 2026-08-14
-  // EX1 (issue 483, 0145): a dispatch its own clock overtook before activation.
+  // EX1 (issue 483, 0148): a dispatch its own clock overtook before activation.
   // He has seated no operator sentence for the STATE, so it is null, renders
   // raw, and stands on §11-A35; the active expiry's words are not borrowed.
   'notice_state:dispatch_expired': null,
@@ -418,7 +418,7 @@ export const LEXICON: Record<string, string | null> = {
   'channel:voice': 'voice', // L393
 
   // ── RESTORE-REACH REASON · `spine.restore_reach_tasks.reason` (0091,
-  //    WIDENED by 0094 to three, 0130 to four and 0145 to five) → the last
+  //    WIDENED by 0094 to three, 0130 to four and 0148 to five) → the last
   //    inch's `why`. HE DREW NONE — the escalations surface is undrawn
   //    (§11-A26) — AND HE RATIFIED THE FIRST THREE.
   // THE LOUDEST ROW ON THE SHEET, ANSWERED. This renders bare on a live
@@ -450,7 +450,7 @@ export const LEXICON: Record<string, string | null> = {
   // message reached them, and the machine will not try again — the last inch
   // is a human’s to walk.
   'reason:outcome_unknown': null,
-  // THE FIFTH REASON (0145, EX1): the notice expired before its dispatch
+  // THE FIFTH REASON (0148, EX1): the notice expired before its dispatch
   // finished, and the record does not confirm reach for this person. The
   // sentence is the one issue 483 approves, verbatim; the guard pins this
   // entry's words and its cite exactly.

@@ -3,7 +3,7 @@ receiving side — the notice, the human follow-up as a signed-in fictional
 operator reads it, and the record.
 
 A notice whose own expiry reaches the database's clock before its dispatch
-finished ends `dispatch_expired` (0145): its audience is served at that end
+finished ends `dispatch_expired` (0148): its audience is served at that end
 (the founder's design A, 2026-11-24, as `expired` serves it), and every
 signed person the record did not show reached AT THAT END is owed a human's
 last inch under the reason `dispatch_expired`. The acceptance's own sentence:
