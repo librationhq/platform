@@ -251,7 +251,6 @@ class StoreAttack1005(unittest.TestCase):
                          "the enrolled file lost its receipt")
 
     # ── FINDING OPEN 4 ────────────────────────────────────────────────────
-    @unittest.expectedFailure
     def test_A1005_4_setup_never_enrolls_a_store_that_its_fake_refuses_to_read(self):
         """FINDING OPEN (handoff_fake.py: `_write_enrollment` writes the
         canonical record with no bound; `_enrolled` refuses a record over
@@ -268,8 +267,6 @@ class StoreAttack1005(unittest.TestCase):
         path): OPEN.
         Expected: setup refuses the path and creates nothing, or the fake it
         enrolled reads the store (`not_seen` for a fresh attempt).
-        EXPECTED_FAILURE: #TBD-handoff-enrollment-record-bound, setup refuses a fixture path whose enrollment record its own reader would refuse, or the reader admits every record setup writes
-        EXPECTED_FAILURE_PATH: packages/spine/triage/handoff_fake.py
         """
         directory = self.folder("fictional-handoff-") / ("\u00e9" * 100) / ("\u00e9" * 60)
         directory.mkdir(parents=True)
