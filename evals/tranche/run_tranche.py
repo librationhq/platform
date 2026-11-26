@@ -453,7 +453,7 @@ def load_cases(files):
 def main() -> int:
     out_path = pathlib.Path(os.environ["TRANCHE_OUT"]).resolve()
     with ExitStack() as scope:
-        scope.enter_context(checkpoint.output_lock(out_path))
+        waited = scope.enter_context(checkpoint.output_lock(out_path))
         try:
             previous = checkpoint.read_record(out_path)
         except FileNotFoundError:
@@ -476,14 +476,17 @@ def main() -> int:
         cases = load_cases(files)
         print(f"cases: {len(cases)} from {files}", flush=True)
 
-        # A saved last case may still be waiting for its final summary.
-        # Only an actual new case supplies a new reason and diagnosis.
         stop = previous.get("stop")
         stop_diag = previous.get("stop_diagnosis")
         initial_count = len(results)
+        completed = previous.get("cases_run") == initial_count and "ran_at" in previous
         done_ids = {row["id"] for row in results}
 
-        for i, case in enumerate(cases):
+        # A retry finishes a stopped checkpoint. A waiting caller honors the
+        # first caller's stop. D-116 carry starts from a completed summary
+        # on an uncontended invocation.
+        may_dispatch = not stop or (completed and not waited)
+        for i, case in enumerate(cases if may_dispatch else ()):
             if case["id"] in done_ids:
                 continue
             wait_out_open_breaker(conn)
@@ -546,8 +549,7 @@ def main() -> int:
                 break
 
         # A completed summary retains the time and inputs of the run that produced it.
-        if (len(results) == initial_count and previous.get("cases_run") == initial_count
-                and "ran_at" in previous):
+        if len(results) == initial_count and completed:
             final = previous
         else:
             strata = {}

@@ -10,10 +10,17 @@ from tempfile import NamedTemporaryFile
 
 @contextmanager
 def output_lock(path):
+    """Hold the output lock and report whether another publisher held it first."""
     # Replacing the result changes its inode, so wait on a persistent sibling.
     with path.with_name(path.name + ".lock").open("ab") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            waited = True
+        else:
+            waited = False
+        yield waited
 
 
 def read_record(path):

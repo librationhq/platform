@@ -80,6 +80,108 @@ class CheckpointPublication(unittest.TestCase):
             return self.out.read_bytes()
         return None
 
+    def select_stop_before_tail(self):
+        emergency = cli.load_cases(["danger_silence.json"])[0]
+        self.assertIs(emergency["expect_model"]["u1"]["emergency_like"], True)
+        self.cases.insert(1, emergency)
+        Path(os.environ["TRANCHE_FILES"]).write_text(json.dumps({"cases": self.cases}), encoding="utf-8")
+        original_answer = cli._HARNESS.response_for
+
+        def answer(case, step):
+            fields = original_answer(case, step)
+            if case["id"] == emergency["id"] and step == "u1":
+                fields["emergency_like"] = False
+            return fields
+
+        self.enterContext(patch.object(cli._HARNESS, "response_for", side_effect=answer))
+
+    def assert_stopped_prefix(self, record):
+        self.assertEqual([row["id"] for row in record["results"]], [case["id"] for case in self.cases[:2]])
+        self.assertIn(f"MISSED EMERGENCY on {self.cases[1]['id']}", record["stop"])
+        self.assertIsInstance(record["stop_diagnosis"], dict)
+
+    def test_retry_finishes_stopped_summary_before_unrun_selected_cases(self):
+        self.select_stop_before_tail()
+        captured = []
+        wilson = cli.wilson
+
+        def summary(*args):
+            if not captured:
+                captured.append(self.out.read_bytes())
+                limits.enter_context(file_size_limit(128))
+            return wilson(*args)
+
+        with ExitStack() as limits, patch.object(cli, "wilson", side_effect=summary):
+            with self.assertRaises(OSError) as failed:
+                self.run_cli(self.cases)
+        self.assertEqual(failed.exception.errno, errno.EFBIG)
+        self.assertEqual(self.out.read_bytes(), captured[0])
+        previous = json.loads(captured[0])
+        self.assert_stopped_prefix(previous)
+        self.assertNotIn("ran_at", previous)
+
+        calls_before_retry = self.calls.copy()
+        self.assertEqual(self.run_cli(self.cases[2:]), 0)
+        final = json.loads(self.out.read_bytes())
+        self.assertEqual(self.calls, calls_before_retry)
+        self.assertEqual(final["cases_run"], 2)
+        self.assertTrue(final["ran_at"])
+        for field in ("results", "stop", "stop_diagnosis"):
+            self.assertEqual(final[field], previous[field])
+
+    def test_waiter_after_summary_publication_keeps_stop_then_later_call_can_carry(self):
+        self.select_stop_before_tail()
+        published, attempted = Event(), Event()
+        save = cli.checkpoint.save
+        flock = fcntl.flock
+
+        def hold_after_summary(path, record):
+            save(path, record)
+            if "ran_at" in record and not published.is_set():
+                published.set()
+                self.assertTrue(attempted.wait(10))
+
+        def observe_wait(fd, flags):
+            if published.is_set() and not attempted.is_set():
+                try:
+                    with self.assertRaises(BlockingIOError) as busy:
+                        flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                finally:
+                    attempted.set()
+                if flags & fcntl.LOCK_NB:
+                    raise busy.exception
+            return flock(fd, flags)
+
+        with (patch.object(cli.checkpoint, "save", side_effect=hold_after_summary),
+              patch.object(fcntl, "flock", side_effect=observe_wait),
+              patch.object(cli.worker, "assemble_understanding", side_effect=self.assemble_for(self.cases)),
+              ThreadPoolExecutor(2) as pool):
+            first = pool.submit(cli.main)
+            self.assertTrue(published.wait(10))
+            original = self.out.read_bytes()
+            previous = json.loads(original)
+            self.assert_stopped_prefix(previous)
+            self.assertEqual(previous["cases_run"], 2)
+            calls_before_waiter = self.calls.copy()
+            second = pool.submit(cli.main)
+            self.assertEqual(first.result(timeout=30), 0)
+            self.assertEqual(second.result(timeout=30), 0)
+        self.assertEqual(self.calls, calls_before_waiter)
+        self.assertEqual(self.out.read_bytes(), original)
+
+        # An uncontended invocation can carry the already-published summary.
+        self.assertEqual(self.run_cli(self.cases[2:]), 0)
+        final = json.loads(self.out.read_bytes())
+        tail_id = self.cases[2]["id"]
+        carry_calls = self.calls - calls_before_waiter
+        self.assertEqual(carry_calls[tail_id, "u7"], 1)
+        self.assertEqual({case_id for case_id, _ in carry_calls}, {tail_id})
+        self.assertEqual(final["cases_run"], 3)
+        self.assertEqual(final["results"][:2], previous["results"])
+        self.assertEqual(final["results"][2]["id"], tail_id)
+        self.assertIsNone(final["stop"])
+        self.assertIsNone(final["stop_diagnosis"])
+
     def test_failed_summary_preserves_the_last_complete_publication(self):
         # Limit a real OS file write after both cases are on disk, during summary construction.
         captured = []
@@ -181,12 +283,14 @@ class CheckpointPublication(unittest.TestCase):
         flock = fcntl.flock
 
         def probe_lock(fd, flags):
-            if get_ident() != owner[0]:
+            if get_ident() != owner[0] and not attempted.is_set():
                 try:
-                    with self.assertRaises(BlockingIOError):
+                    with self.assertRaises(BlockingIOError) as busy:
                         flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 finally:
                     attempted.set()
+                if flags & fcntl.LOCK_NB:
+                    raise busy.exception
             return flock(fd, flags)
 
         def pause_owner(conn, **kwargs):
