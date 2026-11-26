@@ -915,6 +915,8 @@ class ReleaseBundleRefusals(_MigrationReleaseFixture):
                 self.assertNotIn('tion\\1', error)
         with self.subTest('empty name'):
             self.refused('RELEASE_BUNDLE must be <version>@<64 lowercase hex digits>', bundle, '')
+        with self.subTest('empty name without manifest'):
+            self.refused('RELEASE_BUNDLE is set but no RELEASE_MANIFEST.json stands at the bundle root', None, '')
         with self.subTest('name without manifest'):
             self.refused('RELEASE_BUNDLE is set but no RELEASE_MANIFEST.json stands at the bundle root',
                          None, named)
