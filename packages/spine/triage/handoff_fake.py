@@ -50,6 +50,8 @@ _TRIGGERS = {f"{table}_{act}_refused" for table in _TABLES
              for act in ("update", "delete")}
 ENROLLMENT_SCHEMA = "emergency-handoff-enrollment/v1"
 _ENROLLMENT_KEYS = frozenset({"schema", "store_uuid", "path", "device", "inode"})
+_ENROLLMENT_BOUND = 1024   # bytes: no record larger is written or read
+_WIDEST_ID = 2 ** 64 - 1   # setup's check before it creates: the widest device or inode
 _log = logging.getLogger(__name__)
 
 
@@ -197,10 +199,24 @@ def _enrollment_path(enrollment, directory):
     return enrollment
 
 
+def _enrollment_bytes(record):
+    """The record's canonical bytes, or ValueError for a record the fake
+    refuses whatever it names: setup and the fake both use this one check."""
+    if (type(record) is not dict or record.keys() != _ENROLLMENT_KEYS
+            or record["schema"] != ENROLLMENT_SCHEMA
+            or any(type(record[k]) is not int or record[k] < 0 for k in ("device", "inode"))):
+        raise ValueError("enrollment record shape required")
+    raw = _canonical(record)
+    if len(raw) > _ENROLLMENT_BOUND:
+        raise ValueError("enrollment record exceeds its bound")
+    return raw
+
+
 def _write_enrollment(enrollment, record):
+    raw = _enrollment_bytes(record)
     descriptor = os.open(enrollment, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o400)
     try:
-        view = memoryview(_canonical(record))
+        view = memoryview(raw)
         while view:
             view = view[os.write(descriptor, view):]
         os.fsync(descriptor)
@@ -230,6 +246,9 @@ def initialize_fake_store(directory: Path, *, enrollment: Path,
     enrollment = _enrollment_path(enrollment, directory)
     store_uuid = _new_store_uuid()
     path = directory / "handoff-receipts.sqlite3"
+    record = {"schema": ENROLLMENT_SCHEMA, "store_uuid": store_uuid, "path": str(path),
+              "device": _WIDEST_ID, "inode": _WIDEST_ID}
+    _enrollment_bytes(record)   # a record the fake would refuse: refused before anything exists
     descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
     try:
         _create_schema(path, store_uuid, refused_contact_refs)
@@ -240,9 +259,7 @@ def initialize_fake_store(directory: Path, *, enrollment: Path,
         os.close(descriptor)
     # A failure from here on leaves the committed store without an
     # enrollment, which no fake opens.
-    _write_enrollment(enrollment, {"schema": ENROLLMENT_SCHEMA, "store_uuid": store_uuid,
-                                   "path": str(path), "device": named.st_dev,
-                                   "inode": named.st_ino})
+    _write_enrollment(enrollment, dict(record, device=named.st_dev, inode=named.st_ino))
     return path, store_uuid
 
 
@@ -300,22 +317,21 @@ class GovernedHandoffFake:
             descriptor = os.open(self.enrollment, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             try:
                 info = os.fstat(descriptor)
-                if not stat.S_ISREG(info.st_mode) or info.st_size > 1024:
+                if not stat.S_ISREG(info.st_mode) or info.st_size > _ENROLLMENT_BOUND:
                     raise ValueError("bounded regular enrollment file required")
-                raw = os.read(descriptor, 1025)
+                raw = os.read(descriptor, _ENROLLMENT_BOUND + 1)
             finally:
                 os.close(descriptor)
             record = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
                                 parse_constant=_reject_constant)
-            if (type(record) is not dict or record.keys() != _ENROLLMENT_KEYS
-                    or len(raw) > 1024 or _canonical(record) != raw
-                    or record["schema"] != ENROLLMENT_SCHEMA
+            if (_enrollment_bytes(record) != raw
                     or record["store_uuid"] != self.store_uuid
-                    or record["path"] != str(self.path)
-                    or any(type(record[k]) is not int or record[k] < 0
-                           for k in ("device", "inode"))):
+                    or record["path"] != str(self.path)):
                 raise ValueError("enrollment does not name this fixture")
             return record["device"], record["inode"]
+        # RecursionError: kept as a catch only; within the record's bound no
+        # input reaches it on Python 3.12 or 3.14 (deep nesting is a decode
+        # error there).
         except (OSError, ValueError, RecursionError, UnicodeError, KeyError, TypeError):
             _log.warning("fixture enrollment unavailable")
             raise ValueError("fixture enrollment unavailable") from None
