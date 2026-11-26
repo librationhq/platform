@@ -37,13 +37,17 @@
 //       holds started on two copies before either was sent send ONE request.
 //   P7  two different acts at once (another item; another act on the same
 //       card) do not disarm each other.
-//   P7  (continued) for the page's acknowledgment and its manual path, two
-//       facts that can both stand, each direction. The three other pairs
-//       of acts on one item (the freeze's throw and lift, a notice's
-//       signature and refusal, a reassignment and an on-behalf close)
-//       exclude one another at the server, which takes whichever arrives
-//       first: whether both may be out at once is not settled here, so no
-//       case holds them either way.
+//   P7  (continued) for the page's acknowledgment and its manual path, each
+//       direction. At the server both stand only if the manual record lands
+//       first: an acknowledgment that lands first makes the record refused
+//       (`page_delivery.py::record_manual_fallback`). Three other pairs of
+//       acts on one item are not held here either way. A notice's signature
+//       and refusal, and a reassignment and an on-behalf close, exclude one
+//       another at the server, which takes whichever arrives first. The
+//       freeze's throw and lift do not: each is refused only when it would
+//       move nothing, so a throw and then a lift are both accepted, and from
+//       one seat both are out at once only after a read shows the first
+//       recorded, so her order decides.
 //   P8  another seat signing in on the same page does not inherit the first
 //       seat's mark, and the first seat's late answer neither arms nor empties
 //       anything of the second's; and the other seat sitting in between does

@@ -69,8 +69,13 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
 //     is cleared only by the request that set it.
 //   * SET BEFORE THE REQUEST IS SENT, CLEARED WHEN IT SETTLES: an answer of
 //     any kind (accepted, refused, the session ended) or a request that
-//     failed with no answer, so a form is never left dead. Nothing here asks
-//     the server whether the act was recorded (issue 941's later slices).
+//     failed with no answer arms the form again, so neither leaves it dead.
+//     A request that never settles is not cleared: there is no timeout in
+//     this slice, so every mount of its act under the shell stays disarmed
+//     until it settles, the page reloads, or she leaves the console's
+//     route, and nothing on screen says the act is pending. Nothing here
+//     asks the server whether the act was recorded (issue 941's later
+//     slices).
 //   * THE SHELL'S MEMORY ONLY: it lives as long as the console's shell is
 //     mounted. A reload loses it, as it loses her words, and so does leaving
 //     the console's route inside the page and coming back (a new shell
