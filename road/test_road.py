@@ -322,6 +322,17 @@ class TheMap(unittest.TestCase):
         self.assertTrue(no_lighter({"suite", "attack", "founder"}, {"suite", "attack", "approval"}, ".github/actions/x.yml"))
         self.assertFalse(no_lighter({"suite", "attack", "founder"}, {"suite", "attack", "approval"}, ".github/workflows/x.yml"))
         self.assertFalse(no_lighter({"suite", "attack", "founder"}, {"suite", "attack", "approval"}, ".github/actions/CLAUDE.md"))
+        # and its list is its own: were the map under test to hand REVIEW.md over, the guard still refuses it
+        kept = globals()["M"]
+        globals()["M"] = handed = copy.deepcopy(kept)
+        try:
+            for r in handed["rules"]:
+                if r["glob"] == "REVIEW.md":
+                    r["class"] = "WALL-CHECKS"
+            self.assertEqual(tier.classify("REVIEW.md", handed)[0], "WALL-CHECKS")
+            self.assertFalse(no_lighter({"suite", "attack", "founder"}, {"suite", "attack", "approval"}, "REVIEW.md"))
+        finally:
+            globals()["M"] = kept
 
     def test_the_map_names_every_class_and_the_numbers(self):
         self.assertEqual({r["class"] for r in M["rules"]}, set(tier.NEEDS) - {"UNKNOWN"})
