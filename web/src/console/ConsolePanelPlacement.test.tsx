@@ -24,18 +24,43 @@ const wording = {
 }
 type Counts = Partial<Record<keyof typeof wording, number>>
 
-// Observe the rendered text that jsdom can resolve. Skip display:none
-// subtrees and keep inline text together. This does not measure layout,
-// occlusion, generated CSS content or the accessibility tree.
-function displayedText(element: Element): string {
+function inputFace(input: HTMLInputElement): string {
+  switch (input.type) {
+    case 'button':
+    case 'reset':
+    case 'submit':
+      return input.value
+    case 'email':
+    case 'search':
+    case 'tel':
+    case 'text':
+    case 'url':
+      return input.value || input.placeholder
+    default:
+      return ''
+  }
+}
+
+// Walk the document body for the whole screen so portals count. Keep native
+// input faces and hover titles separate from the continuous text of the page.
+// Local notice and hold-note assertions still require visible text in that
+// element. Layout, occlusion, CSS-generated content and the accessibility
+// tree are outside what this jsdom observer measures.
+function displayedText(element: Element, nativeLabels?: string[]): string {
   const computed = getComputedStyle(element)
   if (computed.display === 'none') return ''
   if (element.tagName === 'BR') return ' '
 
+  if (nativeLabels && computed.visibility === 'visible') {
+    const title = element.getAttribute('title')
+    if (title) nativeLabels.push(title)
+    if (element instanceof HTMLInputElement) nativeLabels.push(inputFace(element))
+  }
+
   let text = ''
   for (const child of element.childNodes) {
     if (child instanceof Element) {
-      text += displayedText(child)
+      text += displayedText(child, nativeLabels)
     } else if (child instanceof Text && computed.visibility === 'visible') {
       text += child.data
     }
@@ -44,10 +69,12 @@ function displayedText(element: Element): string {
   return inline ? text : ` ${text} `
 }
 
-function expectPlacement(panel: HTMLElement, expected: Counts = {}) {
-  const text = displayedText(panel).replace(/\s+/gu, ' ').trim()
+function expectPlacement(surface: HTMLElement, expected: Counts = {}) {
+  const nativeLabels: string[] = []
+  const text = displayedText(surface, surface === document.body ? nativeLabels : undefined)
+  const runs = [text, ...nativeLabels].map((part) => part.replace(/\s+/gu, ' ').trim())
   const counts = Object.entries(wording).map(([row, copy]) =>
-    [row, text.split(copy).length - 1] as const)
+    [row, runs.reduce((sum, part) => sum + part.split(copy).length - 1, 0)] as const)
   expect(Object.fromEntries(counts)).toEqual({
     calm: 0, noRecord: 0, fallback: 0, hold: 0, ...expected,
   })
@@ -97,25 +124,26 @@ const readers = [
 
 describe('the place of the console read warnings', () => {
   it.each(readers)('$name displays one existing no-record warning', async ({ panel, path, failure }) => {
-    const { container, request } = mount(panel, answer(path, null))
+    const { baseElement, container, request } = mount(panel, answer(path, null))
     const notice = await warning(container, failure)
     expect(request).toHaveBeenCalledExactlyOnceWith(path)
-    expectPlacement(container, { noRecord: 1 })
+    expectPlacement(baseElement, { noRecord: 1 })
     expectPlacement(notice, { noRecord: 1 })
   })
 
   it.each(readers)('$name displays one existing fallback on a refused read', async ({ panel, path, failure }) => {
-    const { container, request } = mount(panel, answer(path, { detail: [{ type: 'fixture' }] }, 422))
+    const { baseElement, container, request } = mount(panel, answer(path, { detail: [{ type: 'fixture' }] }, 422))
     const notice = await warning(container, failure)
     expect(request).toHaveBeenCalledExactlyOnceWith(path)
-    expectPlacement(container, { fallback: 1 })
+    expectPlacement(baseElement, { fallback: 1 })
     expectPlacement(notice, { fallback: 1 })
   })
 
   it('keeps the Quarantine calm on its successful empty read', async () => {
-    const { container } = mount(<Quarantine />, answer('/api/console/quarantine', { quarantined: [] }))
-    await waitFor(() => expect(container.querySelector('.esccalm')).toBeTruthy())
-    expectPlacement(container, { calm: 1 })
+    const { baseElement, container } = mount(<Quarantine />, answer('/api/console/quarantine', { quarantined: [] }))
+    const calm = await warning(container, '.esccalm')
+    expectPlacement(baseElement, { calm: 1 })
+    expectPlacement(calm, { calm: 1 })
   })
 })
 
@@ -127,7 +155,7 @@ it('keeps read warnings out of the Ledger cutoff typing and validation states', 
   }
   const currentPath = `${ROOT}/ledger`
   const cutoffPath = `${currentPath}/as-recorded?recorded_before=${encodeURIComponent(CUTOFF)}`
-  const { container, request } = mount(
+  const { baseElement, container, request } = mount(
     <Ledger cardId={CARD} seat={SEAT} />,
     answer(currentPath, current),
     answer(cutoffPath, {}, 422),
@@ -135,25 +163,25 @@ it('keeps read warnings out of the Ledger cutoff typing and validation states', 
   await screen.findByText('Nothing is sealed under this card yet.')
   const field = screen.getByRole('textbox', { name: 'Recorded on or before' })
   const apply = screen.getByRole('button', { name: 'Apply cutoff' })
-  expectPlacement(container)
+  expectPlacement(baseElement)
 
   fireEvent.change(field, { target: { value: '2026-08-13' } })
-  expectPlacement(container)
+  expectPlacement(baseElement)
   expect(screen.queryByRole('status')).toBeNull()
 
   fireEvent.click(apply)
   expect(screen.getByRole('status')).toBeTruthy()
-  expectPlacement(container)
+  expectPlacement(baseElement)
   expect(request).toHaveBeenCalledExactlyOnceWith(currentPath)
 
   fireEvent.change(field, { target: { value: CUTOFF } })
-  expectPlacement(container)
+  expectPlacement(baseElement)
   expect(screen.queryByRole('status')).toBeNull()
 
   fireEvent.click(apply)
   const notice = await warning(container, '.ledgrid > .who')
   expect(request).toHaveBeenLastCalledWith(cutoffPath)
-  expectPlacement(container, { fallback: 1 })
+  expectPlacement(baseElement, { fallback: 1 })
   expectPlacement(notice, { fallback: 1 })
 })
 
@@ -189,9 +217,9 @@ function expectHoldNote(button: HTMLElement) {
 describe('the Dispatch hold placements', () => {
   it('shows only the standing hold on an empty lane with a seat', async () => {
     const empty: OpenDispatch = { pages: [], assignments: [] }
-    const { container } = mount(<Dispatch seat={SEAT} />, answer('/api/console/dispatch', empty))
+    const { baseElement } = mount(<Dispatch seat={SEAT} />, answer('/api/console/dispatch', empty))
     const assign = await screen.findByRole('button', { name: /^Hold to assign the case / })
-    expectPlacement(container, { hold: 1 })
+    expectPlacement(baseElement, { hold: 1 })
     expectHoldNote(assign)
   })
 
@@ -199,12 +227,12 @@ describe('the Dispatch hold placements', () => {
     { handle: SEAT.handle, act: 'Hold to acknowledge the assignment' },
     { handle: 'fixture-another-operator', act: 'Hold to close on their behalf' },
   ])('counts the visible holds with the $act control', async ({ handle, act }) => {
-    const { container } = mount(
+    const { baseElement } = mount(
       <Dispatch seat={{ ...SEAT, handle }} />,
       answer('/api/console/dispatch', OCCUPIED),
     )
     const assignment = await screen.findByRole('button', { name: new RegExp(`^${act} `) })
-    expectPlacement(container, { hold: 4 })
+    expectPlacement(baseElement, { hold: 4 })
     expectHoldNote(assignment)
     expectHoldNote(screen.getByRole('button', { name: /^Hold to acknowledge the page / }))
     expectHoldNote(screen.getByRole('button', { name: /^Hold to reassign / }))
@@ -227,4 +255,26 @@ it('counts conditionally split text in an open dialog and omits it when closed',
   expectPlacement(view.container)
   view.rerender(<Example open />)
   expectPlacement(view.container, { calm: 1 })
+})
+
+it('counts native labels only when the operator can read them', () => {
+  const suffix = 'unreconciled.'
+  const view = render(<>
+    <style>{'.hidden-native-label { visibility: hidden; }'}</style>
+    <input aria-label="Cutoff" placeholder={wording.noRecord} defaultValue="2026-08-13" />
+    <input type="checkbox" value={wording.noRecord} />
+    <input type="hidden" value={wording.fallback} title={wording.noRecord} />
+    <dialog>
+      <input type="button" value={wording.hold} />
+    </dialog>
+    <label hidden title={wording.noRecord}>Hidden</label>
+    <label className="hidden-native-label" title={wording.noRecord}>Hidden</label>
+    <label title={wording.fallback}>Current cutoff</label>
+    <input type="button" value={wording.hold} />
+    <p>{wording.calm.slice(0, -suffix.length)}<em title="Current state">{suffix}</em></p>
+  </>)
+
+  expectPlacement(view.baseElement, { calm: 1, fallback: 1, hold: 1 })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Cutoff' }), { target: { value: '' } })
+  expectPlacement(view.baseElement, { calm: 1, noRecord: 1, fallback: 1, hold: 1 })
 })
