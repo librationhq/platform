@@ -814,5 +814,34 @@ class ShadowedBindingTest(AgreementMixin, unittest.TestCase):
         self.assertTrue(_refused(census, "web/src/p.ts"))
 
 
+class RoundThreeWitnessTest(unittest.TestCase):
+    """Rules of round three that the reviewer's breaks found untested (#981, round three's kill table)."""
+
+    def test_a_shadow_called_under_parentheses_or_bang_is_refused(self):
+        census = _census({"web/src/s.test.tsx": ("const it: any = () => {}\ntest('runs', () => {});\n"
+                                                  "(it)('x', () => {});\nit!('y', () => {})\n")})
+        self.assertEqual([r.line for r in _refused(census, "web/src/s.test.tsx") if "not vitest's" in r.words],
+                         [3, 4])
+
+    def test_a_shadow_is_refused_whatever_its_argument_count(self):
+        census = _census({"web/src/s.test.tsx": ("const it: any = () => {}\ntest('runs', () => {})\n"
+                                                  "it('a title alone')\nit()\n")})
+        self.assertEqual([r.line for r in _refused(census, "web/src/s.test.tsx") if "not vitest's" in r.words],
+                         [3, 4])
+
+    def test_every_route_to_a_global_object_by_name_brings_a_script_under_the_rules(self):
+        for path, code in (("web/src/g.ts", "export const r = () => (<any>globalThis).it('x', () => {})\n"),
+                           ("web/src/w.ts", "export const r = () => window.it('x', () => {})\n"),
+                           ("web/src/n.ts", "export const r = () => global.test('x', () => {})\n"),
+                           ("web/src/f.ts", "export const r = () => self.describe('d', () => {})\n"),
+                           ("web/src/k.ts", "export const r = () => (globalThis as any)['it']('x', () => {})\n")):
+            with self.subTest(code=code):
+                self.assertTrue(_refused(_census({path: code}), path), "not refused")
+
+    def test_reaching_a_global_by_name_in_other_code_says_what_to_do(self):
+        census = _census({"web/src/probe.ts": "export const has = typeof (globalThis as any).describe === 'function'\n"})
+        self.assertIn("do not reach vitest's globals", " ".join(r.words for r in _refused(census, "web/src/probe.ts")))
+
+
 if __name__ == "__main__":
     unittest.main()
