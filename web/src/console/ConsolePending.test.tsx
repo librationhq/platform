@@ -80,6 +80,7 @@
 //
 // Everything drives the PRODUCTION router and shell, with `fetch` answered by
 // one hand-written world, as `ConsoleDrafts.test.tsx` does.
+import { StrictMode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -317,10 +318,14 @@ function world() {
 }
 type World = ReturnType<typeof world>
 
-async function open() {
+async function open(strict = false) {
   window.history.replaceState({}, '', `/console?card=${CARD}`)
   router.update({ history: createMemoryHistory({ initialEntries: ['/console'] }) })
-  const view = render(<RouterProvider router={router} />)
+  // `strict`: as `main.tsx` mounts it, React's development double renders
+  // and double effects included
+  const view = render(strict
+    ? <StrictMode><RouterProvider router={router} /></StrictMode>
+    : <RouterProvider router={router} />)
   await panelsStand(view.container)
   return view.container
 }
@@ -915,6 +920,53 @@ describe('issue 941 slice 0 — P9: the freeze switch\'s direction flips on the 
     await press(c, thrown, w)
     await waitFor(() => expect(c.querySelector('.freezebox .refused')?.textContent).toContain(COLLEAGUE))
     expectArmed(c, thrown, 'her throw refused')
+  }, 30000)
+
+  it('under React\'s development double renders and effects: words she typed to lift an '
+     + 'earlier freeze are not offered beside the lift after her own throw', async () => {
+    const w = world()
+    w.reads.posture = FREEZE_ONE
+    const c = await open(true)
+    lifted(c)
+    const earlier = 'the main is repaired; sends may resume'
+    set(box(c, 'freeze-reason')!, earlier)
+    w.reads.posture = OPEN_POSTURE
+    await endAndSignIn(c, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
+      .toBe('Lift the cover'))
+    w.answer = (url) => url.endsWith('/send-posture/freeze') ? [FROZEN_POSTURE, 200] : [{}, 200]
+    const thrown = form('the freeze switch')
+    fill(c, thrown)
+    await press(c, thrown, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
+      .toBe('Lift the cover to thaw'))
+    lifted(c)
+    // any write to the memory elsewhere must not bring the old words back
+    set(box(c, `walk-${TASK_A}`)!, 'walked to the room')
+    expect(box(c, 'freeze-reason')!.value === earlier,
+      'her reason for lifting an earlier freeze stands beside the lift of her own').toBe(false)
+    expect(thrown.button(c).disabled, 'the lift is armed with a reason typed for an earlier freeze')
+      .toBe(true)
+  }, 30000)
+
+  it('after her own throw flips the switch, the lift reason she then types is kept: it '
+     + 'survives her session ending and comes back, armed, beside the lift of her freeze', async () => {
+    const w = world()
+    w.answer = (url) => url.endsWith('/send-posture/freeze') ? [FROZEN_POSTURE, 200] : [{}, 200]
+    const c = await open()
+    const thrown = form('the freeze switch')
+    fill(c, thrown)
+    await press(c, thrown, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
+      .toBe('Lift the cover to thaw'))
+    lifted(c)
+    const lift = { ...thrown, name: 'the lift', route: '/api/console/send-posture/freeze/lift',
+                   words: [['freeze-reason', 'the main is repaired; sends may resume']] as Array<[string, string]> }
+    fill(c, lift)
+    w.reads.posture = FROZEN_POSTURE
+    await endAndSignIn(c, w)
+    lifted(c)
+    expectArmed(c, lift, 'back at the switch, her freeze standing')
   }, 30000)
 
   it('a colleague\'s act empties nothing: her words to lift the campus freeze that still stands '
