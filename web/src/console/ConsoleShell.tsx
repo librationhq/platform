@@ -335,8 +335,8 @@ function SignIn(
 // colour and no verdict"* — and that is what is rendered: an elapsed age, in
 // ordinary ink, and the plain admission when there is none.
 //
-// **`campus_episode` IS READ AND RENDERED BY NOTHING** (issue 941, slice
-// 0b-1): the id of the episode in which this campus's own switch took its
+// **`campus_episode` IS RENDERED BY NOTHING AND SENT NOWHERE** (issue 941,
+// slice 0b-1): the id of the episode in which this campus's own switch took its
 // present position, whatever the platform's switch says. The freeze switch
 // keys her unsent reasons by it, and no pixel carries it.
 type SendPosture = {
@@ -435,7 +435,11 @@ function FreezeSwitch(
   // memory: words she typed on any mount, before or after her act was
   // sent, stay under their own key. A mounted switch does not read again
   // before its hold sends: a lift still sends the reason she typed if
-  // another freeze has replaced hers since this mount's read.
+  // another freeze has replaced hers since this mount's read, and a throw
+  // still sends the reason she typed if a colleague's freeze and lift have
+  // opened another open period since. Both are as on main, and each is an
+  // expected failure in the tests: its cure is an act that names its
+  // episode, which is the founder's to decide.
   const answer = useAct(setReason)
   const route = throwing
     ? '/api/console/send-posture/freeze'

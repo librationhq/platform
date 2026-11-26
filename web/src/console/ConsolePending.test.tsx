@@ -79,7 +79,9 @@
 //       never sent. (The lift side is the attacker's, in its own file.) On
 //       ONE mount a lift still sends the reason she typed after another
 //       freeze has replaced hers: an expected failure, its cure the
-//       founder's.
+//       founder's. The throw's side of that road (a throw reason sent, on
+//       one mount, after a colleague's freeze and lift) is the attacker's
+//       expected failure, in its own file.
 //
 // Not tested here, and why: a reload of the page (the memory is gone by
 // design, as her words are; nothing would ever clear a mark that survived
