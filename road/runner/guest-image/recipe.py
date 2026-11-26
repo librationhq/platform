@@ -300,9 +300,17 @@ def git_bytes(repo, ref, path):
                                    env={**BUILD_ENV, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"})
 
 
-def install_bytes(root, name, data, mode=0o644):
+def install_bytes(root, name, data, mode=0o644, *, image_overlay=False):
     path = root / name
-    path.parent.mkdir(parents=True, exist_ok=True)
+    if image_overlay:
+        # cp -a carries these directories into the image, including its root.
+        for parent in reversed(Path(name).parents):
+            directory = root / parent
+            directory.mkdir(mode=0o755, parents=True, exist_ok=True)
+            checked(stat.S_ISDIR(directory.lstat().st_mode), "image overlay ancestor must be a direct directory")
+            directory.chmod(0o755)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     path.chmod(mode)
 
@@ -312,11 +320,12 @@ def stage_boot(root):
         target = {"libration-job.service": "etc/systemd/system/libration-job.service",
                   "libration-docker.service": "etc/systemd/user/libration-docker.service",
                   "boot-job.sh": "usr/local/libexec/libration-boot-job"}[name]
-        install_bytes(root, target, (HERE / name).read_bytes(), 0o755 if name.endswith(".sh") else 0o644)
+        install_bytes(root, target, (HERE / name).read_bytes(), 0o755 if name.endswith(".sh") else 0o644,
+                      image_overlay=True)
     install_bytes(root, "etc/udev/rules.d/99-libration-block.rules",
-                  b'SUBSYSTEM=="block", KERNEL=="vd[abc]", OWNER:="root", GROUP:="root", MODE:="0600"\n')
+                  b'SUBSYSTEM=="block", KERNEL=="vd[abc]", OWNER:="root", GROUP:="root", MODE:="0600"\n', image_overlay=True)
     install_bytes(root, "etc/systemd/system/user@.service.d/delegate.conf",
-                  b"[Service]\nDelegate=cpu cpuset io memory pids\n")
+                  b"[Service]\nDelegate=cpu cpuset io memory pids\n", image_overlay=True)
 
 
 def prepare(repo, stage, pins):
@@ -326,9 +335,9 @@ def prepare(repo, stage, pins):
             "protected recipe files have local changes")
     for name in RUNTIME_FILES:
         contents = git_bytes(repo, pins["workload_revision"], name)
-        install_bytes(stage / "guest", "opt/libration/" + name, contents)
+        install_bytes(stage / "guest", "opt/libration/" + name, contents, image_overlay=True)
         if name.endswith("/workload.py"):
-            install_bytes(stage / "workload", "opt/libration/" + name, contents)
+            install_bytes(stage / "workload", "opt/libration/" + name, contents, image_overlay=True)
     files = {key: git_bytes(repo, pins["dependency_revision"], name) for key, name in DEPENDENCIES.items()}
     lock = git_bytes(repo, pins["wheel_lock_revision"], "road/requirements.txt")
     verify_ci_lock(files["requirements_sha256"], lock)
