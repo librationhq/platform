@@ -220,6 +220,45 @@ class TestCompareParityWithTheHarness(unittest.TestCase):
         self.assertTrue(self.rt.compare("f", True, True)[0])
         self.assertTrue(self.rt.compare("f", "urgent", "urgent")[0])
 
+    def test_ranked_candidate_lists_match_the_reference_multiset(self):
+        from packages.spine.understand.contracts import Abstained, U1Relevance, U3Resolution
+
+        first = {"entity_ref": "example-gallery-door", "rank": 1, "score": 1.0}
+        second = {"entity_ref": "example-side-door", "rank": 2, "score": 0.75}
+        u1 = U1Relevance(rationale="Example gallery.", confidence=0.96,
+                         campus_relevant=True, emergency_like=False, person_implicating=False)
+        u5 = Abstained(cause="not_dispatched", failure_kind="no_recall_producer")
+        variants = (
+            ("list and object order", [first, second], [second, first], False),
+            ("changed rank", [first, second], [{**first, "rank": 3}, second], True),
+            ("extra copy", [first, second], [first, second, first], True),
+            ("integer instead of decimal", [{**first, "score": 1}, second], [first, second], True),
+        )
+        for name, expected, observed, should_disagree in variants:
+            with self.subTest(name=name):
+                case = {"id": "fictional-structured-list", "expect": {"route": "continue"},
+                        "expect_model": {"u3": {"candidates": expected}}}
+                u3 = U3Resolution(rationale="Example gallery.", confidence=0.96,
+                                  graph_release_ref="example-graph", candidates=observed)
+                output = {"route": "continue", "degraded": [], "causes": [],
+                          "claims": {"u1": u1, "u3": u3, "u5": u5}}
+                reference = self.rt._HARNESS.disagreements(case, output)
+                self.assertIs(bool(reference), should_disagree)
+                if should_disagree:
+                    self.assertIn("u3.candidates", reference[0])
+
+                serialized = u3.model_dump(mode="json")
+                serialized["candidates"] = [
+                    dict(reversed(list(candidate.items()))) for candidate in serialized["candidates"]
+                ]
+                for form, actual in (("typed", self.rt.claim_fields(u3)), ("JSON", serialized)):
+                    with self.subTest(form=form):
+                        disagreements, carried = self.rt.grade_case_model(case, {"u3": actual})
+                        self.assertEqual(carried, [])
+                        self.assertIs(bool(disagreements), bool(reference), disagreements)
+                        if should_disagree:
+                            self.assertIn("u3.candidates", disagreements[0])
+
     # ── N-2 (4) · expected-claim-but-abstained never disagreed ───────
     def test_an_ABSTENTION_where_the_case_expects_a_claim_REDS_by_name(self):
         d = self.rt.abstention_disagreement(
