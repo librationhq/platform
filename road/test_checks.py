@@ -281,22 +281,12 @@ class CodeOwners(Tmp):
         with open(os.path.join(ROOT, ".github", "CODEOWNERS"), encoding="utf-8") as fh:
             self.assertEqual(fh.read(), text)
         lines = [line for line in text.splitlines() if not line.startswith("#")]
-        owned = [line.split()[0] for line in lines if line.split()[1:] == ["@librationhq/keepers"]]
-        free = [line.split()[0] for line in lines if len(line.split()) == 1]  # a pattern and NO owner: nobody's (#959)
-        self.assertEqual(len(owned) + len(free), len(lines))                # one team or nobody: never a person
-        self.assertEqual(text.count("@"), len(owned))
+        self.assertEqual(len(lines), len(codeowners.wall_rules(m)))  # one line per rule that asks for him, as on main
+        self.assertTrue(all(line.split()[1:] == ["@librationhq/keepers"] for line in lines))  # one team on every line
+        self.assertEqual(text.count("@"), len(lines))
         self.assertTrue(all("founder" in tier.NEEDS[r["class"]] for r in codeowners.wall_rules(m)))
-        self.assertEqual(sorted(set(owned)), sorted({codeowners.pattern(r["glob"]) for r in codeowners.wall_rules(m)}
-                                                    | {codeowners.pattern(r["glob"]) + "/" for r in codeowners.carved(m)
-                                                       if "*" not in r["glob"]}))
-        self.assertEqual(free, [codeowners.pattern(r["glob"]) for r in codeowners.carved(m)])
-        self.assertEqual(free, ["/road/check-fast", "/road/clone-for-agents", "/road/expected_failures.py",
-                                "/road/requirements.txt", "/road/suite.py", "/road/suite_weights.tsv", "/road/test_checks.py",
-                                "/road/test_road.py", "/road/weekly.py", "/road/test_approve_attack_a.py",
-                                "/road/test_approve_attack_c.py", "/road/runner/", "/road/landing_guard.py",
-                                "/road/test_approve_attack_b.py"])
-        first_free = next(i for i, l in enumerate(lines) if len(l.split()) == 1)
-        self.assertLess(next(i for i, l in enumerate(lines) if l.split()[0] == "/road/"), first_free)  # the last match wins
+        self.assertEqual([line.split()[0] for line in lines], [codeowners.pattern(r["glob"]) for r in codeowners.wall_rules(m)])
+        self.assertIn("/road/", [line.split()[0] for line in lines])
         self.assertIn("# Every path that asks for the founder", text)
 
     def test_the_file_asks_him_for_his_paths_the_law_and_the_rule_and_for_nothing_handed_over(self):
@@ -352,19 +342,51 @@ class CodeOwners(Tmp):
         wrong = [p for p in paths if owner[p] != ("founder" in tier.measure(p, m)[2]) and p not in blind]
         self.assertEqual(wrong, [], "owned and not his, or his and not owned")
         self.assertGreater(sum(owner.values()), 60)
-        for path, his in (("road/suite.py", False), ("road/suite.py/x", True), ("road/runner/x.py", False),
+        for path, his in (("road/suite.py", True), ("road/suite.py/x", True), ("road/runner/x.py", True),
                           ("road/runner/.gitattributes", True), ("road/runner/CLAUDE.md", True), ("road/runner/x_DOSSIER.py", True),
-                          ("road/new.py", True), ("road/scan/__init__.py", True), ("road/weekly.py", False), ("road/tier.py", True),
+                          ("road/new.py", True), ("road/scan/__init__.py", True), ("road/weekly.py", True), ("road/tier.py", True),
                           ("road/check-fast/x", True), (".github/workflows/checks.yml", True), ("APPROVAL.md", True),
                           (".github/workflows/new.yml", True), (".github/actions/x/action.yml", False)):
             self.assertEqual(owner[path], his, path)
-        # the reading sees what it is for: without the owner-less lines, a handed-over name would be his again; without
-        # the lines that give him back what lies inside a handed-over name, it would be nobody's
+        # the reading sees what it is for: without its line, a path of his is nobody's
         text = codeowners.render(m)
-        no_carve = "\n".join(l for l in text.splitlines() if l.startswith("#") or len(l.split()) == 2) + "\n"
-        self.assertTrue(codeowners_reading(no_carve, ["road/suite.py"], self.dir)["road/suite.py"])
-        no_back = "\n".join(l for l in text.splitlines() if l.split()[:1] != ["/road/suite.py/"]) + "\n"
-        self.assertFalse(codeowners_reading(no_back, ["road/suite.py/x"], self.dir)["road/suite.py/x"])
+        no_mcp = "\n".join(l for l in text.splitlines() if l.split()[:1] != ["**/.mcp.json"]) + "\n"
+        self.assertFalse(codeowners_reading(no_mcp, ["x/.mcp.json"], self.dir)["x/.mcp.json"])
+
+    def test_whenever_the_tier_names_the_founder_the_file_owns_the_path_or_the_guard_fails_it(self):
+        """The invariant road/codeowners.py `unseen` keeps (the second attack, A2.1 and C4), over generated names: for
+        each rule that asks for him, its name in other letter cases and Unicode forms of each segment (full width,
+        a zero-width space, a trailing dot); as a file (a symbolic link is one to git and to GitHub) and as a folder;
+        nested three deep under road/, road/runner/, .github/, .github/workflows/, packages/ and tools/. Each path the
+        tier gives the founder is owned by a line of the code-owner file (git's own matcher, exact letter case) or
+        failed by `unseen`, which road.yml's tier job and the fast checks run."""
+        m = tier.load_map()
+        def forms(seg):
+            out = {seg, seg.lower(), seg.upper(), seg.swapcase(), seg.title(), seg + ".", seg[:1] + "\u200b" + seg[1:]}
+            letters = [i for i, c in enumerate(seg) if c.isascii() and c.isalpha()]
+            if letters:
+                i = letters[0]
+                out.add(seg[:i] + chr(ord(seg[i].lower()) - ord("a") + 0xFF41) + seg[i + 1:])  # a full-width letter
+            return out
+        paths = set()
+        for r in codeowners.wall_rules(m):
+            segs = [seg.replace("**", "x").replace("*", "x") for seg in r["glob"].split("/") if seg != "**"] or ["x"]
+            for i, seg in enumerate(segs):
+                for f in forms(seg):
+                    name = "/".join(segs[:i] + [f] + segs[i + 1:])
+                    for base in ("", "road/", "road/runner/", ".github/", ".github/workflows/", "packages/", "tools/",
+                                 "road/runner/a/b/", ".github/a/b/", "packages/a/b/"):
+                        paths |= {base + name, base + name + "/f"}
+        paths = sorted(p for p in paths if "founder" in tier.measure(p, m)[2])
+        self.assertGreater(len(paths), 2000)
+        owner = codeowners_reading(codeowners.render(m), paths, self.dir)
+        blind = set(codeowners.unseen(paths, m))
+        lost = [p for p in paths if not owner[p] and p not in blind]
+        self.assertEqual(lost, [], "his by the tier, owned by no line, passed by the guard:\n" + "\n".join(lost[:30]))
+        for path in ("road/runner/claude.md", "road/runner/agents.md", "road/runner/a/b/agents.override.md", "road/runner/.claude",
+                     "road/runner/x/.codex", "x/claude.md"):  # the second attack's own paths
+            self.assertTrue(owner.get(path, codeowners_reading(codeowners.render(m), [path], self.dir)[path])
+                            or path in codeowners.unseen([path], m), path)
 
     def test_a_wall_path_in_another_letter_case_is_one_the_file_cannot_see(self):
         m = tier.load_map()
@@ -1128,6 +1150,14 @@ class ApprovalJob(Tmp):
         code, words = self.approve([])
         self.assertIn("rests on the record", words)
 
+    def test_the_approval_jobs_summary_says_the_separation_rests_on_the_record_each_time_it_judges(self):
+        """APPROVAL.md: "the approval job's summary says so each time it judges" while the identity file is unbound."""
+        for statuses in ([], [approval("success")], [approval("failure")], [approval("pending")],
+                         [approval("success", commit=OTHER)], [status("success")], [approval("success", creator="github-actions[bot]")]):
+            with self.subTest(statuses=statuses):
+                code, words = self.approve(statuses)
+                self.assertIn("the separation of approver from maker rests on the record", words)
+
     def test_the_head_is_a_commit_id_of_forty_hex_digits(self):
         for head in ("", "HEAD", SHA[:39], SHA.upper(), SHA + "0"):
             with self.subTest(head=head):
@@ -1313,11 +1343,11 @@ class ApprovalOnTheRoad(Tmp):
                 self.assertIn("the code-owner file cannot see", said)
                 self.assertIn(shown_as, said)
                 self.assertIn("`road` fails", said)
-                self.assertEqual(got["founder"], "true" if "ROAD/suite.py" not in files else "false")  # (a long path: by place)
+                self.assertEqual(got["founder"], "true")  # (a long path: by place)
                 if shown_as.startswith("changed path"):
                     self.assertNotIn("Sheets/a.md", said); self.assertNotIn("n" * 200, said)
         for files in ({"road/tier.py": "1\n"}, {".github/workflows/road.yml": "1\n"}, {"3_Engineering.md": "1\n"},
-                      {"docs/CLAUDE.md": "1\n"}, {"road/suite.py": "1\n"}, {"sheets/a.md": "1\n"},
+                      {"docs/CLAUDE.md": "1\n"}, {"road/suite.py": "1\n"}, {"road/runner/claude.md": "1\n"}, {"sheets/a.md": "1\n"},
                       {".claude/settings.json": "1\n"}, {"docs/.gitattributes": "1\n"},
                       {"EVALS/run_evals.py": "1\n"}, {"DB/Apply_Harness.py": "1\n"}, {"Prompts_Ratification.md": "1\n"}):
             with self.subTest(files=files):
@@ -1336,7 +1366,7 @@ class ApprovalOnTheRoad(Tmp):
         return done.returncode, done.stdout
 
     def test_a_handed_over_check_asks_for_the_approval_and_not_the_founder_and_road_needs_it(self):
-        for files in ({"road/suite.py": "1\n"}, {".github/actions/x/action.yml": "1\n"}, {"EVALS/Run_Evals.py": "1\n"},
+        for files in ({"web/vitest.config.ts": "1\n"}, {".github/actions/x/action.yml": "1\n"}, {"EVALS/Run_Evals.py": "1\n"},
                       {"PROMPTS_RATIFICATION.md": "1\n"}, {"db/apply_harness.py": "1\n"}):
             with self.subTest(files=files):
                 got, said = self.plan(files)
@@ -1378,7 +1408,7 @@ class ApprovalOnTheRoad(Tmp):
                     self.assertEqual(self.verdict(got, attack="skipped", approval="skipped")[0], 0)
 
     def test_a_rule_file_and_a_handed_over_path_together_ask_for_everything(self):
-        got, said = self.plan({"road/tier.py": "1\n", "road/suite.py": "1\n"})
+        got, said = self.plan({"road/tier.py": "1\n", "evals/run_evals.py": "1\n"})
         self.assertEqual({k: got[k] for k in ("suite", "attack", "founder", "approval", "run_attack", "run_approval")},
                          dict.fromkeys(("suite", "attack", "founder", "approval", "run_attack", "run_approval"), "true"))
         self.assertEqual(self.verdict(got, attack="success", approval="success")[0], 0)
@@ -1405,9 +1435,9 @@ class ApprovalOnTheRoad(Tmp):
         for event in ("pull_request", "merge_group", "push"):
             for mode in decide.MODES:
                 self.assertFalse(decide.plan(event, mode, flags)["approval"], (event, mode))
-        got, _ = self.plan({"road/suite.py": "1\n"}, "pull_request", "NO-QUEUE")
+        got, _ = self.plan({"evals/run_evals.py": "1\n"}, "pull_request", "NO-QUEUE")
         self.assertEqual((got["approval"], got["run_approval"], got["run_suite"]), ("true", "false", "true"))
-        got, _ = self.plan({"road/suite.py": "1\n"}, "push", "QUEUE")
+        got, _ = self.plan({"evals/run_evals.py": "1\n"}, "push", "QUEUE")
         self.assertEqual(got["run_approval"], "false")
         self.assertEqual(decide.JOBS, ("fast", "suite", "fixed", "attack", "approval"))
         # an answer that does not say plain `false` is read as needed
