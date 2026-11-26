@@ -3,21 +3,24 @@
 
     approval_status.py --repo OWNER/NAME --commit <40 hex> --record FILE [--apply]
 
-FILE is the approver's record, as posted on the pull request. It BEGINS with these six lines, in this order (what
+FILE is the approver's record, as posted on the pull request. It BEGINS with these seven lines, in this order (what
 follows them is the approver's answers, and is not read but for a line the tool reads given again):
 
     APPROVAL: GRANTED            or  APPROVAL: REFUSED
     Commit approved: <40 hex>    the head commit approved; it must be --commit
     Approved by: <name>          the approving session; a parenthesis after the name may say more
-    Orchestrated by: <name>      the session that orchestrated the change
+    Made by: <name>              the session that made the change
     Attacked by: <name>          the reviewer whose attack the verdict is
+    Orchestrated by: <name>      the session that orchestrated the change
     Integration: <words>         main's commit, the head, and the tree they give, as the approver recomputed them
 
 GRANTED sets state success; REFUSED sets state failure. The description names the approver. The approver's name
-must differ from the orchestrator's and from the attacker's: each is compared by its NAME (the words before a first
-parenthesis), with letter case, compatibility forms, format characters and blanks read away; none may be empty. A
-record that cannot be read as exactly this (a line missing, out of its place, given twice, empty, a first line of
-neither word, or a second `APPROVAL:` line anywhere, indented or quoted) is refused: exit 2, nothing is sent.
+must differ from the maker's, the attacker's and the orchestrator's: each is compared by its NAME (the words before a
+first parenthesis), with letter case, compatibility forms, format characters and blanks read away; none may be
+empty. A record that cannot be read as exactly this (a line missing, out of its place, given twice, empty, or a first
+line of neither word) is refused: exit 2, nothing is sent. And the text `approval:` occurs ONCE in the whole record,
+on its first line, after compatibility folding, removal of format characters and in any letter case: a second one,
+in any form a reader sees (a list item, a heading, bold, a code span, mid-line), is refused.
 
 WHOSE status counts is road/approval_identity.toml's, read as road/attack_status.py reads its own file: when
 `creator` names a login only a status that login created counts, and none on a pull request that login opened;
@@ -42,7 +45,7 @@ from scan import shown  # noqa: E402  (how an author-chosen text is printed)
 
 CONTEXT = "approval"
 ANSWERS = {"GRANTED": "success", "REFUSED": "failure"}
-LINES = ("Commit approved", "Approved by", "Orchestrated by", "Attacked by", "Integration")
+LINES = ("Commit approved", "Approved by", "Made by", "Attacked by", "Orchestrated by", "Integration")
 LIMIT = 140  # GitHub's longest status description
 
 
@@ -71,15 +74,21 @@ def read_record(text, commit):
             raise ValueError(f"line {LINES.index(key) + 2} must begin `{key}:`")
         got[key] = line[len(key) + 1:].strip()
     if len(got) != len(LINES):
-        raise ValueError(f"the record must begin with six lines: APPROVAL, {', '.join(LINES)}")
+        raise ValueError(f"the record must begin with seven lines: APPROVAL, {', '.join(LINES)}")
     later = [line.lstrip(" \t>") for line in lines[1 + len(LINES):]]
     if [line for line in later if line.startswith(tuple(k + ":" for k in ("APPROVAL",) + LINES))]:
         raise ValueError("a line the tool reads is given twice (an `APPROVAL:` line anywhere, indented or quoted)")
     if got["Commit approved"] != commit:
         raise ValueError("`Commit approved:` is not the commit named by --commit")
-    approver, orchestrator, attacker = (name_of(got[k]) for k in ("Approved by", "Orchestrated by", "Attacked by"))
-    if not approver or not orchestrator or not attacker:
-        raise ValueError("`Approved by:`, `Orchestrated by:` and `Attacked by:` each name someone")
+    folded = "".join(c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf").casefold()
+    if folded.count("approval:") != 1 or not folded.split("\n", 1)[0].lstrip().startswith("approval:"):
+        raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
+    approver, orchestrator, attacker, maker = (name_of(got[k]) for k in ("Approved by", "Orchestrated by", "Attacked by",
+                                                                          "Made by"))
+    if not approver or not orchestrator or not attacker or not maker:
+        raise ValueError("`Approved by:`, `Made by:`, `Attacked by:` and `Orchestrated by:` each name someone")
+    if approver == maker:
+        raise ValueError("the approver is the session that made the change: nobody approves what they made")
     if approver == orchestrator:
         raise ValueError("the approver is the session that orchestrated the change: nobody approves what they orchestrated")
     if approver == attacker:
