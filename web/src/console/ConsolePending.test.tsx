@@ -75,10 +75,11 @@
 //       took its present position, and her unsent reasons are keyed by it. A
 //       throw reason typed in one open period is not offered, armed, after a
 //       colleague's freeze and lift; it survives the platform's switch thrown
-//       and lifted while her campus stayed open. (The lift side is the
-//       attacker's, in its own file.) On ONE mount a lift still sends the
-//       reason she typed after another freeze has replaced hers: an expected
-//       failure, its cure the founder's.
+//       and lifted while her campus stayed open; the id is never shown and
+//       never sent. (The lift side is the attacker's, in its own file.) On
+//       ONE mount a lift still sends the reason she typed after another
+//       freeze has replaced hers: an expected failure, its cure the
+//       founder's.
 //
 // Not tested here, and why: a reload of the page (the memory is gone by
 // design, as her words are; nothing would ever clear a mark that survived
@@ -1059,6 +1060,25 @@ describe('issue 941 slice 0b — P11: a freeze reason belongs to the episode it 
     await endAndSignIn(c, w)
     lifted(c)
     expectArmed(c, throwing, 'every switch open, her campus still in the same open period')
+  }, 30000)
+
+  it('the campus episode is a key and nothing more: never shown to her, never sent '
+     + 'in her act', async () => {
+    const w = world()
+    w.reads.posture = FREEZE_ONE
+    w.answer = (url) => url.endsWith('/freeze/lift') ? [OPEN_AFTER_HER_LIFT, 200] : [{}, 200]
+    const c = await open()
+    const ids = [FREEZE_ONE.campus_episode, OPEN_AFTER_HER_LIFT.campus_episode]
+    const shown = () => ids.filter((id) => document.body.textContent!.includes(id))
+    fill(c, lifting)
+    expect(shown(), 'the campus episode is shown beside the lift').toEqual([])
+    await press(c, lifting, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
+      .toBe('Lift the cover'))
+    lifted(c)
+    expect(shown(), 'the campus episode is shown beside the throw').toEqual([])
+    expect(JSON.parse(w.posts[0].body), 'her lift carries more than her reason')
+      .toEqual({ reason: typed(lifting)[0] })
   }, 30000)
 
   // A LIMIT, NOT CURED HERE: the mounted switch keys her words by the read it
