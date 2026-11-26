@@ -181,17 +181,25 @@ Before an authorized release act, the host needs:
   missing versions, and unsupported SQL envelopes.
 
   Optionally, build the release as one bundle with
-  `python3 infra/release_bundle.py build`. When
-  `RELEASE_BUNDLE=<version>@<manifest sha256>` is set, the runner refuses
+  `python3 infra/release_bundle.py build`, and run it with the bundle's own
+  `infra/migrate.sh`, `MIGRATIONS_DIR` unset and
+  `RELEASE_BUNDLE=<version>@<manifest sha256>` set. That runner refuses
   before connecting a bundle whose manifest digest or version differs from
   the named one, whose tree holds an unlisted, missing or linked path, whose
   listed files or migrations differ from the manifest, or whose
-  `MIGRATIONS_DIR` is not its own corpus. Take the manifest digest from a
-  rebuild at the reviewed commit with that commit's own
-  `infra/release_bundle.py`, never from the bundle being checked. The
-  runner's check of its own file detects an accidental change, not a
-  deliberate one. Runs without `RELEASE_BUNDLE` and without a manifest are
-  unchanged.
+  `MIGRATIONS_DIR` is not its own corpus. The repository's runner pointed at
+  a bundle's corpus checks none of this. Take the manifest digest from a
+  rebuild at the reviewed commit, with that commit's own
+  `infra/release_bundle.py` and the same `--version`, never from the bundle
+  being checked. The runner's check of its own files, `infra/migrate.sh` and
+  `infra/migrate.py`, detects an accidental change, not a deliberate one:
+  whoever can write the bundle's runner controls the run. So check
+  independently that both runner files match the rebuild, that nobody can
+  write to the bundle during the run, and that the bundle lines appear in
+  the output (an older runner ignores `RELEASE_BUNDLE` without a word).
+  After a `migrate: REFUSED:` line from the bundle check nothing was
+  applied: remove the path it names, or rebuild, and run again. Runs without
+  `RELEASE_BUNDLE` and without a manifest are unchanged.
 - **Tools and local access:** `bash`, `python3` and PostgreSQL `psql` on PATH.
   Python must support the checked-in helper's future annotations, dataclasses,
   type annotations and f-strings; the helper uses only the standard library.
@@ -212,9 +220,11 @@ Before an authorized release act, the host needs:
   the Gate A/B approvals.
 
 **Read the result, not a historical count.** Success requires exit status 0
-and the final `migrate: verified N captured migrations; previously applied M`
-line: N is the captured corpus size, M the previously applied prefix. The
-initial `migrate: captured N migration files before connecting` line alone is
+and the `migrate: verified N captured migrations; previously applied M` line,
+the last line of an unbundled run: N is the captured corpus size, M the
+previously applied prefix. A bundled run's success ends with one more line
+after it, `migrate: bundle <V> manifest <sha> matches the verified ledger`.
+The initial `migrate: captured N migration files before connecting` line alone is
 not success, and neither is a bundled run's
 `migrate: bundle … checked before connecting; nothing applied yet` line.
 The runner reconciles versions and hashes in `spine.schema_migrations`,
