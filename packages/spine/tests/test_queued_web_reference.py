@@ -346,6 +346,21 @@ class QueuedWebReference(unittest.TestCase):
             "AND (overflow_id = %s OR position(%s in payload::text) > 0)",
             TENANT, rid, tag), [(0,)])
 
+    def test_a_queued_text_reserves_nothing(self):
+        """GUARD, decision 7: the reservation is the web door's alone; a
+        text queued past its cap is keyed and filed as before."""
+        tag = uuid.uuid4().hex
+        with _shut():
+            r = self.her.post("/webhooks/sms/inbound", json={
+                "from_number": "+12015550142",
+                "body": f"The fictional {tag} hall tap drips."})
+        self.assertEqual(r.status_code, 200, r.text)
+        [(oid, reserved)] = self._queued(tag)
+        self.assertIsNone(reserved, "a queued text reserved a report id")
+        self._beat()
+        [(rid, _)] = self._reports(tag)
+        self.assertNotEqual(rid, oid)
+
     # ── 7 · the application's real role ─────────────────────────────────
     def test_the_application_role_reserves_and_files_under_rls(self):
         """RED-FIRST: the explicit `overflow_id` and `report_id` inserts as
