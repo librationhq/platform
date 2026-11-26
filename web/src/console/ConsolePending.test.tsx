@@ -54,10 +54,18 @@
 //       not clear the first seat's mark, so she cannot send her act again
 //       when she comes back while it is still out.
 //
-//   P9  a draft key that changes on a mounted form (the freeze switch,
-//       whose direction follows the posture its own act returns): the form
-//       shows the new key's words and keeps showing them while she types
-//       elsewhere.
+//   P9  the freeze switch, whose direction flips on a mounted form when the
+//       posture its own act returns says so. Her lift reason stays while she
+//       types elsewhere. An act of hers the switch ACCEPTS empties both of
+//       her unsent reasons: after her own throw, words she typed to lift an
+//       earlier freeze are not offered beside the lift; after her own lift,
+//       a throw reason typed before a colleague's freeze is not offered
+//       beside the throw; both with the platform's switch standing too (its
+//       read names the platform's episode). What she types now survives a
+//       sign-in and her refused act; a colleague's act empties nothing.
+//       (At the switch's NEXT mount, with no accepted act of hers between,
+//       a stale reason still comes back, as on main: part two, with a read
+//       that names the campus's own episode.)
 //
 // Not tested here, and why: a reload of the page (the memory is gone by
 // design, as her words are; nothing would ever clear a mark that survived
@@ -135,6 +143,19 @@ const FROZEN_POSTURE = {
   reason: 'a burst main in Cadwell Commons', at: '2026-09-28T00:00:00Z',
   last_beat_at: null,
 }
+/** A campus freeze thrown by a colleague: its own episode. */
+const FREEZE_ONE = { ...FROZEN_POSTURE, thrown_by: 'ops-lead' }
+/** While the PLATFORM's switch stands, the read names the platform's
+ *  episode (`console/posture.py`, scope global), whatever the campus does:
+ *  the campus switch still offers its throw or its lift. */
+const PLATFORM = {
+  frozen_globally: true, scope: 'global', thrown_by: 'platform-ops',
+  reason: 'a carrier outage across every campus', at: '2026-09-27T22:00:00Z',
+}
+const PLATFORM_CAMPUS_FROZEN = { ...FROZEN_POSTURE, ...PLATFORM }
+const PLATFORM_CAMPUS_OPEN = {
+  ...FROZEN_POSTURE, ...PLATFORM, frozen_for_campus: false,
+} as typeof FROZEN_POSTURE
 
 function escalation(task_id: string, member_ref: string, notice_id = NOTICE): Escalation {
   return {
@@ -796,30 +817,119 @@ describe('issue 941 slice 0 — P9: the freeze switch\'s direction flips on the 
     expectArmed(c, lift, 'after she typed in other boxes')
   }, 30000)
 
-  it('words she typed for the lift in an earlier session come back beside the lift, not '
-     + 'beside the throw, when her own throw flips the switch on this mount', async () => {
+  // (Until part one of the split of pull request 974 this case asserted the
+  // opposite: that the words she typed to lift an earlier freeze come back
+  // beside the lift after her own throw. They were typed for a freeze that
+  // is over; her accepted throw now empties them, and the case says so.)
+  it.each([
+    ['a campus freeze alone', FREEZE_ONE, OPEN_POSTURE, FROZEN_POSTURE],
+    ['the platform freeze standing', PLATFORM_CAMPUS_FROZEN, PLATFORM_CAMPUS_OPEN, PLATFORM_CAMPUS_FROZEN],
+  ] as const)('%s: words she typed to lift an earlier freeze are not offered, armed, beside the '
+     + 'lift after her own throw is accepted on this mount', async (_n, before, between, after) => {
     const w = world()
-    w.reads.posture = FROZEN_POSTURE
-    w.answer = (url) => url.endsWith('/send-posture/freeze') ? [FROZEN_POSTURE, 200] : [{}, 200]
+    w.reads.posture = before
     const c = await open()
     lifted(c)
     const earlier = 'the main is repaired; sends may resume'
     set(box(c, 'freeze-reason')!, earlier)
-    // a colleague lifts the campus elsewhere while her session ends; she signs in again
-    w.reads.posture = OPEN_POSTURE
+    // a colleague lifts that campus freeze while her session ends; she signs in again
+    w.reads.posture = between
     await endAndSignIn(c, w)
     await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
       .toBe('Lift the cover'))
     lifted(c)
     expect(box(c, 'freeze-reason')!.value, 'her lift words stand beside the throw').toBe('')
+    w.answer = (url) => url.endsWith('/send-posture/freeze') ? [after, 200] : [{}, 200]
     const thrown = form('the freeze switch')
     fill(c, thrown)
     await press(c, thrown, w)
     await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
       .toBe('Lift the cover to thaw'))
     lifted(c)
-    await waitFor(() => expect(box(c, 'freeze-reason')!.value,
-      'her lift words are not shown beside the lift').toBe(earlier))
-    expect(thrown.button(c).disabled, 'the lift is not armed with her lift words').toBe(false)
+    expect(box(c, 'freeze-reason')!.value === earlier,
+      'her reason for lifting an earlier freeze stands beside the lift of her own').toBe(false)
+    expect(thrown.button(c).disabled, 'the lift is armed with a reason typed for an earlier freeze')
+      .toBe(true)
+  }, 30000)
+
+  it.each([
+    ['a campus freeze alone', OPEN_POSTURE, FREEZE_ONE, OPEN_POSTURE],
+    ['the platform freeze standing', PLATFORM_CAMPUS_OPEN, PLATFORM_CAMPUS_FROZEN, PLATFORM_CAMPUS_OPEN],
+  ] as const)('%s: a throw reason she typed before a colleague\'s freeze is not offered, armed, '
+     + 'beside the throw after her own lift is accepted on this mount', async (_n, before, between, after) => {
+    const w = world()
+    w.reads.posture = before
+    const c = await open()
+    lifted(c)
+    const unsent = 'a smell of smoke near the dining hall'
+    set(box(c, 'freeze-reason')!, unsent)
+    // a colleague throws while her session ends; she signs in to a frozen campus
+    w.reads.posture = between
+    await endAndSignIn(c, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
+      .toBe('Lift the cover to thaw'))
+    const lift = { ...form('the freeze switch'), name: 'the lift',
+                   route: '/api/console/send-posture/freeze/lift',
+                   words: [['freeze-reason', 'the main is repaired; sends may resume']] as Array<[string, string]> }
+    fill(c, lift)
+    w.answer = (url) => url.endsWith('/freeze/lift') ? [after, 200] : [{}, 200]
+    await press(c, lift, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
+      .toBe('Lift the cover'))
+    lifted(c)
+    expect(box(c, 'freeze-reason')!.value === unsent,
+      'her throw reason from before the freeze stands beside the throw of the campus she just opened')
+      .toBe(false)
+    expect(form('the freeze switch').button(c).disabled,
+      'the throw is armed with a reason typed before a freeze that is over').toBe(true)
+  }, 30000)
+
+  it('words she types to lift the freeze that stands come back, armed, after a sign-in, '
+     + 'and survive her refused lift', async () => {
+    const w = world()
+    w.reads.posture = FREEZE_ONE
+    const lift = { ...form('the freeze switch'), name: 'the lift',
+                   route: '/api/console/send-posture/freeze/lift',
+                   words: [['freeze-reason', 'the main is repaired; sends may resume']] as Array<[string, string]> }
+    const c = await open()
+    fill(c, lift)
+    await endAndSignIn(c, w)
+    lifted(c)
+    expectArmed(c, lift, 'back at the switch, the same freeze standing')
+    w.answer = () => [{ detail: COLLEAGUE }, 409]
+    await press(c, lift, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .refused')?.textContent).toContain(COLLEAGUE))
+    expectArmed(c, lift, 'her lift refused')
+  }, 30000)
+
+  it('a throw reason she types now, the campus open, survives a sign-in and her refused '
+     + 'throw, armed', async () => {
+    const w = world()
+    const c = await open()
+    const thrown = form('the freeze switch')
+    fill(c, thrown)
+    await endAndSignIn(c, w)
+    lifted(c)
+    expectArmed(c, thrown, 'back after a sign-in, the campus still open')
+    w.answer = () => [{ detail: COLLEAGUE }, 409]
+    await press(c, thrown, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .refused')?.textContent).toContain(COLLEAGUE))
+    expectArmed(c, thrown, 'her throw refused')
+  }, 30000)
+
+  it('a colleague\'s act empties nothing: her words to lift the campus freeze that still stands '
+     + 'are shown, armed, after the platform\'s switch is thrown and she signs in again', async () => {
+    const w = world()
+    w.reads.posture = FREEZE_ONE
+    const lift = { ...form('the freeze switch'), name: 'the lift',
+                   route: '/api/console/send-posture/freeze/lift',
+                   words: [['freeze-reason', 'the main is repaired; sends may resume']] as Array<[string, string]> }
+    const c = await open()
+    fill(c, lift)
+    // a colleague throws the platform's switch; the campus freeze still stands
+    w.reads.posture = PLATFORM_CAMPUS_FROZEN
+    await endAndSignIn(c, w)
+    lifted(c)
+    expectArmed(c, lift, 'the campus freeze she typed for still standing')
   }, 30000)
 })
