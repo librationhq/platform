@@ -1,5 +1,5 @@
 import {
-  Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode,
+  Fragment, useCallback, useEffect, useRef, useState, type ReactNode,
 } from 'react'
 
 import './console-tokens.css'
@@ -11,11 +11,12 @@ import { Holds } from './Holds'
 import { LateDisposition } from './LateDisposition'
 import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
+import { RecordRequests } from './RecordRequests'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
 import {
-  Drafts, SessionEnds, useAct, useConsoleRead, useDraft,
-  type DraftStore,
+  Drafts, SessionEnds, useAct, useConsoleRead, useDraft, useInFlight,
+  useSeatMemory,
 } from './session'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
@@ -415,9 +416,20 @@ function FreezeSwitch(
   // keyed on the direction too: words typed to stop every send must never
   // stand under the lift (one switch, two acts; round three)
   const [reason, setReason] = useDraft(`freeze:${throwing ? 'throw' : 'lift'}`)
+  // WHEN HER OWN ACCEPTED ACT FLIPS THIS SWITCH, THE BOX IT FLIPS TO STARTS
+  // EMPTY (issue 941, part one; `session.ts::useDraft`), as on main: words
+  // stored for the other direction were typed on an earlier mount, for a
+  // state of the campus that has since ended. Nothing is emptied from the
+  // memory, so words she typed for either direction on any mount, before
+  // or after her act was sent, are lost by nothing here. The keys stay the
+  // direction's alone, whichever episode the read names.
   const answer = useAct(setReason)
+  const route = throwing
+    ? '/api/console/send-posture/freeze'
+    : '/api/console/send-posture/freeze/lift'
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
-  const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -431,13 +443,14 @@ function FreezeSwitch(
 
   async function commit() {
     stop()
-    setSending(true)
+    await once(throwSwitch)
+  }
+
+  async function throwSwitch() {
     setRefused(null)
     try {
       const r = answer(await fetch(
-        throwing
-          ? '/api/console/send-posture/freeze'
-          : '/api/console/send-posture/freeze/lift',
+        route,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -463,8 +476,6 @@ function FreezeSwitch(
       setUncovered(false)
     } catch (err) {
       setRefused((err as Error).message)
-    } finally {
-      setSending(false)
     }
   }
 
@@ -848,27 +859,20 @@ export function ConsoleShell() {
       document.removeEventListener('visibilitychange', look)
     }
   }, [seat, recheck])
-  // HER TYPED WORDS, in this page's memory only (never browser storage: a
+  // HER TYPED WORDS, in memory only while this shell is mounted (never
+  // browser storage: a
   // reason can hold a person's words), under the seat that typed them. They
   // outlive a session that ended, so the same seat signing in again gets
   // them back; a different seat signing in drops every other seat's words;
   // and the moment the server accepts the act they were typed for, they are
   // emptied (`session.ts::useAct`, round three): a draft survives a refusal,
   // never its own act.
-  const words = useRef(new Map<string, string>())
-  useEffect(() => {
-    if (typist === null) return
-    for (const key of [...words.current.keys()]) {
-      if (!key.startsWith(`${typist}|`)) words.current.delete(key)
-    }
-  }, [typist])
-  const drafts = useMemo<DraftStore | null>(() => (typist === null ? null : {
-    get: (key) => words.current.get(`${typist}|${key}`) || '',
-    set: (key, value) => {
-      if (value) words.current.set(`${typist}|${key}`, value)
-      else words.current.delete(`${typist}|${key}`)
-    },
-  }), [typist])
+  // Beside them, which of her acts are in flight, under the same seat, so a
+  // form that remounts while its act is pending comes back disarmed, for as
+  // long as this shell stays mounted: leaving the console's route and coming
+  // back mounts a new shell with none (`session.ts::useSeatMemory`, issue
+  // 941, slice 0; slice 0b moves it to the page).
+  const drafts = useSeatMemory(typist)
   // RULING 213 (2026-10-01, issue 534): "Every console route requires a witnessed
   // operator session." So the console SIGNS IN BEFORE IT READS: every read
   // below mounts only while a seat stands, and none is made while the seat
@@ -1066,6 +1070,11 @@ export function ConsoleShell() {
               the signed cookie, never from this prop. */}
           {reading && <SessionRead session={seat}>
             <Dispatch seat={who} />
+          </SessionRead>}
+          {/* Issue 528: the shield seats' record requests; any other seat's
+              read answers 403 and the panel renders nothing. */}
+          {reading && <SessionRead session={seat}>
+            <RecordRequests seat={who} />
           </SessionRead>}
           {seat.at === 'out' && <SignIn onSignedIn={refresh} ended={seat.ended} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names

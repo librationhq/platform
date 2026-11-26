@@ -64,6 +64,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
 from db import bootstrap  # one captured closed boundary, also used by release/fixtures
+from road.suite import image as test_database_image
 MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
 #: schema-qualified (slice-4 door O-4): a same-named table in another schema
 #: can never ride the exemption.
@@ -160,9 +161,8 @@ TENANT = "00000000-0000-4000-8000-000000000001"
 #: hunted for everywhere. Distinctive on purpose: it must not collide
 #: with anything a migration seeds.
 CANARY = "CAMPUS-TWO-CANARY-b7f31c94"
-#: stack-true image (D-002: pgvector rides the spine); already local from the
-#: RESEARCH §S11 PG18 spike, so no network pull on the build machine.
-IMAGE = "pgvector/pgvector:pg18"
+#: Use the same immutable pgvector image the suite pulls before its tests.
+IMAGE = test_database_image(ROOT.parent)
 
 
 def run(*args: str, stdin: bytes | None = None, check: bool = True,

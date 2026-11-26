@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useConsoleRead, useDraft,
+  useAct, useConsoleRead, useDraft, useInFlight,
 } from './session'
 
 // THE HOLDS — what keeps THIS card open, and the four acts that let a named
@@ -345,11 +345,12 @@ function ReleaseAct(
 ) {
   const [reason, setReason] = useDraft(`release:${id}`)
   const answer = useAct(setReason)
-  const [sending, setSending] = useState(false)
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useState<string | null>(null)
   const ready = hasVisibleCharacter(reason) && !sending
-  async function commit() {
-    setSending(true)
+  const commit = () => once(release)
+  async function release() {
     setRefused(null)
     try {
       // The reason is the body's ONE fact — the human is the session's
@@ -358,8 +359,6 @@ function ReleaseAct(
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
-    } finally {
-      setSending(false)
     }
   }
   return (

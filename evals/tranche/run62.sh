@@ -20,7 +20,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 C=spine-the62
 # The same image the apply harness and the suite pin — never a container some
 # hand happened to leave running.
-IMAGE=pgvector/pgvector:pg18
+IMAGE="$(python3 "$REPO/road/suite.py" image --tree "$REPO")"
 OUT="${TRANCHE_OUT:-$REPO/evals/records/the-62-$(date -u +%Y-%m-%d).json}"
 
 # ⟢ THE CARRY (D-116 Q1 · D-117's resume precondition, 2026-08-22). His

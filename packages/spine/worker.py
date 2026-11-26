@@ -1452,6 +1452,25 @@ def _appeal_clock(conn, *, tenant_id: str) -> dict:
         raise _Partial(exc.report, str(exc)) from exc
 
 
+def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
+    """The page organ: `sweep_pages`, whose arms are each guarded (round two
+    of #528), with its partial report kept beside the arms' errors."""
+    from packages.spine.paging import PageLanePartial  # ponytail: local; the import block is a hot file
+    try:
+        return sweep_pages(conn, tenant_id=tenant_id, window_at=window_at,
+                           now=now)
+    except PageLanePartial as exc:
+        raise _Partial(exc.report, str(exc)) from exc
+
+
+def _record_request_clock(conn, *, tenant_id: str) -> dict:
+    """The record request's clock-and-scrub organ (issue #528):
+    `record_requests.sweep`, a module-level seam like its siblings so the
+    beat's in-memory witnesses stub it by name."""
+    from packages.spine import record_requests  # ponytail: local; the import block is a hot file
+    return record_requests.sweep(conn, tenant_id=tenant_id)
+
+
 def _seal(conn, *, tenant_id: str, sign) -> dict:
     """Fold, then anchor. Folding always runs; anchoring runs only when a
     TSA signer is configured (`anchor.py`: which authority is trusted is a
@@ -2206,6 +2225,12 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # its configuration.
     organ("appeal_clock",
           lambda: _appeal_clock(conn, tenant_id=tenant_id))
+    # ── a record request's own clock and scrub (issue #528, 2026-11-25) ──
+    # its OWN organ, beside the appeal's and for its reasons: before the page
+    # lane, which pages on this beat what it escalates; a missing policy row
+    # refuses here alone. No seam: the policy row is its configuration.
+    organ("record_request_clock",
+          lambda: _record_request_clock(conn, tenant_id=tenant_id))
     # ── organ 8: the page lane (the "Prep + on-call page" ruling) ──
     # AFTER the stale organ, deliberately: the breaches it pages are the
     # tasks that organ just opened, so paging before sweeping would
@@ -2215,8 +2240,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # whole — a campus that cannot say "after hours" cannot lawfully
     # page on it.
     organ("page",
-          lambda: sweep_pages(conn, tenant_id=tenant_id,
-                              window_at=window_at, now=now),
+          lambda: _page_lane(conn, tenant_id=tenant_id,
+                             window_at=window_at, now=now),
           window_at, "calendar_window (the page fires after hours)")
     # ── organ 11: page delivery (PG-1) ── AFTER the page lane, so a page
     # organ 8 wrote on this beat is delivered on this beat. No seam gate at

@@ -214,6 +214,11 @@ UNRULED_SURFACES: dict[str, str] = {
         "land with the session's records). Until his word the surface "
         "stays here, and the eight seated sentences are named and "
         "unchecked by the teeth: an exemption is not a cite.)",
+    "RecordRequests.tsx":
+        "issue #528 (slice 0 of #504), prepared 2026-11-25: the shield "
+        "seats' record-request panel. No sentence sitting has happened since "
+        "it existed; its labels are the hand's routine labels inside the "
+        "approved behaviour, and no founder wording authority is claimed",
 }
 
 

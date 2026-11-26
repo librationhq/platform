@@ -1,0 +1,148 @@
+"""THE SHIELD SEATS' READ AND ACTS ON RECORD REQUESTS (issue #528, slice 0).
+
+`GET /api/console/record-requests` lists every request on this campus for a
+witnessed seat holding `shield_officer` or `shield_backup` (0137;
+`roles.holds`): both seats read every request from the moment it is filed.
+Any other seat gets one fixed 403; no session gets the guard's 401.
+
+  * `POST …/{request_id}/answer {answer_class}`: one of the closed four
+    (`proofing_needed` interim; `answered_after_proof`, `not_proved`,
+    `not_a_record_request` final). No free text: nothing a seat types
+    reaches her page or the seal.
+  * `POST …/{request_id}/pass {reason}`: the officer passes a request to the
+    backup, with a reason from a closed set; it never returns to her, and she
+    cannot answer it after.
+  * `POST …/floods/{flood_id}/end {answer_all_not_a_record_request}`: a seat
+    closes a flood episode, and may give the set it marked one bulk
+    `not_a_record_request`.
+
+Each act is sealed in the witnessed seat's name (`record_requests`). The
+short reference is a reference, never proof of who asked: the list says so
+in its own field. The words here are routine errors, the hand's.
+"""
+from __future__ import annotations
+
+import os
+import uuid
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict
+
+from packages.spine import record_requests as rr
+from packages.spine.api.session import (
+    WitnessedOperator, _conn, require_operator)
+
+router = APIRouter(prefix="/api/console/record-requests", tags=["console"])
+
+NOT_A_SHIELD_SEAT = ("this seat does not hold the shield officer's or the "
+                     "shield backup's role on this campus; record requests "
+                     "are read and answered by those two seats only")
+FLAT_MISS = ("no record request is readable for that id from this seat — it "
+             "may not exist or may belong to another campus. This refusal "
+             "does not say which, deliberately.")
+REFUSED = {
+    "passed": ("this seat passed the request to the backup; it does not "
+               "return to this seat while an active backup holds it"),
+    "answered": "this request already has that answer, or a final one",
+    "closed": "this flood episode is already closed",
+    "officer_only": "only the shield officer passes a request to the backup",
+    # (round two, decision A) a pass needs someone to receive it
+    "no_backup": ("no active seat holds the backup's role, so nobody could "
+                  "receive this request: it stays yours to answer"),
+}
+REFERENCE_IS = "a reference for finding the request, never proof of identity"
+
+
+class AnswerIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    answer_class: Literal["proofing_needed", "answered_after_proof",
+                          "not_proved", "not_a_record_request"]
+
+
+class PassIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: Literal["may_concern_me", "conflict_of_interest",
+                    "cannot_answer_in_time"]
+
+
+class FloodCloseIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    answer_all_not_a_record_request: bool
+
+
+def _seat(conn, operator: WitnessedOperator) -> str:
+    role = rr.shield_role(conn, tenant_id=operator.tenant_id,
+                          handle=operator.handle)
+    if role is None:
+        raise HTTPException(403, detail=NOT_A_SHIELD_SEAT)
+    return role
+
+
+def _refused(exc: rr.Refused) -> HTTPException:
+    return HTTPException(409, detail=REFUSED[exc.why])
+
+
+@router.get("")
+def read_requests(operator: WitnessedOperator = Depends(require_operator)):
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _seat(conn, operator)
+        out = rr.list_requests(conn, tenant_id=tenant_id,
+                               seat=operator.handle)
+    return {**out, "reference_is": REFERENCE_IS}
+
+
+@router.post("/{request_id}/answer")
+def answer_request(request_id: uuid.UUID, body: AnswerIn,
+                   operator: WitnessedOperator = Depends(require_operator)):
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _seat(conn, operator)
+        try:
+            rr.answer(conn, tenant_id=tenant_id, request_id=str(request_id),
+                      seat=operator.handle, answer_class=body.answer_class)
+        except rr.NotFound:
+            raise HTTPException(404, detail=FLAT_MISS) from None
+        except rr.Refused as exc:
+            raise _refused(exc) from None
+    return {"request_id": str(request_id), "answer_class": body.answer_class,
+            "answered_by": operator.handle}
+
+
+@router.post("/{request_id}/pass")
+def pass_request(request_id: uuid.UUID, body: PassIn,
+                 operator: WitnessedOperator = Depends(require_operator)):
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        if _seat(conn, operator) != "shield_officer":
+            raise _refused(rr.Refused("officer_only"))
+        try:
+            rr.pass_to_backup(conn, tenant_id=tenant_id,
+                              request_id=str(request_id),
+                              seat=operator.handle, reason=body.reason)
+        except rr.NotFound:
+            raise HTTPException(404, detail=FLAT_MISS) from None
+        except rr.Refused as exc:
+            raise _refused(exc) from None
+    return {"request_id": str(request_id), "passed_to": "shield_backup",
+            "passed_by": operator.handle, "reason": body.reason}
+
+
+@router.post("/floods/{flood_id}/end")
+def close_flood(flood_id: uuid.UUID, body: FloodCloseIn,
+                operator: WitnessedOperator = Depends(require_operator)):
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _seat(conn, operator)
+        try:
+            n = rr.close_flood(
+                conn, tenant_id=tenant_id, flood_id=str(flood_id),
+                seat=operator.handle,
+                answer_all=body.answer_all_not_a_record_request)
+        except rr.NotFound:
+            raise HTTPException(404, detail=FLAT_MISS) from None
+        except rr.Refused as exc:
+            raise _refused(exc) from None
+    return {"flood_id": str(flood_id), "answered": n,
+            "closed_by": operator.handle}
