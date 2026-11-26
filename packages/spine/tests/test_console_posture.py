@@ -417,6 +417,132 @@ class SendPostureTest(unittest.TestCase):
                          "the foreign stamp never landed — this test would "
                          "have proven nothing")
 
+    # ── issue 941, slice 0b-1: the campus's own episode, as a key ────────
+    #
+    # The console keys her unsent freeze reasons by `campus_episode`, the
+    # episode in which THIS campus's own switch took its present position.
+    # Each case reads the episode it names back from the table by its id, so
+    # an id that merely looks right cannot pass.
+    def _episode(self, episode_id):
+        """`(scope, tenant_id, action, reason)` of one episode, by its id."""
+        self.assertIsNotNone(episode_id, "the read names no campus episode")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT scope, tenant_id::text, action, reason "
+                        "FROM spine.send_freeze_episodes "
+                        "WHERE episode_id = %s", (episode_id,))
+            rows = cur.fetchall()
+        self.assertEqual(len(rows), 1, f"no episode has the id {episode_id!r}")
+        return rows[0]
+
+    def test_the_CAMPUS_EPISODE_is_this_campus_s_own_under_the_PLATFORM_freeze(self):
+        self.assertIsNone(self._posture().campus_episode,
+                          "a campus that never threw its switch names an episode")
+        self._throw(self.campus, "R.Okafor", "a burst main in Cadwell Commons",
+                    frozen=True)
+        set_freeze(self.conn, actor_ref="platform-ops",
+                   reason="a carrier outage across every campus", frozen=True,
+                   tenant_id=None)
+        p = self._posture()
+        self.assertEqual(self._episode(p.campus_episode),
+                         ("tenant", self.campus, "frozen",
+                          "a burst main in Cadwell Commons"),
+                         "under the platform freeze the key is not the campus's "
+                         "own throw")
+        # what the rail shows still names the platform's episode
+        self.assertEqual((p.scope, p.thrown_by, p.reason),
+                         ("global", "platform-ops",
+                          "a carrier outage across every campus"))
+
+    def test_an_OPEN_campus_names_the_LIFT_s_episode_and_shows_nothing(self):
+        self._throw(self.campus, "R.Okafor", "an outage", frozen=True)
+        self._throw(self.campus, "R.Okafor", "service restored", frozen=False)
+        p = self._posture()
+        self.assertTrue(p.sends_open)
+        self.assertEqual(self._episode(p.campus_episode),
+                         ("tenant", self.campus, "unfrozen", "service restored"),
+                         "while sends are open the key is not the lift's episode")
+        self.assertEqual((p.thrown_by, p.reason, p.at, p.scope),
+                         (None, None, None, None),
+                         "an open switch shows a lifted freeze's episode")
+
+    def test_ANOTHER_campus_s_acts_never_move_this_campus_s_episode(self):
+        other = self._new_campus()
+        for frozen in (True, False):
+            self._throw(other, "D.Rivera", "their outage", frozen=frozen)
+            self.assertIsNone(self._posture().campus_episode,
+                              "a neighbouring campus's act named this campus's "
+                              "episode")
+        self._throw(self.campus, "R.Okafor", "our own outage", frozen=True)
+        mine = self._posture().campus_episode
+        self.assertEqual(self._episode(mine)[1:],
+                         (self.campus, "frozen", "our own outage"))
+        for frozen in (True, False):
+            self._throw(other, "D.Rivera", "their second outage", frozen=frozen)
+            self.assertEqual(self._posture().campus_episode, mine,
+                             "a neighbouring campus's act moved this campus's key")
+        # both halves: the neighbour's acts really landed
+        self.assertEqual(self._episode(self._posture(other).campus_episode)[1:],
+                         (other, "unfrozen", "their second outage"))
+
+    def test_THREE_FLIPS_in_one_transaction_name_the_LAST_throw(self):
+        # every episode of one transaction shares one `at`: only the order
+        # the switch's own trigger drew them in can tell them apart
+        wrong = []
+        for i in range(20):
+            campus = self._new_campus()
+            with self.conn.transaction():
+                self._throw(campus, "R.Okafor", "gateway returning 500s",
+                            frozen=True)
+                self._throw(campus, "R.Okafor", "service restored",
+                            frozen=False)
+                self._throw(campus, "D.Rivera", "the gateway is failing again",
+                            frozen=True)
+            got = self._episode(self._posture(campus).campus_episode)
+            if got != ("tenant", campus, "frozen",
+                       "the gateway is failing again"):
+                wrong.append(f"run {i}: the key names {got[2:]!r}")
+        self.assertEqual(wrong, [], "\n  ".join(wrong))
+
+    def test_a_LIFT_that_COMMITS_LAST_is_the_key_though_its_clock_is_EARLIER(self):
+        # A begins first, so its `at` (transaction start) is the earliest;
+        # B lifts and throws in two transactions of its own while A is open;
+        # then A lifts and commits last. The switch's present position is
+        # A's lift, so the key must be A's episode, whatever `at` says.
+        self._throw(self.campus, "R.Okafor", "a burst main in Cadwell Commons",
+                    frozen=True)
+        with psycopg.connect(db_util.DSN, autocommit=True) as a:
+            with a.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (self.campus,))
+            with a.transaction():
+                with a.cursor() as cur:
+                    cur.execute("SELECT now()")
+                with psycopg.connect(db_util.DSN, autocommit=True) as b:
+                    with b.cursor() as cur:
+                        cur.execute("SELECT set_config('app.tenant_id', %s, "
+                                    "false)", (self.campus,))
+                    set_freeze(b, actor_ref="D.Rivera",
+                               reason="the colleague's lift", frozen=False,
+                               tenant_id=self.campus)
+                    set_freeze(b, actor_ref="D.Rivera",
+                               reason="the colleague's new freeze", frozen=True,
+                               tenant_id=self.campus)
+                set_freeze(a, actor_ref="R.Okafor", reason="the lift that began first",
+                           frozen=False, tenant_id=self.campus)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT reason, at FROM spine.send_freeze_episodes "
+                        "WHERE tenant_id = %s AND action = 'unfrozen'",
+                        (self.campus,))
+            at = dict(cur.fetchall())
+        self.assertGreater(at["the colleague's lift"], at["the lift that began first"],
+                           "B's lift episode does not have a later `at` than A's "
+                           "lift episode: this case proves nothing")
+        p = self._posture()
+        self.assertTrue(p.sends_open)
+        self.assertEqual(self._episode(p.campus_episode)[2:],
+                         ("unfrozen", "the lift that began first"),
+                         "the key is not the lift that moved the switch last")
+
 
 if __name__ == "__main__":
     unittest.main()
