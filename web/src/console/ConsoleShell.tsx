@@ -413,8 +413,19 @@ function FreezeSwitch(
   const throwing = !posture.frozen_for_campus
   const [uncovered, setUncovered] = useState(false)
   // keyed on the direction too: words typed to stop every send must never
-  // stand under the lift (one switch, two acts; round three)
-  const [reason, setReason] = useDraft(`freeze:${throwing ? 'throw' : 'lift'}`)
+  // stand under the lift (one switch, two acts; round three). AND A LIFT IS
+  // KEYED BY THE FREEZE IT WOULD END (issue 941, the attack's round two):
+  // each freeze is its own episode, and words typed to end one must never
+  // stand, armed, under the lift of a later one. `posture.at` is that
+  // episode's instant, as the read names it (this switch is drawn only once
+  // the read has arrived); a frozen campus with no episode recorded reads
+  // `at` as null, and those share one key. A past freeze's words are not
+  // dropped, they are unreachable: no later read names its instant again.
+  // They stay in the shell's memory, one reason per freeze, until a reload,
+  // a different seat, or leaving the console's route.
+  const [reason, setReason] = useDraft(throwing
+    ? 'freeze:throw'
+    : `freeze:lift:${posture.at ?? 'no episode'}`)
   const answer = useAct(setReason)
   const route = throwing
     ? '/api/console/send-posture/freeze'
