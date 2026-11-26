@@ -41,8 +41,30 @@ def owners_by_last_line(paths):
     return last
 
 
+def on_a_pull_request(step, head):
+    """A step's `env:` as GitHub gives it on a pull request (`pull_request_target`) whose head is `head`: each value
+    `${{ a.b.c || d.e }}` is the first operand that is not empty, an operand a dotted name; anything else fails."""
+    github = {"event_name": "pull_request_target",
+              "event": {"pull_request": {"head": {"sha": head}, "user": {"login": "the-maker"}}}}
+    env = {}
+    for name, expr in re.findall(r"(?m)^ +([A-Z_]+): *\$\{\{ *(.*?) *\}\}$", step):
+        value = ""
+        for operand in (o.strip() for o in expr.split("||")):
+            if not re.fullmatch(r"github(?:\.[\w-]+)+", operand):
+                raise AssertionError(f"an expression this test cannot read: {expr!r}")
+            found = {"github": github}
+            for key in operand.split("."):
+                found = found.get(key, "") if isinstance(found, dict) else ""
+            if found:
+                value = found
+                break
+        env[name] = value
+    return env
+
+
 def tier_job():
-    """road.yml's tier job as it is: its checkout's sparse list and cone mode, the interpreter's flags, its arguments."""
+    """road.yml's tier job as it is: its checkout's sparse list and cone mode, the interpreter's flags, the plan's
+    arguments, and the plan step's text (its `env:` gives the arguments' variables)."""
     with open(os.path.join(ROOT, ".github", "workflows", "road.yml"), encoding="utf-8") as fh:
         text = fh.read()
     job = text.split("\n  tier:\n", 1)[1].split("\n  attack:\n", 1)[0]
@@ -50,8 +72,9 @@ def tier_job():
     block = re.search(r"\n +sparse-checkout: *\|\n((?: {12,}.*\n?)+)", checkout)
     sparse = block.group(1).split() if block else re.search(r"\n +sparse-checkout: *(\S+)", checkout).group(1).split()
     cone = not re.search(r"\n +sparse-checkout-cone-mode: *false", checkout)
-    run = re.search(r"python3((?: +-\S+)*) +road/decide\.py plan (.*)", job)
-    return sparse, cone, run.group(1).split(), run.group(2).strip()
+    step = next(s for s in job.split("\n      - ") if re.search(r"road/decide\.py plan\b", s))
+    run = re.search(r"python3((?: +-\S+)*) +road/decide\.py plan (.*)", step)
+    return sparse, cone, run.group(1).split(), run.group(2).strip(), step
 
 
 class HisPathsInsideTheRunner(unittest.TestCase):
@@ -67,9 +90,10 @@ class HisPathsInsideTheRunner(unittest.TestCase):
         founder is never asked. On main `/road/` asked him for each."""
         m = tier.load_map()
         owners = owners_by_last_line([p for _mode, p, _data in CASES])
-        sparse, cone, flags, args = tier_job()
+        sparse, cone, flags, args, step = tier_job()
         bad = []
-        for mode, path, data in CASES:
+        # the control first: a twin outside road/, which no line sees, must fail the plan, or this test cannot fail
+        for mode, path, data in (("100644", "x/claude.md", b"# a twin of the entry file (fictional)\n"),) + CASES:
             with self.subTest(path=path), tempfile.TemporaryDirectory() as tmp:
                 needs = tier.measure(path, m)[2]
                 repo = os.path.join(tmp, "main")
@@ -91,9 +115,14 @@ class HisPathsInsideTheRunner(unittest.TestCase):
                            "main", "-m", "pr").decode().strip()
                 git(repo, "sparse-checkout", "set", "--cone" if cone else "--no-cone", *sparse)  # as the job checks out
                 env = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "PYTHON"))}
-                done = subprocess.run([sys.executable, *flags, "road/decide.py", "plan",
-                                       *args.replace('"$HEAD_SHA"', head).split()], cwd=repo, env=env,
+                given = on_a_pull_request(step, head)  # every variable of the plan line, as a pull request gives it
+                argv = re.sub(r'"\$([A-Z_]+)"', lambda v: given[v.group(1)], args).split()
+                self.assertNotIn("$", " ".join(argv), "a variable of the plan line this test does not give")
+                done = subprocess.run([sys.executable, *flags, "road/decide.py", "plan", *argv], cwd=repo, env=env,
                                       capture_output=True, text=True)
+                if path == "x/claude.md":
+                    self.assertEqual(done.returncode, 1, "the control: the plan did not reach the twin guard\n" + done.stderr)
+                    continue
                 if "founder" not in needs:
                     bad.append(f"{path}: the tier no longer gives it to him ({', '.join(needs)})")
                 elif not owners[path] and done.returncode == 0:
