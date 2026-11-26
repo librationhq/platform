@@ -515,12 +515,13 @@ class TheLane(_Door):
         self.assertEqual(self.rows(stale), [("done", "stale", True, False)])
         self.assertEqual(self.rows(stopped), [("done", "suppressed", True, False)])
         self.ask(frozen)
-        self._q("INSERT INTO spine.tenant_send_freeze (tenant_id, frozen) VALUES (%s, true) "
-                "ON CONFLICT (tenant_id) DO UPDATE SET frozen = true", T1)
+        from packages.spine.notify.freeze import set_freeze
+        set_freeze(self.conn, actor_ref="door-witness", reason="the code lane under a freeze", frozen=True,
+                   tenant_id=T1)
         try:
             self.beat(self.adapter(fake.port))
         finally:
-            self._q("UPDATE spine.tenant_send_freeze SET frozen = false WHERE tenant_id = %s", T1)
+            set_freeze(self.conn, actor_ref="door-witness", reason="the witness ends", frozen=False, tenant_id=T1)
         self.assertEqual(self.rows(frozen), [("done", "frozen", True, False)])
         self.assertEqual(fake.rows(), [])
 
