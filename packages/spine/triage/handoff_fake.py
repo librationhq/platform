@@ -4,8 +4,19 @@ Only the future governed performer may interpret database authority. This fake
 validates its closed payload/receipt protocol, not a claimed epoch's authority,
 a witnessed session, institutional ratification or actual delivery. SQLite WAL
 and FULL synchronization support the named process-exit model, not hostile-host,
-power-loss, filesystem replacement or external-provider guarantees. A callback
-budget cannot preempt a stuck filesystem. No network, credentials or factory.
+power-loss or external-provider guarantees. A callback budget cannot preempt a
+stuck filesystem. No network, credentials or factory.
+
+Enrollment (ruling 222): setup mints the store's UUID and records the store's
+identity (UUID, path, device, inode) in an enrollment record outside the
+fixture directory. A different file at the path is refused, before and right
+after the open, when its device and inode differ from the record; this holds
+across a process restart on the same mount. Never delete the enrolled file;
+move it only together with its -wal and -shm files. Not detected: a copy
+restored after the original was deleted (the inode can be reused), an in-place
+content rollback, enrollment rollback or re-declaration, a swap and swap-back
+between the two stats, a remount or host reboot that changes the device
+number, a hostile host, power loss, a real provider.
 """
 from __future__ import annotations
 
@@ -13,12 +24,13 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import sqlite3
 import stat
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from packages.spine.notify.sms import SendRefused
 
@@ -36,6 +48,9 @@ _TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z")
 _TABLES = {"store", "receipts", "calls"}
 _TRIGGERS = {f"{table}_{act}_refused" for table in _TABLES
              for act in ("update", "delete")}
+ENROLLMENT_SCHEMA = "emergency-handoff-enrollment/v1"
+_ENROLLMENT_KEYS = frozenset({"schema", "store_uuid", "path", "device", "inode"})
+_log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -159,11 +174,46 @@ def _regular_path(path):
         raise ValueError("existing regular fixture file required")
 
 
-def initialize_fake_store(directory: Path, *, store_uuid: str,
-                          refused_contact_refs: tuple[str, ...] = ()) -> Path:
-    """Explicit fixture setup only, before any worker exists; never overwrite."""
+def _new_store_uuid():
+    return str(uuid4())
+
+
+def _enrollment_path(enrollment, directory):
+    """A canonical, absent path whose parent lies outside the fixture."""
+    if not isinstance(enrollment, (str, os.PathLike)):
+        raise ValueError("enrollment path required")
+    enrollment = Path(enrollment)
+    parent = enrollment.parent
+    if (not enrollment.is_absolute() or enrollment.name in ("", ".", "..")
+            or parent.is_symlink() or not parent.is_dir()
+            or parent.resolve(strict=True) != parent
+            or os.path.lexists(enrollment)
+            or parent == directory or directory in parent.parents):
+        raise ValueError("absent canonical enrollment path outside the fixture required")
+    return enrollment
+
+
+def _write_enrollment(enrollment, record):
+    descriptor = os.open(enrollment, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o400)
+    try:
+        view = memoryview(_canonical(record))
+        while view:
+            view = view[os.write(descriptor, view):]
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+    parent = os.open(enrollment.parent, os.O_RDONLY)
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+
+
+def initialize_fake_store(directory: Path, *, enrollment: Path,
+                          refused_contact_refs: tuple[str, ...] = ()) -> tuple[Path, str]:
+    """Explicit fixture setup only, before any worker exists; never overwrite.
+    Mints the store's UUID and enrolls the store; returns (path, store_uuid)."""
     directory = Path(directory)
-    _uuid(store_uuid)
     if (not directory.is_absolute() or directory.is_symlink()
             or directory.resolve() != directory or not directory.is_dir()
             or any(directory.iterdir())):
@@ -173,9 +223,26 @@ def initialize_fake_store(directory: Path, *, store_uuid: str,
                    for v in refused_contact_refs)
             or len(set(refused_contact_refs)) != len(refused_contact_refs)):
         raise ValueError("unique fictional refusal references required")
+    enrollment = _enrollment_path(enrollment, directory)
+    store_uuid = _new_store_uuid()
     path = directory / "handoff-receipts.sqlite3"
     descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
-    os.close(descriptor)
+    try:
+        _create_schema(path, store_uuid, refused_contact_refs)
+        held, named = os.fstat(descriptor), os.lstat(path)
+        if (held.st_dev, held.st_ino) != (named.st_dev, named.st_ino):
+            raise ValueError("fixture file replaced during setup")
+    finally:
+        os.close(descriptor)
+    # A failure from here on leaves the committed store without an
+    # enrollment, which no fake opens.
+    _write_enrollment(enrollment, {"schema": ENROLLMENT_SCHEMA, "store_uuid": store_uuid,
+                                   "path": str(path), "device": named.st_dev,
+                                   "inode": named.st_ino})
+    return path, store_uuid
+
+
+def _create_schema(path, store_uuid, refused_contact_refs):
     # A setup failure leaves its owned incomplete file visible. Construction
     # never replaces it with an empty successful history.
     conn = sqlite3.connect(path, isolation_level=None)
@@ -205,26 +272,64 @@ def initialize_fake_store(directory: Path, *, store_uuid: str,
         conn.execute("COMMIT")
     finally:
         conn.close()
-    return path
 
 
 class GovernedHandoffFake:
-    """Only a specific preinitialized fixture; no implicit creation or egress."""
+    """Only a specific preinitialized, enrolled fixture; no implicit creation
+    or egress."""
     wire = "governed_handoff_fake"
 
-    def __init__(self, path: Path, *, store_uuid: str):
+    def __init__(self, path: Path, *, store_uuid: str, enrollment: Path):
         self.path = Path(path)
         self.store_uuid = store_uuid
+        self.enrollment = Path(enrollment)
 
     def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
         raise SendRefused("This fictional handoff store cannot send ordinary SMS.")
 
+    def _enrolled(self):
+        """(device, inode) from the enrollment record, or ValueError."""
+        try:
+            descriptor = os.open(self.enrollment, os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                info = os.fstat(descriptor)
+                if not stat.S_ISREG(info.st_mode) or info.st_size > 1024:
+                    raise ValueError("bounded regular enrollment file required")
+                raw = os.read(descriptor, 1025)
+            finally:
+                os.close(descriptor)
+            record = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
+                                parse_constant=_reject_constant)
+            if (type(record) is not dict or record.keys() != _ENROLLMENT_KEYS
+                    or len(raw) > 1024 or _canonical(record) != raw
+                    or record["schema"] != ENROLLMENT_SCHEMA
+                    or record["store_uuid"] != self.store_uuid
+                    or record["path"] != str(self.path)
+                    or any(type(record[k]) is not int or record[k] < 0
+                           for k in ("device", "inode"))):
+                raise ValueError("enrollment does not name this fixture")
+            return record["device"], record["inode"]
+        except (OSError, ValueError, RecursionError, UnicodeError, KeyError, TypeError):
+            _log.warning("fixture enrollment unavailable")
+            raise ValueError("fixture enrollment unavailable") from None
+
+    def _is_enrolled_file(self, identity):
+        named = os.lstat(self.path)
+        if (named.st_dev, named.st_ino) != identity:
+            _log.warning("fixture file is not the enrolled store")
+            raise ValueError("fixture file is not the enrolled store")
+
     def _connect(self):
         _uuid(self.store_uuid)
         _regular_path(self.path)
+        identity = self._enrolled()
+        self._is_enrolled_file(identity)
         conn = sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True,
                                timeout=0.1, isolation_level=None)
         try:
+            # Before any statement: the file this connection opened is the
+            # enrolled one (a rename between the two stats is a stated limit).
+            self._is_enrolled_file(identity)
             conn.execute("PRAGMA busy_timeout=100")
             conn.execute("PRAGMA synchronous=FULL")
             if conn.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
