@@ -1870,8 +1870,9 @@ def _ledgers() -> dict[str, dict]:
     problems, found = [], {}
     for entry in sorted(folder.iterdir()):
         name, path = entry.name, f"db/migrations/{entry.name}"
-        if not (name.lower().endswith(".toml") or "ledger" in name.lower()):
-            continue
+        if name.endswith(".sql") or not (
+                name.lower().endswith(".toml") or "ledger" in name.lower()):
+            continue  # a migration (L3 reads it), or not a ledger's name
         named = _LEDGER_NAME.fullmatch(name)
         if not named:
             problems.append(f"{path} is not a ledger name: a ledger is "
