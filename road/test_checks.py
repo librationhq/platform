@@ -537,6 +537,11 @@ class Decide(Tmp):
         self.assertRaises(ValueError, p, "push", "queue", self.F)
         self.assertRaises(ValueError, p, "pull_request", "", self.F)
         self.assertRaises(ValueError, p, "workflow_dispatch", "QUEUE", self.F)
+        for flags in (self.F, after, self.NONE, {**self.NONE, "approval": True}):  # #435: road.yml judges a group as a pull request
+            for event in ("pull_request_target", "merge_group"):
+                self.assertEqual(p(event, "", flags, for_="road"), p("pull_request_target", "", flags), (event, flags))
+            for event in ("pull_request", "push", "workflow_dispatch"):
+                self.assertRaises(ValueError, p, event, "QUEUE", flags, for_="road")
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):  # a branch name is no longer read
             decide.main(["plan", "--event", "push", "--mode", "QUEUE", "--ref", "refs/heads/reform/suite-1"])
 
@@ -2453,6 +2458,74 @@ def job_block(lines, key):
     return out
 
 
+def fields(step):
+    """#435: a step's own keys as GitHub reads them: `env:` and `with:` as maps; `run:` as the script, a `>` block
+    folded as YAML folds it (its lines joined by single spaces, a final newline), a `|` block kept literal."""
+    lines, out, i = ["        " + step[0][8:]] + step[1:], {}, 0
+    while i < len(lines):
+        found, i = re.fullmatch(r"        ([\w-]+):\s*(.*)", lines[i]), i + 1
+        if not found:
+            continue
+        key, value, body = *found.groups(), []
+        while i < len(lines) and (lines[i].startswith("          ") or not lines[i].strip()):
+            body.append(lines[i][10:]); i += 1
+        while body and not body[-1].strip():
+            body.pop()
+        if key == "run":
+            out[key] = {">": " ".join(body) + "\n", "|": "\n".join(body) + "\n"}.get(value, value)
+        elif body:
+            out[key] = dict(re.fullmatch(r"([\w-]+):\s*(.*)", b).groups() for b in body if b.strip())
+        else:
+            out[key] = value.split(" #")[0].strip()
+    return out
+
+
+def evaluate(expr, ctx):
+    """#435: one expression in the only grammar the harness allows: dotted lookups into `github` (event_name, event,
+    repository, token), `steps.<id>.outputs.<k>` and `needs.tier.outputs.<k>`; 'literals'; `==`; `||` (the first
+    value that is not empty). A lookup that finds nothing is empty, as GitHub's null. Anything else fails the test."""
+    def atom(a):
+        if re.fullmatch(r"'[^']*'", a):
+            return a[1:-1]
+        if not re.fullmatch(r"github\.(event_name|repository|token|event(\.[\w-]+)+)|steps\.[\w-]+\.outputs\.[\w-]+"
+                            r"|needs\.tier\.outputs\.[\w-]+", a):
+            raise AssertionError(f"an expression outside the harness's grammar: {expr!r}")
+        value = ctx
+        for key in a.split("."):
+            value = value.get(key) if isinstance(value, dict) else None
+        return "" if value is None else value
+    value = ""
+    for alt in expr.split("||"):
+        parts = [atom(p.strip()) for p in alt.split("==")]
+        if len(parts) > 2:
+            raise AssertionError(f"an expression outside the harness's grammar: {expr!r}")
+        value = parts[0] == parts[1] if len(parts) == 2 else parts[0]
+        if value:
+            return value
+    return value
+
+
+def text_of(value, ctx):
+    """A value with each `${{ }}` in it evaluated, as GitHub writes it into a job's environment."""
+    shown_as = lambda v: ("true" if v else "false") if isinstance(v, bool) else str(v)  # noqa: E731
+    return re.sub(r"\$\{\{(.*?)\}\}", lambda m: shown_as(evaluate(m.group(1).strip(), ctx)), value)
+
+
+FAKE_GH = '''import json, os, re, sys
+args = sys.argv[1:]
+with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as fh:
+    fh.write(json.dumps(args) + "\\n")
+found = len(args) == 2 and args[0] == "api" and re.fullmatch(
+    r"repos/o/r/(pulls/[0-9]+|commits/[0-9a-f]{40}/statuses)(?:[?]per_page=100)?", args[1])
+name = found and os.path.join(os.environ["FAKE_GH_DIR"], found.group(1).replace("/", "-") + ".json")
+if not found or ("/statuses" in found.group(1)) != args[1].endswith("?per_page=100") or not os.path.exists(name):
+    sys.exit(1)  # a write, any flag, any other path, or a record not served
+with open(name, encoding="utf-8") as fh:
+    sys.stdout.write(fh.read())
+'''
+PLANTED = 'import os\nwith open(os.environ["FAKE_GH_LOG"], "a") as fh:\n    fh.write("PLANTED\\n")\n'
+
+
 ACTIONS = {"actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",
            "actions/setup-python": "a26af69be951a213d495a4c3e4e4022e16d87065",
            "actions/setup-node": "49933ea5288caeca8642d1e84afbd3f7d6820020"}
@@ -2540,7 +2613,7 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 7), ("checks.yml", 14)):
+        for name, scripts in (("road.yml", 10), ("checks.yml", 14)):  # road.yml: #435 added three, on a merge group only
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -2564,24 +2637,26 @@ class Workflows(Tmp):
         self.assertEqual(job_key(found["road"], "if"), "always()")
         self.assertEqual(job_block(approve, "permissions"), job_block(attack, "permissions"))
         self.assertEqual(job_block(approve, "permissions"), ["contents: read", "statuses: read"])
-        self.assertEqual([job_block(lines, "permissions") for lines in (found["tier"], found["road"])], [["contents: read"]] * 2)
+        self.assertEqual([job_block(lines, "permissions") for lines in (found["tier"], found["road"])],
+                         [["contents: read", "pull-requests: read"], ["contents: read"]])  # #435: the tier reads the group's pull request
         mine, theirs = steps("\n".join(approve)), steps("\n".join(attack))
         self.assertEqual(len(mine), len(theirs))
         self.assertEqual(mine[:3], theirs[:3])                      # main's programs, Python, the statuses: the same lines
         self.assertEqual(mine[3][1:3], ["        env:", "          APPROVAL: ${{ needs.tier.outputs.approval }}"])
-        self.assertEqual(mine[3][3:5], theirs[3][4:6])               # the head and the author as the attack job takes them
+        self.assertEqual(mine[3][3:6], theirs[3][4:7])               # the head, the author and the event as the attack job takes them
         self.assertEqual(" ".join(run_of(mine[3]).split()), 'python3 road/decide.py approval --approval "$APPROVAL" '
-                         '--statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR"')
+                         '--statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR" --event "$EVENT"')
         checkout = [step for step in mine if any("uses: actions/checkout@" in line for line in step)]
         self.assertEqual(len(checkout), 1)
         self.assertEqual([line.strip() for line in checkout[0][2:] if line.strip()],
-                         ["with:", "sparse-checkout: road", "persist-credentials: false"])
-        self.assertFalse([line for line in approve if re.search(r"\b(ref|repository|token|fetch-depth|filter):", line)])
+                         ["with:", "ref: ${{ github.event.merge_group.base_sha }}", "sparse-checkout: road", "persist-credentials: false"])
+        self.assertEqual([line.strip() for line in approve if re.search(r"\b(ref|repository|token|fetch-depth|filter):", line)],
+                         ["ref: ${{ github.event.merge_group.base_sha }}"])  # #435: on a merge group, main's programs at the group's base; on a pull request, main's tip
         self.assertNotIn("git fetch", "\n".join(approve))
         for key in ("approval", "run_approval"):
             self.assertIn(f"      {key}: ${{{{ steps.plan.outputs.{key} }}}}", found["tier"])
         verbs = re.findall(r"python3 road/decide\.py (\w+)", text)
-        self.assertEqual(verbs, ["plan", "attack", "approval", "verdict"])
+        self.assertEqual(verbs, ["number", "group", "plan", "attack", "approval", "verdict"])
         self.assertIn("run: python3 road/decide.py verdict --jobs attack,approval", text)
 
     def test_no_other_workflow_makes_a_result_named_road_checks_attack_or_approval_or_sets_a_status(self):
@@ -2661,14 +2736,14 @@ class Workflows(Tmp):
         # an edit of the pull request's title or description starts `road` again: the maker's way to have it judge
         # again after the verdict (the agents may not re-run a job); `checks` keeps GitHub's default types
         self.assertEqual(triggers(workflow("road.yml")), ["  pull_request_target:", "    types: [opened, synchronize, reopened, edited]",
-                                                          "    branches: [ main ]"])
+                                                          "    branches: [ main ]", "  merge_group:"])  # #435: the queue's candidate
         self.assertNotIn("types:", workflow("checks.yml"))
         self.assertEqual(triggers(workflow("checks.yml")), ["  pull_request:", "    branches: [ main ]", "  merge_group:",
                                                             "  push:", "    branches: [ main ]"])
         for name in ("road.yml", "checks.yml"):
             text = workflow(name)
             self.assertEqual(len(re.findall(r"^on:$", text, re.M)), 1, name)
-            for word in ("EXPERIMENT", "reform/", "pull_request_target" if name == "checks.yml" else "merge_group"):
+            for word in ("EXPERIMENT", "reform/") + (("pull_request_target",) if name == "checks.yml" else ()):
                 self.assertNotIn(word, "\n".join(l for l in text.split("\n") if not l.lstrip().startswith("#")), name)
         with open(os.path.join(HERE, "decide.py"), encoding="utf-8") as fh:
             self.assertNotIn("EXPERIMENT", fh.read())
@@ -2678,7 +2753,9 @@ class Workflows(Tmp):
         checks = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
         # trust at main's tip: under pull_request_target the checkout IS main's tip, and the base is that checkout
         self.assertEqual(run_of(road["What this change needs"]),
-                         'python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"')
+                         'python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA"')
+        self.assertEqual(road["What this change needs"][3:5], ["          EVENT: ${{ github.event_name }}",
+                         "          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}"])
         self.assertIn("--base \"$BASE\" --head HEAD --tree .", run_of(checks["What this change needs"]))
         self.assertIn("          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha "
                       "|| github.event.before }}", checks["What this change needs"])
@@ -2686,7 +2763,8 @@ class Workflows(Tmp):
             self.assertIn(line, road["Main's programs and main's history, names only"])
             self.assertIn(line, checks["This commit's road/, its test files, and the history by names only"])
         # the author reaches the attack job through the environment, quoted
-        self.assertIn("          AUTHOR: ${{ github.event.pull_request.user.login }}", road["Has the attack passed?"])
+        self.assertIn("          AUTHOR: ${{ needs.tier.outputs.author }}", road["Has the attack passed?"])  # #435: the bound one
+        self.assertIn("      author: ${{ steps.group.outputs.author || github.event.pull_request.user.login }}", workflow("road.yml"))
         self.assertIn('--head "$HEAD_SHA" --author "$AUTHOR"', run_of(road["Has the attack passed?"]))
         # the tier job of checks.yml holds road/ and the test files tier.py reads, and no walled path
         tier_step = checks["This commit's road/, its test files, and the history by names only"]
@@ -2844,6 +2922,352 @@ class Workflows(Tmp):
                                                if "github.event_name ==" not in l and "outputs.run_" not in l), name)
             self.assertNotIn("pip install", workflow("road.yml"))
 
+
+QUEUE = ("The queue's settings are not what the road expects: report it on #435 with this run, and enqueue nothing "
+         "until the settings are read back.")
+BOUND = "This refusal is the road's binding, not a fault found in the change: do not enqueue again; report it on #435 with this run."
+SAID = {  # the routine lines of #435's brief, section 5, written here and never read from road/decide.py
+    "names": "The merge group names pull request #{n}.",
+    "read_at": "Main's programs were read at {b}, the group's base.",
+    "branch": "Refused: the merge group's branch name does not name one pull request into main. The queue's branch names "
+              "are GitHub's: report it on #435 with this run.",
+    "other": "Refused: the merge group names pull request #{n} but GitHub's record is of #{m}. Report it on #435 with "
+             "this run; do not enqueue again.",
+    "closed": "Refused: pull request #{n} is not open into main. The queue has dropped it; reopen it into main and enqueue "
+              "it again only if it should land.",
+    "base": "Refused: the merge group's base {b} is not main's tip {m}: a group is built only on main's tip, one pull "
+            "request at a time. " + QUEUE,
+    "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. " + QUEUE,
+    "tree": "Refused: the candidate is not pull request #{n}'s current head {h} merged onto main's tip {b}: its tree "
+            "differs. If the pull request was pushed after it entered the queue, that push removed it: enqueue it again "
+            "once its checks pass on the new head. If it was not pushed, " + BOUND[0].lower() + BOUND[1:],
+    "merge": "Refused: pull request #{n}'s head {h} does not merge onto main's tip {b} by git's own merge, though GitHub "
+             "built a candidate. " + BOUND,
+    "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this run.",
+    "unread": "GitHub's record of pull request #{n} could not be read: nothing about the change was judged, and "
+              "enqueuing it again is fine.",
+    # where the brief gives no line, the maker's, in its manner
+    "programs": "Refused: the road's programs were read at {p}, not at the merge group's base {b}. The workflow is not "
+                "what the road expects: report it on #435 with this run; do not enqueue again.",
+    "parent": "Refused: the candidate's parent {p} is not the merge group's base {b}; a group holds one pull request, "
+              "squashed onto its base. " + QUEUE,
+    "head": "Refused: GitHub's record of pull request #{n} names no head commit the road can read. Report it on #435 "
+            "with this run.",
+}
+LEFT = ("This pull request has left the merge queue: its head {h} has no passing {what} that counts (",
+        "then enqueue the pull request again. Editing its description re-judges only the pull request, not a group.")
+
+
+class MergeGroup(Tmp):
+    """#435: road.yml's own steps, run as written against a fictional merge group (and a pull request), each job in a
+    clone of a fictional origin at the ref its checkout names; main holds the road's programs (road_copy's, with a
+    reviewer and an approver named). A `gh` of the test's own serves fixtures, records every call, refuses writes."""
+    N = 7
+
+    def setUp(self):
+        super().setUp()
+        self.work = os.path.join(self.dir, "work")
+        os.makedirs(self.work); git(self.work, "init", "-q", "-b", "main")
+        self.start = commit(self.work, "the start", **{"README.md": "a\n", "packages/spine/x.py": "1\n", "evals/run_evals.py": "1\n"})
+        road = road_copy(os.path.join(self.dir, "copy"), self.start)
+        put(road, "attack_identity.toml", 'creator = "reviewer-bot"\nunbound_allowed = false\n')
+        put(road, "approval_identity.toml", 'creator = "approver-bot"\nunbound_allowed = false\n')
+        shutil.copytree(road, os.path.join(self.work, "road"))
+        commit(self.work, "the road (#1)")
+        self.base = commit(self.work, "main moves after the cut (#2)", **{"docs/a.md": "a\n"})
+        self.served, self.bin = os.path.join(self.dir, "served"), os.path.join(self.dir, "bin")
+        os.makedirs(self.served); put(self.bin, "gh", f"#!{sys.executable}\n" + FAKE_GH)
+        os.chmod(os.path.join(self.bin, "gh"), 0o755)
+
+    def pull(self, parent=None, files=None):
+        """A pull request's head, cut from `parent` (main's first commit with the road): kept where GitHub keeps it,
+        at refs/pull/N/head, which a clone does not fetch."""
+        git(self.work, "checkout", "-q", "--detach", parent or git(self.work, "rev-parse", "main~1"))
+        head = commit(self.work, "the change", **(files or {"packages/spine/x.py": "2\n", "evals/run_evals.py": "2\n"}))
+        git(self.work, "checkout", "-q", "main"); git(self.work, "update-ref", f"refs/pull/{self.N}/head", head)
+        return head
+
+    def squash(self, base, head, *more):
+        """GitHub's candidate: the head's change merged onto `base`, one commit whose parents are `base` (and `more`)."""
+        tree = git(self.work, "merge-tree", "--write-tree", base, head).split("\n")[0]
+        return git(self.work, "commit-tree", tree, "-p", base, *[x for p in more for x in ("-p", p)], "-m", f"the change (#{self.N})")
+
+    def group(self, base, cand, ref=None, n=None):
+        queue = f"refs/heads/gh-readonly-queue/main/pr-{n or self.N}-{base}"
+        git(self.work, "update-ref", queue, cand)  # the queue's branch, as GitHub makes it
+        return {"merge_group": {"head_sha": cand, "head_ref": queue if ref is None else ref, "base_sha": base,
+                                "base_ref": "refs/heads/main"}}
+
+    def serve(self, sha, login="the-maker", statuses=(), **record):
+        """GitHub's record of pull request N, its head `sha` (a key of `record` replaces its own), and commits' statuses."""
+        pull = {"number": self.N, "state": "open", "base": {"ref": "main"}, "head": {"sha": sha}, "user": {"login": login},
+                **record}
+        put(self.served, f"pulls-{self.N}.json", json.dumps(pull))
+        for sha, listed in dict(statuses).items():
+            put(self.served, f"commits-{sha}-statuses.json", json.dumps(listed))
+
+    def road(self, event_name, event):
+        """road.yml as written: the tier job, then attack and approval where their `if:` asks, and the road job's checkout.
+        -> SimpleNamespace(jobs={id: (result, outputs, summary, log)}, refs={id: its checkout's ref}, calls=[gh calls])."""
+        origin = os.path.join(tempfile.mkdtemp(dir=self.dir), "origin.git")
+        git(self.dir, "clone", "-q", "--mirror", self.work, origin)
+        git(origin, "config", "uploadpack.allowFilter", "true"); git(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+        default = event["merge_group"]["head_sha"] if event_name == "merge_group" else git(origin, "rev-parse", "main")
+        log = put(self.dir, "gh-calls.log")
+        ctx = {"github": {"event_name": event_name, "event": event, "repository": "o/r", "token": "fictional-token"}, "needs": {}}
+        found, ran, refs = jobs_of(workflow("road.yml")), {}, {}
+
+        def job(name):
+            here, said, out_log, result, ctx["steps"] = None, [], [], "success", {}
+            temp = tempfile.mkdtemp(dir=self.dir)
+            for step in steps("\n".join(found[name])):
+                f = fields(step)
+                if "if" in f and not evaluate(f["if"], ctx):
+                    continue
+                if f.get("uses", "").startswith("actions/checkout@"):
+                    refs[name] = text_of(f.get("with", {}).get("ref", ""), ctx)
+                    here = os.path.join(tempfile.mkdtemp(dir=self.dir), "clone")
+                    git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + origin, here)
+                    git(here, "checkout", "-q", "--detach", refs[name] or default)
+                    continue
+                if "uses" in f:  # setup-python: this machine's python3 stands for the runner's
+                    continue
+                out, summary = put(temp, "out"), put(temp, "summary")
+                env = {**own_env(), **{k: text_of(v.strip('"'), ctx) for k, v in f.get("env", {}).items()},
+                       "PATH": self.bin + os.pathsep + os.environ["PATH"], "RUNNER_TEMP": temp, "GITHUB_OUTPUT": out,
+                       "GITHUB_STEP_SUMMARY": summary, "FAKE_GH_DIR": self.served, "FAKE_GH_LOG": log}
+                done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", f["run"]], cwd=here, env=env,
+                                      capture_output=True, text=True)
+                with open(out, encoding="utf-8") as fh:
+                    ctx["steps"][f.get("id", "")] = {"outputs": dict(l.split("=", 1) for l in fh.read().splitlines() if "=" in l)}
+                with open(summary, encoding="utf-8") as fh:
+                    said.append(fh.read())
+                out_log.append(done.stdout + done.stderr)
+                if done.returncode:
+                    result = "failure"
+                    break
+            outputs = {k: text_of(v, ctx) for k, v in (l.split(": ", 1) for l in job_block(found[name], "outputs"))}
+            ran[name] = (result, outputs, "".join(said), "".join(out_log))
+        job("tier")
+        ctx["needs"] = {"tier": {"result": ran["tier"][0], "outputs": ran["tier"][1]}}
+        for name in ("attack", "approval"):
+            if ran["tier"][0] == "success" and evaluate(job_key(found[name], "if"), ctx):
+                job(name)
+        ref = [fields(s) for s in steps("\n".join(found["road"])) if "actions/checkout@" in "".join(s)][0]["with"].get("ref", "")
+        refs["road"] = text_of(ref, ctx)
+        with open(log, encoding="utf-8") as fh:
+            calls = [json.loads(l) if l.startswith("[") else l.strip() for l in fh]
+        return types.SimpleNamespace(jobs=ran, refs=refs, calls=calls)
+
+    def refused(self, r, key, **values):
+        """The tier job failed with exactly that routine line, wrote no head, and nobody's statuses were read."""
+        result, outputs, summary, log = r.jobs["tier"]
+        self.assertEqual(result, "failure", log)
+        self.assertIn(SAID[key].format(n=self.N, **values), summary.splitlines(), summary + log)
+        self.assertEqual(len([l for l in summary.splitlines() if l.startswith(("Refused:", "GitHub's record"))]), 1, summary)
+        self.assertEqual((outputs["head"], outputs["author"], list(r.jobs)), ("", "", ["tier"]))
+        self.assertEqual([c for c in r.calls if "statuses" in str(c)], [])
+
+    def statuses_call(self, sha):
+        return ["api", f"repos/o/r/commits/{sha}/statuses?per_page=100"]
+
+    def test_one_pull_requests_head_squashed_onto_mains_tip_is_bound_and_judged_on_that_head(self):
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head),
+                                          approval("success", "approved", "approver-bot", head)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        result, outputs, summary, log = r.jobs["tier"]
+        self.assertEqual(result, "success", log)
+        self.assertEqual((outputs["head"], outputs["author"], outputs["run_attack"], outputs["run_approval"]),
+                         (head, "the-maker", "true", "true"))
+        self.assertIn(SAID["names"].format(n=self.N), summary.splitlines())
+        self.assertIn(SAID["read_at"].format(b=self.base), summary.splitlines())
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), self.base))  # never the candidate
+        self.assertEqual([r.jobs[j][0] for j in ("attack", "approval")], ["success", "success"])
+        self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]] + [self.statuses_call(head)] * 2)
+        # the control: a success on the candidate commit is nothing; the bound head's own record is what counts
+        self.serve(head, statuses={head: [], cand: [status("success", "x", "reviewer-bot", cand), approval("success", "x", "approver-bot", cand)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        self.assertEqual([r.jobs[j][0] for j in ("tier", "attack", "approval")], ["success", "failure", "failure"])
+        self.assertIn(LEFT[0].format(h=head, what="attack"), r.jobs["attack"][2])
+        self.assertIn(LEFT[0].format(h=head, what="approval"), r.jobs["approval"][2])
+        self.assertEqual([c for c in r.calls if "statuses" in str(c)], [self.statuses_call(head)] * 2)
+
+    def test_on_a_pull_request_the_road_reads_main_and_the_pull_requests_head_as_before(self):
+        head = self.pull()
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head)]})
+        r = self.road("pull_request_target", {"pull_request": {"number": self.N, "head": {"sha": head}, "user": {"login": "the-maker"}}})
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), ""))  # main's tip, as today
+        self.assertEqual((r.jobs["tier"][0], r.jobs["tier"][1]["head"], r.jobs["tier"][1]["author"]), ("success", head, "the-maker"))
+        self.assertEqual((r.jobs["attack"][0], r.jobs["approval"][0]), ("success", "failure"))
+        self.assertIn("add a line that names the approval to the pull request's description", r.jobs["approval"][2])
+        self.assertNotIn("merge queue", r.jobs["approval"][2])
+        self.assertEqual(r.calls, [self.statuses_call(head)] * 2)  # no record of the pull request is read
+
+    def test_the_programs_that_judge_a_group_are_mains_at_its_base_never_the_candidates(self):
+        head = self.pull(files={"packages/spine/x.py": "2\n", "road/decide.py": PLANTED})
+        cand = self.squash(self.base, head)
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        self.assertNotIn("PLANTED", r.calls)
+        self.assertEqual((r.jobs["tier"][0], r.jobs["attack"][0]), ("success", "success"), r.jobs["tier"][3])
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), self.base))
+        # and `group` itself refuses when the programs were not read at the group's base
+        here = os.path.join(self.dir, "elsewhere")
+        git(self.dir, "clone", "-q", self.work, here); git(here, "checkout", "-q", "--detach", self.start)
+        put(self.dir, "pull.json", json.dumps({"number": self.N, "state": "open", "base": {"ref": "main"}, "head": {"sha": head},
+                                               "user": {"login": "the-maker"}}))
+        done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "group", "--ref", self.group(self.base, cand)["merge_group"]["head_ref"],
+                               "--pull", os.path.join(self.dir, "pull.json"), "--base", self.base, "--head", cand], cwd=here,
+                              capture_output=True, text=True, env=own_env())
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(SAID["programs"].format(p=self.start, b=self.base), done.stdout.splitlines())
+
+    def test_a_branch_name_or_a_record_of_another_pull_request_is_refused(self):
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        for record, key, more in (({"number": 8}, "other", {"m": 8}), ({"state": "closed"}, "closed", {}),
+                                  ({"base": {"ref": "release"}}, "closed", {}), ({"head": {"sha": head[:39]}}, "head", {}),
+                                  ({"user": {"login": ""}}, "author", {}), ({"user": {"login": "the maker"}}, "author", {})):
+            with self.subTest(record=record):
+                self.serve(head, **record)
+                self.refused(self.road("merge_group", self.group(self.base, cand)), key, **more)
+        self.serve(head)
+        r = self.road("merge_group", self.group(self.base, cand, ref="refs/heads/release/x"))
+        self.refused(r, "branch"); self.assertEqual(r.calls, [])
+        good = f"gh-readonly-queue/main/pr-{self.N}-{self.base}"
+        for ref in (good.replace(f"pr-{self.N}-", f"pr-0{self.N}-"), good[:-1], good + "\n", good.upper(), good + "x",
+                    good.replace("/main/", "/release/"), "", "refs/heads/" + good.replace(f"pr-{self.N}", "pr-\u0667")):
+            done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "number", "--ref", ref], capture_output=True,
+                                  text=True, env=dict(own_env(), GITHUB_OUTPUT=put(self.dir, "out")))
+            self.assertEqual((done.returncode, done.stdout.splitlines()[:1]), (1, [SAID["branch"]]), repr(ref))
+            with open(os.path.join(self.dir, "out"), encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), "")
+        for ref in (good, "refs/heads/" + good):
+            done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "number", "--ref", ref], capture_output=True,
+                                  text=True, env=dict(own_env(), GITHUB_OUTPUT=put(self.dir, "out")))
+            self.assertEqual(done.returncode, 0, done.stderr)
+            with open(os.path.join(self.dir, "out"), encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), f"number={self.N}\n")
+
+    def test_a_head_that_moved_after_entry_is_refused_and_no_status_is_read(self):
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        moved = git(self.work, "commit-tree", git(self.work, "rev-parse", "main^{tree}"), "-p", head, "-m", "pushed later")
+        git(self.work, "update-ref", f"refs/pull/{self.N}/head", moved)
+        self.serve(moved, statuses={moved: [status("success", "attacked", "reviewer-bot", moved)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        self.refused(r, "tree", h=moved, b=self.base)
+        self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]])
+
+    def test_a_group_of_two_or_a_group_built_on_another_entry_is_refused(self):
+        head = self.pull()
+        self.serve(head)
+        two = self.squash(self.base, head, head)                                         # two parents
+        self.refused(self.road("merge_group", self.group(self.base, two)), "parents", p=2)
+        other = self.squash(self.start, head)                                            # one parent, not the base
+        self.refused(self.road("merge_group", self.group(self.base, other)), "parent", p=self.start, b=self.base)
+        git(self.work, "checkout", "-q", "--detach", self.base)                          # an entry ahead, not landed
+        ahead = self.squash(self.base, commit(self.work, "another change (#6)", **{"docs/b.md": "b\n"}))
+        git(self.work, "checkout", "-q", "main")
+        self.group(self.base, ahead, n=6)
+        behind = self.squash(ahead, head)
+        self.refused(self.road("merge_group", self.group(ahead, behind)), "base", b=ahead, m=self.base)
+
+    def test_a_candidate_gits_own_merge_cannot_build_is_refused_as_the_roads_binding(self):
+        git(self.work, "checkout", "-q", "main")
+        tip = commit(self.work, "main changes the line (#3)", **{"README.md": "b\n"})
+        head = self.pull(files={"README.md": "c\n", "packages/spine/x.py": "2\n"})
+        resolved = put(self.dir, "resolved", "b and c\n")
+        blob = git(self.work, "hash-object", "-w", resolved)
+        env = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, "index"))
+        subprocess.run(["git", "-C", self.work, "read-tree", tip], check=True, env=env)
+        subprocess.run(["git", "-C", self.work, "update-index", "--cacheinfo", f"100644,{blob},README.md"], check=True, env=env)
+        tree = subprocess.run(["git", "-C", self.work, "write-tree"], check=True, env=env, capture_output=True, text=True).stdout.strip()
+        cand = git(self.work, "commit-tree", tree, "-p", tip, "-m", "resolved by hand")
+        self.serve(head)
+        self.refused(self.road("merge_group", self.group(tip, cand)), "merge", h=head, b=tip)
+
+    def test_a_read_of_githubs_record_that_fails_is_said_and_judges_nothing(self):
+        head = self.pull()
+        r = self.road("merge_group", self.group(self.base, self.squash(self.base, head)))  # nothing served: gh exits 1
+        self.refused(r, "unread")
+        self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]])
+
+    def test_the_authors_own_record_never_counts_and_a_withdrawn_verdict_stops_the_group(self):
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        ok = [status("success", "attacked", "reviewer-bot", head), approval("success", "approved", "approver-bot", head)]
+        for login, failing, words in (("Reviewer-Bot", "attack", "the named reviewer is the author of this pull request"),
+                                      ("approver-bot", "approval", "the named approver is the author of this pull request")):
+            with self.subTest(login=login):
+                self.serve(head, login=login, statuses={head: ok})
+                r = self.road("merge_group", self.group(self.base, cand))
+                self.assertEqual(r.jobs["tier"][1]["author"], login)
+                for job in ("attack", "approval"):
+                    self.assertEqual(r.jobs[job][0], "failure" if job == failing else "success", r.jobs[job][3])
+                self.assertIn(words, r.jobs[failing][2]); self.assertIn("left the merge queue", r.jobs[failing][2])
+        self.serve(head, statuses={head: [status("pending", "cannot judge: x", "reviewer-bot", head),
+                                          approval("failure", "refused", "approver-bot", head)] + ok})
+        r = self.road("merge_group", self.group(self.base, cand))
+        for job in ("attack", "approval"):
+            result, _, summary, log = r.jobs[job]
+            self.assertEqual(result, "failure", log)
+            for part in LEFT:
+                self.assertIn(part.format(h=head, what=job), summary)
+            self.assertIn(f"records {'PASS' if job == 'attack' else 'GRANTED'} on {head} with `road/{job}_status.py --apply`", summary)
+            self.assertNotIn("add a line that names", summary)
+
+    def test_trust_narrowed_between_the_pull_requests_road_and_the_merge_is_read_at_the_groups_base(self):
+        repo = os.path.join(self.dir, "repo")
+        os.makedirs(repo); git(repo, "init", "-q", "-b", "main")
+        start = commit(repo, "the start", **{"README.md": "x\n"})
+        commit(repo, "first (#1)", **{"packages/spine/a.py": "1\n"})
+        widened = commit(repo, "second (#2)", **{"packages/spine/a.py": "2\n"})  # two clean landings: PRODUCT widens
+        git(repo, "checkout", "-q", "-b", "change")
+        change = commit(repo, "a change cut here", **{"packages/spine/b.py": "new\n"})
+        git(repo, "checkout", "-q", "main")
+        narrowed = commit(repo, 'Revert "second (#2)"', **{"packages/spine/a.py": "1\n"})
+        road = road_copy(os.path.join(self.dir, "r"), start)
+
+        def plan(base, head, *more, code=0):
+            out = put(self.dir, "out.txt")
+            done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", "merge_group", *more,
+                                   "--base", base, "--head", head, "--repo", repo], capture_output=True, text=True,
+                                  env=dict(os.environ, GITHUB_OUTPUT=out))
+            self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+            with open(out, encoding="utf-8") as fh:
+                return dict(line.rstrip("\n").split("=") for line in fh), done.stdout
+        squash = lambda base, head: git(repo, "commit-tree", git(repo, "merge-tree", "--write-tree", base, head).split("\n")[0],  # noqa: E731
+                                        "-p", base, "-m", "a change (#3)")
+        got, _ = plan(narrowed, squash(narrowed, change), "--for", "road")
+        self.assertEqual((got["attack"], got["attack_after_merge"], got["run_attack"], got["run_fast"]), ("true", "false", "true", "false"))
+        got, _ = plan(widened, squash(widened, change), "--for", "road")   # the control: had main not narrowed
+        self.assertEqual((got["attack"], got["attack_after_merge"]), ("false", "true"))
+        got, _ = plan(narrowed, squash(narrowed, change), "--mode", "QUEUE")  # checks.yml's own plan, unchanged
+        self.assertEqual((got["run_fast"], got["run_attack"]), ("true", "false"))
+        git(repo, "checkout", "-q", "--detach", narrowed)                    # the founder's twin guard judges a group too
+        twin = commit(repo, "a twin", **{"Road/Tier.py": "1\n"})
+        _, said = plan(narrowed, twin, "--for", "road", code=1)
+        self.assertIn("the code-owner file cannot see 1 changed path(s)", said)
+        for event in ("push", "pull_request"):
+            done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", event, "--mode", "QUEUE",
+                                   "--for", "road", "--base", narrowed, "--head", twin, "--repo", repo], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+
+    def test_each_verb_takes_only_its_own_options_and_a_group_never_takes_an_empty_author(self):
+        listed = put(self.dir, "s.json", json.dumps([]))
+        for argv in (["number", "--event", "merge_group"], ["group", "--mode", "QUEUE"], ["attack", "--ref", "x"],
+                     ["approval", "--for", "road"], ["verdict", "--head", SHA], ["plan", "--pull", listed]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                decide.main(argv)
+        for verb, flag in (("attack", ["--attack", "true", "--after", "false"]), ("approval", ["--approval", "true"])):
+            argv = [verb, *flag, "--statuses", listed, "--head", SHA]
+            for author, event, want in (("", "merge_group", 2), (" ", "merge_group", 2), ("x", "merge_queue", 2),
+                                        ("the-maker", "merge_group", 1), ("the-maker", "pull_request_target", 1), ("the-maker", "", 1)):
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(decide.main(argv + ["--author", author, "--event", event]), want, (verb, author, event))
 
 
 class Weekly(unittest.TestCase):
