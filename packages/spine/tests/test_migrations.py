@@ -23,12 +23,17 @@ The laws it holds today:
 """
 from __future__ import annotations
 
+import concurrent.futures
 import contextlib
 import io
+import json
+import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -2437,6 +2442,237 @@ class TestScratchReadinessWait(unittest.TestCase):
         self.assertEqual(tick, 90)
         self.assertEqual(
             out, "db-apply: ✗ the scratch `spine` database never answered\n")
+
+
+#: ISSUE 990's WITNESSES. Each case copies this module, the corpus and the
+#: harness into a temporary tree, plants one fault there and runs
+#: TestMigrationCorpus over that tree in a child process. The planted
+#: version is the copied corpus's highest plus one; every other version is
+#: read from this module's own registries, never written down.
+_WITNESS_MODULE = "packages/spine/tests/test_migrations.py"
+_WITNESS_COPIED = ("packages/__init__.py", "packages/spine/__init__.py",
+                   "packages/spine/tests/__init__.py",
+                   "packages/spine/tests/sqltext.py", "db/apply_harness.py")
+_W_AW = "ALLOWED_WEAKENINGS: dict[str, list[str]] = {\n"
+_W_KW = "KNOWN_WIDENINGS = {\n"
+_W_ALWAYS = "ALTER TABLE spine.events ENABLE ALWAYS TRIGGER zz_witness;\n"
+_W_RLS = "ALTER TABLE spine.events ENABLE ROW LEVEL SECURITY;\n"
+_W_DROP = "ALTER TABLE spine.events DROP CONSTRAINT zz_witness;\n"
+
+
+def _witness_sql(n: str, body: str = "") -> str:
+    return ("-- a witness migration, never applied\nBEGIN;\n" + body
+            + "INSERT INTO spine.schema_migrations (version, file_sha256)\n"
+            f"VALUES ('{n}', 'witness');\nCOMMIT;\n")
+
+
+def _witness_widen(n: str, *words: str) -> str:
+    """Its own vocabulary, stated as ('a') and restated with `words` added."""
+    lits = ", ".join(f"'{w}'" for w in ("a",) + words)
+    return (f"ALTER TABLE spine.zz_witness_{n} ADD CONSTRAINT zz_a "
+            "CHECK (kind IN ('a'));\n"
+            f"ALTER TABLE spine.zz_witness_{n} ADD CONSTRAINT zz_b "
+            f"CHECK (kind IN ({lits}));\n")
+
+
+def _witness_toml(vocabulary: str, stated_at: str, added) -> str:
+    return (f'[[widening]]\nvocabulary = "{vocabulary}"\n'
+            f'stated_at = "{stated_at}"\nadded = {json.dumps(list(added))}\n')
+
+
+def _witness_cases(ctx: dict) -> list:
+    """(id, plant, the sentence it must be refused with, or None for OK).
+    A plant maps a path to its text, or to ("symlink", target); "@module"
+    holds (old, new) edits to the copied module."""
+    n, st = ctx["N"], ctx["stems"]
+    s = f"{n}_witness"
+    sql, led = f"db/migrations/{s}.sql", f"db/migrations/{s}.ledger.toml"
+    vocab = f"spine.zz_witness_{n}.kind"
+    plain, widen = {sql: _witness_sql(n)}, {sql: _witness_sql(n, _witness_widen(n, "b"))}
+    always, drop = {sql: _witness_sql(n, _W_ALWAYS)}, {sql: _witness_sql(n, _W_DROP)}
+    v1 = _witness_toml(vocab, n, ["b"])
+    frozen, weak, zero = max(ALLOWED_WEAKENINGS), min(ALLOWED_WEAKENINGS), min(MIGRATION_ZERO)
+    wide = min(t[0] for t in KNOWN_WIDENINGS)
+    fl, wl, zl, kl = (f"db/migrations/{st[v]}.ledger.toml" for v in (frozen, weak, zero, wide))
+    kw = sorted(t for t in KNOWN_WIDENINGS if t[0] == wide)
+    kw_text = ("# witness: " + " ".join(w for t in kw for w in t[3]) + "\n"
+               + "".join(_witness_toml(t[1], t[2], t[3]) for t in kw))
+
+    def bad(text):
+        return {**plain, led: text}
+
+    def table(stated_at, added, extra=""):
+        return bad(f'[[widening]]\nvocabulary = "{vocab}"\nstated_at = "{stated_at}"\n'
+                   f"added = {json.dumps(added)}\n{extra}")
+    count = f"{s}.sql carries 1 ENABLE ALWAYS TRIGGER; declare always_triggers = 1 in {led}"
+    moved = f"the widening SET moved at {led}:"
+    multi = f"{led} holds a multi-line string delimiter (''' or \"\"\")"
+    wn = f"{led} [[widening]] number 1"
+    return [
+        ("A1", {**always, led: "always_triggers = 1\n"}, None),
+        ("A2", {**always, led: "always_triggers = 2\n"}, count),
+        ("A3", always, count),
+        ("A4", {sql: _witness_sql(n, _W_RLS), led: "enable_rls = 1\n"}, None),
+        ("A5", {fl: "always_triggers = 0\n"},
+         f"{fl} declares always_triggers, and {frozen} is counted only in "
+         "BASE_ALWAYS_TRIGGERS and BASE_ENABLE_RLS (the versions up to "
+         "FROZEN_THROUGH): delete always_triggers from it"),
+        ("A6", {zl: "weakenings = []\n"},
+         f"{zl} is a ledger for migration zero ({zero}), which is exempt "
+         "by name: delete it"),
+        ("A7", {sql: _witness_sql(n, _W_RLS)},
+         f"{s}.sql carries 1 ENABLE ROW LEVEL SECURITY; declare "
+         f"enable_rls = 1 in {led}"),
+        ("W1", {**drop, led: "# witness: the check is re-added stricter\n"
+                'weakenings = ["DROP CONSTRAINT"]\n'}, None),
+        ("W2", drop, f"{s}.sql: L6 — weakening shape(s) not declared in "
+         f"{led}: ['DROP CONSTRAINT'] vs []."),
+        ("W3", {**drop, led: 'weakenings = ["DROP POLICY"]\n'},
+         f"{s}.sql: L6 — weakening shape(s) not declared in {led}: "
+         "['DROP CONSTRAINT'] vs ['DROP POLICY']."),
+        ("W4", {**drop, "@module": [
+            (_W_AW, _W_AW + f'    "{n}": ["DROP CONSTRAINT"],\n')]},
+         f"ALLOWED_WEAKENINGS holds {n}, above FROZEN_THROUGH: the registry "
+         f"is frozen; declare its weakenings in {led} instead"),
+        ("W5", {wl: f"weakenings = {json.dumps(ALLOWED_WEAKENINGS[weak])}\n"},
+         f"{weak} is declared twice: ALLOWED_WEAKENINGS holds it and {wl} "
+         "has weakenings; keep the ledger file and delete the "
+         "ALLOWED_WEAKENINGS key"),
+        ("V1", {**widen, led: "# witness: b joins its vocabulary\n" + v1}, None),
+        ("V2", {**widen, led: "# witness: b\n" + _witness_toml(
+            vocab, f"{int(n) - 1:04d}", ["b"])}, moved),
+        ("V3", {**widen, led: "# witness: c\n" + _witness_toml(vocab, n, ["c"])},
+         moved),
+        ("V4", {sql: _witness_sql(n, _witness_widen(n, "b", "c")),
+                led: "# witness: b and c\n" + _witness_toml(vocab, n, ["c", "b"])},
+         f'{wn}: added must be sorted; write ["b", "c"]'),
+        ("V5", {**widen, led: "# witness: one word joins\n" + v1},
+         f"{n} widens {vocab} (stated at {n}) with ['b'], and {led} does not "
+         "name it on a # line"),
+        ("V6", {**widen, "@module": [
+            (_W_AW, _W_AW + "    # witness: b joins\n" + f'    "{n}": [],\n'),
+            (_W_KW, _W_KW + f'    ("{n}", "{vocab}", "{n}", ("b",)),\n')]},
+         f"KNOWN_WIDENINGS holds a widening at {n}, above FROZEN_THROUGH: the "
+         f"registry is frozen; declare it as a [[widening]] table in {led} "
+         "instead"),
+        ("V7", {kl: kw_text},
+         f"{wide} is declared twice: KNOWN_WIDENINGS holds a widening at it "
+         f"and {kl} has widening; keep the ledger file and delete the "
+         "KNOWN_WIDENINGS tuple"),
+        ("C1", {**plain, led: "# witness cites " + 'named="zz_no_such_probe"\n'},
+         f"['zz_no_such_probe'] are cited in {led} as the re-witness"),
+        ("C2", {**plain, led: "# witness cites " + f'named="{ctx["live"]}"\n'},
+         None),
+        ("L1", bad("weakenings = [\n"), f"{led} does not parse as TOML: fix its syntax"),
+        ("L2", bad("weakening = []\n"),
+         f"{led} names keys the ledger does not know: ['weakening']; the keys "
+         "are weakenings, always_triggers, enable_rls, widening"),
+        ("L3", bad('weakenings = "DROP CONSTRAINT"\n'),
+         f"{led}: weakenings must be a list of strings"),
+        ("L4", bad("always_triggers = true\n"),
+         f"{led}: always_triggers must be a whole number of 0 or more; found True"),
+        ("L5", bad("always_triggers = -1\n"),
+         f"{led}: always_triggers must be a whole number of 0 or more; found -1"),
+        ("L6", bad("weakenings = ['''DROP CONSTRAINT''']\n"), multi),
+        ("L7", bad("weakenings = []  # witness\n"),
+         f"{led} line 1 carries a # after a value: put the reason on its own "
+         "# line"),
+        ("L8", {f"db/migrations/{s}_orphan.ledger.toml": "weakenings = []\n"},
+         f"db/migrations/{s}_orphan.ledger.toml has no "
+         f"db/migrations/{s}_orphan.sql"),
+        ("L9", {**bad("weakenings = []\n"),
+                f"db/migrations/{s}_two.ledger.toml": "weakenings = []\n"},
+         f"{led} and db/migrations/{s}_two.ledger.toml are two ledgers for {n}"),
+        ("L10", table("12", ["b"]), f"{wn}: stated_at must be four digits"),
+        ("L11", table(n, []), f"{wn}: added must not be empty"),
+        ("L12", table(n, ["b", "b"]), f"{wn}: added names a word twice"),
+        ("L13", table(n, ["b"], 'reason = "x"\n'),
+         f"{wn} must hold exactly vocabulary, stated_at and added"),
+        ("L14", bad('weakenings = ["""DROP CONSTRAINT"""]\n'), multi),
+        ("L15", {**plain, f"db/migrations/{n}_Witness.ledger.toml": "weakenings = []\n"},
+         f"db/migrations/{n}_Witness.ledger.toml is not a ledger name"),
+        ("L16", bad('enable_rls = "1"\n'),
+         f"{led}: enable_rls must be a whole number of 0 or more; found '1'"),
+    ]
+
+
+def _witness_tree(dest: pathlib.Path) -> dict:
+    """Copies the corpus and the harness to `dest`; returns the context the
+    cases are computed from."""
+    root = pathlib.Path(__file__).resolve().parents[3]
+    for rel in _WITNESS_COPIED:
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / rel, dest / rel)
+    shutil.copytree(root / "db/migrations", dest / "db/migrations", symlinks=True)
+    stems = {p.name.split("_")[0]: p.name[:-len(".sql")]
+             for p in (dest / "db/migrations").glob("*.sql")}
+    live = sorted(set(re.findall(r'named=["\']([^"\']+)["\']',
+                                 (dest / "db/apply_harness.py").read_text())))
+    return {"N": f"{max(int(v) for v in stems) + 1:04d}", "stems": stems,
+            "live": live[0]}
+
+
+def _witness_targets() -> list:
+    """Every TestMigrationCorpus test but the tuple check, which imports the
+    state model; the copied tree holds no model and no plant touches 0003."""
+    return sorted(t for t in dir(TestMigrationCorpus) if t.startswith("test_")
+                  and t != "test_tuple_checks_match_the_model")
+
+
+def _witness_run(base: pathlib.Path, case, module_text: str, targets) -> tuple:
+    """-> (tests ran, the closing line, the whole output) for one case."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = pathlib.Path(tmp) / "tree"
+        shutil.copytree(base, tree, symlinks=True)
+        text = module_text
+        for old, new in case[1].get("@module", ()):
+            if text.count(old) != 1:
+                raise AssertionError(f"{case[0]}: the module edit is not unique")
+            text = text.replace(old, new)
+        (tree / _WITNESS_MODULE).write_text(text)
+        for rel, content in case[1].items():
+            if rel == "@module":
+                continue
+            (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+            if type(content) is tuple:
+                os.symlink(content[1], tree / rel)
+            else:
+                (tree / rel).write_text(content)
+        proc = subprocess.run(
+            [sys.executable, "-m", "unittest", "-v", *(
+                f"packages.spine.tests.test_migrations.TestMigrationCorpus.{t}"
+                for t in targets)],
+            cwd=tree, capture_output=True, text=True, timeout=600,
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    out = proc.stdout + proc.stderr
+    ran = re.search(r"^Ran (\d+) tests? in ", out, re.M)
+    end = re.search(r"^(OK|FAILED \([^)]*\))$", out, re.M)
+    return int(ran.group(1)) if ran else 0, end.group(1) if end else None, out
+
+
+class TestMigrationLedgerWitness(unittest.TestCase):
+    """Issue 990: a fault planted in a copy of the corpus meets its refusal,
+    and a correct ledger is admitted. Judged by the child's own output, never
+    by its return code: an ERROR is not a refusal."""
+
+    def test_each_planted_fault_meets_its_refusal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp) / "base"
+            cases = _witness_cases(_witness_tree(base))
+            text, targets = pathlib.Path(__file__).read_text(), _witness_targets()
+            self.assertEqual(len(cases), len({c[0] for c in cases}))
+            with concurrent.futures.ThreadPoolExecutor(8) as pool:
+                results = list(pool.map(
+                    lambda c: _witness_run(base, c, text, targets), cases))
+        for (cid, _plant, sentence), (ran, end, out) in zip(cases, results):
+            with self.subTest(case=cid):
+                self.assertGreaterEqual(ran, 1, out[-3000:])
+                if sentence is None:
+                    self.assertEqual("OK", end, out[-3000:])
+                    continue
+                self.assertRegex(end or "", r"^FAILED \(failures=\d+\)$",
+                                 out[-3000:])
+                self.assertIn(sentence, out, out[-3000:])
 
 
 if __name__ == "__main__":
