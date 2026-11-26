@@ -1,10 +1,12 @@
 """The attacker's round two on the web suite's census of expected-failure marks and skips (issue 976, step one).
 
-Each finding is a test that fails on fad0758b, driven through the guard's own entries: `web_marks.census`,
+Each finding was a test that failed on fad0758b, driven through the guard's own entries: `web_marks.census`,
 `web_marks.vitest_collect` and `web_marks.compare`, as the real-tree guard drives them. Every tree is planted in a
-temporary folder, never the real one, and holds fictional code only.
+temporary folder, never the real one, and holds fictional code only. The finding is cured as of round three
+(969d069e); the test stays as the witness of its cure, and requires the refusal or the disagreement at the line
+of the test that never runs.
 
-FINDING BLOCKING: a test registered through a name the reader takes for the file's own (the `test` vitest hands
+FINDING BLOCKING, cured: a test registered through a name the reader takes for the file's own (the `test` vitest hands
 a describe body, an ambient `declare`, a binding taken from `globalThis`) is not a registration to the census, so
 when vitest never collects it, nothing compares it with anything: round one's dead test returns behind one name.
 And a local `it` that does nothing turns every `it(...)` in its file into a test that never runs. Round one's
@@ -35,7 +37,9 @@ def _plant(files):
 
 
 class ShadowedNameTest(unittest.TestCase):
-    """FINDING BLOCKING (issue 976): a test behind a name the reader takes for the file's own never runs unseen.
+    """FINDING BLOCKING (issue 976), cured at round three: a test behind such a name is refused or named at its line.
+
+    What follows is the finding as it stood on fad0758b.
 
     Where: `packages/spine/tests/web_marks.py`, `_READER`, `vitestRoot`: a name is vitest's only where the file
     binds it to nothing or to an import from `vitest`. Any other binding of `it`, `test`, `describe` or `suite`
@@ -101,7 +105,7 @@ class ShadowedNameTest(unittest.TestCase):
                 names = [t.name for t in collected.tests if t.file == path]
                 self.assertEqual(len(names), 1, f"precondition: vitest collects only the passing test: {names}")
                 self.assertTrue(names[0].endswith("runs"), names)
-                refused = [str(r) for r in census.refusals if r.path == path]
+                refused = [str(r) for r in census.refusals if r.path == path and r.line == dead]
                 named = [str(r) for r in disagreements if r.path == path and r.line == dead]
                 self.assertTrue(
                     refused or named,
