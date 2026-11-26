@@ -306,7 +306,7 @@ class CodeOwners(Tmp):
             self.assertIn(want, patterns)
         for want in ("/road/scan.py", "/road/trust.py", "/.claude/", "**/.claude/", "**/.mcp.json", "**/.codex/"):
             self.assertIn(want, patterns)
-        self.assertIn("/road/", patterns)  # #959, the attack's lines A and C: all of road/ is his but what the map hands over
+        self.assertIn("/road/", patterns)  # #959, the attacks' lines A and C: all of road/ is his
         for gone in ("/.github/", "/evals/run_evals.py", "**/.gitignore", "/PROMPTS_RATIFICATION.md",
                      "/packages/spine/tests/test_prompts.py", "/db/apply_harness.py",
                      "/packages/spine/tests/test_policy_floors.py", "/design/console/DESIGN.md"):
@@ -330,7 +330,7 @@ class CodeOwners(Tmp):
                 "docs/claude-notes.md", "AGENTS.override.txt", "road/attack_identity.toml", "APPROVAL.md",
                 "road/approval_identity.toml", "road/approval_status.py", "road/suite.py", ".github/workflows/checks.yml",
                 ".github/actions/x/action.yml", ".github/workflows/new.yml",
-                # #959, road/: his but for the names the map hands over, and nothing inside a handed-over name is handed
+                # #959, road/: all of it his, the runner's folder too (the second attack)
                 "road/new.py", "road/scan/__init__.py", "road/__pycache__/scan.cpython-312.pyc", "road/json.py",
                 "road/suite.py/x", "road/suite.pyc", "road/suite/__init__.py", "road/runner.py", "road/runner/x.py",
                 "road/runner/guest-image/x/y.sh", "road/runner/.gitattributes", "road/runner/CLAUDE.md",

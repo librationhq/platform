@@ -30,8 +30,7 @@ WALLS = {
                   "road/**",  # and everything else under road/: his, all of it (the second attack, A2.1 and C4)
                   ".github/workflows/**"],  # every workflow file (line B, B-1): until the organisation rule requires
                                             # the two workflow files from main, a workflow can answer for `road`
-    # the handed-over files of road/, by name (none is imported by a rule program, none is named like a module that
-    # could be loaded in a rule program's place: TheMap below), and the folder of the protected runner
+    # the other checks: no file of road/ (all of it is his, the second attack)
     "WALL-CHECKS": [".github/**", "evals/run_evals.py",
                     "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore"],
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
@@ -403,7 +402,7 @@ class OnePath(unittest.TestCase):
         (".claude/hooks/x.sh", SAF, "WALL-RULE"),          # code that runs in a session: attacked, and his
         (".Claude/Settings.json", SAF, "WALL-RULE"),
         ("web/.MCP.json", SAF, "WALL-RULE"),
-        ("road/.mcp.json", SAF, "WALL-RULE"),              # under a handed-over folder: still his
+        ("road/.mcp.json", SAF, "WALL-RULE"),              # under road/: his
         (".github/.codex/config.toml", SAF, "WALL-RULE"),
         ("road/x/.claude/settings.json", SAF, "WALL-RULE"),
         ("docs/mcp.json", SA, "UNKNOWN"),  # a file that only looks like it: not a wall; unknown, so the full weight
@@ -473,7 +472,7 @@ class OnePath(unittest.TestCase):
         ("docs/APPROVAL.md", NONE, "PROSE"),
         ("road/suite.py", SAF, "WALL-RULE"),
         ("road/check-fast", SAF, "WALL-RULE"),
-        ("road/tier.py.bak", SAF, "WALL-RULE"),           # under road/, his unless handed over by name
+        ("road/tier.py.bak", SAF, "WALL-RULE"),           # under road/: his
         (".github/workflows/checks.yml", SAF, "WALL-RULE"),
         (".github/workflows/lint.yml", SAF, "WALL-RULE"),             # a new workflow: his (B-1)
         (".github/actions/x/action.yml", SAP, "WALL-CHECKS"),          # the rest of .github/ is an approver's
@@ -535,7 +534,7 @@ class OnePath(unittest.TestCase):
         (T + ".gitattributes", SAF, "WALL-RULE"),
         (".lfsconfig", SAF, "WALL-RULE"),                       # it steers the lfs filter the agents' machine requires
         ("web/src/.lfsconfig", SAF, "WALL-RULE"),
-        ("road/.gitattributes", SAF, "WALL-RULE"),              # under a handed-over folder: still his
+        ("road/.gitattributes", SAF, "WALL-RULE"),              # under road/: his
         # #916's and #954's road/runner/: his, as all of road/ (the second attack)
         ("road/runner/guest-fixture/provision/provision.py", SAF, "WALL-RULE"),
         ("road/runner/guest-fixture/provision/README.md", SAF, "WALL-RULE"),
