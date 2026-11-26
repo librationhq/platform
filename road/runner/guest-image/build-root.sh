@@ -64,13 +64,11 @@ if test "$kind" = workload; then
     test -x /var/tmp/libration-build/web/node_modules/.bin/vitest
     mv /var/tmp/libration-build/web/node_modules /opt/libration/node_modules
     rm -rf /var/tmp/libration-build
-    install -d /run
-    touch /run/docker.sock
 else
     test "$kind" = guest
     /usr/sbin/groupadd -g 1000 libration-job
     /usr/sbin/useradd -u 1000 -g 1000 -d /var/lib/libration-job -m -s /usr/sbin/nologin libration-job
-    /usr/sbin/passwd -l root
+    /usr/bin/passwd -l root
     printf 'libration-job:100000:65536\n' > /etc/subuid
     printf 'libration-job:100000:65536\n' > /etc/subgid
     chmod 0700 /var/lib/libration-job
