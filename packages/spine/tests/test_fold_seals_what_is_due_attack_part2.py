@@ -6,9 +6,9 @@ reviewer's own modules, `..._attack_r1.py` to `..._attack_r3.py` and
   F5  D7 run under a CORRECT product that is slow inside the beat that
       would decide: beat 2's discovery passes take twenty-one seconds, so
       pass 1e runs after her callback's moment and, rightly, hands nobody
-      over. D7 decides the handover when beat 2 BEGINS with ten seconds of
-      her lead left, so it names this correct product broken ("did not hand
-      her to the on-call"). The property this rests on: D7 names the
+      over. Round one's D7 decided the handover when beat 2 BEGAN with ten
+      seconds of her lead left, so it named this correct product broken
+      ("did not hand her to the on-call"). The property this rests on: D7 names the
       handover's failure by those words, and says "decided nothing" where a
       run decided nothing. (Round two: F5 now asks for that sentence itself,
       so no OTHER sentence that names the product can fire on its road
@@ -16,20 +16,28 @@ reviewer's own modules, `..._attack_r1.py` to `..._attack_r3.py` and
   F6  D6 run by a correct product on a run held seventy seconds before beat
       1 (her callback's moment and her first deadline both pass before the
       beat that discovers her): a correct product pages the on-call for the
-      missed first deadline in that beat, and D6's first check, which it
-      calls true at any speed, names the product.
+      missed first deadline in that beat, and round two's D6 named the
+      product by its first check, which it called true at any speed.
   F7  D7 the same, held ninety seconds before beat 1: beat 1 pages for the
       missed first deadline and seals her callback, beat 2 contacts her
-      automatically, and D7's first check ("never both a page and an
-      automatic contact", called true at any speed) names the product.
+      automatically, and round two's D7 named the product by its first
+      check ("never both a page and an automatic contact", called true at
+      any speed).
   F8  D7 run by a correct product that is slow between pass 1e's re-read and
       its write in beat 2: the re-read sees her still ahead, the write lands
       after her moment, and 0146's guard rightly refuses it (the product
-      records that refusal, as it records every refusal); D7's first check
-      ("no refusal of her episode", called true at any speed) names the
-      product.
+      records that refusal, as it records every refusal); round two's D7
+      named the product by its first check ("no refusal of her episode",
+      called true at any speed).
   For F5 to F8 the one true failure is the run's own: D6 says it "proved
-  nothing" and D7 that it "decided nothing", with the numbers.
+  nothing" and D7 that it "decided nothing", with the numbers. Each test
+  below holds that, whatever the witnesses' words were when it was found.
+  F9  (round three; it passes) D6 run under a BROKEN product (pass 1e moves
+      her in the beat that discovered her) on a run held nine seconds
+      before beat 1, so her moment has passed when beat 1 discovers her and
+      the break cannot show: D6 must not pass. The suite held D6's last
+      guard (her lead read from the guard's stamp of her discovery) by no
+      other test: with that read removed, every other module stays green.
 
 The slow product is built here in-process (the handoff module's own
 nomination wrapped; no product file is touched). Every identity, campus and
@@ -41,6 +49,10 @@ import unittest
 from unittest import mock
 
 from packages.spine import worker
+# imported by name, not only loaded by a string, so the road's fast checks
+# see that this module reaches the database (through the witnesses' own
+# `db_util`) and leave it to the suite
+from packages.spine.tests import test_fold_seals_what_is_due  # noqa: E402,F401
 
 _D6 = ("packages.spine.tests.test_fold_seals_what_is_due.FoldSealsWhatIsDue."
        "test_D6_a_callback_ahead_by_less_than_one_beat_is_never_manual")
@@ -61,15 +73,30 @@ def _handoff():
 
 class TheWitnessNeverBlamesACorrectProduct(unittest.TestCase):
 
+    def test_F9_d6_never_passes_a_broken_product_on_a_run_that_lost_its_lead(self):  # noqa: E501
+        """The matrix's own cell (`cell`, its broken D6 product), nine
+        seconds before beat 1: one second past D6's eight-second lead. The
+        break moves her only while her callback is ahead, so on this run it
+        does nothing visible, and every beat after is quiet. PROPERTY: D6
+        never passes a run that proved nothing about a lead shorter than a
+        beat: it says so, or names the product."""
+        from packages.spine.tests import test_fold_seals_what_is_due_matrix as m
+        outcome, said = m.cell("D6", True, "before_beat", 1, m._lead("D6") + 1)
+        print(f"F9: D6 broken, {m._lead('D6') + 1} s before beat 1: {outcome}: "
+              f"{said[:300]}", flush=True)
+        self.assertIn(outcome, ("undecided", "named"),
+                      "D6 passed a broken product on a run whose lead was lost "
+                      f"before beat 1: {outcome}")
+
     def test_F5_d7_calls_a_correct_product_slow_inside_beat_2_broken(self):  # noqa: E501
         """The correct product, slow: the handoff organ's first nomination
         (pass 1, discovery) takes `SLOW` seconds in its second run, which is
         beat 2's, and nothing else changes. Pass 1e then runs with her
         callback no longer ahead and leaves her waiting, as a correct pass
-        must; her callback seals, she binds and is contacted. D7 began beat 2
-        with about twenty seconds of her lead left, decides the handover on
-        that, and fails saying the product "did not hand her to the
-        on-call". PROPERTY: a witness never tells its reader a correct
+        must; her callback seals, she binds and is contacted. Round one's D7
+        began beat 2 with about twenty seconds of her lead left, decided the
+        handover on that, and failed saying the product "did not hand her to
+        the on-call". PROPERTY: a witness never tells its reader a correct
         product failed: where the pass that would hand her over may have run
         after her moment, the run decided nothing, and D7 says so."""
         H = _handoff()
@@ -130,8 +157,9 @@ class TheWitnessNeverBlamesACorrectProduct(unittest.TestCase):
         passed when beat 1 discovers her. A correct product leaves her
         waiting on her callback and pages the on-call for the missed first
         deadline (0127: an overdue first deadline owes a page), and seals
-        her callback in the same beat. D6's first check counts that page
-        and says beat 1 "did not leave it waiting on her callback".
+        her callback in the same beat. Round two's D6 counted that page in
+        its first check and said beat 1 "did not leave it waiting on her
+        callback".
         PROPERTY: a witness never tells its reader a correct product
         failed: this run proved nothing about a lead shorter than a beat,
         and D6 says so."""
@@ -150,9 +178,10 @@ class TheWitnessNeverBlamesACorrectProduct(unittest.TestCase):
         beat 1: beat 1 discovers her after her moment and her first
         deadline, pages the on-call for the missed deadline and seals her
         callback; beat 2 binds her and contacts her automatically, as a
-        correct product must. D7's first check, "never both a page and an
-        automatic contact", says beat 2 "paged twice, both paged and
-        contacted her, or its handoff organ was refused on her episode".
+        correct product must. Round two's D7, by its first check "never both
+        a page and an automatic contact", said beat 2 "paged twice, both
+        paged and contacted her, or its handoff organ was refused on her
+        episode".
         PROPERTY: a witness never tells its reader a correct product
         failed: this run decided nothing, and D7 says so."""
         result, said, beats = self._held_before_beat_1(_D7, HELD_D7)
@@ -172,8 +201,8 @@ class TheWitnessNeverBlamesACorrectProduct(unittest.TestCase):
         reads the clock after her moment. 0146's arm admits the move only
         while her origin is ahead of the write's moment, so the guard
         refuses it, and the organ records the refusal, as it records every
-        refusal. D7's first check says beat 2's "handoff organ was refused
-        on her episode". PROPERTY: a witness never tells its reader a
+        refusal. Round two's D7 said by its first check that beat 2's
+        "handoff organ was refused on her episode". PROPERTY: a witness never tells its reader a
         correct product failed: beat 2 ended after her moment, so this run
         decided nothing, and D7 says so."""
         H = _handoff()

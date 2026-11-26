@@ -21,6 +21,10 @@ import importlib
 import time
 import unittest
 from unittest import mock
+# imported by name, not only loaded by a string, so the road's fast checks
+# see that this module reaches the database (through the witnesses' own
+# `db_util`) and leave it to the suite
+from packages.spine.tests import test_fold_seals_what_is_due  # noqa: E402,F401
 
 _D6 = ("packages.spine.tests.test_fold_seals_what_is_due.FoldSealsWhatIsDue."
        "test_D6_a_callback_ahead_by_less_than_one_beat_is_never_manual")
