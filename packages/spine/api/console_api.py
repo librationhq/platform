@@ -3186,6 +3186,14 @@ class AckIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+#: Routine error sentence (the hand's, inside approved behaviour; #547): the
+#: 409 for a seat repeating its own committed acknowledgement. It names only
+#: the asker, and keeps "already acknowledged".
+PAGE_ALREADY_ACKNOWLEDGED_BY_THIS_SEAT = (
+    "This seat already acknowledged this page; the acknowledgment is "
+    "recorded in its name. Nothing more was written.")
+
+
 @router.post("/pages/{page_id}/acknowledge")
 def console_acknowledge_page(
     page_id: uuid.UUID, body: AckIn,
@@ -3214,11 +3222,16 @@ def console_acknowledge_page(
     (`_FLAT_MISS_PAGE`, asked of the database here because the store raises
     one `ValueError` for absent-and-answered both — the approve route's
     measured reason: string-matching would make the 404/409 boundary a
-    property of prose); a page already answered → 409 carrying the store's
-    own sentence, which names nobody. **The residual, named:** a page
-    answered between the ask and the act lands as that same 409 — honest,
-    since the sentence says what actually happened; nothing deletes a page
-    row, so the reverse race cannot fire.
+    property of prose); a page already answered → 409. A seat repeating
+    its own committed act (a retry after a lost reply, or a double press)
+    is told so (`PAGE_ALREADY_ACKNOWLEDGED_BY_THIS_SEAT`, #547): the page's
+    `acked_by` is read after the store refused, and compared exactly with
+    this seat's handle. Any other seat, a handle differing only in letter
+    case included, still gets the store's own sentence, which names
+    nobody. **The residual, named:** a page answered between the ask and
+    the act lands as that same 409 — honest, since the sentence says what
+    actually happened; nothing deletes a page row, so the reverse race
+    cannot fire.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
@@ -3233,6 +3246,17 @@ def console_acknowledge_page(
                              page_id=str(page_id),
                              actor_ref=operator.handle)
         except ValueError as e:
+            # Read after the store's transaction ended: `acked_by` has one
+            # writer and is set once, so this sees the committed answer.
+            with conn.cursor() as cur:
+                cur.execute("SELECT acked_by FROM spine.pages WHERE "
+                            "tenant_id = %s AND page_id = %s",
+                            (tenant_id, str(page_id)))
+                row = cur.fetchone()
+            if row is not None and row[0] == operator.handle:
+                raise HTTPException(
+                    status_code=409,
+                    detail=PAGE_ALREADY_ACKNOWLEDGED_BY_THIS_SEAT) from None
             raise HTTPException(status_code=409, detail=str(e)) from None
     # The witnessed name rides back so the surface can say who answered
     # without re-asking — the server's own answer, never the client's claim.
