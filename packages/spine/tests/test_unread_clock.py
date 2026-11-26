@@ -706,7 +706,9 @@ class TheLaneCountsAtShowing(_Campus):
         """PROPERTY (decision 2): D2 is served for a card only while nobody
         has opened it, read at the moment the lane is read; an opened card
         is marked opened with no D2; a card that has reached a terminal is
-        not listed (its words are not served, and it no longer waits)."""
+        listed with its own state word (its base, in the machine voice) and
+        no D2, so the on-call sees what became of each report the page named
+        (its words are no longer served, and it no longer waits)."""
         a, b, c = (self.web(who=f"{n}@example.edu") for n in ("a", "b", "c"))
         for card in (a, b, c):
             self.age(card, M + 1)
@@ -721,8 +723,14 @@ class TheLaneCountsAtShowing(_Campus):
         self.assertEqual(lane.status_code, 200, lane.text)
         rows = {x["card_id"]: x for u in lane.json()["unread"]
                 for x in u["cards"]}
-        self.assertEqual(set(rows), {a, b}, "a closed card is still listed")
-        self.assertEqual((rows[a]["opened"], rows[a]["reason"]), (True, ""))
+        self.assertEqual(set(rows), {a, b, c},
+                         "a report the page named is missing from its list")
+        self.assertEqual((rows[c]["closed"], rows[c]["reason"]),
+                         ("closed_not_campus", ""),
+                         "a closed report is not shown as closed")
+        self.assertEqual((rows[a]["opened"], rows[a]["reason"],
+                          rows[a]["closed"]), (True, "", None))
+        self.assertIsNone(rows[b]["closed"])
         self.assertFalse(rows[b]["opened"])
         self.assertRegex(rows[b]["reason"],
                          r"^Nobody has opened this report for \d+ minutes\.$")
@@ -1399,6 +1407,179 @@ class TheBeatEndsAPageEmptiedByAClosedCard(_Campus):
         self._sign_in()
         owed = self.client.get("/api/console/pages/manual-required").json()
         self.assertNotIn(page[0], [p["page_id"] for p in owed["pages"]])
+
+
+# ── F53 · a page does not end while its counted queue is in line ────────
+class AQueueKeepsItsPageOwed(_Campus):
+    def test_F53_a_page_whose_counted_queue_is_still_in_line_does_not_end(self):
+        """PROPERTY (the reviewer's R6): a page that names a report and
+        counted a queued one stays owed while the queued report is still in
+        the door's queue, even once a seat opens the named report: past its
+        ack clock it is sealed stale like any page nobody answered."""
+        fillers = [self.web(f"filler {i}", who=f"q{i}@example.edu")
+                   for i in range(20)]
+        r = self.client.post("/api/reports",
+                             json={"reporter_ref": "queued@example.edu",
+                                   "content_text": "He is hitting me now"})
+        self.assertEqual(r.json()["disposition"], "queued", r.text)
+        self.age(fillers[0], M + 1)
+        self.age_queued(M + 1)
+        self.beat(BUSINESS)
+        [page] = self.unread_pages()
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 1)
+        self.assertIn("1 member report(s) waited", texts[0])
+        self.assertIn("and 1 more wait in line", texts[0],
+                      "not the state this test is about")
+        self.open_card(fillers[0])
+        self.assertEqual(self._q(
+            "SELECT ended_at IS NULL FROM spine.unread_batches WHERE "
+            "tenant_id = %s AND batch_id = %s", T1, page[1]), [(True,)],
+            "the page ended while the queued report it counted is in line")
+        self.age_unread_pages(R + 1)
+        self.beat(BUSINESS)
+        self.assertEqual(self._q(
+            "SELECT stale_sealed_at IS NOT NULL FROM spine.pages WHERE "
+            "tenant_id = %s AND page_id = %s", T1, page[0]), [(True,)],
+            "a page whose queued report still waits was let off its ack "
+            "clock")
+
+
+# ── F54 · the beat ends a page before it takes a report in ───────────────
+class TheBeatEndsBeforeItTakesIn(_HeldAndOpened):
+    def test_F54_a_report_due_in_the_beat_a_closed_card_emptied_an_untried_page_gets_its_own_page(self):
+        """PROPERTY (the reviewer's R13; failure mode 3.2): a held page's
+        only report is closed as not the campus's, and in the next beat
+        another report falls due. The beat ends the emptied page FIRST, so
+        the new report gets a page of its own, with its own ack clock and
+        its own text, and never rides the old page."""
+        self.addCleanup(self._freeze, False)
+        self._freeze(True)
+        first = self.web(who="first@example.edu")
+        self.age(first, M + 1)
+        self.beat(None)
+        [old] = self.unread_pages()
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{first}/not-campus",
+                             json={"reason": "a fictional campus test"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.client.cookies.clear()
+        later = self.web(who="later@example.edu")
+        self.age(later, M + 1)
+        self._freeze(False)
+        self.beat(None)
+        pages = self.unread_pages()
+        self.assertEqual(len(pages), 2,
+                         "the new report rode the page a closed card emptied")
+        self.assertEqual(self.batch_cards(old[1]), {first})
+        self.assertEqual(self.batch_cards(pages[1][1]), {later})
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 1)
+        self.assertIn(pages[1][0], texts[0])
+        self.assertEqual(self._q(
+            "SELECT ended_at IS NOT NULL FROM spine.unread_batches WHERE "
+            "tenant_id = %s AND batch_id = %s", T1, old[1]), [(True,)])
+
+
+# ── F55 · the stale arm re-reads the end under the page's lock ───────────
+class _HeldAfterTheStalePick(psycopg.Cursor):
+    """A worker's cursor that, once the page lane's stale arm has picked its
+    overdue pages, stops until told to go: the stand-in for an open landing
+    between that pick and the seal."""
+
+    reached = None
+    go = None
+
+    def execute(self, query, params=None, **kwargs):
+        out = super().execute(query, params, **kwargs)
+        cls = type(self)
+        # the page lane's stale arm, and nothing else (the escalation
+        # sweep's overdue reads run earlier in the beat)
+        if (cls.go is not None and "ack_deadline < now()" in str(query)
+                and "SELECT page_id, subject_kind, subject_id" in str(query)):
+            cls.reached.set()
+            cls.go.wait(120)
+        return out
+
+
+class TheStaleArmRereadsTheEnd(_Campus):
+    def test_F55_an_open_between_the_stale_pick_and_the_seal_leaves_no_stale_seal(self):
+        """PROPERTY (the reviewer's residual): the stale arm picks an overdue
+        page, and before it seals, a seat opens the page's only report (the
+        open ends the page). The arm re-reads the end under the page's lock
+        and seals nothing: the record never says a page went stale after
+        everything it named was opened."""
+        card = self.web()
+        self.age(card, M + 1)
+        self.beat(BUSINESS)
+        [page] = self.unread_pages()
+        self.age_unread_pages(R + 1)
+        held = self.second_connection(cursor_factory=_HeldAfterTheStalePick)
+        self.addCleanup(held.close)
+        _HeldAfterTheStalePick.reached = threading.Event()
+        _HeldAfterTheStalePick.go = threading.Event()
+        errors = []
+
+        def run():
+            try:
+                self.beat(BUSINESS, conn=held)
+            except Exception as exc:  # noqa: BLE001 — reported below
+                errors.append(repr(exc))
+        worker_thread = threading.Thread(target=run)
+        worker_thread.start()
+        try:
+            self.assertTrue(_HeldAfterTheStalePick.reached.wait(120),
+                            "the stale arm never picked its pages")
+            self.open_card(card)
+        finally:
+            _HeldAfterTheStalePick.go.set()
+            worker_thread.join(120)
+            _HeldAfterTheStalePick.go = None
+        self.assertEqual(errors, [])
+        self.assertEqual(self._q(
+            "SELECT ended_at IS NOT NULL FROM spine.unread_batches WHERE "
+            "tenant_id = %s AND batch_id = %s", T1, page[1]), [(True,)],
+            "not the state this test is about: the open did not end it")
+        self.assertEqual(self._q(
+            "SELECT stale_sealed_at IS NULL FROM spine.pages WHERE "
+            "tenant_id = %s AND page_id = %s", T1, page[0]), [(True,)],
+            "the stale arm sealed a page after everything it named was "
+            "opened")
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND literal = 'page.stale_escalated' AND payload->>'page_id' = "
+            "%s", T1, page[0]), [(0,)])
+
+
+# ── F56 · the queue's read says whether its open can succeed ────────────
+class TheQueueSaysWhereTheOpenCanSucceed(_Campus):
+    def test_F56_the_queue_marks_a_report_no_ordinary_door_marked_as_not_openable(self):
+        """PROPERTY: the queue's read says, for each row, whether the open
+        can succeed (an ordinary member door marked the report) and whether
+        it was already opened. A `member_web` report with no door mark (a
+        row from before this change, or a later door) is not openable, so
+        the console does not offer an open that can only miss."""
+        from packages.spine.intake.damper import submit_report
+        out = submit_report(
+            self.conn, tenant_id=T1, source_channel="member_web",
+            reporter_ref="elsewhere@example.edu",
+            verification_tier="unverified",
+            content_text="He is hitting me", occurred_at=None,
+            provenance={"source": "member_web", "chain": "direct"})
+        unmarked, marked = out["card_id"], self.web()
+        self._sign_in()
+        rows = {r["card_id"]: r for r in
+                self.client.get("/api/console/queue").json()["rows"]}
+        self.assertEqual((rows[marked]["openable"], rows[marked]["opened"]),
+                         (True, False))
+        self.assertEqual(rows[unmarked]["openable"], False,
+                         "the queue offers an open that can only miss")
+        r = self.client.post(f"/api/console/cards/{marked}/open", json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        rows = {r["card_id"]: r for r in
+                self.client.get("/api/console/queue").json()["rows"]}
+        self.assertTrue(rows[marked]["opened"],
+                        "after a re-read the queue does not say it was opened")
 
 
 # ── F36 · the wire is never blamed for the database ──────────────────────

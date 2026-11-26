@@ -94,4 +94,42 @@ describe('issue 892 — the desk opens a report on the queue’s row', () => {
     const desk = view.getByText('A fictional desk note').closest('.esccard')
     expect(desk?.querySelector('button')).toBeNull()
   })
+
+  it('the open is offered only where the queue’s read says it can succeed', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({
+      rows: [{ ...row(CARD, 'member_web', WORDS), openable: true, opened: false },
+             { ...row(OTHER, 'member_web', 'A report from before the door mark'),
+               openable: false, opened: false }],
+      total: 2, assist_banner: null,
+      backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null,
+                 waiting_deferred: 0 },
+    }))
+    const view = render(<main className="console"><Storm /></main>)
+    expect((await view.findAllByRole('button', { name: 'Open this report' })).length).toBe(1)
+    const unmarked = view.getByText('A report from before the door mark').closest('.esccard')
+    expect(unmarked?.querySelector('button')).toBeNull()
+  })
+
+  it('a report the queue’s read says was opened offers no open and says it is opened', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({
+      rows: [{ ...row(CARD, 'member_sms', WORDS), openable: true, opened: true }],
+      total: 1, assist_banner: null,
+      backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null,
+                 waiting_deferred: 0 },
+    }))
+    const view = render(<main className="console"><Storm /></main>)
+    await view.findByText(WORDS)
+    expect(view.queryByRole('button', { name: 'Open this report' })).toBeNull()
+    expect(view.getByText(WORDS).closest('.esccard')?.textContent).toContain('opened')
+  })
+
+  it('a second seat’s open is told the report had already been opened', async () => {
+    wire(() => json({ card_id: CARD, opened_by: 'dean-rivera', first: false,
+                      words: WORDS, withheld: false, shredded: false }))
+    const view = render(<main className="console"><Storm /></main>)
+    fireEvent.click(await view.findByRole('button', { name: 'Open this report' }))
+    await waitFor(() => expect(
+      view.getByText(WORDS).closest('.esccard')?.textContent).toContain('already opened'))
+    expect(view.container.textContent).not.toContain('dean-rivera')
+  })
 })

@@ -104,6 +104,21 @@ describe('issue 892 — the dispatch lane lists unread reports and opens only on
     expect(view.container.textContent).toContain('1 more wait')
   })
 
+  it('a report the page named that has since closed is listed by its state, with no open and no D2', async () => {
+    const closed = lane()
+    closed.unread![0].cards[1] = { ...closed.unread![0].cards[1], reason: '',
+                                   closed: 'closed_not_campus' }
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+      JSON.stringify(closed),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    const view = render(<main className="console"><Dispatch seat={SEAT} /></main>)
+    await waitFor(() => expect(view.getByText('closed_not_campus')).toBeTruthy())
+    const row = view.getByText('closed_not_campus').closest('li')
+    expect(row?.textContent).toContain(OTHER)
+    expect(row?.textContent).not.toContain('Nobody has opened')
+    expect(row?.querySelector('button')).toBeNull()
+  })
+
   it('no seat, no open button', async () => {
     wire()
     const view = render(<main className="console"><Dispatch seat={null} /></main>)
