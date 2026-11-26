@@ -18,6 +18,12 @@ jobs:
     env:
       PLATFORM_BUILDER_PRIVATE: ${{ github.event.repository.private }}
     steps:
+      - name: Install the signed Ubuntu bootstrap package
+        working-directory: /
+        run: |
+          apt=(/usr/bin/sudo -n /usr/bin/apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          "${apt[@]}" -o APT::Update::Error-Mode=any update
+          "${apt[@]}" --yes --no-remove --no-install-recommends install mmdebstrap=1.5.7-3
       - name: Read protected builder files and source history
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

@@ -78,13 +78,12 @@ class TheConfidentPathIsGradedOnItsClaims(unittest.TestCase):
             cases.write_text(json.dumps({"cases": [case, *following_cases]}),
                              encoding="utf-8")
             out = pathlib.Path(folder, "out.json").resolve()
-            real_write_text = pathlib.Path.write_text
+            real_replace = os.replace
 
-            def write_text(path, *args, **kwargs):
-                written = real_write_text(path, *args, **kwargs)
-                if path == out:
-                    published.append(path.read_bytes())
-                return written
+            def replace(source, destination, *args, **kwargs):
+                real_replace(source, destination, *args, **kwargs)
+                if pathlib.Path(destination) == out:
+                    published.append(out.read_bytes())
 
             env = {**placeholders, "SPINE_DATABASE_URL": db_util.DSN,
                    "TRANCHE_FILES": str(cases), "TRANCHE_OUT": str(out)}
@@ -92,16 +91,22 @@ class TheConfidentPathIsGradedOnItsClaims(unittest.TestCase):
                     mock.patch.dict(BUDGETS, {"card_landing_seconds": 3600.0}), \
                     mock.patch.object(rt.worker, "assemble_understanding", assemble), \
                     mock.patch.object(rt, "understand_and_route", walk), \
-                    mock.patch.object(pathlib.Path, "write_text", write_text):
+                    mock.patch.object(os, "replace", replace):
                 self.assertEqual(rt.main(), 0)
             final = out.read_bytes()
         # The path under test: confident and unlanded.
         self.assertEqual([(w["route"], w["landed"]) for w in walked],
                          [("continue", False)])
         self.assertGreaterEqual(len(published), 2)
+        self.assertEqual(published[-1], final)
+        checkpoint, summary = map(json.loads, published[-2:])
+        self.assertNotIn("ran_at", checkpoint)
+        self.assertIn("ran_at", summary)
+        for field in ("results", "stop", "stop_diagnosis"):
+            self.assertEqual(checkpoint[field], summary[field])
         for publication in [*published, final]:
             self.assertNotIn(RATIONALE.encode(), publication)
-        return json.loads(final)
+        return summary
 
     def test_a_CORRECT_confident_location_answer_is_saved_as_PASSED(self):
         case = {"id": "fictional.confident.location", "report": REPORT,

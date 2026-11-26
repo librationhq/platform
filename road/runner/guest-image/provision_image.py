@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 import recipe
 from artifact_metadata import REPOSITORY, WORKFLOW
+from database_image import database_ref, image_assignment
 from recipe import checked, digest, sha, write_json
 
 
@@ -26,7 +27,7 @@ KEYS = {'debian': 'https://ftp-master.debian.org/keys/archive-key-13.asc',
         'docker': 'https://download.docker.com/linux/debian/gpg'}
 IMAGES = {'python': 'docker.io/library/python', 'node': 'docker.io/library/node',
           'postgres': 'docker.io/pgvector/pgvector'}
-TOOLS = (*(name for name in recipe.TOOLS if name != 'mmdebstrap'), 'apt-get', 'apt-cache', 'dpkg-deb',
+TOOLS = (*recipe.TOOLS, 'apt-get', 'apt-cache', 'dpkg-deb',
          'curl', 'gpg', 'node', 'npm', 'skopeo', 'tar', 'newuidmap', 'newgidmap')
 NATIVE_PACKAGES = {'mmdebstrap': ('1.5.7-3', 'all'), 'umoci': ('0.4.7+ds-4', 'arm64')}
 DB_FILES = ('packages/spine/tests/db_util.py', 'db/apply_harness.py')
@@ -115,22 +116,8 @@ def prefetch(repo):
     prefetch_files(repo, plan, env)
 
 
-def assigned(contents, variable):
-    tree = ast.parse(contents)
-    candidates = [stmt.value for stmt in tree.body if isinstance(stmt, ast.Assign)
-                  and any(isinstance(target, ast.Name) and target.id == variable for target in stmt.targets)]
-    checked(len(candidates) == 1, 'expected one protected database image assignment')
-    return candidates[0], tree
-
-
-def database_ref(contents, variable='IMAGE'):
-    node, _ = assigned(contents, variable)
-    checked(isinstance(node, ast.Constant) and isinstance(node.value, str), 'expected a literal database reference')
-    return node.value
-
-
 def oracle_ref(contents, shared):
-    node, tree = assigned(contents, 'IMAGE')
+    node, tree = image_assignment(contents)
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     call = ast.parse('test_database_image(ROOT.parent)', mode='eval').body
@@ -301,10 +288,27 @@ def download_key(url, scratch, fingerprint, env):
     gpg.mkdir(mode=0o700, exist_ok=True)
     listing = run('gpg', '--batch', '--no-options', '--homedir', gpg, '--with-colons', '--show-keys', destination,
                   env=env, text=True, stdout=subprocess.PIPE).stdout.splitlines()
-    primary = [listing[i + 1].split(':')[9] for i, line in enumerate(listing)
-               if line.startswith('pub:') and i + 1 < len(listing) and listing[i + 1].startswith('fpr:')]
-    checked(sum(line.startswith('pub:') for line in listing) == 1 and primary == [fingerprint],
-            'public APT key differs from the approved primary fingerprint')
+    error = f'{label} APT key differs from the approved primary fingerprint'
+    checked(sum(line.startswith('pub:') for line in listing) == 1, error)
+    primary_verified = False
+    previous = None
+    for line in listing:
+        record = line.split(':')
+        kind = record[0]
+        # GnuPG emits designated revokers between a primary key and its fingerprint.
+        if kind == 'rvk' and previous == 'pub':
+            continue
+        if kind == 'pub':
+            checked(len(record) > 1 and record[1] != 'r', error)
+        elif kind == 'sub':
+            checked(primary_verified, error)
+        elif kind == 'fpr':
+            checked(previous in ('pub', 'sub') and len(record) > 9 and record[9], error)
+            if previous == 'pub':
+                checked(record[9] == fingerprint, error)
+                primary_verified = True
+        previous = kind
+    checked(primary_verified, error)
     armor = destination.read_text(encoding='ascii').strip()
     checked(armor.startswith('-----BEGIN PGP PUBLIC KEY BLOCK-----\n') and
             armor.endswith('\n-----END PGP PUBLIC KEY BLOCK-----'), 'expected one armored APT public key')
@@ -379,10 +383,13 @@ def collect_native_tools(stage, env):
     tools, records = stage / 'tools', {}
     for name, (version, architecture) in NATIVE_PACKAGES.items():
         package, records[name] = download_apt(stage, name, version, apt_env, architecture)
-        run('dpkg-deb', '--extract', package, tools, env=env)
-        executable = tools / 'usr/bin' / name
+        destination = stage / 'bootstrap-package' if name == 'mmdebstrap' else tools
+        run('dpkg-deb', '--extract', package, destination, env=env)
+        executable = destination / 'usr/bin' / name
         checked(executable.is_file() and not executable.is_symlink() and os.access(executable, os.X_OK),
                 'verified Ubuntu package lacks its builder executable')
+        if name == 'mmdebstrap':
+            recipe.verify_bootstrap(sha(executable))
     return {**env, 'PATH': str(tools / 'usr/bin') + ':' + env['PATH']}, records, release_hashes(stage)
 
 
@@ -439,7 +446,6 @@ def build(repo, output):
     checked(not missing, 'protected native builder tools unavailable: ' + ', '.join(missing))
     with tempfile.TemporaryDirectory(prefix='guest-provision-', dir=output.parent) as scratch:
         stage = Path(scratch)
-        recipe.run('unshare', '--user', '--map-root-user', '/usr/bin/true')
         recipe.filesystem_preflight(stage)
         isolated = stage / 'home'
         isolated.mkdir(mode=0o700)

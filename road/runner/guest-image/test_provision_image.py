@@ -1,4 +1,7 @@
 import json
+import os
+import shutil
+import stat
 import subprocess
 from types import SimpleNamespace
 import tarfile
@@ -13,6 +16,52 @@ import recipe
 
 
 class ProvisionImageTests(unittest.TestCase):
+    def test_os_bootstrap_matches_authenticated_package_and_only_umoci_is_added_to_path(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            def download(stage, name, version, env, arch):
+                package = root / (name + '.deb')
+                package.write_bytes(('fictional signed ' + name).encode())
+                return package, {'version': version}
+
+            def extract(command, flag, package, target, **_):
+                self.assertEqual((command, flag), ('dpkg-deb', '--extract'))
+                executable = target / 'usr/bin' / package.stem
+                executable.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(package, executable)
+                executable.chmod(0o755)
+
+            with patch.object(provision, 'apt_environment', return_value={}), \
+                    patch.object(provision, 'download_apt', side_effect=download), \
+                    patch.object(provision, 'run', side_effect=extract), \
+                    patch.object(provision, 'release_hashes', return_value={}), \
+                    patch.object(recipe, 'verify_bootstrap', create=True) as verify:
+                env, _, _ = provision.collect_native_tools(root / 'native', {'PATH': '/usr/bin'})
+            verify.assert_called_once_with(recipe.sha(root / 'mmdebstrap.deb'))
+            tools = Path(env['PATH'].split(':')[0])
+            self.assertTrue((tools / 'umoci').is_file())
+            self.assertFalse((tools / 'mmdebstrap').exists())
+
+    def test_installed_bootstrap_refuses_changed_bytes_owner_or_mode(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            file = Path(scratch) / 'mmdebstrap'
+            file.write_bytes(b'fictional authenticated executable')
+            expected = recipe.sha(file)
+            with patch.object(recipe, 'MMDEBSTRAP', str(file), create=True):
+                for owner, mode, changed in ((0, stat.S_IFREG | 0o755, False),
+                                             (1000, stat.S_IFREG | 0o755, False),
+                                             (0, stat.S_IFREG | 0o775, False),
+                                             (0, stat.S_IFLNK | 0o755, False),
+                                             (0, stat.S_IFREG | 0o755, True)):
+                    with self.subTest(owner=owner, mode=mode, changed=changed):
+                        info = os.stat_result((mode, 0, 0, 1, owner, 0, 0, 0, 0, 0))
+                        with patch.object(Path, 'lstat', return_value=info):
+                            if owner == 0 and mode == stat.S_IFREG | 0o755 and not changed:
+                                recipe.verify_bootstrap(expected)
+                            else:
+                                with self.assertRaisesRegex(ValueError, 'installed Ubuntu mmdebstrap'):
+                                    recipe.verify_bootstrap('0' * 64 if changed else expected)
+
     def test_rejects_source_outside_protected_ancestry(self):
         with patch.object(provision, 'git', side_effect=subprocess.CalledProcessError(1, 'git')):
             with self.assertRaises(ValueError):
@@ -31,6 +80,23 @@ class ProvisionImageTests(unittest.TestCase):
                            ('GITHUB_WORKFLOW_REF', 'fictional')):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 provision.hosted(revision, env | {key: value})
+
+    def test_database_source_requires_one_literal_and_preserves_the_oracle_forms(self):
+        offline = 'pgvector/pgvector:pg18'
+        pinned = offline + '@sha256:' + 'a' * 64
+        other = offline + '@sha256:' + 'b' * 64
+        literal = f'IMAGE = {pinned!r}\n'.encode()
+        self.assertEqual(provision.database_ref(literal), pinned)
+        self.assertEqual(provision.oracle_ref(f'IMAGE = {offline!r}\n'.encode(), offline), offline)
+        oracle = (b'from road.suite import image as test_database_image\n'
+                  b'IMAGE = test_database_image(ROOT.parent)\n')
+        self.assertEqual(provision.oracle_ref(oracle, pinned), pinned)
+        for binding in (f'IMAGE = {other!r}\n', f'IMAGE: str = {other!r}\n'):
+            with self.subTest(binding=binding):
+                with self.assertRaisesRegex(ValueError, 'expected one'):
+                    provision.database_ref(literal + binding.encode())
+                with self.assertRaisesRegex(ValueError, 'expected one'):
+                    provision.oracle_ref(oracle + binding.encode(), pinned)
 
     def test_prefetch_reads_only_reviewed_source_paths(self):
         refs = {'workload_revision': 'a' * 40, 'dependency_revision': 'b' * 40, 'wheel_lock_revision': 'c' * 40}
@@ -170,6 +236,40 @@ class ProvisionImageTests(unittest.TestCase):
             self.assertEqual(sources.count('Check-Valid-Until: no'), 1)
             self.assertNotIn('Trusted: yes', sources)
             self.assertIn('https://snapshot.debian.org/archive/debian/20261121T000000Z/', sources)
+
+    def test_signed_by_uses_only_the_approved_primary_after_designated_revokers(self):
+        debian, docker, other = 'D' * 40, 'E' * 40, 'A' * 40
+        plan = {'apt_snapshot': '20261121T000000Z', 'debian_key_fingerprint': debian,
+                'docker_key_fingerprint': docker}
+        pub, sub = 'pub:-:4096:1:1::::::::', 'sub:-:4096:1:2::::::::'
+        def fpr(value):
+            return 'fpr:::::::::' + value + ':'
+        revoker = 'rvk:::1::::::' + other + ':80:'
+        debian_rows = [pub] + [revoker] * 5 + [fpr(debian), 'uid:::::::::fictional:', sub, fpr(other)]
+        docker_rows = [pub, fpr(docker), sub, fpr(other)]
+        armor = '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nfictional\n-----END PGP PUBLIC KEY BLOCK-----'
+        def sources(rows):
+            def run(tool, *args, **kwargs):
+                if tool == 'curl':
+                    Path(args[args.index('--output') + 1]).write_text(armor)
+                else:
+                    self.assertEqual((tool, args[-2]), ('gpg', '--show-keys'))
+                    listing = rows if args[-1].name == 'debian.asc' else docker_rows
+                    return SimpleNamespace(stdout='\n'.join(listing))
+            with tempfile.TemporaryDirectory() as folder, patch.object(provision, 'run', side_effect=run):
+                return provision.apt_sources(Path(folder), plan, {})
+
+        self.assertEqual(sources(debian_rows).count('Signed-By:\n -----BEGIN'), 2)
+        for rows in ([pub, revoker, fpr(other), sub, fpr(debian)],       # approved value is only a subkey
+                     [pub, revoker, sub, fpr(debian)],                  # no primary fingerprint
+                     [pub, revoker.replace(other, debian), fpr(other)], # approved value is only a revoker
+                     [pub, fpr(debian), pub, fpr(other)],               # additional primary
+                     [pub.replace('pub:-', 'pub:r'), fpr(debian)],       # revoked primary
+                     [pub, fpr(debian), fpr(other)],                    # ambiguous second fingerprint
+                     [fpr(other), pub, fpr(debian)],                    # orphan fingerprint
+                     [pub, 'uid:::::::::fictional:', fpr(debian)]):     # identity is not a key record
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, 'debian.*primary fingerprint'):
+                sources(rows)
 
     def test_authenticated_package_metadata_requires_one_exact_arm64_record(self):
         package = ('Package: docker-ce\nVersion: 5:29.5.0-1~debian.13~trixie\nArchitecture: arm64\n'

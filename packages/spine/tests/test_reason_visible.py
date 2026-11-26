@@ -65,11 +65,16 @@ Hand-run: `SPINE_TEST_WORKER=3703 python3 -m unittest
 packages.spine.tests.test_reason_visible -v`.
 """
 import ast
+import json
 import os
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -170,560 +175,335 @@ class Predicate(unittest.TestCase):
 #: `acting_panels()` is the subject; the list itself is guarded where it
 #: lives.
 from packages.spine.tests.test_console_design import (  # noqa: E402
-    _REASON_STATE, _mask_noncode, acting_panels,
-    panel_source as _panel_source)
+    _mask_noncode, acting_panels, panel_source as _panel_source)
 
 
-#: **THE ARMING EDGE, DERIVED FROM THE PLATFORM AND NOT FROM A NAME.**
-#: ~~`_ARMING = re.compile(r"^\s*const\s+ready\s*=")`~~ — RETIRED 2026-08-30.
-#: A door drove ten escapes past it in one sitting, and the two that say
-#: everything are these: `const canSubmit = …` (no law makes the identifier
-#: `ready` binding, and `Dispatch.tsx` already renders `disabled={!ready}`
-#: from a PROP rather than from a local binding), and
-#: `const ready = hasVisibleCharacter(note) || reason.length > 0`, which
-#: carried the required substring while arming on an EMPTY reason. A regex
-#: on a binding NAME plus a SUBSTRING test is a spelling census twice over.
-#:
-#: **WHAT ACTUALLY ARMS A CONTROL IS `disabled`.** That is not a house
-#: convention anybody may rename — it is the HTML property that decides
-#: whether a press reaches a handler, and React passes it through. So the
-#: subject is every `disabled={…}` in the panel, resolved BACKWARDS through
-#: whatever local bindings feed it, and the prop names that carry arming
-#: across this file's own hold components are themselves DERIVED from where
-#: `disabled` reads an identifier the block never bound.
-_DISABLED = re.compile(r"\bdisabled\s*=\s*\{")
-#: **`const` ONLY, AND THAT IS A LANGUAGE GUARANTEE RATHER THAN A HOUSE
-#: HABIT.** ~~`(?:const|let|var)`~~ — RETIRED 2026-08-30, driven by a door:
-#:
-#:     let ready = hasVisibleCharacter(reason) && !sending
-#:     if (!sending) ready = true
-#:
-#: `_BINDING` matched the DECLARATION and nothing else, so the reassignment
-#: was invisible and this guard certified a stale value — all four legs
-#: GREEN, arming on an empty reason. The cure is not a regex for `ready =`:
-#: an assignment and a JSX attribute (`<Hold ready={ready}>`, which this
-#: repo really writes) are the same characters, and telling them apart by
-#: spacing is the spelling census this file exists to refuse. `const` is the
-#: language's own promise that the binding cannot be reassigned. A `let` or
-#: `var` is simply not resolved — it stays an opaque atom, so every disjunct
-#: carrying it is UNGATED and the act REDS. Fail closed, no third state.
-_BINDING = re.compile(r"\bconst\s+(\w+)\s*=(?!=)")
-#: **A LINE IS NOT A STATEMENT — the other half of the same door's find.**
-#:
-#:     const ready = hasVisibleCharacter(reason)
-#:         ? true : true
-#:
-#: `_bindings` read one line and took only `&&`/`||` continuations, so the
-#: ternary tail was dropped, the value read as the bare gate, every disjunct
-#: looked gated and the control armed ALWAYS — four legs GREEN.
-#: `_CONTINUES` is the set of tokens that **cannot begin a JavaScript
-#: statement** (so a line opening with one is the previous statement
-#: continuing), and `_DANGLES` is the mirror: an operator with nothing after
-#: it. Neither is a taste list — between them plus bracket depth they say
-#: "this expression is not finished yet", which is a fact about the text.
-_CONTINUES = re.compile(r"^\s*(?:&&|\|\||\?\?|\?\.|[?:.,)\]]|[=!<>]=|[*%])")
-_DANGLES = re.compile(r"(?:&&|\|\||\?\?|[?:,+\-*/%<>=&|^])\s*$")
-_IDENT = re.compile(r"[A-Za-z_$][\w$]*")
-#: Top-level component boundaries: this house writes every panel and every
-#: act as a `function Name(` or `const Name = (` at column zero.
-_BLOCK = re.compile(r"^(?:export\s+(?:default\s+)?)?"
-                    r"(?:function\s+(\w+)|const\s+(\w+)\s*=)", re.M)
-#: Words that are not identifiers a binding could resolve.
-_KEYWORDS = frozenset({"true", "false", "null", "undefined", "typeof",
-                       "void", "new", "await", "in", "of", "this"})
+_CONSOLE_WEB = pathlib.Path(__file__).resolve().parents[3] / "web"
+_READ_ARMING_EXPRESSIONS = r"""
+const fs = require('node:fs')
+const ts = require('./node_modules/typescript')
+
+function visit(node, read) {
+  read(node)
+  ts.forEachChild(node, child => visit(child, read))
+}
+
+function localNames(component) {
+  const names = new Map()
+  visit(component, node => {
+    if (ts.isVariableDeclaration(node) || ts.isBindingElement(node) || ts.isParameter(node)
+        || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)
+        || ts.isClassDeclaration(node) || ts.isClassExpression(node)
+        || ts.isEnumDeclaration(node) || ts.isModuleDeclaration(node)
+        || ts.isImportEqualsDeclaration(node)) {
+      if (node.name && ts.isIdentifier(node.name)) {
+        const name = node.name.text
+        names.set(name, (names.get(name) ?? 0) + 1)
+      }
+    }
+  })
+  return names
+}
+
+function localConstants(component, names) {
+  // Direct declarations only. Another declaration of the same name
+  // anywhere in the component makes this spelling ambiguous.
+  const constants = new Map()
+  for (const statement of component.body.statements) {
+    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue
+    for (const declaration of statement.declarationList.declarations) {
+      if (ts.isIdentifier(declaration.name) && names.get(declaration.name.text) === 1
+          && declaration.initializer) {
+        constants.set(declaration.name.text, declaration.initializer)
+      }
+    }
+  }
+  return constants
+}
+
+function predicateName(node) {
+  return ts.isIdentifier(node) && node.text === 'hasVisibleCharacter'
+}
+
+function namedImport(node, symbolAt, module, name) {
+  const declarations = symbolAt(node)?.declarations
+  if (declarations?.length !== 1 || !ts.isImportSpecifier(declarations[0])) return false
+  const specifier = declarations[0]
+  const clause = specifier.parent.parent
+  return !specifier.isTypeOnly && !clause.isTypeOnly
+    && (specifier.propertyName ?? specifier.name).text === name
+    && clause.parent.moduleSpecifier.text === module
+}
+
+function reactMemo(node, symbolAt) {
+  if (namedImport(node, symbolAt, 'react', 'memo')) return true
+  if (!ts.isPropertyAccessExpression(node) || node.name.text !== 'memo') return false
+  const declarations = symbolAt(node.expression)?.declarations
+  if (declarations?.length !== 1) return false
+  const declaration = declarations[0]
+  const clause = ts.isNamespaceImport(declaration) ? declaration.parent : declaration
+  return ts.isImportClause(clause) && !clause.isTypeOnly && clause.parent.moduleSpecifier.text === 'react'
+}
+
+function mentionsPredicate(node, predicate) {
+  return predicateName(node) || predicate(node) || ts.forEachChild(node, child => mentionsPredicate(child, predicate))
+}
+
+// Follow aliases only where the condition tree actually reads a bare name.
+// A member name, quoted operand or meta-property is never rewritten.
+function condition(node, scope) {
+  const read = child => condition(child, scope)
+  if (ts.isParenthesizedExpression(node)) return read(node.expression)
+  if (ts.isIdentifier(node)) {
+    const value = scope.name(node)
+    if (value) return value
+  }
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
+    return ['!', read(node.operand)]
+  }
+  if (ts.isConditionalExpression(node)) {
+    return ['?:', read(node.condition), read(node.whenTrue), read(node.whenFalse)]
+  }
+  if (ts.isBinaryExpression(node)) {
+    const operator = node.operatorToken.kind
+    if (operator === ts.SyntaxKind.AmpersandAmpersandToken || operator === ts.SyntaxKind.BarBarToken) {
+      return [node.operatorToken.getText(), read(node.left), read(node.right)]
+    }
+  }
+  if (ts.isCallExpression(node) && scope.predicate(node.expression)
+      && !node.questionDotToken && !node.typeArguments
+      && node.arguments.length === 1 && ts.isIdentifier(node.arguments[0])) {
+    return ['atom', node.getText(), scope.argument(node.arguments[0])]
+  }
+  if (mentionsPredicate(node, scope.predicate)) return ['unreadable', node.getText()]
+  return ['atom', node.getText(), null]
+}
+
+function localCondition(expression, constants, argument, predicate) {
+  const scope = {
+    name(node) {
+      const value = constants.get(node.text)
+      // A const can only read an earlier initialized const. This also stops
+      // cycles without mistaking a recursive declaration for a visible gate.
+      if (value && value.end < node.getStart()) return condition(value, scope)
+    },
+    argument,
+    predicate,
+  }
+  return condition(expression, scope)
+}
+
+function jsxControls(component) {
+  const controls = []
+  function collect(node) {
+    if (ts.isFunctionLike(node)) return
+    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName)) {
+      const attributes = new Map()
+      for (const attr of node.attributes.properties) {
+        if (ts.isJsxSpreadAttribute(attr)) {
+          attributes.clear() // a spread may override an earlier prop
+        } else if (ts.isIdentifier(attr.name)) {
+          const value = attr.initializer
+          attributes.set(attr.name.text, value && ts.isJsxExpression(value) ? value.expression : undefined)
+        }
+      }
+      controls.push({ tag: node.tagName, attributes })
+    }
+    ts.forEachChild(node, collect)
+  }
+  collect(component.body)
+  return controls
+}
+
+function disabledControls(controls) {
+  return controls.filter(control => /^[a-z]/.test(control.tag.text) && control.attributes.get('disabled'))
+}
+
+function parameterProps(component, names, symbolAt) {
+  const props = new Map()
+  const parameter = component.parameters[0]
+  if (!parameter || !ts.isObjectBindingPattern(parameter.name)) return props
+  for (const field of parameter.name.elements) {
+    const property = field.propertyName ?? field.name
+    if (!field.dotDotDotToken && ts.isIdentifier(property) && ts.isIdentifier(field.name)
+        && names.get(field.name.text) === 1) {
+      const symbol = symbolAt(field.name)
+      if (symbol) props.set(symbol, property.text)
+    }
+  }
+  return props
+}
+
+function reasonBinding(node) {
+  // Find the reason-state tuple before reading its initializer, so an
+  // unreadable initializer does not hide an act from the census.
+  if (!ts.isVariableDeclaration(node) || !ts.isArrayBindingPattern(node.name)) return
+  const [reason, setter] = node.name.elements
+  if (reason && ts.isBindingElement(reason) && ts.isIdentifier(reason.name) && reason.name.text === 'reason'
+      && setter && ts.isBindingElement(setter) && ts.isIdentifier(setter.name) && /^set\w+$/.test(setter.name.text)) {
+    return reason.name
+  }
+}
+
+function isReasonHook(value) {
+  // These forms leave the value of the hook call unchanged at runtime.
+  while (value && (ts.isParenthesizedExpression(value) || ts.isAsExpression(value)
+      || ts.isNonNullExpression(value) || ts.isSatisfiesExpression(value))) {
+    value = value.expression
+  }
+  return value && ts.isCallExpression(value) && !value.questionDotToken
+    && ts.isIdentifier(value.expression) && ['useState', 'useDraft'].includes(value.expression.text)
+}
+
+function panelArming(filename, text) {
+  const source = ts.createSourceFile(filename, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const [diagnostic] = source.parseDiagnostics
+  if (diagnostic) {
+    const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')
+    throw new Error(`invalid TypeScript in ${filename}: ${message}`)
+  }
+  // Bind this source file without loading its imports or type libraries.
+  // We need the declarations that each reference resolves to, not types.
+  const options = { noLib: true, noResolve: true }
+  const checker = ts.createProgram([filename], options, {
+    ...ts.createCompilerHost(options),
+    getSourceFile: name => name === filename ? source : undefined,
+  }).getTypeChecker()
+  const symbolAt = node => checker.getSymbolAtLocation(node)
+  const predicate = node => ts.isIdentifier(node)
+    && namedImport(node, symbolAt, './reason', 'hasVisibleCharacter')
+  const components = new Map()
+  const childComponents = new Map()
+  function component(name, node, stable = true) {
+    if (!node.body || !ts.isBlock(node.body)) return
+    const names = localNames(node)
+    const controls = jsxControls(node)
+    const info = { name: name?.text ?? '<default function>', names, controls,
+                   disabled: disabledControls(controls), props: parameterProps(node, names, symbolAt) }
+    components.set(node, info)
+    const symbol = name && symbolAt(name)
+    if (stable && symbol) childComponents.set(symbol, info)
+  }
+  for (const statement of source.statements) {
+    if (ts.isFunctionDeclaration(statement)) {
+      component(statement.name, statement)
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
+        let value = declaration.initializer
+        if (ts.isCallExpression(value) && !value.questionDotToken
+            && value.arguments.length && reactMemo(value.expression, symbolAt)) {
+          value = value.arguments[0]
+        }
+        if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) {
+          component(declaration.name, value, !!(statement.declarationList.flags & ts.NodeFlags.Const))
+        }
+      }
+    }
+  }
+  visit(source, node => {
+    const binding = reasonBinding(node)
+    if (!binding) return
+    let owner = binding.parent
+    while (owner && !ts.isFunctionLike(owner)) owner = owner.parent
+    const act = components.get(owner)
+    const { line } = source.getLineAndCharacterOfPosition(binding.getStart())
+    if (!isReasonHook(node.initializer)) {
+      throw new Error(`${filename}:${line + 1}: unreadable reason hook initializer`)
+    }
+    const symbol = symbolAt(binding)
+    if (!act || act.reason || !symbol) {
+      throw new Error(`${filename}:${line + 1}: could not identify the act that collects this reason`)
+    }
+    act.reason = symbol
+  })
+
+  const acts = []
+  for (const [node, { reason, name, names, controls, disabled }] of components) {
+    if (!reason) continue
+    const constants = localConstants(node, names)
+    const argument = value => {
+      if (!value || !ts.isIdentifier(value)) return null
+      const symbol = symbolAt(value)
+      if (!symbol) return null
+      // Keep the existing sent-property check, but a read of the typed
+      // reason must resolve to its state binding in this act.
+      const subject = value.text === 'reason' ? reason
+        : checker.resolveName(value.text, node.body, ts.SymbolFlags.Value, false)
+      return symbol === subject ? value.text : null
+    }
+    const local = expression => localCondition(expression, constants, argument, predicate)
+    const edges = disabled.map(({ attributes }) => {
+      const expression = attributes.get('disabled')
+      return [expression.getText(), ['!', local(expression)]]
+    })
+    for (const { tag, attributes } of controls) {
+      const child = childComponents.get(symbolAt(tag))
+      if (!child) continue
+      const propValue = read => attributes.get(child.props.get(symbolAt(read)))
+      for (const control of child.disabled) {
+        const expression = control.attributes.get('disabled')
+        const tree = condition(expression, {
+          name(read) {
+            const value = propValue(read)
+            if (value) return local(value)
+          },
+          argument: read => argument(propValue(read)),
+          predicate,
+        })
+        edges.push([`${tag.text} disabled={${expression.getText()}}`, ['!', tree]])
+      }
+    }
+    acts.push([name, node.body.getText(), edges])
+  }
+  return acts
+}
+
+const sources = JSON.parse(fs.readFileSync(0, 'utf8'))
+try {
+  const panels = Object.fromEntries(Object.entries(sources).map(([name, text]) => [name, panelArming(name, text)]))
+  process.stdout.write(JSON.stringify({ panels }))
+} catch (error) {
+  process.stdout.write(JSON.stringify({ error: error.message }))
+}
+"""
 
 
-def _brace_span(src: str, masked: str, open_at: int) -> str:
-    """The text inside the `{…}` at `open_at`, brace-balanced OVER `masked`
-    and returned from `src`.
-
-    **IT USED TO FAIL OPEN, AND A GUARD THAT FAILS OPEN IS THE SUBJECT OF
-    THIS WHOLE MODULE.** ~~`return src[open_at + 1:]`~~ — RETIRED
-    2026-08-30. When the walk ran off the end it handed the caller EVERY
-    REMAINING CHARACTER OF THE BLOCK as if that were the expression inside
-    the braces, and `arming_edges` then reported an edge carrying whatever
-    `hasVisibleCharacter` happened to appear later in the file. Driven at
-    this tip on a /tmp copy: one `'{'` inside a string literal, the act's
-    gate stripped to `true`, and a `hasVisibleCharacter(reason)` rendered
-    further down — the runaway span swallowed it and the panel passed GREEN
-    with NOTHING arming on the reason. It raises now: an expression this
-    routine cannot read is a RED, never a pass.
-    **A MEDIUM, and recorded as one** — reaching it needs a brace no
-    balanced source has.
-
-    **AND IT WALKS THE MASKED TEXT**, which is the same defect's other
-    face: the old walk counted braces inside strings, template literals and
-    comments, so `disabled={label === '{' ? … }` closed the span early and
-    lost the gate. `_mask_noncode` keeps offsets and length exactly, so the
-    index found in `masked` slices `src`.
-    """
-    depth = 0
-    for i in range(open_at, len(masked)):
-        depth += (masked[i] == "{") - (masked[i] == "}")
-        if depth == 0:
-            return src[open_at + 1:i]
-    raise ValueError(
-        "unbalanced `{` at offset %d — this guard cannot read the "
-        "expression that arms the control here, and an arming expression it "
-        "cannot read must never be reported as one it approved:\n%s"
-        % (open_at, src[open_at:open_at + 160]))
+def read_panel_arming(sources):
+    """Read each complete panel with the TypeScript package installed by npm ci."""
+    node = shutil.which("node")
+    if node is None:
+        raise RuntimeError("Node is required to parse the console reason gate")
+    try:
+        process = subprocess.run(
+            [node, "-e", _READ_ARMING_EXPRESSIONS], cwd=_CONSOLE_WEB,
+            input=json.dumps(sources), capture_output=True, text=True,
+            encoding="utf-8", check=True, timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        detail = exc.stderr if isinstance(exc, subprocess.CalledProcessError) else str(exc)
+        raise RuntimeError(f"Could not run the console reason parser: {detail}") from exc
+    answer = json.loads(process.stdout)
+    if "error" in answer:
+        raise ValueError(answer["error"])
+    return answer["panels"]
 
 
-def blocks(src: str) -> list[tuple[str, str]]:
-    """`(component name, source)` for every top-level block in the file.
-
-    **AND IT NEVER RETURNS AN EMPTY LIST FOR A FILE THAT HAS CONTENT — the
-    silent-blindness fix.** `_BLOCK` needs a declaration at COLUMN ZERO, so
-    a panel whose act is declared inside another scope (the ordinary React
-    nested-component shape) or exported anonymously yielded `[]`, every
-    caller's loop ran ZERO times, and **no assertion was made about that
-    panel at all**. Driven at this tip on a /tmp copy: `Quarantine.tsx`
-    indented one space with its gate replaced by `true` gave `blocks=0
-    acts=0` and passed **GREEN** on both legs of the arming tooth.
-
-    The fallback is the file itself as one block. That is not a
-    consolation prize: `_bindings`, `_DISABLED` and `_REASON_STATE` all work
-    over any span, so the nested panel is really SCANNED rather than merely
-    reported missing — the lawful reformat stays green and the stripped gate
-    reds. Naming the block after the file keeps the failure message able to
-    say where it is.
-
-    **WHY NOT PARSE.** `_BLOCK` is a pattern where a parser belongs, and the
-    honest answer is that Python's stdlib has no JavaScript parser and this
-    module may not grow a dependency to get one. The fallback makes the
-    pattern's failure LOUD instead of silent, which is the property that was
-    missing; a real parser stays owed.
-    """
-    masked = _mask_noncode(src)
-    starts = [(m.start(), m.group(1) or m.group(2))
-              for m in _BLOCK.finditer(masked)]
-    if not starts:
-        return [("<whole file — no declaration at column zero>", src)]
-    out = []
-    for k, (at, name) in enumerate(starts):
-        end = starts[k + 1][0] if k + 1 < len(starts) else len(src)
-        out.append((name, src[at:end]))
-    return out
-
-
-def _resolve(expr: str, bindings: dict[str, str], depth: int = 0) -> str:
-    """`expr` with every locally-bound identifier replaced by `(its value)`,
-    transitively. Unresolved identifiers are left standing — they are props,
-    and `arming_props` turns them into edges of their own."""
-    if depth > 4:
-        return expr
-    def sub(m):
-        name = m.group(0)
-        if name in bindings:
-            return "(" + _resolve(bindings[name], bindings, depth + 1) + ")"
-        return name
-    return _IDENT.sub(sub, expr)
-
-
-def _depth(text: str) -> int:
-    """Net bracket depth of `text` — masked text, so no quote can lie."""
-    return sum(c in "([{" for c in text) - sum(c in ")]}" for c in text)
-
-
-def _statement(text: str) -> str:
-    """`text` up to its first DEPTH-ZERO `;` — one statement, not a line.
-
-    **A THIRD ESCAPE OF THE SAME SPECIES, FOUND HERE RATHER THAN BY A
-    DOOR.** `ungated` matches atom TEXT, so an atom that merely CONTAINS the
-    predicate reads as gated:
-
-        const ready = true; const q = hasVisibleCharacter(reason)
-
-    The whole line was one binding value, `_parse` made it one opaque atom,
-    the substring was present, every disjunct looked gated — **GREEN, and
-    the control arms ALWAYS.** Driven at this tip against the module as it
-    stood: GREEN. `;` at depth zero ends the statement, which is a fact
-    about the language; measured across all six acting panels, cutting there
-    changes **0** of today's bindings.
-    """
-    depth = 0
-    for i, c in enumerate(text):
-        depth += c in "([{"
-        depth -= c in ")]}"
-        if c == ";" and depth == 0:
-            return text[:i]
-    return text
-
-
-def _dangles(text: str) -> bool:
-    """Does `text` end on an operator with nothing after it?
-
-    **A BLANKED LITERAL IS AN OPERAND, and forgetting that over-read six
-    bindings when this was first written.** `_mask_noncode` replaces a
-    string's contents with spaces, so `n.urgency === 'critical'` arrives as
-    `n.urgency ===` followed by blanks — a COMPLETE comparison that reads as
-    a dangling `===` the moment the tail is stripped, and the walk then
-    swallowed the next statement whole. Driven at this tip before the fix:
-    `CaseRoom::Kicker::attn`, `CaseRoom::Delivery::held` and
-    `Quarantine::QRow::loud` each ate the statement below them. A run of
-    blanks stands for the value it replaced.
-    """
-    return bool(_DANGLES.search(re.sub(r"\s{2,}", " x ", text)))
-
-
-def _bindings(block: str) -> dict[str, str]:
-    """`name -> expression` for every `const` in one block, read to the END OF
-    ITS STATEMENT and dropped entirely if it cannot be read that far.
-
-    **~~ONE LINE PLUS `&&`/`||` CONTINUATIONS~~ — RETIRED 2026-08-30, driven
-    by a door, and it is the third axis arriving inside the tooth built for
-    the second.** The round before replaced a regex over a binding NAME with
-    a parser over a binding VALUE — and then read that value with a
-    LINE-BASED REGEX, which is the same defect one layer down. Two escapes,
-    each one line of ordinary React, neither in the disclosed set:
-
-        const ready = hasVisibleCharacter(reason)     (i)  value truncated:
-            ? true : true                                  reads as the bare
-                                                           gate. ARMS ALWAYS.
-        let ready = hasVisibleCharacter(reason) && !sending
-        if (!sending) ready = true                    (ii) value stale:
-                                                           ARMS ON EMPTY.
-
-    Both graded **all four legs GREEN**. `_parse` and `_disjuncts` were
-    sound the whole time; what fed them was not.
-
-    (i) is closed by reading the statement rather than the line — see
-    `_CONTINUES`/`_DANGLES`. (ii) is closed by `_BINDING` taking `const`
-    alone, which is the language's own no-reassignment promise.
-
-    **AND A FOURTH, HUNTED HERE RATHER THAN LEFT FOR A DOOR — `setdefault`
-    ANSWERED A SCOPE QUESTION BY TAKING WHICHEVER CAME FIRST IN THE TEXT.**
-    `blocks()` splits at column zero, so a nested component sits inside its
-    parent's block; two `const ready` in one block text are two DIFFERENT
-    bindings in two different scopes, and the retired routine resolved the
-    outer name to the inner value:
-
-        function Inner() { const ready = hasVisibleCharacter(reason) ... }
-        const ready = true            <- the one `disabled={!ready}` reads
-
-    Driven at this tip against the module as it stood: **GREEN, arming
-    always.** A name declared twice in one block is now resolved to NOTHING
-    — this routine will not guess which scope a reader meant. Measured
-    across all six acting panels, exactly one name is affected today
-    (`Quarantine::ReadmitAct::body`) and it arms nothing.
-
-    **AND IT FAILS CLOSED, which is the property both escapes lacked.** A
-    value still unbalanced or still dangling when the block runs out is NOT
-    RECORDED. The name then stays unresolved, `_resolve` leaves it standing
-    as an opaque atom, and every disjunct carrying it is ungated — so an
-    expression this routine cannot read to the end REDS instead of being
-    approved on its first line. `_brace_span` above chose the same way, for
-    the same reason, on the same day.
-
-    **THE VALUES COME FROM THE MASKED TEXT, NOT THE RAW** — kept from the
-    retired version because the argument is unchanged. A binding whose
-    value carried a string could hand `_parse` below a `&&` or a `||` that
-    was never an operator, and an operand split on a quoted operator is the
-    same species of error as everything else in this file. Blanking can only
-    ever REMOVE content, so it cannot manufacture a gate; the cost is that a
-    failure message prints `state ===` where the source says
-    `state === 'sending'`, which is a legible price for a parse that is
-    about code.
-    """
-    masked, out, twice = _mask_noncode(block), {}, set()
-    mlines = masked.splitlines()
-    for i, ml in enumerate(mlines):
-        m = _BINDING.search(ml)
-        if not m:
-            continue
-        expr, j = [ml[m.end():]], i + 1
-        # `lstrip`, never `strip`: a masked literal at end of line IS the
-        # blank run `_dangles` needs to see. Stripping it deletes the
-        # operand and turns `state === 'sending'` into a dangling `===`.
-        while j < len(mlines):
-            probe = " ".join(x.lstrip() for x in expr)
-            if not (_depth(probe) > 0 or _dangles(probe)
-                    or _CONTINUES.match(mlines[j])):
-                break
-            expr.append(mlines[j])
-            j += 1
-        probe = " ".join(x.lstrip() for x in expr)
-        if _depth(probe) or _dangles(probe):
-            continue          # unreadable to its end -> not certifiable
-        name = m.group(1)
-        if name in out:
-            twice.add(name)   # two `const NAME` here: which one is it?
-            continue
-        out[name] = _statement(" ".join(x.strip() for x in expr))
-    for name in twice:
-        del out[name]
-    return out
-
-
-def arming_props(src: str) -> dict[str, dict[str, str]]:
-    """`component -> {prop name: the `disabled={…}` expression reading it}`.
-
-    Derived: an identifier that a block's `disabled={…}` uses and that the
-    block never binds is a prop, and every `<Component … prop={E}>` in this
-    file is therefore an arming edge carrying `E`. Nothing here types the
-    word `ready`; the file says which word it uses.
-
-    **AND IT CARRIES THE CONSUMER'S EXPRESSION, NOT JUST THE NAME**, because
-    the name alone does not say the POLARITY. `<Hold ready={E}>` arms on `E`
-    only because `Hold` writes `disabled={!ready}`; a hold component writing
-    `disabled={busy}` would arm on `!E` with the identical edge shape. The
-    expression is substituted back at the edge (`arming_edges`) so the
-    polarity is read off the consumer instead of assumed from the word.
-    Two `disabled` sites reading the same prop keep the first — named, not
-    hidden: no component in this repo has two.
-    """
-    out: dict[str, dict[str, str]] = {}
-    for name, body in blocks(src):
-        masked = _mask_noncode(body)
-        bound, props = _bindings(body), {}
-        for m in _DISABLED.finditer(masked):
-            expr = _brace_span(body, masked, m.end() - 1)
-            for ident in _IDENT.findall(expr):
-                if ident not in bound and ident not in _KEYWORDS:
-                    props.setdefault(ident, expr)
-        if props:
-            out[name] = props
-    return out
-
-
-def arming_edges(src: str, block: str) -> list[str]:
-    """Every condition a control in `block` is **ARMED** under, resolved —
-    the `disabled={…}` written here, plus every `<Hold … prop={…}>` this
-    file's own hold components read their `disabled` from.
-
-    **ARMED, NOT `disabled` — THE POLARITY IS DONE HERE AND NOT GUESSED
-    LATER.** ~~The caller stripped leading `!`s off whatever the edge said
-    and called what was left the arming condition.~~ RETIRED 2026-08-30.
-    That was polarity by erasure: it read `disabled={!ready}` and
-    `<Hold ready={ready}>` as the same claim, which they are, but it read
-    `disabled={draft ? false : !ready}` as its own opposite, and a door
-    walked a control through that arms whenever `draft` is true. A control
-    is armed when its `disabled` expression is FALSE. That is one `!`, put
-    here, once, and every negation below is then a real negation the
-    structure can reason about.
-    """
-    bound, edges = _bindings(block), []
-    masked = _mask_noncode(block)
-    for m in _DISABLED.finditer(masked):
-        edges.append("!(" + _brace_span(block, masked, m.end() - 1) + ")")
-    for props in arming_props(src).values():
-        for prop, disabled_expr in props.items():
-            for m in re.finditer(r"\b%s\s*=\s*\{" % re.escape(prop), masked):
-                carried = _brace_span(block, masked, m.end() - 1)
-                edges.append("!(" + _resolve(disabled_expr,
-                                             {prop: carried}) + ")")
-    return [" ".join(_resolve(e, bound).split()) for e in edges]
-
-
-#: **THE OPERAND STRUCTURE, BECAUSE A SPLIT COULD NOT DO IT.**
-#:
-#: ~~`_armed_when` + `_or_operands`: strip the wrapping `!`s and parens, then
-#: split what is left on its depth-ZERO `||`.~~ RETIRED 2026-08-30, and
-#: retired on a structural argument rather than on a missed case. A door put
-#: it exactly: **`A && (draft || pending)` (lawful) and `(A || draft) &&
-#: !sending` (an escape) are INDISTINGUISHABLE to a depth-zero split.** Both
-#: have their `||` one paren deep; `_closes_at_end` strips only a paren that
-#: wraps the WHOLE expression, so in both cases the split returned ONE
-#: operand containing the predicate and both passed. Deepening the split
-#: cannot separate them either — it would red the lawful one. The
-#: information that tells them apart is not where the `||` sits, it is what
-#: the `&&` and the `||` are operands OF.
-#:
-#: So the expression is PARSED — `!`, `&&`, `||`, parentheses and `? :`,
-#: over atoms this module deliberately does not look inside — and put in
-#: DISJUNCTIVE NORMAL FORM. The law then states itself in one line: **the
-#: control is armed only when the reason is visible IFF every disjunct of
-#: its armed condition contains the gate.**
-#:
-#:     A && (draft || pending)     -> [A,draft] [A,pending]      GREEN
-#:     (A || draft) && !sending    -> [A,!S]    [draft,!S]       RED
-#:     !S && (draft || A)          -> [!S,draft] [!S,A]          RED
-#:     draft ? false : !ready      -> a disjunct with no A at all RED
-#:
-#: **TWO CEILINGS, NAMED — AND THE FIRST ONE IS ORDINARY, NOT EXOTIC.**
-#: ~~`negate(hasVisibleCharacter(reason))`~~ was the example here until
-#: 2026-08-30, and it flattered the ceiling: nobody writes `negate()`. The
-#: honest example is **`useMemo`, which is the standard React idiom for
-#: exactly this gate.** `atom()` stops looking at bracket depth zero, so a
-#: disjunction carried INSIDE brackets is invisible and the whole call reads
-#: as one atom containing the gate's spelling. Six one-line shapes, all
-#: driven at this tip against the real pipeline, all four legs GREEN before
-#: the `|` rule below:
-#:
-#:     useMemo(() => hasVisibleCharacter(reason) || draft, [reason, draft])
-#:     Boolean(hasVisibleCharacter(reason) || draft)
-#:     (hasVisibleCharacter(reason), true)          <- ARMS ALWAYS
-#:     [hasVisibleCharacter(reason), true][pick]    <- ARMS ON `pick`
-#:     const check = () => …|| draft; const ready = check()
-#:     draft | hasVisibleCharacter(reason)          <- ONE CHARACTER from `||`
-#:
-#: (`??`, destructuring, an optional call and a ternary gated on the
-#: CONDITION only all fail CLOSED — driven, all four RED.)
-#:
-#: **THE `|` RULE, TAKEN BECAUSE IT IS ONE LINE AND FAIL-CLOSED.** An atom
-#: only counts as carrying the gate if what SURROUNDS the gate inside it
-#: holds no `|`. That reds four of the six — `useMemo`, `Boolean`, the arrow
-#: indirection and the single `|` — and it cannot invent a GREEN, because it
-#: only ever REMOVES a certification. Measured before shipping, exactly as a
-#: widening must be: **50 atoms across every arming edge in `web/src`, 0
-#: carry the gate beside a `|`,** so it reds nothing lawful today. A lawful
-#: `useMemo(() => hasVisibleCharacter(reason) && !sending, [reason])` stays
-#: GREEN — it has no `|` — which is the shape that made the comma too broad
-#: to use: the deps array puts a comma in every lawful `useMemo`.
-#:
-#: **~~SO TWO OF THE SIX SURVIVE, AND THEY ARE THE TWO THAT ARM ALWAYS.~~
-#: STRUCK 2026-08-30 — A CLOSED ACCOUNTING OF AN OPEN CLASS.** The `|`
-#: arithmetic above is exact, the two it names do survive, and both
-#: decisions it records were right. What was wrong is the SHAPE of the
-#: sentence: a count implies the survivors are countable, and they are not.
-#: Driven at this tip through `ungated()`, ten shapes GREEN — the two named
-#: and EIGHT MORE, not one of them carrying a `|`:
-#:
-#:     Boolean(draft ? true : gate)               \
-#:     useMemo(() => draft ? true : gate, deps)    |
-#:     [draft, gate].some(Boolean)                 |  arm whenever `draft`
-#:     Math.max(Number(draft), Number(gate)) > 0   |
-#:     `${gate}${draft}`.includes('true')         /
-#:     maybe?.(gate)                              arms on whatever it does
-#:     Boolean(!gate)                             ARM ONLY WHEN THE REASON
-#:     useMemo(() => !gate, [reason])             IS EMPTY
-#:
-#: **AND THE LAST TWO ARE WORSE THAN EITHER DISCLOSED SURVIVOR.** They do
-#: not arm too often; they arm on the EXACT NEGATION of this file's whole
-#: subject — the control is live precisely while the reason is invisible —
-#: and the guard certifies them as gated.
-#:
-#: **AND A FOURTEENTH, FOUND 2026-08-31, WORSE THAN BOTH OF THOSE:**
-#: `useCallback(() => hasVisibleCharacter(reason), [reason])`. From React's
-#: own source — `mountCallback`/`updateCallback` each `return callback`
-#: where `mountMemo` returns `nextCreate()` — the binding is a FUNCTION,
-#: always truthy, `!ready` always false, **the control ARMED ALWAYS**, and
-#: the `|` rule GREENS it. No `useCallback` in `web/src` is a gate today.
-#:
-#: **SO THE CEILING IS A CLASS AND IS NAMED AS ONE: any expression that can
-#: go truthy WITHOUT the gate, inside brackets `_parse` does not look into,
-#: spelling no `|` while it does it** — not a list anybody can finish.
-#: `_OPAQUE_ALT` removes exactly ONE spelling from it, the disjunction, the
-#: one member recognisable without reading the atom. **AND IT DOES NOT CLOSE
-#: BY WIDENING THE PATTERN:** `,` reds every lawful `useMemo`, whose deps
-#: array puts one in each. DNF is syntactic too, so a contradictory disjunct
-#: (`!draft && draft`) reads as ungated — neither shape exists in this repo.
-#:
-#: **AND THE PARSER THAT WOULD CLOSE IT CANNOT RUN HERE**, on ONE leg: the
-#: `gates` job's five steps carry no `setup-node` and no `npm ci`,
-#: `web/.gitignore:1` is `node_modules/`, and `git ls-files web/node_modules`
-#: returns 0 — so no parser, babel or the DECLARED `typescript`, is on disk
-#: when this shard runs. **A guard that cannot fire in CI is an ABSENT one**,
-#: and skip-if-absent is F62 by this repo's own ruling — `test_section22_seal`
-#: T6, *"a skip that always skips is the silent pass this whole repair exists
-#: to kill."* The debt `blocks()` records stays owed; node lives in vitest.
-
-#: Atom text carrying a DISJUNCTION `_parse` could not see into — ONE
-#: SPELLING out of the open class the ceiling note names, not the ceiling.
-_OPAQUE_ALT = re.compile(r"\|")
-_TERNARY_SAFE = ("?.", "??")
-
-
-def _parse(expr: str):
-    """`expr` as a boolean tree over OPAQUE atoms: `('atom', text)`,
-    `('!', x)`, `('&&', x, y)`, `('||', x, y)`, `('?:', c, t, f)`."""
-    pos = 0
-
-    def ws():
-        nonlocal pos
-        while pos < len(expr) and expr[pos].isspace():
-            pos += 1
-
-    def atom():
-        nonlocal pos
-        start, depth = pos, 0
-        while pos < len(expr):
-            c = expr[pos]
-            if c in "([{":
-                depth += 1
-            elif c in ")]}":
-                if depth == 0:
-                    break
-                depth -= 1
-            elif depth == 0:
-                if expr.startswith("&&", pos) or expr.startswith("||", pos):
-                    break
-                if c == "?" and expr[pos:pos + 2] not in _TERNARY_SAFE:
-                    break
-                if c == ":":
-                    break
-            pos += 1
-        return ("atom", expr[start:pos].strip())
-
-    def unary():
-        nonlocal pos
-        ws()
-        if expr.startswith("!", pos) and expr[pos:pos + 2] != "!=":
-            pos += 1
-            return ("!", unary())
-        if expr.startswith("(", pos):
-            save = pos
-            pos += 1
-            node = cond()
-            ws()
-            if expr.startswith(")", pos):
-                pos += 1
-                ws()
-                # A parenthesised BOOLEAN group only if a boolean boundary
-                # follows it. `(a || b).length > 0` is an atom, not a group.
-                if (pos >= len(expr) or expr.startswith(("&&", "||", ")"), pos)
-                        or expr[pos] in "?:"):
-                    return node
-            pos = save
-        return atom()
-
-    def andx():
-        nonlocal pos
-        node = unary()
-        while True:
-            ws()
-            if not expr.startswith("&&", pos):
-                return node
-            pos += 2
-            node = ("&&", node, unary())
-
-    def orx():
-        nonlocal pos
-        node = andx()
-        while True:
-            ws()
-            if not expr.startswith("||", pos):
-                return node
-            pos += 2
-            node = ("||", node, andx())
-
-    def cond():
-        nonlocal pos
-        node = orx()
-        ws()
-        if expr.startswith("?", pos) and expr[pos:pos + 2] not in _TERNARY_SAFE:
-            pos += 1
-            yes = cond()
-            ws()
-            if expr.startswith(":", pos):
-                pos += 1
-            return ("?:", node, yes, cond())
-        return node
-
-    return cond()
-
-
-def _disjuncts(node, negate: bool = False) -> list[list[tuple[bool, str]]]:
+def _disjuncts(node, negate: bool = False) -> list[list[tuple[bool, str, str | None]]]:
     """`node` in DNF: a list of conjunctions, each a list of
-    `(is_positive, atom text)`. `negate` pushes `!` inward (De Morgan)."""
+    `(is_positive, atom text, predicate argument)`. `negate` pushes `!` inward (De Morgan)."""
     kind = node[0]
     if kind == "atom":
-        return [[(not negate, node[1])]]
+        return [[(not negate, node[1], node[2])]]
+    if kind == "unreadable":
+        raise ValueError(f"unreadable use of the shared predicate in {node[1]}")
     if kind == "!":
         return _disjuncts(node[1], not negate)
     if kind == "?:":
         _, c, yes, no = node
         return _disjuncts(("||", ("&&", c, yes), ("&&", ("!", c), no)), negate)
+    if kind not in {"&&", "||"}:
+        raise ValueError(f"unknown arming expression node {kind!r}")
     left, right = _disjuncts(node[1], negate), _disjuncts(node[2], negate)
     out = ([x + y for x in left for y in right]
            if (kind == "&&") != negate else left + right)
@@ -734,22 +514,13 @@ def _disjuncts(node, negate: bool = False) -> list[list[tuple[bool, str]]]:
     return out
 
 
-def _tight(text: str) -> str:
-    return "".join(text.split())
-
-
-def ungated(expr: str, reason: str) -> list[str]:
-    """The disjuncts of `expr` that do NOT run through
-    `hasVisibleCharacter(reason)` — empty means the control is armed only
-    when THAT reason is visible."""
-    want = _tight("hasVisibleCharacter(%s)" % reason)
+def ungated(tree, reason: str) -> list[str]:
+    """Disjuncts that can arm without the predicate on the posted reason."""
     bad = []
-    for conj in _disjuncts(_parse(expr)):
-        if not any(pos and want in _tight(atom)
-                   and not _OPAQUE_ALT.search(_tight(atom).replace(want, ""))
-                   for pos, atom in conj):
-            bad.append(" && ".join(("" if pos else "!") + atom
-                                   for pos, atom in conj))
+    for conj in _disjuncts(tree):
+        if not any(positive and argument == reason for positive, _, argument in conj):
+            bad.append(" && ".join(("" if positive else "!") + atom
+                                   for positive, atom, _ in conj))
     return bad
 
 
@@ -873,57 +644,22 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "shared predicate, or do not ask")
 
     def test_every_control_that_ARMS_an_act_routes_through_the_gate(self):
-        """**THE PROPERTY TOOTH, LEG TWO — what arms the submit control,
-        however it is spelled and wherever it is bound.**
+        """Each reason-collecting act needs a control gated on its posted reason.
 
-        ~~Read the line `const ready = …` and require the substring.~~ —
-        RETIRED 2026-08-30, driven with ten escapes. `ready` is a house
-        habit no law makes binding; `Dispatch.tsx` and `Holds.tsx` already
-        arm through a PROP of that name on a local hold component, which the
-        retired regex could not follow; and a substring is satisfied by a
-        predicate sitting beside an unguarded disjunct.
-
-        **`disabled` IS THE PROPERTY.** It is not a convention anybody may
-        rename — it is what decides whether a press reaches a handler. So
-        the subject is every `disabled={…}` in the panel, resolved backwards
-        through the block's own bindings; and where a block's `disabled`
-        reads an identifier the block never bound, that identifier IS a prop
-        and every `prop={…}` in this file becomes an edge of its own. The
-        word `ready` is nowhere below: the file says which word it uses.
-
-        **ONE THING IS REQUIRED OF EVERY ACT THAT COLLECTS A REASON, and it
-        is a claim about the OPERAND STRUCTURE and the ARGUMENT, not about
-        spelling:** some control in it must be armed under a condition
-        every disjunct of which runs through `hasVisibleCharacter` applied
-        to **the binding the act actually posts as its reason**
-        (`sent_reasons`). See `_parse` for why a split could not say that
-        and `_SENT_REASON` for why the argument had to be named.
-
-        **THE CEILING, NAMED:** a block may still carry a second submit
-        armed on nothing, and a gate written only inside the submit handler
-        with the control never disabled is out of reach of any check that
-        is not a TypeScript parser. `test_no_panel_gates_on_trim` remains
-        the belt for the one such shape this repo has produced.
-
-        **AND THE WITNESS IS PER PANEL NOW, WITH NO NUMBER IN IT.**
-        ~~`armed >= len(ACT_PANELS)`~~ — RETIRED 2026-08-30. Eight gated
-        controls against a floor of six is 25% of slack, and a door drove
-        two whole panels out of the scan under it: `blocks()` returned `[]`
-        for a panel not declared at column zero, the loop ran zero times,
-        the count fell 8 → 6 and the floor held. The file's own sentence
-        convicts it — *"a hand-typed number with slack in it is a declared
-        census wearing a comparison operator"*. Every declared acting panel
-        must now yield at least one act, and every act at least one gated
-        control; there is nothing left to be short of.
+        TypeScript reads the conditions that arm HTML controls, including
+        the disabled state passed through a same-file hold component. For
+        each candidate edge, every disjunct must contain the direct positive
+        predicate call. The payload scan still supplies the referenced reason.
+        The check requires one gated control per reason. Finding every
+        control that commits, and tracking assignments to hold props, remain
+        open (#968 review).
         """
-        for panel in acting_panels():
-            src = _panel_source(panel)
+        sources = {panel: _panel_source(panel) for panel in acting_panels()}
+        parsed = read_panel_arming(sources)
+        for panel in sources:
             acts = 0
-            for name, body in blocks(src):
-                if not _REASON_STATE.search(_mask_noncode(body)):
-                    continue          # an act that collects no reason
+            for name, body, edges in parsed[panel]:
                 acts += 1
-                edges = arming_edges(src, body)
                 sent = sent_reasons(body)
                 with self.subTest(panel=panel, act=name):
                     self.assertTrue(
@@ -935,7 +671,7 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "sends one in a shape this tooth cannot read — and "
                         "it will not certify a gate whose subject it cannot "
                         "name")
-                    passes = {r: [e for e in edges if not ungated(e, r)]
+                    passes = {r: [expr for expr, tree in edges if not ungated(tree, r)]
                               for r in sorted(sent)}
                     # **`all`, NOT `any` — THE reason, not A reason.**
                     # ~~`any(passes.values())`~~ RETIRED 2026-08-30, driven
@@ -960,8 +696,8 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "only when that reason is visible. Arming "
                         "conditions seen: "
                         + (" | ".join(
-                            f"{e!r} — ungated: {ungated(e, sorted(sent)[0])}"
-                            for e in edges) or "(none at all)")
+                            f"{expr!r} — ungated: {ungated(tree, sorted(sent)[0])}"
+                            for expr, tree in edges) or "(none at all)")
                         + ". The server refuses a reason with no visible "
                         "character. A predicate applied to some OTHER "
                         "binding, or sitting beside an unguarded `||`, or "
@@ -969,104 +705,146 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "gate — it is a control that arms where the server "
                         "refuses, which is the drift this whole module "
                         "exists for")
-            # A panel that yields no ACT passes exactly like one that does.
+            # Require evidence from each panel in the acting-panel census.
             with self.subTest(panel=panel):
                 self.assertTrue(
                     acts,
                     f"{panel} is a declared acting panel and this scan found "
                     "no act in it at all — no block carrying the house's "
-                    "reason-state marker. Either the block splitter has gone "
+                    "reason-state marker. Either the reader has gone "
                     "blind to how this file is written, or the panel stopped "
                     "collecting a reason and its name must leave ACT_PANELS "
                     "in the same commit. Silence here is the whole defect: "
                     "every assertion above is made INSIDE this loop")
 
     def test_every_acting_panel_imports_the_shared_gate(self):
-        """**THE SUBJECT IS `test_console_design.ACT_PANELS`** — keyed on
-        file identity, with the derivation checking it in both directions
-        there. ~~`("Quarantine.tsx", "CaseRoom.tsx", "ConsoleShell.tsx",
-        "Escalations.tsx")`~~ — RETIRED 2026-08-30: that tuple was complete
-        the day it was typed (2026-08-19) and stopped being complete on
-        2026-08-29 (`Dispatch.tsx`) and 2026-08-30 (`Holds.tsx`).
+        """Check the shared import spelling across the acting-panel census.
 
-        ~~And then the census became the derivation alone, which a
-        one-token reformat could shrink.~~ — also retired, the same day, by
-        a door that drove it. The list is the census and the derivation
-        guards the list; the two directions live in `test_console_design.py`
-        beside the list itself.
-
-        ============================================================
-        **LEDGER · THE BINDING DEFEAT OF THE TWO `assertIn`s BELOW.**
-        Ruled NOT A FATAL and LANDING AS OWED (door, 2026-08-30). Recorded
-        in full because an owed defect that is not written down is an
-        undisclosed one.
-        ============================================================
-
-        **(a) THE DEFECT, AND ITS FOUR-LEG DRIVE.** The two assertions below
-        ask whether two STRINGS appear in a panel's source. Delete the real
-        import; keep `from './reason'` alive in a COMMENT; declare a private
-        `function hasVisibleCharacter(s) { return s.length > 0 }`. Driven at
-        this tip against the module AS CURED THIS ROUND, all four legs of
-        this class, in memory, nothing written: `test_no_panel_gates_on_trim`
-        GREEN · `test_the_REASON_is_never_TESTED_except_through_the_predicate`
-        GREEN · `test_every_control_that_ARMS_an_act_routes_through_the_gate`
-        GREEN · this test GREEN. A lawful control panel passes all four too,
-        so the legs are not simply inert. `'\u200b'.length > 0` is true, so
-        that panel arms a submit the server answers with a 422.
-
-        **THIS ROUND'S CURES DID NOT CLOSE IT AND DID NOT TRY.** `_bindings`
-        now reads a statement rather than a line, takes `const` only, and
-        refuses a doubly-declared name; `all` replaced `any`. Not one of
-        those asks what an identifier REFERS to, which is the whole defect
-        here. Driven, not assumed: the four GREENs above are from the cured
-        module.
-
-        **(b) THE ARMING TOOTH IS COMPLICIT, NOT MERELY SILENT.** `ungated`
-        decides an atom is the gate by TEXT — `want in _tight(atom)`. It
-        never asks what the identifier `hasVisibleCharacter` is BOUND to, so
-        a private function of that name reads exactly like the shared
-        predicate. The tooth built to stop a spelling census is itself
-        deciding on a spelling, one layer in.
-
-        **(c) BLAST RADIUS.** Any one of the six acting panels, one edit
-        each, independently. **No live instance exists:** verified
-        2026-08-30 at this tip — all six of `CaseRoom.tsx`,
-        `ConsoleShell.tsx`, `Dispatch.tsx`, `Escalations.tsx`, `Holds.tsx`,
-        `Quarantine.tsx` carry the real structural import and none declares
-        a local `hasVisibleCharacter`; no other console surface names the
-        predicate at all. The pair is verbatim at `4f4da5e`, and the round
-        that touched it changed only the SUBJECT (a four-name tuple to
-        `acting_panels()`, 4 -> 6), which is strictly a widening. A residual
-        is not a regression.
-
-        **(d) THE CURE SHAPE.** Assert the import STRUCTURALLY — a real
-        `import { … hasVisibleCharacter … } from './reason'` — **and** that
-        the panel declares no local binding of that name. Both halves are
-        needed: the first alone is satisfied while a shadowing local
-        declaration takes over the call site.
-
-        **(e) AND THE CHEAP BELT IS NOT CHEAP — the door's correction, which
-        I drove rather than accepted.** `_mask_noncode` blanks STRING
-        LITERALS, and `'./reason'` is a string literal. Measured at this tip,
-        one line each: a token living only in a `//` or `/* */` comment is
-        GONE after masking (so masking really does close the comment half),
-        but `from './reason'` is **also gone from the LAWFUL import** —
-        asserting it over masked text would red every honest panel. The
-        private declaration survives masking as ordinary code, which is
-        precisely why a name-token test cannot tell it from the import.
-        **Two regexes, not one token.** That is why this is owed rather than
-        done in the same breath as the rest.
+        The arming test resolves the actual callee to the named import from
+        './reason'. These text checks also run across all declared panels.
         """
         for panel in acting_panels():
             with self.subTest(panel):
                 text = _panel_source(panel)
-                # OWED, and the ledger above says exactly what these two
-                # cannot do. They are kept verbatim from `4f4da5e` on the
-                # campaign's own standard — a residual is not a regression,
-                # and a cure written in the same breath as five others is
-                # how an undriven regex ships.
                 self.assertIn("hasVisibleCharacter", text)
                 self.assertIn("from './reason'", text)
+
+
+class ConsoleGateParser(unittest.TestCase):
+    def check_panel(self, old, new):
+        self.check_edits("Quarantine.tsx", (old, new))
+
+    def check_edits(self, panel, *edits):
+        read_panel = _panel_source
+        source = read_panel(panel)
+        for old, new in edits:
+            self.assertEqual(source.count(old), 1)
+            source = source.replace(old, new)
+        with patch(f"{__name__}._panel_source",
+                   side_effect=lambda name: source if name == panel else read_panel(name)):
+            self.run_arming_check()
+
+    def run_arming_check(self):
+        test = "test_every_control_that_ARMS_an_act_routes_through_the_gate"
+        getattr(ConsoleGateIsShared(test), test)()
+
+    def test_node_is_required(self):
+        with tempfile.TemporaryDirectory() as empty_path, patch.dict(os.environ, PATH=empty_path):
+            with self.assertRaisesRegex(RuntimeError, "Node.*required"):
+                self.run_arming_check()
+
+    def test_invalid_source_is_refused(self):
+        gate = "  const ready = hasVisibleCharacter(reason) && !sending"
+        with self.assertRaisesRegex(ValueError, "invalid TypeScript"):
+            self.check_panel(gate, gate + "\n  const broken = ;")
+
+    def test_wrapped_predicate_is_unreadable(self):
+        with self.assertRaisesRegex(ValueError, "unreadable.*predicate"):
+            self.check_panel("hasVisibleCharacter(reason)",
+                             "Boolean(hasVisibleCharacter(reason))")
+
+    def test_quoted_and_member_conditions_preserve_the_gate(self):
+        gate = "  const ready = hasVisibleCharacter(reason) && !sending"
+        self.check_panel(gate, "  const length: number = q.quarantine_id.length\n"
+                         "  const ready = q.quarantine_id !== '' && length > 0 && "
+                         "hasVisibleCharacter(reason) && !sending")
+
+    def test_inner_const_does_not_gate_the_outer_read(self):
+        gate = "  const ready = hasVisibleCharacter(reason) && !sending"
+        cases = (
+            ("const ready = hasVisibleCharacter(reason)", "ready"),
+            ("const ready: boolean = hasVisibleCharacter(reason)", "ready"),
+            ("const seen = 0, ready = hasVisibleCharacter(reason)", "ready && seen === 0"),
+        )
+        for declaration, use in cases:
+            with self.subTest(declaration):
+                with self.assertRaisesRegex(AssertionError, "is NOT gated"):
+                    self.check_panel(
+                        gate, "  let ready = String(reason).length > 0 && !sending\n"
+                        f"  useEffect(() => {{\n    {declaration}\n"
+                        f"    if ({use}) setRefused(null)\n  }}, [reason])")
+
+    def test_meta_property_is_read_as_written(self):
+        gate = "  const ready = hasVisibleCharacter(reason) && !sending"
+        self.check_panel(gate, "  const meta = q.claimed_lane\n"
+                         "  const ready = hasVisibleCharacter(reason) && !sending"
+                         " && (meta !== 'x' || import.meta.url !== '')")
+
+    def test_reason_length_is_not_visibility(self):
+        with self.assertRaisesRegex(AssertionError, "is NOT gated"):
+            self.check_panel("hasVisibleCharacter(reason)", "String(reason).length > 0")
+
+    def test_each_act_is_read_when_declared_as_a_memo_or_let(self):
+        panel = "CaseRoom.tsx"
+        head = "function RefusePanel("
+        tail = "  )\n}\n\nexport function CaseRoom("
+        source = _panel_source(panel)
+        start = source.index(head)
+        refuse_panel = source[start:source.index(tail, start)]
+        gate = "  const ready = hasVisibleCharacter(reason)"
+        # SignPanel uses the same gate, so make the edit within RefusePanel.
+        self.assertEqual(refuse_panel.count(gate), 1)
+        ungated_panel = refuse_panel.replace(gate, "  const ready = String(reason).length > 0")
+        cases = {
+            "memo": (
+                (head, "const RefusePanel = memo(function RefusePanel("),
+                (tail, tail.replace("}\n", "})\n", 1)),
+                ("import { useCallback,", "import { memo, useCallback,"),
+            ),
+            "let": ((head, "let RefusePanel = function RefusePanel("),),
+        }
+        for name, edits in cases.items():
+            with self.subTest(name):
+                self.check_edits(panel, *edits)
+                with self.assertRaisesRegex(AssertionError, "RefusePanel.*is NOT gated"):
+                    self.check_edits(panel, (refuse_panel, ungated_panel), *edits)
+        with self.assertRaisesRegex(ValueError, "could not identify the act"):
+            self.check_edits(panel, (
+                head, "function wrap<T>(view: T) { return view }\n"
+                "const RefusePanel = wrap(function RefusePanel("),
+                (tail, tail.replace("}\n", "})\n", 1)))
+
+    def test_a_local_predicate_does_not_resolve_to_the_shared_import(self):
+        gate = "  const ready = hasVisibleCharacter(reason) && !sending"
+        with self.assertRaisesRegex(ValueError, "unreadable.*predicate"):
+            self.check_panel(gate, "  const hasVisibleCharacter = (s: string) => s.length > 0\n" + gate)
+
+    def test_hold_predicate_reads_the_value_of_the_passed_prop(self):
+        prop = "      <HoldToSign\n        ready={ready}\n        label={label}"
+        edits = (
+            ("  { ready, label, small, weightId, onCommit, children }:\n"
+             "  { ready: boolean; label: string; small: string; weightId: string\n",
+             "  { reason, label, small, weightId, onCommit, children }:\n"
+             "  { reason: string; label: string; small: string; weightId: string\n"),
+            ("    if (!ready || timer.current !== null) return\n",
+             "    if (!hasVisibleCharacter(reason) || timer.current !== null) return\n"),
+            ("        disabled={!ready}\n        aria-describedby={weightId}",
+             "        disabled={!hasVisibleCharacter(reason)}\n        aria-describedby={weightId}"),
+            ("  const ready = hasVisibleCharacter(reason) && !sending\n", ""),
+        )
+        self.check_edits("Holds.tsx", *edits, (prop, prop.replace("ready={ready}", "reason={reason}")))
+        with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+            self.check_edits("Holds.tsx", *edits, (prop, prop.replace("ready={ready}", "reason={label}")))
 
 
 class Acts(unittest.TestCase):

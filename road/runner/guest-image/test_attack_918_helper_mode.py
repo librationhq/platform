@@ -33,7 +33,7 @@ def debugfs_stat(mode, uid, gid, size=48896, inode=1234):
             "User: %5d   Group: %5d" % (uid, gid) + "   Project: %5d" % 0 + "   Size: " + "%u\n" % size)
 
 
-def rootfs(path, kind):
+def rootfs(path, kind, leaked_root):
     evidence = json.dumps({"packages": sorted(f"{name}={version}" for name, version in PACKAGES.items())}).encode()
     with tarfile.open(path, "w") as archive:
         def add(name, data):
@@ -41,6 +41,8 @@ def rootfs(path, kind):
             info.size = len(data)
             archive.addfile(info, io.BytesIO(data))
         add("./opt/libration/build-evidence.json", evidence)
+        if kind == leaked_root:
+            add("./var/tmp/libration-transfer/fictional-input", b"transfer only")
         if kind == "workload":
             add("./run/docker.sock", b"")
         else:
@@ -48,11 +50,11 @@ def rootfs(path, kind):
             add("./boot/libration-initrd.img", b"fictional initrd")
 
 
-def stand_ins(helper_mode, helper_uid):
+def stand_ins(helper_mode, helper_uid, leaked_root):
     def execute(*args, **_):
         name = str(args[0])
-        if name == "mmdebstrap" and len(args) > 2:
-            rootfs(Path(args[-2]), "workload" if "bash,git" in " ".join(map(str, args)) else "guest")
+        if name == "/usr/bin/mmdebstrap" and len(args) > 2:
+            rootfs(Path(args[-2]), "workload" if "bash,git" in " ".join(map(str, args)) else "guest", leaked_root)
         elif name == "mke2fs" and "-d" in args:
             Path(args[-1]).write_bytes(b"fictional ext4 image")
         elif name == "debugfs":
@@ -67,7 +69,7 @@ def stand_ins(helper_mode, helper_uid):
 
 
 class RootlessHelperMode(unittest.TestCase):
-    def build(self, helper_mode, helper_uid=0):
+    def build(self, helper_mode, helper_uid=0, leaked_root=None):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         stage = Path(scratch.name)
@@ -76,7 +78,7 @@ class RootlessHelperMode(unittest.TestCase):
                 "images": {"postgres": {"arm64": "sha256:" + "2" * 64, "id": "sha256:" + "3" * 64}}}
         dependencies = dict.fromkeys(recipe.DEPENDENCIES, "a" * 64)
         output = stage / "deliverable"
-        recipe.artifact(stage, stage / "inputs", output, pins, dependencies, "b" * 64, stand_ins(helper_mode, helper_uid))
+        recipe.artifact(stage, stage / "inputs", output, pins, dependencies, "b" * 64, stand_ins(helper_mode, helper_uid, leaked_root))
         return output
 
     def test_upstream_rendering_is_what_the_preflight_already_reads(self):
@@ -89,6 +91,11 @@ class RootlessHelperMode(unittest.TestCase):
         output = self.build(0o4755)
         self.assertEqual(set(json.loads((output / "build.json").read_text())["transfer"]),
                          {"kernel.img", "initrd.img", "root.raw.zst"})
+
+    def test_transfer_only_bytes_cannot_land_in_either_image(self):
+        for kind in ("workload", "guest"):
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, "transfer directory"):
+                self.build(0o4755, leaked_root=kind)
 
     def test_helper_without_setuid_is_still_refused(self):
         with self.assertRaisesRegex(ValueError, "setuid bit is absent"):

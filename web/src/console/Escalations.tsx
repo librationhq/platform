@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
-import { useAct, useConsoleRead, useDraft } from './session'
+import { useAct, useConsoleRead, useDraft, useInFlight } from './session'
 
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
 // (safety fork #2). An unreached HIGH-NEED person landing LOUDLY on the
@@ -149,8 +149,10 @@ function ResolveAct(
 ) {
   const [reason, setReason] = useDraft(`close:${e.task_id}`)
   const answer = useAct(setReason)
+  const route = `/api/console/escalations/${e.task_id}/resolve`
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
-  const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -164,11 +166,14 @@ function ResolveAct(
 
   async function commit() {
     stop()
-    setSending(true)
+    await once(close)
+  }
+
+  async function close() {
     setRefused(null)
     try {
       const r = answer(await fetch(
-        `/api/console/escalations/${e.task_id}/resolve`,
+        route,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -195,8 +200,6 @@ function ResolveAct(
       onResolved()
     } catch (err) {
       setRefused((err as Error).message)
-    } finally {
-      setSending(false)
     }
   }
 

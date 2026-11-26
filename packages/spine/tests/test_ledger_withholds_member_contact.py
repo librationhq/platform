@@ -882,10 +882,11 @@ _STAGES = re.compile(
 
 
 def _sql_sites(directory=MIGRATIONS):
-    """Every file in the migrations folder that names the human actor type
-    or stages an event: name -> (human-type constants, staging INSERTs)."""
+    """Every migration (`*.sql`) in the migrations folder that names the human
+    actor type or stages an event: name -> (human-type constants, staging
+    INSERTs). A ledger file beside a migration is not a migration (issue 990)."""
     found = {}
-    for path in sorted(directory.iterdir()):
+    for path in sorted(directory.glob("*.sql")):
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8")

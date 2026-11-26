@@ -24,7 +24,7 @@ of any saved output (a job log) and rewrites the file, so the file is always a p
 
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
-import argparse, ast, concurrent.futures, json, os, re, shlex, statistics, subprocess, sys, time
+import argparse, ast, concurrent.futures, json, os, re, runpy, shlex, statistics, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
@@ -170,15 +170,14 @@ def cmd_run(tree, text, workers=1):
 
 
 def image(tree):
-    """The image the test helper starts its database from: the module-level `IMAGE = "..."` of db_util.py,
-    read as text (the helper is not imported)."""
+    """Read the test helper's database image with the protected guest's source reader."""
+    reader = runpy.run_path(os.path.join(HERE, "runner", "guest-image", "database_image.py"))
     path = os.path.join(tree, TESTS, HELPER + ".py")
-    with open(path, encoding="utf-8") as fh:
-        for node in ast.parse(fh.read(), filename=path).body:
-            if isinstance(node, ast.Assign) and [getattr(t, "id", None) for t in node.targets] == ["IMAGE"] \
-                    and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
-                return node.value.value
-    raise SystemExit(f"suite: {path} names no IMAGE")
+    with open(path, "rb") as fh:
+        try:
+            return reader["database_ref"](fh.read())
+        except ValueError as exc:
+            raise SystemExit(f"suite: {path}: {exc}") from None
 
 
 def oracle_rows(tree):
