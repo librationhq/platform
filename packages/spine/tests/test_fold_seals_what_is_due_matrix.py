@@ -23,8 +23,8 @@ wrapped (`mock.patch`), never edited. A cell's verdict:
     her; D7: pass 1e moving nothing): the witness names the product or says
     it decided nothing; it never passes.
 
-The whole matrix sleeps real seconds (about two hours), so the suite runs
-the two cells below, which hold the regime gate the round found missing
+The whole matrix sleeps real seconds (70 cells took 44 minutes on the
+maker's machine), so the suite runs the two cells below, which hold the regime gate the round found missing
 (beats that run past her first deadline). The whole matrix runs under an
 explicit switch, one witness run per cell, on its own class's database:
 
