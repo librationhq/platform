@@ -172,6 +172,14 @@ SEAT_ACT_LITERALS = frozenset({
     # _actor`), and `human_confirmed`, which copies the `_actor` of the
     # seat's own `redirect.handoff_confirmed`. No member value reaches either.
     "redirect.handoff_progress",
+    # (2026-11-25, issue #528) a shield seat's act on a record request
+    # (`record_requests.py`): its answer, its pass to the backup, its bulk
+    # answer to a flood, each in the witnessed seat's own name. The person
+    # who asked seals nothing: she has no account and no contact on file.
+    # The seal is CARD-LESS, so neither read here lists it on any card (the
+    # list is the card's rows); the export, which carries the whole chain,
+    # names the seat, as it names every seat's act.
+    "access.door_answered",
 })
 
 #: 0002's CHECK vocabulary for `spine.events.actor_type`, less the person:

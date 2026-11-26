@@ -1,0 +1,34 @@
+# Console screen census
+
+The census covers JavaScript and TypeScript source under `web/src/console` at any
+depth, including shared helpers. The source extensions are `.js`, `.jsx`,
+`.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts` and `.cts`. It skips Vitest's
+`.test.tsx` files and type declarations ending in `.d.ts`, `.d.mts` or
+`.d.cts`. Files ending in `.spec.tsx` belong in the census. The check
+reports symbolic links under the console by their own paths and leaves
+their targets unread.
+
+The [panel sentence table](../../packages/spine/tests/test_console_panel_sentences.py)
+supplies the paths that already carry panel rulings. Record every other path
+below with the date it first landed and its scope. Use paths relative to
+`web/src/console` and remove the row when its source leaves the census.
+The entries record scope and history. Authority for the wording comes from
+the applicable rulings. The panel sentence tests still check their own
+docket for top-level sources.
+
+| Source | First landed | Scope |
+|---|---|---|
+| `Dispatch.tsx` | 2026-08-29 | The council ruled the dispatcher lane and its placement. |
+| `Entry.tsx` | 2026-08-12 | Shared evidence-entry component. A44 row 1 pins the case-room's passed wording. A44 F-A records the drawn L382 wording and the open reporter-withholding question. |
+| `Holds.tsx` | 2026-08-30 | Last-mile duties. Ruling 267 seated the texted overlay's W-1 through W-8 on 2026-10-13. PANEL-SITTING-1 asks about adding their pin. |
+| `LateDisposition.tsx` | 2026-09-30 | Facts-only preflight. Ruling 252 seats the appeal path. The panel test retains the pending wording list. |
+| `Ledger.tsx` | 2026-08-12 | Sealed-record read under §5.7, with mapped words held under R8. |
+| `RecordRequests.tsx` | 2026-11-26 | Record request queue for the campus shield officer and named backup. Its acts include individual answers, officer-only passes to an active backup with a reason, and flood closure with or without a bulk answer for eligible marked requests. |
+| `Storm.tsx` | 2026-08-28 | Queue screen locked on 2026-08-11. The screen lock preceded sentence sittings. |
+| `lexicon.ts` | 2026-08-13 | Maps console vocabulary to ruled sentences. |
+| `reason.ts` | 2026-08-19 | Checks whether an operator's reason has a visible character. |
+| `session.ts` | 2026-11-25 | Holds the console's session, request and draft helpers. |
+
+For the baseline rows, use the committer date in the commit's recorded
+offset where the path first appears in main's first-parent history.
+The source history is pinned at `19ed344674b13197ebb4fdd2ce172450bc886ffe`.
