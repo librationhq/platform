@@ -329,10 +329,17 @@ class ConfessionToldFirst(unittest.TestCase):
                         "LIMIT 1", (T, card))
             return cur.fetchone()[0]
 
+    def _witnessed_selector(self):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT operator_id::text FROM spine.operators "
+                "WHERE tenant_id = %s AND handle = %s", (T, NAMED))
+            return {"operator_id": cur.fetchone()[0], "handle": NAMED}
+
     def _confess(self, card, event):
         return str(authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=event,
-            expiry=EXPIRY))
+            expiry=EXPIRY, authorizer=self._witnessed_selector()))
 
     def _fly(self, cnotice, wire, mail=None, carrier=True):
         """The confession's send, and — since #512 (founder ruling 161: only
@@ -937,7 +944,7 @@ class ConfessionToldFirst(unittest.TestCase):
             return card, notice, self._stranded(card, event, expiry), marker
         cnotice = str(authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=event,
-            expiry=expiry))
+            expiry=expiry, authorizer=self._witnessed_selector()))
         return card, notice, cnotice, marker
 
     def _stranded(self, card, event, expiry):
@@ -960,7 +967,8 @@ class ConfessionToldFirst(unittest.TestCase):
             with self.assertRaises(psycopg.errors.RaiseException):
                 authorize_confession_send(
                     self.conn, tenant_id=T, card_id=card,
-                    correction_event_id=event, expiry=expiry)
+                    correction_event_id=event, expiry=expiry,
+                    authorizer=self._witnessed_selector())
         finally:
             with self.conn.cursor() as cur:
                 cur.execute("DROP TRIGGER strand_told_first ON spine.outbox")

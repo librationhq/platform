@@ -392,9 +392,10 @@ STEPS = {
         "1.5 / 5.1", "report to proof and notice: the approver approves; one "
         "beat sends; each phone read at the stand-in carrier (two reached "
         "once, one refused, STOP honoured); the stand-in mail wire holds "
-        "nothing yet and her read shows the four email rows queued (the "
-        "campus's "
-        "cascade holds email behind SMS); each fate in the approver's own "
+        "one email, to the resident who said STOP (her email is her first "
+        "channel and goes at the send), and her read shows the other three "
+        "email rows queued (the campus's cascade holds email behind the text "
+        "the beat tried); each fate in the approver's own "
         "read of the notice's ladder; the per-recipient fates are the walk's "
         "own read"),
     "test_19_a_correction_reaches_the_person_harmed": (
@@ -569,8 +570,9 @@ STEPS = {
         "the next beat ends the notice: expired"),
     "test_91_a_notice_expiring_during_dispatch_leaves_a_follow_up": (
         "5.2", "notice: before the mark, the desk's escalations read is "
-        "alive and true: it lists the follow-ups the walk caused (the STOP "
-        "resident, endpoint_suppressed, on the notices of 1.5 and 8b); "
+        "alive and true: it lists the follow-ups the walk caused (the "
+        "resident whose text the carrier refused, channel_failed, on the "
+        "notice of 1.5); "
         "then: that expiry leaves the follow-up #483 names (reason "
         "dispatch_expired) on that read"),
     "test_93_a_burst_queues_a_report": (
@@ -1557,16 +1559,22 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(new[case.REFUSED], [])
         self.assertEqual(new[case.STOPPED], [],
                          "the resident who said STOP was texted")
-        # each address, at the stand-in mail wire
+        # each address, at the stand-in mail wire: the fallback waits the
+        # cascade window behind the text the beat tried, except for the
+        # resident whose text she stopped. That leg is never sent, so her
+        # email is her first channel and goes now (#905: the first channel
+        # she has fires at the plan's base moment)
         mail = {ref: len(self.mail.inbox(case.MAIL[ref])) for ref in
                 case.PHONE}
-        self.assertEqual(mail, dict.fromkeys(case.PHONE, 0), mail)
+        self.assertEqual(mail, {**dict.fromkeys(case.PHONE, 0),
+                                case.STOPPED: 1}, mail)
         # each fate, as the approver's own session reads the notice
         [read] = [n for n in self.notices(card) if n["notice_id"] == notice]
         self.assertEqual(self.ladder(read), {"dispatched": 2,
                                              "failed": 1,
                                              "endpoint_suppressed": 1}, read)
-        self.assertEqual(self.ladder(read, "email"), {"queued": 4}, read)
+        self.assertEqual(self.ladder(read, "email"),
+                         {"queued": 3, "dispatched": 1}, read)
         # and per recipient (the walk's own read: no operator read names a
         # recipient, by design)
         fates = {m: (s, d) for m, s, d in self.read(
@@ -2649,20 +2657,23 @@ class CompletionWalk(unittest.TestCase):
               file=sys.stderr)
         # BEFORE THE PROMISE: the read is alive and true at this moment: it
         # lists the open follow-ups the walk itself caused earlier, the
-        # resident who said STOP, unreached by the notice of step 1.5
-        # (reason endpoint_suppressed); an empty or calm read fails here.
-        # Step 8b's notice is not among them: there her email was taken by
-        # the ESP moments ago and is live for its 60 minutes, and a live
-        # channel is not a suppression's moment (#512, round one's F1).
-        caused = {(a_notice, case.STOPPED, "endpoint_suppressed")}
+        # resident whose text the carrier refused, unreached by the notice
+        # of step 1.5 (reason channel_failed); an empty or calm read fails
+        # here.
+        # The resident who said STOP is listed on neither notice: on both
+        # her text is never sent, so her email is her first channel and
+        # leaves at the send (#905), and it is live for its 60 minutes; a
+        # live channel is not a suppression's moment (#512, round one's F1).
+        caused = {(a_notice, case.REFUSED, "channel_failed")}
         seen = {(t["notice_id"], t["member_ref"], t["reason"])
                 for t in listed}
         self.assertEqual(sorted(caused - seen), [], "the desk's escalations "
                          "read does not list the follow-ups the walk caused "
                          "earlier: the read is gone or calm")
-        self.assertNotIn((d_notice, case.STOPPED, "endpoint_suppressed"),
-                         seen, "step 8b's resident who said STOP was handed "
-                         "to a human while her email is still live")
+        for n in (a_notice, d_notice):
+            self.assertNotIn((n, case.STOPPED, "endpoint_suppressed"),
+                             seen, "the resident who said STOP was handed "
+                             "to a human while her email is still live")
         reasons = [t["reason"] for t in listed
                    if t["notice_id"] == confession]
         self.promise("#483", "dispatch_expired" in reasons,

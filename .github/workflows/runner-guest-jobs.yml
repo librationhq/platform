@@ -1,0 +1,282 @@
+name: Runner guest jobs
+
+on:
+  workflow_call:
+    inputs:
+      installation_config_sha256:
+        description: Expected SHA-256 of the fixed installed bridge configuration
+        required: true
+        type: string
+
+permissions: {}
+
+env:
+  BRIDGE: /Library/Application Support/LibrationRunner/libexec/host-v1/run
+  BRIDGE_SHA256: de1c783cfc81038ef7ce7f531cdead7ad26a5621dfc26029f0dd927708c39cd9
+
+jobs:
+  admission:
+    name: admission
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.authorize.outputs.sha }}
+      installation_config_sha256: ${{ steps.authorize.outputs.installation_config_sha256 }}
+    steps:
+      - name: Authorize the shadow snapshot
+        id: authorize
+        env:
+          ADMISSION_TOKEN: ${{ github.token }}
+          CALLER_WORKFLOW_REF: ${{ github.workflow_ref }}
+          EXPECTED_INSTALLATION_CONFIG_SHA256: ${{ inputs.installation_config_sha256 }}
+        run: |
+          python3 -I - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.request
+          from pathlib import Path
+
+          REPO = "librationhq/platform"
+          REPO_ID = 1315624832
+          WORKFLOW = ".github/workflows/runner-shadow.yml"
+
+
+          def require(condition, message):
+              if not condition:
+                  raise ValueError(message)
+
+
+          def valid_sha(sha):
+              return isinstance(sha, str) and sha != "0" * 40 and re.fullmatch(r"[a-f0-9]{40}", sha)
+
+
+          def same_repo(repo):
+              return (repo["full_name"] == REPO and repo["id"] == REPO_ID and
+                      repo["private"] is True)
+
+
+          def caller_blob(api, commit, sha):
+              require(commit["sha"] == sha, "wrong GitHub commit metadata")
+              tree_sha = commit["tree"]["sha"]
+              for name, mode, kind in ((".github", "040000", "tree"),
+                                       ("workflows", "040000", "tree"),
+                                       ("runner-shadow.yml", "100644", "blob")):
+                  require(valid_sha(tree_sha), "invalid caller tree hash")
+                  tree = api("trees", tree_sha)
+                  require(tree["sha"] == tree_sha and tree["truncated"] is False,
+                          "incomplete caller tree metadata")
+                  matches = [entry for entry in tree["tree"] if entry["path"] == name]
+                  require(len(matches) == 1 and matches[0]["type"] == kind and
+                          matches[0]["mode"] == mode, "caller workflow path is not a regular file")
+                  tree_sha = matches[0]["sha"]
+              require(valid_sha(tree_sha), "invalid caller blob hash")
+              return tree_sha
+
+
+          def valid_pin(digest):
+              return isinstance(digest, str) and digest != "0" * 64 and re.fullmatch(r"[a-f0-9]{64}", digest)
+
+
+          def admit(env, event, api):
+              require(valid_pin(env.get("BRIDGE_SHA256")), "bridge pin is not materialized")
+              config_sha = env.get("EXPECTED_INSTALLATION_CONFIG_SHA256")
+              require(valid_pin(config_sha), "expected a fixed installation configuration SHA-256")
+              require(env["GITHUB_REPOSITORY"] == REPO and env["GITHUB_REPOSITORY_ID"] == str(REPO_ID)
+                      and same_repo(event["repository"]), "private platform repository required")
+              sha = env["GITHUB_SHA"]
+              require(valid_sha(sha) and env["GITHUB_WORKFLOW_SHA"] == sha, "caller workflow SHA differs")
+              ref = env["GITHUB_REF"]
+              event_name = env["GITHUB_EVENT_NAME"]
+              if event_name == "push":
+                  require(ref == event["ref"] == "refs/heads/main" and
+                          env["GITHUB_REF_PROTECTED"] == "true" and event["after"] == sha and
+                          valid_sha(event["before"]) and event["deleted"] is False and
+                          event["forced"] is False, "protected main push required")
+              elif event_name == "pull_request":
+                  pr = event["pull_request"]
+                  base, head = pr["base"], pr["head"]
+                  number = event["number"]
+                  require(type(number) is int and number > 0 and pr["number"] == number and
+                          ref == f"refs/pull/{number}/merge" and
+                          env["GITHUB_BASE_REF"] == base["ref"] == "main" and
+                          event["action"] in {"opened", "synchronize", "reopened"} and
+                          same_repo(base["repo"]) and same_repo(head["repo"]) and
+                          valid_sha(base["sha"]) and valid_sha(head["sha"]) and
+                          pr["merge_commit_sha"] == sha, "same-repository prospective merge required")
+              else:
+                  raise ValueError("shadow event is outside the approved scope")
+              expected_ref = f"{REPO}/{WORKFLOW}@{ref}"
+              require(env["GITHUB_WORKFLOW_REF"] == env["CALLER_WORKFLOW_REF"] == expected_ref,
+                      "unexpected caller workflow")
+              if event_name == "pull_request":
+                  merge = api("commits", sha)
+                  require([parent["sha"] for parent in merge["parents"]] == [base["sha"], head["sha"]],
+                          "candidate merge parents differ")
+                  approved = api("commits", base["sha"])
+                  require(caller_blob(api, merge, sha) == caller_blob(api, approved, base["sha"]),
+                          "caller bytes differ from the protected base")
+              return sha, config_sha
+
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+
+          def git_metadata(kind, sha):
+              require(kind in {"commits", "trees"} and valid_sha(sha), "invalid metadata query")
+              request = urllib.request.Request(
+                  f"https://api.github.com/repos/{REPO}/git/{kind}/{sha}",
+                  headers={"Accept": "application/vnd.github+json",
+                           "Authorization": f"Bearer {os.environ['ADMISSION_TOKEN']}"},
+              )
+              opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+              with opener.open(request, timeout=15) as response:
+                  body = response.read(1048577)
+                  require(len(body) <= 1048576, "oversize GitHub metadata")
+                  return json.loads(body)
+
+
+          def main():
+              try:
+                  event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+                  sha, config_sha = admit(os.environ, event, git_metadata)
+                  with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+                      print(f"sha={sha}", file=output)
+                      print(f"installation_config_sha256={config_sha}", file=output)
+                  print("runner shadow admission passed")
+              except (KeyError, TypeError, OSError):
+                  raise SystemExit("runner shadow admission refused: incomplete GitHub metadata")
+              except ValueError as error:
+                  raise SystemExit(f"runner shadow admission refused: {error}")
+
+
+          if __name__ == "__main__":
+              main()
+          PY
+
+  suite:
+    name: suite ${{ matrix.group }} of 8
+    needs: admission
+    runs-on: {group: platform-isolated, labels: platform-guest}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults: &mac_shell
+      run:
+        shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      APPROVED_SHA: ${{ needs.admission.outputs.sha }}
+      BRIDGE_CONFIG_SHA256: ${{ needs.admission.outputs.installation_config_sha256 }}
+      WORKLOAD: suite
+      GROUP: ${{ matrix.group }}
+    steps:
+      - name: Stage the approved source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: &checkout
+          ref: ${{ needs.admission.outputs.sha }}
+          sparse-checkout: |
+            /*
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env*
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Record checked-out commit
+        env:
+          OPERATION: prepare
+        run: &run_bridge |
+          if [[ "$(/usr/bin/id -un)" != libration-ci ]]; then
+            printf '%s\n' 'runner shadow: incorrect host account' >&2
+            exit 1
+          fi
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ &&
+             "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ && "$BRIDGE_SHA256" =~ ^[0-9a-f]{64}$ &&
+             "$BRIDGE_CONFIG_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          groups=" $(/usr/bin/id -G) "
+          [[ "$groups" != *" 0 "* && "$groups" != *" 80 "* ]]
+          [[ "$GITHUB_WORKSPACE" = "/Library/Application Support/LibrationRunner/app/_work/platform/platform" ]]
+          for path in / /Library "/Library/Application Support" \
+            "/Library/Application Support/LibrationRunner" \
+            "/Library/Application Support/LibrationRunner/libexec" \
+            "/Library/Application Support/LibrationRunner/libexec/host-v1" "$BRIDGE"; do
+            [[ ! -L "$path" ]]
+            metadata=$(/usr/bin/stat -f '%u %Lp' "$path")
+            mode=${metadata#* }
+            [[ "${metadata%% *}" = 0 && "$mode" =~ ^[0-7]+$ ]]
+            (( (8#$mode & 0022) == 0 ))
+            acl=$(/bin/ls -lde "$path")
+            [[ "$acl" != *$'\n'* ]]
+          done
+          [[ -f "$BRIDGE" && -x "$BRIDGE" ]]
+          digest=$(/usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/shasum -a 256 < "$BRIDGE")
+          [[ "${digest%% *}" = "$BRIDGE_SHA256" ]]
+          case "$OPERATION" in
+            prepare) set -- prepare --checkout "$GITHUB_WORKSPACE" ;;
+            emit) set -- emit "$PHASE" ;;
+            cleanup) set -- cleanup ;;
+            *) exit 1 ;;
+          esac
+          set -- "$@" --config-sha256 "$BRIDGE_CONFIG_SHA256" --sha "$APPROVED_SHA" \
+            --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --job "$WORKLOAD"
+          if [[ "$WORKLOAD" = suite ]]; then
+            [[ "$GROUP" =~ ^[1-8]$ ]]
+            set -- "$@" --group "$GROUP"
+          fi
+          exec /usr/bin/env -i PATH=/usr/bin:/bin HOME=/Users/libration-ci LC_ALL=C "$BRIDGE" "$@"
+      - name: One job of the suite
+        env:
+          OPERATION: emit
+          PHASE: suite
+        run: *run_bridge
+      - name: Tear down the guest
+        if: always()
+        env:
+          OPERATION: cleanup
+        run: *run_bridge
+
+  fixed:
+    name: fixed
+    needs: admission
+    runs-on: {group: platform-isolated, labels: platform-guest}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults: *mac_shell
+    env:
+      APPROVED_SHA: ${{ needs.admission.outputs.sha }}
+      BRIDGE_CONFIG_SHA256: ${{ needs.admission.outputs.installation_config_sha256 }}
+      WORKLOAD: fixed
+    steps:
+      - name: Stage the approved source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: *checkout
+      - name: Record checked-out commit
+        env:
+          OPERATION: prepare
+        run: *run_bridge
+      - name: The oracle's rows that need a database, once
+        env:
+          OPERATION: emit
+          PHASE: oracle
+        run: *run_bridge
+      - name: The console's witnesses
+        env:
+          OPERATION: emit
+          PHASE: vitest
+        run: *run_bridge
+      - name: Tear down the guest
+        if: always()
+        env:
+          OPERATION: cleanup
+        run: *run_bridge

@@ -52,6 +52,7 @@ send by email, reach a real provider, or seat a sentence.
 """
 from __future__ import annotations
 
+import contextlib
 import html
 import json
 import os
@@ -65,6 +66,7 @@ from packages.spine.notify.cascade import _in_quiet_hours, _next_window_end
 from packages.spine.notify.compose import NEWEST_SNAPSHOT
 from packages.spine.notify.freeze import send_frozen
 from packages.spine.notify.send import _consent_why, _signed_audience
+from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.notify.templates import PersonDataInNotice, _place
 from packages.spine.notify.token import commit_fields
@@ -74,7 +76,8 @@ from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.verification import (RIDE_BACK_CLASS, ROUTING_LITERALS,
-                                         leaf_and_class)
+                                         leaf_and_class, leaf_class_and_source,
+                                         stage_class_selection)
 
 # ── THE FOUNDER'S WORDS (SEATED §1, 2026-09-24), byte for byte ──────────
 SMS = ("If this is an emergency, call 911 or campus safety now. Campus "
@@ -560,8 +563,9 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
                 raise ValueError(_refusal("lapsed"))
             if _escalation_open(cur, tenant_id, card_id):
                 raise ValueError(_refusal(ESCALATION_KIND))
-            leaf, leaf_source, _mapped = leaf_and_class(cur, tenant_id,
-                                                        card_id)
+            leaf, leaf_source, _mapped, source_proof = leaf_class_and_source(
+                cur, tenant_id, card_id,
+            )
             cur.execute("SELECT report_id FROM spine.reports WHERE "
                         "tenant_id = %s AND card_id = %s",
                         (tenant_id, card_id))
@@ -582,21 +586,18 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
                 "(%s, %s, %s, %s, %s, 'sms', 'approved') RETURNING ask_id",
                 (tenant_id, card_id, report_id, approval_id, leaf))
             ask_id = str(cur.fetchone()[0])
-            cur.execute(
-                "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES "
-                "(%s, %s, 'verification.class_selected', %s)",
-                (tenant_id, card_id, json.dumps({
-                    "class": RIDE_BACK_CLASS, "leaf": leaf,
-                    "leaf_source": leaf_source, "ask_id": ask_id,
-                    "approval_id": approval_id, "actor": approver_ref,
-                    "_actor": _human(approver_ref)})))
+            stage_class_selection(cur, tenant_id, card_id, {
+                "class": RIDE_BACK_CLASS, "leaf": leaf,
+                "leaf_source": leaf_source, "ask_id": ask_id,
+                "approval_id": approval_id, "actor": approver_ref,
+                "_actor": _human(approver_ref), **source_proof,
+            })
     return {"ask_id": ask_id, "approval_id": approval_id,
             "state": "approved", "approved_by": approver_ref}
 
 
 def send_due(conn, *, tenant_id: str, adapter, claimant: str,
-             limit: int) -> dict:
+             limit: int, budget=None) -> dict:
     """THE SEND — the dispatch organ's, after the notices. At most `limit`
     approved asks, oldest first, each isolated: T1 (the checks, then
     `sending`), the wire with no transaction open, T2 (the wire's answer).
@@ -612,6 +613,11 @@ def send_due(conn, *, tenant_id: str, adapter, claimant: str,
                     (tenant_id, limit))
         due = [str(a) for (a,) in cur.fetchall()]
     for ask_id in due:
+        # THE BUDGET (#502): an ask not begun once the beat's budget is spent
+        # stays `approved` for the next beat.
+        if budget is not None and budget.spent():
+            _tally(report, "over_budget")
+            continue
         try:
             _tally(report, _send_one(conn, tenant_id, ask_id, adapter,
                                      claimant))
@@ -622,49 +628,101 @@ def send_due(conn, *, tenant_id: str, adapter, claimant: str,
 
 def _send_one(conn, tenant_id: str, ask_id: str, adapter,
               claimant: str) -> str:
+    """T1 (the checks), the wire opened, T1 again with the move to
+    `sending`, the wire with no transaction open, T2 (the wire's answer).
+
+    **THE WIRE IS ASKED BEFORE THE ASK MOVES (#502 slice 2).** The schema has
+    no way back from `sending` (0128), so the checks run once to learn the
+    number and the words, the wire is opened writing nothing, and only then
+    are the checks run again and the ask moved. A provider that cannot be
+    reached leaves the ask `approved` (`not_attempted`), to be sent by a later
+    beat or ended by the housekeeping's own unsent bound (`_not_sent`)."""
     with conn.transaction():
         with conn.cursor() as cur:
-            ask = _lock(cur, tenant_id, ask_id)
-            if ask is None or ask["state"] != "approved":
-                return "contended"
-            ok, term = askable(cur, tenant_id, ask["card_id"], at="send")
-            if not ok and term not in _CONSENT:
-                _end(cur, tenant_id, ask_id, "withdrawn", _why(term))
-                return "withdrawn"
-            if any(send_frozen(cur, tenant_id)):
-                return "frozen"
-            now, tz, quiet = _clock(cur, tenant_id)
-            if _quiet(now, tz, quiet):
-                return "quiet_hours"
-            try:
-                text = words(conn, tenant_id=tenant_id,
-                             card_id=ask["card_id"])
-            except ValueError:
-                text = None
-            cur.execute("SELECT rendering_hash FROM spine.approvals WHERE "
-                        "tenant_id = %s AND approval_id = %s",
-                        (tenant_id, ask["approval_id"]))
-            if text is None or _hash(text) != bytes(cur.fetchone()[0]):
-                _end(cur, tenant_id, ask_id, "withdrawn", "words_changed")
-                return "withdrawn"
-            if not ok:  # consent, recorded on the row only (D-9 SECOND)
-                _end(cur, tenant_id, ask_id, "suppressed", term)
-                return "suppressed"
+            checked = _checked(conn, cur, tenant_id, ask_id)
+    if isinstance(checked, str):
+        return checked
+    ask, text, endpoint = checked
+    base = os.environ.get("SPINE_PAGE_BASE_URL", "https://notice.example.edu")
+    body = f"{text}\n{base}/n/{ask['page_token']}"
+    try:
+        wire_open = opened(adapter, endpoint=endpoint, body=body,
+                           client_ref=ask_id)
+    except SendNotAttempted:
+        return "not_attempted"
+    except SendRefused as exc:
+        wire_open = _Refused(str(exc))
+    with contextlib.closing(wire_open):
+        return _send_open(conn, tenant_id, ask_id, adapter, claimant,
+                          wire_open, text, endpoint)
+
+
+class _Refused:
+    """The wire refused before writing a byte (the fictional-register wall):
+    the ask is moved and failed as a refusal at the wire always was."""
+
+    def __init__(self, text):
+        self._text = text
+
+    def send(self):
+        raise SendRefused(self._text)
+
+    def close(self):
+        pass
+
+
+def _checked(conn, cur, tenant_id: str, ask_id: str):
+    """The checks of T1, in their order: an outcome word (and the write it
+    names), or `(ask, text, endpoint)` for an ask that may be sent now."""
+    ask = _lock(cur, tenant_id, ask_id)
+    if ask is None or ask["state"] != "approved":
+        return "contended"
+    ok, term = askable(cur, tenant_id, ask["card_id"], at="send")
+    if not ok and term not in _CONSENT:
+        _end(cur, tenant_id, ask_id, "withdrawn", _why(term))
+        return "withdrawn"
+    if any(send_frozen(cur, tenant_id)):
+        return "frozen"
+    now, tz, quiet = _clock(cur, tenant_id)
+    if _quiet(now, tz, quiet):
+        return "quiet_hours"
+    try:
+        text = words(conn, tenant_id=tenant_id, card_id=ask["card_id"])
+    except ValueError:
+        text = None
+    cur.execute("SELECT rendering_hash FROM spine.approvals WHERE "
+                "tenant_id = %s AND approval_id = %s",
+                (tenant_id, ask["approval_id"]))
+    if text is None or _hash(text) != bytes(cur.fetchone()[0]):
+        _end(cur, tenant_id, ask_id, "withdrawn", "words_changed")
+        return "withdrawn"
+    if not ok:  # consent, recorded on the row only (D-9 SECOND)
+        _end(cur, tenant_id, ask_id, "suppressed", term)
+        return "suppressed"
+    cur.execute("SELECT reporter_ref FROM spine.reports WHERE "
+                "tenant_id = %s AND report_id = %s",
+                (tenant_id, ask["report_id"]))
+    return ask, text, cur.fetchone()[0]
+
+
+def _send_open(conn, tenant_id: str, ask_id: str, adapter, claimant: str,
+               wire_open, text: str, endpoint: str) -> str:
+    with conn.transaction():
+        with conn.cursor() as cur:
+            checked = _checked(conn, cur, tenant_id, ask_id)
+            if isinstance(checked, str):
+                return checked
+            ask, again, number = checked
+            if (again, number) != (text, endpoint):
+                return "contended"  # moved under the open wire: next beat
             cur.execute("UPDATE spine.ride_back_asks SET state = 'sending', "
                         "claimant = %s, sending_at = now() "
                         "WHERE tenant_id = %s AND ask_id = %s",
                         (claimant, tenant_id, ask_id))
-            cur.execute("SELECT reporter_ref FROM spine.reports WHERE "
-                        "tenant_id = %s AND report_id = %s",
-                        (tenant_id, ask["report_id"]))
-            endpoint = cur.fetchone()[0]
             hours = _window_hours(cur)
-    base = os.environ.get("SPINE_PAGE_BASE_URL", "https://notice.example.edu")
     wire = adapter.wire
     try:
-        ref = adapter.send(endpoint=endpoint,
-                           body=f"{text}\n{base}/n/{ask['page_token']}",
-                           client_ref=ask_id)
+        ref = wire_open.send()
     except SendRefused:
         with conn.transaction(), conn.cursor() as cur:
             cur.execute("UPDATE spine.ride_back_asks SET state = 'failed', "

@@ -276,6 +276,8 @@ from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import (AppealClockPartial,
                                        sweep_appeal_clocks, sweep_stale)
 from packages.spine.paging import sweep_pages
+from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget
+from packages.spine.notify.wires import assemble_wires
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale, verify_hold_epoch
 from packages.spine.notify.draft import assess_and_draft
@@ -285,7 +287,8 @@ from packages.spine.notify.lifecycle import (complete_recalls,
 from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
-from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, Unsendable,
+from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
+                                        Unsendable, _enclosure,
                                         check_sendable, mark_ambiguous,
                                         reconcile_ambiguous,
                                         record_unsendable, release_deferred,
@@ -864,7 +867,7 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
 
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
               email_adapter=None,
-              send_clock: datetime | None = None) -> dict:
+              send_clock: datetime | None = None, budget=None) -> dict:
     """Arm, drain, release. Every send rides the REAL fence — on BOTH
     wires (ruling 71): the email seam goes wherever the SMS seam goes.
 
@@ -888,14 +891,30 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     caller that passes none gets `wall_clock()` once, here.
     """
     send_clock = send_clock or wall_clock()
+    # **THE ENCLOSURE FIRST (#502 slice 2).** A wire that may carry only
+    # fictional data, on a campus that is not synthetic: nothing is armed,
+    # claimed, minted or moved, and the beat says why, in page delivery's
+    # word. The send doors refuse the same way on their own
+    # (`send._enclosure`); this answers for the whole organ at once.
+    try:
+        _enclosure(conn, tenant_id=tenant_id,
+                   adapters={"sms": adapter, "email": email_adapter})
+    except NotFictional:
+        return {"enclosure": "not_fictional"}
     armed = _arm_approved(conn, tenant_id=tenant_id)
     dispatched, refused = [], []
+    over_budget = 0
     for outbox_id in _pending_items(conn, tenant_id=tenant_id):
+        # THE BUDGET (#502): an item not begun once the beat's budget is
+        # spent stays `pending`, and the next beat's fence re-validates it.
+        if budget is not None and budget.spent():
+            over_budget += 1
+            continue
         try:
             out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                            claimant=claimant, adapter=adapter,
                            email_adapter=email_adapter,
-                           send_clock=send_clock)
+                           send_clock=send_clock, budget=budget)
         except EpochStale as exc:
             # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
             # lost claim. It is a refusal to send, never an ending: the
@@ -924,7 +943,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                    email_adapter=email_adapter,
                                    send_clock=send_clock,
                                    unsendable=unsendable,
-                                   epoch_refused=epoch_refused)
+                                   epoch_refused=epoch_refused,
+                                   budget=budget)
     except Exception as exc:  # noqa: BLE001 — the resume, never the release
         resumed = {"error": f"{type(exc).__name__}: {exc}"}
     try:
@@ -953,17 +973,19 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # once due.
     released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
                                 email_adapter=email_adapter,
-                                send_clock=send_clock)
+                                send_clock=send_clock, budget=budget)
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
     try:
         asks = ride_back.send_due(conn, tenant_id=tenant_id, adapter=adapter,
-                                  claimant=claimant, limit=RATIFIED_PER_BEAT)
+                                  claimant=claimant, limit=RATIFIED_PER_BEAT,
+                                  budget=budget)
     except Exception as exc:  # noqa: BLE001 — the asks, never the notices
         asks = {"errors": [{"code": "send", "error": type(exc).__name__}]}
     report = {"armed": armed, "dispatched": dispatched, "refused": refused,
               "released": released, **({"ride_back": asks} if asks else {}),
+              **({"over_budget": over_budget} if over_budget else {}),
               **({"resumed": resumed} if resumed else {}),
               **({"swept": swept} if swept else {}),
               **({"reconcile": reconciled} if any(reconciled.values())
@@ -1006,7 +1028,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
 def _resume_stranded(conn, *, tenant_id: str, adapter,
                      email_adapter=None, send_clock: datetime,
                      unsendable: dict | None = None,
-                     epoch_refused: set | None = None) -> dict:
+                     epoch_refused: set | None = None, budget=None) -> dict:
     """`resume_send` for every `dispatching` notice none of whose rows has
     moved for `SEND_UNKNOWN_SECONDS` — the notice a dead worker left mid
     fan-out, which `release_deferred` drives row by row but never
@@ -1064,7 +1086,7 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
         try:
             resume_send(conn, tenant_id=tenant_id, notice_id=notice_id,
                         adapter=adapter, email_adapter=email_adapter,
-                        send_clock=send_clock)
+                        send_clock=send_clock, budget=budget)
         except EpochStale:
             out["refused"] += 1
             continue
@@ -1666,6 +1688,21 @@ def _verdict_errors(conn, *, tenant_id: str) -> list[str]:
         return [c for (c,) in cur.fetchall()]
 
 
+def _current_machine_selection(conn, tenant_id: str, card_id: str) -> str | None:
+    """Return the current selection's local identity if it owes a source proof."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT CASE WHEN payload->>'leaf_source' = 'machine' "
+            "AND payload ? 'leaf_proof_version' THEN staging_id::text END "
+            "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'verification.class_selected' "
+            "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+            (tenant_id, card_id),
+        )
+        row = cur.fetchone()
+        return row[0] if row is not None else None
+
+
 def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     """§5.9's ending: `(active, verified_resolved, protect_complete)` →
     `resolved_pending_proof` → the export VERIFIED against the pinned
@@ -1833,6 +1870,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     if not pending and not returning and not reentering and not closing:
         return {"resolved": 0, "returned": 0, "held": held, **enclosure,
                 **({"recalled": recalled} if recalled else {})}
+    proved_selections = set()
     try:
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "export.json")
@@ -1843,8 +1881,15 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                          or list(closing))[0]))
             with open(path, "rb") as f:
                 export_sha256 = hashlib.sha256(f.read()).hexdigest()
-            verdict = verify_export(read_export(path),
-                                    trusted_ca_pem=trusted_ca_pem)
+            bundle = read_export(path)
+            verdict = verify_export(bundle, trusted_ca_pem=trusted_ca_pem)
+            if verdict.ok:
+                proved_selections = {
+                    (e["card_id"], e["event_id"]) for e in bundle["events"]
+                    if e["literal"] == "verification.class_selected"
+                    and isinstance(e["payload"], dict)
+                    and e["payload"].get("leaf_proof_version") == 1
+                }
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
         verdict = VerifyResult(False, "export", f"{type(exc).__name__}: {exc}")
     moves = ([(card_id, "seal_proof", lambda _card: {},
@@ -1877,6 +1922,12 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                              [first, *(ln for ln in lines if card_id in ln)])})
             continue
         try:
+            if action in ("seal_proof", "close_unverified"):
+                selection = _current_machine_selection(conn, tenant_id, card_id)
+                if selection is not None and (card_id, selection) not in proved_selections:
+                    held.append({"card_id": card_id, "layer": "source",
+                                 "detail": "the verification selection has no source proof in this export"})
+                    continue
             # the checkpoint is named only for a card the guard admits
             # (a payload function runs after it): a held card holds at
             # `guard`, never at `seal`.
@@ -1986,7 +2037,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
          window_at=None,
          now: datetime | None = None, claimant: str | None = None,
          trusted_ca_pem: bytes | None = None,
-         send_clock: datetime | None = None) -> dict:
+         send_clock: datetime | None = None, send_budget=None) -> dict:
     """ONE beat. Returns what moved, per organ, plus what refused.
 
     Nothing here is a schedule: this is the unit, and `run_forever` is the
@@ -2025,24 +2076,35 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     handoff_fake = adapter if type(adapter) is GovernedHandoffFake else None
     sms_adapter = None if handoff_fake is not None else adapter
 
-    def organ(name, fn, seam=None, seam_name=""):
+    def organ(name, fn, seam=None, seam_name="", merge=None):
         # A stop asked for BETWEEN organs is honored between organs: the
         # current organ finishes, and nothing new is started. Never
         # mid-transaction, because there is no transaction open here — the
         # organs own theirs.
         if _stop_requested():
-            out.setdefault("stopped_before", []).append(name)
+            stopped = out.setdefault("stopped_before", [])
+            if name not in stopped:  # an organ that runs twice is named once
+                stopped.append(name)
             return
         if seam_name and seam is None:
             out[name] = {"unconfigured": seam_name}
             return
+        report, error = None, None
         try:
-            out[name] = fn()
+            report = fn()
         except _Partial as exc:  # some moved, then refused: both are true
-            out[name] = exc.report
-            out["errors"][name] = str(exc)
+            report, error = exc.report, str(exc)
         except Exception as exc:  # noqa: BLE001 — one organ, never the beat
-            out["errors"][name] = f"{type(exc).__name__}: {exc}"
+            error = f"{type(exc).__name__}: {exc}"
+        # AN ORGAN THAT RUNS TWICE IN A BEAT (#502: page delivery) reports
+        # once: its second report is merged into its first by its own rule,
+        # and a second error is told beside the first, never over it.
+        if report is not None:
+            out[name] = (merge(out[name], report)
+                         if merge is not None and name in out else report)
+        if error is not None:
+            prior = out["errors"].get(name)
+            out["errors"][name] = error if prior is None else f"{prior}; {error}"
         # THE WORLD, NOT THE ORGAN (G-J4-d; maker 4547, door 4553): a dead
         # connection fails every organ and every beat after this one, and
         # only `run_forever` reconnects, so it leaves the beat in `WORLD`'s
@@ -2065,6 +2127,22 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     organ("emergency_handoff",
           lambda: _handoff(conn, tenant_id=tenant_id, fake=handoff_fake,
                            claimant=claimant))
+    # ── PAGES FIRST (#502 slice 2) ── page delivery runs HERE, before every
+    # slow organ and above all before the dispatch organ's fan-out, and again
+    # after the page lane below. A page owed from an earlier beat (a try 2, a
+    # page the wire could not reach, the governed handoff's manual page this
+    # beat just wrote) never waits behind the residents' sends: measured by
+    # the design's attack, ten stalled sends delayed a page 15 s, and 400 at
+    # a 20 s deadline would delay the on-call human over two hours. Two
+    # passes are lawful: the one-try unique and the page lock serialize
+    # them, and a try 2 after `unknown` is the documented second buzz. The
+    # beat reports them as one organ (`page_delivery.merge_passes`).
+    from packages.spine import page_delivery  # ponytail: local; the import block is a hot file
+
+    def deliver_pages():
+        return page_delivery.beat(conn, tenant_id=tenant_id,
+                                  wire=sms_adapter, now=now)
+    organ("page_delivery", deliver_pages, merge=page_delivery.merge_passes)
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,
                               understanding=understanding, now=now),
@@ -2088,7 +2166,10 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           lambda: _dispatch(conn, tenant_id=tenant_id, adapter=sms_adapter,
                             email_adapter=email_adapter, claimant=claimant,
                             send_clock=(send_clock if send_clock is not None
-                                        else wall_clock())),
+                                        else wall_clock()),
+                            budget=(send_budget if send_budget is not None
+                                    else SendBudget(SEND_BUDGET_SECONDS,
+                                                    stop=_stop_requested))),
           sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id, now=now))
@@ -2165,10 +2246,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # ── organ 11: page delivery (PG-1) ── AFTER the page lane, so a page
     # organ 8 wrote on this beat is delivered on this beat. No seam gate at
     # the organ: `page_delivery.beat` reports the missing SMS seam itself.
-    from packages.spine import page_delivery  # ponytail: local; the import block is a hot file
-    organ("page_delivery",
-          lambda: page_delivery.beat(conn, tenant_id=tenant_id,
-                                     wire=sms_adapter, now=now))
+    # Its first pass ran before the dispatch organ (PAGES FIRST, above).
+    organ("page_delivery", deliver_pages, merge=page_delivery.merge_passes)
     # **THE MARK IS LAST, AND IT IS NOT AN ORGAN** (§11-A38, ruling C3-4).
     # Last, because the claim it makes is "a beat completed" — stamping it
     # first would say so before it was true. Not an `organ()`, for two
@@ -2747,6 +2826,10 @@ def main(argv=None) -> int:  # pragma: no cover
     if args.interval < 0:  # door 4603 A4: 0 beats without pause, as before
         ap.error(f"--interval must be 0 or more seconds, not {args.interval}")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    # THE WIRES, FIRST (#502 slice 2): a port and nothing else, checked
+    # before anything is read or connected, so a configuration that is not a
+    # port refuses the boot naming its variable, and touches no database.
+    sms, wires_line = assemble_wires(os.environ)
     _install_signal_handlers()
     dsn = os.environ["SPINE_DATABASE_URL"]
     tenant_id = os.environ["SPINE_TENANT_ID"]
@@ -2801,12 +2884,14 @@ def main(argv=None) -> int:  # pragma: no cover
     if window_reason:
         print(f"worker: calendar unconfigured — {window_reason}",
               flush=True)
-    # BOTH WIRES, UNCONFIGURED, AND SAID SO: no provider exists for either
+    # THE WIRES, SAID ALOUD (#502 slice 2). No provider exists for either
     # seam (ruling 71: fakes disclosed as fakes, no real wire without his
-    # word; 85: Twilio and the SES domain are his), so `run_forever` gets
-    # neither and nothing sends before a provider.
-    print("worker: wires unconfigured — sms (no provider), "
-          "email (no provider)", flush=True)
+    # word; 85: Twilio and the SES domain are his). With no port configured,
+    # `run_forever` gets neither and the line is the one it always was; with
+    # the loopback fake's port, the SMS seam is the loopback adapter, which
+    # every SMS consumer uses (page delivery, the notice drive, the
+    # ride-back), and email stays unconfigured.
+    print(wires_line, flush=True)
     conn = _connect(dsn, tenant_id)
     try:
         understanding = assemble_understanding(conn, window_at=window_at)
@@ -2814,7 +2899,8 @@ def main(argv=None) -> int:  # pragma: no cover
         conn.close()
     run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
                 once=args.once, understanding=understanding,
-                window_at=window_at, sign=sign, trusted_ca_pem=trusted_ca_pem)
+                window_at=window_at, sign=sign, trusted_ca_pem=trusted_ca_pem,
+                adapter=sms)
     return 0
 
 
