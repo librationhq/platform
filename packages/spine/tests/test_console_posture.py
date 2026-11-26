@@ -465,6 +465,23 @@ class SendPostureTest(unittest.TestCase):
                          (None, None, None, None),
                          "an open switch shows a lifted freeze's episode")
 
+    def test_the_PLATFORM_freeze_never_moves_an_OPEN_campus_s_episode(self):
+        # the platform's switch is not this campus's: thrown and lifted over
+        # an open campus, it leaves the key at the campus's own lift
+        self._throw(self.campus, "R.Okafor", "an outage", frozen=True)
+        self._throw(self.campus, "R.Okafor", "service restored", frozen=False)
+        lift = self._posture().campus_episode
+        self.assertEqual(self._episode(lift)[2:], ("unfrozen", "service restored"))
+        for frozen in (True, False):
+            set_freeze(self.conn, actor_ref="platform-ops",
+                       reason="a carrier outage across every campus",
+                       frozen=frozen, tenant_id=None)
+            p = self._posture()
+            self.assertEqual((p.frozen_globally, p.frozen_for_campus),
+                             (frozen, False))
+            self.assertEqual(p.campus_episode, lift,
+                             "the platform's switch moved an open campus's key")
+
     def test_ANOTHER_campus_s_acts_never_move_this_campus_s_episode(self):
         other = self._new_campus()
         for frozen in (True, False):
