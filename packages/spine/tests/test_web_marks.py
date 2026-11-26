@@ -780,8 +780,16 @@ class ShadowedBindingTest(AgreementMixin, unittest.TestCase):
             with self.subTest(code=code):
                 self.assertIn("globalThis", " ".join(
                     r.words for r in _refused(_census({"web/src/g.test.tsx": code}), "web/src/g.test.tsx")))
-        census = _census({"web/src/later.ts": "export const later = () => (globalThis as any).it('x', () => {})\n"})
-        self.assertTrue(_refused(census, "web/src/later.ts"), "a script reaching vitest's global by name was not refused")
+        for code in ("export const later = () => (globalThis as any).it('x', () => {})\n",
+                     "const { it } = globalThis as any\nexport const later = () => it('x', () => {})\n"):
+            with self.subTest(code=code):
+                census = _census({"web/src/later.ts": code})
+                self.assertTrue(_refused(census, "web/src/later.ts"),
+                                "a script reaching vitest's global by name was not refused")
+
+    def test_a_name_imported_from_vitest_and_bound_again_is_not_vitests(self):
+        census = _census({"web/src/m.test.tsx": "import { it } from 'vitest'\nfunction it() {}\nit('x', () => {})\n"})
+        self.assertIn("not vitest's", " ".join(r.words for r in _refused(census, "web/src/m.test.tsx")))
 
     def test_product_code_may_call_its_own_names(self):
         census = _census({

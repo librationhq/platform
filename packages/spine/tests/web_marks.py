@@ -581,8 +581,8 @@ function readFile(path, text) {
   // `it`, `test`, `describe` or `suite` where the name is vitest's: bound by nothing in the file (the injected
   // global), or bound to an import of that same name from vitest. Otherwise null. An ambient declaration
   // (`declare const it`, or one in a declaration file) is no binding: the build erases it, and at run time the
-  // name is vitest's global.
-  const ambient = (d) => (d.flags & ts.NodeFlags.Ambient) !== 0 || d.getSourceFile().isDeclarationFile
+  // name is vitest's global. (TypeScript flags every declaration in a declaration file as ambient.)
+  const ambient = (d) => (d.flags & ts.NodeFlags.Ambient) !== 0
   const vitestRoot = (id) => {
     if (!ts.isIdentifier(id) || !ROOTS.has(id.text)) return null
     const sym = ts.isShorthandPropertyAssignment(id.parent) && id.parent.name === id
