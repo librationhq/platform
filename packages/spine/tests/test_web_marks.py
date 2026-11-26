@@ -135,48 +135,53 @@ class RealTreeTest(AgreementMixin, unittest.TestCase):
 
 
 class HidingFormsTest(AgreementMixin, unittest.TestCase):
+    # form -> (words the refusal names, its kind). A hiding form is "hidden": `read_marks` passes over it, so the
+    # road's listing of marks still answers; a runtime skip the census cannot follow is "unreadable".
     # Every form in @vitest/runner 4.1.12's own declarations (`ChainableTestContextMap`, `ChainableSuiteContextMap`,
     # `ExtendedAPI`, `TestOptions`) and implementation (`createTaskCollector`, `parseArguments`: a test with no
     # function is a todo) that keeps a test from running, plus the test context's `skip`.
     FORMS = {
-        "it.skip('x', () => {})": "it.skip",
-        "test.skip('x', () => {})": "test.skip",
-        "describe.skip('d', () => { it('x', () => {}) })": "describe.skip",
-        "suite.skip('d', () => { it('x', () => {}) })": "suite.skip",
-        "it.concurrent.skip('x', async () => {})": "it.concurrent.skip",
-        "it.skip.each([1, 2])('x %s', () => {})": "it.skip.each",
-        "it.todo('x')": "it.todo",
-        "test.todo('x')": "test.todo",
-        "describe.todo('d')": "describe.todo",
-        "it.only('x', () => {})": "it.only",
-        "test.only('x', () => {})": "test.only",
-        "describe.only('d', () => { it('x', () => {}) })": "describe.only",
-        "describe.concurrent.only('d', () => { it('x', () => {}) })": "describe.concurrent.only",
-        "it.skipIf(true)('x', () => {})": "it.skipIf",
-        "it.runIf(false)('x', () => {})": "it.runIf",
-        "test.skipIf(true).concurrent('x', async () => {})": "test.skipIf",
-        "describe.skipIf(true)('d', () => { it('x', () => {}) })": "describe.skipIf",
-        "describe.runIf(false)('d', () => { it('x', () => {}) })": "describe.runIf",
-        "it('x')": "no function",
-        "describe('d')": "no function",
-        "it('x', undefined)": "no function",
-        "it('x', { skip: true }, () => {})": "skip",
-        "it('x', { todo: true }, () => {})": "todo",
-        "it('x', { only: true }, () => {})": "only",
-        "describe('d', { skip: true }, () => { it('x', () => {}) })": "skip",
-        "it('x', (context) => { context.skip() })": ".skip",
-        "it('x', ({ skip }) => { skip() })": "skip",
-        "it('x', (ctx) => { ctx['skip']() })": "skip",
+        "it.skip('x', () => {})": ("it.skip", "hidden"),
+        "test.skip('x', () => {})": ("test.skip", "hidden"),
+        "describe.skip('d', () => { it('x', () => {}) })": ("describe.skip", "hidden"),
+        "suite.skip('d', () => { it('x', () => {}) })": ("suite.skip", "hidden"),
+        "it.concurrent.skip('x', async () => {})": ("it.concurrent.skip", "hidden"),
+        "it.skip.each([1, 2])('x %s', () => {})": ("it.skip.each", "hidden"),
+        "it.todo('x')": ("it.todo", "hidden"),
+        "test.todo('x')": ("test.todo", "hidden"),
+        "describe.todo('d')": ("describe.todo", "hidden"),
+        "it.only('x', () => {})": ("it.only", "hidden"),
+        "test.only('x', () => {})": ("test.only", "hidden"),
+        "describe.only('d', () => { it('x', () => {}) })": ("describe.only", "hidden"),
+        "describe.concurrent.only('d', () => { it('x', () => {}) })": ("describe.concurrent.only", "hidden"),
+        "it.skipIf(true)('x', () => {})": ("it.skipIf", "hidden"),
+        "it.runIf(false)('x', () => {})": ("it.runIf", "hidden"),
+        "test.skipIf(true).concurrent('x', async () => {})": ("test.skipIf", "hidden"),
+        "describe.skipIf(true)('d', () => { it('x', () => {}) })": ("describe.skipIf", "hidden"),
+        "describe.runIf(false)('d', () => { it('x', () => {}) })": ("describe.runIf", "hidden"),
+        "it('x')": ("no function", "hidden"),
+        "describe('d')": ("no function", "hidden"),
+        "it('x', undefined)": ("no function", "hidden"),
+        "it('x', { skip: true }, () => {})": ("skip", "hidden"),
+        "it('x', { todo: true }, () => {})": ("todo", "hidden"),
+        "it('x', { only: true }, () => {})": ("only", "hidden"),
+        "describe('d', { skip: true }, () => { it('x', () => {}) })": ("skip", "hidden"),
+        "it('x', (context) => { context.skip() })": (".skip", "unreadable"),
+        "it('x', ({ skip }) => { skip() })": ("skip", "unreadable"),
+        "it('x', (ctx) => { ctx['skip']() })": ("skip", "unreadable"),
     }
 
     def test_every_form_that_keeps_a_web_test_from_running_is_refused(self):
         files = {f"web/src/form{i}.test.tsx": f"{code}\n" for i, code in enumerate(self.FORMS)}
         census, collected = _both(files)
-        for i, (code, words) in enumerate(self.FORMS.items()):
+        for i, (code, (words, kind)) in enumerate(self.FORMS.items()):
             with self.subTest(code=code):
                 refused = _refused(census, f"web/src/form{i}.test.tsx")
                 self.assertTrue(refused, "not refused")
-                self.assertIn(words, " ".join(r.words for r in refused))
+                self.assertIn(words, " ".join(r.words for r in refused if r.kind == kind), [str(r) for r in refused])
+                if kind == "hidden":
+                    self.assertEqual({r.kind for r in refused}, {"hidden"}, [str(r) for r in refused])
+                    self.assertEqual(web_marks.read_marks(code + "\n", "web/src/m.test.tsx"), {})
         self.assertEqual(_refused(census, "web/src/plain.test.tsx"), [])
         self.assert_agrees_with_vitest(census, collected)
 
@@ -336,6 +341,8 @@ class LookAlikeTest(unittest.TestCase):
 class UnreadableShapeTest(AgreementMixin, unittest.TestCase):
     SHAPES = {
         "alias of the modifier": f"const f = it.fails\n{MARK}f('x', {BODY})",
+        "alias of a skip, the only sign": "const s = it.skip\ns('x', () => {})",
+        "the root handed to a helper, the only sign": "const later = (api: any) => api\nlater(it)('x', () => {})",
         "alias of the root": f"const t = it\n{MARK}t.fails('x', {BODY})",
         "root passed on": f"function run(api: any) {{ api.fails('x', {BODY}) }}\nrun(it)",
         "wrapper": f"function xfail(name: string) {{\n{MARK}  it.fails(name, {BODY})\n}}\nxfail('a')\nxfail('b')",
