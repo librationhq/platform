@@ -424,10 +424,22 @@ function FreezeSwitch(
   // read names its instant again. They stay in the shell's memory, one
   // reason per freeze, until a reload, a different seat, or leaving the
   // console's route.
+  // THE KEY IS NOT PROSE: no seat reads it, so no lexicon fallback is
+  // spelled here (the nullish fallback operator, on a console surface, is
+  // reserved for one, and `test_console_lexicon` reads it so). A frozen
+  // campus with no recorded episode keys as `freeze:lift:null`.
   const [reason, setReason] = useDraft(throwing
     ? 'freeze:throw'
     : `freeze:lift:${posture.at}`)
-  const answer = useAct(setReason)
+  // AND HER OWN ACCEPTED LIFT EMPTIES HER UNSENT THROW WORDS TOO (issue 941):
+  // they were typed for a throw she never made, before a freeze that her
+  // lift has just ended, and they must not stand, armed, beside the throw
+  // of the campus she has just opened. A refused lift, a colleague's lift
+  // seen on a read, or any re-read empties nothing. (Her own accepted
+  // throw needs no mirror: the lift that follows is keyed by the new
+  // freeze's instant, which no earlier words can carry.)
+  const [, setUnsentThrow] = useDraft('freeze:throw')
+  const answer = useAct(setReason, setUnsentThrow)
   const route = throwing
     ? '/api/console/send-posture/freeze'
     : '/api/console/send-posture/freeze/lift'
