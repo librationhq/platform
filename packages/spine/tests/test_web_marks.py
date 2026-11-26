@@ -12,24 +12,30 @@ and no web test skipped, left to do, or run alone. The reader is `web_marks.py`;
 that `web/` installs, so a comment, a string, a template and JSX text are told apart by TypeScript's parser and
 not by a pattern of this module's.
 
-Ways it can fail, each witnessed below by a planted shape in a temporary tree, never the real one:
+Ways it can fail, each witnessed below by a planted shape in a temporary tree, never the real one (the
+classes that compare with vitest also have vitest collect their planted tree; the others ask the census alone):
 - a skip, a todo or an `.only` in any form vitest 4.1.12 accepts (the chain, `skipIf`/`runIf`, an options
   object, a test with no function, a runtime `context.skip`);
+- a test vitest never collects, so it never runs and vitest reports it nowhere: registered under a false
+  condition, after a `return`, in a loop or table that is empty, in a function nobody calls, after collection,
+  or by a helper in another file. The reader names the file and line of every registration, vitest names the
+  line of every test it collects, and the two are compared in both directions (`web_marks.compare`), with the
+  number of tests at each registration where the reader can count it;
 - a mark with no condition, no path, a path that is not a repository-relative file (another letter case, a
-  folder, a link, a file that is not there);
+  folder, a link, a file that is not there), in its first path or any other;
 - the lines above a test that is not marked (a cured test that kept them), above a `describe`, or in a block
   comment or after code on the same line;
 - mark-shaped text in a string, a template or JSX text taken for a mark, and a real mark missed behind one;
 - `it.fails` reached through an alias, a wrapper, a loop, an import under another name, `globalThis`;
-- a mark in a file vitest does not run (a `.ts` file, a `.spec` file, a test outside `web/src`);
+- a mark or a test in a file vitest does not collect (a `.ts`, `.js` or `.mjs` file, a `.spec` file, a test
+  outside `web/src`), and the reverse: product code that merely names a field `only` or a function `describe`
+  taken for vitest's API;
 - the previous test's lines taken for this one's; a link among the test files followed; a file TypeScript
   cannot parse read as empty; a census that passes because it found no test file;
-- the reader and vitest disagreeing: every planted shape is also collected by vitest itself, and whatever
-  vitest collects as expected to fail, skipped, todo or only must be a mark the census read or stand in a file
-  the census refused. The real tree gets the same comparison.
+- the reader and vitest disagreeing, in each direction the comparison checks (`CompareDirectionsTest` gives the
+  comparison made-up collections that disagree one way at a time).
 
-What this cannot see: a test vitest skips at run time by a means this reader refuses only by name (a skip
-through a variable that holds the context's `skip`, say); see `web_marks.py` for the full list.
+What this cannot see is listed in `web_marks.py` under "What it cannot see".
 """
 import os
 import pathlib
@@ -83,55 +89,40 @@ def _refused(census, path):
 
 class AgreementMixin:
     def assert_agrees_with_vitest(self, census, collected):
-        """Nothing vitest marks or hides is unseen: each such test is inside a mark the census read, or in a file
-        the census refused. And each mark the census read holds a test vitest expects to fail, and nothing else."""
-        refused_files = {r.path for r in census.refusals}
-        unseen, empty = [], []
-        for test in collected.tests:
-            if test.fails or test.mode != "run":
-                inside = [m for m in census.marks.values()
-                          if m.file == test.file and m.first_line <= test.line <= m.last_line]
-                if test.file in refused_files:
-                    continue
-                if not (test.fails and test.mode == "run" and inside):
-                    unseen.append(f"{test.file}:{test.line}: {test.name} (fails={test.fails}, mode={test.mode})")
-        for test_id, mark in census.marks.items():
-            within = [t for t in collected.tests
-                      if t.file == mark.file and mark.first_line <= t.line <= mark.last_line]
-            if not within or not all(t.fails for t in within):
-                empty.append(f"{test_id}: vitest collects {[(t.name, t.fails) for t in within]}")
-        self.assertEqual(unseen, [], "vitest marks or hides a test the census did not read")
-        self.assertEqual(empty, [], "the census read a mark vitest does not collect as an expected failure")
-        self.assertEqual(collected.files, census.files,
-                         "vitest and the census do not read the same test files")
+        """The census and vitest's collection agree: `web_marks.compare` finds nothing. Its words name each file
+        and line where they part."""
+        self.assertEqual([str(r) for r in web_marks.compare(census, collected)], [],
+                         "the census and vitest's own collection disagree")
 
 
 class RealTreeTest(AgreementMixin, unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # The real tree is read once and collected once: the collection is the module's dearest step.
+        cls.census = web_marks.census(REPO)
+        cls.collected = web_marks.vitest_collect(REPO)
+
     def test_the_web_tests_hide_nothing_and_every_mark_is_whole(self):
-        census = web_marks.census(REPO)
-        self.assertEqual([str(r) for r in census.refusals], [],
+        self.assertEqual([str(r) for r in self.census.refusals], [],
                          "a web test is skipped, todo or .only, or a web mark is malformed")
-        self.assertGreater(len(census.files), 10, "the census found almost no web test file")
-        self.assertGreater(census.tests, 300, "the census stopped finding the web suite's tests")
+        self.assertGreater(len(self.census.files), 10, "the census found almost no web test file")
+        self.assertGreater(self.census.tests, 300, "the census stopped finding the web suite's tests")
 
     def test_vitest_collects_exactly_what_the_census_reads(self):
-        census = web_marks.census(REPO)
-        collected = web_marks.vitest_collect(REPO)
-        self.assertGreater(len(collected.tests), 300, "vitest collected almost nothing")
-        self.assertEqual(collected.errors, (), "vitest could not collect a web test file")
-        self.assert_agrees_with_vitest(census, collected)
-        self.assertEqual(len([t for t in collected.tests if t.fails]),
-                         sum(m.cases for m in census.marks.values()),
-                         "vitest's count of expected failures is not the census's")
+        self.assertEqual(self.collected.errors, (), "vitest could not collect a web test file")
+        self.assert_agrees_with_vitest(self.census, self.collected)
+        counted = [r.count for r in self.census.registrations if r.count is not None]
+        self.assertEqual(len(self.census.registrations), self.census.tests)
+        self.assertGreaterEqual(len(self.collected.tests), sum(counted) + len(self.census.registrations) - len(counted),
+                                "vitest collects fewer tests than the census registers")
 
     def test_the_marks_have_the_roads_shape(self):
         marks = web_marks.read_tree(REPO)
-        census = web_marks.census(REPO)
-        self.assertEqual(set(marks), set(census.marks))
+        self.assertEqual(set(marks), set(self.census.marks))
         for test_id, mark in marks.items():
             self.assertIsInstance(mark, expected_failures.Mark)
             self.assertTrue(test_id.startswith("web/src/") and " > " in test_id, test_id)
-            self.assertEqual(mark, census.marks[test_id].mark)
+            self.assertEqual(mark, self.census.marks[test_id].mark)
 
 
 class HidingFormsTest(AgreementMixin, unittest.TestCase):
@@ -184,6 +175,8 @@ class HidingFormsTest(AgreementMixin, unittest.TestCase):
                     self.assertEqual(web_marks.read_marks(code + "\n", "web/src/m.test.tsx"), {})
         self.assertEqual(_refused(census, "web/src/plain.test.tsx"), [])
         self.assert_agrees_with_vitest(census, collected)
+        self.assertEqual({t.mode for t in collected.tests} - {"run"}, {"skip", "todo", "only"},
+                         "vitest's own modes did not reach the comparison")
 
     def test_an_expected_failure_that_is_also_skipped_is_refused(self):
         census = _census({"web/src/both.test.tsx": MARK + f"it.fails.skip('x', {BODY})\n"})
@@ -199,7 +192,6 @@ class MarkFormsTest(AgreementMixin, unittest.TestCase):
         "sequential": f"it.sequential.fails('x', {BODY})",
         "each": f"it.fails.each([1, 2, 3])('x %s', {BODY})",
         "for": f"test.fails.for([1, 2])('x %s', {BODY})",
-        "each table": f"it.fails.each`\n  a | b\n  ${{1}} | ${{2}}\n`('x $a', {BODY})",
         "split": f"it\n  .fails(\n    'x',\n    {BODY},\n  )",
         "timeout": f"it.fails('x', {BODY}, 5000)",
         "options": f"it.fails('x', {{ timeout: 5000 }}, {BODY})",
@@ -208,7 +200,7 @@ class MarkFormsTest(AgreementMixin, unittest.TestCase):
     def test_every_form_of_an_expected_failure_is_read_with_its_lines(self):
         files = {f"web/src/mark{i}.test.tsx": MARK + code + "\n" for i, code in enumerate(self.FORMS.values())}
         files["web/src/nested.test.tsx"] = (
-            "describe('outer', () => {\n  describe.each([1])('inner %s', () => {\n"
+            "describe('outer', () => {\n  describe.each([1, 2])('inner %s', () => {\n"
             + textwrap.indent(MARK, "    ") + f"    it.fails('deep', {BODY})\n  }})\n}})\n")
         census, collected = _both(files)
         self.assertEqual([str(r) for r in census.refusals], [])
@@ -219,6 +211,7 @@ class MarkFormsTest(AgreementMixin, unittest.TestCase):
                 self.assertEqual(found[0].mark, expected_failures.Mark(
                     "the fictional writer produces a receipt", (PATH_ON_DISK,)))
         self.assertIn("web/src/nested.test.tsx > outer > inner %s > deep", census.marks)
+        self.assertEqual(census.marks["web/src/nested.test.tsx > outer > inner %s > deep"].cases, 2)
         self.assertEqual(len([t for t in collected.tests if t.fails]), sum(m.cases for m in census.marks.values()))
         self.assert_agrees_with_vitest(census, collected)
 
@@ -275,6 +268,11 @@ class MalformedMarkTest(unittest.TestCase):
             with self.subTest(lines=lines):
                 self.assert_refused({"web/src/m.test.tsx": condition + lines + f"it.fails('x', {BODY})\n", **extra},
                                     words)
+
+    def test_every_path_of_a_mark_is_checked_not_only_the_first(self):
+        self.assert_refused({"web/src/m.test.tsx": (
+            MARK + "// EXPECTED_FAILURE_PATH: packages/fictional/gone.py\n" + f"it.fails('x', {BODY})\n")},
+            "packages/fictional/gone.py: no file")
 
     def test_malformed_mark_lines_are_refused_not_passed_over(self):
         for lines in ("// EXPECTED_FAILURES: plural\n", "//EXPECTED_FAILURE_PATHS: web/src/x.tsx\n",
@@ -360,6 +358,7 @@ class UnreadableShapeTest(AgreementMixin, unittest.TestCase):
         "spread options": f"const o = {{ fails: true }}\n{MARK}it('x', {{ ...o }}, {BODY})",
         "unknown modifier": f"it.sometimes('x', {BODY})",
         "local it": f"const it = (globalThis as any).it\n{MARK}it.fails('x', {BODY})",
+        "tagged table": f"{MARK}it.fails.each`\n  a | b\n  ${{1}} | ${{2}}\n`('x $a', {BODY})",
         "unparsable": f"{MARK}it.fails('x', {BODY}",
     }
 
@@ -382,6 +381,10 @@ class UnreadableShapeTest(AgreementMixin, unittest.TestCase):
                          [f"web/src/shape{list(self.SHAPES).index('unknown modifier')}.test.tsx"])
         self.assert_agrees_with_vitest(census, collected)
 
+    def test_globalThis_alone_is_refused_by_the_census(self):
+        census = _census({"web/src/g.test.tsx": "globalThis.it('x', () => {})\n"})
+        self.assertTrue(_refused(census, "web/src/g.test.tsx"))
+
 
 class WhereTheTestsAreTest(unittest.TestCase):
     def test_a_mark_or_test_where_vitest_does_not_look_is_refused(self):
@@ -392,13 +395,18 @@ class WhereTheTestsAreTest(unittest.TestCase):
                 self.assertTrue(_refused(census, path), "not refused")
 
     def test_a_helper_that_registers_or_skips_a_test_is_refused(self):
-        for code in ("export function skipIt(context: any) { context.skip() }\n",
+        for code in ("import type { TestContext } from 'vitest'\n"
+                     "export function skipIt(context: TestContext) { context.skip() }\n",
                      f"export function register() {{ it.fails('x', {BODY}) }}\n",
                      "export const later = () => test.skipIf(true)('x', () => {})\n",
                      "export const cast = <T,>(x: unknown) => <T>x\nexport function r() { it('x', () => {}) }\n"):
             with self.subTest(code=code):
                 census = _census({"web/src/helper.ts": code})
                 self.assertTrue(_refused(census, "web/src/helper.ts"), "not refused")
+        for path in ("web/src/helper.js", "web/src/helper.mjs", "web/src/helper.cjs", "web/src/a11y.profile.test.mjs"):
+            with self.subTest(path=path):
+                census = _census({path: "export function r() { it('x', () => {}) }\n"})
+                self.assertTrue(_refused(census, path), "not refused")
         census = _census({"web/src/helper.ts": "export const cast = <T,>(x: unknown) => <T>x\n"})
         self.assertEqual([str(r) for r in census.refusals], [], "a .ts helper was not parsed as TypeScript")
 
@@ -438,9 +446,241 @@ class RoadShapeTest(unittest.TestCase):
             web_marks.read_marks("// EXPECTED_FAILURE: words\n" + f"it.fails('x', {BODY})\n", "web/src/m.test.tsx")
         with self.assertRaisesRegex(ValueError, "not an expected failure"):
             web_marks.read_marks(MARK + "it('cured', () => {})\n", "web/src/m.test.tsx")
+        with self.assertRaisesRegex(ValueError, "EXPECTED_FAILURE_PATH"):
+            web_marks.read_marks("// EXPECTED_FAILURE: words\n// EXPECTED_FAILURE_PATH: ../writer.py\n"
+                                 f"it.fails('x', {BODY})\n", "web/src/m.test.tsx")
+        with self.assertRaisesRegex(ValueError, "used as a value"):
+            web_marks.read_marks("const s = it.skip\ns('x', () => {})\n", "web/src/m.test.tsx")
         self.assertTrue(web_marks.is_test_source("web/src/console/ConsoleSeat.test.tsx"))
         for path in ("web/src/x.test.ts", "web/x.test.tsx", "web/src/x.tsx", "packages/spine/tests/test_x.py"):
             self.assertFalse(web_marks.is_test_source(path), path)
+
+
+class LineComparisonTest(AgreementMixin, unittest.TestCase):
+    """A test vitest never collects never runs, and vitest reports it nowhere, not even as skipped. The reader
+    names the lines of every registration; the comparison refuses one at whose lines vitest collects nothing, and
+    a collected test at a line where the reader saw none (round one's finding on #981)."""
+    # shape -> (the test file, the line of the test that never runs)
+    NEVER_COLLECTED = {
+        "a false condition": ("it('runs', () => {})\nif (typeof ResizeObserver !== 'undefined') {\n"
+                              "  it('the fictional panel reflows', () => {})\n}\n", 3),
+        "after a return": ("describe('d', () => {\n  it('runs', () => {})\n"
+                           "  if (!('fictionalSensor' in globalThis)) return\n  it('after', () => {})\n})\n", 4),
+        "an empty loop": ("const PANELS: string[] = []\nit('runs', () => {})\nfor (const p of PANELS) {\n"
+                          "  it(`${p} names its owner`, () => {})\n}\n", 4),
+        "an empty table in a variable": ("const ROWS: string[][] = []\nit('runs', () => {})\n"
+                                         "it.each(ROWS)('row %s', () => {})\n", 3),
+        "an empty table": ("it('runs', () => {})\nit.each([])('row %s', () => {})\n", 2),
+        "a describe.each over an empty table": ("it('runs', () => {})\ndescribe.each([])('d %s', () => {\n"
+                                                "  it('inner', () => {})\n})\n", 3),
+        "a function nobody calls": ("function shared() {\n  it('shared', () => {})\n}\nit('runs', () => {})\n", 2),
+        "after collection": ("it('runs', () => {})\nsetTimeout(() => { it('late', () => {}) }, 0)\n", 2),
+        "a helper in another file": ("import { register } from './register'\nit('runs', () => {})\nregister()\n", 3),
+    }
+    COLLECTED = {
+        "a loop over three": "for (const n of ['a', 'b', 'c']) {\n  it(`loop ${n}`, () => {})\n}\n",
+        "a function called twice": ("function shared(n: string) {\n  it(`shared ${n}`, () => {})\n}\n"
+                                    "shared('a')\nshared('b')\n"),
+        "a true condition": "if (typeof globalThis === 'object') {\n  it('true branch', () => {})\n}\n",
+        "two on a line": "it('a', () => {}); it('b', () => {})\n",
+        "counted tables": ("it.each([1, 2, 3])('row %s', () => {})\ndescribe.each([1, 2])('d %s', () => {\n"
+                           "  it.each([1, , 2])('inner %s', () => {})\n})\n"),
+        "chains over lines": ("it.each([\n  1,\n  2,\n])(\n  'each %s',\n  () => {},\n)\nit\n  .concurrent\n"
+                              "  .each([3])\n  ('chain %s', async () => {})\ndescribe.each([\n  'a',\n])('d %s', () => {\n"
+                              "  it(\n    'inner',\n    () => {},\n  )\n})\ntest.for([\n  [1, 2],\n])('for %s', () => {})\n"),
+    }
+
+    def test_a_test_vitest_never_collects_is_named_and_one_it_collects_is_not(self):
+        files = {f"web/src/gone{i}.test.tsx": code for i, (code, _line) in enumerate(self.NEVER_COLLECTED.values())}
+        files.update({f"web/src/kept{i}.test.tsx": code for i, code in enumerate(self.COLLECTED.values())})
+        files["web/src/register.ts"] = "export function register() {\n  it('from a helper', () => {})\n}\n"
+        census, collected = _both(files)
+        disagreements = web_marks.compare(census, collected)
+        for i, (shape, (code, line)) in enumerate(self.NEVER_COLLECTED.items()):
+            with self.subTest(shape=shape):
+                path = f"web/src/gone{i}.test.tsx"
+                runs = "d > runs" if code.startswith("describe") else "runs"
+                self.assertEqual([t.name for t in collected.tests if t.file == path], [runs],
+                                 "precondition: vitest collects only the test that runs")
+                named = [r for r in disagreements if r.path == path]
+                self.assertEqual([r.line for r in named], [line], [str(r) for r in disagreements])
+        self.assertTrue(_refused(census, "web/src/register.ts"), "the helper that registers a test was not refused")
+        for i, shape in enumerate(self.COLLECTED):
+            with self.subTest(shape=shape):
+                path = f"web/src/kept{i}.test.tsx"
+                self.assertEqual([str(r) for r in _refused(census, path)]
+                                 + [str(r) for r in disagreements if r.path == path], [])
+        counted = {r.first_line: r.count for r in census.registrations
+                   if r.file == f"web/src/kept{list(self.COLLECTED).index('counted tables')}.test.tsx"}
+        self.assertEqual(counted, {1: 3, 3: 4})
+        loops = [r.count for r in census.registrations
+                 if r.file == f"web/src/kept{list(self.COLLECTED).index('a loop over three')}.test.tsx"]
+        self.assertEqual(loops, [None], "a registration in a loop was given a count")
+
+
+class CompareDirectionsTest(unittest.TestCase):
+    """The comparison, given made-up collections that disagree one way at a time."""
+    F = "web/src/a.test.tsx"
+
+    def compare(self, registrations, tests, files=None, marks=None, refusals=(), projects=("",), errors=(),
+                collected_files=None):
+        files = tuple(files or (self.F,))
+        census = web_marks.Census(files, len(registrations), dict(marks or {}), tuple(refusals),
+                                  tuple(web_marks.Registration(self.F, *r) for r in registrations))
+        collected = web_marks.Collected(tuple(collected_files or files),
+                                        tuple(web_marks.VitestTest(self.F, *t) for t in tests),
+                                        tuple(errors), tuple(projects))
+        return [str(r) for r in web_marks.compare(census, collected)]
+
+    @staticmethod
+    def t(line, fails=False, mode="run"):
+        return (line, f"test at {line}", fails, mode)
+
+    def test_agreement_is_silent(self):
+        self.assertEqual(self.compare([(3, 3, 1), (5, 7, 2)], [self.t(3), self.t(6), self.t(6)]), [])
+
+    def test_a_registration_vitest_never_collects(self):
+        found = self.compare([(3, 3, 1), (5, 5, 1)], [self.t(3)])
+        self.assertEqual(len(found), 1)
+        self.assertIn(f"{self.F}:5:", found[0])
+        self.assertIn("never collects", found[0])
+        self.assertEqual(len(self.compare([(3, 3, None)], [])), 1, "an uncounted registration with no test")
+
+    def test_a_collected_test_with_no_registration(self):
+        found = self.compare([(3, 3, 1)], [self.t(3), self.t(9)])
+        self.assertEqual(len(found), 1)
+        self.assertIn(f"{self.F}:9:", found[0])
+
+    def test_lines_off_by_one_either_way(self):
+        self.assertEqual(len(self.compare([(3, 3, 1)], [self.t(4)])), 2)
+        self.assertEqual(len(self.compare([(3, 3, 1)], [self.t(2)])), 2)
+        self.assertEqual(self.compare([(3, 5, 1)], [self.t(5)]), [])
+        self.assertEqual(self.compare([(3, 5, 1)], [self.t(3)]), [])
+
+    def test_counts_where_the_reader_can_count(self):
+        self.assertEqual(len(self.compare([(3, 3, 2)], [self.t(3)])), 1)
+        self.assertEqual(len(self.compare([(3, 3, 1)], [self.t(3)] * 3)), 1, "a loop counted once")
+        self.assertEqual(self.compare([(3, 3, None)], [self.t(3)] * 3), [])
+        self.assertEqual(self.compare([(3, 3, 1), (3, 3, 1)], [self.t(3)] * 2), [])
+        self.assertEqual(len(self.compare([(3, 3, 0)], [])), 1, "a table with no row registers nothing")
+
+    def test_the_files_in_both_directions(self):
+        other = "web/src/b.test.tsx"
+        self.assertTrue(any(other in r for r in self.compare([(3, 3, 1)], [self.t(3)],
+                                                               collected_files=(self.F, other))))
+        self.assertTrue(any(other in r for r in self.compare([(3, 3, 1)], [self.t(3)], files=(self.F, other),
+                                                               collected_files=(self.F,))))
+
+    def test_more_than_one_project_is_refused(self):
+        self.assertTrue(any("project" in r for r in self.compare([(3, 3, 1)], [self.t(3)], projects=("a", "b"))))
+
+    def test_what_vitest_hides_or_expects_to_fail_must_be_read(self):
+        for mode in ("skip", "todo", "only"):
+            self.assertEqual(len(self.compare([(3, 3, 1)], [self.t(3, mode=mode)])), 1, mode)
+        self.assertEqual(len(self.compare([(3, 3, 1)], [self.t(3, fails=True)])), 1)
+        mark = web_marks.WebMark(self.F, 3, 4, 1, expected_failures.Mark("words", (PATH_ON_DISK,)))
+        self.assertEqual(self.compare([(3, 3, 1)], [self.t(3, fails=True)], marks={"x": mark}), [])
+        self.assertEqual(len(self.compare([(3, 3, 1)], [self.t(3)], marks={"x": mark})), 1,
+                         "a mark over a test vitest does not expect to fail")
+        self.assertEqual(len(self.compare([(3, 3, 2)], [self.t(3, fails=True), self.t(3, fails=True)],
+                                          marks={"x": mark})), 1, "two expected failures, one counted")
+
+    def test_a_file_the_census_refused_is_left_to_its_refusal(self):
+        refusal = web_marks.Refusal(self.F, 1, "hidden", "planted")
+        self.assertEqual(self.compare([(5, 5, 1)], [self.t(9, mode="skip")], refusals=(refusal,)), [])
+
+    def test_a_module_vitest_could_not_collect(self):
+        self.assertEqual(len(self.compare([], [], errors=((self.F, "planted"),))), 1)
+
+
+class ProductCodeTest(unittest.TestCase):
+    def test_product_code_that_only_shares_a_name_with_the_api_is_not_refused(self):
+        census = _census({
+            "web/src/console/filters.ts": ("export type Filter = { only: 'mine' | 'all'; skip?: number }\n"
+                                           "export const showsAll = (f: Filter) => f.only === 'all'\n"
+                                           "export const page = (q: { skip(n: number): unknown }) => q.skip(10)\n"),
+            "web/src/address.ts": ("export function line({ street, suite }: { street: string; suite?: string }) {\n"
+                                   "  return suite ? `${street}, Suite ${suite}` : street\n}\n"),
+            "web/src/console/checklist.ts": "export const remaining = (c: { todo: string[] }) => c.todo.length\n",
+            "web/src/hazard.ts": ("export function describe(kind: string): string { return `a fictional ${kind}` }\n"
+                                  "export const test = (s: string) => /x/.test(s)\n"),
+            "web/src/types.ts": "export type Registrar = typeof it\n",
+        })
+        self.assertEqual([str(r) for r in census.refusals], [])
+
+    def test_vitests_own_api_outside_a_collected_file_is_refused(self):
+        for code in ("export function r() { it('x', () => {}) }\n",
+                     "import { test } from 'vitest'\nexport const r = () => test.skip('x', () => {})\n",
+                     "export const later = (api: typeof it) => api.skip('x', () => {})\n"):
+            with self.subTest(code=code):
+                census = _census({"web/src/helper.ts": code})
+                refused = _refused(census, "web/src/helper.ts")
+                self.assertTrue(refused, "not refused")
+                self.assertIn("vitest's", refused[0].words)
+
+
+class LawfulShapesTest(AgreementMixin, unittest.TestCase):
+    def test_lawful_shapes_are_read_and_vitest_agrees(self):
+        files = {
+            "web/src/cases.test.tsx": ("const CASES = [{ name: 'a' }, { name: 'b' }]\n"
+                                       "for (const test of CASES) {\n  it(test.name, () => {})\n}\n"),
+            "web/src/off.test.tsx": ("it('x', { skip: false }, () => {})\n"
+                                     "it('y', { only: false, todo: false, fails: false }, () => {})\n"),
+            "web/src/a11y.profile.test.mjs": "export const profile = { budget: 1 }\n",
+        }
+        census, collected = _both(files)
+        self.assertEqual([str(r) for r in census.refusals], [])
+        self.assert_agrees_with_vitest(census, collected)
+        self.assertNotIn("web/src/a11y.profile.test.mjs", collected.files)
+
+    def test_an_option_the_census_cannot_evaluate_is_refused(self):
+        census = _census({"web/src/m.test.tsx": "const flag = Math.random() > 2\nit('x', { skip: flag }, () => {})\n"})
+        self.assertIn("cannot evaluate", " ".join(r.words for r in _refused(census, "web/src/m.test.tsx")))
+
+
+class SmallerTest(unittest.TestCase):
+    def test_a_relative_tree_is_read_as_an_absolute_one(self):
+        holder, root = _plant({"web/src/m.test.tsx": MARK + f"it.fails('x', {BODY})\n"})
+        with holder:
+            here = web_marks.census(os.path.relpath(root), node_modules=os.path.relpath(NODE_MODULES))
+            there = web_marks.census(root, node_modules=NODE_MODULES)
+            collected = web_marks.vitest_collect(os.path.relpath(root), node_modules=os.path.relpath(NODE_MODULES),
+                                                 own_config=False)
+        self.assertEqual(here, there)
+        self.assertEqual(collected.files, there.files)
+
+    def test_a_failure_names_no_machine_path(self):
+        holder, root = _plant({})
+        with holder:
+            fake = root / "fake_node_modules"
+            (fake / "typescript").mkdir(parents=True)
+            (fake / "typescript" / "package.json").write_text('{"main": "index.js"}\n')
+            (fake / "typescript" / "index.js").write_text("throw new Error('broken TypeScript at ' + __filename)\n")
+            (fake / "vitest" / "dist").mkdir(parents=True)
+            (fake / "vitest" / "dist" / "node.js").write_text(
+                "throw new Error('broken vitest at ' + import.meta.url)\n")
+            for call in (lambda: web_marks.census(root, node_modules=fake),
+                         lambda: web_marks.vitest_collect(root, node_modules=fake, own_config=False)):
+                with self.assertRaises(RuntimeError) as caught:
+                    call()
+                words = str(caught.exception)
+                self.assertIn("broken", words)
+                for machine in {str(root), str(root.resolve()), root.as_uri(), root.resolve().as_uri()}:
+                    self.assertNotIn(machine, words)
+
+    def test_the_path_rule_is_the_roads(self):
+        for path in ("packages/spine/writer.py", "web/src/console/session.ts", "a b/c.ts", "../x", "a/../b",
+                     "a/./b", "a//b", "a/b/", "/abs", "a\\b", "a*b", "a?b", "a[b]", "é/ü.ts", "a\x7fb", "."):
+            source = ("import unittest\nclass T(unittest.TestCase):\n    @unittest.expectedFailure\n"
+                      "    def test_x(self):\n        \"\"\"EXPECTED_FAILURE: words\n"
+                      f"        EXPECTED_FAILURE_PATH: {path}\n        \"\"\"\n")
+            with self.subTest(path=path):
+                try:
+                    expected_failures.read_marks(source, "packages/spine/tests/test_x.py")
+                    road = True
+                except ValueError:
+                    road = False
+                self.assertEqual(bool(web_marks.valid_path(path)), road)
 
 
 if __name__ == "__main__":
