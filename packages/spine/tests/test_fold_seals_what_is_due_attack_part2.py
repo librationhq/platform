@@ -10,7 +10,26 @@ reviewer's own modules, `..._attack_r1.py` to `..._attack_r3.py` and
       her lead left, so it names this correct product broken ("did not hand
       her to the on-call"). The property this rests on: D7 names the
       handover's failure by those words, and says "decided nothing" where a
-      run decided nothing.
+      run decided nothing. (Round two: F5 now asks for that sentence itself,
+      so no OTHER sentence that names the product can fire on its road
+      either.)
+  F6  D6 run by a correct product on a run held seventy seconds before beat
+      1 (her callback's moment and her first deadline both pass before the
+      beat that discovers her): a correct product pages the on-call for the
+      missed first deadline in that beat, and D6's first check, which it
+      calls true at any speed, names the product.
+  F7  D7 the same, held ninety seconds before beat 1: beat 1 pages for the
+      missed first deadline and seals her callback, beat 2 contacts her
+      automatically, and D7's first check ("never both a page and an
+      automatic contact", called true at any speed) names the product.
+  F8  D7 run by a correct product that is slow between pass 1e's re-read and
+      its write in beat 2: the re-read sees her still ahead, the write lands
+      after her moment, and 0146's guard rightly refuses it (the product
+      records that refusal, as it records every refusal); D7's first check
+      ("no refusal of her episode", called true at any speed) names the
+      product.
+  For F5 to F8 the one true failure is the run's own: D6 says it "proved
+  nothing" and D7 that it "decided nothing", with the numbers.
 
 The slow product is built here in-process (the handoff module's own
 nomination wrapped; no product file is touched). Every identity, campus and
@@ -21,8 +40,16 @@ import time
 import unittest
 from unittest import mock
 
+from packages.spine import worker
+
+_D6 = ("packages.spine.tests.test_fold_seals_what_is_due.FoldSealsWhatIsDue."
+       "test_D6_a_callback_ahead_by_less_than_one_beat_is_never_manual")
 _D7 = ("packages.spine.tests.test_fold_seals_what_is_due.FoldSealsWhatIsDue."
        "test_D7_once_the_clock_passes_her_callback_seals_and_the_human_keeps_it")
+#: F6, F7: longer than each witness's lead plus 0127's sixty-second first
+#: deadline (D6: 8 + 60; D7: 20 + 60), so the run is held past both before
+#: beat 1.
+HELD_D6, HELD_D7 = 70, 90
 #: Longer than D7's whole twenty-second lead, so the pass that would hand her
 #: over runs after her callback's moment whatever the beat's start.
 SLOW = 21
@@ -72,6 +99,104 @@ class TheWitnessNeverBlamesACorrectProduct(unittest.TestCase):
                          "D7 told its reader a correct product (its pass 1e "
                          "ran after her callback's moment, slow inside beat 2) "
                          "failed to hand her to the on-call: " + said[0][:600])
+        self.assertIn("decided nothing", said[0],
+                      "D7 named a correct product (its pass 1e ran after her "
+                      "callback's moment, slow inside beat 2) by another "
+                      "sentence than that its run decided nothing: "
+                      + said[0][:600])
+
+    def _held_before_beat_1(self, test_id, seconds):
+        """`test_id` run whole, by the product as it is, on a run held
+        `seconds` before its first beat (the worker's beat wrapped: its
+        first call waits, then runs as it is)."""
+        real, calls = worker.beat, {"n": 0}
+
+        def beat(*a, **k):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                time.sleep(seconds)
+            return real(*a, **k)
+        with mock.patch.object(worker, "beat", beat):
+            suite = unittest.defaultTestLoader.loadTestsFromName(test_id)
+            result = unittest.TestResult()
+            suite.run(result)
+        caught = result.failures + result.errors
+        return result, [tb.split("AssertionError", 1)[-1].strip()
+                        for _t, tb in caught], calls["n"]
+
+    def test_F6_d6_calls_a_correct_product_on_a_run_held_before_beat_1_broken(self):  # noqa: E501
+        """The product as it is, on a run held `HELD_D6` seconds before
+        beat 1: her callback's moment and her first deadline have both
+        passed when beat 1 discovers her. A correct product leaves her
+        waiting on her callback and pages the on-call for the missed first
+        deadline (0127: an overdue first deadline owes a page), and seals
+        her callback in the same beat. D6's first check counts that page
+        and says beat 1 "did not leave it waiting on her callback".
+        PROPERTY: a witness never tells its reader a correct product
+        failed: this run proved nothing about a lead shorter than a beat,
+        and D6 says so."""
+        result, said, beats = self._held_before_beat_1(_D6, HELD_D6)
+        print(f"F6: D6 ran {result.testsRun}; beats {beats}; caught "
+              f"{len(said)}; said {[x[:500] for x in said]}", flush=True)
+        self.assertEqual((result.testsRun, len(said)), (1, 1),
+                         "D6 passed on a run that discovered her after her "
+                         "moment and her first deadline")
+        self.assertIn("proved nothing", said[0],
+                      "D6 told its reader a correct product (on a run held "
+                      f"{HELD_D6} s before beat 1) failed: " + said[0][:600])
+
+    def test_F7_d7_calls_a_correct_product_on_a_run_held_before_beat_1_broken(self):  # noqa: E501
+        """The product as it is, on a run held `HELD_D7` seconds before
+        beat 1: beat 1 discovers her after her moment and her first
+        deadline, pages the on-call for the missed deadline and seals her
+        callback; beat 2 binds her and contacts her automatically, as a
+        correct product must. D7's first check, "never both a page and an
+        automatic contact", says beat 2 "paged twice, both paged and
+        contacted her, or its handoff organ was refused on her episode".
+        PROPERTY: a witness never tells its reader a correct product
+        failed: this run decided nothing, and D7 says so."""
+        result, said, beats = self._held_before_beat_1(_D7, HELD_D7)
+        print(f"F7: D7 ran {result.testsRun}; beats {beats}; caught "
+              f"{len(said)}; said {[x[:500] for x in said]}", flush=True)
+        self.assertEqual((result.testsRun, len(said)), (1, 1),
+                         "D7 passed on a run that discovered her after her "
+                         "moment and her first deadline")
+        self.assertIn("decided nothing", said[0],
+                      "D7 told its reader a correct product (on a run held "
+                      f"{HELD_D7} s before beat 1) failed: " + said[0][:600])
+
+    def test_F8_d7_calls_a_correct_product_slow_between_its_re_read_and_its_write_broken(self):  # noqa: E501
+        """The product as it is, slow between pass 1e's re-read and its write
+        in beat 2: the move's write (`_manual`) waits `SLOW` seconds before
+        it is sent, so the re-read saw her callback ahead and the guard
+        reads the clock after her moment. 0146's arm admits the move only
+        while her origin is ahead of the write's moment, so the guard
+        refuses it, and the organ records the refusal, as it records every
+        refusal. D7's first check says beat 2's "handoff organ was refused
+        on her episode". PROPERTY: a witness never tells its reader a
+        correct product failed: beat 2 ended after her moment, so this run
+        decided nothing, and D7 says so."""
+        H = _handoff()
+        real = H._manual
+
+        def slow_write(cur, t, ep, reason, out):
+            if reason == "clock_uncertain":
+                time.sleep(SLOW)
+            return real(cur, t, ep, reason, out)
+        with mock.patch.object(H, "_manual", slow_write):
+            suite = unittest.defaultTestLoader.loadTestsFromName(_D7)
+            result = unittest.TestResult()
+            suite.run(result)
+        caught = result.failures + result.errors
+        said = [tb.split("AssertionError", 1)[-1].strip() for _t, tb in caught]
+        print(f"F8: D7 ran {result.testsRun}; caught {len(said)}; said "
+              f"{[x[:500] for x in said]}", flush=True)
+        self.assertEqual((result.testsRun, len(said)), (1, 1),
+                         "D7 passed though its beat 2 ended after her moment")
+        self.assertIn("decided nothing", said[0],
+                      "D7 told its reader a correct product (slow between "
+                      "pass 1e's re-read and its write) failed: "
+                      + said[0][:600])
 
 
 if __name__ == "__main__":
