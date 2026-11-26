@@ -1,16 +1,18 @@
 """The attacker's round three on the web suite's census of expected-failure marks and skips (issue 976, step one).
 
-Each finding is a test that fails on 969d069e, driven through the guard's own entries: `web_marks.census`,
+The finding is a test that failed on 969d069e, driven through the guard's own entries: `web_marks.census`,
 `web_marks.vitest_collect` and `web_marks.compare`, as the real-tree guard drives them. Every tree is planted in a
 temporary folder, never the real one, and holds fictional code only.
 
-FINDING BLOCKING: vitest's own in-source tests (`if (import.meta.vitest) { const { it, expect } =
-import.meta.vitest; it(...) }`, vitest's documented form, typed by the `vitest/importMeta.d.ts` vitest 4.1.12
+FINDING OPEN (BLOCKING on 969d069e; OPEN from part one of the split, 35144771): vitest's own in-source tests
+(`if (import.meta.vitest) { const { it, expect } = import.meta.vitest; it(...) }`, vitest's documented form, typed by the `vitest/importMeta.d.ts` vitest 4.1.12
 ships) in a product script under `web/` never run, because `web/vitest.config.ts` has no `includeSource`, and
 the census says nothing: the script is not in scope, since `import.meta.vitest` is not one of the ways the
-reader knows a script uses vitest's API. `web_marks.py` says "A dead test cannot hide in product code by any
-route the reader knows ... the routes it does not know are A and B below", and this is neither A nor B nor
-deliberate indirection.
+reader knows a script uses vitest's API. On 969d069e `web_marks.py` said "A dead test cannot hide in product code
+by any route the reader knows ... the routes it does not know are A and B below"; part one withdrew that claim
+and names this route as open. It is OPEN, not BLOCKING, because the fault was there before the census (nothing
+ran or checked an in-source test), the census neither makes nor reaches it, and the change no longer claims
+product code. Its cure is part two's (decided on issue 976: an in-source test is refused, not allowed).
 """
 import pathlib
 import tempfile
@@ -34,7 +36,9 @@ def _plant(files):
 
 
 class InSourceTestTest(unittest.TestCase):
-    """FINDING BLOCKING (issue 976): vitest's in-source tests in product code never run, and nothing says so.
+    """FINDING OPEN (issue 976): vitest's in-source tests in product code never run, and nothing says so.
+
+    The finding, as found on 969d069e (BLOCKING then; OPEN since part one withdrew the claim it broke).
 
     Where: `packages/spine/tests/web_marks.py`, `census` and `_READER`. A script under `web/` that is not a test
     file is held to the test files' rules only if it "uses vitest's API": imports or re-exports from `vitest`,
@@ -71,7 +75,16 @@ class InSourceTestTest(unittest.TestCase):
             "import.meta.vitest?.test('labels a flood', () => { throw new Error('fictional defect') })\n"),
     }
 
+    @unittest.expectedFailure
     def test_an_in_source_test_that_never_runs_is_refused_or_named(self):
+        """FINDING OPEN (issue 976): vitest's in-source tests in product code never run, and nothing says so.
+
+        EXPECTED_FAILURE: the census takes import.meta.vitest for a use of vitest's API, so a test registered through it in a product script under web/, which web/vitest.config.ts does not collect, is refused (part two of the split of pull request 981, issue 976)
+        EXPECTED_FAILURE_PATH: packages/spine/tests/web_marks.py
+        """
+        self._an_in_source_test_that_never_runs_is_refused_or_named()
+
+    def _an_in_source_test_that_never_runs_is_refused_or_named(self):
         files = {}
         for i, code in enumerate(self.SHAPES.values()):
             files[f"web/src/console/product{i}.ts"] = code
