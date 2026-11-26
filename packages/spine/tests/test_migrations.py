@@ -3035,6 +3035,23 @@ class TestMigrationLedgerWitness(unittest.TestCase):
                 self.assertIn(sentence, out, out[-3000:])
 
 
+def _ladder_refusal(map_path: pathlib.Path) -> str | None:
+    """The refusal when the map at `map_path` lets trust widen and classes a
+    ledger path on its ladder; None otherwise. road.tier is imported here,
+    never when this module is imported."""
+    from road import tier
+    m = tier.load_map(str(map_path))
+    path = "db/migrations/0999_x.ledger.toml"
+    klass = tier.classify(path, m)[0]
+    if m["trust"]["widening"] and klass in tier.LADDER_CLASSES:
+        return (f"{path} is classed {klass}, on trust's ladder, and [trust] "
+                "widening is on: a ledger holds a weakening's authorization, "
+                "which this file kept off the ladder as class FLOOR, so the "
+                "ledger path must be classed FLOOR in road/path_map.toml before "
+                "trust widens")
+    return None
+
+
 class TestLedgerOffTheTrustLadder(unittest.TestCase):
     """Issue 990 (B9): a weakening's authorization moved from this file
     (class FLOOR, never on trust's ladder) to db/** (class PRODUCT, on it).
