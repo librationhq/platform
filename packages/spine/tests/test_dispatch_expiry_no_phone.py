@@ -79,9 +79,13 @@ class DispatchExpiryNoPhone(unittest.TestCase):
         self._approve(notice)
         return notice, refs, {k: phone[refs[k]] for k in people}
 
-    def _beat(self, send_clock, sms=None, mail=None):
-        """One whole beat in business hours. Returns how many pages the
-        on-call's phone received on it."""
+    def _beat(self, send_clock, notice, sms=None, mail=None):
+        """One whole beat in business hours. Returns how many pages were
+        written on it for THIS notice's people (the class shares one
+        database, so the on-call's phone also hears other witnesses'
+        pages; a page is per task, and the one-try unique delivers it
+        once)."""
+        before = len(self._pages_for(notice))
         sms = sms or ho.Wire()
         out = worker.beat(self.conn, tenant_id=T1, adapter=sms,
                           email_adapter=mail or ho.Wire(), now=wf.NOW,
@@ -89,7 +93,11 @@ class DispatchExpiryNoPhone(unittest.TestCase):
         for organ in ("lifecycle", "dispatch", "last_inch", "page",
                       "page_delivery"):
             self.assertNotIn(organ, out["errors"], out["errors"])
-        return sms.sent.count(ONCALL_PHONE)
+        written = len(self._pages_for(notice)) - before
+        if written:
+            self.assertIn(ONCALL_PHONE, sms.sent,
+                          "a page was written and never delivered")
+        return written
 
     def _clock_passes(self, notice):
         """THE INJECTED CLOCK: the database's clock passes the notice's own
@@ -115,7 +123,7 @@ class DispatchExpiryNoPhone(unittest.TestCase):
         notice, ref, phone = self._people("urgent", {"ann": {}, **people})
         s0 = self._db_now()
         sms = ho.Wire(on_send={phone["ann"]: self._clock_passes(notice)})
-        paged = self._beat(s0, sms=sms, mail=mail)
+        paged = self._beat(s0, notice, sms=sms, mail=mail)
         self.assertEqual(self._state(notice), "dispatching",
                          "the dispatch was not cut short by its clock")
         return notice, ref, paged, s0
@@ -134,7 +142,7 @@ class DispatchExpiryNoPhone(unittest.TestCase):
         self.assertEqual(paged, 1, "she was not paged at the send")
         self.assertEqual(self._tasks(notice),
                          {hana: [("endpoint_suppressed", True, True)]})
-        self.assertEqual(self._beat(s0 + timedelta(minutes=1)), 0,
+        self.assertEqual(self._beat(s0 + timedelta(minutes=1), notice), 0,
                          "she was paged a second time at the expiry")
         self.assertEqual(self._state(notice), "dispatch_expired")
         self.assertEqual(self._tasks(notice), {
@@ -160,12 +168,12 @@ class DispatchExpiryNoPhone(unittest.TestCase):
                         "WHERE tenant_id = %s AND notice_id = %s",
                         (T1, notice))
         s0 = self._db_now()
-        self.assertEqual(self._beat(s0), 1)
+        self.assertEqual(self._beat(s0, notice), 1)
         self.assertEqual(self._state(notice), "dispatch_expired")
         self.assertEqual(self._tasks(notice), {
             ref["hana"]: [("dispatch_expired", True, True)],
             ref["olu"]: [("dispatch_expired", False, True)]})
-        self.assertEqual(self._beat(s0 + timedelta(minutes=1)), 0)
+        self.assertEqual(self._beat(s0 + timedelta(minutes=1), notice), 0)
         self.assertEqual(self._pages_for(notice), [ref["hana"]])
 
     # ── M3 ───────────────────────────────────────────────────────────
@@ -180,7 +188,7 @@ class DispatchExpiryNoPhone(unittest.TestCase):
         self.assertEqual(paged, 0)
         self.assertEqual(self._tasks(notice), {},
                          "#937's rule reached an ordinary person")
-        self._beat(s0 + timedelta(minutes=1))
+        self._beat(s0 + timedelta(minutes=1), notice)
         self.assertEqual(self._tasks(notice)[ref["olu"]],
                          [("dispatch_expired", False, True)])
         self.assertEqual(self._pages_for(notice), [])
@@ -206,7 +214,7 @@ class DispatchExpiryNoPhone(unittest.TestCase):
                              json={"reason": "walked to her door and read "
                                              "her the notice"})
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(self._beat(s0 + timedelta(minutes=1)), 0)
+        self.assertEqual(self._beat(s0 + timedelta(minutes=1), notice), 0)
         self.assertEqual(self._state(notice), "dispatch_expired")
         self.assertEqual(self._tasks(notice)[hana],
                          [("endpoint_suppressed", True, False)],
@@ -226,11 +234,11 @@ class DispatchExpiryNoPhone(unittest.TestCase):
         s0 = self._db_now()
         unreachable = ho.Wire()
         unreachable.modes = _AllModes("unreachable")
-        self.assertEqual(self._beat(s0, mail=unreachable), 1)
+        self.assertEqual(self._beat(s0, notice, mail=unreachable), 1)
         self.assertEqual(self._tasks(notice)[hana],
                          [("endpoint_suppressed", True, True)])
         self._clock_passes(notice)()
-        self.assertEqual(self._beat(s0 + timedelta(minutes=1),
+        self.assertEqual(self._beat(s0 + timedelta(minutes=1), notice,
                                     mail=unreachable), 0)
         self.assertEqual(self._tasks(notice)[hana],
                          [("endpoint_suppressed", True, True)])
@@ -248,11 +256,11 @@ class DispatchExpiryNoPhone(unittest.TestCase):
         s0 = self._db_now()
         refused = ho.Wire()
         refused.modes = _AllModes("refused")
-        self.assertEqual(self._beat(s0, mail=refused), 1)
+        self.assertEqual(self._beat(s0, notice, mail=refused), 1)
         self.assertEqual(self._tasks(notice)[hana],
                          [("channel_failed", True, True)])
         self._clock_passes(notice)()
-        self.assertEqual(self._beat(s0 + timedelta(minutes=1)), 0)
+        self.assertEqual(self._beat(s0 + timedelta(minutes=1), notice), 0)
         self.assertEqual(self._tasks(notice)[hana],
                          [("channel_failed", True, True)])
         self.assertEqual(self._pages_for(notice), [hana])
