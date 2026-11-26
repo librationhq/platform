@@ -290,7 +290,10 @@ class GovernedHandoffFake:
     def _enrolled(self):
         """(device, inode) from the enrollment record, or ValueError."""
         try:
-            descriptor = os.open(self.enrollment, os.O_RDONLY | os.O_NOFOLLOW)
+            # O_NONBLOCK: a named pipe at the path opens at once, and the
+            # regular-file check below refuses it; a regular file reads as
+            # without it.
+            descriptor = os.open(self.enrollment, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             try:
                 info = os.fstat(descriptor)
                 if not stat.S_ISREG(info.st_mode) or info.st_size > 1024:
