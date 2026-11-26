@@ -70,9 +70,9 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         sha, count = build(args.source, args.migrations, args.version, args.out)
-        print(f'release-bundle: built {args.version} manifest {sha} ({count} migrations)')
+        print(f'release-bundle: built {migrate.shown(args.version)} manifest {sha} ({count} migrations)')
     except (ValueError, OSError, UnicodeError) as exc:
-        print(f'release-bundle: REFUSED: {exc}', file=sys.stderr)
+        print(f'release-bundle: REFUSED: {migrate.shown(str(exc))}', file=sys.stderr)
         return 1
     return 0
 

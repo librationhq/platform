@@ -282,6 +282,26 @@ RELEASE_VERSION = r'[0-9A-Za-z][0-9A-Za-z._-]{0,63}'
 SHA256 = r'[0-9a-f]{64}'
 
 
+def shown(text: str) -> str:
+    """Text a bundle, a source tree or the environment chose, safe to print. Printable ASCII is printed as it is;
+    anything else as bash's $'...' with C escapes and octal bytes (the escapes `ls -b` prints), so a name cannot
+    move the cursor, erase a line or print a line of its own on the operator's terminal."""
+    if text.isascii() and text.isprintable():
+        return text
+    escapes = {'\\': '\\\\', "'": "\\'", '\a': '\\a', '\b': '\\b', '\t': '\\t', '\n': '\\n',
+               '\v': '\\v', '\f': '\\f', '\r': '\\r'}
+    out = []
+    for ch in text:
+        if ch in escapes:
+            out.append(escapes[ch])
+        elif ' ' <= ch <= '~':
+            out.append(ch)
+        else:  # A file name's undecodable byte arrives as a surrogate escape: print the byte itself.
+            out.extend(f'\\{b:03o}' for b in ch.encode('utf-8', 'surrogateescape' if '\udc80' <= ch <= '\udcff'
+                                                       else 'surrogatepass'))
+    return "$'" + ''.join(out) + "'"
+
+
 def manifest_bytes(version, files, migrations) -> bytes:
     obj = {'format': BUNDLE_FORMAT, 'version': version, 'files': files, 'migrations': migrations}
     return (json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=True) + '\n').encode('ascii')
@@ -294,11 +314,11 @@ def _read(root: Path, rel: str) -> bytes:
         with os.fdopen(fd, 'rb') as stream:
             return stream.read()
     except FileNotFoundError:
-        raise ValueError(f'bundle file {rel} is missing') from None
+        raise ValueError(f'bundle file {shown(rel)} is missing') from None
     except OSError as exc:
         if exc.errno == errno.ELOOP:
-            raise ValueError(f'bundle path {rel} is a link') from None
-        raise ValueError(f'bundle file {rel} cannot be read') from None
+            raise ValueError(f'bundle path {shown(rel)} is a link') from None
+        raise ValueError(f'bundle file {shown(rel)} cannot be read') from None
 
 
 def _canonical(data: bytes) -> dict:
@@ -329,21 +349,21 @@ def _exact_tree(root: Path, listed: set) -> None:
             with os.scandir(root / rel_dir) as found:
                 entries = sorted(found, key=lambda entry: entry.name)
         except OSError:
-            raise ValueError(f'bundle path {rel_dir or "."} cannot be read') from None
+            raise ValueError(f'bundle path {shown(rel_dir or ".")} cannot be read') from None
         if not entries and rel_dir not in BUNDLE_DIRS:
-            raise ValueError(f'bundle holds an unlisted path {rel_dir}')
+            raise ValueError(f'bundle holds an unlisted path {shown(rel_dir)}')
         for entry in entries:
             rel = f'{rel_dir}/{entry.name}' if rel_dir else entry.name
             if entry.is_symlink():
-                raise ValueError(f'bundle path {rel} is a link')
+                raise ValueError(f'bundle path {shown(rel)} is a link')
             if entry.is_dir(follow_symlinks=False):
                 queue.append(rel)
             elif rel in listed and entry.is_file(follow_symlinks=False):
                 seen.add(rel)
             else:
-                raise ValueError(f'bundle holds an unlisted path {rel}')
+                raise ValueError(f'bundle holds an unlisted path {shown(rel)}')
     for rel in sorted(listed - seen):
-        raise ValueError(f'bundle file {rel} is missing')
+        raise ValueError(f'bundle file {shown(rel)} is missing')
 
 
 def check_release(root: Path, named, migrations_dir: Path):
@@ -365,14 +385,20 @@ def check_release(root: Path, named, migrations_dir: Path):
         raise ValueError(f'bundle manifest digest {found} is not the named {sha}')
     obj = _canonical(data)
     if obj['version'] != version:
-        raise ValueError(f"bundle version {obj['version']} is not the named release {version}")
+        raise ValueError(f"bundle version {shown(obj['version'])} is not the named release {shown(version)}")
     _exact_tree(root, {MANIFEST, *BUNDLE_FILES, *('db/migrations/' + m[1] for m in obj['migrations'])})
     for rel, digest in obj['files']:
         if hashlib.sha256(_read(root, rel)).hexdigest() != digest:
-            raise ValueError(f'bundle file {rel} differs from its manifest digest')
+            raise ValueError(f'bundle file {shown(rel)} differs from its manifest digest')
     if Path(migrations_dir).resolve() != (root / 'db/migrations').resolve():
         raise ValueError("MIGRATIONS_DIR is not the bundle's own corpus")
-    captured = capture(root / 'db/migrations')
+    for _, name, digest in obj['migrations']:  # Before capture() lexes them: an edit is named, whatever it breaks.
+        if hashlib.sha256(_read(root, 'db/migrations/' + name)).hexdigest() != digest:
+            raise ValueError(f'bundle migrations differ from the manifest (changed: {shown(name)})')
+    try:
+        captured = capture(root / 'db/migrations')
+    except (ValueError, OSError, UnicodeError) as exc:  # Reached only if the corpus changes after the walk.
+        raise ValueError(shown(str(exc))) from None
     listed = {m[0]: (m[1], m[2]) for m in obj['migrations']}
     read = {m.version: (m.name, m.sha) for m in captured}
     differ = [(word, sorted(names)) for word, names in (
@@ -381,7 +407,7 @@ def check_release(root: Path, named, migrations_dir: Path):
         ('changed', [read[v][0] for v in read if v in listed and read[v] != listed[v]])) if names]
     if differ:
         raise ValueError('bundle migrations differ from the manifest ('
-                         + '; '.join(f"{word}: {', '.join(names)}" for word, names in differ) + ')')
+                         + '; '.join(f"{word}: {', '.join(map(shown, names))}" for word, names in differ) + ')')
     return version, sha, captured
 
 
@@ -404,7 +430,7 @@ def main() -> int:
     os.environ['PGCLIENTENCODING'] = 'UTF8'
     print(f'migrate: captured {len(migrations)} migration files before connecting',flush=True)
     if bundle:
-        version, sha, _ = bundle
+        version, sha = shown(bundle[0]), bundle[1]
         print(f'migrate: bundle {version} manifest {sha} checked before connecting; nothing applied yet', flush=True)
         # After the final verify: ON_ERROR_STOP prints it only when that verify passed.
         payload += f'\\echo migrate: bundle {version} manifest {sha} matches the verified ledger\n'.encode()
