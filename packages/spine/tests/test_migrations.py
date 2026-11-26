@@ -1534,6 +1534,25 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # db/apply_harness.py's 0130 block, re-spelled for 0144 (a founder
     # path). Number given by the orchestrator.
     "0144": ["CREATE OR REPLACE FUNCTION"],
+    # Issue #482 (slice W, #893), the migration
+    # `a_callback_ahead_of_the_clock_is_handed_to_a_human`: ONE replaced
+    # function, `spine.eh_episode_guard()`, restated from 0127 byte for byte
+    # except one condition of its `clock_uncertain` arm
+    # (test_fold_seals_what_is_due.py's T1 compares the two texts, finding
+    # this file by its stem, and fails on a drift in either). 0127 admits manual_required /
+    # clock_uncertain only when the clock is behind the episode's last
+    # observation; it now also admits it while the episode's callback-stage
+    # origin is ahead of the clock, so a callback dated ahead of a clock that
+    # stepped back is handed to the on-call through the existing page lane
+    # instead of waiting silently for its fold. A widening of one admission;
+    # every other refusal stands. Re-witnessed in
+    # test_fold_seals_what_is_due.py: D5 and D8 (the admission, through
+    # the beat and the console), G1 (0127's refusals of clock_uncertain on a
+    # live episode with a past origin and on an episode manual for another
+    # reason) and D1 (a callback that only waited one fold is never moved or
+    # refused); D6 and D7 return in part two of #893's split. The
+    # number is provisional; re-key with the migration.
+    "0146": ["CREATE OR REPLACE FUNCTION"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
