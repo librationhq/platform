@@ -1,4 +1,7 @@
 import json
+import os
+import shutil
+import stat
 import subprocess
 from types import SimpleNamespace
 import tarfile
@@ -13,6 +16,52 @@ import recipe
 
 
 class ProvisionImageTests(unittest.TestCase):
+    def test_os_bootstrap_matches_authenticated_package_and_only_umoci_is_added_to_path(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            def download(stage, name, version, env, arch):
+                package = root / (name + '.deb')
+                package.write_bytes(('fictional signed ' + name).encode())
+                return package, {'version': version}
+
+            def extract(command, flag, package, target, **_):
+                self.assertEqual((command, flag), ('dpkg-deb', '--extract'))
+                executable = target / 'usr/bin' / package.stem
+                executable.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(package, executable)
+                executable.chmod(0o755)
+
+            with patch.object(provision, 'apt_environment', return_value={}), \
+                    patch.object(provision, 'download_apt', side_effect=download), \
+                    patch.object(provision, 'run', side_effect=extract), \
+                    patch.object(provision, 'release_hashes', return_value={}), \
+                    patch.object(recipe, 'verify_bootstrap', create=True) as verify:
+                env, _, _ = provision.collect_native_tools(root / 'native', {'PATH': '/usr/bin'})
+            verify.assert_called_once_with(recipe.sha(root / 'mmdebstrap.deb'))
+            tools = Path(env['PATH'].split(':')[0])
+            self.assertTrue((tools / 'umoci').is_file())
+            self.assertFalse((tools / 'mmdebstrap').exists())
+
+    def test_installed_bootstrap_refuses_changed_bytes_owner_or_mode(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            file = Path(scratch) / 'mmdebstrap'
+            file.write_bytes(b'fictional authenticated executable')
+            expected = recipe.sha(file)
+            with patch.object(recipe, 'MMDEBSTRAP', str(file), create=True):
+                for owner, mode, changed in ((0, stat.S_IFREG | 0o755, False),
+                                             (1000, stat.S_IFREG | 0o755, False),
+                                             (0, stat.S_IFREG | 0o775, False),
+                                             (0, stat.S_IFLNK | 0o755, False),
+                                             (0, stat.S_IFREG | 0o755, True)):
+                    with self.subTest(owner=owner, mode=mode, changed=changed):
+                        info = os.stat_result((mode, 0, 0, 1, owner, 0, 0, 0, 0, 0))
+                        with patch.object(Path, 'lstat', return_value=info):
+                            if owner == 0 and mode == stat.S_IFREG | 0o755 and not changed:
+                                recipe.verify_bootstrap(expected)
+                            else:
+                                with self.assertRaisesRegex(ValueError, 'installed Ubuntu mmdebstrap'):
+                                    recipe.verify_bootstrap('0' * 64 if changed else expected)
+
     def test_rejects_source_outside_protected_ancestry(self):
         with patch.object(provision, 'git', side_effect=subprocess.CalledProcessError(1, 'git')):
             with self.assertRaises(ValueError):

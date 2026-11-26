@@ -27,7 +27,7 @@ KEYS = {'debian': 'https://ftp-master.debian.org/keys/archive-key-13.asc',
         'docker': 'https://download.docker.com/linux/debian/gpg'}
 IMAGES = {'python': 'docker.io/library/python', 'node': 'docker.io/library/node',
           'postgres': 'docker.io/pgvector/pgvector'}
-TOOLS = (*(name for name in recipe.TOOLS if name != 'mmdebstrap'), 'apt-get', 'apt-cache', 'dpkg-deb',
+TOOLS = (*recipe.TOOLS, 'apt-get', 'apt-cache', 'dpkg-deb',
          'curl', 'gpg', 'node', 'npm', 'skopeo', 'tar', 'newuidmap', 'newgidmap')
 NATIVE_PACKAGES = {'mmdebstrap': ('1.5.7-3', 'all'), 'umoci': ('0.4.7+ds-4', 'arm64')}
 DB_FILES = ('packages/spine/tests/db_util.py', 'db/apply_harness.py')
@@ -366,10 +366,13 @@ def collect_native_tools(stage, env):
     tools, records = stage / 'tools', {}
     for name, (version, architecture) in NATIVE_PACKAGES.items():
         package, records[name] = download_apt(stage, name, version, apt_env, architecture)
-        run('dpkg-deb', '--extract', package, tools, env=env)
-        executable = tools / 'usr/bin' / name
+        destination = stage / 'bootstrap-package' if name == 'mmdebstrap' else tools
+        run('dpkg-deb', '--extract', package, destination, env=env)
+        executable = destination / 'usr/bin' / name
         checked(executable.is_file() and not executable.is_symlink() and os.access(executable, os.X_OK),
                 'verified Ubuntu package lacks its builder executable')
+        if name == 'mmdebstrap':
+            recipe.verify_bootstrap(sha(executable))
     return {**env, 'PATH': str(tools / 'usr/bin') + ':' + env['PATH']}, records, release_hashes(stage)
 
 
@@ -426,7 +429,6 @@ def build(repo, output):
     checked(not missing, 'protected native builder tools unavailable: ' + ', '.join(missing))
     with tempfile.TemporaryDirectory(prefix='guest-provision-', dir=output.parent) as scratch:
         stage = Path(scratch)
-        recipe.run('unshare', '--user', '--map-root-user', '/usr/bin/true')
         recipe.filesystem_preflight(stage)
         isolated = stage / 'home'
         isolated.mkdir(mode=0o700)
