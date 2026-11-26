@@ -415,25 +415,36 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         `not_seen`, and a second `accept` makes the contact again and writes
         it into the copy. Expected: `lookup`, `accept` and `accept` again
         each answer `unavailable`, each with one warning "fixture file is
-        not the enrolled store"; the copy's receipts and calls stay empty;
-        the original, renamed aside, still holds exactly one receipt.
+        not the enrolled store", and the fake never opens the copy; the
+        copy's receipts and calls stay empty; the original, renamed aside,
+        still holds exactly one receipt.
         σ: remove the identity check before the open (`_connect` step 4) →
-        the copy answers `not_seen`, then `accepted` (handoff_fake.py).
+        the copy is opened three times (the check after the open still
+        refuses it); σ: remove both identity checks → the copy answers
+        `not_seen`, then `accepted` (handoff_fake.py).
         Role: none (the SQLite fixture only). Real wait: none.
         First RED on main 113f404f: the copy answered
         ['not_seen', 'accepted', 'accepted'] (a second contact).
         """
         import os
         import shutil
+        from unittest import mock
         copy = self.directory / "fictional-copy.sqlite3"
         shutil.copy2(self.path, copy)
         self.assertEqual(self.accept().status, "accepted")
         aside = self.directory / "fictional-original-aside.sqlite3"
         swap_in(self, self.path, aside, copy)
         self.assertNotEqual(os.lstat(self.path).st_ino, os.lstat(aside).st_ino)
-        with self.assertLogs(FAKE_LOG, "WARNING") as logs:
+        opened, connect = [], sqlite3.connect
+
+        def opening(*args, **kwargs):
+            opened.append(args[0])
+            return connect(*args, **kwargs)
+        with mock.patch.object(sqlite3, "connect", opening), \
+                self.assertLogs(FAKE_LOG, "WARNING") as logs:
             answers = [self.lookup().status, self.accept().status, self.accept().status]
             self.assertEqual(answers, ["unavailable"] * 3)
+        self.assertEqual(opened, [], "the fake opened a file that is not the enrolled store")
         rows = store_rows(self.path)
         self.assertEqual((rows["receipts"], rows["calls"]), ([], []))
         original = store_rows(aside)
@@ -573,7 +584,8 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         setup wrote is read as an enrollment, or an exception escapes
         `lookup`/`accept` (it would reach `_enter` as `callback_error`).
         Cases: truncated; a duplicate key; a JSON list; 1000 open brackets
-        (a `RecursionError` in the parser); non-canonical spacing; over
+        (deep nesting; a decode error on 3.12 and 3.14, never raised out
+        of `lookup`); non-canonical spacing; over
         1024 bytes; a wrong device (computed); another path; a symlink to a
         valid enrollment; missing. Expected: each answers `unavailable` to
         `lookup` and `accept` without raising, with a warning; the store's
@@ -1235,8 +1247,9 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
         the episode stays `manual_required/backend_unavailable` and listed
         open (the guard does not move a manual episode once an accepted
         contact is known), still one page.
-        σ: remove the identity check before the open (`_connect` step 4,
-        handoff_fake.py) → a second contact in the substitute.
+        σ: remove both identity checks (`_connect` steps 4 and 6,
+        handoff_fake.py) → a second contact in the substitute; either one
+        alone still refuses a file swapped before the beat.
         Role: owner DSN. Real wait: one 10-s lease on the database clock,
         and another before a beat after the swap back if one was taken.
         First RED on main 113f404f: the substitute's calls and
@@ -1850,8 +1863,9 @@ class GovernedHandoffCutCSqliteBoundary(unittest.TestCase):
         `reconcile` with an `unavailable` lookup observation; the episode
         `manual_required/backend_unavailable` with recovery pending; the
         fake's warnings all "fixture file is not the enrolled store".
-        σ: remove the identity check before the open (`_connect` step 4,
-        handoff_fake.py) → the substitute holds `{'accepted': 1}`.
+        σ: remove both identity checks (`_connect` steps 4 and 6,
+        handoff_fake.py) → the substitute holds `{'accepted': 1}`; either
+        one alone still refuses a file swapped before the call.
         Role: owner DSN. Real wait: none.
         First RED on main 113f404f: the substitute's calls, the
         accept count and its receipts were ({'accepted': 1}, 1, 1).
