@@ -3,7 +3,7 @@
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
 import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -239,6 +239,16 @@ class Scan(Tmp):
                                  ["a message", f"a message with {KEY}"])
         self.assertEqual(found, ["key shape at a/b.txt:2", "key shape at commit message 2:1"])
         self.assertNotIn(KEY, " ".join(found))
+
+    def test_a_file_open_error_is_a_scan_finding(self):
+        put(self.dir, "notes.txt", "fictional notes\n")
+        changes = [("M", "notes.txt")]
+        with patch.object(scan, "open", create=True, side_effect=PermissionError("fictional open error")):
+            self.assertEqual(scan.scan_change(self.dir, changes),
+                             ["could not read file contents (changed path 1 of 1)"])
+        with patch.object(scan, "open", create=True, side_effect=RuntimeError("fictional program error")):
+            with self.assertRaisesRegex(RuntimeError, "fictional program error"):
+                scan.scan_change(self.dir, changes)
 
     def test_only_a_path_the_caller_calls_his_is_left_unopened(self):
         put(self.dir, "sheets/x.md", KEY)
@@ -1059,6 +1069,67 @@ class Fast(Tmp):
         verdict, words = fast.check_scan(self.dir, (base, [("A", "agents.override.md")], []))  # a twin in another case
         self.assertEqual(verdict, "FAIL"); self.assertIn("cannot see (letter case): 'agents.override.md'", words)
 
+    def test_home_directory_paths_fail_the_fast_scan_without_showing_the_value(self):
+        base = self.repo()
+        account = "fictional-home" + "-case-475"
+        windows_separator = chr(92)
+        mac_path = "/".join(("", "Users", account, "example.txt"))
+        linux_path = "/".join(("", "home", account, "example.txt"))
+        cases = {
+            "macOS": mac_path,
+            "Linux": linux_path,
+            "Windows": windows_separator.join(("D:", "Users", account + " With Space", "example.txt")),
+            "Windows JSON": (windows_separator * 2).join(("d:", "users", account, "example.txt")),
+            "local file URI": "file://localhost" + mac_path,
+            "Windows file URI": "/".join(("file://", "D:", "Users", account, "example.txt")),
+        }
+        cure = " (use a relative path or an environment variable)"
+        for kind, home_path in cases.items():
+            for context, message_format in (
+                ('path = "{}"', 'path: {}'),
+                ('Reference file “{}”.', 'Reference file “{}”.'),
+                ('|Example file|{}|', '|Example file|{}|'),
+            ):
+                with self.subTest(kind=kind, context=context):
+                    line = context.format(home_path)
+                    put(self.dir, "kept.md", f"plain text\n{line}\n")
+                    message = message_format.format(home_path)
+                    verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md")], [message]))
+                    self.assertFalse(account in words, "the finding exposed the account value")
+                    self.assertEqual((verdict, words), ("FAIL", f"home-directory path at kept.md:2{cure}; "
+                                                               f"home-directory path at commit message 1:1{cure}"))
+                    for text in (line, message):
+                        self.assertTrue(fast.printable(text) == "[redacted home-directory path]",
+                                        "the printed text was not masked")
+
+    def test_home_directory_parents_and_relative_paths_pass_the_fast_scan(self):
+        base = self.repo()
+        roots = ("/" + "Users/", "/" + "home/")
+        account = "fictional-home" + "-case-475"
+        near_neighbors = (
+            *roots, roots[1] + "../etc", roots[0] + "./", '$HOME/example.txt', '~/example.txt',
+            'docs' + roots[0] + account + '/example.txt', '.' + roots[0] + account + '/example.txt',
+            'https://example.edu' + roots[1] + account,
+            'https://[2001:db8::1]' + roots[1] + account, 'D:' + roots[0],
+        )
+        put(self.dir, "kept.md", "\n".join(near_neighbors))
+        self.assertEqual(fast.check_scan(self.dir, (base, [("M", "kept.md")], [])),
+                         ("ok", "1 changed paths, 0 messages: clean"))
+        for text in near_neighbors:
+            self.assertEqual(fast.printable(text), text)
+
+    def test_a_home_directory_path_in_a_changed_name_is_never_shown(self):
+        base = self.repo()
+        account = "fictional-home" + "-case-475"
+        name = "/".join(("Road", "path=", "Users", account, "example.txt"))
+        put(self.dir, name, KEY)
+        verdict, words = fast.check_scan(self.dir, (base, [("A", name)], []))
+        self.assertFalse(account in words, "a finding exposed the account value")
+        self.assertEqual((verdict, words), (
+            "FAIL", "home-directory path at the name of changed path 1 of 1:1 (use a relative path or an environment variable); "
+                    "key shape at changed path 1 of 1:1; "
+                    "a wall path the code-owner file cannot see (letter case): '[redacted home-directory path]'"))
+
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
         folders' names is nobody's wall (not the map's, the code-owner file's or the sparse list's): it is checked
@@ -1289,6 +1360,27 @@ class Fast(Tmp):
         self.assertEqual([line for line in lines if line.lstrip().startswith("::")], [])  # no line is a command to the runner
         checks = {m.group(2): m.group(1) for m in (re.match(r"(ok|note|FAIL) +[0-9.]+s  ([^:]+):", line) for line in lines) if m}
         return code, checks, lines[-1]
+
+    def test_check_fast_reports_read_errors_by_changed_path_ordinal(self):
+        tree = self.made_tree()
+        unreadable = put(tree, "notes.txt", "fictional notes\n")
+        commit(tree, "fictional inventory", **{"intro.txt": "fictional introduction\n", "result.txt": KEY})
+        blocked_file = mock_open()
+        blocked_file.return_value.read.side_effect = OSError(5, "fictional read error", "fictional details.txt")
+
+        def open_for_scan(path, *args, **kwargs):
+            if path == unreadable:
+                return blocked_file(path, *args, **kwargs)
+            return open(path, *args, **kwargs)
+
+        for history in ([], ["--history", tree]):
+            with self.subTest(using_history=bool(history)), contextlib.redirect_stdout(io.StringIO()) as out:
+                with patch.object(scan, "open", create=True, side_effect=open_for_scan):
+                    self.assertEqual(fast.main(["--tree", tree, *history]), 1)
+                line = next(line for line in out.getvalue().splitlines() if "  scan: " in line)
+                self.assertTrue(line.startswith("FAIL"))
+                self.assertEqual(line.split("  scan: ", 1)[1],
+                                 "could not read file contents (changed path 2 of 3); key shape at result.txt:1")
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
