@@ -288,10 +288,27 @@ def download_key(url, scratch, fingerprint, env):
     gpg.mkdir(mode=0o700, exist_ok=True)
     listing = run('gpg', '--batch', '--no-options', '--homedir', gpg, '--with-colons', '--show-keys', destination,
                   env=env, text=True, stdout=subprocess.PIPE).stdout.splitlines()
-    primary = [listing[i + 1].split(':')[9] for i, line in enumerate(listing)
-               if line.startswith('pub:') and i + 1 < len(listing) and listing[i + 1].startswith('fpr:')]
-    checked(sum(line.startswith('pub:') for line in listing) == 1 and primary == [fingerprint],
-            'public APT key differs from the approved primary fingerprint')
+    error = f'{label} APT key differs from the approved primary fingerprint'
+    checked(sum(line.startswith('pub:') for line in listing) == 1, error)
+    primary_verified = False
+    previous = None
+    for line in listing:
+        record = line.split(':')
+        kind = record[0]
+        # GnuPG emits designated revokers between a primary key and its fingerprint.
+        if kind == 'rvk' and previous == 'pub':
+            continue
+        if kind == 'pub':
+            checked(len(record) > 1 and record[1] != 'r', error)
+        elif kind == 'sub':
+            checked(primary_verified, error)
+        elif kind == 'fpr':
+            checked(previous in ('pub', 'sub') and len(record) > 9 and record[9], error)
+            if previous == 'pub':
+                checked(record[9] == fingerprint, error)
+                primary_verified = True
+        previous = kind
+    checked(primary_verified, error)
     armor = destination.read_text(encoding='ascii').strip()
     checked(armor.startswith('-----BEGIN PGP PUBLIC KEY BLOCK-----\n') and
             armor.endswith('\n-----END PGP PUBLIC KEY BLOCK-----'), 'expected one armored APT public key')

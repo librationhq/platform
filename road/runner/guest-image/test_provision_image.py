@@ -237,6 +237,40 @@ class ProvisionImageTests(unittest.TestCase):
             self.assertNotIn('Trusted: yes', sources)
             self.assertIn('https://snapshot.debian.org/archive/debian/20261121T000000Z/', sources)
 
+    def test_signed_by_uses_only_the_approved_primary_after_designated_revokers(self):
+        debian, docker, other = 'D' * 40, 'E' * 40, 'A' * 40
+        plan = {'apt_snapshot': '20261121T000000Z', 'debian_key_fingerprint': debian,
+                'docker_key_fingerprint': docker}
+        pub, sub = 'pub:-:4096:1:1::::::::', 'sub:-:4096:1:2::::::::'
+        def fpr(value):
+            return 'fpr:::::::::' + value + ':'
+        revoker = 'rvk:::1::::::' + other + ':80:'
+        debian_rows = [pub] + [revoker] * 5 + [fpr(debian), 'uid:::::::::fictional:', sub, fpr(other)]
+        docker_rows = [pub, fpr(docker), sub, fpr(other)]
+        armor = '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nfictional\n-----END PGP PUBLIC KEY BLOCK-----'
+        def sources(rows):
+            def run(tool, *args, **kwargs):
+                if tool == 'curl':
+                    Path(args[args.index('--output') + 1]).write_text(armor)
+                else:
+                    self.assertEqual((tool, args[-2]), ('gpg', '--show-keys'))
+                    listing = rows if args[-1].name == 'debian.asc' else docker_rows
+                    return SimpleNamespace(stdout='\n'.join(listing))
+            with tempfile.TemporaryDirectory() as folder, patch.object(provision, 'run', side_effect=run):
+                return provision.apt_sources(Path(folder), plan, {})
+
+        self.assertEqual(sources(debian_rows).count('Signed-By:\n -----BEGIN'), 2)
+        for rows in ([pub, revoker, fpr(other), sub, fpr(debian)],       # approved value is only a subkey
+                     [pub, revoker, sub, fpr(debian)],                  # no primary fingerprint
+                     [pub, revoker.replace(other, debian), fpr(other)], # approved value is only a revoker
+                     [pub, fpr(debian), pub, fpr(other)],               # additional primary
+                     [pub.replace('pub:-', 'pub:r'), fpr(debian)],       # revoked primary
+                     [pub, fpr(debian), fpr(other)],                    # ambiguous second fingerprint
+                     [fpr(other), pub, fpr(debian)],                    # orphan fingerprint
+                     [pub, 'uid:::::::::fictional:', fpr(debian)]):     # identity is not a key record
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, 'debian.*primary fingerprint'):
+                sources(rows)
+
     def test_authenticated_package_metadata_requires_one_exact_arm64_record(self):
         package = ('Package: docker-ce\nVersion: 5:29.5.0-1~debian.13~trixie\nArchitecture: arm64\n'
                    'Filename: dists/trixie/example/docker-ce.deb\nSHA256: ' + '1' * 64 + '\n\n')
