@@ -18,13 +18,16 @@ The residents, each with a `residence` membership on the hall:
   * LEA: no declaration when the first notice is signed; one on the hall's
     LIFT afterwards, a place that notice reached where nobody had a reason (F2);
   * REY: a hall declaration revoked after the first notice (F3);
-  * JUN: a declaration only on FAR, a space the first notice never reached (F4).
+  * JUN: declarations only on FAR, a space with no edge, and on NOOK, a space
+    only a doubt-margin edge joins to the hall; the first notice reached
+    neither (F4).
 
 Every human act is a route and every machine act a worker beat. The fixture
 writes are the institution's mirror (graph, memberships, contacts,
-declarations, quiet hours) and the two declaration changes no member route
-exists for yet. Acts run once in `setUpClass`; each failure is asserted in its
-own test, so a reviewer can pass what holds.
+declarations, quiet hours, and one declaration on another fictional campus),
+the two declaration changes no member route exists for yet, and the elapse of
+the control email's stagger. Acts run once in `setUpClass`; each failure is
+asserted in its own test, so a reviewer can pass what holds.
 """
 import json
 import pathlib
@@ -47,6 +50,7 @@ from packages.spine.tests import test_living_loop as loop  # noqa: E402
 T1, NOW, HALL = loop.T1, loop.NOW, loop.HALL
 LIFT = "asset-loop-hall-lift"      # inside the first notice's reach
 FAR = "space-loop-far-annex"       # outside it, by construction
+NOOK = "space-loop-hall-nook"      # only at the doubt margin: outside it too
 ONCALL, EP_ONCALL = "dp560-oncall", "+12015550164"
 IVY, TESS, LEA, REY, JUN = ("dp560-ivy", "dp560-tess", "dp560-lea",
                             "dp560-rey", "dp560-jun")
@@ -58,6 +62,7 @@ TESS_MAIL = "dp560-tess@example.edu"
 #: reader runs this, and it is never derived from the wall clock.
 EXPIRY = datetime(2099, 1, 1, tzinfo=timezone.utc)
 HIGH = "restore_reach_high_need"
+OTHER = "00000000-0000-4000-8000-000000000560"   # another fictional campus
 
 
 class CorrectionPagesTheDeclared(unittest.TestCase):
@@ -126,7 +131,8 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
         cls = type(self)
         # ── the campus's mirror: LIFT inside the hall's reach, FAR outside ──
         for node, kind, label in ((LIFT, "asset", "Loop Hall lift"),
-                                  (FAR, "space", "Far Annex")):
+                                  (FAR, "space", "Far Annex"),
+                                  (NOOK, "space", "Loop Hall nook")):
             self._sql(
                 "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                 "ontology_release, node_id, node_type, label, epistemic_class, "
@@ -136,9 +142,10 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
         self._sql(
             "INSERT INTO spine.graph_edges (tenant_id, release_id, "
             "ontology_release, edge_type, src_node, dst_node, epistemic_class, "
-            "provenance, attrs) VALUES (%s,%s,%s,'contains',%s,%s,"
-            "'asserted_fact','{\"source_document\":\"plan.pdf\"}','{}')",
-            (T1, loop.RELEASE, self.ontology, HALL, LIFT))
+            "provenance, attrs) SELECT %s,%s,%s,e,%s,d,'asserted_fact',"
+            "'{\"source_document\":\"plan.pdf\"}','{}' FROM (VALUES "
+            "('contains',%s),('adjacent_to',%s)) v(e, d)",
+            (T1, loop.RELEASE, self.ontology, HALL, LIFT, NOOK))
         for ref in FIVE:
             self._sql(
                 "INSERT INTO spine.memberships (tenant_id, member_ref, "
@@ -159,12 +166,22 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
                 (IVY, HALL, "space", "uses the hall's ramp"),
                 (TESS, HALL, "space", "depends on it"),
                 (REY, HALL, "space", "depends on it"),
-                (JUN, FAR, "space", "depends on it")):
+                (JUN, FAR, "space", "depends on it"),
+                (JUN, NOOK, "space", "depends on it")):
             self._sql(
                 "INSERT INTO spine.declared_dependencies (tenant_id, "
                 "member_ref, target_ref, target_kind, relation, placed_at) "
                 "VALUES (%s,%s,%s,%s,%s,%s)",
                 (T1, ref, target, kind, relation, NOW - timedelta(days=5)))
+        # Another campus, where the same member ref declares on a node of the
+        # same name: a read that forgot the tenant would mark JUN (F4).
+        self._sql("INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                  "synthetic) VALUES (%s,'dp560-other','Other College',true)",
+                  (OTHER,))
+        self._sql("INSERT INTO spine.declared_dependencies (tenant_id, "
+                  "member_ref, target_ref, target_kind, relation, placed_at) "
+                  "VALUES (%s,%s,%s,'space','depends on it',%s)",
+                  (OTHER, JUN, HALL, NOW - timedelta(days=5)))
         # The quiet-hours window placed AWAY from every send instant of the
         # walk (the inverse of `loop._quiet_window_covering`), so the result
         # never depends on the hour the suite runs.
@@ -281,6 +298,20 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
             "WHERE n.tenant_id = %(t)s AND n.notice_id = %(n)s "
             "GROUP BY m.member_ref", {"t": T1, "n": notice})}
 
+    def _traces(self, notice, member):
+        """Her sealed traces in the notice's signed audience, whole."""
+        return [t for (t,) in self._sql(
+            "SELECT t FROM spine.notices n JOIN spine.approvals a "
+            "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+            "JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id "
+            "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+            "CROSS JOIN LATERAL jsonb_array_elements(s.inclusion_traces) t "
+            "WHERE n.notice_id = %(n)s AND EXISTS (SELECT 1 FROM "
+            "  jsonb_array_elements_text(t->'reason_refs') r(ref) JOIN "
+            "  spine.memberships m ON m.membership_id = r.ref::uuid "
+            "  WHERE m.tenant_id = %(t)s AND m.member_ref = %(m)s)",
+            {"t": T1, "n": notice, "m": member})]
+
     def _tasks(self, notice, member):
         return self._sql(
             "SELECT task_id::text, reason, high_need FROM "
@@ -342,6 +373,7 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
             "WHERE n.notice_id = %s", (self.n1,))
         self.assertIn(HALL, seeds)
         self.assertNotIn(FAR, seeds)
+        self.assertNotIn(NOOK, seeds)
         self.assertEqual(self._sql("SELECT count(*) FROM spine.memberships "
                                    "WHERE entity_ref = %s", (LIFT,)), [(0,)])
         self.assertNotEqual(self.card2, self.card1)
@@ -349,6 +381,30 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
             "SELECT count(*) FROM spine.delivery_projections WHERE notice_id ="
             " ANY(%s::uuid[]) AND detail LIKE 'held for quiet hours%%'",
             ([self.correction, self.n2],)), [(0,)], "a row was held")
+
+    def test_the_confession_keeps_its_lineage_and_its_borrowed_context(self):
+        sealed = {n: rest for n, *rest in self._sql(
+            "SELECT n.notice_id::text, s.seeds IS NULL, s.harm_correction, "
+            "  s.threshold_versions FROM spine.notices n JOIN spine.approvals"
+            " a ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id"
+            " JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id AND "
+            "s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+            "WHERE n.notice_id = ANY(%s::uuid[])", ([self.n1, self.correction],))}
+        self.assertEqual(sealed[self.correction][:2], [True, True],
+                         "the confession sealed seeds or left its lineage")
+        self.assertEqual(sealed[self.correction][2], sealed[self.n1][2],
+                         "the borrowed threshold context moved")
+
+    def test_her_sealed_trace_on_the_correction_is_the_controls(self):
+        """Statement 6: a person who gains a declaration reason is sealed
+        on the correction exactly as the ordinary engine seals her, reason
+        for reason (refs, order, count, edge types, flags). Only those three:
+        a membership-only person's `stale` differs already on main, because
+        the mint measures a membership's age on the wall clock and the
+        ordinary engine on the beat's `now` (a fixture date in the past)."""
+        for ref in (IVY, TESS, LEA):
+            self.assertEqual(self._traces(self.correction, ref),
+                             self._traces(self.n2, ref), ref)
 
     # ── F1 · the correction drops the mark (IVY) ───────────────────────
     def test_F1_a_declared_resident_withheld_a_correction_is_PAGED_as_on_the_control(self):  # noqa: E501
