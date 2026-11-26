@@ -13,6 +13,7 @@ or drops a half; (6) the reply tells a member's number from a stranger's;
 reply or the report; (9) the tag set disagrees with the ratified record.
 """
 import importlib
+import logging
 import math
 import pathlib
 import sys
@@ -255,6 +256,11 @@ class SpanishDangerTextIsAnsweredInSpanishToo(unittest.TestCase):
         from fastapi.testclient import TestClient
         strict = TestClient(self.api.app)  # an unhandled error surfaces
         self.addCleanup(strict.close)
+        kept, log = [], logging.getLogger(self.api.__name__)
+        keep = logging.Handler()
+        keep.emit = lambda record: kept.append(record.getMessage())
+        log.addHandler(keep)
+        self.addCleanup(log.removeHandler, keep)
         with mock.patch("packages.spine.ride_back._fictional",
                         side_effect=psycopg.OperationalError(
                             "fictional fault")):
@@ -264,6 +270,9 @@ class SpanishDangerTextIsAnsweredInSpanishToo(unittest.TestCase):
                                 "disposition": "admitted",
                                 "emergency_redirect": True}))
         self.assertEqual(self._reports(_HUMO), 1, "the report was lost")
+        # The kill table's K21: a log line that names her words or number.
+        said = [m for m in kept if _HUMO in m or "+12015550185" in m]
+        self.assertEqual(said, [], "a log line names her words or number")
 
 
 class SpanishTagsAgreeWithTheRatifiedRecord(unittest.TestCase):
