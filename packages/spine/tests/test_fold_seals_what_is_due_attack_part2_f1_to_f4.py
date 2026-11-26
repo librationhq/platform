@@ -4,8 +4,13 @@ where D6, D7 and D9 return with the product's own check first and a lead
 branch that names no cause. F1 and F2 are round two's (`..._attack_r2.py`
 at blob 168399cd, class `FixtureNamesOnlyTheRunner`); F3 and F4 are round
 three's (`..._attack_r3.py` at commit f03e0685, class
-`TheLeadIsNeverTheProductsExcuse`). Each class below is byte for byte as it
-was; only the imports and constants they use are gathered above them.
+`TheLeadIsNeverTheProductsExcuse`). Each class below was byte for byte as it
+was, with only the imports and constants they use gathered above them,
+until one amendment in part two's review (the reviewer's own): F1, F2 and F3
+now also hold the half of their property that the returned witnesses' new
+words would let them pass without (a failure that says the run "proved
+nothing" or "decided nothing" names no product), and no message here calls
+the product's own text "fixture".
 Placed in `packages/spine/tests/` with D6 and D7 present in
 `test_fold_seals_what_is_due.py` under their names, each runs D6 or D7 whole
 under a broken product built in-process. Without D6 and D7 the loader's
@@ -49,7 +54,8 @@ class FixtureNamesOnlyTheRunner(unittest.TestCase):
         then fails: its callback dated twenty seconds ahead is never handed
         to the on-call. PROPERTY (the property this rests on: the change's
         witnesses mark a fixture's own failure by a message that begins
-        "fixture:"): the failure names the product, never the fixture."""
+        "fixture:", and say "decided nothing" where a run decided nothing):
+        the failure names the product, never the fixture."""
         H = _handoff()
         with mock.patch.object(H, "_ahead", lambda *_a, **_k: None):
             result, said = self._run(_D7)
@@ -60,6 +66,12 @@ class FixtureNamesOnlyTheRunner(unittest.TestCase):
         self.assertNotIn("fixture:", said[0],
                          "D7 told its reader a broken product (no pass 1e) is "
                          "its fixture: " + said[0][-400:])
+        # the other half: on a run that decided, D7 names the product; a run
+        # that did not decide proved nothing here, and F1 says so
+        self.assertNotIn("decided nothing", said[0],
+                         "D7 decided nothing on this run, so F1 proved nothing "
+                         "about how D7 names a product with no pass 1e: "
+                         + said[0][:500])
 
     def test_F2_d6_calls_a_pass_that_moves_before_a_beat_a_broken_product_never_its_fixture(self):  # noqa: E501
         """The broken product: pass 1e moves her episode in the beat that
@@ -67,11 +79,14 @@ class FixtureNamesOnlyTheRunner(unittest.TestCase):
         nomination and at the re-read; the change's own break
         `pass_before_beat` has the same effect). D6 then fails: a callback
         eight seconds ahead is handed to a human at once. PROPERTY (as
-        F1's): the failure names the product, never the fixture."""
+        F1's, and D6 says "proved nothing" where a run proved nothing): the
+        failure names the product, never the fixture."""
         H = _handoff()
         nominate = H._AHEAD.replace(" AND h.last_observed_at<%s",
                                     " AND (h.last_observed_at<%s OR true)")
-        self.assertNotEqual(nominate, H._AHEAD, "fixture: the pass's text moved")
+        self.assertNotEqual(nominate, H._AHEAD, "the product's pass 1e no longer "
+                            "reads ' AND h.last_observed_at<%s', so this test "
+                            "cannot build its broken product from it")
 
         def early(conn, t, ep, began, out):
             with conn.transaction(), conn.cursor() as cur:
@@ -95,6 +110,11 @@ class FixtureNamesOnlyTheRunner(unittest.TestCase):
                          "D6 told its reader a broken product (a pass that "
                          "moves before a beat has passed) is its fixture: "
                          + said[0][-400:])
+        # the other half: this move is wrong at any speed, so D6 names it
+        self.assertNotIn("proved nothing", said[0],
+                         "D6 told its reader a run with a pass that moves her "
+                         "before a beat has passed proved nothing: "
+                         + said[0][:500])
 
 
 class TheLeadIsNeverTheProductsExcuse(unittest.TestCase):
@@ -116,17 +136,20 @@ class TheLeadIsNeverTheProductsExcuse(unittest.TestCase):
         """The broken product: pass 1e moves her episode in the beat that
         discovered it (the change's own break `pass_before_beat` has the
         same effect) and then takes ten seconds, so the beat that discovered
-        her ends after her callback's moment (eight seconds ahead). D6
-        checks that lead first and says "a slower runner than an 8 s lead
-        allows", so the move, which no lead excuses (a correct pass never
-        moves an episode in the beat that discovered it), is never named.
-        PROPERTY (the property this rests on: the change's witnesses name
-        the runner as a cause by the words "a slower runner"): the failure
-        never names the runner as the cause."""
+        her ends after her callback's moment (eight seconds ahead). Round
+        three's D6 checked that lead first and said "a slower runner than an
+        8 s lead allows", so the move, which no lead excuses (a correct pass
+        never moves an episode in the beat that discovered it), was never
+        named. PROPERTY (the property this rests on: the change's witnesses
+        name the runner as a cause by the words "a slower runner", and say
+        "proved nothing" where a run proved nothing): the failure names the
+        move, never the runner and never a run that proved nothing."""
         H = _handoff()
         nominate = H._AHEAD.replace(" AND h.last_observed_at<%s",
                                     " AND (h.last_observed_at<%s OR true)")
-        self.assertNotEqual(nominate, H._AHEAD, "the pass's text moved")
+        self.assertNotEqual(nominate, H._AHEAD, "the product's pass 1e no longer "
+                            "reads ' AND h.last_observed_at<%s', so this test "
+                            "cannot build its broken product from it")
 
         def early_and_slow(conn, t, ep, began, out):
             with conn.transaction(), conn.cursor() as cur:
@@ -151,15 +174,22 @@ class TheLeadIsNeverTheProductsExcuse(unittest.TestCase):
                          "D6 told its reader a broken product (a pass that moves "
                          "her before a beat has passed, and is slow) is a slower "
                          "runner: " + said[0][:500])
+        self.assertNotIn("proved nothing", said[0],
+                         "D6 told its reader a run with a slow pass that moves "
+                         "her before a beat has passed proved nothing: "
+                         + said[0][:500])
 
     def test_F4_d7_calls_a_slow_pass_that_moves_nothing_a_slower_runner(self):  # noqa: E501
         """The broken product: pass 1e moves nothing and takes twenty-two
         seconds when it is asked to (the beat after the one that discovered
         her), so that beat ends after her callback's moment (twenty seconds
-        ahead). D7 checks the lead first and says "a slower runner than a
-        20 s lead allows"; that pass 1e handed nobody over is never named.
-        PROPERTY (as F3's): the failure never names the runner as the
-        cause."""
+        ahead). Round three's D7 checked the lead first and said "a slower
+        runner than a 20 s lead allows"; that pass 1e handed nobody over was
+        never named. PROPERTY (the property this rests on: the change's
+        witnesses name the runner as a cause by the words "a slower
+        runner"): the failure never names the runner as the cause. (A
+        failure that says the run decided nothing names no cause, and is
+        allowed: this product is slow inside the beat that would decide.)"""
         H = _handoff()
         with mock.patch.object(H, "_ahead", lambda *_a, **_k: time.sleep(22)):
             result, said = self._run(_D7)

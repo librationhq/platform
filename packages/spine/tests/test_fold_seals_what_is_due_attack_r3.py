@@ -4,11 +4,12 @@ pull request #893), round three, by a reviewer who built none of the change.
 not judged here.)
 
 Round three attacks pass 1e's second arm (`_AHEAD_STEPPED`, her last
-observation itself ahead of the database's clock) and T1. In part one of
-#893's split, which carries no D9, R1 is the one witness that the second arm
-hands her over. F3 and F4 (D6 and D7 run under broken products that are also
-slow) left this module with D6 and D7, for part two, where those two
-witnesses return.
+observation itself ahead of the database's clock) and T1. Two witnesses
+hold that the second arm hands her over: D9, in the change's own module,
+with the organ's own statements on a stepped clock and the guards on the
+real one; and R1, here, with the guards on the stepped clock too. F3 and F4
+(D6 and D7 run under broken products that are also slow) left this module
+for `test_fold_seals_what_is_due_attack_part2_f1_to_f4.py`, beside D6 and D7.
 
   R1  the road whole for the guards: her discovery stamped by 0127's own
       guards on a clock five minutes ahead (one session's clock moved
