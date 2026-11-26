@@ -1576,26 +1576,6 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # restates both lists too, and whichever lands second carries the other's
     # entries).
     "0147": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
-    # EX1 (#483): a dispatch whose own expiry reaches the database's clock
-    # before activation ends `dispatch_expired`, ~~unserved~~ its audience
-    # served (the founder's design A, 2026-11-24). Two drops, each
-    # immediately re-added under the SAME name in the same transaction:
-    # `notices_state_check` (0003's inline CHECK, nine states) restated
-    # whole with `dispatch_expired` as a tenth, and
-    # `restore_reach_tasks_reason_check` (last restated by 0130, four words)
-    # restated whole with `dispatch_expired` as a fifth last-inch reason.
-    # Both are widenings by one word and nothing else; both are declared in
-    # KNOWN_WIDENINGS below. Re-witnessed by db/apply_harness.py's
-    # "expired dispatch's re-witness (issue #483)", four probes after every
-    # migration has applied: a state outside the list (`dispatch_lapsed`) is
-    # refused named="notices_state_check"; an unruled reason
-    # (`dispatch_lapsed`) is refused named="restore_reach_tasks_reason_check";
-    # and `dispatch_expired` is admitted on each (the notice in a rolled-back
-    # transaction with every deferred constraint run, the task as 0130's
-    # probe admits its own word). The operator sentence
-    # for the fifth reason is the one issue #483 approves verbatim.
-    # Provisional number: re-key together with the migration at landing.
-    "0148": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1780,11 +1760,6 @@ KNOWN_WIDENINGS = {
     # last-inch reason joins 0094's three.
     ("0130", "spine.restore_reach_tasks.reason", "0094",
      ("outcome_unknown",)),
-    # EX1 (#483): the ~~non-serving~~ end of a dispatch the clock overtook, and
-    # the fifth person-grain last-inch reason it opens.
-    ("0148", "spine.notices.state", "0003", ("dispatch_expired",)),
-    ("0148", "spine.restore_reach_tasks.reason", "0130",
-     ("dispatch_expired",)),
 }
 
 
