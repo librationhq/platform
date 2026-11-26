@@ -69,6 +69,12 @@ D6_AHEAD = 8
 #: beat 2 has ENDED before her callback's moment: then the pass that hands
 #: her over ran while she was still ahead, whatever the beat's speed.
 D7_AHEAD = 20
+#: 0127's shortest window inside one organ run: a dispatch's lease
+#: (`lease_expires_at := moment + 10 s`) and its permit (`enter_before =
+#: reserved_at + 10 s`). A beat that lasted less than this cannot have had a
+#: lease or a permit run out inside it, so no refusal of one can be a
+#: correct product's.
+LEASE = 10
 #: D9: how far behind the database's clock the handoff organ's own
 #: statements read it (a day), and how far ahead her render is dated (two
 #: days): far enough from either boundary that no run can lose them, so only
@@ -516,6 +522,31 @@ class FoldSealsWhatIsDue(unittest.TestCase):
             "tenant_id = %s AND card_id = %s", db_util.TENANT, card)
         return observed
 
+    def _clocks(self, card):
+        """The instants the product's own rules key on, from the database:
+        her first deadline (0127: `first_due_at`, her callback's moment + 60
+        s; past it a page is owed for any episode not confirmed, and a
+        missed deadline is recorded), and the campus authority's expiry
+        (0127: `expires_at`; past it the episode is manual)."""
+        [(due,)] = self._q(
+            "SELECT first_due_at FROM spine.emergency_handoffs WHERE "
+            "tenant_id = %s AND card_id = %s", db_util.TENANT, card)
+        [(expires,)] = self._q(
+            "SELECT min(expires_at) FROM spine.emergency_handoff_artifacts "
+            "WHERE tenant_id = %s", db_util.TENANT)
+        return due, expires
+
+    def _quiet(self, ran, due, expires):
+        """A beat whose effects on her a correct product fixes by her state
+        alone: it ended, on the database's clock, before her first deadline
+        and before the authority's expiry (so no deadline page, no missed
+        deadline, no ladder step, which needs a minute after her first
+        contact, and no expired authority can be in it), and it lasted
+        less than `LEASE` (so no lease or permit ran out inside it)."""
+        start, end = ran
+        return (end < due and end < expires
+                and (end - start).total_seconds() < LEASE)
+
     def test_D5_her_callback_ten_minutes_ahead_is_handed_to_the_on_call_after_one_beat(self):  # noqa: E501
         """Her render dated ten minutes ahead of the database's clock (a
         clock that ran ahead and stepped back). Beat 1 discovers her
@@ -558,60 +589,100 @@ class FoldSealsWhatIsDue(unittest.TestCase):
 
     def test_D6_a_callback_ahead_by_less_than_one_beat_is_never_manual(self):
         """Her render dated `D6_AHEAD` seconds ahead of the database's clock.
-        Beat 1 discovers her episode. The worker's beat runs the handoff
-        organ before it folds, so at any speed a correct product decides
-        nothing in that beat. Then the named instant (her callback's moment,
-        `pg_sleep_until`) and three beats: her callback is sealed by its
-        fold, and her episode binds and is contacted automatically.
+        Beat 1 discovers her episode. Then the named instant (her callback's
+        moment, `pg_sleep_until`) and three beats: her callback is sealed by
+        its fold, and her episode binds and is contacted automatically.
         PROPERTY: a lead shorter than a beat never reaches a human as a
         doubted clock: no beat moves her to manual, pages anyone, or has its
         handoff organ try to move her (the guard would refuse, and the organ
-        records that refusal). These checks hold for a correct product
-        whatever the run's speed, so they come first and name the product.
-        Last, the run's lead is read from the record: her callback's moment
-        against the guard's own stamp of her discovery. A run that
-        discovered her after her moment proved nothing about a lead shorter
-        than a beat, and fails saying so, with the numbers only."""
+        records that refusal).
+        BY REGIME. Each beat's start and end are read on the database's
+        clock, with her first deadline and the authority's expiry. A check
+        that holds for a correct product at every speed runs ungated, and
+        says why beside it. Every other check runs only for the beats where
+        the clock shows a correct product could not have done otherwise
+        (`_quiet`), and names the product when it fails. Last, the lead is
+        read from the record (her callback's moment against the guard's own
+        stamp of her discovery). A run that discovered her after her moment,
+        or left a beat undecidable, proved nothing, and fails saying so, with
+        the numbers only."""
         fake, card, at = self._campus_with_her_callback_ahead(D6_AHEAD)
-        b1, (start, end) = self._beat_on_the_clock(fake, "fictional-due-d6-1")
+        b1, ran1 = self._beat_on_the_clock(fake, "fictional-due-d6-1")
         s1 = self._state(card, b1)
-        discovered = self._observed(card) if s1["phase"] else None
-        split = (f"her callback dated {at}; her episode discovered at "
-                 f"{discovered}; beat 1 ran on the database's clock from "
-                 f"{start} to {end}")
-        # PROPERTY: the beat that discovers her decides nothing
+        split = (f"her callback dated {at}; beat 1 ran on the database's clock "
+                 f"from {ran1[0]} to {ran1[1]}")
+        # PROPERTY, at every speed: the beat runs its handoff organ before it
+        # folds, so the beat that discovers her sees her callback unsealed;
+        # neither arm of pass 1e can take an episode first observed in this
+        # same run; and she is not bound yet, so no lease, permit or move of
+        # hers can be refused
         self.assertEqual(
-            (s1["phase"], s1["pages"], s1["organ_manual"], s1["organ_failures"]),
-            ("waiting_proof", 0, {}, []),
+            (s1["phase"], s1["organ_manual"], s1["organ_failures"]),
+            ("waiting_proof", {}, []),
             "beat 1, the beat that discovered her episode, did not leave it "
             f"waiting on her callback: {s1}; " + split)
+        discovered = self._observed(card)
+        due, expires = self._clocks(card)
+        split += (f"; her episode last observed at {discovered}; her first "
+                  f"deadline {due}; the authority expires {expires}")
+        undecided = []
+        if ran1[1] < due:
+            # PROPERTY, while beat 1 ended before her first deadline: the
+            # discovering beat pages no one
+            self.assertEqual(s1["pages"], 0, "beat 1, which ended before her "
+                             "first deadline, paged the on-call for her "
+                             f"episode: {s1}; " + split)
+        else:
+            undecided.append(f"beat 1's page: it ended at {ran1[1]}, not "
+                             f"before her first deadline {due}")
         self.conn.execute("SELECT pg_sleep_until(%s)", (at,))
         later = []
         for n in range(3):
-            beat = gh.cutc_beat(self, fake, f"fictional-due-d6-{n + 2}")
-            later.append(self._state(card, beat))
-        # PROPERTY: after her moment passes nothing hands her to a human,
-        # and no beat's handoff organ tries to
-        self.assertEqual(
-            [(s["phase"] == "manual_required", s["pages"], s["organ_manual"],
-              s["organ_failures"]) for s in later],
-            [(False, 0, {}, [])] * 3,
-            "after her callback's moment passed, a beat moved her to manual, "
-            "paged someone, or its handoff organ tried to move her and was "
-            f"refused: {later}; " + split)
-        self.assertTrue(later[-1]["callback_folded"],
-                        f"her callback was never sealed: {later}; " + split)
-        self.assertGreater(later[-1]["attempts"], 0, "no automatic contact "
-                           f"was made: {later}; " + split)
+            beat, ran = self._beat_on_the_clock(fake, f"fictional-due-d6-{n + 2}")
+            later.append((self._state(card, beat), ran))
+        split += "; " + "; ".join(
+            f"beat {k} ran from {a} to {b}"
+            for k, (_s, (a, b)) in enumerate(later, start=2))
+        for k, (st, ran) in enumerate(later, start=2):
+            if self._quiet(ran, due, expires):
+                # PROPERTY, for a beat after her moment that the clock shows
+                # quiet: nothing hands her to a human and no organ tries to
+                self.assertEqual(
+                    (st["phase"] == "manual_required", st["pages"],
+                     st["organ_manual"], st["organ_failures"]),
+                    (False, 0, {}, []),
+                    f"beat {k}, after her callback's moment and before her "
+                    "first deadline, moved her to manual, paged someone, or "
+                    "its handoff organ tried to move her and was refused: "
+                    f"{st}; " + split)
+            else:
+                undecided.append(
+                    f"beat {k}: it ran from {ran[0]} to {ran[1]}, not wholly "
+                    f"before her first deadline {due}, or for {LEASE} s or "
+                    "more")
+        last = later[-1][0]
+        # PROPERTY, at every speed: beats 2 to 4 all run after her moment,
+        # so a fold among them seals her callback and the organ binds and
+        # contacts her; a page or a missed deadline does not stop either
+        self.assertTrue(last["callback_folded"],
+                        f"her callback was never sealed: {last}; " + split)
+        self.assertGreater(last["attempts"], 0, "no automatic contact was "
+                           f"made: {last}; " + split)
         margin = (at - discovered).total_seconds()
-        print(f"D6: lead at her discovery {margin:.3f} s; {split}; then "
-              + "; ".join(str(s) for s in later), flush=True)
-        # what this run proved: the lead is read last and states only the
-        # numbers
-        if margin <= 0:
+        print(f"D6: lead at her discovery {margin:.3f} s; undecided "
+              f"{len(undecided)}; {split}; then "
+              + "; ".join(str(st) for st, _r in later), flush=True)
+        # what this run proved: read last, the numbers only
+        if margin <= 0 or undecided:
+            lead = ("her episode was last observed "
+                    f"{-margin:.3f} s after her callback's moment, not before "
+                    "it" if margin <= 0 else
+                    f"her episode was discovered {margin:.3f} s before her "
+                    "callback's moment")
             self.fail("this run proved nothing about a lead shorter than a "
-                      f"beat: her episode was discovered {-margin:.3f} s after "
-                      "her callback's moment, not before it; " + split)
+                      f"beat: {lead}"
+                      + ("; it decided nothing about " + "; ".join(undecided)
+                         if undecided else "") + "; " + split)
 
     def test_D7_once_the_clock_passes_her_callback_seals_and_the_human_keeps_it(self):  # noqa: E501
         """Her render dated `D7_AHEAD` seconds ahead. Beat 1 discovers her;
@@ -623,8 +694,10 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         `eligible`, and the episode stays with the human who was told:
         `clock_uncertain`, the one page, no automatic contact, and no
         attempt by the organ to take her back (0127: only the two seam
-        outages return to the automatic path). The checks that hold at any
-        speed come first. The handover and the human's keeping are decided
+        outages return to the automatic path). BY REGIME, from beat 2's end on
+        the database's clock: the checks that hold for a correct product at
+        every speed run ungated, each saying why. The handover and the
+        human's keeping are decided
         only when beat 2 ended, on the database's clock, before her
         callback's moment: every step of its pass 1e then ran while she was
         still ahead, so a correct product must have handed her over, and a
@@ -643,26 +716,26 @@ class FoldSealsWhatIsDue(unittest.TestCase):
             f"beat {i + 1} ran on the database's clock from {a} to {b}"
             for i, (a, b) in enumerate(clocks))
             + f"; beat 2 ended {left:.3f} s before her callback's moment")
-        # PROPERTY, at any speed: never two pages, never both a page and an
-        # automatic contact, and no refusal of her episode
-        self.assertEqual(
-            (s2["pages"] <= 1, bool(s2["pages"] and s2["attempts"]),
-             s2["organ_failures"]),
-            (True, False, []),
-            "beat 2 paged twice, both paged and contacted her, or its handoff "
-            f"organ was refused on her episode: {s2}; " + split)
+        # PROPERTY, at every speed: one page per episode, ever (pass 5 pages
+        # only an episode that has none)
+        self.assertLessEqual(s2["pages"], 1, "beat 2 left her episode paged "
+                             f"more than once: {s2}; " + split)
         decided = left > 0
         if decided:
-            # PROPERTY (D5's second, on a shorter lead): one beat after the
-            # beat that discovered her, her callback still ahead, she is
-            # handed to the on-call, once, and nothing is sealed early
+            # PROPERTY (D5's second, on a shorter lead), decidable because
+            # beat 2 ended before her moment, so every step of its pass 1e
+            # (nomination, re-read and the guard's write) ran while she was
+            # still ahead and before her first deadline: she is handed to the
+            # on-call, once, nothing is sealed early, and no move of hers is
+            # refused
             self.assertEqual(
                 (s2["phase"], s2["reason"], s2["pages"], s2["attempts"],
-                 s2["callback_folded"]),
-                ("manual_required", "clock_uncertain", 1, 0, False),
+                 s2["callback_folded"], s2["organ_failures"]),
+                ("manual_required", "clock_uncertain", 1, 0, False, []),
                 f"beat 2 ended with her callback {left:.3f} s ahead of the "
                 "database's clock, so its pass 1e ran while she was ahead, "
-                f"and it did not hand her to the on-call: {s2}; " + split)
+                "and it did not hand her to the on-call or its handoff organ "
+                f"was refused on her: {s2}; " + split)
         self.conn.execute("SELECT pg_sleep_until(%s)", (at,))
         beat = gh.cutc_beat(self, fake, "fictional-due-d7-3")
         s3 = self._state(card, beat)
@@ -692,20 +765,18 @@ class FoldSealsWhatIsDue(unittest.TestCase):
                          f"clock passed its moment: {sealed}; " + split)
         self.assertEqual(status, "eligible", "her sealed callback's "
                          f"predecessor is not eligible: {status}; " + split)
-        # PROPERTY, at any speed: the beats after the seal (the organ runs
-        # before the fold, so beat 4 is the first to see her callback sealed)
-        # never page twice, never both page and contact her, and never try
-        # to move her and get refused
-        self.assertEqual(
-            [(s["pages"] <= 1, bool(s["pages"] and s["attempts"]),
-              s["organ_failures"]) for s in (s3, s4)],
-            [(True, False, [])] * 2,
-            "after the clock passed, a beat paged twice, both paged and "
-            "contacted her, or its handoff organ was refused on her episode: "
-            f"{s3}; {s4}; " + split)
+        # PROPERTY, at every speed: one page per episode, ever
+        self.assertEqual([s["pages"] <= 1 for s in (s3, s4)], [True, True],
+                         "after the clock passed, a beat left her episode "
+                         f"paged more than once: {s3}; {s4}; " + split)
         if decided:
-            # PROPERTY: the human who was told keeps her: no second page, no
-            # automatic contact, and no beat's organ tries to take her back
+            # PROPERTY, decidable once she was handed over: the human who was
+            # told keeps her: no second page, no automatic contact, and no
+            # beat's organ tries to take her back. At every speed after the
+            # handover: `clock_uncertain` is absorbing (0127 returns only the
+            # two seam outages), a manual episode is never dispatched (so no
+            # lease or permit of hers exists), and pass 1e takes only
+            # waiting or queued episodes
             self.assertEqual(
                 [(s["phase"], s["reason"], s["pages"], s["page_sent"],
                   s["attempts"], s["console_eligibility"], s["organ_manual"],
@@ -713,7 +784,8 @@ class FoldSealsWhatIsDue(unittest.TestCase):
                 [("manual_required", "clock_uncertain", 1, 1, 0, "eligible",
                   {}, [])] * 2,
                 "after the clock passed, the human who was told did not keep "
-                f"her episode alone: {s3}; {s4}; " + split)
+                "her episode alone, or the handoff organ tried to take her "
+                f"back: {s3}; {s4}; " + split)
         # what this run decided: read last, the numbers only
         if not decided:
             self.fail("this run decided nothing about the handover or the "
