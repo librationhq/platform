@@ -171,9 +171,8 @@ class HidingFormsTest(AgreementMixin, unittest.TestCase):
                 refused = _refused(census, f"web/src/form{i}.test.tsx")
                 self.assertTrue(refused, "not refused")
                 self.assertIn(words, " ".join(r.words for r in refused if r.kind == kind), [str(r) for r in refused])
-                if kind == "hidden":
+                if kind == "hidden":  # read_marks passes over a hidden test (RoadShapeTest asks it directly)
                     self.assertEqual({r.kind for r in refused}, {"hidden"}, [str(r) for r in refused])
-                    self.assertEqual(web_marks.read_marks(code + "\n", "web/src/m.test.tsx"), {})
         self.assertEqual(_refused(census, "web/src/plain.test.tsx"), [])
         self.assert_agrees_with_vitest(census, collected)
         # vitest turns `.only` into run (and its neighbours into skip) once it has collected a file.
