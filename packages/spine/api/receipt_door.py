@@ -95,7 +95,14 @@ configuration un-revokes it; a key retired because it leaked is never listed
 as accepted, since dropping it is the revocation. Neither name is in the
 deploy's secret map yet (`infra/secrets.tf`), so a deploy keys receipts by
 `SPINE_SESSION_SECRET` until it is. The access log's copies of a receipt
-keep opening while its key is accepted.) Also owed then: an access log that
+keep opening while its key is accepted.) (2026-11-27, #601, round two: the
+first time `SPINE_RECEIPT_KEY` is set, the old `SPINE_SESSION_SECRET` must
+be listed as the accepted key, or every receipt handed out so far stops
+opening. Values are compared byte for byte: a trailing newline pasted into
+one process and not another makes that process refuse, and nothing says
+so. The one warning is for a blank `SPINE_RECEIPT_KEY`; nothing is logged
+when it is absent, and nothing warns about a non-blank value.) Also owed
+then: an access log that
 does not keep the request path, which today records the receipt as it records
 `/n/{token}` (PLAN-V2 §1.8). The receipt carries the report id in clear;
 ~~it names nothing the open queue does not serve today (Q-13)~~ (2026-11-24,
