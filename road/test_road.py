@@ -35,6 +35,10 @@ WALLS = {
     "FLOOR-TEST": ["db/apply_harness.py"] + [T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
                                                              "test_policy_floors.py", "test_schema_immutability.py")],
 }
+WALLS["WALL-CHECKS"] += [
+    "**/.agents/**", "**/GEMINI.md", "**/.gemini/**", "**/.cursorrules", "**/.vscode/mcp.json",
+]
+
 # THE FLOOR LIST, likewise: the tests that keep a product promise.
 FLOOR = ["web/src/ReportPage.test.tsx"] + [T + f"test_{n}.py" for n in (
     "ac10_crash_replay access_matrix appeals audience_delta confession confession_told_first consent_carveout console "
@@ -144,6 +148,20 @@ class OnePath(unittest.TestCase):
         ("packages/spine/.mcp.json", SAF, "WALL-CHECKS"),
         (".codex/config.toml", SAF, "WALL-CHECKS"),
         ("web/.codex/config.toml", SAF, "WALL-CHECKS"),
+        (".agents/skills/example/SKILL.md", SAF, "WALL-CHECKS"),
+        ("docs/example/.agents/skills/example/SKILL.md", SAF, "WALL-CHECKS"),
+        ("GEMINI.md", SAF, "WALL-CHECKS"),
+        ("docs/example/GEMINI.md", SAF, "WALL-CHECKS"),
+        (".gemini/settings.json", SAF, "WALL-CHECKS"),
+        ("docs/example/.gemini/settings.json", SAF, "WALL-CHECKS"),
+        (".cursorrules", SAF, "WALL-CHECKS"),
+        ("docs/example/.cursorrules", SAF, "WALL-CHECKS"),
+        (".vscode/mcp.json", SAF, "WALL-CHECKS"),
+        ("docs/example/.vscode/mcp.json", SAF, "WALL-CHECKS"),
+        ("docs/example/.VSCode/MCP.JSON", SAF, "WALL-CHECKS"),
+        ("docs/example/.vscode/settings.json", SA, "UNKNOWN"),
+        ("docs/example/GEMINI-notes.md", NONE, "PROSE"),
+        ("docs/example/.agents/AGENTS.md", F, "WALL-LAW"),
         ("docs/mcp.json", SA, "UNKNOWN"),  # a file that only looks like it: not a wall; unknown, so the full weight
         ("evals/run_evals.py", SAF, "WALL-CHECKS"),
         ("3_Engineering.md", F, "WALL-LAW"),
