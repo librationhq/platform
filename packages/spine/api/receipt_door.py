@@ -132,6 +132,7 @@ from typing import NamedTuple
 from packages.spine import appeal, ride_back
 from packages.spine.api import session
 from packages.spine.pii import non_fictional_pii
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.prompts import graph_release_in_force
 
@@ -268,10 +269,11 @@ _LOG = logging.getLogger(__name__)
 
 
 def _env_key(name: str) -> bytes | None:
-    """The variable as a key, or None when it is absent or blank: a blank
-    or whitespace-only value is no key."""
+    """The variable as a key, or None when it is absent or blank: a value
+    with no visible character (empty, whitespace or invisible only) is no
+    key (`reasons.has_visible_character`, the tree's one emptiness gate)."""
     value = os.environ.get(name)
-    if value is None or not value.strip():
+    if value is None or not has_visible_character(value):
         return None
     return value.encode("utf-8")
 
