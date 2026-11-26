@@ -441,8 +441,10 @@ class ReceiptKeyRotation(unittest.TestCase):
         with keys(S2, K2):
             report, _ = self._report()
         # a tab and a newline are blank too (round one's A14: a strip of
-        # spaces alone would count them as keys)
-        for blank in ("", "   ", "\t", "\n"):
+        # spaces alone would count them as keys), and so is a value with no
+        # visible character, a zero-width space (`reasons.has_visible_character`,
+        # the tree's one emptiness gate: test_reason_visible)
+        for blank in ("", "   ", "\t", "\n", "\u200b"):
             forged = _forged(TENANT, report["report_id"],
                              self.door._DOMAIN, blank.encode())
             with self.subTest(blank=repr(blank)), keys(S2, K2, blank):
