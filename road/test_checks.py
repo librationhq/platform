@@ -915,8 +915,9 @@ class Decide(Tmp):
 GOOD = ("APPROVAL: GRANTED\n"
         f"Commit approved: {SHA}\n"
         "Approved by: Buildout Side-Kick (the other model family)\n"
-        "Orchestrated by: Buildout\n"
+        "Made by: Buildout's maker\n"
         "Attacked by: Consolidation's reviewer\n"
+        "Orchestrated by: Buildout\n"
         f"Integration: main {'1' * 40} with head {SHA}, tree {'2' * 40}\n"
         "\n"
         "1. The verdict qualifies: PASS on this very commit.\n")
@@ -994,6 +995,8 @@ class ApprovalRecord(Tmp):
             "an attack's first line": GOOD.replace("APPROVAL: GRANTED", "VERDICT: PASS"),
             "a blank line first": "\n" + GOOD,
             "the lines out of their place": GOOD.replace(orch, "").replace("\n\n1.", "\n" + orch + "\n1."),
+            "the maker after the attacker": GOOD.replace("Made by: Buildout's maker\nAttacked by: Consolidation's reviewer\n",
+                                                         "Attacked by: Consolidation's reviewer\nMade by: Buildout's maker\n"),
             "a line given twice": GOOD + "Approved by: Someone Else\n",
             "no attacker line": GOOD.replace("Attacked by: Consolidation's reviewer\n", ""),
             "an empty attacker": GOOD.replace("Attacked by: Consolidation's reviewer\n", "Attacked by: \n"),
@@ -1002,6 +1005,19 @@ class ApprovalRecord(Tmp):
             "a second APPROVAL line, later": GOOD + "APPROVAL: REFUSED\n",
             "a second APPROVAL line, indented": GOOD + "   APPROVAL: REFUSED\n",
             "a second APPROVAL line, after a quote mark": GOOD + "> APPROVAL: GRANTED\n",
+            # line B's second attack: nine forms a reader sees, each a second `approval:` (folded, any case, anywhere)
+            "as a list item": GOOD + "- APPROVAL: GRANTED\n",
+            "numbered": GOOD + "1. APPROVAL: REFUSED\n",
+            "as a heading": GOOD + "## APPROVAL: REFUSED\n",
+            "in bold": GOOD + "**APPROVAL:** REFUSED\n",
+            "in a code span": GOOD + "`APPROVAL: REFUSED`\n",
+            "after a no-break space": GOOD + "\u00a0APPROVAL: REFUSED\n",
+            "after a zero-width space": GOOD + "\u200bAPPROVAL: REFUSED\n",
+            "in small letters": GOOD + "approval: refused\n",
+            "mid-line": GOOD + "We record APPROVAL: REFUSED here.\n",
+            "in full-width letters": GOOD + "\uff21PPROVAL: REFUSED\n",
+            "no maker line": GOOD.replace("Made by: Buildout's maker\n", ""),
+            "the approver is the maker": GOOD.replace("Made by: Buildout's maker\n", "Made by: Buildout Side-Kick\n"),
             "an empty record": "",
         }
         code, out, err, sent = self.record(GOOD, "--apply")  # the control: the record they are made from is read
@@ -1174,12 +1190,12 @@ class ApprovalJob(Tmp):
 
 
 class LandingGuard(Tmp):
-    """Line B, B-2 and B-3: the guard an orchestrator runs before a merge, over what GitHub's API gives for the head:
-    the newest `road` check run must be the `road` job of .github/workflows/road.yml under pull_request_target, its
-    workflow run CREATED after this change's squash, attempt 1, with an `approval` job, concluded success, and no
-    other workflow's `road` on the head; and the head's newest `approval` status that counts must be success."""
+    """Line B (B-2, B-3; and its second attack, B2-1 to B2-3): the guard an orchestrator runs before a merge, over
+    what GitHub's API gives for the head. The newest check run named `road` must be GitHub Actions' (`app`), the `road`
+    job of a run of .github/workflows/road.yml under pull_request_target (tied by its check suite), that run CREATED
+    after this change's squash, attempt 1, with an `approval` job, concluded success; no other `road` may stand on the
+    head; and when that run's `approval` job succeeded, the head's newest `approval` status that counts is success."""
     SQUASH = "2026-11-26T12:00:00Z"
-    OLD_JOBS, NEW_JOBS = ["tier", "attack", "road"], ["tier", "attack", "approval", "road"]
 
     @staticmethod
     def at(sec):
@@ -1187,28 +1203,45 @@ class LandingGuard(Tmp):
         t = datetime.datetime(2026, 11, 26, 12, 0, 0, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds=sec)
         return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
+    @staticmethod
+    def jobs(approval=None):
+        out = [{"name": "tier", "conclusion": "success"}, {"name": "attack", "conclusion": "skipped"}]
+        if approval:
+            out.append({"name": "approval", "conclusion": approval})
+        return out + [{"name": "road", "conclusion": "success"}]
+
     def run_(self, path, event, created, attempt, jobs):
         return {"path": path, "event": event, "created_at": self.at(created), "run_attempt": attempt, "jobs": jobs}
 
-    def check(self, started, completed, conclusion, run):
-        return {"name": "road", "started_at": self.at(started), "completed_at": self.at(completed),
+    def check(self, started, completed, conclusion, run, app="github-actions"):
+        return {"name": "road", "app": app, "started_at": self.at(started), "completed_at": self.at(completed),
                 "conclusion": conclusion, "run": run}
 
     def cases(self):
-        old = lambda c, a=1: self.run_(".github/workflows/road.yml", "pull_request_target", c, a, self.OLD_JOBS)  # noqa: E731
-        new = lambda c: self.run_(".github/workflows/road.yml", "pull_request_target", c, 1, self.NEW_JOBS)  # noqa: E731
+        old = lambda c, a=1: self.run_(".github/workflows/road.yml", "pull_request_target", c, a, self.jobs())  # noqa: E731
+        new = lambda c, ap="success": self.run_(".github/workflows/road.yml", "pull_request_target", c, 1, self.jobs(ap))  # noqa: E731
         c = self.check
-        return {  # line B's six cases (its q5_guard): only B lands
+        return {  # line B's six cases (its q5_guard), and its second attack's: only B and B-skipped land
             "A": ([c(-600, -540, "success", old(-660))], False),
             "B": ([c(-600, -540, "success", old(-660)), c(130, 190, "success", new(60))], True),
+            "B-skipped": ([c(130, 190, "success", new(60, "skipped"))], True),
             "C": ([c(30, 90, "success", old(-60))], False),
             "D": ([c(300, 360, "success", old(-660, 2))], False),
             "E": ([c(-600, -540, "failure", old(-660)),
-                   c(400, 1000, "success", self.run_(".github/workflows/lint.yml", "pull_request", 380, 1, ["road"]))], False),
+                   c(400, 1000, "success", self.run_(".github/workflows/lint.yml", "pull_request", 380, 1, [{"name": "road"}]))], False),
             "F": ([c(130, 190, "success", new(60)), c(200, 260, "success", old(-30))], False),
             "a new run that failed": ([c(130, 190, "failure", new(60))], False),
             "no road run at all": ([], False),
             "a new run on its second attempt": ([c(130, 190, "success", {**new(60), "run_attempt": 2})], False),
+            # B2-3: a spoofed `road` whose own workflow run also has a job named `approval` (break B25)
+            "E with an approval job": ([c(130, 190, "success", new(60)),
+                                        c(400, 1000, "success", self.run_(".github/workflows/lint.yml", "pull_request", 380, 1,
+                                                                          self.jobs("success")))], False),
+            # B2-3: created after the squash commit's time, before main's ref moved: still the old road (break B28)
+            "an old road created after the squash time": ([c(30, 90, "success", old(5))], False),
+            # B2-1: another App's check run named `road`, completed later, naming a real run of the new road.yml
+            "another App's road": ([c(-600, -540, "failure", old(-660)), c(130, 190, "success", new(60), app="someone-else")], False),
+            "the new run's approval job failed": ([c(130, 190, "success", new(60, "failure"))], False),
         }
 
     def guard(self, verb, *more, runs=None, statuses=None):
@@ -1240,13 +1273,65 @@ class LandingGuard(Tmp):
                 code, said = self.guard("approval", statuses=statuses)
                 self.assertEqual(code, 0 if lands else 1, said)
 
-    def test_land_is_both_reads_in_one_command(self):
+    def test_land_asks_for_the_approval_status_only_when_the_new_roads_approval_job_succeeded(self):
+        """B2, item 4: `land` must not ask every pull request for an approval. The new road's `approval` job
+        succeeded: the head's newest approval status must be success at the merge (a refusal after a grant holds).
+        It was skipped (the tier asked none): no status is needed. Any other conclusion: HOLD."""
         runs, _ = self.cases()["B"]
         self.assertEqual(self.guard("land", runs=runs, statuses=[approval("success")])[0], 0)
         self.assertEqual(self.guard("land", runs=runs, statuses=[approval("failure"), approval("success")])[0], 1)
+        self.assertEqual(self.guard("land", runs=runs, statuses=[])[0], 1)
         self.assertEqual(self.guard("land", runs=self.cases()["E"][0], statuses=[approval("success")])[0], 1)
-        code, said = self.guard("land", runs=runs)  # no statuses file and no `gh` to read them: it cannot tell, so HOLD
+        code, said = self.guard("land", runs=runs)  # the status is needed, and no `gh` to read it: cannot tell, HOLD
         self.assertEqual(code, 2, said)
+        skipped, _ = self.cases()["B-skipped"]
+        self.assertEqual(self.guard("land", runs=skipped)[0], 0)          # no approval asked: none read, none needed
+        self.assertEqual(self.guard("land", runs=skipped, statuses=[])[0], 0)
+        failed, _ = self.cases()["the new run's approval job failed"]
+        self.assertEqual(self.guard("land", runs=failed, statuses=[approval("success")])[0], 1)
+
+    def test_more_than_one_page_cannot_be_read_as_one(self):
+        """B2-2: a list longer than what was read (check runs, jobs, statuses) is not read as whole: exit 2, HOLD."""
+        import landing_guard  # noqa: E402
+        def gh_with(check_runs, total, jobs_total=4, statuses=None):
+            def run(call):
+                path = call[-1]
+                if "/check-runs" in path:
+                    body = {"total_count": total, "check_runs": check_runs}
+                elif "/actions/runs?" in path:
+                    body = {"total_count": 1, "workflow_runs": [{"id": 7, "path": ".github/workflows/road.yml",
+                                                                "event": "pull_request_target", "created_at": self.at(60),
+                                                                "run_attempt": 1}]}
+                elif "/jobs" in path:
+                    body = {"total_count": jobs_total, "jobs": self.jobs("success")}
+                else:
+                    body = statuses if statuses is not None else []
+                return types.SimpleNamespace(returncode=0, stdout=json.dumps(body))
+            return run
+        one = {"name": "road", "app": {"slug": "github-actions"}, "check_suite": {"id": 9}, "started_at": self.at(130),
+               "completed_at": self.at(190), "conclusion": "success", "details_url": "https://example.edu/not-read"}
+        self.assertEqual(len(landing_guard.fetch_runs("o/r", SHA, gh_with([one], 1))), 1)
+        argv = ["road", "--repo", "o/r", "--head", SHA, "--squash-time", self.SQUASH]
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(landing_guard.main(argv, run=gh_with([one], 1)), 0)
+        for runner in (gh_with([one] * 100, 101), gh_with([one], 1, jobs_total=101)):
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(landing_guard.main(argv, run=runner), 2, said.getvalue())
+        full = [approval("success")] * 100
+        with contextlib.redirect_stdout(io.StringIO()) as said:  # a full page of statuses and a second that fails
+            code = landing_guard.main(["approval", "--repo", "o/r", "--head", SHA, "--author", "x"],
+                                      run=lambda call: types.SimpleNamespace(returncode=0 if call[-1].endswith("&page=1") else 1,
+                                                                             stdout=json.dumps(full)))
+        self.assertEqual(code, 2, said.getvalue())
+
+    def test_a_check_run_is_tied_to_its_workflow_run_by_its_check_suite_and_must_be_github_actions(self):
+        """B2-1: the details_url is the check run's creator's to set; the guard never reads it."""
+        with open(os.path.join(HERE, "landing_guard.py"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertNotIn("details_url", text)
+        self.assertIn("check_suite_id=", text)
+        self.assertIn('"github-actions"', text)
+        self.assertIn("read-only token", text)
 
 
 class ApprovalOnTheRoad(Tmp):
