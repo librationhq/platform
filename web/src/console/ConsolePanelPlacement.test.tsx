@@ -31,18 +31,21 @@ function inputFace(input: HTMLInputElement): string {
     case 'submit':
       return input.value
     case 'email':
+    case 'number':
     case 'search':
     case 'tel':
     case 'text':
     case 'url':
       return input.value || input.placeholder
+    case 'password':
+      return input.value ? '' : input.placeholder
     default:
       return ''
   }
 }
 
 // Walk the document body for the whole screen so portals count. Keep native
-// input faces and hover titles separate from the continuous text of the page.
+// form field faces and hover titles separate from the continuous text of the page.
 // Local notice and hold-note assertions still require visible text in that
 // element. Layout, occlusion, CSS-generated content and the accessibility
 // tree are outside what this jsdom observer measures.
@@ -55,10 +58,14 @@ function displayedText(element: Element, nativeLabels?: string[]): string {
     const title = element.getAttribute('title')
     if (title) nativeLabels.push(title)
     if (element instanceof HTMLInputElement) nativeLabels.push(inputFace(element))
+    if (element instanceof HTMLTextAreaElement) nativeLabels.push(element.value || element.placeholder)
   }
 
+  // A textarea's child text is its initial value. The control draws its live
+  // value or placeholder, which was handled above.
+  const children = element instanceof HTMLTextAreaElement ? [] : element.childNodes
   let text = ''
-  for (const child of element.childNodes) {
+  for (const child of children) {
     if (child instanceof Element) {
       text += displayedText(child, nativeLabels)
     } else if (child instanceof Text && computed.visibility === 'visible') {
@@ -277,4 +284,33 @@ it('counts native labels only when the operator can read them', () => {
   expectPlacement(view.baseElement, { calm: 1, fallback: 1, hold: 1 })
   fireEvent.change(screen.getByRole('textbox', { name: 'Cutoff' }), { target: { value: '' } })
   expectPlacement(view.baseElement, { calm: 1, noRecord: 1, fallback: 1, hold: 1 })
+})
+
+it.each([
+  ['number', '42'],
+  ['password', wording.fallback],
+])('counts the placeholder only while a %s input is empty', (type, value) => {
+  const view = render(<input aria-label="Fixture field" type={type} placeholder={wording.noRecord} />)
+  const field = screen.getByLabelText('Fixture field')
+
+  expectPlacement(view.baseElement, { noRecord: 1 })
+  fireEvent.change(field, { target: { value } })
+  expectPlacement(view.baseElement)
+  fireEvent.change(field, { target: { value: '' } })
+  expectPlacement(view.baseElement, { noRecord: 1 })
+})
+
+it('counts only the live textarea face, once', () => {
+  const view = render(<textarea
+    aria-label="Fixture reason"
+    defaultValue={wording.noRecord}
+    placeholder={wording.hold}
+  />)
+  const field = screen.getByRole('textbox', { name: 'Fixture reason' })
+
+  expectPlacement(view.baseElement, { noRecord: 1 })
+  fireEvent.change(field, { target: { value: wording.fallback } })
+  expectPlacement(view.baseElement, { fallback: 1 })
+  fireEvent.change(field, { target: { value: '' } })
+  expectPlacement(view.baseElement, { hold: 1 })
 })
