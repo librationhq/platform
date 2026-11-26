@@ -25,7 +25,6 @@ class BundledMigrationEditedAfterTheBuild(release._MigrationReleaseFixture):
     bundle = release.ReleaseBundleRefusals.bundle
     refused = release.ReleaseBundleRefusals.refused
 
-    @unittest.expectedFailure
     def test_an_edit_that_breaks_the_sql_is_refused_as_differing_from_the_manifest_by_name(self):
         """OPEN (attack on #998, round one): a real defect that leaves nobody
         worse off than main. The bundle is still refused before psql starts
