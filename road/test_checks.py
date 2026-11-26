@@ -3111,8 +3111,8 @@ class MergeGroup(Tmp):
         self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head)]})
         r = self.road("merge_group", self.group(self.base, cand))
         self.assertNotIn("PLANTED", r.calls)
-        self.assertEqual((r.jobs["tier"][0], r.jobs["attack"][0]), ("success", "success"), r.jobs["tier"][3])
-        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), self.base))
+        self.assertEqual((r.jobs["tier"][0], r.jobs["attack"][0], list(r.jobs)), ("success", "success", ["tier", "attack"]))
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "road"), self.base))  # (the tier asks for no approval)
         # and `group` itself refuses when the programs were not read at the group's base
         here = os.path.join(self.dir, "elsewhere")
         git(self.dir, "clone", "-q", self.work, here); git(here, "checkout", "-q", "--detach", self.start)
