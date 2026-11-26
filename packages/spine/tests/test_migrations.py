@@ -1566,8 +1566,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # named="pages_subject_kind_check"; the new arm's and words' positive and
     # negative probes are in test_ask_a_named_human.py (Store). The number is
     # taken at the landing (0144 went to #885, 0145 to #962, 0146 to #957,
-    # so this one is 0147, renumbered in the commit after this merge; in
-    # flight: #892
+    # so this one is 0147; in flight: #892
     # restates both lists too, and whichever lands second carries the other's
     # entries).
     "0147": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
@@ -1732,7 +1731,7 @@ KNOWN_WIDENINGS = {
     ("0142", "spine.pages.subject_kind", "0127", ("appeal_unanswered",)),
     # issue #528: a record request nobody answered, and a flood episode of
     # them, join 0142's five subjects (re-key with the migration).
-    ("0145", "spine.pages.subject_kind", "0142",
+    ("0147", "spine.pages.subject_kind", "0142",
      ("record_request_flood", "record_request_unanswered")),
 
     ("0031", "spine.releases.kind", "0005", ("graph",)),
