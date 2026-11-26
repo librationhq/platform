@@ -2820,7 +2820,25 @@ def _witness_cases(ctx: dict) -> list:
     moved = f"the widening SET moved at {led}:"
     multi = f"{led} holds a multi-line string delimiter (''' or \"\"\")"
     wn = f"{led} [[widening]] number 1"
+
+    def stray(path, kind):
+        return (f"{path} is {kind}. db/migrations holds only regular files "
+                "named NNNN_slug.sql or NNNN_slug.ledger.toml, in lowercase. This "
+                "test reads the folder on disk, so a file git does not track (a "
+                ".DS_Store, say) is red on this machine while CI, which checks "
+                "out tracked files only, stays green: if git does not track it, "
+                "delete it; if it does, rename it or remove it in its own change")
     return [
+        ("H1", {"db/migrations/x/witness.txt": "witness\n"},
+         stray("db/migrations/x", "a directory")),
+        ("H2", {**plain, led: ("symlink", f"{s}.sql")},
+         stray(led, "a symbolic link")),
+        ("H3", {**plain, f"db/migrations/{s}.LEDGER.toml": "weakenings = []\n"},
+         stray(f"db/migrations/{s}.LEDGER.toml", "a file of another name")),
+        ("H4", {**plain, f"db/migrations/{s}.ledger.tml": "weakenings = []\n"},
+         stray(f"db/migrations/{s}.ledger.tml", "a file of another name")),
+        ("H5", {"db/migrations/README": "witness\n"},
+         stray("db/migrations/README", "a file of another name")),
         ("A1", {**always, led: "always_triggers = 1\n"}, None),
         ("A2", {**always, led: "always_triggers = 2\n"}, count),
         ("A3", always, count),
