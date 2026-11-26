@@ -37,11 +37,23 @@
 //       holds started on two copies before either was sent send ONE request.
 //   P7  two different acts at once (another item; another act on the same
 //       card) do not disarm each other.
+//   P7  (continued) for the page's acknowledgment and its manual path, two
+//       facts that can both stand, each direction. The three other pairs
+//       of acts on one item (the freeze's throw and lift, a notice's
+//       signature and refusal, a reassignment and an on-behalf close)
+//       exclude one another at the server, which takes whichever arrives
+//       first: whether both may be out at once is not settled here, so no
+//       case holds them either way.
 //   P8  another seat signing in on the same page does not inherit the first
 //       seat's mark, and the first seat's late answer neither arms nor empties
 //       anything of the second's; and the other seat sitting in between does
 //       not clear the first seat's mark, so she cannot send her act again
 //       when she comes back while it is still out.
+//
+//   P9  a draft key that changes on a mounted form (the freeze switch,
+//       whose direction follows the posture its own act returns): the form
+//       shows the new key's words and keeps showing them while she types
+//       elsewhere.
 //
 // Not tested here, and why: a reload of the page (the memory is gone by
 // design, as her words are; nothing would ever clear a mark that survived
@@ -113,6 +125,11 @@ function json(body: unknown, status = 200) {
 const OPEN_POSTURE = {
   sends_open: true, frozen_for_campus: false, thrown_by: null, reason: null,
   at: null, last_beat_at: null,
+}
+const FROZEN_POSTURE = {
+  sends_open: false, frozen_for_campus: true, thrown_by: 'dean-rivera',
+  reason: 'a burst main in Cadwell Commons', at: '2026-09-28T00:00:00Z',
+  last_beat_at: null,
 }
 
 function escalation(task_id: string, member_ref: string, notice_id = NOTICE): Escalation {
@@ -207,7 +224,7 @@ function world() {
       dispatch: lane(),
       notices: [draftNotice()],
       holds: cardHolds(),
-      posture: OPEN_POSTURE,
+      posture: OPEN_POSTURE as typeof OPEN_POSTURE | typeof FROZEN_POSTURE,
     },
     /** How many times each read was asked: a re-read is one more. */
     asked: {} as Record<string, number>,
@@ -725,5 +742,80 @@ describe('issue 941 slice 0 — P8: another seat signs in on the same page', () 
     expectDisarmed(c, ack, 'back at the page, her request still out')
     await act(async () => { w.held[0].drop() })
     await waitFor(() => expectArmed(c, ack, 'after a request that failed with no answer'))
+  }, 30000)
+})
+
+// ── P7 continued: the page's acknowledgment and its manual path ─────────
+
+describe('issue 941 slice 0 — P7: the page acknowledgment and the manual path, each out while the other is sent', () => {
+  it.each([
+    ['the page acknowledgment', 'the manual path'],
+    ['the manual path', 'the page acknowledgment'],
+  ] as const)('%s in flight: %s is armed and sends its own request', async (first, second) => {
+    const w = world()
+    const out = form(first)
+    const next = form(second)
+    w.pending = (url) => url === out.route
+    const c = await open()
+    fill(c, out)
+    await press(c, out, w)
+    expectDisarmed(c, out, 'its request in flight')
+    fill(c, next)
+    expectArmed(c, next, `while ${first} is in flight`)
+    await press(c, next, w)
+    expect(sent(w, out)).toBe(1)
+    expect(sent(w, next)).toBe(1)
+  }, 30000)
+})
+
+// ── P9: a draft key that changes on a mounted form ───────────────────────
+
+describe('issue 941 slice 0 — P9: the freeze switch\'s direction flips on the same mount', () => {
+  it('after her throw is accepted, the lift reason she types stays in its box and the '
+     + 'lift stays armed while she types in another box', async () => {
+    const w = world()
+    w.answer = (url) => url.endsWith('/send-posture/freeze') ? [FROZEN_POSTURE, 200] : [{}, 200]
+    const c = await open()
+    const thrown = form('the freeze switch')
+    fill(c, thrown)
+    await press(c, thrown, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
+      .toBe('Lift the cover to thaw'))
+    lifted(c)
+    const lift = { ...thrown, name: 'the lift', route: '/api/console/send-posture/freeze/lift',
+                   words: [['freeze-reason', 'the main is repaired; sends may resume']] as Array<[string, string]> }
+    fill(c, lift)
+    expectArmed(c, lift, 'her lift reason typed')
+    // she types in any other box: every keystroke is a write to the memory
+    set(box(c, `walk-${TASK_A}`)!, 'walked to the room')
+    set(box(c, `put-${QID}`)!, 'the row is a real report')
+    expectArmed(c, lift, 'after she typed in other boxes')
+  }, 30000)
+
+  it('words she typed for the lift in an earlier session come back beside the lift, not '
+     + 'beside the throw, when her own throw flips the switch on this mount', async () => {
+    const w = world()
+    w.reads.posture = FROZEN_POSTURE
+    w.answer = (url) => url.endsWith('/send-posture/freeze') ? [FROZEN_POSTURE, 200] : [{}, 200]
+    const c = await open()
+    lifted(c)
+    const earlier = 'the main is repaired; sends may resume'
+    set(box(c, 'freeze-reason')!, earlier)
+    // a colleague lifts the campus elsewhere while her session ends; she signs in again
+    w.reads.posture = OPEN_POSTURE
+    await endAndSignIn(c, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
+      .toBe('Lift the cover'))
+    lifted(c)
+    expect(box(c, 'freeze-reason')!.value, 'her lift words stand beside the throw').toBe('')
+    const thrown = form('the freeze switch')
+    fill(c, thrown)
+    await press(c, thrown, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
+      .toBe('Lift the cover to thaw'))
+    lifted(c)
+    await waitFor(() => expect(box(c, 'freeze-reason')!.value,
+      'her lift words are not shown beside the lift').toBe(earlier))
+    expect(thrown.button(c).disabled, 'the lift is not armed with her lift words').toBe(false)
   }, 30000)
 })
