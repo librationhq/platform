@@ -977,8 +977,9 @@ class TheDoor(_Door):
     # ── F12 · the seat ─────────────────────────────────────────────────────────────────────────────────────────
     def test_F12_only_ONE_CURRENT_CAMPUS_GIVEN_holder_opens_a_session(self):
         """F12 (T9 a, c, d, e, f, g). Two current holders: rows 13-14, no session. One departed and one current:
-        a session for the current one. Her newest `sis.` row names another number: rows 13-14. STOP then START:
-        opens. An unchanged `sis.` row mirrored 400 days ago: opens. Residence closed, registration live: opens."""
+        a session for the current one. Her newest `sis.` row names another number: rows 13-14. Her membership
+        lapses between the send and her code (the mirror's correction): rows 13-14. STOP then START: opens. An
+        unchanged `sis.` row mirrored 400 days ago: opens. Residence closed, registration live: opens."""
         from packages.spine.api import member_code as m
         stale = (_e(m.STALE_TITLE), _e(m.STALE_MESSAGE))
 
@@ -996,7 +997,7 @@ class TheDoor(_Door):
         self.member(mixed, membership="lapsed")
         current = self.member(mixed)
         signed(mixed)
-        self.assertEqual([s[0] for s in self.sessions()if s[0] in (current,)], [current])
+        self.assertEqual([s[0] for s in self.sessions(current)], [current])
         moved = number()
         who = self.member(number(), mirrored="1 day")
         self._q("UPDATE spine.member_contacts SET superseded_at = now() WHERE tenant_id = %s AND member_ref = %s",
@@ -1006,6 +1007,17 @@ class TheDoor(_Door):
         page, cookie = signed(moved)
         self.assertTrue(all(s in page for s in stale) and cookie is None)
         self.assertEqual(self.sessions(who), [])
+        lapsing = number()
+        gone = self.member(lapsing)
+        c, code, _ = self.coded(lapsing)
+        self._q("UPDATE spine.memberships SET superseded_at = now() WHERE tenant_id = %s AND member_ref = %s", T1,
+                gone)
+        self._q("INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, valid_from, valid_to, "
+                "source, as_of) VALUES (%s, %s, 'space-door', 'residence', now() - interval '30 days', "
+                "now() - interval '1 minute', 'sis.housing', now() - interval '1 minute')", T1, gone)
+        r = self.verify(c, lapsing, code)
+        self.assertTrue(all(s in self.door(r) for s in stale) and self.cookie(r, SESSION) is None)
+        self.assertEqual(self.sessions(gone), [])
         for name, ep, ref in (("stop-start", None, None), ("400 days", None, None), ("registration", None, None)):
             ep = number()
             if name == "stop-start":
