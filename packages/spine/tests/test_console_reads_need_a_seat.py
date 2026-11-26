@@ -282,6 +282,23 @@ class EveryConsoleReadNeedsASeat(unittest.TestCase):
         self.assertEqual([n["notice_id"] for n in
                           served[READS[3]]["notices"]], [self.notice])
 
+    def test_the_send_posture_names_the_campus_episode_of_the_real_throw(self):
+        """Issue 941, slice 0b-1: the read the console keys her unsent freeze
+        reasons by carries, through the route, the id of the episode in which
+        this campus's own switch took its present position: the `frozen`
+        episode `setUpClass`'s real throw wrote, read from the table."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT episode_id::text FROM spine.send_freeze_episodes "
+                        "WHERE scope = 'tenant' AND tenant_id = %s "
+                        "AND action = 'frozen' AND reason = %s",
+                        (TENANT, THROWN_FOR))
+            rows = [r[0] for r in cur.fetchall()]
+        self.assertEqual(len(rows), 1, "the real throw wrote no one episode")
+        r = self._get(READS[2], self.desk_cookie)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json().get("campus_episode"), rows[0],
+                         "the route does not name the campus's own episode")
+
     def test_the_refusal_is_the_seams_and_not_a_lookup(self):
         """A card that does not exist is refused by the GATE first: a caller
         without a seat cannot tell a real card from a made-up one, because

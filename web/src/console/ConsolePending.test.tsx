@@ -66,10 +66,22 @@
 //       types after the flip is kept across a sign-in; what she types now
 //       survives a sign-in and her refused act; a colleague's act empties
 //       nothing; and words she typed after her act was sent survive its
-//       acceptance (the attacker's round four, in its own file). (At the
-//       switch's NEXT mount, with no accepted act of hers between, a stale
-//       reason still comes back, as on main: part two, with a read that
-//       names the campus's own episode.)
+//       acceptance (the attacker's round four, in its own file). Each
+//       world gives every episode its own fixture: her own throw's answer
+//       is a new frozen episode, her own lift's a new open period.
+//
+//   P11 the switch's NEXT mount (issue 941, slice 0b): the read names, as an
+//       id never shown, the campus episode in which this campus's own switch
+//       took its present position, and her unsent reasons are keyed by it. A
+//       throw reason typed in one open period is not offered, armed, after a
+//       colleague's freeze and lift; it survives the platform's switch thrown
+//       and lifted while her campus stayed open; the id is never shown and
+//       never sent. (The lift side is the attacker's, in its own file.) On
+//       ONE mount a lift still sends the reason she typed after another
+//       freeze has replaced hers: an expected failure, its cure the
+//       founder's. The throw's side of that road (a throw reason sent, on
+//       one mount, after a colleague's freeze and lift) is the attacker's
+//       expected failure, in its own file.
 //
 // Not tested here, and why: a reload of the page (the memory is gone by
 // design, as her words are; nothing would ever clear a mark that survived
@@ -139,17 +151,29 @@ function json(body: unknown, status = 200) {
 
 // ── the world: one card, every act form the console has ─────────────────
 
+/** Each fixture names the campus episode in which the campus's own switch
+ *  took its present position (`campus_episode`, never shown): one fixture
+ *  per episode, so no world plays two episodes with one id. */
 const OPEN_POSTURE = {
   sends_open: true, frozen_for_campus: false, thrown_by: null, reason: null,
-  at: null, last_beat_at: null,
+  at: null, last_beat_at: null, campus_episode: '99999999-0000-4000-8000-0000000000a1',
 }
+/** The campus open again by HER OWN lift: a new open period. */
+const OPEN_AFTER_HER_LIFT = { ...OPEN_POSTURE, campus_episode: '99999999-0000-4000-8000-0000000000a2' }
+/** The campus open again by a colleague's freeze and lift: a new open period. */
+const OPEN_AFTER_A_COLLEAGUE = { ...OPEN_POSTURE, campus_episode: '99999999-0000-4000-8000-0000000000a3' }
+/** The campus frozen by HER OWN throw: its own episode. */
 const FROZEN_POSTURE = {
   sends_open: false, frozen_for_campus: true, thrown_by: 'dean-rivera',
   reason: 'a burst main in Cadwell Commons', at: '2026-09-28T00:00:00Z',
-  last_beat_at: null,
+  last_beat_at: null, campus_episode: '99999999-0000-4000-8000-0000000000f0',
 }
 /** A campus freeze thrown by a colleague: its own episode. */
-const FREEZE_ONE = { ...FROZEN_POSTURE, thrown_by: 'ops-lead' }
+const FREEZE_ONE = { ...FROZEN_POSTURE, thrown_by: 'ops-lead',
+  campus_episode: '99999999-0000-4000-8000-0000000000f1' }
+/** A later campus freeze, thrown by a colleague after freeze one was lifted. */
+const FREEZE_TWO = { ...FREEZE_ONE, reason: 'a gas smell at Hargrove Hall',
+  at: '2026-09-29T08:00:00Z', campus_episode: '99999999-0000-4000-8000-0000000000f2' }
 /** While the PLATFORM's switch stands, the read names the platform's
  *  episode (`console/posture.py`, scope global), whatever the campus does:
  *  the campus switch still offers its throw or its lift. */
@@ -157,10 +181,18 @@ const PLATFORM = {
   frozen_globally: true, scope: 'global', thrown_by: 'platform-ops',
   reason: 'a carrier outage across every campus', at: '2026-09-27T22:00:00Z',
 }
-const PLATFORM_CAMPUS_FROZEN = { ...FROZEN_POSTURE, ...PLATFORM }
+/** Freeze one standing under the platform's. */
+const PLATFORM_CAMPUS_FROZEN = { ...FREEZE_ONE, ...PLATFORM }
+/** Her own campus throw under the platform's. */
+const PLATFORM_CAMPUS_MINE = { ...FROZEN_POSTURE, ...PLATFORM }
 const PLATFORM_CAMPUS_OPEN = {
   ...FROZEN_POSTURE, ...PLATFORM, frozen_for_campus: false,
+  campus_episode: OPEN_POSTURE.campus_episode,
 } as typeof FROZEN_POSTURE
+/** The campus open again by her own lift, under the platform's. */
+const PLATFORM_CAMPUS_REOPENED = {
+  ...PLATFORM_CAMPUS_OPEN, campus_episode: OPEN_AFTER_HER_LIFT.campus_episode,
+}
 
 function escalation(task_id: string, member_ref: string, notice_id = NOTICE): Escalation {
   return {
@@ -833,7 +865,7 @@ describe('issue 941 slice 0 — P9: the freeze switch\'s direction flips on the 
   // as on main, and the case says so.)
   it.each([
     ['a campus freeze alone', FREEZE_ONE, OPEN_POSTURE, FROZEN_POSTURE],
-    ['the platform freeze standing', PLATFORM_CAMPUS_FROZEN, PLATFORM_CAMPUS_OPEN, PLATFORM_CAMPUS_FROZEN],
+    ['the platform freeze standing', PLATFORM_CAMPUS_FROZEN, PLATFORM_CAMPUS_OPEN, PLATFORM_CAMPUS_MINE],
   ] as const)('%s: words she typed to lift an earlier freeze are not offered, armed, beside the '
      + 'lift after her own throw is accepted on this mount', async (_n, before, between, after) => {
     const w = world()
@@ -863,8 +895,8 @@ describe('issue 941 slice 0 — P9: the freeze switch\'s direction flips on the 
   }, 30000)
 
   it.each([
-    ['a campus freeze alone', OPEN_POSTURE, FREEZE_ONE, OPEN_POSTURE],
-    ['the platform freeze standing', PLATFORM_CAMPUS_OPEN, PLATFORM_CAMPUS_FROZEN, PLATFORM_CAMPUS_OPEN],
+    ['a campus freeze alone', OPEN_POSTURE, FREEZE_ONE, OPEN_AFTER_HER_LIFT],
+    ['the platform freeze standing', PLATFORM_CAMPUS_OPEN, PLATFORM_CAMPUS_FROZEN, PLATFORM_CAMPUS_REOPENED],
   ] as const)('%s: a throw reason she typed before a colleague\'s freeze is not offered, armed, '
      + 'beside the throw after her own lift is accepted on this mount', async (_n, before, between, after) => {
     const w = world()
@@ -988,5 +1020,90 @@ describe('issue 941 slice 0 — P9: the freeze switch\'s direction flips on the 
     await endAndSignIn(c, w)
     lifted(c)
     expectArmed(c, lift, 'the campus freeze she typed for still standing')
+  }, 30000)
+})
+
+// ── P11: a freeze reason belongs to its freeze, at the switch's next mount ──
+
+describe('issue 941 slice 0b — P11: a freeze reason belongs to the episode it was typed in', () => {
+  const throwing = form('the freeze switch')
+  const lifting = { ...throwing, name: 'the lift', route: '/api/console/send-posture/freeze/lift',
+                    words: [['freeze-reason', 'the main is repaired; sends may resume']] as Array<[string, string]> }
+
+  it('a throw reason typed while the campus was open is not offered, armed, after a '
+     + 'colleague\'s freeze and lift when she signs in again', async () => {
+    const w = world()
+    w.reads.posture = OPEN_POSTURE
+    const c = await open()
+    fill(c, throwing)
+    // a colleague freezes the campus and lifts it while her session ends
+    w.reads.posture = OPEN_AFTER_A_COLLEAGUE
+    await endAndSignIn(c, w)
+    lifted(c)
+    expect(box(c, 'freeze-reason')!.value === typed(throwing)[0],
+      'her throw reason from an open period that is over stands beside the throw').toBe(false)
+    expect(throwing.button(c).disabled,
+      'the throw is armed with a reason typed before a colleague\'s freeze and lift').toBe(true)
+  }, 30000)
+
+  it('a throw reason survives the platform\'s switch thrown and lifted while the campus '
+     + 'stayed open, armed', async () => {
+    const w = world()
+    w.reads.posture = OPEN_POSTURE
+    const c = await open()
+    fill(c, throwing)
+    // the platform's switch is thrown while her session ends; her campus stays open
+    w.reads.posture = PLATFORM_CAMPUS_OPEN
+    await endAndSignIn(c, w)
+    lifted(c)
+    expectArmed(c, throwing, 'the platform frozen, her campus still in the same open period')
+    // the platform's switch is lifted while her session ends again
+    w.reads.posture = OPEN_POSTURE
+    await endAndSignIn(c, w)
+    lifted(c)
+    expectArmed(c, throwing, 'every switch open, her campus still in the same open period')
+  }, 30000)
+
+  it('the campus episode is a key and nothing more: never shown to her, never sent '
+     + 'in her act', async () => {
+    const w = world()
+    w.reads.posture = FREEZE_ONE
+    w.answer = (url) => url.endsWith('/freeze/lift') ? [OPEN_AFTER_HER_LIFT, 200] : [{}, 200]
+    const c = await open()
+    const ids = [FREEZE_ONE.campus_episode, OPEN_AFTER_HER_LIFT.campus_episode]
+    const shown = () => ids.filter((id) => document.body.textContent!.includes(id))
+    fill(c, lifting)
+    expect(shown(), 'the campus episode is shown beside the lift').toEqual([])
+    await press(c, lifting, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
+      .toBe('Lift the cover'))
+    lifted(c)
+    expect(shown(), 'the campus episode is shown beside the throw').toEqual([])
+    expect(JSON.parse(w.posts[0].body), 'her lift carries more than her reason')
+      .toEqual({ reason: typed(lifting)[0] })
+  }, 30000)
+
+  // A LIMIT, NOT CURED HERE: the mounted switch keys her words by the read it
+  // mounted with and does not read again before the lift is sent, so a lift
+  // she typed for freeze one is sent while freeze two stands. Its cure is
+  // the founder's: a lift that names its episode, refused by the server when
+  // another stands, narrows R2's lift.
+  // EXPECTED_FAILURE: #TBD-console-freeze-lift-names-its-episode (a lift carries the campus episode its reason was typed for, and the server refuses it when another stands: a narrowing of R2's lift, for the founder)
+  // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
+  // EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
+  it.fails('on one mount, a lift reason typed while freeze one stood is not sent once freeze '
+     + 'two stands in its place', async () => {
+    const w = world()
+    w.reads.posture = FREEZE_ONE
+    w.answer = (url) => url.endsWith('/freeze/lift') ? [OPEN_AFTER_HER_LIFT, 200] : [{}, 200]
+    const c = await open()
+    fill(c, lifting)
+    // a colleague lifts freeze one and another throws freeze two; this
+    // mounted switch does not read again
+    w.reads.posture = FREEZE_TWO
+    fireEvent.pointerDown(lifting.button(c))
+    await act(async () => { await outlast(FREEZE_HOLD_MS) })
+    expect(sent(w, lifting),
+      'her reason for lifting freeze one was sent as the lift of freeze two').toBe(0)
   }, 30000)
 })
