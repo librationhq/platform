@@ -477,14 +477,14 @@ class OnePath(unittest.TestCase):
         (".github/workflows/checks.yml", SAF, "WALL-RULE"),
         (".github/workflows/lint.yml", SAF, "WALL-RULE"),             # a new workflow: his (B-1)
         (".github/actions/x/action.yml", SAP, "WALL-CHECKS"),          # the rest of .github/ is an approver's
-        ("Road/Suite.py", SAP, "WALL-CHECKS"),
+        ("Road/Suite.py", SAF, "WALL-RULE"),
         ("\uff52oad/suite.py", SAF, "WALL-RULE"),          # a full-width letter: one name where names fold
-        ("ro\u200bad/suite.py", SAP, "WALL-CHECKS"),       # a zero-width space: read away where names fold
+        ("ro\u200bad/suite.py", SAF, "WALL-RULE"),         # a zero-width space: read away where names fold
         ("\uff52oad/tier.py", SAF, "WALL-RULE"),
         ("EVALS/Run_Evals.py", SAP, "WALL-CHECKS"),
         # a node in the place of a rule file, or of a folder that holds one: the rule file, and every need it meets
-        ("road", SAFP, "WALL-RULE"),
-        ("Road", SAFP, "WALL-RULE"),
+        ("road", SAF, "WALL-RULE"),
+        ("Road", SAF, "WALL-RULE"),
         (".github", SAFP, "WALL-RULE"),
         (".github/workflows", SAFP, "WALL-RULE"),
         (".github/workflows/road.yml/x.yml", SAF, "WALL-RULE"),       # every workflow path is his (line B)

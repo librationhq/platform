@@ -24,8 +24,8 @@ rules = [
   # The programs that compute what a change needs and judge the statuses, with every file of road/ they import
   # (road/test_road.py holds this closed under import), this map, the deciding workflow, the code-owner files and
   # the reviewer's charge; the files that tell git what bytes to write at checkout; the files a harness reads at a
-  # session's start; and, below, EVERYTHING ELSE UNDER road/ that this map does not hand over by name. A change to
-  # one needs the suite, attack and the founder. They come before the rules they would otherwise fall under.
+  # session's start; and, below, EVERYTHING ELSE UNDER road/ but the two identity files. A change to one needs the
+  # suite, attack and the founder. They come before the rules they would otherwise fall under.
   { glob = "road/tier.py", class = "WALL-RULE" },
   { glob = "road/decide.py", class = "WALL-RULE" },
   { glob = "road/path_map.toml", class = "WALL-RULE" },
@@ -57,35 +57,20 @@ rules = [
   { glob = "**/.mcp.json", class = "WALL-RULE" },
   { glob = "**/.codex/**", class = "WALL-RULE" },
 
-  # WALL-CHECKS: the other checks (the rest of .github/, the named road files below, the evals' checks, the
-  # test runner's settings, the ignore files). A change to them needs the suite, attack and an approver's status on
-  # its head (APPROVAL.md): attack before the merge, always (trust never moves this class).
+  # WALL-CHECKS: the other checks (the files of .github/ that are neither workflows nor the code-owner file, the
+  # evals' checks, the test runner's settings, the ignore files). A change to them needs the suite, attack and an
+  # approver's status on its head (APPROVAL.md): attack before the merge, always (trust never moves this class).
   { glob = ".github/**", class = "WALL-CHECKS" },
   # The check paths that are not attacked (the founder alone, class WALL-LAW): these files say whose attack and
   # whose approval count, and while one is closed nobody's does, so a change to it cannot wait for one.
   { glob = "road/attack_identity.toml", class = "WALL-LAW" },
   { glob = "road/approval_identity.toml", class = "WALL-LAW" },
-  # The files of road/ handed over to an approver, BY NAME, and the protected runner's folder. None is imported
-  # by a rule program, and none is named like a module that the rule programs load or like a module of the standard
-  # library (road/test_road.py holds both): no handed-over file can be loaded in a rule program's place.
-  { glob = "road/check-fast", class = "WALL-CHECKS" },
-  { glob = "road/clone-for-agents", class = "WALL-CHECKS" },
-  { glob = "road/expected_failures.py", class = "WALL-CHECKS" },
-  { glob = "road/requirements.txt", class = "WALL-CHECKS" },
-  { glob = "road/suite.py", class = "WALL-CHECKS" },
-  { glob = "road/suite_weights.tsv", class = "WALL-CHECKS" },
-  { glob = "road/test_checks.py", class = "WALL-CHECKS" },
-  { glob = "road/test_road.py", class = "WALL-CHECKS" },
-  { glob = "road/weekly.py", class = "WALL-CHECKS" },
-  { glob = "road/test_approve_attack_a.py", class = "WALL-CHECKS" },
-  { glob = "road/test_approve_attack_c.py", class = "WALL-CHECKS" },
-  { glob = "road/runner/**", class = "WALL-CHECKS" },
-  { glob = "road/landing_guard.py", class = "WALL-CHECKS" },
-  { glob = "road/test_approve_attack_b.py", class = "WALL-CHECKS" },
-  # EVERYTHING ELSE UNDER road/ IS HIS (WALL-RULE): a new file, a package folder, a cache folder, a compiled or
-  # cached module, a file named like a standard module. `python3 road/decide.py` puts road/ first on its path, so
-  # any of these could be loaded in a rule program's place (#959, the attack's lines A and C). A new road file is
-  # his until he hands it over by a line above.
+  # EVERYTHING ELSE UNDER road/ IS HIS (WALL-RULE): every file and folder, a new one too: a package folder, a cache, a
+  # compiled or cached module, a file named like a standard module. `python3 road/decide.py` puts road/ first on its
+  # path, so any of them could be loaded in a rule program's place (#959, the attacks' lines A and C); and a name
+  # handed over inside road/ cannot be told to GitHub's code-owner file without giving his ground to nobody (the
+  # second attack). The protected runner's folder is named on its own line, his like the rest.
+  { glob = "road/runner/**", class = "WALL-RULE" },
   { glob = "road/**", class = "WALL-RULE" },
   { glob = "evals/run_evals.py", class = "WALL-CHECKS" },
   { glob = "evals/check_pins.py", class = "WALL-CHECKS" },
