@@ -25,6 +25,7 @@ const wording = {
   hold: 'The hold is the weight.',
 }
 type Counts = Partial<Record<keyof typeof wording, number>>
+type Slots = Partial<Record<keyof typeof wording, string>>
 
 function inputFace(input: HTMLInputElement): string {
   switch (input.type) {
@@ -132,6 +133,11 @@ async function warning(container: HTMLElement, selector: string) {
 const CONSOLE = '/console'
 const WHOAMI = '/api/console/session/whoami'
 const QUARANTINE_READ = '/api/console/quarantine'
+const DISPATCH_READ = '/api/console/dispatch'
+const QUARANTINE_CALM = 'section.quarantine > p.esccalm'
+const QUARANTINE_WARNING = 'section.quarantine > p.escrefused[role="status"]'
+const DISPATCH_WEIGHT = 'section.dispatch button[aria-describedby="weight-assign"] + p.wnote#weight-assign'
+const LEDGER_WARNING = 'section.ledgrid > div.who'
 const CONSOLE_READS = [
   answer(WHOAMI, { ...SEAT, operator_id: 'fixture-operator', tenant_id: 'fixture-campus',
     seat: 'Fixture University (synthetic)' }),
@@ -140,18 +146,21 @@ const CONSOLE_READS = [
   answer(QUARANTINE_READ, { quarantined: [] }),
   answer('/api/console/queue', { rows: [], total: 0, assist_banner: null,
     backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }),
-  answer('/api/console/dispatch', { pages: [], assignments: [] }),
+  answer(DISPATCH_READ, { pages: [], assignments: [] }),
   answer('/api/console/record-requests', { requests: [], floods: [], second_seat: true,
     reference_is: 'Fixture request reference' }),
 ]
 
-async function mountConsoleRoute(path: string, ...overrides: ReturnType<typeof answer>[]) {
+async function mountConsoleRoute(location: string, ...overrides: ReturnType<typeof answer>[]) {
   const answers = [...overrides, ...CONSOLE_READS]
   const request = mockReads(answers)
-  router.update({ history: createMemoryHistory({ initialEntries: [path] }) })
+  // The shell reads its selected card from window.location.search.
+  window.history.replaceState({}, '', location)
+  router.update({ history: createMemoryHistory({ initialEntries: [location] }) })
   // Load first so the singleton cannot initially render the previous route.
   await router.load()
   await act(async () => { render(<RouterProvider router={router} />) })
+  const [path] = location.split('?')
   expect(router.state.location.pathname).toBe(path)
   expect(router.state.matches.at(-1)).toMatchObject({ fullPath: path, status: 'success' })
   expect(document.querySelector('[data-standing-safety-fallback]')).toBeNull()
@@ -160,7 +169,36 @@ async function mountConsoleRoute(path: string, ...overrides: ReturnType<typeof a
   return reads
 }
 
-describe('registered console calm placement', () => {
+function emptyConsoleSlots(reads: string[]): Slots {
+  return {
+    calm: reads.includes(QUARANTINE_READ) ? QUARANTINE_CALM : undefined,
+    hold: reads.includes(DISPATCH_READ) ? DISPATCH_WEIGHT : undefined,
+  }
+}
+
+function expectRoutePlacement(slots: Slots = {}) {
+  // A route under the /console prefix can be a standalone sibling. Only
+  // the matched ConsoleShell's own room can contain these sanctioned slots.
+  const rooms = router.state.matches.some(({ routeId }) => routeId === CONSOLE)
+    ? document.querySelectorAll('main.console > .surface > .room') : []
+  expect(rooms.length, 'ConsoleShell rooms').toBeLessThanOrEqual(1)
+  const whole = placementCounts(document.body)
+  for (const kind of Object.keys(wording) as (keyof typeof wording)[]) {
+    const selector = slots[kind]
+    const notes = selector ? rooms[0]?.querySelectorAll(`:scope > ${selector}`) : undefined
+    expect(notes?.length ?? 0, `sanctioned ${kind} notes`).toBeLessThanOrEqual(1)
+    const note = notes?.[0]
+    // Omit a note only for its own sentence. Other governed words inside
+    // that note, and words anywhere else in the document, remain observable.
+    const outside = note ? placementCounts(document.body, note)[kind] : whole[kind]
+    expect(outside, `${kind} outside its sanctioned panel`).toBe(0)
+    expect(whole[kind], `copies of ${kind}`).toBeLessThanOrEqual(1)
+  }
+}
+
+describe('registered console initial placement', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
   // Like the axe route census, use the router's flat index so registration
   // supplies the test path at any depth. These are initial rendered states.
   const paths = [...new Set(Object.values(router.routesById)
@@ -171,29 +209,46 @@ describe('registered console calm placement', () => {
     expect(paths).toContain(CONSOLE)
   })
 
-  it.each(paths)('keeps Quarantine calm on its own panel on %s', async (path) => {
+  it.each(paths)('keeps governed wording on its own panels on %s', async (path) => {
     const reads = await mountConsoleRoute(path)
-    // Only the calm note in Quarantine earns this allowance, after an empty
-    // successful read. The rest of the document-body observation still
-    // includes portals and native faces.
-    const ownCalm = reads.includes(QUARANTINE_READ)
-      ? document.querySelector<HTMLElement>('.quarantine > .esccalm') ?? undefined : undefined
-    if (ownCalm) expect(placementCounts(ownCalm).calm).toBeLessThanOrEqual(1)
-    expect(placementCounts(document.body, ownCalm).calm, 'Quarantine calm outside its panel').toBe(0)
-    if (path === CONSOLE) expect(placementCounts(document.body).calm).toBe(1)
+    // The empty successful reads render Quarantine's calm and Dispatch's
+    // assign-case consequence. There are no refusal warnings in this state.
+    expectRoutePlacement(emptyConsoleSlots(reads))
+    if (path === CONSOLE) expectPlacement(document.body, { calm: 1, hold: 1 })
   })
 
-  it('leaves calm absent while signed out', async () => {
+  it('leaves governed placement words absent while signed out', async () => {
     const reads = await mountConsoleRoute(CONSOLE, answer(WHOAMI, null, 401))
     await screen.findByRole('region', { name: 'Operator sign-in' })
     expect(reads).not.toContain(QUARANTINE_READ)
-    expect(placementCounts(document.body).calm).toBe(0)
+    expectPlacement(document.body)
   })
 
-  it('leaves calm absent when the Quarantine read is refused', async () => {
+  it('keeps the Dispatch hold and leaves calm absent when the Quarantine read is denied', async () => {
     await mountConsoleRoute(CONSOLE, answer(QUARANTINE_READ, {}, 403))
-    await warning(document.body, '.quarantine .escrefused')
-    expect(placementCounts(document.body).calm).toBe(0)
+    await warning(document.body, QUARANTINE_WARNING)
+    expectRoutePlacement({ hold: DISPATCH_WEIGHT })
+    expectPlacement(document.body, { hold: 1 })
+  })
+
+  it('allows the shared 422 fallback in the refused Quarantine read', async () => {
+    await mountConsoleRoute(CONSOLE, answer(QUARANTINE_READ, { detail: [{ type: 'fixture' }] }, 422))
+    await warning(document.body, QUARANTINE_WARNING)
+    expectRoutePlacement({ fallback: QUARANTINE_WARNING, hold: DISPATCH_WEIGHT })
+    expectPlacement(document.body, { fallback: 1, hold: 1 })
+  })
+
+  it('allows no-record on the selected card’s Ledger after a null ledger read', async () => {
+    const reads = await mountConsoleRoute(`${CONSOLE}?card=${CARD}`,
+      answer(`${ROOT}/ledger`, null),
+      answer(`${ROOT}/notices`, { card_id: CARD, notices: [] }),
+      answer(`${ROOT}/holds`, { card_id: CARD, overlay: 'none', live_overlays: [], unserved: [],
+        in_flight: [], open_tasks: [], correction_holds: [], rest_holds: [] }),
+      answer(`${ROOT}/late-disposition`, {}, 403),
+    )
+    await warning(document.body, LEDGER_WARNING)
+    expectRoutePlacement({ ...emptyConsoleSlots(reads), noRecord: LEDGER_WARNING })
+    expectPlacement(document.body, { calm: 1, noRecord: 1, hold: 1 })
   })
 })
 
