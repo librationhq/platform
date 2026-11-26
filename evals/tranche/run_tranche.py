@@ -205,7 +205,7 @@ def compare(field, want, got):
         return True, (f"carried: want {want!r} · got {got!r}" if str(want) != str(got) else None)
     if isinstance(want, list):
         g = got if isinstance(got, (list, tuple)) else ([] if got is None else [got])
-        ok = sorted(map(str, want)) == sorted(map(str, g))
+        ok = _HARNESS._multiset(want) == _HARNESS._multiset(g)
         return ok, None if ok else f"multiset {want!r} != {list(g)!r}"
     # D-107 N-2: NATIVE equality, harness parity (`got != want`). The old
     # str()-compare let 2 == "2" and the bool coercion let True == "True".
