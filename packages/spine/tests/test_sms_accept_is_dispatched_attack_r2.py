@@ -8,12 +8,19 @@ another channel is live. This module attacks that rule from the other side:
 people the old road tasked at once who must still be tasked, and people the
 rule could now leave waiting.
 
-  * A1 and A2 pass: the high-need person with no phone is paged at her email's
-    lapse and never at the accept (the mirror of round one's F1b), and a held
-    routine notice tasks and pages nobody while it is held (canon: "a held
-    routine notice is never falsely counted unreached"; before the cure a
-    person with no email on file was tasked, and a high-need one paged, at the
-    mint, in the night).
+  * A1 and A2 pass.
+    A1: on a ROUTINE notice, a high-need person with no phone is tasked and
+    paged at her email's own lapse, once, and never before it. The founder's
+    ruling of 24 November 2026 (#937, "At once, at the send") makes a missing
+    phone itself the lapse only on a notice that overrides quiet hours; a
+    routine notice is outside his answer, and there R5's first-lapse clock
+    stands. (Until that ruling A1 held the same shape on an elevated notice;
+    the ruled behaviour on that seat, at the send and once, is
+    `test_no_phone_paged_at_the_send`'s P1b.)
+    A2: a held routine notice tasks and pages nobody while it is held (canon:
+    "a held routine notice is never falsely counted unreached"; before the
+    cure a person with no email on file was tasked, and a high-need one
+    paged, at the mint, in the night).
   * O3, OPEN, a fault older than SMS-1 that the cure moves but does not make:
     a held notice that a seat resolves before it sends anything tasks a person
     with no email on file, while her neighbour, to whom nothing was sent
@@ -60,13 +67,15 @@ class SmsAcceptAttackR2(unittest.TestCase):
     _tasks, _quiet_over = _wf["_tasks"], _wf["_quiet_over"]
     _pages_for, _oncall = _sa["_pages_for"], _sa["_oncall"]
 
-    def _seated(self, rows, high=()):
+    def _seated(self, rows, high=(), urgency="elevated"):
         """`test_withdrawn_fallback._active_with_rows`, with the people in
         `high` signed high-need (a standing declared dependency): a notice
-        signed for its people and set `notice_active` directly, carrying the
-        rows given, `[(ref, channel, state, detail, accepted_minutes_ago)]`."""
+        of `urgency` signed for its people and set `notice_active` directly,
+        carrying the rows given, `[(ref, channel, state, detail,
+        accepted_minutes_ago)]`. A `no_endpoint` row carries no address, as
+        the mint writes it."""
         people = {ref: {"high_need": ref in high} for ref, *_ in rows}
-        notice, _ = self._drafted("elevated", people)
+        notice, _ = self._drafted(urgency, people)
         self._approve(notice)
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.notices SET state = 'notice_active', "
@@ -80,33 +89,47 @@ class SmsAcceptAttackR2(unittest.TestCase):
                     + ("NULL" if ago is None
                        else f"now() - interval '{int(ago)} minutes'") + ")",
                     (T1, notice, ref, channel,
-                     self._number() if channel == "sms"
+                     None if detail == "no_endpoint"
+                     else self._number() if channel == "sms"
                      else f"{ref}@example.edu", state, detail))
         return notice
 
-    # ── A1 · the high-need mirror of round one's F1b ─────────────────────
-    def test_A1_HIGH_NEED_with_NO_PHONE_is_paged_at_her_lapse_never_at_the_accept(
+    # ── A1 · a routine notice: her email's own lapse, never before it ────
+    def test_A1_ROUTINE_high_need_with_NO_PHONE_is_paged_at_her_email_s_lapse(
             self):
-        """Seated: the rows the mint writes for a person with no phone on a
-        two-seam beat (an SMS row `no_endpoint`, an email the ESP took). Hana
-        and Hugo are high-need; Hana's email left 59 minutes ago, Hugo's 61.
-        R5 and the page lane ("a named human immediately at timeout"): a
-        high-need person is tasked and paged at her first lapse. An address
-        she does not have never sends, so it is no lapse: Hana is neither
-        tasked nor paged; Hugo is tasked once by his email's own clock and
-        paged once. Before the cure both were tasked and paged at the
-        accept, the mirror of F1b."""
+        """The founder's ruling of 24 November 2026 (#937, his label "At
+        once, at the send"): on a notice that overrides quiet hours, a
+        high-need person's missing phone is itself the lapse, so she is
+        tasked and paged at the send (`test_no_phone_paged_at_the_send`'s P1
+        and P1b; P1b is the seat this test held on an elevated notice until
+        that ruling). A routine notice is not in his answer, and there R5
+        and the page lane stand: a high-need person is tasked and paged at
+        her FIRST LAPSE, and an address she does not have is no lapse.
+
+        Seated (the last-inch clock is the database's and an accept moment
+        fills once, so the email's age is stood for by its accept moment):
+        a routine notice; the rows the mint writes for a person with no
+        phone, an SMS row `no_endpoint` and an email the ESP took. Hana and
+        Hugo are high-need; Hana's email left 59 minutes ago, Hugo's 61.
+        Over two beats Hana is neither tasked nor paged, and Hugo is tasked
+        once, `unreached_timeout`, by his email's own clock, and paged once.
+        (P3 and the attack's F4 hold the routine notice at the send; this
+        holds both sides of her email's lapse.)"""
         hana, hugo = f"wf-hana-{wf._letters()}", f"wf-hugo-{wf._letters()}"
         self._oncall()
         notice = self._seated([
             (hana, "sms", "endpoint_suppressed", "no_endpoint", None),
             (hana, "email", "dispatched", None, 59),
             (hugo, "sms", "endpoint_suppressed", "no_endpoint", None),
-            (hugo, "email", "dispatched", None, 61)], high={hana, hugo})
+            (hugo, "email", "dispatched", None, 61)], high={hana, hugo},
+            urgency="routine")
         for _ in range(2):
             self._beat(window_at=sa._DAYTIME)
         self.assertEqual(self._tasks(notice),
-                         {hugo: [("unreached_timeout", True, True)]})
+                         {hugo: [("unreached_timeout", True, True)]},
+                         "on a routine notice a high-need person with no "
+                         "phone was tasked before her email's own lapse, or "
+                         "not at it, or twice")
         self.assertEqual(self._pages_for(notice), [hugo])
 
     # ── A2 · a held notice counts nobody unreached ────────────────────────
@@ -152,9 +175,9 @@ class SmsAcceptAttackR2(unittest.TestCase):
         """EXPECTED_FAILURE: #904 (owner: the last inch, `restore_reach.py`; older than SMS-1): a notice a seat ends before it sent anything tasks a person with no email on file under `endpoint_suppressed`, because `_obligation_survives` reads her mint's `no_endpoint` as an obligation that outlives the end that withdrew her only sendable leg; her neighbour, to whom nothing was sent either, is untasked (#868's M5)
         EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
 
-        OPEN: a fault older than SMS-1 (on main she is tasked even earlier,
-        at the mint); the cure moves her task from the mint to the end and
-        neither makes nor cures it. Ann has no email on file, Bo has both; a
+        OPEN: a fault older than SMS-1 (before SMS-1 she was tasked even
+        earlier, at the mint); SMS-1's cure moved her task from the mint to
+        the end and neither made nor cured it. Ann has no email on file, Bo has both; a
         routine notice is held for quiet hours and a seat resolves it before
         anything sends. Property (#868's M2 and M5, `test_withdrawn_fallback`
         test_c): a notice that sent nothing tasks nobody when it ends."""
