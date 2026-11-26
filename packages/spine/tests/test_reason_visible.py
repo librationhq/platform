@@ -786,15 +786,16 @@ class ConsoleGateParser(unittest.TestCase):
             self.check_panel("hasVisibleCharacter(reason)", "String(reason).length > 0")
 
     def test_each_act_is_read_when_declared_as_a_memo_or_let(self):
+        panel = "CaseRoom.tsx"
         head = "function RefusePanel("
         tail = "  )\n}\n\nexport function CaseRoom("
-        gate = ("  const [reason, setReason] = useDraft(`reject:${n.notice_id}`)\n"
-                "  const answer = useAct(setReason)\n"
-                "  const [holding, setHolding] = useState(false)\n"
-                "  const [sending, setSending] = useState(false)\n"
-                "  const [refused, setRefused] = useState<string | null>(null)\n"
-                "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n\n"
-                "  const ready = hasVisibleCharacter(reason) && !sending")
+        source = _panel_source(panel)
+        start = source.index(head)
+        refuse_panel = source[start:source.index(tail, start)]
+        gate = "  const ready = hasVisibleCharacter(reason)"
+        # SignPanel uses the same gate, so make the edit within RefusePanel.
+        self.assertEqual(refuse_panel.count(gate), 1)
+        ungated_panel = refuse_panel.replace(gate, "  const ready = String(reason).length > 0")
         cases = {
             "memo": (
                 (head, "const RefusePanel = memo(function RefusePanel("),
@@ -805,12 +806,11 @@ class ConsoleGateParser(unittest.TestCase):
         }
         for name, edits in cases.items():
             with self.subTest(name):
-                self.check_edits("CaseRoom.tsx", *edits)
+                self.check_edits(panel, *edits)
                 with self.assertRaisesRegex(AssertionError, "RefusePanel.*is NOT gated"):
-                    self.check_edits("CaseRoom.tsx", *edits, (
-                        gate, gate.replace("hasVisibleCharacter(reason)", "String(reason).length > 0")))
+                    self.check_edits(panel, (refuse_panel, ungated_panel), *edits)
         with self.assertRaisesRegex(ValueError, "could not identify the act"):
-            self.check_edits("CaseRoom.tsx", (
+            self.check_edits(panel, (
                 head, "function wrap<T>(view: T) { return view }\n"
                 "const RefusePanel = wrap(function RefusePanel("),
                 (tail, tail.replace("}\n", "})\n", 1)))
