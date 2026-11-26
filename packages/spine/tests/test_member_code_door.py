@@ -196,25 +196,26 @@ class VirtualClock:
         return self.t
 
 
+def _open(cls):
+    """The wired campus on the class's own database (each class builds its own with `start_db()` in its own
+    `setUpClass`, which `test_suite_integrity` reads class by class)."""
+    os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+    os.environ["SPINE_TENANT_ID"] = T1
+    os.environ["SPINE_SESSION_SECRET"] = SECRET
+    from fastapi.testclient import TestClient
+    from packages.spine.api.app import app
+    cls.app, cls.TestClient = app, TestClient
+    cls.client = TestClient(app)
+    cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+    cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+    cls.ontology = wc.open_release(cls.conn)
+    wc.set_roster(cls.client)
+    cls.client.cookies.clear()
+
+
 class _Door(unittest.TestCase):
     """The wired campus (the fake provider in its own process, the on-call roster, a graph release), the `/m`
-    routes on an http and an https client, and fixture members built per test."""
-
-    @classmethod
-    def setUpClass(cls):
-        db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
-        os.environ["SPINE_TENANT_ID"] = T1
-        os.environ["SPINE_SESSION_SECRET"] = SECRET
-        from fastapi.testclient import TestClient
-        from packages.spine.api.app import app
-        cls.app, cls.TestClient = app, TestClient
-        cls.client = TestClient(app)
-        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
-        cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
-        cls.ontology = wc.open_release(cls.conn)
-        wc.set_roster(cls.client)
-        cls.client.cookies.clear()
+    routes on an http and an https client, and fixture members built per test. No tests of its own."""
 
     @classmethod
     def tearDownClass(cls):
@@ -347,6 +348,11 @@ class Crashes:
 
 # ── the lane, through the beat and the fake's ledger (part b) ────────────────────────────────────────────────────
 class TheLane(_Door):
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        _open(cls)
 
     def test_F1_a_queued_code_is_texted_ONCE_in_row_10s_new_order_and_its_row_is_done(self):
         """F1 (the lane's half), F21. One request, one beat: the fake took exactly one text for her number, whose
@@ -632,6 +638,11 @@ class Recording(psycopg.Cursor):
 
 
 class TheDoor(_Door):
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        _open(cls)
 
     # ── helpers: her browser ───────────────────────────────────────────────────────────────────────────────────
     def browser(self, https=False):
