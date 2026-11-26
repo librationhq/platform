@@ -597,3 +597,40 @@ describe('issue 941 slice 0, attack round four: words typed after the act was se
     expect(freezeHold(c).disabled, 'the throw is no longer armed').toBe(false)
   }, 30000)
 })
+
+// ── round five: the freeze switch's own mount, the throw's side ─────────
+//
+// Slice 0b-1 keys her reasons by the campus episode the read names, and the
+// switch reads at its mount only. Its stated limit and its expected failure
+// (`ConsolePending.test.tsx`, P11) name the lift's side of that: on one
+// mount, a lift reason typed for one freeze is sent once another stands. The
+// throw's side is the same road: on one mount, a throw reason typed in one
+// open period is sent after a colleague's freeze and lift have opened
+// another. On main it is sent the same way.
+
+describe('issue 941 slice 0b-1, attack round five: one mount, the throw\'s side', () => {
+  // FINDING OPEN. The mounted switch keys her throw reason by the read it
+  // mounted with and does not read again before its hold sends
+  // (`web/src/console/ConsoleShell.tsx::FreezeSwitch`): a throw reason typed
+  // before a colleague's freeze and lift is sent, under her name, into the
+  // open period that followed. As on main; the mirror of P11's lift case,
+  // and its cure the same: an act that names its episode, refused by the
+  // server when another stands, which narrows the ruled freeze act.
+  // EXPECTED_FAILURE: #TBD-console-freeze-throw-names-its-episode (a throw carries the campus episode its reason was typed in, and the server refuses it when another open period stands: a narrowing of R2's throw, for the founder)
+  // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
+  // EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
+  it.fails('on one mount, a throw reason typed in one open period is not sent once a '
+           + 'colleague\'s freeze and lift have opened another', async () => {
+    const w = world()
+    const c = await open()
+    uncover(c)
+    fireEvent.change(freezeBox(c), { target: { value: THROW_NEW } })
+    // a colleague freezes the campus and lifts it; this mounted switch does not read again
+    w.posture = OPEN_AFTER_ONE
+    w.answer = (url) => (url.endsWith('/send-posture/freeze') ? json(HERS) : null)
+    fireEvent.pointerDown(freezeHold(c))
+    await act(async () => { await new Promise((r) => setTimeout(r, 2 * FREEZE_HOLD_MS)) })
+    expect(w.posts.filter((u) => u.endsWith('/send-posture/freeze')).length,
+      'her throw reason from an open period that is over was sent on this mount').toBe(0)
+  }, 30000)
+})
