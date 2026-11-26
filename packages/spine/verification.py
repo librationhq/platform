@@ -207,9 +207,24 @@ ROUTING_LITERALS: tuple[str, ...] = (
 
 def leaf_and_class(cur, tenant_id: str, card_id: str
                    ) -> tuple[str, str, str]:
-    """THE LEAF, AND THE CLASS THE RATIFIED MAP GIVES IT — `(leaf,
-    leaf_source, mapped)`, read off the card's chain under the caller's card
-    lock. Raises `ValueError` for every refusal, each in its own sentence.
+    """Read the leaf, source kind and default class without staging a claim."""
+    leaf, source, mapped, _proof = _read_leaf_and_class(cur, tenant_id, card_id)
+    return leaf, source, mapped
+
+
+def leaf_class_and_source(cur, tenant_id: str, card_id: str
+                          ) -> tuple[str, str, str, dict]:
+    """Select the class and capture its source under the caller's card lock."""
+    return _read_leaf_and_class(cur, tenant_id, card_id, record_source=True)
+
+
+def _read_leaf_and_class(cur, tenant_id: str, card_id: str, *,
+                         record_source: bool = False) -> tuple[str, str, str, dict]:
+    """Read the leaf and default class with the caller's card lock held.
+
+    Return the leaf, its source kind, the mapped class and, for a machine
+    selection that will be recorded, the fields needed to seal its proof.
+    Raises `ValueError` for each class or source refusal.
 
     Extracted 2026-09-30 from `attest_verification` below, verbatim (the
     ride-back ask, U-RP; plan v3 §1.4 term 2; maker 4718), so the ask's
@@ -240,6 +255,7 @@ def leaf_and_class(cur, tenant_id: str, card_id: str
     # machine's leaf, so "always wins" held only for the rows
     # `ratify` happens to write. A leafless one is refused below.
     leaf_source = "ratified"
+    proof = {}
     if found is None:
         # **ON THE KEY, NOT ON THE LITERAL.** `manual_route`
         # (§5.2's override) refines to `route.resolved` — the
@@ -254,7 +270,8 @@ def leaf_and_class(cur, tenant_id: str, card_id: str
         # two spellings disagree on exactly that row.
         cur.execute(
             "SELECT payload->>'issue_class', "
-            "payload->>'issue_class_run' FROM spine.event_staging "
+            "payload->>'issue_class_run', staging_id, literal, folded "
+            "FROM spine.event_staging "
             "WHERE tenant_id = %s AND card_id = %s "
             "AND literal = ANY(%s) "
             "AND payload->>'issue_class' IS NOT NULL "
@@ -305,6 +322,14 @@ def leaf_and_class(cur, tenant_id: str, card_id: str
             "`triage_review` and `triaged`, and this card is "
             "`active`")
     leaf = found[0]
+    if record_source and leaf_source == "machine":
+        if found[4]:
+            seq, leaf, run = _sealed_route_source(cur, tenant_id, card_id, found)
+            proof = {"leaf_seq": seq, "issue_class_run": run}
+        else:
+            proof = {"_leaf_source_staging_id": str(found[2]),
+                     "issue_class_run": found[1]}
+        proof["leaf_proof_version"] = 1
     cur.execute(
         "SELECT default_class FROM spine.verification_map WHERE "
         "release_id = 'issue-taxonomy/v0' AND leaf = %s", (leaf,))
@@ -318,7 +343,49 @@ def leaf_and_class(cur, tenant_id: str, card_id: str
             "the card's leaf), and a leaf outside issue-taxonomy/v0 "
             "has no row to read")
     mapped = mapped[0]
-    return leaf, leaf_source, mapped
+    return leaf, leaf_source, mapped, proof
+
+
+def _sealed_route_source(cur, tenant_id: str, card_id: str, route) -> tuple:
+    leaf, run, staging_id, literal, _folded = route
+    # A route sealed by the current fold keeps its staging UUID as event_id.
+    # For a legacy route, select a canonical event that supplies the same leaf
+    # and run for this attestation. Sequence breaks a tie between legacy
+    # records. Do not substitute a different mapped or quarantined route.
+    cur.execute(
+        "SELECT e.seq, e.payload->>'issue_class', e.payload->>'issue_class_run' "
+        "FROM spine.events e "
+        "WHERE e.tenant_id = %s AND e.card_id = %s AND e.literal = %s "
+        "AND e.actor_type = 'system_job' AND e.payload->>'issue_class' = %s "
+        "AND e.payload->>'issue_class_run' = %s "
+        "AND (e.event_id = %s OR NOT EXISTS ("
+        "  SELECT 1 FROM spine.event_staging s WHERE s.staging_id = e.event_id"
+        "  AND s.tenant_id = e.tenant_id)) "
+        "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
+        "  WHERE q.tenant_id = e.tenant_id AND q.staging_row->>'staging_id' = %s) "
+        "ORDER BY (e.event_id = %s) DESC, e.seq DESC LIMIT 1",
+        (tenant_id, card_id, literal, leaf, run, staging_id, str(staging_id),
+         staging_id),
+    )
+    source = cur.fetchone()
+    if source is None:
+        raise ValueError("the selected routing leaf has no sealed source event")
+    return source
+
+
+def stage_class_selection(cur, tenant_id: str, card_id: str, payload: dict):
+    """Stage the selection after the card's prior work, even in an older transaction."""
+    cur.execute(
+        "INSERT INTO spine.event_staging "
+        "(tenant_id, card_id, literal, payload, created_at) VALUES "
+        "(%s, %s, 'verification.class_selected', %s, "
+        " GREATEST(now(), (SELECT max(created_at) FROM spine.event_staging "
+        "                 WHERE tenant_id = %s AND card_id = %s AND %s))) "
+        "RETURNING staging_id, created_at",
+        (tenant_id, card_id, json.dumps(payload), tenant_id, card_id,
+         "leaf_proof_version" in payload),
+    )
+    return cur.fetchone()
 
 
 def attest_verification(conn, *, tenant_id: str, card_id: str,
@@ -387,8 +454,9 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                     "was UNAVAILABLE — an inconvenient ride-back window is "
                     "not among them, and attestation is the floor, never a "
                     "convenience downgrade")
-            leaf, leaf_source, mapped = leaf_and_class(cur, tenant_id,
-                                                       card_id)
+            leaf, leaf_source, mapped, source_proof = leaf_class_and_source(
+                cur, tenant_id, card_id,
+            )
             # **THE RIDE-BACK GATE (2026-09-30; the founder's rulings
             # 134–137; plan v3 §1.5e).** Where the map verifies this leaf
             # by asking the reporter, the operator's attestation waits
@@ -421,6 +489,7 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                 "evidence": evidence,
                 "actor": actor_ref,
                 "_actor": actor,
+                **source_proof,
             }
             if mapped != FLOOR_CLASS:
                 if override_reason is None or not has_visible_character(
@@ -441,17 +510,18 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                     f"the map already verifies {leaf!r} by {FLOOR_CLASS!r}: "
                     "there is no class to override, and a reason recorded "
                     "against a change that did not happen is a false record")
-            cur.execute(
-                "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES "
-                "(%s, %s, 'verification.class_selected', %s)",
-                (tenant_id, card_id, json.dumps(payload)))
+            selection_id, staged_at = stage_class_selection(
+                cur, tenant_id, card_id, payload,
+            )
         # §5.9's last resolve transition, through the statespec's engine:
         # the CAS re-asserts the tuple this transaction read under its
         # lock, and `verification.confirmed` is REFINEMENT's own word.
-        commit_action(conn, tenant_id, card_id, "resolve_verified",
-                      {"class": FLOOR_CLASS, "leaf": leaf,
-                       "reason_code": reason_code, "_actor": actor},
-                      expect_base="active", expect_resolve="work_done")
+        confirmation = {"class": FLOOR_CLASS, "leaf": leaf,
+                        "reason_code": reason_code, "_actor": actor}
+        if source_proof:
+            confirmation["_class_selection_staging_id"] = str(selection_id)
+        commit_action(conn, tenant_id, card_id, "resolve_verified", confirmation,
+                      expect_base="active", expect_resolve="work_done",
+                      staged_at=staged_at)
     return {"card_id": str(card_id), "resolve": "verified_resolved",
             "class": FLOOR_CLASS, "attested_by": actor_ref}

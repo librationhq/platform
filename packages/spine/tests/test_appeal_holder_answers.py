@@ -639,13 +639,19 @@ class Contested(_Campus):
         # member acts, #675), so 29 kinds of a seat's act staged on her
         # card; and (round two's D1 and D4) 2 places recorded on a row
         # alone: the clock answered on her card, driven through its route
-        # by C11, and the three seats a mirrored assignment names, by C12
+        # by C11, and the three seats a mirrored assignment names, by C12.
+        # RE-MEASURED 2026-11-25 (issue #528): 30 refusing, since
+        # `access.door_answered` (a shield seat's answer to a record request)
+        # joined the fold's set, and 3 card-free, since that word is
+        # card-less (card_scope's arm) and stands on no report's card; so the
+        # kinds staged on her card stay 29 (30 + 5 - 3 - 3); 5, 3 and 2 are
+        # unchanged
         from packages.spine.appeal import ROW_ONLY_SEAT_ACTS
         self.assertEqual(
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
              len(kinds), len(ROW_ONLY_SEAT_ACTS)),
-            (29, 5, 2, 3, 29, 2), "the census moved: count it again")
+            (30, 5, 3, 3, 29, 2), "the census moved: count it again")
         self.assertEqual([t for t, _c, _m in ROW_ONLY_SEAT_ACTS],
                          ["spine.escalation_tasks", "spine.assignment_states"])
         self._on_call(OPS)

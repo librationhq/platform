@@ -174,7 +174,7 @@ class VerifyResult:
     """`ok` iff every layer passed AND every event is covered by a
     verified anchor. On failure, `failed_layer` names the FIRST guarantee
     that broke — `canonical`, `chain`, `truncation` (the pinned head not
-    reached), `merkle`, `timestamp` or `coverage` — or is `unusable` when
+    reached), `merkle`, `timestamp`, `coverage` or `source` — or is `unusable` when
     not one checkpoint row can be read (P-1b), or the export nests past
     MAX_DEPTH or its seqs cannot be sorted (door 4624's A1, A4); `detail`
     says where. After
@@ -184,7 +184,7 @@ class VerifyResult:
     checkpoint K [layer] over card C's root` line per checkpoint over a
     card's root that did not verify."""
     ok: bool
-    # canonical/chain/truncation/merkle/timestamp/coverage, or `unusable`
+    # canonical/chain/truncation/merkle/timestamp/coverage/source, or `unusable`
     # when not one checkpoint row can be read (P-1b), or the export nests
     # too deep or cannot be sorted by seq (door 4624's A1, A4)
     failed_layer: str | None
@@ -449,6 +449,57 @@ def _gen_time(token_der: bytes) -> datetime | None:
         ).replace(tzinfo=timezone.utc)
     except ValueError:
         return None
+
+
+def _verify_leaf_sources(events):
+    """Check signed routing links and ratification precedence in chain order."""
+    routes, verified, legacy = {}, [], []
+    first_ratifications = {}
+    selection_classes = ("operator_attestation", "reporter_ride_back")
+    for event in events:
+        seq = event["seq"]
+        tenant, card = event["tenant_id"], event["card_id"]
+        literal = event["literal"]
+        # The producer refuses machine fallback when a ratification
+        # row exists, even if that row supplies no usable leaf.
+        if type(seq) is int and literal in ("claim.ratified", "claim.reratified"):
+            first_ratifications.setdefault((tenant, card), seq)
+        payload = event["payload"]
+        if not isinstance(payload, dict):
+            continue
+        if (literal in ("route.resolved", "route.exception")
+                and event["actor_type"] == "system_job" and type(seq) is int):
+            routes[(tenant, card, seq)] = payload
+        if literal != "verification.class_selected":
+            continue
+        selection = payload.get("class")
+        machine = selection in selection_classes and payload.get("leaf_source") == "machine"
+        if "leaf_proof_version" not in payload:
+            if machine:
+                legacy.append(f"legacy source: {selection} seq {seq!r} has no recorded routing link")
+            continue
+        version = payload["leaf_proof_version"]
+        if type(version) is not int or version != 1:
+            return f"event seq {seq!r}: unknown leaf proof version", []
+        source_seq = payload.get("leaf_seq")
+        run = payload.get("issue_class_run")
+        leaf = payload.get("leaf")
+        if (not machine or event["actor_type"] != "human" or card is None
+                or type(seq) is not int or type(source_seq) is not int
+                or not 0 < source_seq < seq
+                or not isinstance(leaf, str) or not leaf
+                or not isinstance(run, str) or not run):
+            return f"event seq {seq!r}: invalid machine selection or routing link", []
+        ratification = first_ratifications.get((tenant, card))
+        if ratification is not None and ratification < seq:
+            return (f"event seq {seq}: earlier ratification seq {ratification} "
+                    "takes precedence over machine selection", [])
+        route = routes.get((tenant, card, source_seq))
+        if (route is None or route.get("issue_class") != leaf
+                or route.get("issue_class_run") != run):
+            return f"event seq {seq}: routing seq {source_seq} does not supply this leaf and run", []
+        verified.append(f"verified source: {selection} seq {seq} uses routing seq {source_seq}")
+    return None, verified + legacy if verified else verified
 
 
 def verify_export(export: dict, *, trusted_ca_pem: bytes,
@@ -731,6 +782,11 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                 f"event seq {e['seq']!r} (card {e['card_id']!r}) is covered "
                 "by no verified checkpoint — it cannot ride inside a green "
                 "proof"))
+
+    problem, source_lines = _verify_leaf_sources(events)
+    if problem is not None:
+        return _fail("source", said(problem))
+    lines.extend(source_lines)
 
     head_note = ("head pinned and reached" if expected_head is not None else
                  "HEAD NOT PINNED — a deleted trailing card is undetectable; "

@@ -152,7 +152,13 @@ T = "00000000-0000-4000-8000-0000000000f5"
 # third card-free human act.
 _CARD_FREE_HUMAN_ACTS = frozenset({
     "emergency_handoff.artifact_ratified",
-    "emergency_handoff.artifact_revoked"})
+    "emergency_handoff.artifact_revoked",
+    # (2026-11-25, issue #528) a shield seat's answer to a record request,
+    # card-less by card_scope's existing arm (0136: `access.door_answered`
+    # with a `scope`): a person who asked at `/ask` has no card. Its own
+    # branch in `_card_free_legs` drives it through its producer,
+    # `record_requests.answer`.
+    "access.door_answered"})
 
 #: THE PRODUCTION ROOT this file sweeps. `parents[1]` is `packages/spine`.
 SPINE = pathlib.Path(__file__).resolve().parents[1]
@@ -359,6 +365,11 @@ HUMAN_ACTOR_SITES = {
     # longer strings, which this AST count does not see (its ceiling, above).
     # Measured by this sweep at #651's build: 4.
     "appeal.py": (4, ("appeal.opened", "appeal.answered", "appeal.routed")),
+    # (2026-11-25, issue #528) ONE mention (`_human`, one dict builder reused
+    # by the answer's, the pass's and the bulk answer's seals), ONE literal:
+    # a shield seat's `access.door_answered`, card-less. Measured by this
+    # sweep at #528's build: 1.
+    "record_requests.py": (1, ("access.door_answered",)),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # (and, since PR-120, a SECOND read — `triage/handoff.py`, last below)
     # `store/fold.py` is the refusal itself — the one site that ASKS the
@@ -366,6 +377,10 @@ HUMAN_ACTOR_SITES = {
     # run, which is the tooth working: the cure's own line had to be
     # classified before the pin would go green.
     "store/fold.py": (1, ()),
+    # _verify_leaf_sources reads the sealed actor_type on a machine-derived
+    # verification selection. The verification and ride-back writers are
+    # classified above. The verifier stages no literal.
+    "proof/verify.py": (1, ()),
     # `confession.py:1106` refuses a correction whose SEALED actor_type is
     # not human — the boundary, one layer above this fold.
     # ~~"notify/confession.py": (1, ()),~~ — TWO since U11f (2026-09-24):
@@ -407,6 +422,13 @@ HUMAN_ACTOR_SITES = {
 #: carries. FIXTURES, not assertions — what is asserted is the fold's answer.
 _HUMAN_ACT_PAYLOADS = {
     "report.received": {"channel": "member_web", "tier": "unverified"},
+    # issue #528: shaped as `record_requests.answer` seals it (card-less;
+    # driven by `_card_free_legs` through that producer, so this row is the
+    # shape on record, not the payload the leg stages). Its `request_ref` is
+    # a commitment under the request's salt, never the request's id.
+    "access.door_answered": {"scope": "record_request",
+                             "request_ref": "hmac-sha256-v1:" + "0" * 64,
+                             "answer_class": "proofing_needed"},
     "quarantine.readmitted": {"quarantine_id": "q-1",
                               "readmitted_by": "dean-rivera"},
     "notice.approved": {"notice_id": "n-1", "approval_id": "a-1"},
@@ -666,7 +688,18 @@ class HumanActActor(unittest.TestCase):
         The revocation needs a ratified artifact: the ratified literal sorts
         first and makes it. If that leg did not run, this one says so."""
         body = _HUMAN_ACT_PAYLOADS[literal]
-        if literal == "emergency_handoff.artifact_ratified":
+        if literal == "access.door_answered":
+            # issue #528: a question asked at `/ask` and a shield seat's
+            # answer, both through the producer (`record_requests`)
+            from packages.spine import record_requests
+            _token, request_id = record_requests.file_request(
+                self.conn, tenant_id=T, words="What do you hold about me?",
+                tripwire=False)
+            handle = "shield-officer"
+            record_requests.answer(
+                self.conn, tenant_id=T, request_id=request_id, seat=handle,
+                answer_class="proofing_needed")
+        elif literal == "emergency_handoff.artifact_ratified":
             _status, made = ratify_artifact(
                 self.conn, tenant_id=T, operator=self.operator, body=body)
             handle = made["ratified_by"]

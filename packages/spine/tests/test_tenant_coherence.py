@@ -282,8 +282,14 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 59,
-            f"the governed foreign-key count moved to {governed} (58 → 59 "
+            governed, 61,
+            f"the governed foreign-key count moved to {governed} (59 → 61 "
+            "on 2026-11-25, measured for issue #528's "
+            "anyone_can_ask_a_named_human: spine.record_requests adds two "
+            "tenancy-carrying edges into itself, each composite (tenant_id, "
+            "…) per the law — the fold (tenant_id, folded_into) and the "
+            "flood mark (tenant_id, flood_of); its tenant_id→tenants edge is "
+            "the registry's own and is not counted here. Before: 58 → 59 "
             "for REG-1's planned 0137: operator_roles adds its one composite "
             "(tenant_id,handle) edge to operators. Before: 55 → 58 "
             "on 2026-10-27, measured for PG-2: three tenancy-carrying "
@@ -447,9 +453,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 500,
+            len(triggers), 512,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(496 → 500 on 2026-11-22, measured for issue #634's 0142: one "
+            "(500 → 512 on 2026-11-25, measured for issue #528's "
+            "anyone_can_ask_a_named_human: three FKs ×4 = +12 — "
+            "record_requests→tenants and its two composite edges into "
+            "itself (the fold and the flood mark), each RI ENABLE ALWAYS like "
+            "all. Before: 496 → 500 on 2026-11-22, measured for issue #634's 0142: one "
             "FK, appeal_clocks→tenants, ×4 = +4, each RI ENABLE ALWAYS like "
             "all; the appeal clock carries no FK into spine.appeals. Before: "
             "492 → 496 for REG-1's planned 0137: one composite operator_roles "

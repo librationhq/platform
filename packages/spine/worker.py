@@ -1470,6 +1470,25 @@ def _appeal_clock(conn, *, tenant_id: str) -> dict:
         raise _Partial(exc.report, str(exc)) from exc
 
 
+def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
+    """The page organ: `sweep_pages`, whose arms are each guarded (round two
+    of #528), with its partial report kept beside the arms' errors."""
+    from packages.spine.paging import PageLanePartial  # ponytail: local; the import block is a hot file
+    try:
+        return sweep_pages(conn, tenant_id=tenant_id, window_at=window_at,
+                           now=now)
+    except PageLanePartial as exc:
+        raise _Partial(exc.report, str(exc)) from exc
+
+
+def _record_request_clock(conn, *, tenant_id: str) -> dict:
+    """The record request's clock-and-scrub organ (issue #528):
+    `record_requests.sweep`, a module-level seam like its siblings so the
+    beat's in-memory witnesses stub it by name."""
+    from packages.spine import record_requests  # ponytail: local; the import block is a hot file
+    return record_requests.sweep(conn, tenant_id=tenant_id)
+
+
 def _seal(conn, *, tenant_id: str, sign) -> dict:
     """Fold, then anchor. Folding always runs; anchoring runs only when a
     TSA signer is configured (`anchor.py`: which authority is trusted is a
@@ -1687,6 +1706,21 @@ def _verdict_errors(conn, *, tenant_id: str) -> list[str]:
         return [c for (c,) in cur.fetchall()]
 
 
+def _current_machine_selection(conn, tenant_id: str, card_id: str) -> str | None:
+    """Return the current selection's local identity if it owes a source proof."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT CASE WHEN payload->>'leaf_source' = 'machine' "
+            "AND payload ? 'leaf_proof_version' THEN staging_id::text END "
+            "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'verification.class_selected' "
+            "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+            (tenant_id, card_id),
+        )
+        row = cur.fetchone()
+        return row[0] if row is not None else None
+
+
 def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     """§5.9's ending: `(active, verified_resolved, protect_complete)` →
     `resolved_pending_proof` → the export VERIFIED against the pinned
@@ -1854,6 +1888,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     if not pending and not returning and not reentering and not closing:
         return {"resolved": 0, "returned": 0, "held": held, **enclosure,
                 **({"recalled": recalled} if recalled else {})}
+    proved_selections = set()
     try:
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "export.json")
@@ -1864,8 +1899,15 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                          or list(closing))[0]))
             with open(path, "rb") as f:
                 export_sha256 = hashlib.sha256(f.read()).hexdigest()
-            verdict = verify_export(read_export(path),
-                                    trusted_ca_pem=trusted_ca_pem)
+            bundle = read_export(path)
+            verdict = verify_export(bundle, trusted_ca_pem=trusted_ca_pem)
+            if verdict.ok:
+                proved_selections = {
+                    (e["card_id"], e["event_id"]) for e in bundle["events"]
+                    if e["literal"] == "verification.class_selected"
+                    and isinstance(e["payload"], dict)
+                    and e["payload"].get("leaf_proof_version") == 1
+                }
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
         verdict = VerifyResult(False, "export", f"{type(exc).__name__}: {exc}")
     moves = ([(card_id, "seal_proof", lambda _card: {},
@@ -1898,6 +1940,12 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                              [first, *(ln for ln in lines if card_id in ln)])})
             continue
         try:
+            if action in ("seal_proof", "close_unverified"):
+                selection = _current_machine_selection(conn, tenant_id, card_id)
+                if selection is not None and (card_id, selection) not in proved_selections:
+                    held.append({"card_id": card_id, "layer": "source",
+                                 "detail": "the verification selection has no source proof in this export"})
+                    continue
             # the checkpoint is named only for a card the guard admits
             # (a payload function runs after it): a held card holds at
             # `guard`, never at `seal`.
@@ -2195,6 +2243,12 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # its configuration.
     organ("appeal_clock",
           lambda: _appeal_clock(conn, tenant_id=tenant_id))
+    # ── a record request's own clock and scrub (issue #528, 2026-11-25) ──
+    # its OWN organ, beside the appeal's and for its reasons: before the page
+    # lane, which pages on this beat what it escalates; a missing policy row
+    # refuses here alone. No seam: the policy row is its configuration.
+    organ("record_request_clock",
+          lambda: _record_request_clock(conn, tenant_id=tenant_id))
     # ── organ 8: the page lane (the "Prep + on-call page" ruling) ──
     # AFTER the stale organ, deliberately: the breaches it pages are the
     # tasks that organ just opened, so paging before sweeping would
@@ -2204,8 +2258,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # whole — a campus that cannot say "after hours" cannot lawfully
     # page on it.
     organ("page",
-          lambda: sweep_pages(conn, tenant_id=tenant_id,
-                              window_at=window_at, now=now),
+          lambda: _page_lane(conn, tenant_id=tenant_id,
+                             window_at=window_at, now=now),
           window_at, "calendar_window (the page fires after hours)")
     # ── organ 11: page delivery (PG-1) ── AFTER the page lane, so a page
     # organ 8 wrote on this beat is delivered on this beat. No seam gate at

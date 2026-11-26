@@ -87,6 +87,11 @@ class FictionalStore:
         elif sql.startswith("SELECT c.card_id::text, n.ask_id::text"):
             if self.state == ACTIVE and self.ask_state == "lapsed":
                 self.rows = [(CARD, ASK)]
+        elif sql.startswith("SELECT CASE WHEN payload->>'leaf_source'"):
+            if args != (TENANT, CARD):
+                raise AssertionError(f"selection used the wrong scope: {args}")
+            # This fixture predates the routing-source proof, so it owes no link.
+            self.rows = [(None,)]
         elif sql.startswith("SELECT base, resolve, protect, overlay"):
             self.order.append("card lock")
             self.rows = [self.state + (False,)]
@@ -132,6 +137,8 @@ class FictionalTerminalEligibility(unittest.TestCase):
             ("_draft_work_orders", {}), ("sweep_stale", {}), ("_mark_beat", None),
             # issue #634: the appeal clock's organ, stubbed like its siblings
             ("_appeal_clock", {}),
+            # issue #528: the record request's clock organ, the same
+            ("_record_request_clock", {}),
             ("complete_recalls", 0), ("_corrected", {}), ("_verdict_errors", []),
             ("rest_holds", []), ("_stop_requested", False),
         ):
