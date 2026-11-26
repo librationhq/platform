@@ -1,8 +1,8 @@
 """Attack on pull request #992 (issue 990, the migration ledger, slice 1), the floor's lens.
 
-The ledger loader `_ledgers()` in `test_migrations.py` promises: "Refuses, naming the file and the cure, every
-ledger it cannot read whole ... A refusal is an AssertionError, so every test that reads the ledgers fails rather
-than errors." The change's own witnesses hold the same line: "an ERROR is not a refusal".
+The ledger loader `_ledgers()` in `test_migrations.py` refuses each ledger it cannot read whole, a parse the TOML
+reader cannot finish included, as one AssertionError that names the file and its cure, so the tests that read the
+ledgers fail rather than error. The change's own witnesses hold the same line: "an ERROR is not a refusal".
 
 Each case here copies the module, its helper and the migration corpus into a temporary tree, plants one migration
 numbered after the copied corpus's highest (a plain one, with no weakening) and its ledger, and calls `_ledgers()` in
@@ -64,18 +64,17 @@ def _plant_and_load(ledger_text: str) -> dict:
 class TheLedgerLoaderRefusesByName(unittest.TestCase):
     def test_control_a_ledger_that_does_not_parse_is_refused_by_name(self):
         """The probe's own control: the case the change witnesses (L1) reaches the refusal through this probe,
-        so the open case below is not failing for a reason of the probe's own."""
+        so the case below is judged by the same probe."""
         got = _plant_and_load("weakenings = [\n")
         self.assertEqual(("AssertionError", True), (got["raised"], got["names_the_file"]), got)
 
     def test_OPEN_a_ledger_tomllib_cannot_finish_is_refused_by_name_not_raised(self):
-        """OPEN. A ledger whose integer has more digits than Python converts (the 4300-digit limit), or whose
-        arrays nest past the recursion limit, is not refused as the loader promises: `tomllib.loads` raises
-        ValueError or RecursionError, and `_ledgers()` catches only TOMLDecodeError
-        (packages/spine/tests/test_migrations.py, `_ledgers`, the `try: data = tomllib.loads(text)` block). Every
-        test that reads the ledgers then ERRORS with a traceback that names no file, which the change's own
-        witnesses call "not a refusal". OPEN, not blocking: the floor stays red and admits nothing, so nobody is
-        worse off than on main; the condition (a ledger written to defeat the parser) is one nobody supports.
+        """A ledger whose integer has more digits than Python converts (the 4300-digit limit), or whose arrays
+        nest past the recursion limit, makes `tomllib.loads` raise ValueError or RecursionError; the loader
+        refuses it by name like any ledger that does not parse. Round one found it raised instead, so every test
+        that reads the ledgers ERRORED naming no file (an open finding: the floor stayed red and admitted
+        nothing); the cure round's `_ledgers` catches both. Read the test's name as that history: it is kept
+        because the pull request names it.
         """
         cases = {
             "an integer of 5001 digits": "always_triggers = 1" + "0" * 5000 + "\n",
