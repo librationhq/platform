@@ -8,14 +8,14 @@ else:
     import suite  # road/check-fast runs as a script
 
 
-CI_LOCK = "road/requirements.txt"
+LOCKS = ("road/requirements.txt", "packages/spine/requirements-runtime.txt")
 OPTIONS = {"--require-hashes", "--only-binary=:all:"}
 PIN = re.compile(r"([A-Za-z0-9_.-]+)(?:\[[A-Za-z0-9_,.-]+\])?==([0-9][A-Za-z0-9_.!+-]*)")
 HASH = re.compile(r"--hash=sha256:[0-9a-f]{64}")
 IMAGE = re.compile(r"[^@\s]+@sha256:[0-9a-f]{64}")
 
 
-def locked_packages(path):
+def locked_wheels(path):
     options = set()
     pins = {}
     # pip joins continued lines before stripping whitespace-delimited inline comments.
@@ -34,10 +34,14 @@ def locked_packages(path):
         name = re.sub(r"[-_.]+", "-", pin[1]).lower()
         if name in pins:
             raise ValueError(f"{path.name} repeats {name}")
-        pins[name] = pin[2]
+        pins[name] = (pin[2], {word.removeprefix("--hash=sha256:") for word in words[1:]})
     if options != OPTIONS or not pins:
         raise ValueError(f"{path.name} needs pinned wheels and hash-required installation")
     return pins
+
+
+def locked_packages(path):
+    return {name: version for name, (version, _) in locked_wheels(path).items()}
 
 
 def external_images(dockerfile):
@@ -81,10 +85,11 @@ def external_images(dockerfile):
 
 def check_locks(tree):
     tree = Path(tree)
-    try:
-        locked_packages(tree / CI_LOCK)
-    except (OSError, ValueError) as exc:
-        return "FAIL", f"{CI_LOCK}: {exc}"
+    for name in LOCKS:
+        try:
+            locked_packages(tree / name)
+        except (OSError, ValueError) as exc:
+            return "FAIL", f"{name}: {exc}"
     try:
         images = external_images((tree / "Dockerfile").read_bytes().decode("utf-8"))
     except (OSError, ValueError) as exc:
@@ -97,4 +102,4 @@ def check_locks(tree):
         return "FAIL", "the test database image must be a static image reference with a SHA-256 digest"
     if not IMAGE.fullmatch(database):
         return "FAIL", "the test database image needs a SHA-256 digest"
-    return "ok", "the CI lock requires wheel hashes and the base and test database images carry digests"
+    return "ok", "both Python locks require wheel hashes and the base and test database images carry digests"

@@ -841,18 +841,41 @@ class DependencyLocks(Tmp):
         put(self.dir, f"{suite.TESTS}/db_util.py", self.service)
         import dependencies
         self.dependencies = dependencies
-        put(self.dir, "road/requirements.txt", self.options + self.pin)
+        for name in dependencies.LOCKS:
+            put(self.dir, name, self.options + self.pin)
         self.images = "FROM node:26-slim@sha256:" + "a" * 64 + " AS console\nFROM python:3.14-slim@sha256:" + "b" * 64 + "\n"
         put(self.dir, "Dockerfile", self.images)
 
     def test_every_python_pin_requires_a_hash(self):
         self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
-        path = "road/requirements.txt"
-        put(self.dir, path, self.options + self.pin + "another-example==2.0\n")
-        verdict, message = self.dependencies.check_locks(self.dir)
-        self.assertEqual(verdict, "FAIL")
-        self.assertIn(path, message)
-        self.assertIn("hash", message)
+        for path in self.dependencies.LOCKS:
+            with self.subTest(path=path):
+                put(self.dir, path, self.options + self.pin + "another-example==2.0\n")
+                verdict, message = self.dependencies.check_locks(self.dir)
+                put(self.dir, path, self.options + self.pin)
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn(path, message)
+                self.assertIn("hash", message)
+
+    def test_actual_image_inventory_must_match_the_runtime_lock(self):
+        import shipping_image
+        expected = {"example": "1.0", "test-pkg": "2"}
+        installed = [["Example", "1.0"], ["Test_Pkg", "2"], ["pip", "26"]]
+        shipping_image.check_inventory(expected, installed)
+        for wrong in (installed[1:], installed + [["httpx", "1"]], [["Example", "9"], *installed[1:]],
+                      [*installed, ["example", "1.0"]]):
+            with self.subTest(wrong=wrong), self.assertRaises(shipping_image.PackageMismatch):
+                shipping_image.check_inventory(expected, wrong)
+
+    def test_image_wheel_receipts_require_each_exact_locked_artifact(self):
+        import shipping_image
+        wheel = "a" * 64
+        expected = {"example": ("1", {wheel})}
+        shipping_image.check_receipt(expected, [["Example", "1", wheel]])
+        for receipt in (None, [], [["example", "2", wheel]], [["example", "1", "b" * 64]],
+                        [["example", "1", wheel], ["example", "1", wheel]]):
+            with self.subTest(receipt=receipt), self.assertRaises(ValueError):
+                shipping_image.check_receipt(expected, receipt)
 
     def test_each_base_image_needs_a_digest(self):
         for digest in ("a" * 64, "b" * 64):
@@ -1350,7 +1373,8 @@ class Fast(Tmp):
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
             put(tree, "road/path_map.toml", fh.read())
         put(tree, ".github/CODEOWNERS", codeowners.render(tier.load_map()))
-        put(tree, "road/requirements.txt", DependencyLocks.options + DependencyLocks.pin)
+        for path in ("road/requirements.txt", "packages/spine/requirements-runtime.txt"):
+            put(tree, path, DependencyLocks.options + DependencyLocks.pin)
         put(tree, f"{suite.TESTS}/db_util.py", DependencyLocks.service)
         put(tree, "Dockerfile", "FROM node:26-slim@sha256:" + "a" * 64 + "\n"
             + "FROM python:3.14-slim@sha256:" + "b" * 64 + "\n")
@@ -1737,7 +1761,7 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 5), ("checks.yml", 14)):
+        for name, scripts in (("road.yml", 5), ("checks.yml", 15)):
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -1746,6 +1770,23 @@ class Workflows(Tmp):
             self.assertEqual(len(re.findall(r"^permissions: \{\}$", text, re.M)), 1, name)
             for script in runs:  # a shell variable is always inside double quotes
                 self.assertNotIn("$", re.sub(r'"[^"]*"', "", script), script)
+
+    def test_the_required_hosted_fixed_job_verifies_the_shipping_image_after_the_shared_phases(self):
+        text = workflow("checks.yml")
+        fixed = text.split("\n  fixed:\n", 1)[1].split("\n  checks:\n", 1)[0]
+        self.assertIn("    if: needs.tier.outputs.run_fixed == 'true'\n", fixed)
+        self.assertIn("    runs-on: ubuntu-latest\n", fixed)
+        self.assertNotRegex(fixed, r"(?m)^    continue-on-error:")
+        fixed_steps = steps(fixed)
+        shipping = [[line for line in step if line.strip()] for step in fixed_steps
+                    if run_of(step) == "python3 road/shipping_image.py ."]
+        self.assertEqual(shipping, [["      - name: Verify the built shipping image",
+                                      "        run: python3 road/shipping_image.py ."]])
+        self.assertEqual([run_of(step) for step in fixed_steps if run_of(step)][-3:],
+                         ["python3 road/suite.py fixed --tree .", "npx vitest run", "python3 road/shipping_image.py ."])
+        aggregate = text.split("\n  checks:\n", 1)[1]
+        self.assertIn("    needs: [tier, fast, suite, fixed]\n", aggregate)
+        self.assertIn("        run: python3 road/decide.py verdict --jobs fast,suite,fixed\n", aggregate)
 
     def test_where_the_changes_code_runs_no_checkout_keeps_its_credentials(self):
         checkouts = [step for step in steps(workflow("checks.yml")) if any("uses: actions/checkout@" in line for line in step)]

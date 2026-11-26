@@ -397,9 +397,8 @@ life) reusing the same four objects; **Perception's build begins only on the
 founder's wedge-proof judgment** (Goal §9), inheriting the baselines that have
 been accumulating since pilot week one.
 
-*Cross-phase standing items:* dependency register live from Phase 1 (E5.7);
-interim logs per §18 until the product proof log exists, then migrate and
-seal; **Judge-Agent charter written before any feature that judges a person —
+*Cross-phase standing items:* interim logs per §18 until the product proof log
+exists, then migrate and seal; **Judge-Agent charter written before any feature that judges a person —
 no such feature exists in Phases 1–4 by design** (reliability scores,
 submission limits, and kin are deliberately absent); design-partner
 requirements checklist = DPA (school-official) + HECVAT + VPAT + named-humans

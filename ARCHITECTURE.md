@@ -1893,8 +1893,8 @@ library is a pinned evaluated dependency (cures SEC-2):** a multi-IdP SP must
 verify that an assertion's issuing IdP entityID is the one **bound to the
 tenant** (an assertion from IdP-A can never authenticate into tenant B), plus
 full `Audience`/`Recipient`/`InResponseTo`/`NotOnOrAfter` + replay-cache
-validation; the XSW/canonicalization-hardened library is named in the
-dependency register from day one with negative oracle tests (XSW-forged and
+validation; the XSW/canonicalization-hardened library enters the runtime
+dependency lock when added, with negative oracle tests (XSW-forged and
 cross-tenant assertions must fail) — SAML XML-signature-wrapping is a live
 2025–26 class. `coordinator_relay` reports carry an **authenticated coordinator
 identity** and an `attributed-by-coordinator` reporter_ref that is never
