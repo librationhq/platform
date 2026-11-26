@@ -9,9 +9,12 @@ above it, before any code:
     it.fails('an act whose answer was lost is not offered again', async () => { ... })
 
 Ordinary comment lines may stand above or between them. A test may expect to fail; no web test may be skipped,
-left to do, or run alone (`.only`), as `test_suite_integrity.py` refuses a skipped Python test; and every web
-test the files register must be collected by vitest, as `test_suite_integrity.py` refuses a Python test that is
-defined and never collected.
+left to do, or run alone (`.only`), as `test_suite_integrity.py` refuses a skipped Python test.
+
+WHAT THE COUNT KEEPS, and no more (it does not claim that every web test is counted): a web test registered
+through vitest's own names, in the files the census reads, that vitest then does not collect is refused at its
+line, as `test_suite_integrity.py` refuses a Python test defined and never collected; and a call through another
+binding named like the API is refused. It does not catch deliberate indirection (see "What it cannot see").
 
 `read_marks(source, path)` answers as `road/expected_failures.read_marks` does: {test ID: Mark(condition, paths)}
 with the road's own `Mark`. It raises ValueError for a malformed mark, and also for any shape in the file the
@@ -27,7 +30,9 @@ THE READER IS TYPESCRIPT'S OWN PARSER AND BINDER, the TypeScript `web/` installs
 run by `node`. So a comment, a string, a template, a regular expression and JSX text are told apart as the
 compiler tells them apart, a call split over lines is one call, a file TypeScript cannot parse is refused, never
 read as empty, and a name is vitest's only where TypeScript finds no binding of the file's own for it (vitest's
-globals are injected, `globals: true`) or binds it to an import from `vitest`. Without `node` or that TypeScript
+globals are injected, `globals: true`) or binds it to an import from `vitest`. An ambient declaration (`declare
+const it`, or one in a declaration file under `web/`) is no binding: the build erases it, and at run time the
+name is vitest's global, so its calls are registrations like any other. Without `node` or that TypeScript
 the reader raises RuntimeError; it never answers "no marks".
 
 The forms it knows are vitest 4.1.12's (`web/node_modules/@vitest/runner/dist/tasks.d-*.d.ts`:
@@ -40,8 +45,15 @@ options reach its tests; `TestContext.skip` skips at run time). vitest 4.1.12 ha
 calling one fails to collect, and the comparison reports it.
 
 What it refuses rather than guesses, in a test file (each is a refusal in `census`, so the guard fails on it):
+- a call through a binding named `it`, `test`, `describe` or `suite` that is not vitest's (the `test` vitest
+  hands a describe body, a local that parks every `it`, a parameter, a binding taken from `globalThis`): called
+  directly, after modifiers of vitest's chain (`test.each(...)(...)`, `it.skip(...)`), or as a template's tag.
+  The reader cannot read such a test, and if vitest never collects it, it never runs and nothing else says so;
+  the refusal says to rename the binding or call vitest's own. Reading a field through such a name
+  (`for (const test of CASES)` and `test.name`), a field named `test`, and `typeof it` are not calls;
 - a reference to vitest's `it`, `test`, `describe` or `suite` that is not a direct call (an alias, an argument,
-  a value), a modifier it does not know (`it.extend`, `it.describe`), `globalThis.it`, `it['fails']`, an import
+  a value), a modifier it does not know (`it.extend`, `it.describe`), `globalThis.it` (also under parentheses,
+  `as`, `satisfies` or `!`), `it['fails']`, an import
   of them under another name, a namespace or default import of vitest, an import of `vitest/suite` or
   `@vitest/runner` (they export the task collectors), a re-export of vitest, and an import of one of those four
   names from a module that is not vitest;
@@ -57,12 +69,16 @@ What it refuses rather than guesses, in a test file (each is a refusal in `censu
 - mark lines above anything that is not a marked test, mark words in a block comment or after code on a line,
   and a line that begins `EXPECTED_FAILURE` in any other shape.
 
-Every other script under `web/` (outside `node_modules`, `.cache`, `dist`) is read by the same parser. One that
-uses vitest's API (imports or re-exports from `vitest`, or names vitest's injected `it`, `test`, `describe` or
-`suite`) is held to the test files' rules, and refused if it registers, hides or skips a test there: vitest does
-not collect it, so its tests never run, or run from whichever test file imports it, where no mark line can stand
-above them. A script that does not use vitest's API is product code: only the word `EXPECTED_FAILURE` in it is
-refused, so a field named `only` or a function named `describe` is its own business.
+THE SCOPE of the test files' rules, the refusal of calls through other bindings among them: the files vitest
+collects, and every other script under `web/` (outside `node_modules`, `.cache`, `dist`; read by the same
+parser) that uses vitest's API: imports or re-exports from `vitest`, names vitest's injected `it`, `test`,
+`describe` or `suite`, or reaches one of them through `globalThis` by name (`globalThis.it`, a cast of it,
+`globalThis['it']`, `const { it } = globalThis`). Such a script is refused if it registers, hides or skips a
+test: vitest does not collect it, so its tests never run, or run from whichever test file imports it, where no
+mark line can stand above them. A script that does none of that is product code: only the word
+`EXPECTED_FAILURE` in it is refused, so a field named `only`, or a function named `describe` that it calls, is
+its own business. A dead test cannot hide in product code by any route the reader knows: registering a vitest
+test there needs vitest's API, which puts the script in scope; the routes it does not know are A and B below.
 
 THE COMPARISON WITH VITEST (`compare`). vitest's collection (`Vitest.collect`) runs no test and no hook; it runs
 module code, setup files and describe bodies, and places each test at its registration's line. The reader gives
@@ -77,16 +93,23 @@ vitest collects as skipped, todo or only, or as expected to fail with no mark ov
 expected failures, or over a different number of them; a file one of the two reads and the other does not; a
 module vitest could not collect; and more than one vitest project.
 
-What it cannot see, said so nobody reads it as more:
-- a skip at run time through a name the reader does not know: the test context's `skip` reached by a computed
-  key held in a variable, a hook that sets a task's mode, or a script that does not import vitest and calls
-  `.skip()` on a context it was handed as `any`. vitest's collection does not see these either: they happen when
-  the test runs;
+What it cannot see, said so nobody reads it as more (each is deliberate indirection, or happens at run time;
+the census of sources does not close it, and the reviewer of a change is there for it):
+- A. vitest's global reached through a variable that holds `globalThis` (`const g = globalThis as any`, then
+  `if (cond) g.test(...)`), or through `Reflect.get(globalThis, ...)` or `globalThis[name]`. Not closed: it would
+  mean refusing every `.test(` property call (main holds a lawful regular expression's `.test(` in
+  `web/src/a11y.test.tsx`) or following aliases through the code;
+- B. a helper the census never reads (outside `web/`) that registers tests, called from a test file under a
+  false condition. Called unconditionally it IS refused: vitest places its test at the call, a line with no
+  registration;
 - the right number of tests where the reader cannot count them (a loop, a function called twice, a table held
   in a variable): the comparison then asks only for at least one, so a loop over a list a change shortens from
   three to one still passes;
 - registrations whose lines overlap (two on one line) are compared as one group: when their counts are unknown,
   one never collected beside one collected twice is not seen;
+- a skip at run time through a name the reader does not know: the test context's `skip` reached by a computed
+  key held in a variable, a hook that sets a task's mode, or a script that does not import vitest and calls
+  `.skip()` on a context it was handed as `any`. vitest's collection does not see these either;
 - anything a test does once it runs, and tests that are not vitest's (a script run by `node:test`, say);
 - the count of expected failures agrees with vitest's summary line only when the suite is green (vitest counts
   a cured expected failure as failed).
@@ -556,16 +579,41 @@ function readFile(path, text) {
     return true
   }
   // `it`, `test`, `describe` or `suite` where the name is vitest's: bound by nothing in the file (the injected
-  // global), or bound to an import of that same name from vitest. Otherwise null.
+  // global), or bound to an import of that same name from vitest. Otherwise null. An ambient declaration
+  // (`declare const it`, or one in a declaration file) is no binding: the build erases it, and at run time the
+  // name is vitest's global.
+  const ambient = (d) => (d.flags & ts.NodeFlags.Ambient) !== 0 || d.getSourceFile().isDeclarationFile
   const vitestRoot = (id) => {
     if (!ts.isIdentifier(id) || !ROOTS.has(id.text)) return null
     const sym = ts.isShorthandPropertyAssignment(id.parent) && id.parent.name === id
       ? checker.getShorthandAssignmentValueSymbol(id.parent) : checker.getSymbolAtLocation(id)
-    const decls = (sym && sym.declarations) || []
+    const decls = ((sym && sym.declarations) || []).filter((d) => !ambient(d))
     if (decls.length === 0) return id.text
     const fromVitest = (d) => ts.isImportSpecifier(d) && vitestModule(d.parent.parent.parent.moduleSpecifier.text)
       && (d.propertyName || d.name).text === id.text
     return decls.every(fromVitest) ? id.text : null
+  }
+  // Whether a name is used as a registration would use it: called directly, called after modifiers vitest's
+  // chain knows (`test.each(...)(...)`, `it.skip(...)`), or as a template's tag. Reading a field is not.
+  const CHAIN = new Set([...NEUTRAL, ...TABLES, ...CONDITIONS, ...HIDES, 'fails'])
+  const calledAsRegistration = (id) => {
+    let node = id, last
+    for (;;) {
+      const p = node.parent
+      if ((ts.isParenthesizedExpression(p) || ts.isNonNullExpression(p)) && p.expression === node) { node = p; continue }
+      if (ts.isPropertyAccessExpression(p) && p.expression === node && CHAIN.has(p.name.text)) { last = p.name.text; node = p; continue }
+      if (ts.isCallExpression(p) && p.expression === node) {
+        if (TABLES.has(last) || CONDITIONS.has(last)) { last = '(…)'; node = p; continue }
+        return true
+      }
+      return ts.isTaggedTemplateExpression(p) && p.tag === node
+    }
+  }
+  // `globalThis` (or `window`, `global`, `self`) under parentheses, `as`, `satisfies`, `!` or a type assertion.
+  const isGlobalObject = (e) => {
+    while (e && (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isSatisfiesExpression(e)
+                 || ts.isNonNullExpression(e) || ts.isTypeAssertionExpression(e))) e = e.expression
+    return !!e && ts.isIdentifier(e) && GLOBALS.has(e.text)
   }
   const inType = (id) => {
     let p = id.parent
@@ -670,22 +718,30 @@ function readFile(path, text) {
       if (vitestRoot(n)) {
         facts.uses_vitest = true
         if (!inType(n)) onRoot(n)
+      } else if (!inType(n) && calledAsRegistration(n)) {
+        refuse(n, 'unreadable', `\`${n.text}\` here is not vitest's (a parameter, a local, a binding taken from globalThis), yet it is called as a test is registered: the census cannot read that test, and if vitest never collects it, it never runs and nothing says so. Rename the binding, or call vitest's own \`${n.text}\``)
       }
     } else if (ts.isPropertyAccessExpression(n)) {
       const name = n.name.text
       if (MODIFIERS.has(name) && !vitestRoot(leftmost(n.expression))) {
         refuse(n.name, 'unreadable', `\`.${name}\` on something that is not vitest's test API (a runtime skip through the test context, or an alias): the census cannot follow it`)
       }
-      if (ROOTS.has(name) && ts.isIdentifier(n.expression) && GLOBALS.has(n.expression.text)) {
-        refuse(n, 'unreadable', `\`${n.expression.text}.${name}\`: the census reads vitest's API only by its own name`)
+      if (ROOTS.has(name) && isGlobalObject(n.expression)) {
+        facts.uses_vitest = true
+        refuse(n, 'unreadable', `\`globalThis.${name}\` (or a cast of it): the census reads vitest's API only by its own name`)
       }
     } else if (ts.isElementAccessExpression(n)) {
       const a = n.argumentExpression
+      if (a && ts.isStringLiteralLike(a) && ROOTS.has(a.text) && isGlobalObject(n.expression)) facts.uses_vitest = true
       if (a && ts.isStringLiteralLike(a) && (MODIFIERS.has(a.text) || ROOTS.has(a.text))) {
         refuse(n, 'unreadable', `\`['${a.text}']\`: a computed ${a.text} the census cannot follow (a skip?)`)
       }
     } else if (ts.isBindingElement(n)) {
       const name = n.propertyName || n.name
+      const holder = n.parent.parent
+      if (ts.isIdentifier(name) && ROOTS.has(name.text) && ts.isVariableDeclaration(holder) && isGlobalObject(holder.initializer)) {
+        facts.uses_vitest = true  // a binding taken from globalThis is vitest's global under the file's own name
+      }
       if (ts.isIdentifier(name) && MODIFIERS.has(name.text)) {
         refuse(n, 'unreadable', `destructures \`${name.text}\` (the test context's skip?): the census cannot follow it`)
       }

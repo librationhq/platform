@@ -26,7 +26,12 @@ classes that compare with vitest also have vitest collect their planted tree; th
 - the lines above a test that is not marked (a cured test that kept them), above a `describe`, or in a block
   comment or after code on the same line;
 - mark-shaped text in a string, a template or JSX text taken for a mark, and a real mark missed behind one;
-- `it.fails` reached through an alias, a wrapper, a loop, an import under another name, `globalThis`;
+- `it.fails` reached through an alias, a wrapper, a loop, an import under another name, `globalThis` (also
+  through a cast);
+- a test registered through a binding named like the API that is not vitest's (the `test` vitest hands a
+  describe body, a local that parks every `it`, a parameter, a binding taken from `globalThis`), which vitest may
+  never collect: refused at its line. An ambient `declare` is no binding, so its calls are compared like any
+  other. Reading a field through such a name, a field named `test`, and `typeof it` stay lawful;
 - a mark or a test in a file vitest does not collect (a `.ts`, `.js` or `.mjs` file, a `.spec` file, a test
   outside `web/src`), and the reverse: product code that merely names a field `only` or a function `describe`
   taken for vitest's API;
@@ -756,7 +761,7 @@ class ShadowedBindingTest(AgreementMixin, unittest.TestCase):
                 refused = _refused(census, f"web/src/shadow{i}.test.tsx")
                 self.assertEqual([r.line for r in refused if "not vitest's" in r.words], [line],
                                  [str(r) for r in refused])
-                self.assertIn("rename the binding", refused[0].words)
+                self.assertIn("rename the binding", refused[0].words.lower())
         for shape, (_planted, path, line) in self.AMBIENT.items():
             with self.subTest(shape=shape):
                 self.assertEqual(_refused(census, path), [])
