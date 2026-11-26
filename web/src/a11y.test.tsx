@@ -109,6 +109,11 @@ const CONSOLE_READS: Record<string, unknown> = {
   '/api/console/escalations': { escalations: [] },
   '/api/console/quarantine': { quarantined: [] },
   '/api/console/dispatch': { pages: [], assignments: [] },
+  // issue 528: the shield seats' record requests (an empty list)
+  '/api/console/record-requests': {
+    requests: [], floods: [], second_seat: true,
+    reference_is: 'a reference for finding the request, never proof of identity',
+  },
 }
 
 function mockConsoleReads() {

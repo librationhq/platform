@@ -772,16 +772,17 @@ class RoundThree(base._Campus):
         leaves; beyond the declared L6, which names only the acts recorded
         on a row alone). One row of her first contest is staged twenty
         seconds ahead. dean-rivera takes that contest over and answers it;
-        both acts are dragged to that moment (`_stage_under_the_lock`), and
-        the worker's fold seals them, before her second contest. Her second
-        contest is opened while the moment is still ahead, so the sequence
-        places dean-rivera's acts before it and routing skips it (nobody
-        holds it: the other two seats acted on her card). Then the clock
-        passes the moment: by the moment the acts read AFTER her second
-        contest, and dean-rivera takes it over and answers it. The chain a
-        stranger reads shows dean-rivera answering her first contest
-        before her second opened, and answering her second.
-        EXPECTED_FAILURE: #813, a staged act whose recorded moment was ahead of the clock is read in the order the chain sealed it, after the clock has passed that moment too
+        both acts are dragged to that moment (`_stage_under_the_lock`, the
+        keeper of 0143), and staged before her second contest; the worker's
+        fold seals only what is due (#482, slice W), so his acts wait. Her
+        second contest is opened while the moment is still ahead, so the
+        sequence places dean-rivera's acts before it and routing skips it
+        (nobody holds it: the other two seats acted on her card). Then the
+        clock passes the moment and the fold seals his acts AFTER her second
+        contest, the order of their moment, which the reading follows too;
+        and dean-rivera, the seat that answered her first contest, takes her
+        second over and answers it.
+        EXPECTED_FAILURE: #813, the seat that answered her first contest neither holds nor answers her second once the clock has passed a moment ahead that dated its acts
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         self._on_call(OPS)
@@ -803,7 +804,7 @@ class RoundThree(base._Campus):
             "SELECT max(created_at) FROM spine.event_staging WHERE "
             "tenant_id = %s AND payload->>'appeal_id' = %s AND "
             "payload->'_actor'->>'ref' = %s", T1, first, DEAN)
-        self._fold()                      # the beat seals her first contest
+        self._fold()                      # the beat: his acts, ahead, wait
         self._not_campus(OPS, card)
         self._stage_act(card, "notice.approved",
                         {"notice_id": str(uuid.uuid4())},
@@ -822,15 +823,15 @@ class RoundThree(base._Campus):
                             "fixture: the clock never passed the moment")
             base.time.sleep(0.2)
         self._fold()
-        [(sealed_first,)] = self._q(
-            "SELECT x.seq < o.seq FROM spine.events x, spine.events o "
+        [(sealed_after,)] = self._q(
+            "SELECT x.seq > o.seq FROM spine.events x, spine.events o "
             "WHERE x.tenant_id = %s AND x.literal = 'appeal.answered' "
             "AND x.payload->>'appeal_id' = %s AND x.actor_ref = %s "
             "AND o.tenant_id = %s AND o.literal = 'appeal.opened' "
             "AND o.payload->>'appeal_id' = %s", T1, first, DEAN, T1, again)
-        self.assertTrue(sealed_first, "fixture: the chain does not seal her "
-                                      "first contest's answer before her "
-                                      "second contest")
+        self.assertTrue(sealed_after, "fixture: the chain does not seal her "
+                                      "first contest's answer after her "
+                                      "second contest, in its moment's order")
         took = self._take(DEAN, again)
         answered = self._answer(DEAN, again)
         self.assertFalse(

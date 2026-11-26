@@ -192,6 +192,12 @@ HUMAN_ACT_LITERALS = frozenset({
     "notice.resolved",         # notify/lifecycle.py — a human ends it
     "correction.issued",       # notify/correction.py — the confession's root
     "restore_reach.resolved",  # notify/restore_reach.py — the last inch
+    # record_requests.py (issue #528, 2026-11-25) — a shield seat's answer to
+    # a person who asked what the campus holds or did about her, its pass to
+    # the backup, and its bulk answer to a flood: card-less, and a named
+    # seat's alone. An answer to her with nobody's name on it is the F5
+    # defect at the one door that promises her a named human.
+    "access.door_answered",
     # verification.py (ARC 4a, 2026-09-02) — §5.4's verification FLOOR: a
     # named operator attests that finished work holds, and the card's
     # resolve axis takes its LAST edge (work_done → verified_resolved).
@@ -425,10 +431,21 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
             # order to the values they drew, and the meaningful order of two
             # different transactions is the clock. Within one transaction the
             # clock is a constant and the sequence is the whole answer.
+            #
+            # **ONLY WHAT IS DUE (#482, slice W).** Every event this fold
+            # seals carries `recorded_at` = this transaction's `now()`
+            # (0002), and 0127 refuses for good a sealed row whose staged
+            # moment is later than its event's `recorded_at`
+            # (`eh_predecessor_stage`, `eh_artifact_proof`). A row dated
+            # after this fold began (a staging transaction that began after
+            # it and committed before this read; a moment a loader named
+            # ahead of the clock) waits for the next fold. Equal moments are
+            # due: a pass that stages and folds in one transaction seals.
             cur.execute(
                 "SELECT staging_id, card_id, literal, payload "
                 "FROM spine.event_staging WHERE tenant_id = %s "
-                "AND folded = false ORDER BY created_at, staging_seq",
+                "AND folded = false AND created_at <= now() "
+                "ORDER BY created_at, staging_seq",
                 (tenant_id,))
             rows = cur.fetchall()
             for staging_id, card_id, literal, payload in rows:

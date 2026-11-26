@@ -952,6 +952,34 @@ _OWED = ("SELECT h.episode_id FROM spine.emergency_handoffs h WHERE h.tenant_id=
          " AND h.phase<>'human_confirmed' AND (" + _LATE + " OR (h.origin_basis='discovery_only' AND "
          + _EARLIER + "<h.origin_at))"
          " ORDER BY coalesce(h.first_due_at,h.origin_at),h.origin_at,h.episode_id LIMIT %s")
+#: Pass 1e (#482, slice W; the migration
+#: `a_callback_ahead_of_the_clock_is_handed_to_a_human`): an episode still
+#: waiting on a callback whose staged moment is AHEAD of the database's clock
+#: (a clock that ran ahead and stepped back) and that an earlier beat already
+#: saw waiting: its last observation is older than this run of the organ. The
+#: fold seals that callback only once the clock reaches its moment, and its
+#: first deadline is dated from that moment, so without this pass nothing
+#: would reach her or a human meanwhile. A callback that only waited one fold
+#: (committed inside a fold's own window) is dated in the past and never
+#: matches. Nominated first, before any pass that moves the episode.
+_AHEAD = ("SELECT h.episode_id FROM spine.emergency_handoffs h WHERE h.tenant_id=%s"
+          " AND h.phase IN ('waiting_proof','queued') AND h.origin_basis='callback_stage'"
+          " AND h.origin_at>clock_timestamp() AND h.last_observed_at<%s"
+          " ORDER BY h.origin_at,h.episode_id LIMIT %s")
+#: Pass 1e, its second arm: the same episode whose last observation is itself
+#: AHEAD of the database's clock. Her render and her discovery were both
+#: stamped while the clock ran ahead, and it stepped back: no beat's start is
+#: later than that observation, so the first arm never takes her, and nothing
+#: else writes the episode until the clock passes it again. On a clock that
+#: never goes back no observation is ahead of a later reader: every
+#: `last_observed_at` is a guard's own `clock_timestamp()`, read inside the
+#: writing transaction before its commit, and a caller cannot name one. 0127's
+#: own `clock_uncertain` condition (the clock behind the last observation)
+#: admits the move.
+_AHEAD_STEPPED = ("SELECT h.episode_id FROM spine.emergency_handoffs h WHERE h.tenant_id=%s"
+                  " AND h.phase IN ('waiting_proof','queued') AND h.origin_basis='callback_stage'"
+                  " AND h.origin_at>clock_timestamp() AND h.last_observed_at>clock_timestamp()"
+                  " ORDER BY h.origin_at,h.episode_id LIMIT %s")
 # Pass 3 is three bounded arms, in order (Decision A3), so no arm starves
 # another; inside each, rows whose last recorded lookup is still
 # unavailable/conflict sink behind the fresh.
@@ -1141,6 +1169,26 @@ def _clock(conn, t, ep, out):
         phase, manual = cur.execute("SELECT phase,manual_reason FROM spine.emergency_handoffs"
                                     " WHERE tenant_id=%s AND episode_id=%s", (t, ep)).fetchone()
         if phase in _LIVE or manual in _RECOVERABLE:
+            _manual(cur, t, ep, "clock_uncertain", out)
+
+
+def _ahead(conn, t, ep, began, out):
+    """Pass 1e: one episode whose callback is still ahead of the clock after
+    a beat, or whose last observation is itself ahead of the clock (either
+    arm), re-read under PRE(t) and ROWS(ep) and handed to a human as
+    `manual_required / clock_uncertain` (the guard admits it only while the
+    origin is ahead of the moment of the write, or the moment is behind the
+    last observation). The page follows in pass 5 by the existing rule; a
+    re-read that finds it moved writes nothing."""
+    with conn.transaction(), conn.cursor() as cur:
+        _pre(cur, t)
+        _rows(cur, t, ep)
+        row = cur.execute("SELECT 1 FROM spine.emergency_handoffs h WHERE h.tenant_id=%s AND h.episode_id=%s"
+                          " AND h.phase IN ('waiting_proof','queued') AND h.origin_basis='callback_stage'"
+                          " AND h.origin_at>clock_timestamp()"
+                          " AND (h.last_observed_at<%s OR h.last_observed_at>clock_timestamp())",
+                          (t, ep, began)).fetchone()
+        if row is not None:
             _manual(cur, t, ep, "clock_uncertain", out)
 
 
@@ -1597,6 +1645,9 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     with conn.cursor() as cur:  # R1: the enclosure, before any nomination or write
         assert_session_tenant(cur, t)
         _fictional(cur, t)
+        # this run's start on the database's clock: pass 1e moves only what
+        # an earlier beat already saw waiting
+        began = cur.execute("SELECT clock_timestamp()").fetchone()[0]
     out = {} if out is None else out
     out.update({"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0,
                 "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0,
@@ -1610,6 +1661,10 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
         _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
     for (card,) in _nominate(conn, t, _APPEAL_ENGAGED, (t, n)):
         _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
+    for (ep,) in _nominate(conn, t, _AHEAD, (t, began, n)):
+        _isolated(conn, t, ep, out, lambda: _ahead(conn, t, ep, began, out), classify=False)
+    for (ep,) in _nominate(conn, t, _AHEAD_STEPPED, (t, n)):
+        _isolated(conn, t, ep, out, lambda: _ahead(conn, t, ep, began, out), classify=False)
     for (ep,) in _nominate(conn, t, _MOVABLE, (t, n)):
         _isolated(conn, t, ep, out, lambda: _state(conn, t, ep, out))
     for (ep,) in _nominate(conn, t, _OWED, (t, n)):
