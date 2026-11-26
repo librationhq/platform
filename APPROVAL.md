@@ -11,12 +11,12 @@ the other programme's side-kick or orchestrator approves. Nobody approves a chan
 orchestrated. The founder may approve anything himself.
 
 **What the road asks.** `road/tier.py` names `approval` for a change to a check that is neither under `road/`
-nor a workflow (the eval gates, the web test configuration, the ignore files), to the founder's words as
-implemented, or to a floor's probe. `road` passes only when the head commit carries an `approval` status that
+nor a workflow (the other files under `.github/`, the eval gates, the web test configuration, the ignore
+files), to the founder's words as implemented, or to a floor's probe. `road` passes only when the head commit carries an `approval` status that
 counts (`road/approval_identity.toml` says whose). The approver sets it with `road/approval_status.py --apply`,
 which refuses a record that is not whole. A new head needs a new approval. The founder's own paths, the law,
-everything under `road/`, every workflow file, a harness's settings and the files that tell git what bytes to
-write ask for him, through the code-owner file.
+everything under `road/`, every workflow file, the code-owner files, `REVIEW.md`, a harness's settings and the
+files that tell git what bytes to write ask for him, through the code-owner file.
 
 **What the road cannot tell yet.** Until the founder names an approver's own login in
 `road/approval_identity.toml`, any token that may write a status on this repository can set it, by the tool or
