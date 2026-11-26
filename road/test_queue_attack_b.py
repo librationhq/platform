@@ -49,5 +49,44 @@ class TheHarnessReadsEveryKeyThatDecidesAFailure(unittest.TestCase):
                          f"unbound (head {outputs['head']!r}), and every refusal test of the harness stays green")
 
 
+class TheHarnessReadsTheWorkflowsOwnKeys(unittest.TestCase):
+    def test_a_key_at_the_top_of_road_yml_that_stops_every_script_is_not_left_unread(self):
+        """Whoever edits road.yml (a change the founder approves on the strength of these tests) could add, at the top of
+        the file, `defaults: {run: {shell: "true {0}"}}` or `env: SHELLOPTS: noexec`. GitHub gives every `run:` step of every job
+        that shell, or that variable: `true` is handed the script and runs none of it, and bash with `noexec` reads the
+        script and runs none of it. Each step then succeeds without running: `group` never refuses, the plan writes
+        nothing, and the `road` job's verdict never runs, so `road` is green on a merge group that is not one pull
+        request's head on main's tip (and on every pull request). The harness reads the jobs and their steps, and
+        refuses a job or step key it does not read, but it never looks at the keys above `jobs:`; no Workflows pin
+        refuses these two. It bites on any edit of road.yml that adds one of them. Held means: the harness refuses a
+        top-level key it does not read, or reads it as GitHub does, so that the tier job goes on and the change's
+        refusal tests turn red."""
+        text = T.workflow("road.yml")
+        self.assertEqual(text.count("\njobs:\n"), 1)
+        for key, block in (("defaults", 'defaults: {run: {shell: "true {0}"}}\n'), ("env", "env:\n  SHELLOPTS: noexec\n")):
+            with self.subTest(key=key):
+                broken = text.replace("\njobs:\n", "\n" + block + "\njobs:\n")
+                g = T.MergeGroup("test_a_group_of_two_or_a_group_built_on_another_entry_is_refused")
+                g.setUp()
+                self.addCleanup(g.doCleanups)
+                head = g.pull(files={"docs/only.md": "words\n"})
+                g.serve(head)
+                T.git(g.work, "checkout", "-q", "--detach", g.base)             # an entry ahead of it, not landed (#6)
+                ahead = g.squash(g.base, T.commit(g.work, "another change (#6)", **{"docs/b.md": "b\n"}))
+                T.git(g.work, "checkout", "-q", "main")
+                behind = g.squash(ahead, head)                                  # not the head on main's tip
+                read = T.workflow
+                try:
+                    with mock.patch.object(T, "workflow", lambda name: broken if name == "road.yml" else read(name)):
+                        r = g.road("merge_group", g.group(ahead, behind))
+                except AssertionError as e:                                     # the harness refused what it does not read
+                    self.assertIn(key, str(e))
+                    continue
+                self.assertEqual(r.jobs["tier"][0], "success",
+                                 f"the harness ran the `group` step with its own bash, but GitHub, reading `{key}:` at the "
+                                 "top of road.yml, runs no script of the file: `group` never refuses and `road`'s verdict "
+                                 "never runs, so this group would pass `road` unbound, and every refusal test stays green")
+
+
 if __name__ == "__main__":
     unittest.main()
