@@ -35,6 +35,9 @@ classes that compare with vitest also have vitest collect their planted tree; th
 - a mark or a test in a file vitest does not collect (a `.ts`, `.js` or `.mjs` file, a `.spec` file, a test
   outside `web/src`), and the reverse: product code that merely names a field `only` or a function `describe`
   taken for vitest's API;
+- vitest's in-source tests (`import.meta.vitest`): every read of it, in a product script or a test file, refused,
+  and a test registered through it refused at its own line; `import.meta` reached so the field read is hidden
+  refused too; `import.meta.env`, `import.meta.url` and a type of `ImportMeta` untouched;
 - the previous test's lines taken for this one's; a link among the test files followed; a file TypeScript
   cannot parse read as empty; a census that passes because it found no test file;
 - the reader and vitest disagreeing, in each direction the comparison checks (`CompareDirectionsTest` gives the
@@ -43,9 +46,10 @@ classes that compare with vitest also have vitest collect their planted tree; th
 What this keeps, and what it does not claim, is in `web_marks.py` ("WHAT THE COUNT KEEPS"): in the files vitest
 collects and the scripts under `web/` that use vitest's API in the ways it lists, a test registered through
 vitest's own names that vitest does not collect, a call through another binding named like the API, and a
-collected test with no registration at its line are refused. Product code beyond that list is not claimed:
-vitest's in-source tests (`import.meta.vitest`) are the reviewer's open finding on this branch, and the family of
-deliberate routes to vitest's API is listed there under "What it cannot see", as examples, not a boundary.
+collected test with no registration at its line are refused, and so is any read of `import.meta.vitest` (vitest's
+in-source testing), with a test registered through it refused at its own line. Product code beyond that list is
+not claimed: the family of routes to vitest's API other than its own names is listed there under "What it cannot
+see", as examples, not a boundary.
 """
 import os
 import pathlib
