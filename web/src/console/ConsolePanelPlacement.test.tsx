@@ -1,0 +1,316 @@
+import './console-tokens.css'
+import './console-shell.css'
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { CaseRoom } from './CaseRoom'
+import { Dispatch, type OpenDispatch } from './Dispatch'
+import { Escalations } from './Escalations'
+import { Holds } from './Holds'
+import { Ledger, type CardLedger } from './Ledger'
+import { Quarantine } from './Quarantine'
+import { Storm } from './Storm'
+
+// The placement review exercised quarantine:calm, the shared read warnings,
+// and the hold wording. The protected table governs ratification and source
+// counts independently of these rendered states.
+const wording = {
+  calm: 'The machine has destroyed nothing that is still unreconciled.',
+  noRecord: 'the read answered with no record',
+  fallback: 'the read failed (422)',
+  hold: 'The hold is the weight.',
+}
+type Counts = Partial<Record<keyof typeof wording, number>>
+
+function inputFace(input: HTMLInputElement): string {
+  switch (input.type) {
+    case 'button':
+    case 'reset':
+    case 'submit':
+      return input.value
+    case 'email':
+    case 'number':
+    case 'search':
+    case 'tel':
+    case 'text':
+    case 'url':
+      return input.value || input.placeholder
+    case 'password':
+      return input.value ? '' : input.placeholder
+    default:
+      return ''
+  }
+}
+
+// Walk the document body for the whole screen so portals count. Keep native
+// form field faces and hover titles separate from the continuous text of the page.
+// Local notice and hold-note assertions still require visible text in that
+// element. Layout, occlusion, CSS-generated content and the accessibility
+// tree are outside what this jsdom observer measures.
+function displayedText(element: Element, nativeLabels?: string[]): string {
+  const computed = getComputedStyle(element)
+  if (computed.display === 'none') return ''
+  if (element.tagName === 'BR') return ' '
+
+  if (nativeLabels && computed.visibility === 'visible') {
+    const title = element.getAttribute('title')
+    if (title) nativeLabels.push(title)
+    if (element instanceof HTMLInputElement) nativeLabels.push(inputFace(element))
+    if (element instanceof HTMLTextAreaElement) nativeLabels.push(element.value || element.placeholder)
+  }
+
+  // A textarea's child text is its initial value. The control draws its live
+  // value or placeholder, which was handled above.
+  const children = element instanceof HTMLTextAreaElement ? [] : element.childNodes
+  let text = ''
+  for (const child of children) {
+    if (child instanceof Element) {
+      text += displayedText(child, nativeLabels)
+    } else if (child instanceof Text && computed.visibility === 'visible') {
+      text += child.data
+    }
+  }
+  const inline = !computed.display || computed.display.startsWith('inline') || computed.display === 'contents'
+  return inline ? text : ` ${text} `
+}
+
+function expectPlacement(surface: HTMLElement, expected: Counts = {}) {
+  const nativeLabels: string[] = []
+  const text = displayedText(surface, surface === document.body ? nativeLabels : undefined)
+  const runs = [text, ...nativeLabels].map((part) => part.replace(/\s+/gu, ' ').trim())
+  const counts = Object.entries(wording).map(([row, copy]) =>
+    [row, runs.reduce((sum, part) => sum + part.split(copy).length - 1, 0)] as const)
+  expect(Object.fromEntries(counts)).toEqual({
+    calm: 0, noRecord: 0, fallback: 0, hold: 0, ...expected,
+  })
+}
+
+const CARD = '11111111-2222-4333-8444-555555555555'
+const SEAT = { handle: 'fixture-operator', display_name: 'Fixture Operator' }
+const ROOT = `/api/console/cards/${CARD}`
+const CUTOFF = '2026-08-13T01:43:03+05:30'
+const WHEN = '2026-08-12T20:12:03.000Z'
+
+function answer(path: string, body: unknown, status = 200) {
+  return { path, body, status }
+}
+
+function mount(panel: ReactElement, ...answers: ReturnType<typeof answer>[]) {
+  const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const reply = answers.find(({ path }) => path === String(input))
+    if (!reply) throw new Error('Missing fictional response for console read')
+    return Response.json(reply.body, { status: reply.status })
+  })
+  return { ...render(<main className="console">{panel}</main>), request }
+}
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+async function warning(container: HTMLElement, selector: string) {
+  return waitFor(() => {
+    const notice = container.querySelector<HTMLElement>(selector)
+    if (!notice) throw new Error(`Missing read warning at ${selector}`)
+    return notice
+  })
+}
+
+const readers = [
+  { name: 'CaseRoom', panel: <CaseRoom cardId={CARD} />, path: `${ROOT}/notices`, failure: '.caseroom .who' },
+  { name: 'Dispatch', panel: <Dispatch />, path: '/api/console/dispatch', failure: '.dispatch .escrefused' },
+  { name: 'Escalations', panel: <Escalations />, path: '/api/console/escalations', failure: '.escalations .escrefused' },
+  { name: 'Holds', panel: <Holds cardId={CARD} />, path: `${ROOT}/holds`, failure: '.holds .escrefused' },
+  { name: 'Ledger', panel: <Ledger cardId={CARD} />, path: `${ROOT}/ledger`, failure: '.ledgrid > .who' },
+  { name: 'Quarantine', panel: <Quarantine />, path: '/api/console/quarantine', failure: '.quarantine .escrefused' },
+  { name: 'Storm', panel: <Storm />, path: '/api/console/queue', failure: '.escrefused' },
+]
+
+describe('the place of the console read warnings', () => {
+  it.each(readers)('$name displays one existing no-record warning', async ({ panel, path, failure }) => {
+    const { baseElement, container, request } = mount(panel, answer(path, null))
+    const notice = await warning(container, failure)
+    expect(request).toHaveBeenCalledExactlyOnceWith(path)
+    expectPlacement(baseElement, { noRecord: 1 })
+    expectPlacement(notice, { noRecord: 1 })
+  })
+
+  it.each(readers)('$name displays one existing fallback on a refused read', async ({ panel, path, failure }) => {
+    const { baseElement, container, request } = mount(panel, answer(path, { detail: [{ type: 'fixture' }] }, 422))
+    const notice = await warning(container, failure)
+    expect(request).toHaveBeenCalledExactlyOnceWith(path)
+    expectPlacement(baseElement, { fallback: 1 })
+    expectPlacement(notice, { fallback: 1 })
+  })
+
+  it('keeps the Quarantine calm on its successful empty read', async () => {
+    const { baseElement, container } = mount(<Quarantine />, answer('/api/console/quarantine', { quarantined: [] }))
+    const calm = await warning(container, '.esccalm')
+    expectPlacement(baseElement, { calm: 1 })
+    expectPlacement(calm, { calm: 1 })
+  })
+})
+
+it('keeps read warnings out of the Ledger cutoff typing and validation states', async () => {
+  const current: CardLedger = {
+    card_id: CARD,
+    entries: [],
+    chain: { entries: 0, breaks: 0, first_break: null, at: WHEN, checked: [], unchecked: [] },
+  }
+  const currentPath = `${ROOT}/ledger`
+  const cutoffPath = `${currentPath}/as-recorded?recorded_before=${encodeURIComponent(CUTOFF)}`
+  const { baseElement, container, request } = mount(
+    <Ledger cardId={CARD} seat={SEAT} />,
+    answer(currentPath, current),
+    answer(cutoffPath, {}, 422),
+  )
+  await screen.findByText('Nothing is sealed under this card yet.')
+  const field = screen.getByRole('textbox', { name: 'Recorded on or before' })
+  const apply = screen.getByRole('button', { name: 'Apply cutoff' })
+  expectPlacement(baseElement)
+
+  fireEvent.change(field, { target: { value: '2026-08-13' } })
+  expectPlacement(baseElement)
+  expect(screen.queryByRole('status')).toBeNull()
+
+  fireEvent.click(apply)
+  expect(screen.getByRole('status')).toBeTruthy()
+  expectPlacement(baseElement)
+  expect(request).toHaveBeenCalledExactlyOnceWith(currentPath)
+
+  fireEvent.change(field, { target: { value: CUTOFF } })
+  expectPlacement(baseElement)
+  expect(screen.queryByRole('status')).toBeNull()
+
+  fireEvent.click(apply)
+  const notice = await warning(container, '.ledgrid > .who')
+  expect(request).toHaveBeenLastCalledWith(cutoffPath)
+  expectPlacement(baseElement, { fallback: 1 })
+  expectPlacement(notice, { fallback: 1 })
+})
+
+const ASSIGNMENT = 'aaaaaaaa-0000-4000-8000-000000000001'
+const OCCUPIED: OpenDispatch = {
+  pages: [{
+    page_id: 'bbbbbbbb-0000-4000-8000-000000000001',
+    subject_kind: 'escalation_task',
+    subject_id: 'cccccccc-0000-4000-8000-000000000001',
+    card_id: CARD,
+    contact_ref: 'fixture-oncall',
+    channel: 'seam',
+    sent_at: WHEN,
+    ack_deadline: WHEN,
+    stale_sealed_at: null,
+    manual_required_at: null,
+  }],
+  assignments: [{
+    assignment_id: ASSIGNMENT,
+    card_id: CARD,
+    assignee_ref: SEAT.handle,
+    assigned_at: WHEN,
+    ack_deadline: WHEN,
+  }],
+}
+
+function expectHoldNote(button: HTMLElement) {
+  const note = document.getElementById(button.getAttribute('aria-describedby') ?? '')
+  if (!note) throw new Error('Hold control is missing its linked consequence')
+  expectPlacement(note, { hold: 1 })
+}
+
+describe('the Dispatch hold placements', () => {
+  it('shows only the standing hold on an empty lane with a seat', async () => {
+    const empty: OpenDispatch = { pages: [], assignments: [] }
+    const { baseElement } = mount(<Dispatch seat={SEAT} />, answer('/api/console/dispatch', empty))
+    const assign = await screen.findByRole('button', { name: /^Hold to assign the case / })
+    expectPlacement(baseElement, { hold: 1 })
+    expectHoldNote(assign)
+  })
+
+  it.each([
+    { handle: SEAT.handle, act: 'Hold to acknowledge the assignment' },
+    { handle: 'fixture-another-operator', act: 'Hold to close on their behalf' },
+  ])('counts the visible holds with the $act control', async ({ handle, act }) => {
+    const { baseElement } = mount(
+      <Dispatch seat={{ ...SEAT, handle }} />,
+      answer('/api/console/dispatch', OCCUPIED),
+    )
+    const assignment = await screen.findByRole('button', { name: new RegExp(`^${act} `) })
+    expectPlacement(baseElement, { hold: 4 })
+    expectHoldNote(assignment)
+    expectHoldNote(screen.getByRole('button', { name: /^Hold to acknowledge the page / }))
+    expectHoldNote(screen.getByRole('button', { name: /^Hold to reassign / }))
+    expectHoldNote(screen.getByRole('button', { name: /^Hold to assign the case / }))
+  })
+})
+
+it('counts conditionally split text in an open dialog and omits it when closed', () => {
+  function Example({ open }: { open: boolean }) {
+    const end = 'unreconciled.'
+    const start = wording.calm.slice(0, -end.length)
+    return (
+      <dialog open={open}>
+        <p>{start}{open ? <em>{end}</em> : end}</p>
+      </dialog>
+    )
+  }
+
+  const view = render(<Example open={false} />)
+  expectPlacement(view.container)
+  view.rerender(<Example open />)
+  expectPlacement(view.container, { calm: 1 })
+})
+
+it('counts native labels only when the operator can read them', () => {
+  const suffix = 'unreconciled.'
+  const view = render(<>
+    <style>{'.hidden-native-label { visibility: hidden; }'}</style>
+    <input aria-label="Cutoff" placeholder={wording.noRecord} defaultValue="2026-08-13" />
+    <input type="checkbox" value={wording.noRecord} />
+    <input type="hidden" value={wording.fallback} title={wording.noRecord} />
+    <dialog>
+      <input type="button" value={wording.hold} />
+    </dialog>
+    <label hidden title={wording.noRecord}>Hidden</label>
+    <label className="hidden-native-label" title={wording.noRecord}>Hidden</label>
+    <label title={wording.fallback}>Current cutoff</label>
+    <input type="button" value={wording.hold} />
+    <p>{wording.calm.slice(0, -suffix.length)}<em title="Current state">{suffix}</em></p>
+  </>)
+
+  expectPlacement(view.baseElement, { calm: 1, fallback: 1, hold: 1 })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Cutoff' }), { target: { value: '' } })
+  expectPlacement(view.baseElement, { calm: 1, noRecord: 1, fallback: 1, hold: 1 })
+})
+
+it.each([
+  ['number', '42'],
+  ['password', wording.fallback],
+])('counts the placeholder only while a %s input is empty', (type, value) => {
+  const view = render(<input aria-label="Fixture field" type={type} placeholder={wording.noRecord} />)
+  const field = screen.getByLabelText('Fixture field')
+
+  expectPlacement(view.baseElement, { noRecord: 1 })
+  fireEvent.change(field, { target: { value } })
+  expectPlacement(view.baseElement)
+  fireEvent.change(field, { target: { value: '' } })
+  expectPlacement(view.baseElement, { noRecord: 1 })
+})
+
+it('counts only the live textarea face, once', () => {
+  const view = render(<textarea
+    aria-label="Fixture reason"
+    defaultValue={wording.noRecord}
+    placeholder={wording.hold}
+  />)
+  const field = screen.getByRole('textbox', { name: 'Fixture reason' })
+
+  expectPlacement(view.baseElement, { noRecord: 1 })
+  fireEvent.change(field, { target: { value: wording.fallback } })
+  expectPlacement(view.baseElement, { fallback: 1 })
+  fireEvent.change(field, { target: { value: '' } })
+  expectPlacement(view.baseElement, { hold: 1 })
+})
