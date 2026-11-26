@@ -1,5 +1,5 @@
 import {
-  Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode,
+  Fragment, useCallback, useEffect, useRef, useState, type ReactNode,
 } from 'react'
 
 import './console-tokens.css'
@@ -14,8 +14,8 @@ import { Quarantine } from './Quarantine'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
 import {
-  Drafts, SessionEnds, useAct, useConsoleRead, useDraft,
-  type DraftStore,
+  Drafts, SessionEnds, useAct, useConsoleRead, useDraft, useInFlight,
+  useSeatMemory,
 } from './session'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
@@ -416,8 +416,12 @@ function FreezeSwitch(
   // stand under the lift (one switch, two acts; round three)
   const [reason, setReason] = useDraft(`freeze:${throwing ? 'throw' : 'lift'}`)
   const answer = useAct(setReason)
+  const route = throwing
+    ? '/api/console/send-posture/freeze'
+    : '/api/console/send-posture/freeze/lift'
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
-  const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -431,13 +435,14 @@ function FreezeSwitch(
 
   async function commit() {
     stop()
-    setSending(true)
+    await once(throwSwitch)
+  }
+
+  async function throwSwitch() {
     setRefused(null)
     try {
       const r = answer(await fetch(
-        throwing
-          ? '/api/console/send-posture/freeze'
-          : '/api/console/send-posture/freeze/lift',
+        route,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -463,8 +468,6 @@ function FreezeSwitch(
       setUncovered(false)
     } catch (err) {
       setRefused((err as Error).message)
-    } finally {
-      setSending(false)
     }
   }
 
@@ -855,20 +858,10 @@ export function ConsoleShell() {
   // and the moment the server accepts the act they were typed for, they are
   // emptied (`session.ts::useAct`, round three): a draft survives a refusal,
   // never its own act.
-  const words = useRef(new Map<string, string>())
-  useEffect(() => {
-    if (typist === null) return
-    for (const key of [...words.current.keys()]) {
-      if (!key.startsWith(`${typist}|`)) words.current.delete(key)
-    }
-  }, [typist])
-  const drafts = useMemo<DraftStore | null>(() => (typist === null ? null : {
-    get: (key) => words.current.get(`${typist}|${key}`) || '',
-    set: (key, value) => {
-      if (value) words.current.set(`${typist}|${key}`, value)
-      else words.current.delete(`${typist}|${key}`)
-    },
-  }), [typist])
+  // Beside them, which of her acts are in flight, under the same seat, so a
+  // form that remounts while its act is pending comes back disarmed
+  // (`session.ts::useSeatMemory`, issue 941, slice 0).
+  const drafts = useSeatMemory(typist)
   // RULING 213 (2026-10-01, issue 534): "Every console route requires a witnessed
   // operator session." So the console SIGNS IN BEFORE IT READS: every read
   // below mounts only while a seat stands, and none is made while the seat

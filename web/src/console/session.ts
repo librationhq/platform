@@ -1,4 +1,7 @@
-import { createContext, useCallback, useContext, useState } from 'react'
+import {
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
+  useSyncExternalStore,
+} from 'react'
 
 // EVERY CONSOLE READ NEEDS A SEAT — ruling 213 (2026-10-01; issue 534): "Every
 // console route requires a witnessed operator session." So a 401 from any
@@ -42,21 +45,138 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
 // position, and the act's direction where one control offers two (the
 // freeze switch's throw and lift), so words are shown only beside the act
 // they were typed for.
+//
+// EVERY MOUNT READS THE STORE, NOT A COPY OF IT (issue 941, slice 0). A
+// form that remounts while its act is in flight is not the form that sent
+// it; when the answer empties her words, the form on screen must show them
+// emptied, or it stands armed with words already sealed. So the store is
+// one the forms subscribe to, and two mounts of one key show one value.
+//
+// AN ACT IN FLIGHT IS THE SEAT'S, NOT THE FORM'S (issue 941, slice 0). It
+// was the form's own state, so a panel that read again while an act was
+// pending remounted the form ARMED, with her words, and one more hold sent
+// a second request in her name (the attacker's probe OWN-3, measured on
+// main). The mark lives here, beside her words:
+//   * KEYED BY THE ACT'S ROUTE, the URL its request is posted to, not by
+//     its draft's key: the route names the act the server records (one
+//     item, one act), two forms offering one act share it, and the two
+//     acknowledgments that keep no draft have a route and no draft key.
+//   * SCOPED TO THE SEAT, as her words are: another seat at this page never
+//     sees it. Unlike her words it is NOT dropped when another seat signs
+//     in: it holds no words, and dropping it would let the first seat, back
+//     at the page while her request is still out, send it again. Each mark
+//     is cleared only by the request that set it.
+//   * SET BEFORE THE REQUEST IS SENT, CLEARED WHEN IT SETTLES: an answer of
+//     any kind (accepted, refused, the session ended) or a request that
+//     failed with no answer, so a form is never left dead. Nothing here asks
+//     the server whether the act was recorded (issue 941's later slices).
+//   * PAGE MEMORY ONLY: a reload loses it, as it loses her words. Nothing
+//     would ever clear a mark that outlived the page.
 export type DraftStore = {
   get: (key: string) => string
   set: (key: string, value: string) => void
+  /** Whether the act posted to `route` is in flight for this seat. */
+  sending: (route: string) => boolean
+  /** Marks the act in flight; the returned call clears this mark only. */
+  send: (route: string) => () => void
+  subscribe: (changed: () => void) => () => void
 }
 
 export const Drafts = createContext<DraftStore | null>(null)
 
+/** The shell's page memory for the seat at it (`null` while no seat is). */
+export function useSeatMemory(seat: string | null): DraftStore | null {
+  const words = useRef(new Map<string, string>())
+  const marks = useRef(new Map<string, object>())
+  const heard = useRef(new Set<() => void>())
+  useEffect(() => {
+    if (seat === null) return
+    for (const key of [...words.current.keys()]) {
+      if (!key.startsWith(`${seat}|`)) words.current.delete(key)
+    }
+  }, [seat])
+  return useMemo<DraftStore | null>(() => {
+    if (seat === null) return null
+    const tell = () => { for (const changed of [...heard.current]) changed() }
+    return {
+      get: (key) => words.current.get(`${seat}|${key}`) || '',
+      set: (key, value) => {
+        if (value) words.current.set(`${seat}|${key}`, value)
+        else words.current.delete(`${seat}|${key}`)
+        tell()
+      },
+      sending: (route) => marks.current.has(`${seat}|${route}`),
+      send: (route) => {
+        const at = `${seat}|${route}`
+        const mine = {}
+        marks.current.set(at, mine)
+        tell()
+        return () => {
+          if (marks.current.get(at) !== mine) return
+          marks.current.delete(at)
+          tell()
+        }
+      },
+      subscribe: (changed) => {
+        heard.current.add(changed)
+        return () => { heard.current.delete(changed) }
+      },
+    }
+  }, [seat])
+}
+
+const NOBODY = () => () => {}
+
 export function useDraft(key: string): [string, (value: string) => void] {
   const store = useContext(Drafts)
   const [value, setValue] = useState(() => (store ? store.get(key) : ''))
+  // what another mount (or an act's answer) writes under this key reaches
+  // this one; her own keystrokes are set here at once, so a box she types
+  // into never waits on the store to show them
+  useEffect(() => {
+    if (!store) return
+    const follow = () => setValue(store.get(key))
+    follow()
+    return store.subscribe(follow)
+  }, [store, key])
   const set = useCallback((next: string) => {
     store?.set(key, next)
     setValue(next)
   }, [store, key])
   return [value, set]
+}
+
+/** `[inFlight, once]` for the act posted to `route`. `once(send)` marks the
+ *  act in flight, runs `send` (the whole act: the request and the handling
+ *  of its answer), and clears the mark when `send` settles, however it
+ *  settles. While the act is in flight `once` runs nothing at all: a second
+ *  hold, from this mount or any other, sends nothing. Every form arms on
+ *  `!inFlight` and disables her boxes on `inFlight`. */
+export function useInFlight(
+  route: string,
+): [boolean, (send: () => Promise<void>) => Promise<void>] {
+  const store = useContext(Drafts)
+  // outside the shell (a panel rendered on its own, as its own tests do)
+  // there is no page memory, and the mark is this mount's alone
+  const [own, setOwn] = useState(false)
+  const going = useRef(false)
+  const marked = useSyncExternalStore(
+    store ? store.subscribe : NOBODY, () => (store ? store.sending(route) : false))
+  const once = useCallback(async (send: () => Promise<void>) => {
+    if (store ? store.sending(route) : going.current) return
+    const done = store ? store.send(route) : alone()
+    function alone() {
+      going.current = true
+      setOwn(true)
+      return () => { going.current = false; setOwn(false) }
+    }
+    try {
+      await send()
+    } finally {
+      done()
+    }
+  }, [store, route])
+  return [store ? marked : own, once]
 }
 
 // EVERY CONSOLE ACT'S ANSWER PASSES HERE, AND THE ONE RULE FOR HER WORDS

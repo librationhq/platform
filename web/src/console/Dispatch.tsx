@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useConsoleRead, useDraft,
+  useAct, useConsoleRead, useDraft, useInFlight,
 } from './session'
 
 // THE DISPATCHER LANE — the console surface where a named human sees and
@@ -255,22 +255,21 @@ function AckPageAct(
   { p: DispatchPage; seat: Seat | null; onActed: () => void },
 ) {
   const answer = useAct()
-  const [sending, setSending] = useState(false)
+  const route = `/api/console/pages/${p.page_id}/acknowledge`
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [refused, setRefused] = useState<string | null>(null)
-  async function commit() {
-    setSending(true)
+  const commit = () => once(acknowledge)
+  async function acknowledge() {
     setRefused(null)
     try {
       // THE BODY IS EMPTY AND THE SERVER FORBIDS MORE (`AckIn`,
       // extra=forbid) — the actor comes from the session or the request
       // is refused.
-      await post(`/api/console/pages/${p.page_id}/acknowledge`, {},
-                 'the acknowledgment was refused', answer)
+      await post(route, {}, 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
-    } finally {
-      setSending(false)
     }
   }
   if (!seat) return <Unsigned act="acknowledge this page" />
@@ -317,25 +316,24 @@ function ManualFallbackAct(
   const outcome = chosen as ManualOutcome
   const [reachedRef, setReachedRef] = useDraft(`manual:${p.page_id}`)
   const answer = useAct(setOutcome, setReachedRef)
-  const [sending, setSending] = useState(false)
+  const route = `/api/console/pages/${p.page_id}/manual-fallback`
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [refused, setRefused] = useState<string | null>(null)
   const ready = outcome !== '' && !sending &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
 
-  async function commit() {
-    setSending(true)
+  const commit = () => once(record)
+  async function record() {
     setRefused(null)
     try {
       const body = outcome === 'reached'
         ? { outcome, reached_ref: reachedRef }
         : { outcome }
-      await post(`/api/console/pages/${p.page_id}/manual-fallback`, body,
-                 'the manual-path record was refused', answer)
+      await post(route, body, 'the manual-path record was refused', answer)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
-    } finally {
-      setSending(false)
     }
   }
 
@@ -360,6 +358,7 @@ function ManualFallbackAct(
             className="reasonin"
             id={`manual-outcome-${p.page_id}`}
             value={outcome}
+            disabled={sending}
             onChange={(ev) => {
               setOutcome(ev.target.value as ManualOutcome)
               setReachedRef('')
@@ -382,6 +381,7 @@ function ManualFallbackAct(
                 maxLength={64}
                 autoComplete="off"
                 value={reachedRef}
+                disabled={sending}
                 onChange={(ev) => setReachedRef(ev.target.value)}
               />
             </>
@@ -416,24 +416,23 @@ function OnBehalfAct(
 ) {
   const [reason, setReason] = useDraft(`on-behalf:${a.assignment_id}`)
   const answer = useAct(setReason)
-  const [sending, setSending] = useState(false)
+  const route =
+    `/api/console/assignments/${a.assignment_id}/acknowledge-on-behalf`
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [refused, setRefused] = useState<string | null>(null)
   const ready = hasVisibleCharacter(reason) && !sending
-  async function commit() {
-    setSending(true)
+  const commit = () => once(close)
+  async function close() {
     setRefused(null)
     try {
       // The reason is the body's ONE fact — both names come from the
       // record (`OnBehalfIn`, extra=forbid: `by` is the session's
       // witnessed operator, `for` is the assignee on the row).
-      await post(
-        `/api/console/assignments/${a.assignment_id}/acknowledge-on-behalf`,
-        { reason }, 'the close was refused', answer)
+      await post(route, { reason }, 'the close was refused', answer)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
-    } finally {
-      setSending(false)
     }
   }
   return (
@@ -497,27 +496,27 @@ function ReassignAct(
   const answer = useAct(setReason, setAssignee)
   // The ratified default, the assign form's own (seed #12, D-048).
   const [minutes, setMinutes] = useState('30')
-  const [sending, setSending] = useState(false)
+  const route = `/api/console/assignments/${a.assignment_id}/reassign`
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [refused, setRefused] = useState<string | null>(null)
   const mins = Number.parseInt(minutes, 10)
   const ready = hasVisibleCharacter(reason)
     && hasVisibleCharacter(assignee)
     && Number.isInteger(mins) && mins > 0 && !sending
-  async function commit() {
-    setSending(true)
+  const commit = () => once(reassign)
+  async function reassign() {
     setRefused(null)
     try {
       // Three facts and nothing else — the human is the session's
       // (`ReassignIn`, extra=forbid).
-      await post(`/api/console/assignments/${a.assignment_id}/reassign`,
+      await post(route,
                  { assignee_ref: assignee.trim(), ack_minutes: mins,
                    reason },
                  'the reassignment was refused', answer)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
-    } finally {
-      setSending(false)
     }
   }
   return (
@@ -592,19 +591,18 @@ function AckAssignmentAct(
   { a: DispatchAssignment; seat: Seat | null; onActed: () => void },
 ) {
   const answer = useAct()
-  const [sending, setSending] = useState(false)
+  const route = `/api/console/assignments/${a.assignment_id}/acknowledge`
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [refused, setRefused] = useState<string | null>(null)
-  async function commit() {
-    setSending(true)
+  const commit = () => once(acknowledge)
+  async function acknowledge() {
     setRefused(null)
     try {
-      await post(`/api/console/assignments/${a.assignment_id}/acknowledge`,
-                 {}, 'the acknowledgment was refused', answer)
+      await post(route, {}, 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
-    } finally {
-      setSending(false)
     }
   }
   if (!seat) return <Unsigned act="acknowledge this assignment" />
@@ -651,7 +649,11 @@ function AssignAct(
   // — the same pair 0115's escalation clocks borrow. The field stays
   // editable as the campus-SLA override; door 1's finding 1.
   const [minutes, setMinutes] = useState('30')
-  const [sending, setSending] = useState(false)
+  // the route names the card she typed, so the act in flight is the one
+  // for that card, and her boxes cannot change while it is
+  const route = `/api/console/cards/${card.trim()}/assign`
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [refused, setRefused] = useState<string | null>(null)
   const mins = Number.parseInt(minutes, 10)
   // A pasted id must be a UUID before it touches a path: a stray `/`
@@ -663,22 +665,20 @@ function AssignAct(
   const ready = hasVisibleCharacter(card) && cardShaped
     && hasVisibleCharacter(assignee)
     && Number.isInteger(mins) && mins > 0 && !sending
-  async function commit() {
-    setSending(true)
+  const commit = () => once(assign)
+  async function assign() {
     setRefused(null)
     try {
       // The body carries the act's two facts and NOTHING else — the
       // dispatcher is the session's witnessed operator and the server
       // FORBIDS a body that names one (`AssignIn`, extra=forbid).
-      await post(`/api/console/cards/${card.trim()}/assign`,
+      await post(route,
                  { assignee_ref: assignee.trim(), ack_minutes: mins },
                  'the assignment was refused', answer)
       setMinutes('30')  // back to the ratified default, not to empty
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
-    } finally {
-      setSending(false)
     }
   }
   return (

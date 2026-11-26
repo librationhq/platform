@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Entry } from './Entry'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
-import { useAct, useConsoleRead, useDraft } from './session'
+import { useAct, useConsoleRead, useDraft, useInFlight } from './session'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -399,8 +399,10 @@ function SignPanel(
 ) {
   const [reason, setReason] = useDraft(`sign:${n.notice_id}`)
   const answer = useAct(setReason)
+  const route = `/api/console/notices/${n.notice_id}/approve`
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
-  const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -414,10 +416,13 @@ function SignPanel(
 
   async function commit() {
     stop()
-    setSending(true)
+    await once(sign)
+  }
+
+  async function sign() {
     setRefused(null)
     try {
-      const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
+      const r = answer(await fetch(route, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no approver
@@ -439,8 +444,6 @@ function SignPanel(
       onSigned()
     } catch (e) {
       setRefused((e as Error).message)
-    } finally {
-      setSending(false)
     }
   }
 
@@ -695,8 +698,10 @@ function RefusePanel(
 ) {
   const [reason, setReason] = useDraft(`reject:${n.notice_id}`)
   const answer = useAct(setReason)
+  const route = `/api/console/notices/${n.notice_id}/reject`
+  // in flight is the seat's, not this mount's (issue 941, slice 0)
+  const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
-  const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -710,10 +715,13 @@ function RefusePanel(
 
   async function commit() {
     stop()
-    setSending(true)
+    await once(refuse)
+  }
+
+  async function refuse() {
     setRefused(null)
     try {
-      const r = answer(await fetch(`/api/console/notices/${n.notice_id}/reject`, {
+      const r = answer(await fetch(route, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // A REASON AND NOTHING ELSE. There is no refuser field here and the
@@ -736,8 +744,6 @@ function RefusePanel(
       onRefused()
     } catch (e) {
       setRefused((e as Error).message)
-    } finally {
-      setSending(false)
     }
   }
 
