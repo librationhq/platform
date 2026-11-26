@@ -9,18 +9,26 @@ above it, before any code:
     it.fails('an act whose answer was lost is not offered again', async () => { ... })
 
 Ordinary comment lines may stand above or between them. A test may expect to fail; no web test may be skipped,
-left to do, or run alone (`.only`), as `test_suite_integrity.py` refuses a skipped Python test.
+left to do, or run alone (`.only`), as `test_suite_integrity.py` refuses a skipped Python test; and every web
+test the files register must be collected by vitest, as `test_suite_integrity.py` refuses a Python test that is
+defined and never collected.
 
 `read_marks(source, path)` answers as `road/expected_failures.read_marks` does: {test ID: Mark(condition, paths)}
-with the road's own `Mark`, and ValueError for a malformed mark. The test ID is the file, then each enclosing
-`describe` title, then the test's title, joined by " > " as vitest joins them (titles as written: an `.each`
-title keeps its `%s`). `read_tree(tree)` gives every web mark of a tree. `census(tree)` gives what the guard
-needs: the marks with their lines, and every refusal.
+with the road's own `Mark`. It raises ValueError for a malformed mark, and also for any shape in the file the
+reader cannot follow (an alias of the test API, say), since a mark could hide behind one; a skip alone does not
+make it raise. The test ID is the file, then each enclosing `describe` title, then the test's title, joined by
+" > " as vitest joins them (titles as written: an `.each` title keeps its `%s`). `read_tree(tree)` gives every
+web mark of a tree. `census(tree)` gives what the guard needs: the marks, every test registration with its lines
+and, where the reader can count it, the number of tests vitest should collect there, and every refusal.
+`vitest_collect(tree)` asks vitest itself what it collects, and `compare(census, collected)` says where the two
+part.
 
-THE READER IS TYPESCRIPT'S OWN PARSER, the one `web/` installs (`web/node_modules/typescript`), run by `node`.
-So a comment, a string, a template, a regular expression and JSX text are told apart as the compiler tells them
-apart, a call split over lines is one call, and a file TypeScript cannot parse is refused, never read as empty.
-Without `node` or that TypeScript the reader raises RuntimeError; it never answers "no marks".
+THE READER IS TYPESCRIPT'S OWN PARSER AND BINDER, the TypeScript `web/` installs (`web/node_modules/typescript`),
+run by `node`. So a comment, a string, a template, a regular expression and JSX text are told apart as the
+compiler tells them apart, a call split over lines is one call, a file TypeScript cannot parse is refused, never
+read as empty, and a name is vitest's only where TypeScript finds no binding of the file's own for it (vitest's
+globals are injected, `globals: true`) or binds it to an import from `vitest`. Without `node` or that TypeScript
+the reader raises RuntimeError; it never answers "no marks".
 
 The forms it knows are vitest 4.1.12's (`web/node_modules/@vitest/runner/dist/tasks.d-*.d.ts`:
 `ChainableTestContextMap` = concurrent, sequential, only, skip, todo, fails; `ChainableSuiteContextMap` =
@@ -29,32 +37,59 @@ concurrent, sequential, only, skip, todo, shuffle; `each` and `for` on both; `Ex
 `createSuiteCollector` in `dist/chunk-artifact.js` make a test or suite with no function a todo, and a suite's
 options reach its tests; `TestContext.skip` skips at run time). vitest 4.1.12 has no `xit`, `xtest`,
 `xdescribe`, `fit` or `fdescribe` (`globalApis` in `vitest/dist/chunks/constants.*.js`; not exported): a file
-calling one fails to collect.
+calling one fails to collect, and the comparison reports it.
 
-What it refuses rather than guesses (each is a refusal in `census`, so the guard fails on it):
-- any reference to `it`, `test`, `describe` or `suite` that is not a direct call (an alias, an argument, a
-  value), a modifier it does not know (`it.extend`, `it.describe`), `globalThis.it`, `it['fails']`, an import of
-  them under another name, a namespace or default import of vitest, any import of `vitest/suite` or
-  `@vitest/runner` (they export the task collectors), and a local binding that takes one of their names;
-- `.skip`, `.todo`, `.only`, `.fails`, `.skipIf`, `.runIf` on anything that is not one of those four (the test
+What it refuses rather than guesses, in a test file (each is a refusal in `census`, so the guard fails on it):
+- a reference to vitest's `it`, `test`, `describe` or `suite` that is not a direct call (an alias, an argument,
+  a value), a modifier it does not know (`it.extend`, `it.describe`), `globalThis.it`, `it['fails']`, an import
+  of them under another name, a namespace or default import of vitest, an import of `vitest/suite` or
+  `@vitest/runner` (they export the task collectors), a re-export of vitest, and an import of one of those four
+  names from a module that is not vitest;
+- `.skip`, `.todo`, `.only`, `.fails`, `.skipIf`, `.runIf` on anything that is not vitest's API (the test
   context's `skip`, an alias), and a destructured `skip`;
 - an expected failure written as an option (`{ fails: true }`), options it cannot read (a variable, a spread,
-  `tags`, which the configuration can turn into skips);
+  `tags`, which the configuration can turn into skips, a skip option whose value is not `true` or `false`);
 - a marked test that is not its own statement at the top of the file or directly in a `describe` body (a
   wrapper function or a loop registers it a number of times no reader of the source can know), and a mark over
   an `.each` or `.for` table it cannot count;
+- an `.each` or `.for` over a tagged-template table: vitest 4.1.12 places those tests at a wrong line (measured:
+  a table at lines 20 to 23 was reported at line 9, inside another test's lines), so they cannot be compared;
 - mark lines above anything that is not a marked test, mark words in a block comment or after code on a line,
   and a line that begins `EXPECTED_FAILURE` in any other shape.
 
-Every other script under `web/` (outside `node_modules`, `.cache`, `dist`) is read by the same parser, and any use
-of the test API there is refused: a helper a test imports runs its registrations and skips where no mark line can
-stand above them.
+Every other script under `web/` (outside `node_modules`, `.cache`, `dist`) is read by the same parser. One that
+uses vitest's API (imports or re-exports from `vitest`, or names vitest's injected `it`, `test`, `describe` or
+`suite`) is held to the test files' rules, and refused if it registers, hides or skips a test there: vitest does
+not collect it, so its tests never run, or run from whichever test file imports it, where no mark line can stand
+above them. A script that does not use vitest's API is product code: only the word `EXPECTED_FAILURE` in it is
+refused, so a field named `only` or a function named `describe` is its own business.
 
-What it cannot see, said so nobody reads it as more: a skip at run time through a name it does not know (the
-test context's `skip` reached by a computed key held in a variable, say); the configuration's own filters,
-which `vitest_collect` and the guard's comparison with vitest catch in the real tree. The comparison is by
-vitest's own collection (`Vitest.collect`), so it sees what vitest decides when it gathers the tests, and
-nothing a test does once it runs.
+THE COMPARISON WITH VITEST (`compare`). vitest's collection (`Vitest.collect`) runs no test and no hook; it runs
+module code, setup files and describe bodies, and places each test at its registration's line. The reader gives
+the lines of every registration, from its `it` to the parenthesis that opens its arguments (vitest's line falls
+there: measured for calls, chains and tables split over lines). Then, in each test file the census did not
+already refuse, the comparison refuses: a registration at whose lines vitest collects nothing (a test under a
+false condition, after a `return`, in an empty loop or table, in a function nobody calls, registered after
+collection: it never runs, and vitest reports it nowhere, not even as skipped); a collected test at a line where
+the reader saw no registration (a helper in another file, an alias, a re-export); a different number of tests
+where the reader can count them (an inline table, times the rows of each enclosing `describe.each`); a test
+vitest collects as skipped, todo or only, or as expected to fail with no mark over it; a mark over anything but
+expected failures, or over a different number of them; a file one of the two reads and the other does not; a
+module vitest could not collect; and more than one vitest project.
+
+What it cannot see, said so nobody reads it as more:
+- a skip at run time through a name the reader does not know: the test context's `skip` reached by a computed
+  key held in a variable, a hook that sets a task's mode, or a script that does not import vitest and calls
+  `.skip()` on a context it was handed as `any`. vitest's collection does not see these either: they happen when
+  the test runs;
+- the right number of tests where the reader cannot count them (a loop, a function called twice, a table held
+  in a variable): the comparison then asks only for at least one, so a loop over a list a change shortens from
+  three to one still passes;
+- registrations whose lines overlap (two on one line) are compared as one group: when their counts are unknown,
+  one never collected beside one collected twice is not seen;
+- anything a test does once it runs, and tests that are not vitest's (a script run by `node:test`, say);
+- the count of expected failures agrees with vitest's summary line only when the suite is green (vitest counts
+  a cured expected failure as failed).
 '''
 import json
 import os
@@ -63,17 +98,17 @@ import re
 import shutil
 import stat
 import subprocess
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 
-from road.expected_failures import CONDITION, PATH, Mark, _valid_path
+from road.expected_failures import CONDITION, PATH, Mark
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 TESTS = "web/src"
-#: What `web/vitest.config.ts` collects (`include: ['src/**/*.test.tsx']`), relative to `web/`. The guard compares
-#: the census's files with vitest's own list, so a change to the configuration that this misses fails there.
+CONFIG = "web/vitest.config.ts"
+#: What `web/vitest.config.ts` collects (`include: ['src/**/*.test.tsx']`), relative to `web/`. The comparison
+#: checks the census's files against vitest's own list, so a change to the configuration this misses fails there.
 SUFFIX = ".test.tsx"
 SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
-TEST_LIKE = (".test.", ".spec.")
 NOT_OURS = frozenset({"node_modules", ".cache", "dist", ".git"})
 WORD = "EXPECTED_FAILURE"
 TIMEOUT = 300
@@ -82,7 +117,7 @@ TIMEOUT = 300
 class Refusal(NamedTuple):
     path: str
     line: int
-    kind: str  # "hidden", "mark", "unreadable" or "place"
+    kind: str  # "hidden", "mark", "unreadable", "place" or "vitest" (the comparison)
     words: str
 
     def __str__(self):
@@ -97,17 +132,26 @@ class WebMark(NamedTuple):
     mark: Mark
 
 
+class Registration(NamedTuple):
+    file: str
+    first_line: int  # the line of its `it` or `test`
+    last_line: int  # the line of the parenthesis that opens its arguments
+    count: Optional[int]  # the tests vitest should collect there; None where the reader cannot count them
+
+
 class Census(NamedTuple):
     files: tuple  # the test files read, repository-relative, sorted
     tests: int  # the test registrations found (an `.each` counts once)
     marks: dict  # test ID -> WebMark
     refusals: tuple  # Refusal
+    registrations: tuple = ()  # Registration, in the test files
 
 
 class Collected(NamedTuple):
     files: tuple
     tests: tuple  # VitestTest
     errors: tuple  # (file, message): a module vitest could not collect
+    projects: tuple = ("",)  # the names of the vitest projects the modules belong to
 
 
 class VitestTest(NamedTuple):
@@ -118,14 +162,23 @@ class VitestTest(NamedTuple):
     mode: str
 
 
+def valid_path(path):
+    """The road's rule for a mark's path (`road/expected_failures.py`), kept here so this module uses only the
+    road's public names; `test_web_marks` pins the two to agree through the road's public `read_marks`."""
+    return bool(path and all(part not in ("", ".", "..") for part in path.split("/"))
+                and all(ch.isprintable() and ch not in "\\*?[]" for ch in path))
+
+
 def is_test_source(path):
     return re.fullmatch(re.escape(TESTS) + r"/(?:[^/]+/)*[^/]+" + re.escape(SUFFIX), path) is not None
 
 
 def read_marks(source, path, node_modules=None):
-    """Return test ID -> Mark for one web test source. Raise ValueError for a malformed or unreadable mark."""
-    facts = _facts({path: source}, node_modules or REPO / "web" / "node_modules")[path]
-    marks, refusals, _tests = _judge(path, facts)
+    """Return test ID -> Mark for one web test source. Raise ValueError for a malformed mark, and for any shape
+    in the source the reader cannot follow; a hidden test alone does not raise."""
+    node_modules = pathlib.Path(os.path.abspath(node_modules or REPO / "web" / "node_modules"))
+    facts = _facts({path: source}, node_modules, REPO)[path]
+    marks, refusals, _registrations = _judge(path, facts)
     bad = [r for r in refusals if r.kind != "hidden"]
     if bad:
         raise ValueError("; ".join(str(r) for r in bad))
@@ -133,7 +186,8 @@ def read_marks(source, path, node_modules=None):
 
 
 def read_tree(tree=REPO, node_modules=None):
-    """Every web mark of the tree: test ID -> Mark. Raise ValueError when a mark is malformed or unreadable."""
+    """Every web mark of the tree: test ID -> Mark. Raise ValueError when the census refuses anything but a
+    hidden test."""
     found = census(tree, node_modules)
     bad = [r for r in found.refusals if r.kind != "hidden"]
     if bad:
@@ -142,9 +196,9 @@ def read_tree(tree=REPO, node_modules=None):
 
 
 def census(tree=REPO, node_modules=None):
-    tree = pathlib.Path(tree)
-    node_modules = pathlib.Path(node_modules or tree / "web" / "node_modules")
-    refusals, sources, helpers = [], {}, {}
+    tree = pathlib.Path(os.path.abspath(tree))
+    node_modules = pathlib.Path(os.path.abspath(node_modules or tree / "web" / "node_modules"))
+    refusals, sources, scripts = [], {}, {}
     web = tree / "web"
     for folder, dirs, files in os.walk(web, onerror=lambda e: refusals.append(
             Refusal("web", 0, "place", f"cannot list the web folder: {e.strerror}"))):
@@ -161,29 +215,27 @@ def census(tree=REPO, node_modules=None):
                 continue
             if is_test_source(rel):
                 sources[rel] = path.read_text(encoding="utf-8")
-            elif any(marker in name for marker in TEST_LIKE) and name.endswith(SCRIPT_SUFFIXES):
-                refusals.append(Refusal(rel, 0, "place", f"named like a test, but vitest runs only "
-                                        f"{TESTS}/**/*{SUFFIX}: its tests and marks would never run"))
             elif name.endswith(SCRIPT_SUFFIXES):
-                helpers[rel] = path.read_text(encoding="utf-8", errors="replace")
-                if WORD in helpers[rel]:
-                    refusals.append(Refusal(rel, 0, "place", f"{WORD} in a file vitest does not run as a test"))
+                scripts[rel] = path.read_text(encoding="utf-8", errors="replace")
+                if WORD in scripts[rel]:
+                    refusals.append(Refusal(rel, 0, "place", f"{WORD} in a file vitest does not collect as a "
+                                            f"test (it collects {TESTS}/**/*{SUFFIX}): a mark there never runs"))
     if not sources:
         refusals.append(Refusal(TESTS, 0, "place", f"no web test file (*{SUFFIX}) under {TESTS}: nothing to check"))
-    marks, tests = {}, 0
-    every = {**sources, **helpers}
-    for path, facts in (_facts(every, node_modules) if every else {}).items():
-        file_marks, file_refusals, file_tests = _judge(path, facts)
-        if path in helpers:
-            # A source that is not a test file may still be imported by one, and what it registers or skips then
-            # runs where no mark line can stand above it. None does today; the first that does stops here.
-            if file_tests or file_marks or file_refusals:
-                refusals.append(Refusal(path, 0, "place", "vitest's test API used outside a test file (a test "
-                                        "registered, hidden or skipped from a helper runs where the census cannot "
-                                        "attribute it): " + "; ".join(
-                                            [r.words for r in file_refusals] or [f"{file_tests} test(s)"])))
+    marks, registrations = {}, []
+    every = {**sources, **scripts}
+    for path, facts in (_facts(every, node_modules, tree) if every else {}).items():
+        file_marks, file_refusals, file_registrations = _judge(path, facts)
+        if path in scripts:
+            if facts["uses_vitest"] and (file_registrations or file_marks or file_refusals):
+                refusals.append(Refusal(path, 0, "place", (
+                    f"vitest's test API in a file vitest does not collect as a test (it collects "
+                    f"{TESTS}/**/*{SUFFIX}): a test registered or skipped here never runs, or runs from whichever "
+                    "test file imports it, where no mark line can stand above it: "
+                    + "; ".join([r.words for r in file_refusals]
+                                or [f"{len(file_registrations)} test registration(s)"]))))
             continue
-        tests += file_tests
+        registrations.extend(file_registrations)
         refusals.extend(file_refusals)
         for test_id, mark in file_marks.items():
             missing = [f"{p}: {why}" for p in mark.mark.paths if (why := _not_a_file(tree, p))]
@@ -192,7 +244,78 @@ def census(tree=REPO, node_modules=None):
                                         f"{test_id}: {PATH} names {'; '.join(missing)}"))
             else:
                 marks[test_id] = mark
-    return Census(tuple(sorted(sources)), tests, marks, tuple(sorted(refusals)))
+    return Census(tuple(sorted(sources)), len(registrations), marks, tuple(sorted(refusals)),
+                  tuple(sorted(registrations)))
+
+
+def compare(census, collected):
+    """-> [Refusal]: where the census and vitest's own collection part. See the module's words above."""
+    out = []
+
+    def say(path, line, words):
+        out.append(Refusal(path, line, "vitest", words))
+    projects = sorted(set(collected.projects))
+    if len(projects) > 1:
+        say(CONFIG, 0, f"vitest collects the web tests under {len(projects)} projects "
+            f"({', '.join(repr(p) for p in projects)}); the census compares one reading with one collection: "
+            "teach it projects before adding one")
+        return out
+    refused = {r.path for r in census.refusals}  # a file the census refuses is left to its refusal
+    for path, message in collected.errors:
+        if path not in refused:
+            say(path, 0, f"vitest could not collect this file: {message[:300]}")
+    files, seen = set(census.files), set(collected.files)
+    for path in sorted(seen - files):
+        say(path, 0, "vitest collects this file as a test file, and the census did not read it")
+    for path in sorted(files - seen):
+        say(path, 0, "the census read this file as a test file, and vitest does not collect it")
+    errored = {path for path, _message in collected.errors}
+    for path in sorted((files & seen) - refused - errored):
+        tests = [t for t in collected.tests if t.file == path]
+        groups = []  # registrations whose lines overlap: vitest's line cannot say which of them a test is
+        for r in sorted(r for r in census.registrations if r.file == path):
+            if groups and r.first_line <= groups[-1][1]:
+                groups[-1] = (groups[-1][0], max(groups[-1][1], r.last_line), groups[-1][2] + [r])
+            else:
+                groups.append((r.first_line, r.last_line, [r]))
+        held = [[] for _group in groups]
+        for t in tests:
+            home = [i for i, (first, last, _rs) in enumerate(groups) if first <= t.line <= last]
+            if home:
+                held[home[0]].append(t)
+            else:
+                say(path, t.line, f"vitest collects a test here ({t.name!r}) where the reader saw no registration "
+                    "(a helper in another file, an alias, a re-export?): register it with a plain `it` or `test` "
+                    "in the test file itself")
+        for (first, _last, rs), tests_here in zip(groups, held):
+            counts = [r.count for r in rs]
+            known = sum(c for c in counts if c is not None)
+            if not tests_here:
+                say(path, first, "vitest never collects the test registered here, so it never runs and vitest "
+                    "reports it nowhere (a false condition, a return before it, an empty list or table, a function "
+                    "nobody calls, a registration after collection?): remove the dead test, or make it run")
+            elif None not in counts and len(tests_here) != known:
+                say(path, first, f"vitest collects {len(tests_here)} test(s) here, the census counts {known}")
+            elif None in counts and len(tests_here) < known + counts.count(None):
+                say(path, first, f"vitest collects {len(tests_here)} test(s) here, fewer than the registrations "
+                    "on these lines")
+        for t in tests:
+            inside = [m for m in census.marks.values() if m.file == path and m.first_line <= t.line <= m.last_line]
+            if t.mode != "run":
+                say(path, t.line, f"vitest collects {t.name!r} as {t.mode}, and the census did not refuse it")
+            elif t.fails and not inside:
+                say(path, t.line, f"vitest expects {t.name!r} to fail, and the census read no mark over it")
+        for test_id, mark in census.marks.items():
+            if mark.file != path:
+                continue
+            within = [t for t in tests if mark.first_line <= t.line <= mark.last_line]
+            if not within or not all(t.fails for t in within):
+                say(path, mark.first_line, f"{test_id}: the census reads a mark here and vitest collects "
+                    f"{[(t.name, t.fails) for t in within]}")
+            elif len(within) != mark.cases:
+                say(path, mark.first_line, f"{test_id}: vitest collects {len(within)} expected failure(s) under "
+                    f"this mark, the census counts {mark.cases}")
+    return out
 
 
 def _not_a_file(tree, rel):
@@ -213,7 +336,7 @@ def _not_a_file(tree, rel):
 
 
 def _judge(path, facts):
-    """-> ({test ID: WebMark}, [Refusal], number of tests), from the parser's facts about one file."""
+    """-> ({test ID: WebMark}, [Refusal], [Registration]), from the parser's facts about one file."""
     refusals = [Refusal(path, r["line"], r["kind"], r["words"]) for r in facts["refusals"]]
     refusals += [Refusal(path, h["line"], "hidden", f"`{h['form']}` keeps a web test from running: "
                          "the suite refuses a skipped, todo or .only test, as it refuses a skipped Python test")
@@ -244,7 +367,7 @@ def _judge(path, facts):
         if len(conditions) != 1 or not conditions[0]:
             refusals.append(Refusal(path, mark["first_line"], "mark",
                                     f"{test_id}: give the mark one nonempty `// {CONDITION}` condition"))
-        elif not paths or len(set(paths)) != len(paths) or not all(_valid_path(p) for p in paths):
+        elif not paths or len(set(paths)) != len(paths) or not all(valid_path(p) for p in paths):
             refusals.append(Refusal(path, mark["first_line"], "mark", f"{test_id}: give the mark one or more "
                                     f"distinct `// {PATH}` paths relative to the repository"))
         elif mark["cases"] is None:
@@ -256,7 +379,8 @@ def _judge(path, facts):
         elif not wrong:
             marks[test_id] = WebMark(path, mark["first_line"], mark["last_line"], mark["cases"],
                                      Mark(conditions[0], tuple(paths)))
-    return marks, refusals, facts["tests"]
+    registrations = [Registration(path, r["first_line"], r["last_line"], r["count"]) for r in facts["registrations"]]
+    return marks, refusals, registrations
 
 
 def _toolchain(node_modules):
@@ -266,41 +390,55 @@ def _toolchain(node_modules):
         raise RuntimeError("no `node` on PATH: the web marks are read by TypeScript's parser; install the "
                            "shipping Node, as CI's jobs do")
     if not (typescript / "package.json").is_file():
-        raise RuntimeError(f"no TypeScript at {typescript}: run `npm ci` in web/ first, as CI's jobs do")
+        raise RuntimeError(f"no TypeScript at {typescript.name} under the node_modules given: run `npm ci` in "
+                           "web/ first, as CI's jobs do, or pass the tree's web/node_modules")
     return node, typescript
 
 
-def _facts(sources, node_modules):
+def _quiet(text, tree, node_modules):
+    """Node's error text with the machine's paths taken out: the tree and the node_modules folder by name."""
+    for base, name in ((node_modules, "<node_modules>"), (tree, "<tree>")):
+        base = pathlib.Path(base)
+        forms = {str(base), str(base.resolve()), base.as_uri(), base.resolve().as_uri()}
+        for form in sorted(forms, key=len, reverse=True):
+            text = text.replace(form, name)
+    home = str(pathlib.Path.home())
+    return text.replace(home, "~")[-1500:]
+
+
+def _facts(sources, node_modules, tree):
     node, typescript = _toolchain(node_modules)
     payload = json.dumps({"typescript": os.fspath(typescript),
                           "files": [{"path": p, "source": s} for p, s in sources.items()]})
     run = subprocess.run([node, "-e", _READER], input=payload, capture_output=True, text=True, timeout=TIMEOUT)
     if run.returncode != 0:
-        raise RuntimeError(f"the web marks' reader failed: {run.stderr[-2000:]}")
+        raise RuntimeError(f"the web marks' reader failed: {_quiet(run.stderr, tree, node_modules)}")
     found = json.loads(run.stdout)["files"]
     if sorted(f["path"] for f in found) != sorted(sources):
         raise RuntimeError("the web marks' reader did not answer for every file it was given")
     return {f["path"]: f for f in found}
 
 
-def vitest_collect(tree=REPO, node_modules=None, own_config=True):
+def vitest_collect(tree=REPO, node_modules=None, own_config=True, workers=None):
     """What vitest itself collects from the tree's `web/` folder, without running a test: every test's file,
     line, name, whether it is expected to fail, and its mode (run, skip, todo or only). With `own_config=False`
-    the planted trees of the tests are collected with globals, in node, from `src/**/*.test.tsx`."""
-    tree = pathlib.Path(tree)
-    node_modules = pathlib.Path(node_modules or tree / "web" / "node_modules")
+    the planted trees of the tests are collected with globals, in node, from `src/**/*.test.tsx`. `workers`
+    caps vitest's workers (None: vitest's own choice)."""
+    tree = pathlib.Path(os.path.abspath(tree))
+    node_modules = pathlib.Path(os.path.abspath(node_modules or tree / "web" / "node_modules"))
     node, _typescript = _toolchain(node_modules)
     vitest = node_modules / "vitest" / "dist" / "node.js"
     if not vitest.is_file():
-        raise RuntimeError(f"no vitest at {vitest}: run `npm ci` in web/ first")
-    payload = json.dumps({"vitest": vitest.as_uri(), "root": os.fspath(tree / "web"), "own": own_config})
+        raise RuntimeError("no vitest under the node_modules given: run `npm ci` in web/ first")
+    payload = json.dumps({"vitest": vitest.as_uri(), "root": os.fspath(tree / "web"), "own": own_config,
+                          "workers": workers})
     run = subprocess.run([node, "--input-type=module", "-e", _COLLECTOR], input=payload, capture_output=True,
                          text=True, timeout=TIMEOUT, cwd=tree / "web")
     # vitest sets a failing exit code when a module fails to collect; the answer is the last line, and the
     # modules' errors are in it. No last line is no answer.
     last = run.stdout.strip().splitlines()[-1:] or [""]
     if not last[0].startswith('{"files"'):
-        raise RuntimeError(f"vitest could not collect the web tests: {run.stderr[-2000:]}")
+        raise RuntimeError(f"vitest could not collect the web tests: {_quiet(run.stderr, tree, node_modules)}")
     found = json.loads(last[0])
     web = (tree / "web").resolve()
 
@@ -309,23 +447,26 @@ def vitest_collect(tree=REPO, node_modules=None, own_config=True):
     return Collected(tuple(sorted(rel(m) for m in found["files"])),
                      tuple(VitestTest(rel(t["file"]), t["line"], t["name"], bool(t["fails"]), t["mode"])
                            for t in found["tests"]),
-                     tuple((rel(e["file"]), e["message"]) for e in found["errors"]))
+                     tuple((rel(e["file"]), _quiet(e["message"], tree, node_modules)) for e in found["errors"]),
+                     tuple(sorted(set(found["projects"]))))
 
 
 _COLLECTOR = r"""
 let input = ''
 for await (const chunk of process.stdin) input += chunk
-const { vitest, root, own } = JSON.parse(input)
+const { vitest, root, own, workers } = JSON.parse(input)
 const { createVitest } = await import(vitest)
 const options = own
   ? { watch: false, root, includeTaskLocation: true, reporters: [] }
   : { watch: false, root, config: false, include: ['src/**/*.test.tsx'], globals: true, environment: 'node',
       includeTaskLocation: true, reporters: [] }
+if (workers) options.maxWorkers = workers
 const v = await createVitest('test', options)
 const { testModules } = await v.collect()
-const files = [], tests = [], errors = []
+const files = [], tests = [], errors = [], projects = []
 for (const m of testModules) {
   files.push(m.moduleId)
+  projects.push(m.project.name || '')
   for (const e of m.errors()) errors.push({ file: m.moduleId, message: String(e.message || e) })
   for (const t of m.children.allTests()) {
     tests.push({ file: m.moduleId, line: t.location?.line ?? 0, name: t.fullName,
@@ -333,7 +474,7 @@ for (const m of testModules) {
   }
 }
 await v.close()
-process.stdout.write('\n' + JSON.stringify({ files, tests, errors }) + '\n')
+process.stdout.write('\n' + JSON.stringify({ files, tests, errors, projects }) + '\n')
 """
 
 _READER = r"""
@@ -347,17 +488,43 @@ const TABLES = new Set(['each', 'for'])
 const CONDITIONS = new Set(['skipIf', 'runIf'])
 const HIDES = new Set(['skip', 'todo', 'only'])
 const MODIFIERS = new Set(['skip', 'todo', 'only', 'fails', 'skipIf', 'runIf'])
-const OPTIONS = new Set(['skip', 'todo', 'only', 'fails', 'tags'])
 const GLOBALS = new Set(['globalThis', 'window', 'global', 'self'])
 const vitestModule = (s) => s === 'vitest' || s.startsWith('vitest/') || s.startsWith('@vitest/')
 // The modules that export vitest's task collectors (createTaskCollector, getCurrentSuite, setFn).
 const MACHINERY = new Set(['vitest/suite', '@vitest/runner'])
+const kindOf = (path) => (/\.[mc]?ts$/.test(path) ? ts.ScriptKind.TS : /\.[mc]?js$/.test(path) ? ts.ScriptKind.JS
+  : /\.jsx$/.test(path) ? ts.ScriptKind.JSX : ts.ScriptKind.TSX)
+
+// One program over every file, with no library and no module resolution: its binder says, of each name, whether
+// the file binds it itself. A name bound nowhere is one of vitest's injected globals (`globals: true`).
+const HOME = '/__web_marks__/'
+const given = new Map(input.files.map((f) => [HOME + f.path, f]))
+const host = {
+  getSourceFile: (name, target) => {
+    const f = given.get(name)
+    return f ? ts.createSourceFile(name, f.source, target, true, kindOf(f.path)) : undefined
+  },
+  getDefaultLibFileName: () => HOME + '__no_library__.d.ts', writeFile: () => {}, getCurrentDirectory: () => HOME,
+  getDirectories: () => [], getCanonicalFileName: (n) => n, useCaseSensitiveFileNames: () => true,
+  getNewLine: () => '\n', fileExists: (n) => given.has(n), readFile: (n) => given.get(n)?.source,
+}
+const program = ts.createProgram({
+  rootNames: [...given.keys()], host,
+  // Every file is a module of its own (vitest loads each as one): a script's top-level names must not become
+  // globals that every other file then binds to.
+  options: { noLib: true, noResolve: true, allowJs: true, jsx: ts.JsxEmit.Preserve, types: [], noEmit: true,
+             target: ts.ScriptTarget.Latest, moduleDetection: ts.ModuleDetectionKind.Force },
+})
+const checker = program.getTypeChecker()
 
 function readFile(path, text) {
-  const facts = { path, tests: 0, marks: [], hidden: [], refusals: [], lines: [] }
-  const kind = /\.[mc]?ts$/.test(path) ? ts.ScriptKind.TS : /\.[mc]?js$/.test(path) ? ts.ScriptKind.JS
-    : /\.jsx$/.test(path) ? ts.ScriptKind.JSX : ts.ScriptKind.TSX
-  const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind)
+  const facts = { path, tests: 0, registrations: [], marks: [], hidden: [], refusals: [], lines: [], uses_vitest: false }
+  const sf = program.getSourceFile(HOME + path)
+  if (!sf) {
+    facts.refusals.push({ line: 0, kind: 'unreadable', words: 'TypeScript did not take this file' })
+    facts.uses_vitest = true
+    return facts
+  }
   const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1
   const at = (n) => (typeof n === 'number' ? lineOf(n) : lineOf(n.getStart(sf)))
   const refuse = (n, kind, words) => facts.refusals.push({ line: at(n), kind, words })
@@ -365,7 +532,8 @@ function readFile(path, text) {
   for (const d of sf.parseDiagnostics || []) {
     refuse(d.start || 0, 'unreadable', 'TypeScript cannot parse this file: ' + ts.flattenDiagnosticMessageText(d.messageText, ' '))
   }
-  const registrations = []  // { call, root, mods, form }
+  const registrations = []  // { call, id, suite, fails, table, form }
+  const byCall = new Map()
   const suiteCalls = new Set()
 
   const isFunction = (e) => e && (ts.isArrowFunction(e) || ts.isFunctionExpression(e))
@@ -384,14 +552,25 @@ function readFile(path, text) {
     if (ts.isImportSpecifier(p) || ts.isImportClause(p) || ts.isNamespaceImport(p) || ts.isExportSpecifier(p)) return false
     if (ts.isQualifiedName(p) && p.right === id) return false
     if (ts.isJsxAttribute(p) || ts.isLabeledStatement(p) || ts.isBreakOrContinueStatement(p)) return false
-    if (p.name === id || p.propertyName === id) {
-      if (ts.isVariableDeclaration(p) || ts.isParameter(p) || ts.isFunctionDeclaration(p) || ts.isClassDeclaration(p)
-          || (ts.isBindingElement(p) && p.name === id)) {
-        refuse(id, 'unreadable', `a local binding named \`${id.text}\` stands where vitest's is`)
-      }
-      return false
-    }
+    if (p.name === id || p.propertyName === id) return false
     return true
+  }
+  // `it`, `test`, `describe` or `suite` where the name is vitest's: bound by nothing in the file (the injected
+  // global), or bound to an import of that same name from vitest. Otherwise null.
+  const vitestRoot = (id) => {
+    if (!ts.isIdentifier(id) || !ROOTS.has(id.text)) return null
+    const sym = ts.isShorthandPropertyAssignment(id.parent) && id.parent.name === id
+      ? checker.getShorthandAssignmentValueSymbol(id.parent) : checker.getSymbolAtLocation(id)
+    const decls = (sym && sym.declarations) || []
+    if (decls.length === 0) return id.text
+    const fromVitest = (d) => ts.isImportSpecifier(d) && vitestModule(d.parent.parent.parent.moduleSpecifier.text)
+      && (d.propertyName || d.name).text === id.text
+    return decls.every(fromVitest) ? id.text : null
+  }
+  const inType = (id) => {
+    let p = id.parent
+    while (ts.isQualifiedName(p)) p = p.parent
+    return ts.isTypeQueryNode(p)
   }
 
   function onRoot(id) {
@@ -417,8 +596,12 @@ function readFile(path, text) {
     const hides = []
     for (let i = 0; i < mods.length; i++) {
       const m = mods[i]
-      if (m === '(…)' || m === '`…`') {
-        if (TABLES.has(mods[i - 1])) { ended = true; table = node_table(id, i) }
+      if (m === '`…`') {
+        refuse(id, 'unreadable', `\`${form}\` takes a tagged-template table: vitest 4.1.12 places its tests at a wrong line, so the census cannot compare them with vitest; write the table as an array of rows`)
+        return
+      }
+      if (m === '(…)') {
+        if (TABLES.has(mods[i - 1])) { ended = true; table = rowsOf(id, i) }
         continue
       }
       if (ended) { refuse(id, 'unreadable', `\`${form}\` is not a form vitest gives: nothing follows a table`); return }
@@ -448,30 +631,31 @@ function readFile(path, text) {
     if (options) {
       for (const prop of options.properties) {
         const key = prop.name && (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) ? prop.name.text : null
+        const value = ts.isPropertyAssignment(prop) ? prop.initializer : null
+        const isFalse = value !== null && value.kind === K.FalseKeyword
+        const isTrue = value !== null && value.kind === K.TrueKeyword
         if (key === null) refuse(prop, 'unreadable', `\`${form}\` takes options the census cannot read (a spread or a computed key)`)
-        else if (key === 'fails') refuse(prop, 'mark', `\`${form}\` expects to fail through an option \`fails\`; write it as it.fails with its mark lines`)
-        else if (HIDES.has(key)) facts.hidden.push({ line: at(prop), form: `${form}(..., { ${key} }, ...)` })
-        else if (OPTIONS.has(key)) refuse(prop, 'unreadable', `\`${form}\` takes \`${key}\`, which the configuration can turn into a skip`)
+        else if (key === 'fails' && !isFalse) refuse(prop, 'mark', `\`${form}\` expects to fail through an option \`fails\`; write it as it.fails with its mark lines`)
+        else if (HIDES.has(key) && isTrue) facts.hidden.push({ line: at(prop), form: `${form}(..., { ${key}: true }, ...)` })
+        else if (HIDES.has(key) && !isFalse) refuse(prop, 'unreadable', `\`${form}\` takes \`${key}\` with a value the census cannot evaluate; write true or false`)
+        else if (key === 'tags') refuse(prop, 'unreadable', `\`${form}\` takes \`tags\`, which the configuration can turn into a skip`)
       }
     }
-    registrations.push({ call, id, suite, fails, table, form })
+    const r = { call, id, suite, fails, table, form }
+    registrations.push(r)
+    byCall.set(call, r)
     if (suite) suiteCalls.add(call)
-    else facts.tests += 1
   }
 
-  // The rows of the table that follows mods[i - 1] (each/for), or null when it cannot be counted.
-  function node_table(id, i) {
+  // The rows of the table that follows mods[i - 1] (each/for), or null when they cannot be counted.
+  function rowsOf(id, i) {
     let node = id
     for (let k = 0; k <= i; k++) node = climbOne(node)
     if (ts.isCallExpression(node)) {
       const a = node.arguments
-      if (a.length === 1 && ts.isArrayLiteralExpression(a[0]) && !a[0].elements.some(ts.isSpreadElement)) return a[0].elements.length
-      return null
-    }
-    if (ts.isTaggedTemplateExpression(node) && ts.isTemplateExpression(node.template)) {
-      const strings = [node.template.head.text, ...node.template.templateSpans.map((s) => s.literal.text)]
-      const header = strings.join('').trim().replace(/ /g, '').split('\n')[0].split('|')
-      return Math.floor(node.template.templateSpans.length / header.length)
+      if (a.length === 1 && ts.isArrayLiteralExpression(a[0]) && !a[0].elements.some(ts.isSpreadElement)) {
+        return a[0].elements.filter((e) => !ts.isOmittedExpression(e)).length
+      }
     }
     return null
   }
@@ -482,15 +666,15 @@ function readFile(path, text) {
   }
 
   function visit(n) {
-    if (ts.isIdentifier(n) && ROOTS.has(n.text)) {
-      if (isReference(n)) onRoot(n)
+    if (ts.isIdentifier(n) && ROOTS.has(n.text) && isReference(n)) {
+      if (vitestRoot(n)) {
+        facts.uses_vitest = true
+        if (!inType(n)) onRoot(n)
+      }
     } else if (ts.isPropertyAccessExpression(n)) {
       const name = n.name.text
-      if (MODIFIERS.has(name)) {
-        const left = leftmost(n.expression)
-        if (!(ts.isIdentifier(left) && ROOTS.has(left.text))) {
-          refuse(n.name, 'unreadable', `\`.${name}\` on something that is not vitest's test API (a runtime skip through the test context, or an alias): the census cannot follow it`)
-        }
+      if (MODIFIERS.has(name) && !vitestRoot(leftmost(n.expression))) {
+        refuse(n.name, 'unreadable', `\`.${name}\` on something that is not vitest's test API (a runtime skip through the test context, or an alias): the census cannot follow it`)
       }
       if (ROOTS.has(name) && ts.isIdentifier(n.expression) && GLOBALS.has(n.expression.text)) {
         refuse(n, 'unreadable', `\`${n.expression.text}.${name}\`: the census reads vitest's API only by its own name`)
@@ -505,18 +689,24 @@ function readFile(path, text) {
       if (ts.isIdentifier(name) && MODIFIERS.has(name.text)) {
         refuse(n, 'unreadable', `destructures \`${name.text}\` (the test context's skip?): the census cannot follow it`)
       }
-    } else if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && vitestModule(n.moduleSpecifier.text)) {
-      const clause = n.importClause
+    } else if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier
+               && ts.isStringLiteral(n.moduleSpecifier) && vitestModule(n.moduleSpecifier.text)) {
+      facts.uses_vitest = true
       const spec = n.moduleSpecifier.text
-      if (clause && !clause.isTypeOnly) {
-        if (MACHINERY.has(spec)) refuse(n, 'unreadable', `imports from \`${spec}\`, vitest's own machinery, which can register tests the census cannot see`)
-        if (clause.name) refuse(n, 'unreadable', `a default import of \`${spec}\``)
-        if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) refuse(n, 'unreadable', `a namespace import of \`${spec}\`: the census reads vitest's API only by its own names`)
-        if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
-          for (const s of clause.namedBindings.elements) {
-            const imported = (s.propertyName || s.name).text
-            if ((ROOTS.has(imported) || ROOTS.has(s.name.text)) && imported !== s.name.text) {
-              refuse(s, 'unreadable', `imports \`${imported}\` as \`${s.name.text}\`: the census reads vitest's API only by its own names`)
+      if (ts.isExportDeclaration(n)) {
+        if (!n.isTypeOnly) refuse(n, 'unreadable', `re-exports from \`${spec}\`: a test registered through the re-export cannot be read`)
+      } else {
+        const clause = n.importClause
+        if (clause && !clause.isTypeOnly) {
+          if (MACHINERY.has(spec)) refuse(n, 'unreadable', `imports from \`${spec}\`, vitest's own machinery, which can register tests the census cannot see`)
+          if (clause.name) refuse(n, 'unreadable', `a default import of \`${spec}\``)
+          if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) refuse(n, 'unreadable', `a namespace import of \`${spec}\`: the census reads vitest's API only by its own names`)
+          if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+            for (const s of clause.namedBindings.elements) {
+              const imported = (s.propertyName || s.name).text
+              if ((ROOTS.has(imported) || ROOTS.has(s.name.text)) && imported !== s.name.text) {
+                refuse(s, 'unreadable', `imports \`${imported}\` as \`${s.name.text}\`: the census reads vitest's API only by its own names`)
+              }
             }
           }
         }
@@ -528,6 +718,7 @@ function readFile(path, text) {
       }
     } else if (ts.isCallExpression(n) && (n.expression.kind === K.ImportKeyword || (ts.isIdentifier(n.expression) && n.expression.text === 'require'))
                && n.arguments[0] && ts.isStringLiteralLike(n.arguments[0]) && vitestModule(n.arguments[0].text)) {
+      facts.uses_vitest = true
       refuse(n, 'unreadable', `loads \`${n.arguments[0].text}\` at run time: the census reads vitest's API only by its own names`)
     }
     ts.forEachChild(n, visit)
@@ -546,7 +737,25 @@ function readFile(path, text) {
     return ts.isBlock(block) && isFunction(fn) && ts.isCallExpression(fn.parent) && suiteCalls.has(fn.parent)
       && fn.parent.arguments.includes(fn)
   }
+  // How many times the statement holding `call` runs while vitest collects, or null when the reader cannot say:
+  // once at the top of the file; the rows of each enclosing describe.each inside describe bodies; null anywhere
+  // else (a function, a loop, a condition, an expression).
+  const timesRun = (call) => {
+    const stmt = call.parent
+    if (!(ts.isExpressionStatement(stmt) && stmt.expression === call)) return null
+    if (ts.isSourceFile(stmt.parent)) return 1
+    if (!inSuiteBody(stmt.parent)) return null
+    const outerCall = stmt.parent.parent.parent
+    const rows = byCall.get(outerCall).table
+    const outer = timesRun(outerCall)
+    if (outer === null || rows === null) return null
+    return outer * (rows === undefined ? 1 : rows)
+  }
   for (const r of registrations) {
+    if (r.suite) continue
+    const times = timesRun(r.call)
+    const count = times === null || r.table === null ? null : times * (r.table === undefined ? 1 : r.table)
+    facts.registrations.push({ first_line: at(r.id), last_line: lineOf(r.call.arguments.pos - 1), count })
     if (!r.fails) continue
     const stmt = r.call.parent
     const ownStatement = ts.isExpressionStatement(stmt) && stmt.expression === r.call
@@ -555,16 +764,12 @@ function readFile(path, text) {
       continue
     }
     const titles = [titleOf(r.call.arguments[0])]
-    let cases = r.table === undefined ? 1 : r.table
     for (let n = stmt.parent; n && !ts.isSourceFile(n); n = n.parent) {
-      if (ts.isCallExpression(n) && suiteCalls.has(n)) {
-        titles.unshift(titleOf(n.arguments[0]))
-        const outer = registrations.find((x) => x.call === n)
-        if (outer && outer.table !== undefined) cases = outer.table === null || cases === null ? null : cases * outer.table
-      }
+      if (ts.isCallExpression(n) && suiteCalls.has(n)) titles.unshift(titleOf(n.arguments[0]))
     }
-    facts.marks.push({ titles, first_line: at(stmt), last_line: lineOf(stmt.end), start: stmt.getStart(sf), cases })
+    facts.marks.push({ titles, first_line: at(stmt), last_line: lineOf(stmt.end), start: stmt.getStart(sf), cases: count })
   }
+  facts.tests = facts.registrations.length
 
   // Every token, in order: the comments are the trivia between them.
   const tokens = []

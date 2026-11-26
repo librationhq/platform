@@ -91,8 +91,9 @@ class AgreementMixin:
     def assert_agrees_with_vitest(self, census, collected):
         """The census and vitest's collection agree: `web_marks.compare` finds nothing. Its words name each file
         and line where they part."""
-        self.assertEqual([str(r) for r in web_marks.compare(census, collected)], [],
-                         "the census and vitest's own collection disagree")
+        found = [str(r) for r in web_marks.compare(census, collected)]
+        if found:  # every disagreement in full: a list's diff would show only the first
+            self.fail("the census and vitest's own collection disagree:\n" + "\n".join(found))
 
 
 class RealTreeTest(AgreementMixin, unittest.TestCase):
@@ -175,7 +176,8 @@ class HidingFormsTest(AgreementMixin, unittest.TestCase):
                     self.assertEqual(web_marks.read_marks(code + "\n", "web/src/m.test.tsx"), {})
         self.assertEqual(_refused(census, "web/src/plain.test.tsx"), [])
         self.assert_agrees_with_vitest(census, collected)
-        self.assertEqual({t.mode for t in collected.tests} - {"run"}, {"skip", "todo", "only"},
+        # vitest turns `.only` into run (and its neighbours into skip) once it has collected a file.
+        self.assertEqual({t.mode for t in collected.tests} - {"run"}, {"skip", "todo"},
                          "vitest's own modes did not reach the comparison")
 
     def test_an_expected_failure_that_is_also_skipped_is_refused(self):
@@ -499,8 +501,10 @@ class LineComparisonTest(AgreementMixin, unittest.TestCase):
         for i, (shape, (code, line)) in enumerate(self.NEVER_COLLECTED.items()):
             with self.subTest(shape=shape):
                 path = f"web/src/gone{i}.test.tsx"
-                runs = "d > runs" if code.startswith("describe") else "runs"
-                self.assertEqual([t.name for t in collected.tests if t.file == path], [runs],
+                runs = ["d > runs"] if code.startswith("describe") else ["runs"]
+                if shape == "a helper in another file":  # vitest places it at the call in the test file
+                    runs.append("from a helper")
+                self.assertEqual([t.name for t in collected.tests if t.file == path], runs,
                                  "precondition: vitest collects only the test that runs")
                 named = [r for r in disagreements if r.path == path]
                 self.assertEqual([r.line for r in named], [line], [str(r) for r in disagreements])
