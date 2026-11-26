@@ -42,6 +42,10 @@ import unittest
 from unittest import mock
 
 from packages.spine import worker
+# imported by name, not only loaded by a string, so the road's fast checks
+# see that this module reaches the database (through the witnesses' own
+# `db_util`) and leave it to the suite
+from packages.spine.tests import test_fold_seals_what_is_due as due
 
 _D = "packages.spine.tests.test_fold_seals_what_is_due.FoldSealsWhatIsDue."
 WITNESS = {
@@ -62,16 +66,11 @@ DECIDING = {"D6": 1, "D7": 2}
 UNDECIDED = ("decided nothing", "proved nothing")
 
 
-def _due():
-    return importlib.import_module("packages.spine.tests.test_fold_seals_what_is_due")
-
-
 def _handoff():
     return importlib.import_module("packages.spine.triage.handoff")
 
 
 def _lead(witness):
-    due = _due()
     return {"D6": due.D6_AHEAD, "D7": due.D7_AHEAD, "D9": due.D9_AHEAD}[witness]
 
 
