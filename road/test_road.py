@@ -19,7 +19,8 @@ WALLS = {
     "WALL-FOUNDER": ["sheets", "exchange/founder-lane", "exchange/sealed-lane", "sheets/**", "exchange/founder-lane/**",
                      "exchange/sealed-lane/**", "**DOSSIER**", "crucible/ANSWERS**", "**/.env*", "**/.env*/**"],
     "WALL-CHECKS": [".github/**", "road/**", "REVIEW.md", "CODEOWNERS", "docs/CODEOWNERS", "evals/run_evals.py",
-                    "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore",
+                    "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*",
+                    "packages/spine/tests/web_marks.py", "**/.gitignore",
                     "**/.gitattributes", "**/.lfsconfig", ".claude/**",
                     "**/.claude/**", "**/.mcp.json", "**/.codex/**"],
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
@@ -64,6 +65,8 @@ class TheMap(unittest.TestCase):
                 self.assertEqual(sorted(r["glob"] for r in M["rules"] if r["class"] == klass), sorted(globs))
                 self.assertIn("founder", tier.NEEDS[klass])
         self.assertEqual(set(WALLS), {k for k, v in tier.NEEDS.items() if "founder" in v})
+        # the reader a required fast check runs is a check path (issue 976): a change cannot alter what judges it
+        self.assertEqual(tier.classify("packages/spine/tests/web_marks.py", M)[0], "WALL-CHECKS")
         self.assertEqual(sorted(r["glob"] for r in M["rules"] if r["class"] == "FLOOR"), sorted(FLOOR))
         self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 5))
         self.assertFalse([r["glob"] for r in M["rules"] if r["retired"] and (r["class"] in WALLS or r["class"] == "FLOOR")])

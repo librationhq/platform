@@ -1410,7 +1410,7 @@ class Fast(Tmp):
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "expected failures", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
+        every = ["tier", "scan", "expected failures", "web expected failures", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
@@ -1530,6 +1530,224 @@ class Sample(unittest.TestCase):
         output = out.getvalue()
         self.assertIn("test_old.Previous.test_receipt: The original fictional writer produces a receipt.", output)
         self.assertNotIn("base test source unavailable:", output)
+
+    # THE WEB MARKS (issue 976, step two): an `it.fails` under web/src with its `//` mark lines above it, read by
+    # packages/spine/tests/web_marks.py with node and the TypeScript of the road's own web/node_modules.
+    WEB_BODY = "() => { throw new Error('fictional receipt missing') }"
+    WEB_NAMED = {"web/src/s.ts": "export const s = 1\n", "web/src/other.ts": "export const other = 1\n",
+                 "packages/spine/x.py": "pass\n"}  # every file a planted mark names (else the census refuses it)
+    WRITES = "the fictional writer produces a receipt"
+
+    @classmethod
+    def web_mark(cls, title, *paths, condition=WRITES):
+        """One marked web test as test_web_marks.py plants them: the mark's lines directly above `it.fails`."""
+        return (f"// EXPECTED_FAILURE: {condition}\n" + "".join(f"// EXPECTED_FAILURE_PATH: {p}\n" for p in paths)
+                + f"it.fails({json.dumps(title)}, {cls.WEB_BODY})\n")
+
+    def web_tree(self, **files):
+        """`made_tree` with web sources committed and set as main: the files the marks name, and `files`."""
+        tree = self.made_tree()
+        commit(tree, "web", **{**self.WEB_NAMED, **files})
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        return tree
+
+    def fast_rows(self, *argv):
+        """`fast.main` in this process. -> (exit code, its output, [(verdict, check, [lines of its words])]): a
+        row's words are the rest of its line and every line after it up to the next row."""
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = fast.main(list(argv))
+        text, rows = out.getvalue(), []
+        for line in text.split("\n"):
+            if m := re.match(r"(ok|note|FAIL) +[0-9.]+s  ([^:]+): ?(.*)$", line):
+                rows.append((m.group(1), m.group(2), [m.group(3)]))
+            elif rows and line and not line.startswith("check-fast: "):
+                rows[-1][2].append(line)
+        return code, text, rows
+
+    def web_row(self, *argv):
+        """-> (exit code, output, {check: verdict}, the web row's verdict, its words' lines); there is one row."""
+        code, text, rows = self.fast_rows(*argv)
+        web = [row for row in rows if row[1] == "web expected failures"]
+        self.assertEqual(len(web), 1, text)
+        return code, text, {row[1]: row[0] for row in rows}, web[0][0], web[0][2]
+
+    def stand_in_node(self, name, body):
+        """A folder holding a `node` that is a shell script: -> a PATH with it first."""
+        folder = os.path.join(self.dir, name)
+        os.makedirs(folder)
+        put(folder, "node", "#!/bin/sh\n" + body + "\n")
+        os.chmod(os.path.join(folder, "node"), 0o755)
+        return folder + os.pathsep + os.environ["PATH"]
+
+    def test_web_marks_a_change_touches_are_listed(self):
+        a = "web/src/a.test.tsx"
+        tree = self.web_tree(**{a: self.web_mark("writes a receipt", "web/src/s.ts", "packages/spine/x.py")
+                                + self.web_mark("reads a receipt", "web/src/other.ts", condition="the reader reads")})
+        put(tree, "web/src/s.ts", "export const s = 2\n"); put(tree, "packages/spine/x.py", "x = 2\n")
+        code, text, _checks, verdict, words = self.web_row("--tree", tree)
+        self.assertEqual((code, verdict), (0, "note"), text)
+        self.assertEqual(text.count(f"{a} > writes a receipt: {self.WRITES}"), 1, text)
+        self.assertNotIn("reads a receipt", text); self.assertNotIn("the reader reads", text)
+        self.assertNotIn("none touched", words)
+        self.assertEqual(self.web_row("--tree", tree)[4], words)  # the same words on a second run
+
+    def test_a_web_title_cannot_forge_a_row_or_a_command(self):
+        forged = "a\nok      0.0s  web expected failures: none touched"
+        tree = self.web_tree(**{"web/src/a.test.tsx": self.web_mark(forged, "web/src/s.ts")
+                                + self.web_mark("b ##[error]forged", "web/src/s.ts")})
+        put(tree, "web/src/s.ts", "export const s = 2\n")
+        _code, text, rows = self.fast_rows("--tree", tree)
+        self.assertEqual([row[1] for row in rows].count("web expected failures"), 1, text)
+        self.assertEqual([line for line in text.split("\n") if line.lstrip().startswith("::")], [])
+        self.assertNotIn("##[", text)
+        self.assertIn("a\\x0aok      0.0s  web expected failures: none touched: " + self.WRITES, text)  # listed, escaped
+        self.assertIn("b #\\x23[error]forged: " + self.WRITES, text)
+
+    def test_web_row_fails_when_it_cannot_read(self):
+        tree = self.web_tree(**{"web/src/a.test.tsx": self.web_mark("writes a receipt", "web/src/s.ts")})
+        put(tree, "web/src/s.ts", "export const s = 2\n")
+        bare = os.path.join(self.dir, "bare")  # a PATH with git and python3 and no node
+        os.makedirs(bare)
+        os.symlink(shutil.which("git"), os.path.join(bare, "git")); os.symlink(sys.executable, os.path.join(bare, "python3"))
+        with self.subTest("no node"), patch.dict(os.environ, {"PATH": bare}):
+            code, text, checks, verdict, words = self.web_row("--tree", tree)
+            self.assertEqual(verdict, "FAIL"); self.assertIn("no `node` on PATH", "\n".join(words))
+            self.assertEqual(checks["expected failures"], "note")
+            self.assertEqual(([c for c, v in checks.items() if v == "FAIL"], code), (["web expected failures"], 1), text)
+        empty = os.path.join(self.dir, "empty_modules")
+        os.makedirs(empty)
+        with self.subTest("no TypeScript"), patch.object(fast, "WEB_MODULES", empty):
+            code, text, _checks, verdict, words = self.web_row("--tree", tree)
+            self.assertEqual((verdict, code), ("FAIL", 1)); self.assertIn("TypeScript", "\n".join(words))
+        for name, body in (("fewer_files", "cat > /dev/null; echo '{\"files\": []}'"), ("exit_1", "cat > /dev/null; exit 1"),
+                           ("not_json", "cat > /dev/null; echo 'not an answer'")):
+            with self.subTest(name), patch.dict(os.environ, {"PATH": self.stand_in_node(name, body)}):
+                code, text, _checks, verdict, words = self.web_row("--tree", tree)
+                self.assertEqual((verdict, code), ("FAIL", 1), text)
+                self.assertNotIn("none touched", words)
+        never = os.path.join(self.dir, "never")  # a hang, held by construction: nobody writes this pipe
+        os.mkfifo(never)
+
+        def release():
+            try:
+                os.close(os.open(never, os.O_WRONLY | os.O_NONBLOCK))
+            except OSError:
+                pass
+        self.addCleanup(release)
+        real = fast.web_reader
+
+        def quick():
+            reader = real()
+            reader.TIMEOUT = 1
+            return reader
+        with patch.object(fast, "web_reader", quick), \
+                patch.dict(os.environ, {"PATH": self.stand_in_node("hangs", f"exec cat '{never}'")}):
+            code, text, _checks, verdict, words = self.web_row("--tree", tree)
+        self.assertEqual((verdict, words, code), ("FAIL", ["the web marks' reader gave no answer within 1 s"], 1))
+        self.assertNotIn(os.path.expanduser("~"), text)
+        self.assertNotIn(real()._READER.strip()[:40], text)
+
+    def test_web_row_fails_when_mains_copy_cannot_be_read(self):
+        tree = self.web_tree(**{"web/src/a.test.tsx": self.web_mark("writes a receipt", "packages/spine/x.py")})
+        shutil.rmtree(os.path.join(tree, "web"))  # the change deletes the web folder: main's copy is all there is
+        bare = os.path.join(self.dir, "bare")
+        os.makedirs(bare)
+        os.symlink(shutil.which("git"), os.path.join(bare, "git")); os.symlink(sys.executable, os.path.join(bare, "python3"))
+        for name, path in (("no node", bare), ("a node that answers nothing", self.stand_in_node("silent", "cat > /dev/null"))):
+            with self.subTest(name), patch.dict(os.environ, {"PATH": path}):
+                code, text, _checks, verdict, _words = self.web_row("--tree", tree)
+                self.assertEqual((verdict, code), ("FAIL", 1), text)
+                self.assertNotIn("unreadable", text)
+
+    def test_web_row_fails_on_a_refused_mark(self):
+        a, b = "web/src/a.test.tsx", "web/src/b.test.tsx"
+        tree = self.web_tree(**{a: self.web_mark("writes a receipt", "web/src/s.ts"),
+                                b: self.web_mark("names nothing", "web/src/gone.ts")})
+        put(tree, "web/src/s.ts", "export const s = 2\n")
+        code, text, _checks, verdict, words = self.web_row("--tree", tree)
+        self.assertEqual((verdict, code), ("FAIL", 1), text)
+        self.assertEqual(words[0], f"{a} > writes a receipt: {self.WRITES}")
+        self.assertEqual([w for w in words[1:] if w.startswith(f"web marks unread: {b}:3: ")], words[1:], words)
+        self.assertEqual(len(words), 2, words)
+        self.assertNotIn("none touched", words)
+
+    def test_web_row_says_unconfirmed_when_the_base_is_unavailable(self):
+        a = "web/src/a.test.tsx"
+        tree = self.web_tree(**{a: self.web_mark("writes a receipt", "web/src/s.ts")})
+        base = git(tree, "rev-parse", "HEAD")
+        commit(tree, "candidate", **{"web/src/s.ts": "export const s = 2\n",
+                                     a: self.web_mark("writes a receipt", "web/src/other.ts")})
+        git(tree, "config", "uploadpack.allowFilter", "true")
+        history = os.path.join(self.dir, "history")
+        git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + tree, history)
+        git(history, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
+        code, text, _checks, verdict, words = self.web_row("--tree", tree, "--history", history, "--base", base)
+        self.assertEqual((verdict, code), ("note", 0), text)
+        self.assertTrue(words[0].startswith("not confirmed: main's copy of 1 changed web test file(s)"), words)
+        self.assertIn(f"{a} > writes a receipt: {self.WRITES} (unconfirmed: main's copy of this file was not read)", words)
+        self.assertIn(f"base web test source unavailable: {a}", words)
+        self.assertNotIn("none touched", words)
+
+    def test_web_row_compares_with_mains_copy(self):
+        a = "web/src/a.test.tsx"
+        marked = self.web_mark("writes a receipt", "packages/spine/x.py")
+        tree = self.web_tree(**{a: marked})
+        with self.subTest("the change cures the test: the removed mark is listed from main's copy"):
+            put(tree, a, f"it('writes a receipt', {self.WEB_BODY})\n")
+            code, text, _checks, verdict, words = self.web_row("--tree", tree)
+            self.assertEqual((verdict, code, words), ("note", 0, [f"{a} > writes a receipt: {self.WRITES}"]), text)
+        with self.subTest("lines inserted above a mark that is unchanged: no mark is touched"):
+            put(tree, a, "const fictional = 1\n\n" + marked)
+            code, text, _checks, verdict, words = self.web_row("--tree", tree)
+            self.assertEqual((verdict, code, words), ("note", 0, ["none touched"]), text)
+
+    def test_web_row_on_a_tree_with_no_web_folder(self):
+        tree = self.made_tree()
+        code, text, _checks, verdict, words = self.web_row("--tree", tree)
+        self.assertEqual((verdict, code, words), ("note", 0, ["this tree has no web/ folder"]), text)
+        a = "web/src/a.test.tsx"
+        commit(tree, "web", **{**self.WEB_NAMED, a: self.web_mark("writes a receipt", "packages/spine/x.py")})
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        history = os.path.join(self.dir, "history")
+        git(self.dir, "clone", "-q", "--no-checkout", "file://" + tree, history)
+        shutil.rmtree(os.path.join(tree, "web"))  # the change deletes the whole web folder
+        code, text, _checks, verdict, words = self.web_row("--tree", tree)
+        self.assertEqual((verdict, code), ("note", 0), text)
+        self.assertEqual(words, [f"{a} > writes a receipt: {self.WRITES}", "this tree has no web/ folder"])
+        code, text, _checks, verdict, words = self.web_row("--tree", tree, "--history", history)  # HEAD holds web/
+        self.assertEqual((verdict, code), ("FAIL", 1), text)
+        self.assertIn("this checkout has no web/ folder, but the tree after this change holds web/ paths: "
+                      "the web marks were not read", words)
+        self.assertNotIn("none touched", words)
+
+    def test_web_row_names_a_change_to_its_own_reader(self):
+        reader = "the web reader is changed by this change: this row was read by the changed reader"
+        toolchain = ("the web reader's toolchain may be changed by this change: this row read with the TypeScript "
+                     "web/node_modules holds")
+        tree = self.web_tree(**{"web/src/a.test.tsx": "it('plain', () => {})\n", "web/package.json": "{}\n",
+                                "web/package-lock.json": "{}\n", "packages/spine/tests/web_marks.py": "# a stand-in\n",
+                                "road/expected_failures.py": "# a stand-in\n"})
+        code, text, _checks, verdict, words = self.web_row("--tree", tree)
+        self.assertEqual((verdict, words), ("note", ["none touched"]), text)
+        for edited in (("packages/spine/tests/web_marks.py", "web/package-lock.json"),
+                       ("road/expected_failures.py", "web/package.json")):
+            with self.subTest(edited=edited):
+                for path in edited:
+                    put(tree, path, "{\"edited\": 1}\n" if path.endswith(".json") else "# edited\n")
+                code, text, _checks, verdict, words = self.web_row("--tree", tree)
+                self.assertEqual((verdict, words), ("note", ["none touched", reader, toolchain]), text)
+                git(tree, "checkout", "-q", "--", *edited)
+
+    def test_web_row_does_not_open_a_founder_path(self):
+        tree = self.web_tree(**{"web/src/a.test.tsx": self.web_mark("writes a receipt", "web/src/s.ts")})
+        his = put(tree, "web/src/x_DOSSIER.test.tsx", "// EXPECTED_FAILURE: fictional-kumquat\nit.fails('x')\n")
+        os.chmod(his, 0)  # opened, it would fail the row; and its words are never shown
+        self.addCleanup(os.chmod, his, 0o600)
+        code, text, _checks, verdict, words = self.web_row("--tree", tree)
+        self.assertEqual((verdict, code), ("note", 0), text)
+        self.assertEqual(words, ["1 of the founder's paths under web/: not opened; this tree's web marks were not read"])
+        self.assertNotIn("DOSSIER", text); self.assertNotIn("kumquat", text); self.assertNotIn("none touched", words)
+        self.assertIn("1 walled path(s) in this change", text)
 
     def test_the_tests_line_fails_on_a_red_module_and_on_a_module_that_runs_no_test(self):
         tree = os.path.join(self.dir, "tree")
