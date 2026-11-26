@@ -3129,7 +3129,8 @@ class MergeGroup(Tmp):
         cand = self.squash(self.base, head)
         for record, key, more in (({"number": 8}, "other", {"m": 8}), ({"state": "closed"}, "closed", {}),
                                   ({"base": {"ref": "release"}}, "closed", {}), ({"head": {"sha": head[:39]}}, "head", {}),
-                                  ({"user": {"login": ""}}, "author", {}), ({"user": {"login": "the maker"}}, "author", {})):
+                                  ({"user": {"login": ""}}, "author", {}), ({"user": {"login": "the maker"}}, "author", {}),
+                                  ({"head": {"sha": "e" * 40}}, "unread", {})):  # a head the origin does not have: its fetch fails
             with self.subTest(record=record):
                 self.serve(head, **record)
                 self.refused(self.road("merge_group", self.group(self.base, cand)), key, **more)
