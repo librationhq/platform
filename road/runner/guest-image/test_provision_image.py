@@ -32,6 +32,23 @@ class ProvisionImageTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 provision.hosted(revision, env | {key: value})
 
+    def test_database_source_requires_one_literal_and_preserves_the_oracle_forms(self):
+        offline = 'pgvector/pgvector:pg18'
+        pinned = offline + '@sha256:' + 'a' * 64
+        other = offline + '@sha256:' + 'b' * 64
+        literal = f'IMAGE = {pinned!r}\n'.encode()
+        self.assertEqual(provision.database_ref(literal), pinned)
+        self.assertEqual(provision.oracle_ref(f'IMAGE = {offline!r}\n'.encode(), offline), offline)
+        oracle = (b'from road.suite import image as test_database_image\n'
+                  b'IMAGE = test_database_image(ROOT.parent)\n')
+        self.assertEqual(provision.oracle_ref(oracle, pinned), pinned)
+        for binding in (f'IMAGE = {other!r}\n', f'IMAGE: str = {other!r}\n'):
+            with self.subTest(binding=binding):
+                with self.assertRaisesRegex(ValueError, 'expected one'):
+                    provision.database_ref(literal + binding.encode())
+                with self.assertRaisesRegex(ValueError, 'expected one'):
+                    provision.oracle_ref(oracle + binding.encode(), pinned)
+
     def test_prefetch_reads_only_reviewed_source_paths(self):
         refs = {'workload_revision': 'a' * 40, 'dependency_revision': 'b' * 40, 'wheel_lock_revision': 'c' * 40}
         with patch.object(provision, 'git') as git:
