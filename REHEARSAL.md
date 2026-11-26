@@ -25,7 +25,7 @@ Three processes: a Postgres, the API, the web. Run each from the repo root.
 ```bash
 # ① the database — its own container so a test run cannot eat it
 docker run -d --name libration-rehearsal-pg \
-  -e POSTGRES_PASSWORD=test -p 5599:5432 pgvector/pgvector:pg18
+  -e POSTGRES_PASSWORD=test -p 5599:5432 "$(python3 road/suite.py image --tree .)"
 sleep 8
 for f in db/migrations/[0-9]*.sql; do
   docker exec -i libration-rehearsal-pg \
