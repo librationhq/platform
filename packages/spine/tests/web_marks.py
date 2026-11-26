@@ -18,7 +18,11 @@ collects and in the scripts under `web/` that use vitest's API in the ways liste
 - a call through another binding named like the API is refused at its line;
 - a test vitest DOES collect at a line where the reader saw no registration is refused, whatever route put it
   there: every route tried in three rounds of attack (A, B and the call forms under "What it cannot see") is
-  refused this way whenever vitest collects the test.
+  refused this way whenever vitest collects the test. One exception: a stray test that lands on the very lines
+  of a registration the reader cannot count (a loop, a table held in a variable) is absorbed by it, since such a
+  registration need only hold at least one;
+- a script that reads `import.meta.vitest` (vitest's in-source testing) is refused, and a test it registers is
+  refused at its own line, with words that say to write it in a test file the suite collects.
 What it does not claim: anything about product code beyond that list. A script that reaches vitest's API by any
 other route is product code to the census, and a test registered there that vitest never collects is not seen.
 
@@ -78,16 +82,17 @@ What it refuses rather than guesses, in a test file (each is a refusal in `censu
 THE SCOPE of the test files' rules, the refusal of calls through other bindings among them: the files vitest
 collects, and every other script under `web/` (outside `node_modules`, `.cache`, `dist`; read by the same
 parser) that uses vitest's API: imports or re-exports from `vitest`, names vitest's injected `it`, `test`,
-`describe` or `suite`, or reaches one of them through `globalThis` by name (`globalThis.it`, a cast of it,
-`globalThis['it']`, `const { it } = globalThis`). Such a script is refused if it registers, hides or skips a
-test: vitest does not collect it, so its tests never run, or run from whichever test file imports it, where no
-mark line can stand above them. A script that does none of that is product code: only the word
-`EXPECTED_FAILURE` in it is refused, so a field named `only`, or a function named `describe` that it calls, is
-its own business. "Uses vitest's API" means exactly the ways listed above, together with a dynamic `import` or
-`require` of `vitest`, and no other. One route that is not deliberate falls outside it: vitest's in-source tests
-(`import.meta.vitest` in a product script). `web/vitest.config.ts` has no `includeSource`, so such a test never
-runs, and the census does not see it. That is the reviewer's open finding on this branch and the next change's
-work (issue 976); it is not cured here.
+`describe` or `suite`, reaches one of them through `globalThis`, `window`, `global` or `self` by name
+(`globalThis.it`, a cast of it, `globalThis['it']`, `const { it } = globalThis`), reads `import.meta.vitest`
+(vitest's in-source testing: directly, by the literal key `'vitest'`, or by destructuring `import.meta`), or
+reaches `import.meta` in a way that hides which field it reads (as a whole value, by a computed key, or by a rest
+of it). Such a script is refused if it registers, hides or skips a test, or reads `import.meta.vitest` at all:
+vitest does not collect it, so its tests never run, or run from whichever test file imports it, where no mark
+line can stand above them. A script that does none of that is product code: only the word `EXPECTED_FAILURE` in
+it is refused, so a field named `only`, a function named `describe` that it calls, or `import.meta.env` and
+`import.meta.url`, are its own business. "Uses vitest's API" means exactly the ways listed above, together with a
+dynamic `import` or `require` of `vitest`, and no other. In a test file, `import.meta.vitest` is refused the same
+way: vitest does collect a test registered through it there (measured), but by a route the census does not read.
 
 THE COMPARISON WITH VITEST (`compare`). vitest's collection (`Vitest.collect`) runs no test and no hook; it runs
 module code, setup files and describe bodies, and places each test at its registration's line. The reader gives
@@ -103,7 +108,6 @@ expected failures, or over a different number of them; a file one of the two rea
 module vitest could not collect; and more than one vitest project.
 
 What it cannot see, said so nobody reads it as more:
-- vitest's in-source tests (`import.meta.vitest`) in a product script: open, see THE SCOPE;
 - THE FAMILY: any route by which vitest's registration API is reached other than by its own names, where vitest
   then does not collect the test. When vitest does collect it, the comparison refuses it at its line. A census of
   sources does not close this family in general; the reviewer of a change is there for it. The examples three
@@ -272,7 +276,7 @@ def census(tree=REPO, node_modules=None):
                     f"vitest's test API in a file vitest does not collect as a test (it collects "
                     f"{TESTS}/**/*{SUFFIX}): a test registered or skipped here never runs, or runs from whichever "
                     "test file imports it, where no mark line can stand above it: "
-                    + "; ".join([r.words for r in file_refusals]
+                    + "; ".join([f"line {r.line}: {r.words}" for r in file_refusals]
                                 or [f"{len(file_registrations)} test registration(s)"]))))
             continue
         registrations.extend(file_registrations)
@@ -632,6 +636,71 @@ function readFile(path, text) {
                  || ts.isNonNullExpression(e) || ts.isTypeAssertionExpression(e))) e = e.expression
     return !!e && ts.isIdentifier(e) && GLOBALS.has(e.text)
   }
+  // vitest's in-source testing: `import.meta.vitest` hands the same API to any code. Reading it at all is a use of
+  // vitest's API; `import.meta` reached so that the field read cannot be seen is refused as well. Its other fields
+  // (`import.meta.env`, `import.meta.url`) are not touched.
+  const IN_SOURCE = "vitest's in-source testing, which the census does not read: in a product script vitest never runs a test written there (web/vitest.config.ts has no includeSource), and in a test file the same API is vitest's own `it` and `test`. Write the test with vitest's own names in a test file the suite collects (web/src/**/*.test.tsx)"
+  const unwrapped = (e) => {
+    while (e && (ts.isParenthesizedExpression(e) || ts.isNonNullExpression(e) || ts.isAsExpression(e)
+                 || ts.isSatisfiesExpression(e) || ts.isTypeAssertionExpression(e))) e = e.expression
+    return e
+  }
+  const isImportMeta = (e) => !!e && ts.isMetaProperty(e) && e.keywordToken === K.ImportKeyword && e.name.text === 'meta'
+  // Whether an expression is `import.meta.vitest` or something read from it (`import.meta.vitest!.test`).
+  const fromImportMetaVitest = (e) => {
+    for (e = unwrapped(e); e; e = unwrapped(e.expression)) {
+      if (ts.isPropertyAccessExpression(e) && e.name.text === 'vitest' && isImportMeta(unwrapped(e.expression))) return true
+      if (!ts.isPropertyAccessExpression(e) && !ts.isElementAccessExpression(e)) return false
+    }
+    return false
+  }
+  // Whether a name is bound to something read from `import.meta.vitest` (`const { it } = import.meta.vitest`).
+  const boundInSource = (id) => {
+    const sym = checker.getSymbolAtLocation(id)
+    for (let d of (sym && sym.declarations) || []) {
+      while (ts.isBindingElement(d)) d = d.parent.parent
+      if (ts.isVariableDeclaration(d) && fromImportMetaVitest(d.initializer)) return true
+    }
+    return false
+  }
+  const inSource = (at, how) => {
+    facts.uses_vitest = true
+    refuse(at, 'unreadable', `${how} \`import.meta.vitest\`, ${IN_SOURCE}`)
+  }
+  const unseenField = (at, how) => {
+    facts.uses_vitest = true
+    refuse(at, 'unreadable', `${how} \`import.meta\`: the census cannot see whether it reaches \`import.meta.vitest\`, ${IN_SOURCE}. Read the fields the code needs directly (\`import.meta.env\`, \`import.meta.url\`)`)
+  }
+  // A test registered straight through `import.meta.vitest` (`import.meta.vitest?.test(...)`), at its own line.
+  const registeredThrough = (vitestNode) => {
+    let node = vitestNode
+    while ((ts.isParenthesizedExpression(node.parent) || ts.isNonNullExpression(node.parent)) && node.parent.expression === node) node = node.parent
+    const q = node.parent
+    if (ts.isPropertyAccessExpression(q) && q.expression === node && ROOTS.has(q.name.text) && calledAsRegistration(q)) {
+      refuse(q.name, 'unreadable', `registers an in-source test through \`import.meta.vitest\`, ${IN_SOURCE}`)
+    }
+  }
+  function onImportMeta(m) {
+    let node = m
+    while (node.parent && unwrapped(node.parent) !== node.parent && node.parent.expression === node) node = node.parent
+    const p = node.parent
+    if (ts.isPropertyAccessExpression(p) && p.expression === node) {
+      if (p.name.text === 'vitest') { inSource(p, 'reads'); registeredThrough(p) }
+    } else if (ts.isElementAccessExpression(p) && p.expression === node) {
+      const a = p.argumentExpression
+      if (!(a && ts.isStringLiteralLike(a))) unseenField(p, 'a computed field of')
+      else if (a.text === 'vitest') { inSource(p, 'reads'); registeredThrough(p) }
+    } else if (ts.isVariableDeclaration(p) && p.initializer === node && ts.isObjectBindingPattern(p.name)) {
+      for (const e of p.name.elements) {
+        const key = e.propertyName || e.name
+        if (e.dotDotDotToken) unseenField(e, 'a rest of')
+        else if (!ts.isIdentifier(key) && !ts.isStringLiteral(key)) unseenField(e, 'a computed field of')
+        else if (key.text === 'vitest') inSource(e, 'destructures')
+      }
+    } else {
+      unseenField(node, 'the whole value of')
+    }
+  }
   const inType = (id) => {
     let p = id.parent
     while (ts.isQualifiedName(p)) p = p.parent
@@ -735,9 +804,13 @@ function readFile(path, text) {
       if (vitestRoot(n)) {
         facts.uses_vitest = true
         if (!inType(n)) onRoot(n)
+      } else if (!inType(n) && calledAsRegistration(n) && boundInSource(n)) {
+        refuse(n, 'unreadable', `registers an in-source test through \`import.meta.vitest\`, ${IN_SOURCE}`)
       } else if (!inType(n) && calledAsRegistration(n)) {
         refuse(n, 'unreadable', `\`${n.text}\` here is not vitest's (a parameter, a local, a binding taken from globalThis), yet it is called as a test is registered: the census cannot read that test, and if vitest never collects it, it never runs and nothing says so. Rename the binding, or call vitest's own \`${n.text}\``)
       }
+    } else if (isImportMeta(n)) {
+      onImportMeta(n)
     } else if (ts.isPropertyAccessExpression(n)) {
       const name = n.name.text
       if (MODIFIERS.has(name) && !vitestRoot(leftmost(n.expression))) {
