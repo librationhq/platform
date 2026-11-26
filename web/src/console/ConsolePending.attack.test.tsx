@@ -358,10 +358,10 @@ describe('issue 941 slice 0, attack round two: a lift reason belongs to one free
   // emptied throw key) until the next mount. `ConsolePending.test.tsx`'s P9
   // second case pins this showing as intended; its world answers her throw
   // with the earlier freeze's own episode, so there the two are one freeze.
-  // EXPECTED_FAILURE: #TBD-console-freeze-reason-outlives-its-freeze (a reason typed to lift one freeze is not offered, armed, beside the lift of a later freeze)
+  // CURED by the maker (issue 941, part one): an act of hers that the freeze switch accepts empties both of her unsent reasons, so after her own throw the lift beside it offers no reason typed for an earlier freeze
   // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
   // EXPECTED_FAILURE_PATH: web/src/console/session.ts
-  it.fails('a lift reason typed while one freeze stood is not offered, armed, beside the '
+  it('a lift reason typed while one freeze stood is not offered, armed, beside the '
            + 'lift of the freeze she throws later on the same mount', async () => {
     const w = world()
     w.posture = FREEZE_ONE
