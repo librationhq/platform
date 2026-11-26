@@ -175,8 +175,7 @@ class Predicate(unittest.TestCase):
 #: `acting_panels()` is the subject; the list itself is guarded where it
 #: lives.
 from packages.spine.tests.test_console_design import (  # noqa: E402
-    _REASON_STATE, _mask_noncode, acting_panels,
-    panel_source as _panel_source)
+    _mask_noncode, acting_panels, panel_source as _panel_source)
 
 
 _CONSOLE_WEB = pathlib.Path(__file__).resolve().parents[3] / "web"
@@ -226,48 +225,72 @@ function predicateName(node) {
   return ts.isIdentifier(node) && node.text === 'hasVisibleCharacter'
 }
 
-function mentionsPredicate(node) {
-  return predicateName(node) || ts.forEachChild(node, mentionsPredicate)
+function namedImport(node, symbolAt, module, name) {
+  const declarations = symbolAt(node)?.declarations
+  if (declarations?.length !== 1 || !ts.isImportSpecifier(declarations[0])) return false
+  const specifier = declarations[0]
+  const clause = specifier.parent.parent
+  return !specifier.isTypeOnly && !clause.isTypeOnly
+    && (specifier.propertyName ?? specifier.name).text === name
+    && clause.parent.moduleSpecifier.text === module
+}
+
+function reactMemo(node, symbolAt) {
+  if (namedImport(node, symbolAt, 'react', 'memo')) return true
+  if (!ts.isPropertyAccessExpression(node) || node.name.text !== 'memo') return false
+  const declarations = symbolAt(node.expression)?.declarations
+  if (declarations?.length !== 1) return false
+  const declaration = declarations[0]
+  const clause = ts.isNamespaceImport(declaration) ? declaration.parent : declaration
+  return ts.isImportClause(clause) && !clause.isTypeOnly && clause.parent.moduleSpecifier.text === 'react'
+}
+
+function mentionsPredicate(node, predicate) {
+  return predicateName(node) || predicate(node) || ts.forEachChild(node, child => mentionsPredicate(child, predicate))
 }
 
 // Follow aliases only where the condition tree actually reads a bare name.
 // A member name, quoted operand or meta-property is never rewritten.
-function condition(node, readName) {
-  if (ts.isParenthesizedExpression(node)) return condition(node.expression, readName)
+function condition(node, scope) {
+  const read = child => condition(child, scope)
+  if (ts.isParenthesizedExpression(node)) return read(node.expression)
   if (ts.isIdentifier(node)) {
-    const value = readName(node)
+    const value = scope.name(node)
     if (value) return value
   }
   if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
-    return ['!', condition(node.operand, readName)]
+    return ['!', read(node.operand)]
   }
   if (ts.isConditionalExpression(node)) {
-    return ['?:', condition(node.condition, readName), condition(node.whenTrue, readName),
-            condition(node.whenFalse, readName)]
+    return ['?:', read(node.condition), read(node.whenTrue), read(node.whenFalse)]
   }
   if (ts.isBinaryExpression(node)) {
     const operator = node.operatorToken.kind
     if (operator === ts.SyntaxKind.AmpersandAmpersandToken || operator === ts.SyntaxKind.BarBarToken) {
-      return [node.operatorToken.getText(), condition(node.left, readName), condition(node.right, readName)]
+      return [node.operatorToken.getText(), read(node.left), read(node.right)]
     }
   }
-  if (ts.isCallExpression(node) && predicateName(node.expression)
+  if (ts.isCallExpression(node) && scope.predicate(node.expression)
       && !node.questionDotToken && !node.typeArguments
       && node.arguments.length === 1 && ts.isIdentifier(node.arguments[0])) {
-    return ['atom', node.getText(), node.arguments[0].text]
+    return ['atom', node.getText(), scope.argument(node.arguments[0])]
   }
-  if (mentionsPredicate(node)) return ['unreadable', node.getText()]
+  if (mentionsPredicate(node, scope.predicate)) return ['unreadable', node.getText()]
   return ['atom', node.getText(), null]
 }
 
-function localCondition(expression, constants) {
-  function read(node) {
-    const value = constants.get(node.text)
-    // A const can only read an earlier initialized const. This also stops
-    // cycles without mistaking a recursive declaration for a visible gate.
-    if (value && value.end < node.getStart()) return condition(value, read)
+function localCondition(expression, constants, argument, predicate) {
+  const scope = {
+    name(node) {
+      const value = constants.get(node.text)
+      // A const can only read an earlier initialized const. This also stops
+      // cycles without mistaking a recursive declaration for a visible gate.
+      if (value && value.end < node.getStart()) return condition(value, scope)
+    },
+    argument,
+    predicate,
   }
-  return condition(expression, read)
+  return condition(expression, scope)
 }
 
 function jsxControls(component) {
@@ -284,7 +307,7 @@ function jsxControls(component) {
           attributes.set(attr.name.text, value && ts.isJsxExpression(value) ? value.expression : undefined)
         }
       }
-      controls.push({ tag: node.tagName.text, attributes })
+      controls.push({ tag: node.tagName, attributes })
     }
     ts.forEachChild(node, collect)
   }
@@ -293,10 +316,10 @@ function jsxControls(component) {
 }
 
 function disabledControls(controls) {
-  return controls.filter(control => /^[a-z]/.test(control.tag) && control.attributes.get('disabled'))
+  return controls.filter(control => /^[a-z]/.test(control.tag.text) && control.attributes.get('disabled'))
 }
 
-function parameterProps(component, names) {
+function parameterProps(component, names, symbolAt) {
   const props = new Map()
   const parameter = component.parameters[0]
   if (!parameter || !ts.isObjectBindingPattern(parameter.name)) return props
@@ -304,10 +327,26 @@ function parameterProps(component, names) {
     const property = field.propertyName ?? field.name
     if (!field.dotDotDotToken && ts.isIdentifier(property) && ts.isIdentifier(field.name)
         && names.get(field.name.text) === 1) {
-      props.set(field.name.text, property.text)
+      const symbol = symbolAt(field.name)
+      if (symbol) props.set(symbol, property.text)
     }
   }
   return props
+}
+
+function reasonBinding(node) {
+  // The acting-panel census uses the same hook pattern: [reason, set…]
+  // initialized by useState or useDraft. Walk all syntax, including acts
+  // with component declarations the arming reader does not recognize.
+  if (!ts.isVariableDeclaration(node) || !ts.isArrayBindingPattern(node.name)
+      || !node.initializer || !ts.isCallExpression(node.initializer)) return
+  const hook = node.initializer.expression
+  const [reason, setter] = node.name.elements
+  if (ts.isIdentifier(hook) && ['useState', 'useDraft'].includes(hook.text)
+      && reason && ts.isBindingElement(reason) && ts.isIdentifier(reason.name) && reason.name.text === 'reason'
+      && setter && ts.isBindingElement(setter) && ts.isIdentifier(setter.name) && /^set\w+$/.test(setter.name.text)) {
+    return reason.name
+  }
 }
 
 function panelArming(filename, text) {
@@ -317,43 +356,93 @@ function panelArming(filename, text) {
     const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')
     throw new Error(`invalid TypeScript in ${filename}: ${message}`)
   }
+  // Bind this source file without loading its imports or type libraries.
+  // We need the declarations that each reference resolves to, not types.
+  const options = { noLib: true, noResolve: true }
+  const checker = ts.createProgram([filename], options, {
+    ...ts.createCompilerHost(options),
+    getSourceFile: name => name === filename ? source : undefined,
+  }).getTypeChecker()
+  const symbolAt = node => checker.getSymbolAtLocation(node)
+  const predicate = node => ts.isIdentifier(node)
+    && namedImport(node, symbolAt, './reason', 'hasVisibleCharacter')
   const components = new Map()
-  function component(name, node) {
+  const childComponents = new Map()
+  function component(name, node, stable = true) {
     if (!node.body || !ts.isBlock(node.body)) return
     const names = localNames(node)
     const controls = jsxControls(node)
-    components.set(name, { node, names, controls, disabled: disabledControls(controls),
-                           props: parameterProps(node, names) })
+    const info = { name: name?.text ?? '<default function>', names, controls,
+                   disabled: disabledControls(controls), props: parameterProps(node, names, symbolAt) }
+    components.set(node, info)
+    const symbol = name && symbolAt(name)
+    if (stable && symbol) childComponents.set(symbol, info)
   }
   for (const statement of source.statements) {
     if (ts.isFunctionDeclaration(statement)) {
-      component(statement.name?.text ?? '<default function>', statement)
-    } else if (ts.isVariableStatement(statement) && statement.declarationList.flags & ts.NodeFlags.Const) {
+      component(statement.name, statement)
+    } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
-        if (ts.isIdentifier(declaration.name) && declaration.initializer
-            && (ts.isArrowFunction(declaration.initializer) || ts.isFunctionExpression(declaration.initializer))) {
-          component(declaration.name.text, declaration.initializer)
+        if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
+        let value = declaration.initializer
+        if (ts.isCallExpression(value) && !value.questionDotToken
+            && value.arguments.length && reactMemo(value.expression, symbolAt)) {
+          value = value.arguments[0]
+        }
+        if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) {
+          component(declaration.name, value, !!(statement.declarationList.flags & ts.NodeFlags.Const))
         }
       }
     }
   }
+  visit(source, node => {
+    const binding = reasonBinding(node)
+    if (!binding) return
+    let owner = binding.parent
+    while (owner && !ts.isFunctionLike(owner)) owner = owner.parent
+    const act = components.get(owner)
+    const { line } = source.getLineAndCharacterOfPosition(binding.getStart())
+    const symbol = symbolAt(binding)
+    if (!act || act.reason || !symbol) {
+      throw new Error(`${filename}:${line + 1}: could not identify the act that collects this reason`)
+    }
+    act.reason = symbol
+  })
+
   const acts = []
-  for (const [name, { node, names, controls, disabled }] of components) {
+  for (const [node, { reason, name, names, controls, disabled }] of components) {
+    if (!reason) continue
     const constants = localConstants(node, names)
+    const argument = value => {
+      if (!value || !ts.isIdentifier(value)) return null
+      const symbol = symbolAt(value)
+      if (!symbol) return null
+      // Keep the existing sent-property check, but a read of the typed
+      // reason must resolve to its state binding in this act.
+      const subject = value.text === 'reason' ? reason
+        : checker.resolveName(value.text, node.body, ts.SymbolFlags.Value, false)
+      return symbol === subject ? value.text : null
+    }
+    const local = expression => localCondition(expression, constants, argument, predicate)
     const edges = disabled.map(({ attributes }) => {
       const expression = attributes.get('disabled')
-      return [expression.getText(), ['!', localCondition(expression, constants)]]
+      return [expression.getText(), ['!', local(expression)]]
     })
     for (const { tag, attributes } of controls) {
-      const child = components.get(tag)
-      if (!child || names.has(tag)) continue
+      const child = childComponents.get(symbolAt(tag))
+      if (!child) continue
+      const propValue = read => attributes.get(child.props.get(symbolAt(read)))
       for (const control of child.disabled) {
         const expression = control.attributes.get('disabled')
-        const tree = condition(expression, read => {
-          const value = attributes.get(child.props.get(read.text))
-          if (value) return localCondition(value, constants)
+        const tree = condition(expression, {
+          name(read) {
+            const value = propValue(read)
+            if (value) return local(value)
+          },
+          argument: read => argument(propValue(read)),
+          predicate,
         })
-        edges.push([`${tag} disabled={${expression.getText()}}`, ['!', tree]])
+        edges.push([`${tag.text} disabled={${expression.getText()}}`, ['!', tree]])
       }
     }
     acts.push([name, node.body.getText(), edges])
@@ -552,14 +641,15 @@ class ConsoleGateIsShared(unittest.TestCase):
         the disabled state passed through a same-file hold component. For
         each candidate edge, every disjunct must contain the direct positive
         predicate call. The payload scan still supplies the referenced reason.
+        The check requires one gated control per reason. Finding every
+        control that commits, and tracking assignments to hold props, remain
+        open (#968 review).
         """
         sources = {panel: _panel_source(panel) for panel in acting_panels()}
         parsed = read_panel_arming(sources)
         for panel in sources:
             acts = 0
             for name, body, edges in parsed[panel]:
-                if not _REASON_STATE.search(_mask_noncode(body)):
-                    continue
                 acts += 1
                 sent = sent_reasons(body)
                 with self.subTest(panel=panel, act=name):
@@ -606,7 +696,7 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "gate — it is a control that arms where the server "
                         "refuses, which is the drift this whole module "
                         "exists for")
-            # A panel that yields no ACT passes exactly like one that does.
+            # Require evidence from each panel in the acting-panel census.
             with self.subTest(panel=panel):
                 self.assertTrue(
                     acts,
@@ -619,95 +709,30 @@ class ConsoleGateIsShared(unittest.TestCase):
                     "every assertion above is made INSIDE this loop")
 
     def test_every_acting_panel_imports_the_shared_gate(self):
-        """**THE SUBJECT IS `test_console_design.ACT_PANELS`** — keyed on
-        file identity, with the derivation checking it in both directions
-        there. ~~`("Quarantine.tsx", "CaseRoom.tsx", "ConsoleShell.tsx",
-        "Escalations.tsx")`~~ — RETIRED 2026-08-30: that tuple was complete
-        the day it was typed (2026-08-19) and stopped being complete on
-        2026-08-29 (`Dispatch.tsx`) and 2026-08-30 (`Holds.tsx`).
+        """Check the shared import spelling across the acting-panel census.
 
-        ~~And then the census became the derivation alone, which a
-        one-token reformat could shrink.~~ — also retired, the same day, by
-        a door that drove it. The list is the census and the derivation
-        guards the list; the two directions live in `test_console_design.py`
-        beside the list itself.
-
-        ============================================================
-        **LEDGER · THE BINDING DEFEAT OF THE TWO `assertIn`s BELOW.**
-        Ruled NOT A FATAL and LANDING AS OWED (door, 2026-08-30). Recorded
-        in full because an owed defect that is not written down is an
-        undisclosed one.
-        ============================================================
-
-        **(a) THE DEFECT, AND ITS FOUR-LEG DRIVE.** The two assertions below
-        ask whether two STRINGS appear in a panel's source. Delete the real
-        import; keep `from './reason'` alive in a COMMENT; declare a private
-        `function hasVisibleCharacter(s) { return s.length > 0 }`. Driven at
-        this tip against the module AS CURED THIS ROUND, all four legs of
-        this class, in memory, nothing written: `test_no_panel_gates_on_trim`
-        GREEN · `test_the_REASON_is_never_TESTED_except_through_the_predicate`
-        GREEN · `test_every_control_that_ARMS_an_act_routes_through_the_gate`
-        GREEN · this test GREEN. A lawful control panel passes all four too,
-        so the legs are not simply inert. `'\u200b'.length > 0` is true, so
-        that panel arms a submit the server answers with a 422.
-
-        **(b) THE ARMING TOOTH IS COMPLICIT, NOT MERELY SILENT.** `ungated`
-        recognizes a direct call to `hasVisibleCharacter` by its spelling.
-        It does not trace that name to the shared import, so
-        a private function of that name reads exactly like the shared
-        predicate. The tooth built to stop a spelling census is itself
-        deciding on a spelling, one layer in.
-
-        **(c) BLAST RADIUS.** Any one of the six acting panels, one edit
-        each, independently. **No live instance exists:** verified
-        2026-08-30 at this tip — all six of `CaseRoom.tsx`,
-        `ConsoleShell.tsx`, `Dispatch.tsx`, `Escalations.tsx`, `Holds.tsx`,
-        `Quarantine.tsx` carry the real structural import and none declares
-        a local `hasVisibleCharacter`; no other console surface names the
-        predicate at all. The pair is verbatim at `4f4da5e`, and the round
-        that touched it changed only the SUBJECT (a four-name tuple to
-        `acting_panels()`, 4 -> 6), which is strictly a widening. A residual
-        is not a regression.
-
-        **(d) THE CURE SHAPE.** Assert the import STRUCTURALLY — a real
-        `import { … hasVisibleCharacter … } from './reason'` — **and** that
-        the panel declares no local binding of that name. Both halves are
-        needed: the first alone is satisfied while a shadowing local
-        declaration takes over the call site.
-
-        **(e) AND THE CHEAP BELT IS NOT CHEAP — the door's correction, which
-        I drove rather than accepted.** `_mask_noncode` blanks STRING
-        LITERALS, and `'./reason'` is a string literal. Measured at this tip,
-        one line each: a token living only in a `//` or `/* */` comment is
-        GONE after masking (so masking really does close the comment half),
-        but `from './reason'` is **also gone from the LAWFUL import** —
-        asserting it over masked text would red every honest panel. The
-        private declaration survives masking as ordinary code, which is
-        precisely why a name-token test cannot tell it from the import.
-        **Two regexes, not one token.** That is why this is owed rather than
-        done in the same breath as the rest.
+        The arming test resolves the actual callee to the named import from
+        './reason'. These text checks also run across all declared panels.
         """
         for panel in acting_panels():
             with self.subTest(panel):
                 text = _panel_source(panel)
-                # OWED, and the ledger above says exactly what these two
-                # cannot do. They are kept verbatim from `4f4da5e` on the
-                # campaign's own standard — a residual is not a regression,
-                # and a cure written in the same breath as five others is
-                # how an undriven regex ships.
                 self.assertIn("hasVisibleCharacter", text)
                 self.assertIn("from './reason'", text)
 
 
 class ConsoleGateParser(unittest.TestCase):
     def check_panel(self, old, new):
-        panel = "Quarantine.tsx"
+        self.check_edits("Quarantine.tsx", (old, new))
+
+    def check_edits(self, panel, *edits):
         read_panel = _panel_source
         source = read_panel(panel)
-        self.assertEqual(source.count(old), 1)
-        edited = source.replace(old, new)
+        for old, new in edits:
+            self.assertEqual(source.count(old), 1)
+            source = source.replace(old, new)
         with patch(f"{__name__}._panel_source",
-                   side_effect=lambda name: edited if name == panel else read_panel(name)):
+                   side_effect=lambda name: source if name == panel else read_panel(name)):
             self.run_arming_check()
 
     def run_arming_check(self):
@@ -759,6 +784,58 @@ class ConsoleGateParser(unittest.TestCase):
     def test_reason_length_is_not_visibility(self):
         with self.assertRaisesRegex(AssertionError, "is NOT gated"):
             self.check_panel("hasVisibleCharacter(reason)", "String(reason).length > 0")
+
+    def test_each_act_is_read_when_declared_as_a_memo_or_let(self):
+        head = "function RefusePanel("
+        tail = "  )\n}\n\nexport function CaseRoom("
+        gate = ("  const [reason, setReason] = useDraft(`reject:${n.notice_id}`)\n"
+                "  const answer = useAct(setReason)\n"
+                "  const [holding, setHolding] = useState(false)\n"
+                "  const [sending, setSending] = useState(false)\n"
+                "  const [refused, setRefused] = useState<string | null>(null)\n"
+                "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n\n"
+                "  const ready = hasVisibleCharacter(reason) && !sending")
+        cases = {
+            "memo": (
+                (head, "const RefusePanel = memo(function RefusePanel("),
+                (tail, tail.replace("}\n", "})\n", 1)),
+                ("import { useCallback,", "import { memo, useCallback,"),
+            ),
+            "let": ((head, "let RefusePanel = function RefusePanel("),),
+        }
+        for name, edits in cases.items():
+            with self.subTest(name):
+                self.check_edits("CaseRoom.tsx", *edits)
+                with self.assertRaisesRegex(AssertionError, "RefusePanel.*is NOT gated"):
+                    self.check_edits("CaseRoom.tsx", *edits, (
+                        gate, gate.replace("hasVisibleCharacter(reason)", "String(reason).length > 0")))
+        with self.assertRaisesRegex(ValueError, "could not identify the act"):
+            self.check_edits("CaseRoom.tsx", (
+                head, "function wrap<T>(view: T) { return view }\n"
+                "const RefusePanel = wrap(function RefusePanel("),
+                (tail, tail.replace("}\n", "})\n", 1)))
+
+    def test_a_local_predicate_does_not_resolve_to_the_shared_import(self):
+        gate = "  const ready = hasVisibleCharacter(reason) && !sending"
+        with self.assertRaisesRegex(ValueError, "unreadable.*predicate"):
+            self.check_panel(gate, "  const hasVisibleCharacter = (s: string) => s.length > 0\n" + gate)
+
+    def test_hold_predicate_reads_the_value_of_the_passed_prop(self):
+        prop = "      <HoldToSign\n        ready={ready}\n        label={label}"
+        edits = (
+            ("  { ready, label, small, weightId, onCommit, children }:\n"
+             "  { ready: boolean; label: string; small: string; weightId: string\n",
+             "  { reason, label, small, weightId, onCommit, children }:\n"
+             "  { reason: string; label: string; small: string; weightId: string\n"),
+            ("    if (!ready || timer.current !== null) return\n",
+             "    if (!hasVisibleCharacter(reason) || timer.current !== null) return\n"),
+            ("        disabled={!ready}\n        aria-describedby={weightId}",
+             "        disabled={!hasVisibleCharacter(reason)}\n        aria-describedby={weightId}"),
+            ("  const ready = hasVisibleCharacter(reason) && !sending\n", ""),
+        )
+        self.check_edits("Holds.tsx", *edits, (prop, prop.replace("ready={ready}", "reason={reason}")))
+        with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+            self.check_edits("Holds.tsx", *edits, (prop, prop.replace("ready={ready}", "reason={label}")))
 
 
 class Acts(unittest.TestCase):
