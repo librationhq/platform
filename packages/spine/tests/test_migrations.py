@@ -2823,7 +2823,7 @@ def _witness_toml(vocabulary: str, stated_at: str, added) -> str:
 
 
 def _witness_cases(ctx: dict) -> list:
-    """(id, plant, the sentence it must be refused with, or None for OK).
+    """(id, plant, the sentence(s) it must be refused with, or None for OK).
     A plant maps a path to its text, or to ("symlink", target); "@module"
     holds (old, new) edits to the copied module."""
     n, st = ctx["N"], ctx["stems"]
@@ -2864,9 +2864,11 @@ def _witness_cases(ctx: dict) -> list:
         ("H2", {**plain, led: ("symlink", f"{s}.sql")},
          stray(led, "a symbolic link")),
         ("H3", {**plain, f"db/migrations/{s}.LEDGER.toml": "weakenings = []\n"},
-         stray(f"db/migrations/{s}.LEDGER.toml", "a file of another name")),
+         (stray(f"db/migrations/{s}.LEDGER.toml", "a file of another name"),
+          f"db/migrations/{s}.LEDGER.toml is not a ledger name")),
         ("H4", {**plain, f"db/migrations/{s}.ledger.tml": "weakenings = []\n"},
-         stray(f"db/migrations/{s}.ledger.tml", "a file of another name")),
+         (stray(f"db/migrations/{s}.ledger.tml", "a file of another name"),
+          f"db/migrations/{s}.ledger.tml is not a ledger name")),
         ("H5", {"db/migrations/README": "witness\n"},
          stray("db/migrations/README", "a file of another name")),
         ("A1", {**always, led: "always_triggers = 1\n"}, None),
@@ -3032,7 +3034,8 @@ class TestMigrationLedgerWitness(unittest.TestCase):
                     continue
                 self.assertRegex(end or "", r"^FAILED \(failures=\d+\)$",
                                  out[-3000:])
-                self.assertIn(sentence, out, out[-3000:])
+                for one in sentence if type(sentence) is tuple else (sentence,):
+                    self.assertIn(one, out, out[-3000:])
 
 
 def _ladder_refusal(map_path: pathlib.Path) -> str | None:
