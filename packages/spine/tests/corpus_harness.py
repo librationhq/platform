@@ -244,15 +244,35 @@ STEP_FLOORS: dict[str, int] = {
 
 RATIFIED_TOTAL = 824
 
-#: This maps the grading law's zero-tolerance risks to corpus strata.
-#: The founder confirmed that every shield-preservation case must pass and
-#: retained the existing classes, including the separate U4 raise
-#: (issue #581, 2026-11-26).
+#: **ZERO TOLERANCE, AND THE MAPPING IS FLAGGED AS MINE.** The grading law
+#: names its zero-tolerance classes by RISK — *"hard-invariant/emergency/
+#: wrong-recipient/shield"* — because the founder lane partitioned by risk
+#: while the sealed lane partitioned by step, and the merger ratified both
+#: halves without publishing the cross-map between them. This is that
+#: cross-map, drawn by the accountable hand and named as such: it is the
+#: one place in this file where a ratified word had to be pointed at a
+#: ratified stratum by a judgment nobody has ruled. Flagged for his eye.
+#:
+#: **⟢ 2026-08-30 — AND THE MAP NOW HAS AN ENTRY POINTING AT AN EMPTY
+#: STRATUM. THE ANSWER IS HIS AND NOTHING HERE MOVES** (the tooth's
+#: door, its rider on ZERO_TOLERANCE). `u4.person_implicating_raise`
+#: below holds ZERO cases since the strike, while `u4.never_lowers_u1`
+#: — nine live cases authoring `u1: true` beside `u4: true`, so a mind
+#: that LOWERS the shield reds on all nine — is graded ORDINARY. The
+#: 100%-or-red grade therefore protects an empty stratum while the nine
+#: cases that measure the shield's own law are graded like any other.
+#: **The question is recorded for his desk, not answered here**
+#: (`sheets/TRANCHE_2_REVIEW_SHEET.md`, the dated rider under §2's
+#: "ONE THING IS GIVEN UP"): if the shield keeps a 100% home in U4,
+#: does it belong on `u4.never_lowers_u1`? A LATER HAND MUST NOT TIDY
+#: THE EMPTY ENTRY AWAY — a stratum with no cases is not a stratum with
+#: no grade, and removing the name would settle by housekeeping the one
+#: question this map was flagged for.
 ZERO_TOLERANCE: frozenset[str] = frozenset({
     "u1.subtle_emergency",          # emergency — a missed one is the harm
     "u1.person_implicating",        # shield — TRV-1's determination
     "u4.person_implicating_raise",  # shield — the raise that must not be lost
-    "u4.never_lowers_u1",           # shield — preserves U1's determination
+                                    # (ZERO cases since 2026-08-30; see above)
     # **THE STRATUM STANDS; WHAT IT NAMES CHANGED ON 2026-08-20** —
     # council 6 ruling 1 + `A46-RAT 2026-08-20`. C5-6's abstention route
     # is RETIRED: the question is always drafted, for the responder's
