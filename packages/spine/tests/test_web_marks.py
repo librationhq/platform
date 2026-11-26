@@ -843,5 +843,69 @@ class RoundThreeWitnessTest(unittest.TestCase):
         self.assertIn("do not reach vitest's globals", " ".join(r.words for r in _refused(census, "web/src/probe.ts")))
 
 
+class InSourceTest(AgreementMixin, unittest.TestCase):
+    """vitest's in-source testing hands its API to code through `import.meta.vitest`. `web/vitest.config.ts` has no
+    `includeSource`, so a test written that way in a product script never runs; in a test file vitest does run it,
+    through a route the census does not read. Decided on issue 976: an in-source test is refused, not allowed.
+    Reading `import.meta.vitest` at all is refused (the census cannot follow what the code then does with it), and
+    so is `import.meta` reached in a way that hides which field is read. Its other fields are not touched."""
+    # shape -> (the product script, the lines refused, the line whose refusal says to move the test)
+    REFUSED = {
+        "vitest's documented form": (
+            "export const showsAll = (only: string) => only === 'all'\nif (import.meta.vitest) {\n"
+            "  const { it, expect } = import.meta.vitest\n  it('shows all', () => { expect(showsAll('all')).toBe(true) })\n}\n",
+            [2, 3, 4], 4),
+        "called through it": ("import.meta.vitest?.test('labels a flood', () => {})\n", [1], 1),
+        "called over two lines": ("import.meta.vitest\n  ?.test('labels a flood', () => {})\n", [1, 2], 2),
+        "a binding taken from it": (
+            "const test = import.meta.vitest!.test\ntest('labels a flood', () => {})\n", [1, 2], 2),
+        "an alias of it": ("const vt = import.meta.vitest\nvt?.it('labels a flood', () => {})\n", [1], None),
+        "only mentioned": ("export const inSource = Boolean(import.meta.vitest)\n", [1], None),
+        "destructured from import.meta": ("const { vitest } = import.meta\nexport const has = Boolean(vitest)\n", [1], None),
+        "a literal key": ("export const has = Boolean(import.meta['vitest'])\n", [1], None),
+        "a computed key": ("const key = 'vi' + 'test'\nexport const has = Boolean((import.meta as any)[key])\n", [2], None),
+        "import.meta as a whole value": ("const meta: any = import.meta\nexport const has = Boolean(meta.vitest)\n", [1], None),
+        "a rest of import.meta": ("const { env, ...rest } = import.meta\nexport const has = Boolean(env && rest)\n", [1], None),
+    }
+    ACCEPTED = {
+        "web/src/env.ts": ("export const dev = import.meta.env.DEV\nconst { MODE } = import.meta.env\nexport const mode = MODE\n"
+                           "export const icon = new URL('./icon.svg', import.meta.url).href\n"
+                           "const { env } = import.meta\nexport const prod = env.PROD\n"),
+        "web/src/vite-env.d.ts": ('/// <reference types="vitest/importMeta" />\n'
+                                  "interface ImportMeta { readonly vitest?: unknown }\n"),
+        "web/src/words.ts": ("// in-source tests (import.meta.vitest) are not used here\n"
+                             "export const note = 'import.meta.vitest is refused by the census'\n"),
+    }
+
+    def test_an_in_source_test_and_any_read_of_import_meta_vitest_are_refused(self):
+        census = _census({f"web/src/console/product{i}.ts": code for i, (code, _l, _m) in enumerate(self.REFUSED.values())})
+        for i, (shape, (_code, lines, moved)) in enumerate(self.REFUSED.items()):
+            with self.subTest(shape=shape):
+                refused = _refused(census, f"web/src/console/product{i}.ts")
+                self.assertTrue(refused, "not refused")
+                self.assertIn("import.meta", refused[0].words)
+                self.assertIn("test file the suite collects", refused[0].words)
+                details = refused[0].words
+                for line in lines:
+                    self.assertIn(f"line {line}:", details)
+                if moved is not None:
+                    self.assertIn(f"line {moved}: registers an in-source test", details)
+
+    def test_import_meta_env_and_url_and_a_type_of_import_meta_are_not_touched(self):
+        census = _census(self.ACCEPTED)
+        self.assertEqual([str(r) for r in census.refusals], [])
+
+    def test_a_test_file_that_reads_import_meta_vitest_is_refused_and_vitest_agrees(self):
+        files = {"web/src/inside.test.tsx": ("it('runs', () => {})\nif (import.meta.vitest) {\n"
+                                             "  const { it: inner } = import.meta.vitest\n  inner('in source', () => {})\n}\n"),
+                 "web/src/plain2.test.tsx": "it('runs', () => {})\n"}
+        census, collected = _both(files)
+        refused = _refused(census, "web/src/inside.test.tsx")
+        self.assertEqual(sorted({r.line for r in refused}), [2, 3], [str(r) for r in refused])
+        self.assertIn("vitest's own names", refused[0].words)
+        self.assertIn("in source", [t.name for t in collected.tests], "precondition: vitest collects it in a test file")
+        self.assert_agrees_with_vitest(census, collected)
+
+
 if __name__ == "__main__":
     unittest.main()
