@@ -118,6 +118,7 @@ class RealTreeTest(AgreementMixin, unittest.TestCase):
         census = web_marks.census(REPO)
         collected = web_marks.vitest_collect(REPO)
         self.assertGreater(len(collected.tests), 300, "vitest collected almost nothing")
+        self.assertEqual(collected.errors, (), "vitest could not collect a web test file")
         self.assert_agrees_with_vitest(census, collected)
         self.assertEqual(len([t for t in collected.tests if t.fails]),
                          sum(m.cases for m in census.marks.values()),
@@ -227,12 +228,12 @@ class MarkFormsTest(AgreementMixin, unittest.TestCase):
 
 
 class MalformedMarkTest(unittest.TestCase):
-    def assert_refused(self, files, words, path="web/src/m.test.tsx"):
+    def assert_refused(self, files, words, path="web/src/m.test.tsx", read=0):
         census = _census(files)
         refused = _refused(census, path)
         self.assertTrue(refused, f"not refused: {files}")
         self.assertIn(words, " ".join(r.words for r in refused))
-        self.assertEqual(census.marks, {}, "a malformed mark was read as a mark")
+        self.assertEqual(len(census.marks), read, "a malformed mark was read as a mark")
         return refused
 
     def test_a_mark_needs_one_condition_in_words(self):
@@ -296,11 +297,11 @@ class MalformedMarkTest(unittest.TestCase):
             f"describe('d', {{ fails: true }}, () => {{ it('x', {BODY}) }})\n")}, "fails")
 
     def test_two_marks_with_one_name_are_refused(self):
-        self.assert_refused({"web/src/m.test.tsx": (MARK + f"it.fails('x', {BODY})\n") * 2}, "twice")
+        self.assert_refused({"web/src/m.test.tsx": (MARK + f"it.fails('x', {BODY})\n") * 2}, "twice", read=1)
 
     def test_the_previous_tests_lines_are_not_this_ones(self):
         refused = self.assert_refused({"web/src/m.test.tsx": (
-            MARK + f"it.fails('a', {BODY})\nit.fails('b', {BODY})\n")}, "EXPECTED_FAILURE:")
+            MARK + f"it.fails('a', {BODY})\nit.fails('b', {BODY})\n")}, "EXPECTED_FAILURE:", read=1)
         census = _census({"web/src/m.test.tsx": MARK + f"it.fails('a', {BODY})\nit('b', () => {{}})\n"})
         self.assertEqual([str(r) for r in census.refusals], [])
         self.assertEqual(list(census.marks), ["web/src/m.test.tsx > a"])
@@ -363,12 +364,15 @@ class UnreadableShapeTest(AgreementMixin, unittest.TestCase):
             for i, name in enumerate(self.SHAPES):
                 with self.subTest(shape=name):
                     self.assertTrue(_refused(census, f"web/src/shape{i}.test.tsx"), "not refused")
-            self.assertEqual(census.marks, {})
+            self.assertEqual([m.file for m in census.marks.values() if not _refused(census, m.file)], [],
+                             "a mark was read from a shape the census did not refuse")
             unparsable = f"web/src/shape{list(self.SHAPES).index('unparsable')}.test.tsx"
             os.unlink(root / unparsable)
             census = web_marks.census(root, node_modules=NODE_MODULES)
             collected = web_marks.vitest_collect(root, node_modules=NODE_MODULES, own_config=False)
         self.assertGreater(len([t for t in collected.tests if t.fails]), 5, "vitest itself collected no planted mark")
+        self.assertEqual([file for file, _message in collected.errors],
+                         [f"web/src/shape{list(self.SHAPES).index('unknown modifier')}.test.tsx"])
         self.assert_agrees_with_vitest(census, collected)
 
 
@@ -379,6 +383,17 @@ class WhereTheTestsAreTest(unittest.TestCase):
             with self.subTest(path=path):
                 census = _census({path: MARK + f"it.fails('x', {BODY})\n"})
                 self.assertTrue(_refused(census, path), "not refused")
+
+    def test_a_helper_that_registers_or_skips_a_test_is_refused(self):
+        for code in ("export function skipIt(context: any) { context.skip() }\n",
+                     f"export function register() {{ it.fails('x', {BODY}) }}\n",
+                     "export const later = () => test.skipIf(true)('x', () => {})\n",
+                     "export const cast = <T,>(x: unknown) => <T>x\nexport function r() { it('x', () => {}) }\n"):
+            with self.subTest(code=code):
+                census = _census({"web/src/helper.ts": code})
+                self.assertTrue(_refused(census, "web/src/helper.ts"), "not refused")
+        census = _census({"web/src/helper.ts": "export const cast = <T,>(x: unknown) => <T>x\n"})
+        self.assertEqual([str(r) for r in census.refusals], [], "a .ts helper was not parsed as TypeScript")
 
     def test_a_link_among_the_tests_is_reported_and_not_followed(self):
         outside = MARK + f"it.fails('x', {BODY})\nit.skip('y', () => {{}})\n"
