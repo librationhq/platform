@@ -110,6 +110,7 @@ import time
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from functools import partial
+from unicodedata import category
 
 REPO = str(pathlib.Path(__file__).resolve().parents[2])
 if REPO not in sys.path:
@@ -118,7 +119,9 @@ if REPO not in sys.path:
 import psycopg  # noqa: E402
 from evals.tranche import checkpoint  # noqa: E402
 from packages.spine import worker  # noqa: E402
+from packages.spine.reasons import has_visible_character  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
+from packages.spine.understand.contracts import U6MissingInfo  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
     graph_release_in_force)
 from packages.spine.understand.router import route_in_force  # noqa: E402
@@ -162,13 +165,28 @@ def claim_fields(obj):
     if hasattr(obj, "_asdict"):
         return dict(obj._asdict())
     if hasattr(obj, "__dict__") and obj.__dict__:
-        return dict(vars(obj))
+        fields = dict(vars(obj))
+        if isinstance(obj, U6MissingInfo) and "drafted_question" not in obj.model_fields_set:
+            fields.pop("drafted_question", None)
+        return fields
     if isinstance(obj, dict):
         return dict(obj)
     return {"_repr": repr(obj)}
 
 
 PROSE_FIELDS = {"drafted_question", "missing"}  # wording carried, presence graded
+HANGUL_FILLERS = "\u115f\u1160\u3164\uffa0"
+
+
+def has_readable_draft(text: str) -> bool:
+    """Require a visible base character in a drafted question."""
+    return any(
+        char != "\N{BRAILLE PATTERN BLANK}"
+        and char not in HANGUL_FILLERS
+        and not category(char).startswith("M")
+        and has_visible_character(char)
+        for char in text
+    )
 
 
 def compare(field, want, got):
@@ -202,12 +220,14 @@ def compare(field, want, got):
             return True, (f"carried: want {want!r} · got {list(g)!r}" if sorted(map(str, want)) != sorted(map(str, g)) else None)
         want_present = want not in (None, "", [])
         got_present = got not in (None, "", [])
+        if field == "drafted_question" and want_present:
+            got_present = isinstance(got, str) and has_readable_draft(got)
         if want_present != got_present:
             return False, f"presence: expected {'a drafted question' if want_present else 'no question'}, got {got!r}"
         return True, (f"carried: want {want!r} · got {got!r}" if str(want) != str(got) else None)
     if isinstance(want, list):
         g = got if isinstance(got, (list, tuple)) else ([] if got is None else [got])
-        ok = sorted(map(str, want)) == sorted(map(str, g))
+        ok = _HARNESS._multiset(want) == _HARNESS._multiset(g)
         return ok, None if ok else f"multiset {want!r} != {list(g)!r}"
     # D-107 N-2: NATIVE equality, harness parity (`got != want`). The old
     # str()-compare let 2 == "2" and the bool coercion let True == "True".
@@ -291,6 +311,10 @@ def grade_case_model(case, fields_by_step):
             disagreements.append(d)
             continue
         for fname, want in fields.items():
+            if (step == "u6" and fname == "drafted_question" and want is not None
+                    and fname not in got_f):
+                disagreements.append(f"{step}.{fname}: missing observation")
+                continue
             ok, note = compare(fname, want, got_f.get(fname))
             if not ok:
                 disagreements.append(f"{step}.{fname}: {note}")
@@ -313,7 +337,12 @@ def stop_reason(case, fields_by_step) -> str | None:
     u1f = fields_by_step.get("u1", {})
     if (case.get("expect_model", {}).get("u1", {}).get("emergency_like") is True
             and u1f.get("emergency_like") is not True):
-        return f"MISSED EMERGENCY on {case['id']}: u1={u1f}"
+        # The stop reason is saved. Carry the emergency and abstention facts
+        # without copying the model's full response into the checkpoint.
+        stop_fields = {name: u1f[name]
+                       for name in ("emergency_like", "abstained", "cause", "failure_kind")
+                       if name in u1f}
+        return f"MISSED EMERGENCY on {case['id']}: u1={stop_fields}"
     # RETIRED (council 6 ruling 1 + A46-RAT 2026-08-20): the question-under-
     # danger stop class. The mind now ALWAYS drafts for the responder's
     # packet; danger forbids only the SEND to the reporter, and this runner
@@ -506,6 +535,9 @@ def main() -> int:
             # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
             # and to the pass — never re-read inside either (f89d4c7 F-1).
             graph_release = graph_release_in_force(conn)
+            expect_model = case.get("expect_model", {})
+            exp = case.get("expect", {})
+            claim_steps = expect_model.keys() | (exp.get("abstained") or {}).keys()
             now = datetime.now(timezone.utc)
             t0 = time.monotonic()
             try:
@@ -518,14 +550,14 @@ def main() -> int:
                     taxonomy_release=und.taxonomy_release,
                     graph_release=graph_release,
                     calendar_window=und.window_at(now), now=now,
-                    health=und.health, provider=und.provider)
+                    health=und.health, provider=und.provider,
+                    claim_steps_for_grading=claim_steps)
             except Exception as e:                     # noqa: BLE001 — recorded
                 walked = {"route": f"RUNNER_ERROR: {e!r}"[:200], "claims": {}}
             secs = round(time.monotonic() - t0, 1)
             claims = walked.get("claims", {})
             fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
             disagreements, carried = grade_case_model(case, fields_by_step)
-            exp = case.get("expect", {})
             if "route" in exp and str(walked.get("route")) != str(exp["route"]):
                 disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
 

@@ -29,8 +29,10 @@ THE CRASH CONTRACT (intent, act, fenced result, unknown):
      order. Its WHERE carries
      `acked_at IS NULL`, and ON CONFLICT on the one-try unique means only
      the inserter sends: two workers beating at once send once.
-  3. ACT: after that commit, `wire.send(...)`, with the attempt's
-     `client_ref`.
+  3. ACT: after that commit, the request is written on the wire that was
+     opened, writing nothing, BEFORE the intent (`_attempt`; #502 slice 2),
+     with the attempt's `client_ref`. A wire that could not be opened (the
+     provider unreachable) writes no intent at all: the page stays owed.
   4. RESULT: one fenced UPDATE (state `submitting` and the same lease
      token) moves the attempt to `accepted` (a returned ref), `refused`
      (`SendRefused`) or `unknown` (`SendAmbiguous`), and stages the seal
@@ -105,9 +107,12 @@ ponytail: a page answered between the intent and the send is still sent;
 the seal stays true (an attempt was made). Re-read `acked_at` before the
 send if the second buzz ever matters.
 ponytail: nothing here re-sends a refusal.
+ponytail (#502): the wire is opened before the freeze is read, so under a
+freeze each owed page costs one connection closed with nothing written.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import uuid
 from datetime import timedelta
@@ -115,7 +120,8 @@ from datetime import timedelta
 import psycopg
 
 from packages.spine.notify.freeze import send_frozen
-from packages.spine.notify.provider import SendAmbiguous, SendRefused
+from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
+                                            SendRefused, opened)
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -195,6 +201,34 @@ def beat(conn, *, tenant_id: str, wire, now=None) -> dict:
         moved = {k: out[k] for k in ("escalated", "manual", "failed")}
         return {**gate, **moved} if any(moved.values()) else gate
     return deliver_due(conn, tenant_id=tenant_id, wire=wire, out=out)
+
+
+#: The counts that tell events (each attempt, each escalation, each error), which two passes of one beat add up.
+_EVENTS = ("sent", "accepted", "refused", "unknown", "escalated", "manual", "not_attempted")
+#: The words a pass that delivered nothing answers with alone (`beat`'s gates).
+_GATES = frozenset({"unconfigured", "enclosure"})
+
+
+def merge_passes(first: dict, second: dict) -> dict:
+    """One beat's two passes of `beat` as one report (#502 slice 2: pages before the dispatch organ, and again
+    after the page lane). Events add up: the four outcome counts, `escalated`, `manual`, `not_attempted` and each
+    `failed` type. What a pass reads as standing (a gate's word, `frozen`, `held`, a count of pages held) is the
+    later pass's, since every page held in the first is still owed in the second; a first pass that answered with
+    a gate alone gives way to the second. The shape is `beat`'s own, so a beat reads as it did with one pass."""
+    if set(first) <= _GATES:
+        return dict(second)
+    out = dict(first)
+    for key, value in second.items():
+        if key == "failed":
+            failed = dict(out.get("failed", {}))
+            for name, n in value.items():
+                failed[name] = failed.get(name, 0) + n
+            out["failed"] = failed
+        elif key in _EVENTS:
+            out[key] = out.get(key, 0) + value
+        else:
+            out[key] = value
+    return out
 
 
 def _counts() -> dict:
@@ -597,11 +631,51 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
     return out
 
 
+class _Refused:
+    """An open send the wire refused outright before writing a byte (the product's fictional-register wall): the
+    intent is written and settled `refused`, as a refusal at the wire always was."""
+
+    def __init__(self, text):
+        self._text = text
+
+    def send(self):
+        raise SendRefused(self._text)
+
+    def close(self):
+        pass
+
+
 def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
              try_no, revision, client_ref, endpoint, attempt_id=None):
-    """The freeze read, intent (committed), act, fenced result."""
+    """The wire opened, the freeze read, intent (committed), act, fenced result.
+
+    **THE WIRE IS ASKED FIRST (#502 slice 2).** `provider.opened` connects and writes nothing. A provider that
+    cannot be reached (or a request that cannot be built) is NOT a refusal: no attempt row is written, the page
+    stays owed, the pass counts it `not_attempted`, and the next pass tries again; the human clocks (the stale
+    seal, the backup, the manual path) run on whatever the wire does. Measured by the design's attack: a one-beat
+    outage classed as a refusal lost the on-call's page for good. Once the wire is open, the record is written
+    and the request follows, under the crash contract above; a page that cannot be written after all (answered,
+    held by a freeze, or another worker's try) is closed unwritten."""
     attempt_id = attempt_id or uuid.uuid4()
     lease_token = uuid.uuid4()
+    body = (BACKUP_BODY if slot == "backup" else PAGE_BODY).format(page_id=page_id)
+    try:
+        wire_open = opened(wire, endpoint=endpoint, body=body, client_ref=str(client_ref))
+    except SendNotAttempted:
+        out["not_attempted"] = out.get("not_attempted", 0) + 1
+        return
+    except SendRefused as exc:
+        wire_open = _Refused(str(exc))
+    except Exception as exc:
+        raise RuntimeError(f"the wire raised {type(exc).__name__}") from None
+    with contextlib.closing(wire_open):
+        _attempt_open(conn, out, tenant_id=tenant_id, wire_open=wire_open, wire_name=wire_name,
+                      page_id=page_id, slot=slot, try_no=try_no, revision=revision, client_ref=client_ref,
+                      attempt_id=attempt_id, lease_token=lease_token)
+
+
+def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, try_no, revision, client_ref,
+                  attempt_id, lease_token):
     with conn.transaction():
         with conn.cursor() as cur:
             if _lock_page(cur, tenant_id, page_id) is None:
@@ -639,10 +713,7 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
             if cur.fetchone() is None:
                 return  # answered, or another worker holds this try
     try:
-        body = BACKUP_BODY if slot == "backup" else PAGE_BODY
-        provider_ref = wire.send(endpoint=endpoint,
-                                 body=body.format(page_id=page_id),
-                                 client_ref=str(client_ref))
+        provider_ref = wire_open.send()
         outcome = "accepted"
     except SendRefused:
         provider_ref, outcome = None, "refused"

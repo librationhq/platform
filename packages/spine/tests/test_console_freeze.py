@@ -162,7 +162,7 @@ class FreezeRoute(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, state, endpoint) VALUES "
-                "(%s,%s,'freeze-witness-1','sms','queued','212-555-0143') "
+                "(%s,%s,'freeze-witness-1','sms','queued','+12125550143') "
                 "RETURNING delivery_id", (T1, notice))
             return card, str(cur.fetchone()[0])
 

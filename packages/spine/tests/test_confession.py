@@ -63,6 +63,8 @@ T = db_util.TENANT
 #: rather than dynamic, mirroring the sibling `test_correction`; time only
 #: carries this further into the past, never toward the refusal.
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
+_NA1_AUTHORIZER = {"operator_id": "00000000-0000-4000-8000-0000000000a1",
+                   "handle": "ops-lead"}
 RELEASE = "confession-graph/v1"
 #: A SECOND ratified world, seeded on demand by the witness that needs two.
 #: Ratified strictly later than `RELEASE`, so `_release_in_force` moves to it
@@ -523,7 +525,8 @@ class Confession(unittest.TestCase):
         conf = self._confession_snapshot(card, notice, ref)
         cnotice = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
-            approver_ref="dean-rivera", reason="reaching the harmed now")
+            approver_ref="dean-rivera", reason="reaching the harmed now",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         outbox = self._outbox_for(cnotice)
         ordinary, _ = self._ordinary_assessment(card)
         self.assertEqual(self._newest_snapshot(card), ordinary,
@@ -573,7 +576,8 @@ class Confession(unittest.TestCase):
         conf = self._confession_snapshot(card, notice, ref)
         cnotice = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
-            approver_ref="dean-rivera", reason="reaching the harmed now")
+            approver_ref="dean-rivera", reason="reaching the harmed now",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         outbox = self._outbox_for(cnotice)
         second = self._confession_snapshot(card, notice, ref)  # a BARE mint
         self.assertNotEqual(second, conf)
@@ -595,12 +599,14 @@ class Confession(unittest.TestCase):
         c1 = self._confession_snapshot(card, notice, ref)
         n1 = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=c1,
-            approver_ref="dean-rivera", reason="the first harmed set")
+            approver_ref="dean-rivera", reason="the first harmed set",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         box1 = self._outbox_for(n1)
         c2 = self._confession_snapshot(card, notice, ref)
         n2 = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=c2,
-            approver_ref="dean-rivera", reason="a second harmed set, named")
+            approver_ref="dean-rivera", reason="a second harmed set, named",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         box2 = self._outbox_for(n2)
         self.assertEqual(self._drive(box2, "worker-conf-2"), "executed",
                          "the NEWER confession could not dispatch")
@@ -622,7 +628,8 @@ class Confession(unittest.TestCase):
         conf = self._confession_snapshot(card, notice, ref)     # borrows v1
         cnotice = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
-            approver_ref="dean-rivera", reason="reaching the harmed now")
+            approver_ref="dean-rivera", reason="reaching the harmed now",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         outbox = self._outbox_for(cnotice)
         self._ratify_second_release()
         # the ORDINARY lineage moves into the new world and is signed there
@@ -676,7 +683,8 @@ class Confession(unittest.TestCase):
                 compose_and_approve_confession(
                     self.conn, tenant_id=T, card_id=card,
                     confession_snapshot_id=conf, approver_ref="dean-rivera",
-                    reason="this must not fly on one signature")
+                    reason="this must not fly on one signature",
+                    authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
             said = str(caught.exception)
             self.assertIn("two-person", said.lower(),
                           "the refusal does not name the ceremony that is "
@@ -738,7 +746,8 @@ class Confession(unittest.TestCase):
                         self.conn, tenant_id=T, card_id=card,
                         confession_snapshot_id=conf,
                         approver_ref="dean-rivera",
-                        reason="this must never commit under a live freeze")
+                        reason="this must never commit under a live freeze",
+                        authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
             said_mid = str(caught.exception)
             self.assertIn("two-person", said_mid.lower(),
                           "the refusal does not name the ceremony that is "
@@ -784,7 +793,8 @@ class Confession(unittest.TestCase):
                         self.conn, tenant_id=T, card_id=card,
                         confession_snapshot_id=conf,
                         approver_ref="dean-rivera",
-                        reason="below the floor", urgency=below)
+                        reason="below the floor", urgency=below,
+                        authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
                 self.assertIn("floor", str(caught.exception).lower(),
                               "the refusal does not name the floor it is "
                               "enforcing")
@@ -798,7 +808,8 @@ class Confession(unittest.TestCase):
         cnotice = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
             approver_ref="dean-rivera", reason="a life is at risk",
-            urgency="critical")
+            urgency="critical",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         with self.conn.cursor() as cur:
             cur.execute("SELECT urgency, harm_correction FROM spine.notices "
                         "WHERE notice_id=%s", (cnotice,))
@@ -842,7 +853,8 @@ class Confession(unittest.TestCase):
         cnotice = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
             approver_ref="dean-rivera",
-            reason="we misdirected residents; telling the harmed now")
+            reason="we misdirected residents; telling the harmed now",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         with self.conn.cursor() as cur:
             cur.execute("SELECT state, urgency FROM spine.notices WHERE "
                         "notice_id=%s", (cnotice,))
@@ -868,7 +880,8 @@ class Confession(unittest.TestCase):
         reason = "the room range was wrong; the harmed are owed this first"
         cnotice = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
-            approver_ref="dean-rivera", reason=reason)
+            approver_ref="dean-rivera", reason=reason,
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         fold_staging(self.conn, tenant_id=T)
         with self.conn.cursor() as cur:
             # the sealed notice.approved event names the HUMAN, not a machine
@@ -895,7 +908,8 @@ class Confession(unittest.TestCase):
         conf = self._confession_snapshot(card, notice, ref)
         cnotice = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
-            approver_ref="dean-rivera", reason="reaching the harmed now")
+            approver_ref="dean-rivera", reason="reaching the harmed now",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         with self.conn.cursor() as cur:
             cur.execute("SELECT safety_adjacent FROM spine.notices WHERE "
                         "notice_id=%s", (cnotice,))
@@ -928,7 +942,8 @@ class Confession(unittest.TestCase):
             harming_idx = cur.fetchone()[0]
         cnotice = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
-            approver_ref="dean-rivera", reason="reaching the harmed now")
+            approver_ref="dean-rivera", reason="reaching the harmed now",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         with self.conn.cursor() as cur:
             cur.execute("SELECT audience_idx FROM spine.notices WHERE "
                         "notice_id=%s", (cnotice,))
@@ -973,7 +988,8 @@ class Confession(unittest.TestCase):
             compose_and_approve_confession(
                 self.conn, tenant_id=T, card_id=card,
                 confession_snapshot_id=conf, approver_ref="dean-rivera",
-                reason="this must never bind the intruder")
+                reason="this must never bind the intruder",
+                authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         self.assertIn(intruder, str(caught.exception), "the refusal does not "
                       "name the snapshot it wrongly bound")
         self.assertEqual(
@@ -1020,7 +1036,8 @@ class Confession(unittest.TestCase):
         conf = self._confession_snapshot(card, notice, ref)
         cnotice = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
-            approver_ref="dean-rivera", reason="reaching the harmed now")
+            approver_ref="dean-rivera", reason="reaching the harmed now",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
 
         def state_and_approval():
             with self.conn.cursor() as cur:
@@ -1106,7 +1123,8 @@ class Confession(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 record_approval(self.conn, tenant_id=T, notice_id=cdraft,
                                 approver_ref="dean-rivera",
-                                reason="one signature under a live freeze")
+                                reason="one signature under a live freeze",
+                                authorized_by=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
             said = str(caught.exception)
             self.assertIn("two-person", said.lower(),
                           "the refusal does not name the ceremony that is "
@@ -1192,7 +1210,8 @@ class Confession(unittest.TestCase):
                         self.conn, tenant_id=T, card_id=card,
                         confession_snapshot_id=conf,
                         approver_ref="dean-rivera",
-                        reason="this must never commit under a live freeze")
+                        reason="this must never commit under a live freeze",
+                        authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
             self.assertIn("two-person", str(caught.exception).lower(),
                           "the refusal does not name the ceremony that is "
                           "missing")
@@ -1394,7 +1413,7 @@ class Confession(unittest.TestCase):
             with self.assertRaises(psycopg.errors.RaiseException):
                 authorize_confession_send(
                     self.conn, tenant_id=T, card_id=card,
-                    correction_event_id=ev, expiry=EXPIRY)
+                    correction_event_id=ev, expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         finally:
             with self.conn.cursor() as cur:
                 cur.execute("DROP TRIGGER strand_the_arming ON spine.outbox")
@@ -1427,7 +1446,7 @@ class Confession(unittest.TestCase):
         ev = self._sealed_correction(card, notice, [harmed], reason=reason)
         cnotice = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         # the audience the approval BOUND, walked back through the send
         # worker's own shield join — it must be the harmed person alone.
         with self.conn.cursor() as cur:
@@ -1494,13 +1513,14 @@ class Confession(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             authorize_confession_send(
                 self.conn, tenant_id=T, card_id=card, expiry=EXPIRY,
-                correction_event_id="00000000-0000-4000-8000-000000000000")
+                correction_event_id="00000000-0000-4000-8000-000000000000",
+                authorizer=_NA1_AUTHORIZER)
         self.assertIn("no sealed", str(caught.exception).lower())
         # (b) a real event of the WRONG LITERAL
         with self.assertRaises(ValueError) as caught:
             authorize_confession_send(
                 self.conn, tenant_id=T, card_id=card, expiry=EXPIRY,
-                correction_event_id=approved_event)
+                correction_event_id=approved_event, authorizer=_NA1_AUTHORIZER)
         self.assertIn("notice.approved", str(caught.exception))
         # (c) a real correction sealed on ANOTHER card. **THE BOUNDARY MUST
         #     BE THE ONE THAT REFUSES, and here that is a claim about the
@@ -1512,7 +1532,7 @@ class Confession(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             authorize_confession_send(
                 self.conn, tenant_id=T, card_id=other_card, expiry=EXPIRY,
-                correction_event_id=ev)
+                correction_event_id=ev, authorizer=_NA1_AUTHORIZER)
         self.assertIn(str(card), str(caught.exception))
         self.assertIn(str(other_card), str(caught.exception),
                       "the refusal does not name BOTH cards — it came from "
@@ -1543,7 +1563,7 @@ class Confession(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             authorize_confession_send(
                 self.conn, tenant_id=T, card_id=card, expiry=EXPIRY,
-                correction_event_id=doctored)
+                correction_event_id=doctored, authorizer=_NA1_AUTHORIZER)
         self.assertIn("named human", str(caught.exception).lower())
 
         # NOTHING was minted by any of the four — the irreversible write
@@ -1593,7 +1613,7 @@ class Confession(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 authorize_confession_send(
                     self.conn, tenant_id=T, card_id=card,
-                    correction_event_id=ev, expiry=EXPIRY)
+                    correction_event_id=ev, expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
             self.assertIn(expect, str(caught.exception).lower())
             # AND IT IS THE BOUNDARY THAT REFUSED, not C1a tripping over an
             # argument the boundary should never have passed on: the refusal
@@ -1635,18 +1655,18 @@ class Confession(unittest.TestCase):
         of a correction already confessed is REFUSED, and the refusal names
         the notice that already carries it."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550175")
+        self._seed_contact(harmed, "+12015550175")
         ev = self._sealed_correction(card, notice, [harmed])
         first = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         run_send(self.conn, tenant_id=T, outbox_id=self._armed_outbox(first),
                  claimant="c1c-once", adapter=SmsAdapter())
         before = self._mint_counts(card)
         with self.assertRaises(ValueError) as caught:
             authorize_confession_send(
                 self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-                expiry=EXPIRY)
+                expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         said = str(caught.exception)
         self.assertIn(str(first), said,
                       "the refusal does not name the notice that ALREADY "
@@ -1667,8 +1687,9 @@ class Confession(unittest.TestCase):
         self.assertEqual(
             confession_reach(self.conn, tenant_id=T,
                              notice_id=first)["harmed"][harmed]["outcome"],
-            "reached",
-            "the one lawful confession stopped reading as reached")
+            "pending",
+            "the one lawful confession's tally moved under the refused "
+            "second one")
 
     def test_a_STRANDED_first_attempt_does_not_block_the_real_confession(self):
         """**THE DOCUMENTED STRAND MUST NOT BECOME A LOCKED DOOR.** C1c's
@@ -1714,7 +1735,7 @@ class Confession(unittest.TestCase):
         is then a matter of which happened first — a race deciding whether
         we over-apologise or cannot apologise."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550176")
+        self._seed_contact(harmed, "+12015550176")
         ev = self._sealed_correction(card, notice, [harmed])
         orphan = self._a_stranded_orphan(card, ev)
 
@@ -1752,7 +1773,7 @@ class Confession(unittest.TestCase):
 
         real = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         sms = SmsAdapter()
         run_send(self.conn, tenant_id=T, outbox_id=self._armed_outbox(real),
                  claimant="c1c-retry", adapter=sms)
@@ -1761,7 +1782,7 @@ class Confession(unittest.TestCase):
         # below is scoped to the correction's own lineage rather than to the
         # endpoint. What must be ONE is the number of times we apologise for
         # one harm, and the one must be the human's act, never the orphan.
-        self.assertEqual(sms.sent, ["+15550176"],
+        self.assertEqual(sms.sent, ["+12015550176"],
                          "the retry did not carry EXACTLY ONE text to the "
                          "harmed person")
         # **THE DOUBLE-TEXT SHAPE, COUNTED WHERE IT IS UNAMBIGUOUS.** Across
@@ -1820,7 +1841,7 @@ class Confession(unittest.TestCase):
         cure that only narrowed the window would sail past the held lease
         and mint; this one stops dead at it and touches NOTHING."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550177")
+        self._seed_contact(harmed, "+12015550177")
         ev = self._sealed_correction(card, notice, [harmed])
         # The key the act builds, rebuilt here rather than imported: if the
         # two ever drift apart, this connection locks a DIFFERENT key, the
@@ -1839,7 +1860,8 @@ class Confession(unittest.TestCase):
                 with self.assertRaises(psycopg.errors.LockNotAvailable):
                     authorize_confession_send(
                         self.conn, tenant_id=T, card_id=card,
-                        correction_event_id=ev, expiry=EXPIRY)
+                        correction_event_id=ev, expiry=EXPIRY,
+                        authorizer=_NA1_AUTHORIZER)
             finally:
                 with self.conn.cursor() as cur:
                     cur.execute("RESET lock_timeout")
@@ -1863,7 +1885,7 @@ class Confession(unittest.TestCase):
         # harmed person's apology denied by a new door.
         real = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         self.assertTrue(self._armed_outbox(real))
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM pg_locks WHERE "
@@ -1914,7 +1936,7 @@ class Confession(unittest.TestCase):
                                    look_at_the_lease_after_C1b_commits):
                 authorize_confession_send(
                     self.conn, tenant_id=T, card_id=card,
-                    correction_event_id=ev, expiry=EXPIRY)
+                    correction_event_id=ev, expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         finally:
             probe.close()
         self.assertEqual(held, [True],
@@ -1958,7 +1980,7 @@ class Confession(unittest.TestCase):
         snapshot) sees the committed arming and refuses BY NAME whichever
         order the scheduler picked."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550179")
+        self._seed_contact(harmed, "+12015550179")
         ev = self._sealed_correction(card, notice, [harmed])
         before = self._mint_counts(card)
         out = []
@@ -1967,7 +1989,7 @@ class Confession(unittest.TestCase):
             try:
                 out.append(("armed", authorize_confession_send(
                     self.conn, tenant_id=T, card_id=card,
-                    correction_event_id=ev, expiry=EXPIRY)))
+                    correction_event_id=ev, expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)))
             except Exception as exc:   # RECORDED, never swallowed: the
                 out.append(("refused", exc))   # refusal IS the evidence
 
@@ -2011,7 +2033,7 @@ class Confession(unittest.TestCase):
         run_send(self.conn, tenant_id=T,
                  outbox_id=self._armed_outbox(armed[0]),
                  claimant="c1c-threads", adapter=sms)
-        self.assertEqual(sms.sent, ["+15550179"],
+        self.assertEqual(sms.sent, ["+12015550179"],
                          "the harmed person did not get EXACTLY ONE text")
 
     def test_a_CONNECTION_INSIDE_A_TRANSACTION_is_REFUSED_at_the_door(self):
@@ -2055,7 +2077,7 @@ class Confession(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 authorize_confession_send(
                     plain, tenant_id=T, card_id=card,
-                    correction_event_id=ev, expiry=EXPIRY)
+                    correction_event_id=ev, expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
             self.assertIn("autocommit=False", str(caught.exception),
                           "the refusal does not name the connection mode it "
                           "refused on")
@@ -2072,7 +2094,7 @@ class Confession(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 authorize_confession_send(
                     self.conn, tenant_id=T, card_id=card,
-                    correction_event_id=ev, expiry=EXPIRY)
+                    correction_event_id=ev, expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
             self.assertIn("autocommit=True", str(caught.exception),
                           "this connection was not autocommit, so the first "
                           "leg could have produced this refusal and the "
@@ -2114,18 +2136,18 @@ class Confession(unittest.TestCase):
         is listed, never counted (that distinction is
         `test_a_STRANDED_first_attempt...` one witness up)."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550178")
+        self._seed_contact(harmed, "+12015550178")
         ev = self._sealed_correction(card, notice, [harmed])
         orphan = self._a_stranded_orphan(card, ev)
         flown = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         run_send(self.conn, tenant_id=T, outbox_id=self._armed_outbox(flown),
                  claimant="c1c-two-prior", adapter=SmsAdapter())
         with self.assertRaises(ValueError) as caught:
             authorize_confession_send(
                 self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-                expiry=EXPIRY)
+                expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         said = str(caught.exception)
         self.assertIn(orphan, said,
                       "the refusal does not name the STRANDED prior notice "
@@ -2165,7 +2187,7 @@ class Confession(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             authorize_confession_send(
                 self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-                expiry=EXPIRY, urgency="routine")
+                expiry=EXPIRY, urgency="routine", authorizer=_NA1_AUTHORIZER)
         self.assertIn("floor", str(caught.exception).lower())
         self.assertEqual(self._mint_counts(card), before,
                          "a below-floor confession SEALED an audience "
@@ -2179,7 +2201,7 @@ class Confession(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 authorize_confession_send(
                     self.conn, tenant_id=T, card_id=card,
-                    correction_event_id=ev, expiry=EXPIRY)
+                    correction_event_id=ev, expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
             self.assertIn("two-person", str(caught.exception).lower())
         finally:
             set_freeze(self.conn, actor_ref="dean-rivera",
@@ -2216,7 +2238,8 @@ class Confession(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             authorize_confession_send(
                 self.conn, tenant_id=T, card_id=card,
-                correction_event_id=reasonless, expiry=EXPIRY)
+                correction_event_id=reasonless, expiry=EXPIRY,
+                authorizer=_NA1_AUTHORIZER)
         self.assertIn("reason", str(caught.exception).lower(),
                       "the refusal does not name the missing words — an "
                       "untyped KeyError is not a refusal")
@@ -2238,18 +2261,18 @@ class Confession(unittest.TestCase):
         tell that person first' cannot wait for morning."*"""
         card, notice, _snap, harmed = self._a_signed_notice(bystanders=1)
         bystander = f"{harmed}-b0"
-        self._seed_contact(harmed, "+15550170")
-        self._seed_contact(bystander, "+15550171")
+        self._seed_contact(harmed, "+12015550170")
+        self._seed_contact(bystander, "+12015550171")
         self._quiet_hours_cover_now()
         ev = self._sealed_correction(card, notice, [harmed])
         cnotice = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         sms = SmsAdapter()
         out = run_send(self.conn, tenant_id=T,
                        outbox_id=self._armed_outbox(cnotice),
                        claimant="c1c-wire", adapter=sms)
-        self.assertEqual(sms.sent, ["+15550170"],
+        self.assertEqual(sms.sent, ["+12015550170"],
                          "the confession did not reach exactly the harmed "
                          "person's phone, now — either it was held for "
                          "morning or it texted a bystander")
@@ -2258,7 +2281,7 @@ class Confession(unittest.TestCase):
         self.assertEqual(out["accepted"], 1)
         self.assertEqual(
             [(r[0], r[1], r[2]) for r in self._delivery_rows(cnotice)],
-            [(harmed, "sms", "gateway_accepted")],
+            [(harmed, "sms", "dispatched")],
             "the per-person delivery record is not tied to the CONFESSION's "
             "own notice, one row, the harmed person alone")
         with self.conn.cursor() as cur:
@@ -2276,11 +2299,11 @@ class Confession(unittest.TestCase):
         past or clockless one rather than sealing a notice that is over
         before it is sent."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550172")
+        self._seed_contact(harmed, "+12015550172")
         ev = self._sealed_correction(card, notice, [harmed])
         cnotice = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         with self.conn.cursor() as cur:
             cur.execute("SELECT expiry, state FROM spine.notices WHERE "
                         "notice_id=%s", (cnotice,))
@@ -2312,7 +2335,7 @@ class Confession(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 authorize_confession_send(
                     self.conn, tenant_id=T, card_id=card,
-                    correction_event_id=ev, expiry=bad)
+                    correction_event_id=ev, expiry=bad, authorizer=_NA1_AUTHORIZER)
             self.assertIn("expiry", str(caught.exception).lower())
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.notices WHERE "
@@ -2355,20 +2378,20 @@ class Confession(unittest.TestCase):
         wire, and the restore-reach chain it opens — are the two below."""
         card, notice, _snap, clean = self._a_signed_notice(bystanders=2)
         stopped, unreachable = f"{clean}-b0", f"{clean}-b1"
-        self._seed_contact(clean, "+15550173")
-        self._seed_contact(stopped, "+15550174")
+        self._seed_contact(clean, "+12015550173")
+        self._seed_contact(stopped, "+12015550174")
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.channel_suppressions (tenant_id, channel, "
                 "endpoint, suppressed, source, as_of) VALUES "
-                "(%s,'sms','+15550174',true,'sms_stop',%s)",
+                "(%s,'sms','+12015550174',true,'sms_stop',%s)",
                 (T, NOW - timedelta(hours=2)))
-        self._the_stop_really_stops("+15550174", stopped, card)
+        self._the_stop_really_stops("+12015550174", stopped, card)
         harmed = [clean, stopped, unreachable]
         ev = self._sealed_correction(card, notice, harmed)
         cnotice = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         # BEFORE THE WIRE: the tally already names all three, because its
         # spine is the SEALED AUDIENCE and not the delivery rows. A tally
         # built the other way round would report an unsent confession as a
@@ -2389,8 +2412,8 @@ class Confession(unittest.TestCase):
                          "correction named — a harmed person missing from "
                          "the tally is the silent drop it exists to prevent")
         self.assertEqual(tally["harmed"][clean],
-                         {"outcome": "reached",
-                          "channels": {"sms": "gateway_accepted"}})
+                         {"outcome": "pending",
+                          "channels": {"sms": "dispatched"}})
         self.assertEqual(tally["harmed"][stopped],
                          {"outcome": "suppressed",
                           "channels": {"sms": "endpoint_suppressed"}},
@@ -2408,7 +2431,7 @@ class Confession(unittest.TestCase):
                          "the tally is not tied back to the correction event "
                          "that named these people")
         self.assertEqual(tally["notice_id"], str(cnotice))
-        self.assertEqual(sorted(sms.sent), ["+15550173"],
+        self.assertEqual(sorted(sms.sent), ["+12015550173"],
                          "the wire and the tally disagree about who was "
                          "reached — and the STOPPED endpoint must not be on "
                          "the wire at all (R1)")
@@ -2430,7 +2453,7 @@ class Confession(unittest.TestCase):
         `channel_suppressions` STOP is keyed on (tenant, channel, endpoint)
         and lives for the whole class's shared database, so reusing a number
         another witness texts silently suppresses THAT test instead. Measured
-        the hard way: the first cut of this helper borrowed `+15550176` and
+        the hard way: the first cut of this helper borrowed `+12015550176` and
         turned `test_a_STRANDED_first_attempt…` red.
 
         Returns `(card, cnotice, clean, stopped, sms)` with the wire driven."""
@@ -2452,7 +2475,7 @@ class Confession(unittest.TestCase):
         ev = self._sealed_correction(card, notice, [clean, stopped])
         cnotice = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         # THE DANGEROUS-SHAPE CONTROL — the half that makes this a witness of
         # R1 and not of an accident. If the confession did NOT sit inside the
         # ratified band, "it refused" would prove nothing about the override:
@@ -2509,11 +2532,11 @@ class Confession(unittest.TestCase):
         `emergency_override`): the stopped endpoint is back on the wire and
         both the wire assertion and the row assertion go RED."""
         _card, cnotice, clean, stopped, sms = self._confession_over_a_live_STOP(
-            "fork3", "+15550180", "+15550181")
+            "fork3", "+12015550180", "+12015550181")
         # ① THE WIRE — the bytes never left for the person who said STOP,
         #    and DID leave for the clean person (so this is not a dead send).
         self.assertEqual(
-            sms.sent, ["+15550180"],
+            sms.sent, ["+12015550180"],
             "R1 VIOLATED: the harm_correction transmitted through a live "
             "STOP. A person who revoked consent was messaged anyway by the "
             "one class that feels most righteous about doing it")
@@ -2527,7 +2550,7 @@ class Confession(unittest.TestCase):
             "the refused confession left no honest row — a person not "
             "messaged must be recorded as withheld, with the reason")
         self.assertEqual(
-            rows[(clean, "sms")][0], "gateway_accepted",
+            rows[(clean, "sms")][0], "dispatched",
             "the clean harmed person was not reached either — the send is "
             "broken and the refusal above proves nothing")
         # ③ THE COVENANT SURFACE agrees: still NAMED, still owed, and never
@@ -2569,8 +2592,8 @@ class Confession(unittest.TestCase):
         inherits the class (R6 puts `high_need == declared` until
         criteria-engine v2, so nothing here decides it)."""
         _card, cnotice, clean, stopped, _sms = (
-            self._confession_over_a_live_STOP("chain", "+15550182",
-                                              "+15550183"))
+            self._confession_over_a_live_STOP("chain", "+12015550182",
+                                              "+12015550183"))
         opened = {o["member_ref"]: o for o in open_restore_reach_tasks(
             self.conn, tenant_id=T, notice_id=cnotice)}
         self.assertIn(
@@ -2629,7 +2652,7 @@ class Confession(unittest.TestCase):
         ev = self._sealed_correction(card, notice, [harmed])
         cnotice = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         email = EmailAdapter()
         run_send(self.conn, tenant_id=T,
                  outbox_id=self._armed_outbox(cnotice),
@@ -2661,12 +2684,12 @@ class Confession(unittest.TestCase):
         ev = self._sealed_correction(card, notice, [harmed])
         cnotice = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, detail) "
-                "VALUES (%s,%s,%s,'sms','+15550178','queued',%s)",
+                "VALUES (%s,%s,%s,'sms','+12015550178','queued',%s)",
                 (T, cnotice, stranger, "a reach nobody signed for"))
         tally = confession_reach(self.conn, tenant_id=T, notice_id=cnotice)
         self.assertEqual(sorted(tally["harmed"]), [harmed],
@@ -2691,19 +2714,19 @@ class Confession(unittest.TestCase):
         sealed correction it is — exactly, and without asking the harmed
         set anything."""
         card, notice, _snap, harmed = self._a_signed_notice()
-        self._seed_contact(harmed, "+15550179")
+        self._seed_contact(harmed, "+12015550179")
         first = self._sealed_correction(card, notice, [harmed],
                                         reason="the room range was wrong")
         n1 = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=first,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         second = self._sealed_correction(
             card, notice, [harmed],
             reason="the exit we named was closed too — the same residents")
         self.assertNotEqual(first, second)
         n2 = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=second,
-            expiry=EXPIRY)
+            expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         self.assertEqual(
             confession_reach(self.conn, tenant_id=T,
                              notice_id=n1)["correction_event_id"], first,
@@ -2728,7 +2751,8 @@ class Confession(unittest.TestCase):
         conf = self._confession_snapshot(card, notice, harmed)
         direct = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
-            approver_ref="dean-rivera", reason="reaching the harmed now")
+            approver_ref="dean-rivera", reason="reaching the harmed now",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.events WHERE tenant_id=%s "
                         "AND card_id=%s AND literal='correction.issued'",
@@ -3064,7 +3088,8 @@ class Confession(unittest.TestCase):
             compose_and_approve_confession(
                 self.conn, tenant_id=T, card_id=card,
                 confession_snapshot_id=conf, approver_ref="dean-rivera",
-                reason="below the floor", urgency="routine")
+                reason="below the floor", urgency="routine",
+                authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         said = str(caught.exception)
         self.assertIn("a confession is never held, whatever its class",
                       said,
@@ -3080,7 +3105,8 @@ class Confession(unittest.TestCase):
         # cannot mint.
         cnotice = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
-            approver_ref="dean-rivera", reason="at the floor")
+            approver_ref="dean-rivera", reason="at the floor",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         self.assertIsNotNone(cnotice, "the control could not mint at the "
                                       "floor — this witness proves nothing")
 
@@ -3118,7 +3144,8 @@ class Confession(unittest.TestCase):
                 compose_and_approve_confession(
                     self.conn, tenant_id=T, card_id=card,
                     confession_snapshot_id=conf, approver_ref="dean-rivera",
-                    reason="this must not fly on one signature")
+                    reason="this must not fly on one signature",
+                    authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
             said = str(caught.exception)
             self.assertIn("nothing has been composed and nothing approved",
                           said,
@@ -3138,7 +3165,8 @@ class Confession(unittest.TestCase):
             compose_and_approve_confession(
                 self.conn, tenant_id=T, card_id=card,
                 confession_snapshot_id=conf, approver_ref="dean-rivera",
-                reason="the freeze is lifted and the harmed are owed this"),
+                reason="the freeze is lifted and the harmed are owed this",
+                authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2)),
             "the control could not mint with the freeze down")
 
     def test_a_LEASE_THAT_WAS_NOT_HELD_AT_RELEASE_is_RAISED_AFTER_the_act(
@@ -3183,7 +3211,7 @@ class Confession(unittest.TestCase):
             with self.assertRaises(RuntimeError) as caught:
                 authorize_confession_send(
                     self.conn, tenant_id=T, card_id=card,
-                    correction_event_id=ev, expiry=EXPIRY)
+                    correction_event_id=ev, expiry=EXPIRY, authorizer=_NA1_AUTHORIZER)
         said = str(caught.exception)
         self.assertIn("was not held at release", said,
                       "the release was fired and forgotten")
@@ -3262,7 +3290,8 @@ class Confession(unittest.TestCase):
         # cannot read this card at all.
         signed = compose_and_approve_confession(
             self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
-            approver_ref="dean-rivera", reason="reaching the harmed now")
+            approver_ref="dean-rivera", reason="reaching the harmed now",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         out = confession_reach(self.conn, tenant_id=T, notice_id=signed)
         self.assertEqual(set(out["harmed"]), {ref},
                          "the control could not tally a signed confession")

@@ -23,14 +23,17 @@ RECORDED per person:
      `delivery.state_changed`. A person with no consented endpoint is
      `endpoint_suppressed` + sealed — a recorded fact, never a silent
      skip.
-     **THE RUNG IS PER CHANNEL, AND THIS LINE USED TO SAY
-     `gateway_accepted` FOR BOTH (0088).** §5.6a's evidence table
-     (ARCHITECTURE.md:799) grounds each state in what the channel can
-     actually give: an SMS provider's accept IS the gateway rung, but an
-     ESP's accept is `dispatched` — "our vendor took it" — and
-     `gateway_accepted` belongs to the RECIPIENT MX's own SMTP 250,
-     which arrives later on a webhook or never. `_ACCEPT_STATE` below
-     holds that table; `record_dlr` holds the moves above it.
+     **THE RUNG IS WHAT THE CHANNEL'S EVIDENCE GROUNDS, AND THIS LINE
+     USED TO SAY `gateway_accepted` FOR BOTH (0088), THEN FOR SMS ALONE
+     (until #512).** §5.6a's evidence table (ARCHITECTURE.md:843) puts a
+     provider's accept at `dispatched` on BOTH channels — "our vendor took
+     it" — and `gateway_accepted` on the far side's own answer: the
+     carrier's DLR `delivered` on SMS, the RECIPIENT MX's SMTP 250 on
+     email, each arriving later or never. Founder ruling 161 (SMS-1): *"A
+     provider's accept becomes "dispatched"; only the carrier's delivery
+     report earns "gateway-accepted" and counts as reached."*
+     `_ACCEPT_STATE` below holds the accept; `record_dlr` holds the moves
+     above it.
   5. `dispatching → notice_active` when the dispatch act completes (every
      row terminal-or-accepted). **INTERPRETIVE CHOICE, STATED:** this CAS
      stages no event of its own — `notice.dispatched` + the per-row
@@ -43,10 +46,10 @@ The ADAPTER IS A SEAM (`sms.py`): no provider, credential, or network
 exists behind it in this repo — the real Twilio adapter lands at the wire
 gate. `record_dlr` is the PROVIDER's half — the carrier's DLR on SMS and
 the ESP's bounce/delivery event on email, each moved to the rung ITS OWN
-channel earns. Email's half now has a door: `POST /webhooks/email/events`
-in `api/app.py` translates the ESP's event names into this function's
-ratified words (SMS's inbound DLR callback lands with the real Twilio
-adapter at the wire gate).
+channel earns, each found only on the channel of the door it came through.
+Email's half has a door: `POST /webhooks/email/events` in `api/app.py`
+translates the ESP's event names into this function's ratified words. SMS's
+carrier-report door is #512's next slice, with #561's authentication.
 
 **THE THREE CRASH SCHEDULES, ALL NAMED, ALL RECOVERABLE (the D1 door's
 F3):** (i) a worker death mid-loop leaves rows `queued` and the notice
@@ -73,8 +76,11 @@ capability link (`{base}/n/{page_token}`) outside the signed bytes
 witness greps for it.
 
 NOT DONE (named): the email fallback cascade (D3); consent webhooks (D4);
-late carrier contradiction after `carrier_delivered` (refused loudly
-today — recordability is D4's question).
+late carrier contradiction after a legacy `carrier_delivered` (refused
+loudly). Since #512 a carrier's "failed" after its own "delivered" IS
+recorded (`gateway_accepted → failed`, `_DLR_MOVE`); "delivered" after
+"failed" is refused. The SMS carrier's own door is #512's next slice, with
+#561's authentication; until it lands the carrier's half is library-only.
 
 **NO OPERATOR EVER LEARNS OF A SUPPRESSION OR A STRANDING FROM THIS
 MODULE.** Every one is sealed and rowed, and `spine.delivery_projections`
@@ -135,6 +141,7 @@ from packages.spine.notify.cascade import plan_channels
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
     EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch)
+from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
@@ -142,14 +149,18 @@ from packages.spine.tenancy import assert_session_tenant
 _ACTOR = {"type": "system_job", "ref": "notify.send"}
 _LOG = logging.getLogger(__name__)
 
-#: §5.6a'S EVIDENCE TABLE AT THE ACCEPT (ARCHITECTURE.md:799): what a
+#: §5.6a'S EVIDENCE TABLE AT THE ACCEPT (ARCHITECTURE.md:843): what a
 #: provider's "yes" GROUNDS, per channel. This is one line of code and a
 #: whole rung of honesty.
 #:
-#:   * SMS — "provider API accept" IS the gateway-accepted cell. Twilio
-#:     taking the message is that channel's gateway fact; the rung above
-#:     it (`carrier_delivered`) is the carrier's DLR, and `record_dlr`
-#:     is where it is earned.
+#:   * SMS — "provider API accept" is the DISPATCHED cell, and the
+#:     gateway-accepted cell reads "carrier DLR `delivered`". Until #512
+#:     this line wrote `gateway_accepted` at the provider's accept, the
+#:     last-inch sweep counted that as reach, and the ratified 30-minute
+#:     SMS window timed nothing: a text no carrier ever delivered counted
+#:     as reaching its person for ever. Founder ruling 161 (SMS-1): the
+#:     provider's accept is `dispatched`; only the carrier's report, at
+#:     `record_dlr`, earns `gateway_accepted`.
 #:   * EMAIL — "ESP accept" is the DISPATCHED cell, and the
 #:     gateway-accepted cell reads "recipient MX SMTP 250 (bounces
 #:     demote)". Two different mail servers, and only the second is the
@@ -162,7 +173,15 @@ _LOG = logging.getLogger(__name__)
 #: new channel's accept earns is a canon question, and defaulting it
 #: would answer that question by accident (the same fail-loud discipline
 #: the policy reads in `run_send` carry).
-_ACCEPT_STATE = {"sms": "gateway_accepted", "email": "dispatched"}
+_ACCEPT_STATE = {"sms": "dispatched", "email": "dispatched"}
+
+#: THE RUNGS WHOSE FIRST ARRIVAL STAMPS `accepted_at` (0089), kept as they
+#: were before #512 rather than derived from `_ACCEPT_STATE`: `dispatched`
+#: is every accept now, and `gateway_accepted` stays so that a row whose
+#: accept predates 0089 (NULL anchor) is anchored at its first answer, as
+#: the delivery-receipt matrix's legacy witness pins. The COALESCE in
+#: `_move` and 0089's guard make every later arrival a no-op on the stamp.
+_ACCEPT_STAMPED = ("dispatched", "gateway_accepted")
 
 
 def wall_clock() -> datetime:
@@ -220,12 +239,12 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     Q-28's prefetch window has to measure from the moment the bytes left,
     and every timestamp on the row before this one MOVED: `updated_at` is
     the mover's clock, and the state the old filter keyed on is a state
-    the record leaves. So the first move to an accept-class rung —
-    `_ACCEPT_STATE`'s own values, `gateway_accepted` for sms and
-    `dispatched` for email — records `accepted_at`, and the COALESCE means
-    email's SECOND accept-class rung (`dispatched → gateway_accepted`,
-    when the MX answers) cannot re-date it. The schema refuses a re-stamp
-    too; this expression simply never asks.
+    the record leaves. So the first move to an accept-class rung
+    (`_ACCEPT_STAMPED`) records `accepted_at`. Since #512 a provider's
+    accept is `dispatched` on both channels, so that is where the stamp
+    lands; the far side's answer later (`dispatched → gateway_accepted`:
+    the carrier's DLR on SMS, the MX's 250 on email) cannot re-date it: the
+    COALESCE never asks, and the schema refuses a re-stamp anyway.
 
     **BOTH STAMPS TAKE THE CALLER'S SEND CLOCK WHEN ONE IS PASSED.** Every
     send path (`run_send`, the resume, the release, the sweep and the
@@ -265,7 +284,7 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                 + (" AND updated_at = %(since)s AND attempt_count = %(read_attempts)s"
                    if observed_attempt is not None else ""),
                 {"to": to, "detail": detail, "ref": provider_ref,
-                 "accept": sorted(set(_ACCEPT_STATE.values())),
+                 "accept": list(_ACCEPT_STAMPED),
                  "t": tenant_id, "d": delivery_id, "expect": expect,
                  "since": since, "read_attempts": read_attempts, "clock": send_clock})
             if cur.rowcount != 1:
@@ -452,6 +471,13 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     return out
 
 
+#: The refusal a snapshot whose traces name nobody earns, at the mint
+#: (`_signed_audience`, a plain ValueError as ever) and at the drive's head
+#: (`_signed_head`, typed `NoReasonRefs`, #873): one sentence for both.
+NO_REASON_REFS = ("sealed traces carry no reason_refs — refusing to guess "
+                  "who the approver signed for")
+
+
 def _signed_audience(cur, *, tenant_id, traces):
     """THE SIGNED AUDIENCE, RESOLVED THROUGH THE SHIELD — asked at the
     mint and, since arc 5b (arc 5's door, F-1), asked again at the
@@ -505,8 +531,7 @@ def _signed_audience(cur, *, tenant_id, traces):
     reason_refs = sorted({ref for t in traces
                           for ref in t.get("reason_refs", ())})
     if not reason_refs and traces:
-        raise ValueError("sealed traces carry no reason_refs — "
-                         "refusing to guess who the approver signed for")
+        raise ValueError(NO_REASON_REFS)
     cur.execute(
         "SELECT DISTINCT member_ref FROM spine.memberships "
         "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
@@ -561,9 +586,49 @@ def _declared_wires(adapters) -> dict:
     return wires
 
 
+#: PROVISIONAL (ruling 72; #502 slice 2; not yet registered: the register of
+#: provisional settings is the founder's): how long a due row the wire could
+#: not be reached for may wait `queued` before it is failed, so that a person
+#: whose wire stays down is not held without a human for as long as it is down
+#: (a queued row holds an ordinary person's follow-up open: restore_reach.py).
+#: Measured on the send clock from the moment the row became due (its hold's
+#: end, or its birth: a resent row's birth is its first one, so it meets the
+#: bound sooner, never later).
+NOT_ATTEMPTED_BOUND = timedelta(minutes=10)
+#: The fixed words such a row is failed with. No value is ever in them.
+NOT_ATTEMPTED_PAST_BOUND = ("not attempted: the provider could not be reached "
+                            "for longer than the bound")
+
+
+class NotFictional(ValueError):
+    """A wire that may carry only fictional data, on a campus that is not
+    synthetic (#502). Raised before anything is claimed, moved or sealed."""
+
+
+def _enclosure(conn, *, tenant_id, adapters) -> None:
+    """THE NOTICE DRIVE'S FICTIONAL-TENANT GATE (#502 slice 2), the one page
+    delivery and the ride-back already keep: while a seam is a wire that may
+    carry only fictional data (it declares `fictional_only` on its class, as
+    the loopback adapter does), the campus must be synthetic, or nothing is
+    claimed, minted, moved or sealed. A seam that declares nothing (every
+    in-process fake) is not asked about, and no database read is made."""
+    if not any(getattr(type(seam), "fictional_only", False) is True
+               for seam in adapters.values() if seam is not None):
+        return
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT synthetic FROM spine.tenants "
+                    "WHERE tenant_id = %s", (tenant_id,))
+        row = cur.fetchone()
+    if row is None or row[0] is not True:
+        raise NotFictional(
+            "the wire may carry only fictional data and this campus is not "
+            "synthetic: refusing before anything is claimed, moved or sealed")
+
+
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
              adapter, email_adapter=None,
-             send_clock: datetime | None = None) -> dict:
+             send_clock: datetime | None = None, budget=None) -> dict:
     """Drive one authorized outbox item to per-person, PER-CHANNEL
     outcomes. Returns `{notice_id, accepted, failed, ambiguous, deferred,
     unroutable, suppressed, withdrawn, withheld}`.
@@ -591,6 +656,8 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     # pass leaves the item `pending`, the notice `approved`, no row
     # minted and nothing sealed.
     _declared_wires({"sms": adapter, "email": email_adapter})
+    _enclosure(conn, tenant_id=tenant_id,
+               adapters={"sms": adapter, "email": email_adapter})
     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                    claimant=claimant, lease_seconds=60)
     proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
@@ -660,14 +727,15 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         # F-22) and one law spelled twice is one edit from drifting.
         # `plan_channels` reads the same row-classing: `harm_correction`
         # is passed so the confession is never held and never staggered.
-        plan = {pl.channel: pl for pl in plan_channels(
+        planning = dict(
             urgency=urgency, safety_adjacent=safety_adjacent,
             harm_correction=harm_correction,
-            channels=channels, tenant_timezone=tenant_tz,
+            tenant_timezone=tenant_tz,
             quiet_hours=policy["quiet_hours"],
             cascade_window_minutes=int(
-                policy["fallback_cascade_window"]["minutes"]),
-            now=send_clock)}
+                policy["fallback_cascade_window"]["minutes"]))
+        plan = {pl.channel: pl for pl in plan_channels(
+            channels=channels, now=send_clock, **planning)}
         if any(pl.refused for pl in plan.values()):
             # **Q-31'S RUNTIME BACKSTOP, LOUD ON PURPOSE.** The founder
             # ruled the campus clock an ACTIVATION constraint, so a live
@@ -694,6 +762,42 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                   for ch in channels],
             urgency=urgency, safety_adjacent=safety_adjacent,
             harm_correction=harm_correction, withdrawn=set(withdrawn))
+        # **#905: THE FIRST CHANNEL SHE HAS FIRES AT THE PLAN'S BASE
+        # MOMENT, AND THE STAGGER COUNTS FROM IT.** The plan above is the
+        # notice's: it staggers the second channel behind the first (slate
+        # G), which spaces two messages to one person. A person whose SMS
+        # leg is withheld here (`no_endpoint`: no phone on file;
+        # `opted_out` on a class that honours it, Q-38/Q-37) has no first
+        # channel: that row is never driven, and her email was waiting 15
+        # minutes for a text that will never be sent. So each person's
+        # clocks are the planner's answer for the channels SHE can be sent
+        # on: the same function, the same hold, the same override classes,
+        # one call per distinct set. The notice-level call stays, for its
+        # refusal (above) and for the seal. A person with every channel is
+        # planned exactly as the notice is.
+        by_set = {}
+        her_plan = {}
+        for m in members + withdrawn:
+            sendable = tuple(ch for ch in channels
+                             if consent[(m, ch)][1] is None)
+            if sendable not in by_set:
+                by_set[sendable] = {pl.channel: pl for pl in plan_channels(
+                    channels=list(sendable), now=send_clock, **planning)}
+            her_plan[m] = by_set[sendable]
+        # The seal records the notice's plan (true of every person with
+        # every channel) and, only when some person's clock differs from
+        # it, that clock per channel and how many people it covers. With
+        # two channels a re-based leg can only be the email moved to the
+        # first position, so one clock per channel is the whole truth.
+        rebased = {}
+        for m, mine in her_plan.items():
+            for ch, pl in mine.items():
+                if pl != plan[ch]:
+                    entry = rebased.setdefault(ch, {
+                        "deferred_until": (pl.deferred_until.isoformat()
+                                           if pl.deferred_until else None),
+                        "reason": pl.reason, "people": 0})
+                    entry["people"] += 1
 
     # ② the lawful notice move + its seal, one transaction.
     with conn.transaction():
@@ -731,7 +835,9 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                    "signed_count": len(signed_people),
                    "recipient_count": len(members),
                    "withdrawn_count": len(withdrawn),
-                   "expiry": moved[0][0].isoformat()})
+                   "expiry": moved[0][0].isoformat(),
+                   **({"first_channel_she_has": rebased} if rebased
+                      else {})})
             # ④a queued/suppressed rows, in the same transaction as the
             # act they belong to.
             # ONE ROW PER (PERSON, CHANNEL) — the UNIQUE key's own
@@ -767,14 +873,17 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                             "detail, created_at, updated_at) VALUES "
                             "(%s,%s,%s,%s,%s,'queued',%s,%s,%s,%s)",
                             (tenant_id, notice_id, m, ch, endpoint,
-                             plan[ch].deferred_until,
+                             her_plan[m][ch].deferred_until,
                              # 0075: "detail says why it WAITS" — so only
                              # a row with a clock carries one. The
                              # decision-level reason (an exemption, the
                              # hold) lives in the notice.dispatched seal's
-                             # channels dict either way.
-                             plan[ch].reason
-                             if plan[ch].deferred_until is not None
+                             # channels dict either way. HER plan (#905):
+                             # a leg moved to the first position carries
+                             # the hold's sentence or none, never the
+                             # stagger's.
+                             her_plan[m][ch].reason
+                             if her_plan[m][ch].deferred_until is not None
                              else None, send_clock, send_clock))
 
     # ④b the wire — the shared loop `resume_send` re-enters.
@@ -782,7 +891,7 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                            notice_id=notice_id,
                            adapters={"sms": adapter,
                                      "email": email_adapter},
-                           send_clock=send_clock)
+                           send_clock=send_clock, budget=budget)
     with conn.cursor() as cur:
         # **THE BELT, RE-CUT FOR CHANNEL MULTIPLICITY.** The old line
         # subtracted ROW outcomes from a PEOPLE total — one person on two
@@ -852,8 +961,201 @@ def signed_words(artifact) -> str | None:
     return artifact.get("rendered_body")
 
 
+class Unsendable(ValueError):
+    """A notice the wire refuses for a fact waiting never cures (#873):
+    every subclass is raised only from rows the store keeps immutable (an
+    INSERT-only approval, 0006; the content frozen after approval, 0106; an
+    INSERT-only snapshot), at the head of the drive, before any row moves.
+    `kind` is the word the beat's alarm, the release's return and the
+    console's notices read carry. A database error is never one of these:
+    a failed read raises `psycopg.Error`, which nothing here catches."""
+    kind = "unsendable"
+
+
+class SignedWordsRefused(Unsendable):
+    """An approval's stored artifact does not lawfully carry words a person
+    may be shown or sent. One subclass per cause, so a reader that must say
+    WHICH cause (the notice page's log, #833) reads the type and never parses
+    a sentence. Each message is the wire's own sentence, byte for byte."""
+
+
+class LegacySeal(SignedWordsRefused):
+    """No signed words at all: a seal from before D-086 piece 2."""
+    kind = "legacy"
+
+
+class BrokenSeal(SignedWordsRefused):
+    """The stored artifact does not match its sealed `rendering_hash`."""
+    kind = "seal"
+
+
+class ForeignSeal(SignedWordsRefused):
+    """The belt: the artifact's content fields are not this notice's own
+    frozen columns (a re-pointed approval: a valid hash for other words)."""
+    kind = "belt"
+
+
+class MalformedSeal(SignedWordsRefused):
+    """The artifact carries signed words but its seal cannot be computed: a
+    field the hash reads is missing, or is not text (#873 round one, the
+    attack's P1). Not `BrokenSeal`: nothing was compared, so it is not known
+    that the bytes differ, only that the seal cannot be checked."""
+    kind = "malformed"
+
+
+class NoSignedArtifact(Unsendable):
+    """The notice points at no approval (`approval_before_flight`, 0004,
+    refuses this in flight: no lawful row reaches it)."""
+    kind = "no_artifact"
+
+
+class NoSignedSnapshot(Unsendable):
+    """The artifact names a snapshot that does not exist (the mint refuses
+    this first: no lawful row reaches it)."""
+    kind = "no_snapshot"
+
+
+class NoReasonRefs(Unsendable):
+    """The signed snapshot's traces name nobody (the mint refuses this
+    first: no lawful row reaches it)."""
+    kind = "no_reason_refs"
+
+
+def verified_signed_words(notice_id, artifact, rendering_hash,
+                          own_content) -> str:
+    """THE THREE CHECKS THE WIRE RUNS BEFORE IT SENDS, IN ONE PLACE, because
+    two surfaces ask them (#833): `_drive_queued` before any bytes leave, and
+    the notice page (`api/app.py::notice_page`) before it shows a person the
+    words her message pointed her to. A second spelling of the checks is how
+    a page starts showing words the wire refused, or the reverse.
+
+    `own_content` is this notice's own `[template_release, template_id,
+    template_slots, instruction]`, in that order. Returns `rendered_body`, or
+    raises a `SignedWordsRefused` subclass whose message is the sentence the
+    wire has always raised. An artifact missing a field the hash reads, or
+    carrying one that is not text, raises `MalformedSeal` (#873; it raised a
+    bare KeyError, TypeError or AttributeError before)."""
+    if signed_words(artifact) is None:
+        raise LegacySeal(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
+    try:
+        # Pure computation over an immutable row: a missing field is a
+        # KeyError, a field or seal that is not text or bytes a TypeError
+        # or AttributeError. No statement runs here, so no database error
+        # can be classed by this arm.
+        computed, sealed = artifact_hash(artifact), bytes(rendering_hash)
+    except (KeyError, TypeError, AttributeError):
+        raise MalformedSeal(
+            f"notice {notice_id!r}'s stored artifact cannot be hashed: it "
+            "lacks a field its seal covers, or carries one that is not "
+            "text, so the seal cannot be checked and nothing sends under "
+            "it") from None
+    if computed != sealed:
+        raise BrokenSeal(
+            f"notice {notice_id!r}'s stored artifact does not match its "
+            "sealed rendering_hash: the content moved after approval, "
+            "and §5.6 makes that an INVALID approval — nothing sends "
+            "under a broken seal")
+    # **THE BELT (a door's blocking finding): the hash check alone is
+    # beatable by RE-POINTING `approval_id` at another approval, whose
+    # artifact matches its OWN rendering_hash.** So the artifact's four
+    # content fields are ALSO held to THIS notice's own frozen columns —
+    # the independent layer that stands even where the trigger sealing the
+    # pointer could be bypassed. Nothing here trusts the pointer; the
+    # artifact must be FOR these columns.
+    if [artifact.get(k) for k in ("template_release", "template_id",
+                                  "template_slots", "instruction")] \
+            != list(own_content):
+        raise ForeignSeal(
+            f"notice {notice_id!r}'s approval carries another notice's "
+            "signed content: the artifact's selection and instruction do "
+            "not match this notice's own frozen columns — a re-pointed "
+            "approval is a forged seal made of two real ones, and "
+            "nothing sends under it")
+    return artifact["rendered_body"]
+
+
+def _signed_head(conn, *, tenant_id, notice_id):
+    """THE DRIVE'S HEAD: everything a notice's drive reads that can refuse,
+    and only that, typed (#873). Returns `(rendered, urgency,
+    safety_adjacent, harm_correction, traces)` or raises an `Unsendable`.
+
+    Every refusal here comes from rows the store keeps immutable, so it is
+    the same on every pass and in every worker: waiting never cures it. It
+    runs before any row moves. A failed read raises `psycopg.Error`, which
+    is no `Unsendable` and which no caller of this function catches as one.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT a.artifact, a.rendering_hash, n.urgency, "
+            "n.safety_adjacent, n.harm_correction, n.template_release, "
+            "n.template_id, n.template_slots, n.instruction "
+            "FROM spine.notices n "
+            "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+            "WHERE n.tenant_id = %s AND n.notice_id = %s",
+            (tenant_id, notice_id))
+        sealed = cur.fetchone()
+    if sealed is None:
+        raise NoSignedArtifact(
+            f"notice {notice_id!r} has no approved rendering artifact to "
+            "source the wire text from — the wire carries only words a "
+            "named human signed (D-086 (2)), and there is no generic "
+            "line to fall back to")
+    (artifact, rendering_hash, urgency, safety_adjacent, harm_correction,
+     *own_content) = sealed
+    rendered = verified_signed_words(notice_id, artifact, rendering_hash,
+                                     own_content)
+    # `snapshot_id` is inside the hash just checked, so it is present and
+    # the approver's own. A notice with no signed snapshot is one the mint
+    # would have refused; refusing it here too is the same law.
+    with conn.cursor() as cur:
+        cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
+                    "WHERE tenant_id = %s AND snapshot_id = %s",
+                    (tenant_id, artifact["snapshot_id"]))
+        snap = cur.fetchone()
+    if snap is None:
+        raise NoSignedSnapshot(
+            f"notice {notice_id!r} has no approved signed snapshot — "
+            "refusing to drive an audience nobody signed")
+    traces = snap[0]
+    # `_signed_audience`'s own test, asked here so the check and the drive
+    # cannot disagree about it.
+    if traces and not {ref for t in traces
+                       for ref in t.get("reason_refs", ())}:
+        raise NoReasonRefs(NO_REASON_REFS)
+    return rendered, urgency, safety_adjacent, harm_correction, traces
+
+
+def check_sendable(conn, *, tenant_id: str, notice_id: str) -> None:
+    """Can this notice's words be sent at all? Raises the typed
+    `Unsendable` the drive would meet, or returns. Writes nothing (#873:
+    the release, the resume and the console's notices read ask it)."""
+    _signed_head(conn, tenant_id=tenant_id, notice_id=notice_id)
+
+
+def record_unsendable(conn, *, tenant_id: str, notice_id: str,
+                      refused: Unsendable) -> bool:
+    """Write the refusal onto the notice's queued rows, ONCE (#873).
+
+    `detail` is the wire's own sentence after `release refused: `, the
+    stale-epoch arm's prefix. The `IS DISTINCT FROM` re-check is what makes
+    a second beat, or a second worker that waited on the first's row
+    locks, match no row and write nothing. It SEALS NOTHING:
+    `delivery.release_refused`'s ratified meaning is the stale-epoch
+    refusal (0079), and widening it is the founder's (#873, decision 3).
+    Returns whether a row was written."""
+    detail = f"release refused: {refused}"
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE spine.delivery_projections SET detail = %s "
+            "WHERE tenant_id = %s AND notice_id = %s AND state = 'queued' "
+            "AND detail IS DISTINCT FROM %s",
+            (detail, tenant_id, str(notice_id), detail))
+        return cur.rowcount > 0
+
+
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
-                  adapters, send_clock: datetime | None = None) -> dict:
+                  adapters, send_clock: datetime | None = None,
+                  budget=None) -> dict:
     """The wire loop: every DUE queued row → one adapter call → one
     honest outcome, each move sealed. A mid-loop freeze raises typed out
     of `_move` and leaves the remainder honestly queued for
@@ -927,49 +1229,19 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     passes; a direct caller that passes none gets `wall_clock()` once."""
     send_clock = send_clock or wall_clock()
     wires = _declared_wires(adapters)
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT a.artifact, a.rendering_hash, n.urgency, "
-            "n.safety_adjacent, n.harm_correction, n.template_release, "
-            "n.template_id, n.template_slots, n.instruction "
-            "FROM spine.notices n "
-            "JOIN spine.approvals a ON a.approval_id = n.approval_id "
-            "WHERE n.tenant_id = %s AND n.notice_id = %s",
-            (tenant_id, notice_id))
-        sealed = cur.fetchone()
-    if sealed is None:
-        raise ValueError(
-            f"notice {notice_id!r} has no approved rendering artifact to "
-            "source the wire text from — the wire carries only words a "
-            "named human signed (D-086 (2)), and there is no generic "
-            "line to fall back to")
-    (artifact, rendering_hash, urgency, safety_adjacent, harm_correction,
-     *own_content) = sealed
-    if signed_words(artifact) is None:
-        raise ValueError(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
-    if artifact_hash(artifact) != bytes(rendering_hash):
-        raise ValueError(
-            f"notice {notice_id!r}'s stored artifact does not match its "
-            "sealed rendering_hash: the content moved after approval, "
-            "and §5.6 makes that an INVALID approval — nothing sends "
-            "under a broken seal")
-    # **THE BELT (a door's blocking finding): the hash check alone is
-    # beatable by RE-POINTING `approval_id` at another approval, whose
-    # artifact matches its OWN rendering_hash.** So the wire ALSO holds
-    # the artifact's four content fields to THIS notice's own frozen
-    # columns — the independent layer that stands even where the trigger
-    # sealing the pointer could be bypassed. Nothing here trusts the
-    # pointer; the artifact must be FOR these columns.
-    if [artifact.get(k) for k in ("template_release", "template_id",
-                                  "template_slots", "instruction")] \
-            != own_content:
-        raise ValueError(
-            f"notice {notice_id!r}'s approval carries another notice's "
-            "signed content: the artifact's selection and instruction do "
-            "not match this notice's own frozen columns — a re-pointed "
-            "approval is a forged seal made of two real ones, and "
-            "nothing sends under it")
-    rendered = artifact["rendered_body"]
+    _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
+    # The head's refusals live in `_signed_head` since #873, which the
+    # release, the resume and the console's notices read ask too. The wire
+    # re-raises a PLAIN `ValueError` with the same sentence: the beat's
+    # report names the error's type (`worker.py::_dispatch`,
+    # `f"{type(exc).__name__}: {exc}"`), and a subclass name there would
+    # change what the wire has always reported.
+    try:
+        (rendered, urgency, safety_adjacent, harm_correction,
+         traces) = _signed_head(conn, tenant_id=tenant_id,
+                                notice_id=notice_id)
+    except Unsendable as exc:
+        raise ValueError(str(exc)) from None
     with conn.cursor() as cur:
         # **THE CLOCK IS PART OF "QUEUED", AND THIS LINE IS WHERE QUIET
         # HOURS BECOME REAL.** `plan_channels` can be perfect and 0075's
@@ -978,35 +1250,27 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # feature would be a comment. A deferred row is queued and NOT YET
         # DUE; NULL means due now, which is every row that predates D3.
         # "Due" is measured on the caller's send clock.
+        # #502: and the moment the row became due, which the not-attempted
+        # bound (below) measures from: its hold's end, or its birth.
         cur.execute("SELECT delivery_id, recipient_ref, endpoint, "
-                    "page_token, channel FROM "
+                    "page_token, channel, "
+                    "COALESCE(deferred_until, created_at) FROM "
                     "spine.delivery_projections WHERE tenant_id = %s AND "
                     "notice_id = %s AND state = 'queued' AND "
                     "(deferred_until IS NULL OR deferred_until <= %s) "
                     "ORDER BY recipient_ref, channel",
                     (tenant_id, notice_id, send_clock))
         queued = cur.fetchall()
-        # arc 5b: the WITHDRAWN set, re-derived from the sealed traces
-        # the signed artifact names (`snapshot_id` is inside the hash
-        # checked above, so it is present and the approver's own). A
-        # notice with no signed snapshot is one the mint would have
-        # refused; refusing it here too is the same law at the drive.
-        cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
-                    "WHERE tenant_id = %s AND snapshot_id = %s",
-                    (tenant_id, artifact["snapshot_id"]))
-        snap = cur.fetchone()
-        if snap is None:
-            raise ValueError(
-                f"notice {notice_id!r} has no approved signed snapshot — "
-                "refusing to drive an audience nobody signed")
+        # arc 5b: the WITHDRAWN set, re-derived from the sealed traces the
+        # signed artifact names (read at the head, `_signed_head`).
         _, _, withdrawn = _signed_audience(cur, tenant_id=tenant_id,
-                                           traces=snap[0])
+                                           traces=traces)
         # D-24 / F-22: the consent read, again, for the rows about to be
         # driven — the ROW'S address, the NOTICE ROW'S class, and (arc
         # 5b) the member's own withdrawal.
         consent = _consent_why(
             cur, tenant_id=tenant_id,
-            legs=[(m, ch, e) for _, m, e, _, ch in queued],
+            legs=[(m, ch, e) for _, m, e, _, ch, _ in queued],
             urgency=urgency, safety_adjacent=safety_adjacent,
             harm_correction=harm_correction, withdrawn=set(withdrawn))
     counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0,
@@ -1027,7 +1291,12 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     # shorter one HERE would be the machine authoring member-facing
     # prose, the one thing this architecture refuses.)
     subject = rendered
-    for delivery_id, recipient_ref, endpoint, page_token, channel in queued:
+    # #502: once the wire could not be reached on this pass, the rows after
+    # it are not tried again (each try may wait out a connect deadline); each
+    # still meets the bound below.
+    unreachable = None
+    for (delivery_id, recipient_ref, endpoint, page_token, channel,
+         due_since) in queued:
         seam = adapters.get(channel)
         if seam is None:
             counts["unroutable"] += 1
@@ -1071,16 +1340,70 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                 link=f"{base}{EMAIL_STOP_PATH}"
                      f"{email_stop_token(tenant_id, delivery_id)}")
         said = {"wire": wires[channel], "channel": channel}
-        _move(conn, tenant_id=tenant_id, card_id=card_id,
-              delivery_id=delivery_id, expect="queued", to="sending",
-              send_clock=send_clock, **said)
+        # **THE BUDGET (#502), ASKED BEFORE EACH ROW IS HANDED OVER.** Every
+        # move below is stamped with the organ's one send clock, so a row
+        # moved late in a long fan-out looks old to another worker's sweep
+        # before its call has ended (`budget.py`). Once the beat's budget is
+        # spent (or a stop is asked), the rest stay `queued`, counted, for
+        # the next beat; nothing is failed for waiting its turn.
+        if budget is not None and budget.spent():
+            counts["over_budget"] = counts.get("over_budget", 0) + 1
+            continue
+        # **ASK THE WIRE FIRST, THEN MOVE THE ROW (#502).** The schema has no
+        # way back out of `sending` (0144), so a send that provably never
+        # left must be known before the row moves: `opened` connects and
+        # writes nothing. Refused outright (the fictional-register wall) is
+        # recorded as every refusal is, below; not reached, or not built,
+        # leaves the row `queued` and owed.
+        kwargs = {"endpoint": endpoint, "body": body,
+                  "client_ref": str(delivery_id),
+                  **({"subject": subject} if channel == "email" else {})}
+        wire_open, refused = None, None
+        if unreachable is None:
+            try:
+                wire_open = opened(seam, **kwargs)
+            except SendRefused as exc:
+                refused = str(exc)
+            except SendNotAttempted as exc:
+                unreachable = str(exc)
+        if wire_open is None and refused is None:
+            if due_since + NOT_ATTEMPTED_BOUND <= send_clock:
+                # PAST THE BOUND: a queued row holds an ordinary person's
+                # follow-up open for as long as it waits (restore_reach.py),
+                # so a wire that stays unreachable fails it, by the edges the
+                # schema has, and her human is asked at once (R6).
+                counts["failed"] += 1
+                _move(conn, tenant_id=tenant_id, card_id=card_id,
+                      delivery_id=delivery_id, expect="queued", to="sending",
+                      send_clock=send_clock, **said)
+                _move(conn, tenant_id=tenant_id, card_id=card_id,
+                      delivery_id=delivery_id, expect="sending", to="failed",
+                      detail=NOT_ATTEMPTED_PAST_BOUND, send_clock=send_clock,
+                      **said)
+                continue
+            # NOT ATTEMPTED: nothing was written. The row says why it waits
+            # (`detail` is mutable; a same-state write is lawful) and stays
+            # owed: the next pass tries it again.
+            with conn.transaction(), conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.delivery_projections SET detail = %s "
+                    "WHERE tenant_id = %s AND delivery_id = %s "
+                    "AND state = 'queued'",
+                    (unreachable, tenant_id, delivery_id))
+            counts["not_attempted"] = counts.get("not_attempted", 0) + 1
+            continue
         try:
-            if channel == "email":
-                ref = seam.send(endpoint=endpoint, subject=subject,
-                                body=body, client_ref=str(delivery_id))
-            else:
-                ref = seam.send(endpoint=endpoint, body=body,
-                                client_ref=str(delivery_id))
+            _move(conn, tenant_id=tenant_id, card_id=card_id,
+                  delivery_id=delivery_id, expect="queued", to="sending",
+                  send_clock=send_clock, **said)
+        except BaseException:
+            if wire_open is not None:
+                wire_open.close()  # the row could not move: nothing is written
+            raise
+        try:
+            if refused is not None:
+                raise SendRefused(refused)
+            ref = wire_open.send()
         except SendRefused as exc:
             counts["failed"] += 1
             _move(conn, tenant_id=tenant_id, card_id=card_id,
@@ -1128,7 +1451,7 @@ def _activate(conn, *, tenant_id, notice_id) -> None:
 
 def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
                 email_adapter=None,
-                send_clock: datetime | None = None) -> dict:
+                send_clock: datetime | None = None, budget=None) -> dict:
     """Crash schedule (i)/(ii)'s recovery: a `dispatching` notice's queued
     rows are driven to outcomes and activation completes. Refuses any
     other state loudly — an `approved` notice goes through the FENCE (a
@@ -1137,6 +1460,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     send_clock = send_clock or wall_clock()
     # N2c (door 4457 A2): the seams first, before anything is read.
     _declared_wires({"sms": adapter, "email": email_adapter})
+    _enclosure(conn, tenant_id=tenant_id,
+               adapters={"sms": adapter, "email": email_adapter})
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT state, card_id FROM spine.notices WHERE "
@@ -1160,7 +1485,7 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
                            notice_id=notice_id,
                            adapters={"sms": adapter,
                                      "email": email_adapter},
-                           send_clock=send_clock)
+                           send_clock=send_clock, budget=budget)
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     # **NO FALSE ZEROS (the door's P3).** ~~A resumer never re-computes
     # suppression — the dispatch transaction already recorded it per
@@ -1181,7 +1506,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
 
 def release_deferred(conn, *, tenant_id: str, adapter,
                      email_adapter=None,
-                     send_clock: datetime | None = None) -> list[dict]:
+                     send_clock: datetime | None = None,
+                     budget=None) -> list[dict]:
     """Drive every delivery whose HOLD HAS ELAPSED — the other half of the
     quiet-hours law, and the reason the first half is not a trap.
 
@@ -1221,6 +1547,8 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     # N2c (door 4457 A2): the seams first, before the scan — an epoch
     # refusal below writes and seals, and a bare seam must not reach it.
     _declared_wires({"sms": adapter, "email": email_adapter})
+    _enclosure(conn, tenant_id=tenant_id,
+               adapters={"sms": adapter, "email": email_adapter})
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # Due rows only, and their notices' identities — one statement, so
@@ -1258,12 +1586,25 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         try:
             verify_hold_epoch(conn, tenant_id=tenant_id,
                               notice_id=str(notice_id))
+            # #873: the epoch FIRST, then the words. A notice whose words
+            # waiting never cures is recorded once on its rows and passed:
+            # one notice that cannot be sent never keeps another from being
+            # sent. Caught by its TYPE only: a database error is no refusal.
+            try:
+                check_sendable(conn, tenant_id=tenant_id,
+                               notice_id=str(notice_id))
+            except Unsendable as refused:
+                record_unsendable(conn, tenant_id=tenant_id,
+                                  notice_id=str(notice_id), refused=refused)
+                released.append({"notice_id": str(notice_id),
+                                 "words_refused": refused.kind})
+                continue
             counts = _drive_queued(conn, tenant_id=tenant_id,
                                    card_id=str(card_id),
                                    notice_id=str(notice_id),
                                    adapters={"sms": adapter,
                                              "email": email_adapter},
-                                   send_clock=send_clock)
+                                   send_clock=send_clock, budget=budget)
         except EpochStale as exc:
             # The refusal — whether at the head or raised by `_move`
             # mid-drive (a freeze thrown between the check and a row, or
@@ -1480,14 +1821,31 @@ def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
 #: THINGS, WHICH IS THE TABLE'S WHOLE POINT.** No status vocabulary is
 #: invented here: `delivered`/`failed` are the ratified DLR words this
 #: function has always taken, and the CHANNEL — read off the row, never
-#: off the caller — decides the rung. On SMS a carrier's "delivered" is
-#: the hand-off fact `carrier_delivered`. On EMAIL the same notification
-#: is the recipient MX's SMTP 250, which canon puts at `gateway_accepted`
-#: and calls the honest ceiling — *"accepted by their mail server"* — with
-#: NOTHING above it, ever. The provider's own event names (SES's
+#: off the caller — decides the rung. **SINCE #512 (SMS-1, founder ruling
+#: 161) BOTH CHANNELS' "delivered" EARN `gateway_accepted`, EACH ON ITS OWN
+#: EVIDENCE:** on SMS the carrier's DLR (canon's cell: *"carrier DLR
+#: `delivered` (carrier-asserted…)"*), on EMAIL the recipient MX's SMTP
+#: 250 (*"accepted by their mail server"*); each is its channel's honest
+#: ceiling, with NOTHING above it, ever. (Until #512 the SMS accept was
+#: already `gateway_accepted` and a carrier's "delivered" was written one
+#: rung higher, `carrier_delivered`, a rung canon does not have. A row
+#: written then keeps it, and its identity triple below.) The provider's own event names (SES's
 #: `Delivery`/`Bounce`/`Complaint`) are translated at the webhook, where
 #: the provider's shape belongs; `api/app.py` carries that map beside its
 #: Twilio-shaped sibling.
+#:
+#: **THE SMS MOVES (#512):**
+#:   * `dispatched → gateway_accepted` — the carrier reported delivery;
+#:   * `dispatched → failed` — the carrier reported the message failed or
+#:     undelivered: the channel is dead, and the last-inch sweep tasks the
+#:     person at once (R6 flag 5);
+#:   * `gateway_accepted → failed` — **the carrier's "failed" after its own
+#:     "delivered" is RECORDED (#512's design attack, decided on #512):**
+#:     refusing it left a person the carrier says it failed counted as
+#:     reached, untasked, and on a cascade read as told (the attack's b1,
+#:     b3, b5). The record keeps the later fact; a human is asked.
+#: "Failed" then "delivered" stays REFUSED: a late contradiction to a dead
+#: channel is not a resurrection, and the person's task stands.
 #:
 #: The three EMAIL moves are the three §5.6a licenses, and no more:
 #:   * `dispatched → gateway_accepted` — the MX answered 250;
@@ -1517,9 +1875,9 @@ def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
 #: evacuation, and the person it is owed to said stop.
 #:
 #: A triple absent from this table is REFUSED BY NAME. That is where a
-#: bounce arriving after `carrier_delivered` dies: no such edge exists in
-#: the schema either (0070's list), and a late contradiction to a
-#: reported delivery is a recordability question nobody has ruled.
+#: report arriving after a legacy `carrier_delivered` dies (no such edge
+#: exists in the schema either, 0070's list), and where "delivered" after
+#: "failed" dies on both channels.
 #:
 #: **THE IDENTITY TRIPLES ARE LOAD-BEARING, NOT DECORATION (lens A's
 #: F1).** A provider retries, and the retry reads a row already carrying
@@ -1548,8 +1906,11 @@ def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
 #: without another primary move or seal. Recovery still requires a retry;
 #: this is not whole-call atomicity or a new reconciliation worker.
 _DLR_MOVE = {
-    ("sms", "delivered", "gateway_accepted"): "carrier_delivered",
+    ("sms", "delivered", "dispatched"): "gateway_accepted",
+    ("sms", "delivered", "gateway_accepted"): "gateway_accepted",
+    ("sms", "failed", "dispatched"): "failed",
     ("sms", "failed", "gateway_accepted"): "failed",
+    # legacy: a row a carrier's "delivered" moved before #512
     ("sms", "delivered", "carrier_delivered"): "carrier_delivered",
     ("sms", "failed", "failed"): "failed",
     ("email", "delivered", "dispatched"): "gateway_accepted",
@@ -1564,14 +1925,22 @@ _DLR_MOVE = {
 
 #: THE CHANNELS WHOSE COMPLAINT LAW IS RATIFIED — derived from the table
 #: above so the SUPPRESSION can never outrun the MOVES. Founder ruling 7
-#: is about an ESP complaint; `_dlr_row` finds a row by its provider ref
-#: and does not care which door the event came through, so without this
-#: an SMS receipt posted to the email webhook would stop a PHONE on a
-#: ruling that never mentioned one — a consent act invented at an
-#: unauthenticated port. A complaint on a channel with no ratified law
+#: is about an ESP complaint. Since #512 `_dlr_row` finds a row by its
+#: provider ref AND the channel of the door the event came through, so an
+#: SMS receipt posted to the email webhook finds no row at all; this set
+#: stays as the second belt: a complaint on a channel with no ratified law
 #: suppresses nothing and refuses loudly, which is what "unruled" means.
 _COMPLAINT_CHANNELS = frozenset(
     channel for channel, status, _state in _DLR_MOVE if status == "complaint")
+
+#: THE (channel, rung) PAIRS THAT MEAN A NETWORK HANDED THE MESSAGE TO HER
+#: OWN DEVICE, and the only ones on which the cascade cancels a held
+#: sibling (`record_dlr`, below). Since #512 the carrier's "delivered" puts
+#: an SMS row at `gateway_accepted`; a row moved before #512 holds the old
+#: `carrier_delivered`. Email's `gateway_accepted` (the recipient's MX) is
+#: deliberately absent.
+_HANDED_TO_HER_DEVICE = frozenset({("sms", "gateway_accepted"),
+                                   ("sms", "carrier_delivered")})
 
 #: HOW MANY TIMES A LOST RACE IS RE-DECIDED before the record gives up.
 #: Two provider events answering about one send settle in ONE extra pass
@@ -1582,11 +1951,22 @@ _COMPLAINT_CHANNELS = frozenset(
 _DLR_ATTEMPTS = 3
 
 
-def _dlr_row(conn, *, tenant_id, provider_ref):
-    """The ONE delivery a provider ref answers about, or the refusal that
-    says why there is not one. Re-read on EVERY attempt: after a lost CAS
-    the row is no longer what this thread read, and re-deciding against
-    the stale read is exactly how a losing answer gets thrown away."""
+def _dlr_row(conn, *, tenant_id, provider_ref, channel):
+    """The ONE delivery a provider ref answers about ON THE CHANNEL OF THE
+    DOOR IT CAME THROUGH, or the refusal that says why there is not one.
+    Re-read on EVERY attempt: after a lost CAS the row is no longer what
+    this thread read, and re-deciding against the stale read is exactly how
+    a losing answer gets thrown away.
+
+    **THE CHANNEL IS THE DOOR'S, NEVER THE REFERENCE'S (#512).** Found by
+    reference alone, an event at the email door carrying an SMS row's
+    receipt moved the SMS row (measured: `gateway_accepted →
+    carrier_delivered` on a Delivery, `→ failed` on a Bounce), and after
+    SMS-1's writer it would have lifted a texted person to the carrier's
+    rung on an email event. Two providers' ids are not a namespace: nothing
+    makes `receipt_ref` unique, and the same reference on a person's SMS
+    and email rows made both doors refuse her real bounce on every retry.
+    Each door now answers only about its own channel's rows."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -1595,12 +1975,13 @@ def _dlr_row(conn, *, tenant_id, provider_ref):
             "FROM spine.delivery_projections d "
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "AND n.notice_id = d.notice_id "
-            "WHERE d.tenant_id = %s AND d.receipt_ref = %s",
-            (tenant_id, provider_ref))
+            "WHERE d.tenant_id = %s AND d.receipt_ref = %s "
+            "AND d.channel = %s",
+            (tenant_id, provider_ref, channel))
         rows = cur.fetchall()
     if not rows:
         raise ValueError(
-            f"no delivery carries ref {provider_ref!r} — "
+            f"no {channel} delivery carries ref {provider_ref!r} — "
             "a DLR for a send this record does not know is refused, "
             "never absorbed")
     if len(rows) > 1:
@@ -1615,12 +1996,18 @@ def _dlr_row(conn, *, tenant_id, provider_ref):
 
 
 def record_dlr(conn, *, tenant_id: str, provider_ref: str,
-               status: str) -> None:
+               status: str, channel: str) -> None:
     """The PROVIDER's half (webhook-shaped): `delivered` or `failed` for a
     row that is still answerable, moved to the rung ITS OWN CHANNEL earns
     (`_DLR_MOVE`). Anything else refuses — an unknown status must never be
     guessed into a state, and a known one must never be guessed into the
     wrong channel's rung.
+
+    **`channel` IS THE DOOR'S, REQUIRED AND KEYWORD-ONLY (#512).** The email
+    events door passes `"email"`; the SMS carrier's door (#512's next
+    slice, with #561's authentication) will pass `"sms"`; a caller with no
+    door says which channel it means. A row on another channel is not this
+    door's to move (`_dlr_row`).
 
     **THIS FUNCTION WAS SMS-SHAPED IN EVERY JOINT AND TOOK EMAIL ANYWAY.**
     It hard-filtered `state='gateway_accepted'` and carried NO channel
@@ -1706,7 +2093,8 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
         # It is idempotent by construction (supersede-then-insert on
         # CHANGE only), so running it on every retry writes nothing new.
         _, _, _, _, channel, _, endpoint = _dlr_row(
-            conn, tenant_id=tenant_id, provider_ref=provider_ref)
+            conn, tenant_id=tenant_id, provider_ref=provider_ref,
+            channel=channel)
         if endpoint and channel in _COMPLAINT_CHANNELS:
             with conn.transaction(), conn.cursor() as cur:
                 record_endpoint_suppression(
@@ -1716,7 +2104,8 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
     for _ in range(_DLR_ATTEMPTS):
         (delivery_id, card_id, notice_id, recipient_ref, channel,
          state, _endpoint) = _dlr_row(conn, tenant_id=tenant_id,
-                                      provider_ref=provider_ref)
+                                      provider_ref=provider_ref,
+                                      channel=channel)
         to = _DLR_MOVE.get((channel, status, state))
         if to is None:
             raise ValueError(
@@ -1743,7 +2132,7 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
             # primary fact is complete, but its separate queued-sibling
             # cancellation may have been interrupted. Reuse that same
             # conditional transaction without moving or sealing it again.
-            if to == "carrier_delivered":
+            if (channel, to) in _HANDED_TO_HER_DEVICE:
                 break
             return
         try:
@@ -1761,13 +2150,13 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
         break
     else:
         now = _dlr_row(conn, tenant_id=tenant_id,
-                       provider_ref=provider_ref)[5]
+                       provider_ref=provider_ref, channel=channel)[5]
         raise EpochStale(
             f"delivery {delivery_id!r} lost {_DLR_ATTEMPTS} races to "
             f"ANOTHER PROVIDER EVENT: {state!r} → attempted {to!r}, the "
             f"row now reads {now!r} — this {channel!r} {status!r} is NOT "
             "on the record") from lost
-    if to == "carrier_delivered":
+    if (channel, to) in _HANDED_TO_HER_DEVICE:
         # **THE CASCADE FINALLY CANCELS ITS FALLBACK (D3 docket d).** The
         # stagger holds the fallback channel behind the primary by the
         # policy window; if the primary is CONFIRMED delivered while the
@@ -1790,9 +2179,11 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
         # the demote edge above exists. Cancelling on that evidence trades
         # a DUPLICATE (canon: a tolerated harm) for a possible DROP
         # (canon: *"this machine does not take that trade for anyone"*),
-        # backwards. `carrier_delivered` is the only rung in the whole
-        # table that means a network handed the message to the person's
-        # own device, and it is the only one that may cancel.
+        # backwards. Only a carrier's report that the network handed the
+        # message to her own device may cancel: since #512 that is SMS at
+        # `gateway_accepted` (legacy rows: `carrier_delivered`), keyed on
+        # the CHANNEL as well as the rung, because email's
+        # `gateway_accepted` is the MX and must never cancel.
         with conn.transaction(), conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.delivery_projections SET "

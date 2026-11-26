@@ -37,6 +37,15 @@ class SmsHelp(unittest.TestCase):
         cls.addClassCleanup(cls.environment.stop)
         cls.client = TestClient(app)
         cls.addClassCleanup(cls.client.close)
+        # The human intake that reads the queue is a SEAT (ruling 213, #534:
+        # every console read needs one): the seeded seat of migration 0092,
+        # signed in through the real login on its own client, so the SMS
+        # webhook's client stays a stranger's.
+        cls.seat = TestClient(app)
+        cls.addClassCleanup(cls.seat.close)
+        signed = cls.seat.post("/api/console/session/login", json={
+            "handle": "dean-rivera", "password": "meridian-sandbox"})
+        assert signed.status_code == 200, signed.text
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.conn.close)
         with cls.conn.cursor() as cur:
@@ -45,7 +54,7 @@ class SmsHelp(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
                 "channel, endpoint, source, as_of, mirrored_at) "
-                "VALUES (%s, 'help-fictional-member', 'sms', '+15550160', "
+                "VALUES (%s, 'help-fictional-member', 'sms', '+12015550160', "
                 "'sis.contacts', now(), now())", (db_util.TENANT,))
 
     def _post(self, sender, body):
@@ -79,7 +88,7 @@ class SmsHelp(unittest.TestCase):
                 "AND card_id = %s AND literal = 'report.received'",
                 (db_util.TENANT, card))
             self.assertEqual(cur.fetchone()[0]["provenance"], provenance)
-        response = self.client.get("/api/console/queue")
+        response = self.seat.get("/api/console/queue")
         self.assertEqual(response.status_code, 200, response.text)
         cards = [row for row in response.json()["rows"]
                  if row["card_id"] == str(card)]
@@ -95,8 +104,8 @@ class SmsHelp(unittest.TestCase):
                          "nobody")
 
     def test_HELP_files_a_marked_card_visible_to_human_intake(self):
-        for sender, body, matched in (("+15550160", " \tHeLp\n", True),
-                                      ("+15550161", "HELP", False)):
+        for sender, body, matched in (("+12015550160", " \tHeLp\n", True),
+                                      ("+12015550161", "HELP", False)):
             with self.subTest(matched=matched):
                 response = self._post(sender, body)
                 self.assertEqual(response.status_code, 200, response.text)
@@ -109,12 +118,12 @@ class SmsHelp(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.intake_overflow")
             before = cur.fetchone()[0]
-        response = self._post("+15550162", " \tInFo\n")
+        response = self._post("+12015550162", " \tInFo\n")
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json(), {
             "reply": SMS_HELP_REPLY, "disposition": "help",
             "emergency_redirect": False})
-        self.assertEqual(self._reports("+15550162"), [])
+        self.assertEqual(self._reports("+12015550162"), [])
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.intake_overflow")
             self.assertEqual(cur.fetchone()[0], before)
@@ -124,30 +133,30 @@ class SmsHelp(unittest.TestCase):
                         side_effect=psycopg.OperationalError("fixture outage")):
             with TestClient(app, raise_server_exceptions=False) as client:
                 response = client.post("/webhooks/sms/inbound", json={
-                    "from_number": "+15550163", "body": "HELP"})
+                    "from_number": "+12015550163", "body": "HELP"})
         self.assertEqual(response.status_code, 500)
-        self.assertEqual(self._reports("+15550163"), [])
+        self.assertEqual(self._reports("+12015550163"), [])
 
     def test_queued_HELP_keeps_its_intent_until_the_real_drain_files_it(self):
         # Fill the real structural window. Emergency content avoids the
         # distinct content-burst limiter; its structural cap still binds.
         while damper.headroom(self.conn, tenant_id=db_util.TENANT,
                               source_channel="member_sms") > 0:
-            response = self._post("+15550164", "fire in Fictional Hall")
+            response = self._post("+12015550164", "fire in Fictional Hall")
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.json()["disposition"], "admitted")
-        response = self._post("+15550165", " help ")
+        response = self._post("+12015550165", " help ")
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json(), {
             "reply": SMS_HELP_REPLY, "disposition": "queued",
             "emergency_redirect": True})
-        self.assertEqual(self._reports("+15550165"), [],
+        self.assertEqual(self._reports("+12015550165"), [],
                          "queued HELP falsely acquired an immediate card")
         with self.conn.cursor() as cur:
             cur.execute(
                 "SELECT payload, priority FROM spine.intake_overflow "
                 "WHERE tenant_id = %s AND payload->>'reporter_ref' = %s",
-                (db_util.TENANT, "+15550165"))
+                (db_util.TENANT, "+12015550165"))
             rows = cur.fetchall()
         payloads = [row[0] for row in rows]
         self.assertEqual(len(payloads), 1)
@@ -159,7 +168,7 @@ class SmsHelp(unittest.TestCase):
         self.assertEqual(payloads[0]["provenance"]["chain"], "relay")
         self.assertIs(payloads[0]["provenance"]["endpoint_matched"], False)
         self.assertEqual(payloads[0]["verification_tier"], "unverified")
-        queue = self.client.get("/api/console/queue")
+        queue = self.seat.get("/api/console/queue")
         self.assertEqual(queue.status_code, 200, queue.text)
         self.assertEqual(queue.json()["backlog"]["waiting"], 1)
         # Advance the fixture's window without changing stored timestamps
@@ -167,6 +176,6 @@ class SmsHelp(unittest.TestCase):
         with mock.patch.dict(damper.ADMISSION, {"window_seconds": 0}):
             result = drain_tick(self.conn, tenant_id=db_util.TENANT)
         self.assertEqual(result["drained"], 1)
-        self._assert_card("+15550165", " help ", False)
-        self.assertEqual(self.client.get("/api/console/queue").json()
+        self._assert_card("+12015550165", " help ", False)
+        self.assertEqual(self.seat.get("/api/console/queue").json()
                          ["backlog"]["waiting"], 0)

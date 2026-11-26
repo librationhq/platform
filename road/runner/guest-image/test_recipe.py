@@ -1,0 +1,179 @@
+"""Exercise the image admission and boot wiring without assembling or booting Linux."""
+
+import hashlib
+import gzip
+import io
+import json
+from pathlib import Path
+import shlex
+import subprocess
+import tarfile
+import tempfile
+import unittest
+
+import recipe
+
+
+HERE = Path(__file__).resolve().parent
+
+
+def json_bytes(value):
+    return json.dumps(value, sort_keys=True).encode()
+
+
+def digest(data):
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+class ImageRecipeTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(dir=Path.cwd())
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
+    def test_oci_index_selects_exact_arm64_child_and_config(self):
+        child = json_bytes({"config": {"digest": "sha256:" + "1" * 64}})
+        index = json_bytes({"manifests": [
+            {"digest": "sha256:" + "2" * 64, "platform": {"os": "linux", "architecture": "amd64"}},
+            {"digest": digest(child), "platform": {"os": "linux", "architecture": "arm64", "variant": "v8"}},
+        ]})
+        pins = {"index": digest(index), "arm64": digest(child), "id": "sha256:" + "1" * 64}
+        recipe.verify_oci(index, child, pins)
+        with self.assertRaisesRegex(ValueError, "digest"):
+            recipe.verify_oci(index, child + b"\n", pins)
+        with self.assertRaisesRegex(ValueError, "Linux ARM64"):
+            recipe.verify_oci(index, child, {**pins, "arm64": "sha256:" + "2" * 64})
+
+    def test_archive_checks_config_bytes_architecture_and_tag(self):
+        file = self.folder / "fictional.tar"
+        config = json_bytes({"os": "linux", "architecture": "arm64"})
+        name = digest(config)[7:] + ".json"
+        manifest = json_bytes([{"Config": name, "RepoTags": ["pgvector/pgvector:pg18"], "Layers": []}])
+        with tarfile.open(file, "w") as archive:
+            for path, contents in ((name, config), ("manifest.json", manifest)):
+                entry = tarfile.TarInfo(path)
+                entry.size = len(contents)
+                archive.addfile(entry, io.BytesIO(contents))
+        self.assertEqual(recipe.archive_id(file, "pgvector/pgvector:pg18"), digest(config))
+        with self.assertRaisesRegex(ValueError, "tag"):
+            recipe.archive_id(file, "fictional.example.edu/other:tag")
+
+    def test_approved_manifest_digest_checked_before_parse(self):
+        file = self.folder / "pins.json"
+        file.write_bytes(b"differently pinned fictional bytes")
+        with self.assertRaisesRegex(ValueError, "approved manifest digest"):
+            recipe.read_pins(file, "0" * 64)
+
+    def test_ci_lock_must_keep_the_candidate_direct_versions_and_hashes(self):
+        direct = b"psycopg[binary]==3.3.4\nhttpx==0.28.1\n"
+        pins = (b"--require-hashes\n--only-binary=:all:\npsycopg==3.3.4 --hash=sha256:" + b"1" * 64 +
+                b"\nhttpx==0.28.1 --hash=sha256:" + b"2" * 64)
+        recipe.verify_ci_lock(direct, pins)
+        with self.assertRaisesRegex(ValueError, "candidate versions"):
+            recipe.verify_ci_lock(direct, pins.replace(b"httpx==0.28.1", b"httpx==0.28.0"))
+        with self.assertRaisesRegex(ValueError, "wheel hashes"):
+            recipe.verify_ci_lock(direct, pins.rsplit(b" --hash", 1)[0])
+
+    def test_candidate_lock_must_keep_the_same_wheel_hashes_and_options(self):
+        lock = (b"--require-hashes\n--only-binary=:all:\nfictional==1.0.0 --hash=sha256:" + b"a" * 64 + b"\n")
+        recipe.verify_ci_lock(lock, lock)
+        for changed in (lock.replace(b"a" * 64, b"b" * 64), lock.replace(b"--require-hashes\n", b""),
+                        lock.replace(b"--only-binary=:all:", b"--extra-index-url=https://example.edu/simple")):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                recipe.verify_ci_lock(changed, lock)
+
+    def test_signed_package_archive_must_match_each_expected_payload(self):
+        package = "fictional"
+        name = package + ".deb"
+        record = {package: {"version": "1.0.0", "filename": "pool/f/fictional.deb",
+                            "sha256": hashlib.sha256(b"fictional bytes").hexdigest()}}
+        recipe.write_json(self.folder / "apt-packages.json", record)
+        for contents, succeeds in ((b"fictional bytes", True), (b"different bytes", False)):
+            with tarfile.open(self.folder / "apt-debs.tar.gz", "w:gz") as archive:
+                member = tarfile.TarInfo(name)
+                member.size = len(contents)
+                archive.addfile(member, io.BytesIO(contents))
+            if succeeds:
+                recipe.verify_apt_debs(self.folder, {package: "1.0.0"})
+            else:
+                with self.assertRaisesRegex(ValueError, "package payload"):
+                    recipe.verify_apt_debs(self.folder, {package: "1.0.0"})
+
+    def test_boot_wires_root_supervisor_and_rootless_daemon_separately(self):
+        target = self.folder / "boot"
+        recipe.stage_boot(target)
+        boot = (target / "etc/systemd/system/libration-job.service").read_text()
+        engine = (target / "etc/systemd/user/libration-docker.service").read_text()
+        permissions = (target / "etc/udev/rules.d/99-libration-block.rules").read_text()
+        self.assertIn("OnFailure=poweroff.target", boot)
+        self.assertIn("Wants=systemd-logind.service", boot)
+        self.assertTrue((target / "etc/systemd/system/user@.service.d/delegate.conf").is_file())
+        preflight = (target / "usr/local/libexec/libration-boot-job").read_text()
+        self.assertLess(preflight.index('test "$job_uid" = 1000'), preflight.index('systemctl start "$user_manager"'))
+        self.assertIn("/run/user/1000/docker.sock", engine)
+        exec_start, = (line.removeprefix("ExecStart=") for line in engine.splitlines() if line.startswith("ExecStart="))
+        group_flags = [arg for arg in shlex.split(exec_start) if arg == "--group" or arg.startswith("--group=")]
+        self.assertEqual(group_flags, ["--group=0"], "RootlessKit maps daemon GID 0 to the required guest socket GID 1000")
+        self.assertIn("Delegate=yes", engine)
+        self.assertIn("--feature=containerd-snapshotter=true", engine)
+        self.assertLess(preflight.index(".RepoDigests"), preflight.index("docker create --pull=never"))
+        self.assertLess(preflight.index('docker container rm "$smoke"'), preflight.index("supervisor.py run"))
+        self.assertIn('KERNEL=="vd[abc]"', permissions)
+        self.assertIn('MODE:="0600"', permissions)
+        for name in ("build-root.sh", "boot-job.sh"):
+            subprocess.run(["/bin/sh", "-n", HERE / name], check=True)
+
+    def test_toolchain_member_cannot_leave_verified_prefix(self):
+        file = self.folder / "prefix.tar.gz"
+        with tarfile.open(file, "w:gz") as archive:
+            entry = tarfile.TarInfo("usr/local/bin/fictional-tool")
+            entry.type = tarfile.SYMTYPE
+            entry.linkname = "../../../fictional-outside"
+            archive.addfile(entry)
+        with self.assertRaisesRegex(ValueError, "leaves its prefix"):
+            recipe.verify_payload(file, "prefix")
+
+    def test_direct_linux_boot_header_can_be_decoded_from_gzip(self):
+        raw = b"\0" * 56 + b"ARM\x64" + b"fictional kernel header"
+        self.assertEqual(recipe.kernel_image(gzip.compress(raw)), raw)
+        with self.assertRaisesRegex(ValueError, "direct-boot ARM64"):
+            recipe.kernel_image(b"not a boot image")
+
+    def test_prepared_source_uses_only_approved_git_objects_and_files(self):
+        checkout = self.folder / "source"
+        checkout.mkdir()
+
+        def git(*args):
+            return subprocess.check_output(["git", "-C", checkout, *args], stderr=subprocess.PIPE, text=True).strip()
+
+        def commit(message):
+            git("add", "--all")
+            git("-c", "user.name=Fictional Builder", "-c", "user.email=builder@example.edu", "-c",
+                "commit.gpgsign=false", "commit", "-m", message)
+            return git("rev-parse", "HEAD")
+
+        git("init", "-b", "main")
+        for name in recipe.RUNTIME_FILES:
+            recipe.install_bytes(checkout, name, b"approved fictional runtime file\n")
+        recipe.install_bytes(checkout, "road/requirements.txt", b"httpx==0.28.1\n")
+        recipe.install_bytes(checkout, "web/package.json", b'{"name":"fictional"}')
+        recipe.install_bytes(checkout, "web/package-lock.json", b'{"lockfileVersion":3}')
+        recipe.install_bytes(checkout, "excluded-fixture", b"this file does not belong to the guest")
+        approved_runtime = commit("Add fictional source inputs")
+        recipe.install_bytes(checkout, "road/requirements.txt", b"httpx==0.28.1 --hash=sha256:" + b"1" * 64 + b"\n")
+        approved_lock = commit("Pin the fictional wheel")
+        (checkout / "road/runner/guest-workload/workload.py").write_bytes(b"uncommitted fictional change\n")
+
+        pins = {"recipe_revision": approved_lock, "workload_revision": approved_runtime,
+                "dependency_revision": approved_runtime, "wheel_lock_revision": approved_lock}
+        target = self.folder / "stage"
+        actual, lock = recipe.prepare(checkout, target, pins)
+        self.assertEqual(actual["requirements_sha256"], hashlib.sha256(b"httpx==0.28.1\n").hexdigest())
+        self.assertEqual(lock, recipe.sha(checkout / "road/requirements.txt"))
+        driver = target / "workload/opt/libration/road/runner/guest-workload/workload.py"
+        self.assertEqual(driver.read_bytes(), b"approved fictional runtime file\n")
+        self.assertFalse(list(target.rglob("excluded-fixture")))
+
+
+if __name__ == "__main__":
+    unittest.main()

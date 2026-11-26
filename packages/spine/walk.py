@@ -10,6 +10,8 @@ where the wire belongs, so the layers stay independently true.
 """
 from __future__ import annotations
 
+from collections.abc import Collection
+
 from packages.spine.route.apply import route_card
 from packages.spine.statespec.model import Base, CardState, actions
 from packages.spine.understand.pipeline import (
@@ -20,7 +22,8 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
                          prompts: dict, input_refs: list, model_for,
                          taxonomy_release: str, calendar_window: str, now,
                          health, provider: str | None = None,
-                         graph_release=_READ_THE_GRAPH_RELEASE) -> dict:
+                         graph_release=_READ_THE_GRAPH_RELEASE,
+                         claim_steps_for_grading: Collection[str] = ()) -> dict:
     """Understand a `received` card, then route it IF the machine is
     confident. Returns `{route, ...}`.
 
@@ -49,6 +52,9 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     (`Assignment | RoutingException`). For `triage_review` the pipeline
     has ALREADY parked the card for a named human — the machine stops,
     and nothing is routed.
+
+    On a confident return before landing, `claim_steps_for_grading` selects
+    which sealed claim objects to include for in-process grading.
 
     **THE FOUR ROUTE INPUTS ARE MEASURED, NOT INVENTED** (fix_plan 1b):
     `issue_class` = U2's leaf · `entities` = U3's TOP-RANKED resolved
@@ -146,10 +152,14 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     # narrowing of the one band that exists to reach someone in danger.
     # Adding the key changes no existing caller: a dict that grows a key
     # breaks nothing that does not ask for it.
-    return {"route": "continue", "landed": False,
-            "issue_class": u2.leaf, "entities": entities,
-            "urgency": u4.urgency, "safety_adjacent": u4.safety_adjacent,
-            "outcome": outcome}
+    walked = {"route": "continue", "landed": False,
+              "issue_class": u2.leaf, "entities": entities,
+              "urgency": u4.urgency, "safety_adjacent": u4.safety_adjacent,
+              "outcome": outcome}
+    if claim_steps_for_grading:
+        walked["claims"] = {step: claim for step, claim in claims.items()
+                            if step in claim_steps_for_grading}
+    return walked
 
 
 def _advance_to_triaged(conn, *, tenant_id: str, card_id: str) -> None:

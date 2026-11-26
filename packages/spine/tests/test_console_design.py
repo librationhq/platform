@@ -78,9 +78,12 @@ ACT_PANELS = frozenset({
 
 #: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed
 #: reason. Uniform across all six today. It is the COMPLETENESS instrument,
-#: never the census — see `ACT_PANELS`.
+#: never the census — see `ACT_PANELS`. (Issue 534, round two: a panel's
+#: reason may live in `session.ts::useDraft`, the page-memory store that
+#: outlives a session that ended, so the marker reads `useDraft` too — the
+#: lawful change this marker's own test says to make here.)
 _REASON_STATE = re.compile(r"const\s*\[\s*reason\s*,\s*set\w+\s*\]"
-                           r"\s*=\s*useState")
+                           r"\s*=\s*use(?:State|Draft)\b")
 _JS_COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 
 
@@ -1212,6 +1215,75 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
             "R8's registries, so no map can be TOTAL over it. A partial map "
             "here renders the misses bare while making the hits look "
             "authoritative (§11-A42's own measurement)")
+
+
+#: A DRAFT NEVER OUTLIVES THE ACT IT WAS TYPED FOR (issue 534, round three).
+#: `session.ts::useDraft` keeps her typed words in the page's memory so a
+#: session that ends does not lose them; `session.ts::useAct(...setters)` is
+#: the one place an act's answer empties them, the moment the server accepts
+#: the act. Round two's blocking finding was a form whose draft no success
+#: emptied: a sealed attempt to reach a person offered again as unsent. The
+#: web witness (`ConsoleDrafts.test.tsx`) drives every form the shell mounts
+#: in its world; this is the half that sees a form that world does not mount.
+_DRAFT_SETTER = re.compile(
+    r"const\s*\[\s*\w+\s*,\s*(\w+)\s*\]\s*=\s*useDraft\s*\(")
+_ACT_WORDS = re.compile(r"\buseAct\s*\(([^)]*)\)")
+_COMPONENT = re.compile(r"^(?:export\s+)?(?:async\s+)?function\s+(\w+)", re.M)
+
+
+def drafts_no_act_empties(source: str) -> list[str]:
+    """`Component: setter` for every `useDraft` setter that the same
+    component does not hand to its `useAct(...)`."""
+    code = _JS_COMMENT.sub(" ", source)
+    starts = [(m.start(), m.group(1)) for m in _COMPONENT.finditer(code)]
+    out = []
+    for i, (at, name) in enumerate(starts):
+        body = code[at:starts[i + 1][0] if i + 1 < len(starts) else len(code)]
+        setters = _DRAFT_SETTER.findall(body)
+        if not setters:
+            continue
+        handed = {w.strip() for m in _ACT_WORDS.finditer(body)
+                  for w in m.group(1).split(",") if w.strip()}
+        out += [f"{name}: {s}" for s in setters if s not in handed]
+    return out
+
+
+class ConsoleDraftsEndWithTheirActTest(unittest.TestCase):
+    def test_every_draft_is_emptied_by_its_acts_answer(self):
+        offenders = [f"{n}: {o}" for n in console_surfaces()
+                     for o in drafts_no_act_empties(panel_source(n))]
+        self.assertEqual(
+            [], offenders,
+            "a console form keeps a draft (`useDraft`) whose setter it does not "
+            "hand to its `useAct(...)`: nothing empties those words when the "
+            "act succeeds, so the words just sealed come back as unsent (issue "
+            "534, round two's blocking finding)")
+
+    def test_the_draft_guard_CATCHES_a_form_that_forgets(self):
+        forgets = (
+            "function ReleaseAct() {\n"
+            "  const answer = useAct()\n"
+            "  const [reason, setReason] = useDraft(`release:${id}`)\n"
+            "}\n"
+            "function Other() {\n"
+            "  const [reason, setReason] = useDraft('x')\n"
+            "  const answer = useAct(setReason)\n"
+            "}\n")
+        self.assertEqual(["ReleaseAct: setReason"],
+                         drafts_no_act_empties(forgets))
+        self.assertEqual(
+            ["Two: setTo"], drafts_no_act_empties(
+                "function Two() {\n"
+                "  const [why, setWhy] = useDraft('a')\n"
+                "  const [to, setTo] = useDraft('b')\n"
+                "  const answer = useAct(setWhy)\n"
+                "}\n"))
+        self.assertTrue(
+            [n for n in console_surfaces()
+             if _DRAFT_SETTER.search(_JS_COMMENT.sub(" ", panel_source(n)))],
+            "no console surface keeps a draft: this guard would pass over "
+            "nothing")
+
 
 if __name__ == "__main__":
     unittest.main()

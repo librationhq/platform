@@ -42,19 +42,20 @@ HISTORY = frozenset({"recipient_ref", "channel", "endpoint", "notice_id",
                      "page_token", "delivery_id", "tenant_id", "created_at"})
 
 #: Every (from, to) a delivery row may walk, as the trigger lists them:
-#: 0089's fourteen, and since AC-10 (2026-10-11) 0130's three out of
-#: `outcome_ambiguous` — the reconcile onto either accept rung, and the
-#: resend back to `queued`. A same-state write is lawful too (the trigger's
-#: identity clause).
+#: 0089's fourteen, and since AC-10 (2026-10-11) 0130's out of
+#: `outcome_ambiguous` — the reconcile onto the accept rung, and the resend
+#: back to `queued`. Since 0144 (#512, founder ruling 161) `sending →
+#: gateway_accepted` is gone (no accept earns the ceiling) and the reconcile
+#: lands at `dispatched` on both channels. A same-state write is lawful too
+#: (the trigger's identity clause).
 STORE_EDGES = frozenset({
     ("queued", "sending"), ("queued", "endpoint_suppressed"),
-    ("sending", "dispatched"), ("sending", "gateway_accepted"),
+    ("sending", "dispatched"),
     ("sending", "failed"), ("sending", "outcome_ambiguous"),
     ("gateway_accepted", "carrier_delivered"), ("gateway_accepted", "failed"),
     ("gateway_accepted", READ), ("carrier_delivered", READ),
     ("dispatched", "gateway_accepted"), ("dispatched", "failed"),
     ("dispatched", READ), ("dispatched", "outcome_ambiguous"),
-    ("outcome_ambiguous", "gateway_accepted"),
     ("outcome_ambiguous", "dispatched"), ("outcome_ambiguous", "queued"),
 })
 
@@ -65,8 +66,11 @@ STORE_EDGES = frozenset({
 #: reads the chain and the notice, which no single ordered pair can carry;
 #: `test_ac10_crash_replay` witnesses it, and the pair walk here meets it
 #: only on its admitted face: a fresh row under a live notice.)
-CHANNEL_EDGES = {("outcome_ambiguous", "gateway_accepted"): "sms",
-                 ("outcome_ambiguous", "dispatched"): "email"}
+#: Since 0144 both channels reconcile onto `dispatched`, so 0130's two
+#: channel-checked edges collapse into one edge of `STORE_EDGES` that no
+#: channel is refused; the map is kept, empty, for the next channel-checked
+#: edge, and `store_move` still reads it.
+CHANNEL_EDGES = {}
 
 #: The store's own ladder of evidence, from the wire's first answer up. The
 #: pre-wire states (`queued`, `sending`) and the three fates (`failed`,
@@ -77,7 +81,7 @@ RUNG = {"dispatched": 0, "gateway_accepted": 1, "carrier_delivered": 2, READ: 3}
 #: canon's evidence table nor ruling 71, which chose the channel pair. When
 #: the send path's SMS rung changes, this constant and the SMS branch of
 #: `expected()` change with it.
-ACCEPT = {"sms": "gateway_accepted", "email": "dispatched"}
+ACCEPT = {"sms": "dispatched", "email": "dispatched"}
 
 #: AC-3's twelve named per-channel conditions, to be asserted as members of
 #: the generated coverage. EMPTY: the founder publishes the list (ruling 149
@@ -126,10 +130,15 @@ def expected(channel, state, event):
         return Answer(False, state)
     suppress = channel == "email" and event == "complaint"
     if channel == "sms":
-        if event == "delivered" and state in (
-                "gateway_accepted", "carrier_delivered"):
+        # #512 (founder ruling 161): the carrier's "delivered" earns the
+        # ceiling; its "failed", before or after a "delivered", is recorded.
+        # A row moved before #512 keeps its `carrier_delivered` identity.
+        if event == "delivered" and state in ("dispatched", "gateway_accepted"):
+            return Answer(True, "gateway_accepted")
+        if event == "delivered" and state == "carrier_delivered":
             return Answer(True, "carrier_delivered")
-        if event == "failed" and state in ("gateway_accepted", "failed"):
+        if event == "failed" and state in (
+                "dispatched", "gateway_accepted", "failed"):
             return Answer(True, "failed")
     else:
         if event == "delivered" and state in ("dispatched", "gateway_accepted"):

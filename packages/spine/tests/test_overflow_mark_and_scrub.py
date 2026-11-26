@@ -821,12 +821,12 @@ class OverflowMarkAndScrubTest(_Fixture):
         tag = uuid.uuid4().hex[:10]
         for i in range(CAP):
             r = self.client.post("/webhooks/sms/inbound", json={
-                "from_number": f"+1555014{i + 2}",
+                "from_number": "+1201" + f"555014{i + 2}",
                 "body": f"The fictional {tag} bus shelter {i} light is out"})
             self.assertEqual((r.status_code, r.json()["disposition"]),
                              (200, "admitted"), r.text)
         words = f"The fictional {tag} crosswalk signal is stuck on red"
-        number = "+15550146"
+        number = "+12015550146"
         r = self.client.post("/webhooks/sms/inbound", json={
             "from_number": number, "body": words})
         self.assertEqual((r.status_code, r.json()["disposition"]),
@@ -848,7 +848,7 @@ class OverflowMarkAndScrubTest(_Fixture):
         self.assertEqual(row["payload"], {"source_channel": "member_sms"})
         self.assertEqual(row["source_channel"], "member_sms")
         text = json.dumps(row)
-        for hers in (tag, number, "5550146", "relay"):
+        for hers in (tag, number, number[-7:], "relay"):  # #502: the bare tail too
             self.assertNotIn(hers, text, "the done row still holds it")
 
     def test_an_arrival_is_not_lost_when_the_drain_beside_it_lacks_a_right(

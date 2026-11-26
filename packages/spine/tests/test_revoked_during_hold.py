@@ -74,9 +74,9 @@ NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 # register, above arc 5's 60–66.
 SUFFIXES = ("release", "resume", "moved", "pair", "mint", "urgent",
             "confess")
-PHONE = {s: f"+155501{70 + i}" for i, s in enumerate(SUFFIXES)}
-MOVED_TO = "+15550177"      # c1: the roster's NEW number
-PAIR_STAYS = "+15550178"    # (iv): the other member's own number
+PHONE = {s: "+1201" + f"55501{70 + i}" for i, s in enumerate(SUFFIXES)}
+MOVED_TO = "+12015550177"      # c1: the roster's NEW number
+PAIR_STAYS = "+12015550178"    # (iv): the other member's own number
 
 
 class Adapter:
@@ -394,7 +394,7 @@ class RevokedDuringHold(unittest.TestCase):
         rows = self._rows(notice)
         self.assertEqual(rows[dec], ("endpoint_suppressed",
                                      "declaration_revoked"))
-        self.assertEqual(rows[stay][0], "gateway_accepted")
+        self.assertEqual(rows[stay][0], "dispatched")
         seals = self._withheld_seals(notice)
         self.assertEqual([s["member_ref"] for s in seals], [dec])
         mine = [r for r in out if r["notice_id"] == notice]

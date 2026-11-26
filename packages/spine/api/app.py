@@ -13,6 +13,7 @@
 # then the API accepts a SELF-ASSERTED reporter_ref and records the tier
 # it can actually witness — `unverified` — because §5.0's "a tier is
 # provenance, never a verdict" requires that provenance to be TRUE.
+import html
 import json
 import logging
 import os
@@ -24,7 +25,7 @@ from typing import Literal
 from urllib.parse import parse_qs
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -40,9 +41,12 @@ from packages.spine.intake.damper import submit_report
 from packages.spine.intake.intake import engages
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.notify.dispatch import EpochStale
-from packages.spine.notify.send import (read_email_stop_token, record_dlr,
+from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
+                                        MalformedSeal,
+                                        read_email_stop_token, record_dlr,
                                         record_endpoint_suppression,
-                                        stop_email_by_link)
+                                        stop_email_by_link,
+                                        verified_signed_words)
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
@@ -111,8 +115,11 @@ app.include_router(console_router)
 # THE HUMAN'S SEAT — the operator session seam + the acting-plane guard, in its
 # OWN module for the same reason the console read edge is: this shared file
 # stays one include line per arc, not one hunk per route. `session` does not
-# import this module, so no cycle. It gates the ACTING plane only (its guard,
-# `require_operator`); every READ above stays the declared T0 posture.
+# import this module, so no cycle. Its guard, `require_operator`, gates the
+# ACTING plane and, since ruling 213 (2026-10-01; landed 2026-11-24, #534),
+# every console READ as well: ~~"every READ above stays the declared T0
+# posture"~~ is retired. The queue and evidence reads below carry it on their
+# decorators.
 from packages.spine.api.session import router as session_router  # noqa: E402
 
 app.include_router(session_router)
@@ -746,9 +753,15 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                         headers=dict(_PAGE_HEADERS))
 
 
-@app.get("/api/console/queue", response_model=QueuePage)
+@app.get("/api/console/queue", response_model=QueuePage,
+         dependencies=[Depends(session.require_operator)])
 def console_queue() -> QueuePage:
     """The operator's queue — this system's FIRST read path.
+
+    **BEHIND `require_operator`** since ruling 213 (2026-10-01, landed
+    2026-11-24, #534): it serves a member's own words (`content_text`), and
+    every console read now answers a witnessed seat of this campus or
+    nobody.
 
     Every endpoint before this one was a write. Reading is where the
     reporter shield stops being an invariant of the store and becomes an
@@ -774,7 +787,8 @@ def console_queue() -> QueuePage:
 
 
 @app.get("/api/console/cards/{card_id}/evidence",
-         response_model=list[EvidenceRow])
+         response_model=list[EvidenceRow],
+         dependencies=[Depends(session.require_operator)])
 def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
     """WHY the system concluded what it did, for one card.
 
@@ -792,9 +806,15 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
     This endpoint decides NOTHING about what may be seen. The shield
     resolves inside the view at read time (X-2) — including for content
     the member has since erased — and `read_evidence` only carries the
-    tenant context and the reduced role. **Like its sibling, it is
-    UNAUTHENTICATED (Q-13):** §6 declares Phase-1-local auth a non-goal,
-    and that is a declared posture, not an oversight.
+    tenant context and the reduced role.
+
+    **BEHIND `require_operator`, LIKE ITS SIBLING** (ruling 213,
+    2026-10-01: *"Every console route requires a witnessed operator
+    session"*; landed 2026-11-24, #534). ~~"Like its sibling, it is
+    UNAUTHENTICATED (Q-13): §6 declares Phase-1-local auth a non-goal, and
+    that is a declared posture, not an oversight."~~ — retired with the
+    posture it described. The gate decides WHO may ask; the view still
+    decides what is withheld from them.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
@@ -973,6 +993,34 @@ OVER_STATES = {
 }
 UNKNOWN_STATE = ("The status of this notice could not be determined, so "
                  "this page does not say whether it is still in effect.")
+#: The endings whose words stay on the page under their banner (#833): what
+#: she was told does not vanish when the notice ends. `withdrawn` and
+#: `rejected` are not here: their banners say a message should not have gone
+#: out, and the page does not carry on a message nobody should have sent; an
+#: unknown state is not here either, because its words would read as current.
+SHOWN_WHEN_OVER = frozenset({"notice_resolved", "expired"})
+
+#: THE HAND'S DRAFTS FOR THE NOTICE PAGE (#833; ruling 201: a sentence false
+#: on main is corrected to a true draft by its owning unit without waiting).
+#: Each renders only on a fictional campus, beside ruling 69's mark, through
+#: the receipt door's own mechanism (`receipt_door._drafted`, `NOT_SEATED`);
+#: on any other campus it does not render at all. His to seat, strike or
+#: amend (#639). They retire "The notice's own content is not published here
+#: yet.", which no state serves any more.
+NOTICE_DRAFTS = {
+    #: names the quotation for a screen reader (the quotation's
+    #: `aria-labelledby`), and for anyone who meets it on the page itself.
+    "label": "The words of this notice:",
+    #: a correction names this notice (`corrects_notice_id`).
+    "corrected": "This notice was corrected. Its words are not shown here.",
+    #: a seal that does not hold, a re-pointed or legacy approval, no
+    #: approval, a failed read; and the withdrawn, rejected and unknown
+    #: states.
+    "cannot": "This notice's words cannot be shown here.",
+    #: beneath a correction's own words: the record holds no signed words
+    #: for what changed (#537, #859).
+    "what_changed": "What changed is not shown on this page.",
+}
 
 
 @app.post("/webhooks/sms/inbound", response_model=SmsInboundOut, responses={
@@ -1184,8 +1232,11 @@ def email_events(body: EmailEventIn) -> EmailEventOut:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
         try:
+            # the door's own channel (#512): an SMS row's receipt posted
+            # here finds no row, refused in the record and answered 200
             record_dlr(conn, tenant_id=tenant_id,
-                       provider_ref=body.provider_ref, status=status)
+                       provider_ref=body.provider_ref, status=status,
+                       channel="email")
         except (ValueError, EpochStale) as exc:
             # EpochStale rides here since the email-ladder door's F1:
             # two CONCURRENT retries both read the row, one loses the
@@ -1342,6 +1393,16 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
     ONE THING ABOUT ANY OTHER PERSON — the shield extends here: an SMS
     URL is inherently shareable, so the page must be safe in a stranger's
     hands.
+
+    **AND, SINCE #833 (NP-1), THE NOTICE'S OWN WORDS** — the bytes the
+    named human signed and the wire sent before this link, after the wire's
+    own three checks (`send.verified_signed_words`), first after the heading
+    and any ending banner; nothing else of the approval's artifact (its
+    sample, trace and counts are the audience, never shown). Where they
+    cannot be shown — a correction names this notice, the seal does not
+    hold, the state is withdrawn, rejected or unknown — the page says so in
+    a draft on a fictional campus and in nothing on any other
+    (`NOTICE_DRAFTS`).
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     # ONE connection for the read and the record. This is the only endpoint
@@ -1410,6 +1471,10 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
         expired_by_clock = (expiry is not None
                             and expiry < datetime.now(timezone.utc))
         over = over_by_state is not None or expired_by_clock
+        # #833: what the notice SAID, read only now that the row is found —
+        # the miss above runs exactly what it ran before (no oracle moves).
+        said = _notice_words(conn, tenant_id, delivery_id, notice_state,
+                             approver_ref is not None)
         counted = False
         if not over:
             # **THE RECORD NEVER COSTS THE READER THE PAGE.** Everything
@@ -1435,14 +1500,110 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
                     "the page was served anyway", delivery_id)
     return HTMLResponse(
         _notice_html(owner_ref, expiry, approver_ref, approved_at,
-                     over_by_state, expired_by_clock, counted),
-        headers={
-            # The capability rides in the URL path, so the day anyone adds
-            # an outbound link it would walk out in the Referer.
-            "Referrer-Policy": "no-referrer",
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "no-store",
-        })
+                     over_by_state, expired_by_clock, counted, said=said),
+        # The capability rides in the URL path, so the day anyone adds an
+        # outbound link it would walk out in the Referer; since #833 the
+        # page carries a notice's words, so it also refuses framing, is not
+        # indexed, and runs nothing (`_NOTICE_PAGE_HEADERS`).
+        headers=dict(_NOTICE_PAGE_HEADERS))
+
+
+class _Said:
+    """What the notice page may show of what the notice said (#833): the
+    signed `words`, or why not (`withheld`: `corrected` or `cannot`), whether
+    the campus is fictional (the drafts render only there), whether the
+    notice is a correction, and the staged corrections that name it (their
+    `staging_id`s, for #537: a staged row has no event id until the fold,
+    and the chain records no link back to it)."""
+    __slots__ = ("words", "withheld", "fictional", "correction",
+                 "corrections")
+
+    def __init__(self, words=None, withheld=None, fictional=False,
+                 correction=False, corrections=()):
+        self.words, self.withheld = words, withheld
+        self.fictional, self.correction = fictional, correction
+        self.corrections = tuple(corrections)
+
+
+#: The read that decides what the page shows, by the delivery row already
+#: found. The corrections that name this notice come from `event_staging`,
+#: which keeps every staged row whether it was then folded or quarantined
+#: (`store/fold.py` marks it `folded` and never deletes it; 0131 refuses a
+#: DELETE), through its card-literal index (0013). The test is guarded: a
+#: payload that is not an object answers NULL, never an error, and the
+#: comparison is text, so a malformed row names nothing.
+_NOTICE_WORDS = (
+    "SELECT n.notice_id::text, n.harm_correction, a.artifact, "
+    "       a.rendering_hash, n.template_release, n.template_id, "
+    "       n.template_slots, n.instruction, "
+    "       ARRAY(SELECT s.staging_id::text FROM spine.event_staging s "
+    "             WHERE s.tenant_id = n.tenant_id "
+    "               AND s.literal = 'correction.issued' "
+    "               AND s.card_id = n.card_id "
+    "               AND CASE WHEN jsonb_typeof(s.payload) = 'object' "
+    "                   THEN s.payload->>'corrects_notice_id' END "
+    "                   = n.notice_id::text "
+    "             ORDER BY s.created_at, s.staging_id) "
+    "FROM spine.delivery_projections d "
+    "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+    "  AND n.notice_id = d.notice_id "
+    "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+    "  AND a.approval_id = n.approval_id "
+    "WHERE d.tenant_id = %s AND d.delivery_id = %s")
+
+#: The class each refusal is logged under, read from its type (never from
+#: its sentence).
+_WITHHELD_CLASS = {LegacySeal: "legacy", BrokenSeal: "seal",
+                   ForeignSeal: "belt", MalformedSeal: "malformed"}
+
+
+def _notice_words(conn, tenant_id: str, delivery_id, notice_state,
+                  approved: bool) -> _Said:
+    """What the page may show of the notice's words. NEVER RAISES: the page
+    outranks the read (`notice_page`'s own rule for the fetch record), so a
+    failure withholds the words and says so, and the failure is logged by
+    class and notice id, with no value and no person."""
+    log = logging.getLogger(__name__)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT synthetic FROM spine.tenants WHERE "
+                        "tenant_id = %s", (tenant_id,))
+            row = cur.fetchone()
+        fictional = row is not None and row[0] is True
+    except Exception as exc:  # noqa: BLE001 — no flag read: no draft renders
+        # The TYPE only, never a traceback or the exception's text: a
+        # database error's text can quote a statement or a value (#870's
+        # round one), and this line names the class and the delivery alone.
+        log.error("notice page: the campus's fictional flag could not be "
+                  "read for delivery %s (%s)", delivery_id,
+                  type(exc).__name__)
+        fictional = False
+    if notice_state not in LIVE_STATES and \
+            notice_state not in SHOWN_WHEN_OVER:
+        return _Said(withheld="cannot", fictional=fictional)
+    notice_id = None
+    try:
+        with conn.cursor() as cur:
+            cur.execute(_NOTICE_WORDS, (tenant_id, delivery_id))
+            (notice_id, correction, artifact, rendering_hash,
+             *own, corrections) = cur.fetchone()
+        if corrections:
+            return _Said(withheld="corrected", fictional=fictional,
+                         correction=correction, corrections=corrections)
+        if not approved or artifact is None:
+            log.error("notice page: the words of notice %s were withheld "
+                      "(no_approval)", notice_id)
+            return _Said(withheld="cannot", fictional=fictional,
+                         correction=correction)
+        words = verified_signed_words(notice_id, artifact, rendering_hash,
+                                      own)
+    except Exception as exc:  # noqa: BLE001 — the page outranks the read
+        cls = next((c for t, c in _WITHHELD_CLASS.items()
+                    if isinstance(exc, t)), "read")
+        log.error("notice page: the words of notice %s were withheld (%s)",
+                  notice_id or f"(of delivery {delivery_id})", cls)
+        return _Said(withheld="cannot", fictional=fictional)
+    return _Said(words=words, fictional=fictional, correction=correction)
 
 
 def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
@@ -1543,7 +1704,7 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
 
 def _notice_html(owner_ref, expiry, approver_ref, approved_at,
                  over_by_state, expired_by_clock: bool,
-                 counted: bool) -> str:
+                 counted: bool, *, said: "_Said | None" = None) -> str:
     """The honest pilot page. **The DESIGNED page is the founder's design
     loop** (the PULSE surface); this is server-rendered, dependency-free,
     and says only what the record supports."""
@@ -1555,17 +1716,21 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
     # happened; its CLOCK running out is a different thing, and a notice
     # closed early still carries a future expiry (`run_send` stamps one on
     # every dispatch). Say which, never blend them.
+    said = said or _Said(withheld="cannot")
+    # The banner's second clause is true only where the words ARE shown
+    # (#833): beside a withheld page it would say the record is shown when
+    # none of it is, so there the banner keeps its first sentence alone.
+    kept = (" It is shown so the record of what you were told does not "
+            "vanish." if said.words is not None else "")
     if over_by_state == UNKNOWN_STATE:
         # No ending to report and none invented — the "shown so the record
         # does not vanish" line below would imply an ending happened.
         banner = f"<p><strong>{over_by_state}</strong></p>"
     elif over_by_state is not None:
-        banner = (f"<p><strong>{over_by_state}</strong> It is shown so the "
-                  "record of what you were told does not vanish.</p>")
+        banner = f"<p><strong>{over_by_state}</strong>{kept}</p>"
     elif expired_by_clock:
         banner = ("<p><strong>This notice has expired</strong> — it expired "
-                  f"on {esc(expiry)}. It is shown so the record of what you "
-                  "were told does not vanish.</p>")
+                  f"on {esc(expiry)}.{kept}</p>")
     else:
         banner = ""
     approval = (f"Approved by {esc(approver_ref)} on {esc(approved_at)}."
@@ -1591,16 +1756,16 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
         "<!doctype html><html lang=en><meta charset=utf-8>"
         "<meta name=viewport content='width=device-width,initial-scale=1'>"
         "<title>Campus notice</title>"
-        "<body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'>"
+        "<body style='font:1rem/1.5 system-ui;margin:2rem auto;"
+        "padding:0 1rem;max-width:34rem'><main>"
         "<h1>Campus notice</h1>"
         f"{banner}"
+        # #833: the words, first after the heading and any ending banner —
+        # or, where they cannot be shown, a true sentence in their place.
+        f"{_said_html(said)}"
         f"<p>Owner: {esc(owner_ref)}.</p>"
         f"<p>{approval}</p>"
         f"<p>{validity}</p>"
-        # A page that LOOKS finished and carries no notice misleads by its
-        # shape even when every sentence on it is true. Say what is absent.
-        "<p>This page carries the record of who authorized this notice. "
-        "The notice's own content is not published here yet.</p>"
         # The fetch is filed against this delivery, so the person it is
         # filed against gets told.
         #
@@ -1628,7 +1793,41 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
         + " Nothing about your device or location is added to that "
         "record.</p>"
         "<p>If this is an emergency, call 911.</p>"
-        "</body></html>")
+        "</main></body></html>")
+
+
+def _said_html(said: "_Said") -> str:
+    """The words, or the true sentence in their place (#833).
+
+    The words are the signed bytes, escaped once (`html.escape`, quotes
+    too), as TEXT in one paragraph inside their own quotation: markup in a
+    typed line is shown, never run; an address is text, never a link (a
+    lookalike address must not borrow this page). The block keeps the
+    bytes' spaces, wraps a word too long for a small phone, and clips what
+    would paint outside it (a stack of combining marks); its default inline
+    margins are reset so the words keep the width a 320-pixel phone has.
+
+    The drafts (`NOTICE_DRAFTS`) render only on a fictional campus, each
+    beside ruling 69's mark, through the receipt door's own markup
+    (`receipt_door._drafted`); on any other campus nothing renders in their
+    place. The label names the quotation for a screen reader, its mark
+    outside the name (the receipt door's contest list, `_contest_list`)."""
+    if said.words is None:
+        if not said.fictional:
+            return ""
+        return receipt_door._drafted(NOTICE_DRAFTS[said.withheld])
+    label, named = "", ""
+    if said.fictional:
+        label = (f"<p><span id=words>{html.escape(NOTICE_DRAFTS['label'])}"
+                 f"</span> <small>{receipt_door.NOT_SEATED}</small></p>")
+        named = " aria-labelledby=words"
+    words = (f"{label}<blockquote{named} style='margin:1rem 0;"
+             "overflow:hidden'><p style='margin:0;white-space:pre-wrap;"
+             f"overflow-wrap:anywhere'>{html.escape(said.words, quote=True)}"
+             "</p></blockquote>")
+    if said.correction and said.fictional:
+        words += receipt_door._drafted(NOTICE_DRAFTS["what_changed"])
+    return words
 
 
 #: The notice page's three headers, which the ride-back ask's page and its
@@ -1636,6 +1835,19 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
 _PAGE_HEADERS = {"Referrer-Policy": "no-referrer",
                  "X-Content-Type-Options": "nosniff",
                  "Cache-Control": "no-store"}
+#: The notice page's own headers since #833 (its 200 responses only; the
+#: 404 and the ride-back page are unchanged): the three above, plus a policy
+#: under which the page runs nothing and loads nothing (its only styles are
+#: inline attributes), a refusal to be framed (a framing page could set a
+#: forged "newer instruction" beside her genuine notice), and no indexing (a
+#: forwarded link posted in public must not make the words searchable).
+_NOTICE_PAGE_HEADERS = {
+    **_PAGE_HEADERS,
+    "Content-Security-Policy": ("default-src 'none'; style-src "
+                                "'unsafe-inline'; base-uri 'none'; "
+                                "form-action 'none'; frame-ancestors 'none'"),
+    "X-Frame-Options": "DENY",
+    "X-Robots-Tag": "noindex, nofollow, noarchive"}
 
 
 @app.post("/n/{token}/{word}", response_class=HTMLResponse)

@@ -15,6 +15,7 @@ import os
 import threading
 import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 import psycopg
@@ -24,6 +25,7 @@ from packages.spine.notify import restore_reach
 from packages.spine.notify.compose import record_approval
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.tests import db_util
+from packages.spine.tests import test_journey_3_recipient_guided as guidance
 from packages.spine.tests import test_living_loop as loop
 from packages.spine.tests import test_restore_reach as reach_fixture
 
@@ -57,10 +59,11 @@ class WalkedReach(unittest.TestCase):
     _rows = loop.LivingLoop._rows
     _row = reach_fixture.RestoreReach._row
 
-    def _beat(self, *, wire=None, sign=None):
+    def _beat(self, *, wire=None, sign=None, send_clock=None):
         out = worker.beat(self.conn, tenant_id=T1, adapter=wire,
                           understanding=self._understanding(), sign=sign,
-                          window_at=lambda now: "business_hours", now=loop.NOW)
+                          window_at=lambda now: "business_hours", now=loop.NOW,
+                          send_clock=send_clock)
         self.assertEqual(out["errors"], {}, out)
         return out
 
@@ -344,6 +347,20 @@ class WalkedReach(unittest.TestCase):
                          {NADIA})
         self.assertEqual(self._history(notice), before)
         self.assertEqual(len(self._history(notice, NADIA)[0]), 1)
+
+    def test_ambiguous_resend_puts_the_resident_on_the_console_in_the_same_beat(self):
+        _, notice = self._approved("Loop Hall west stair lighting has failed.", sign=None)
+        wire = guidance.Phones(lose={loop.EP[loop.TAM]})
+        start = datetime.now(timezone.utc)
+        deadline = start + timedelta(minutes=15)
+
+        self._beat(wire=wire, send_clock=start)
+        self._beat(wire=wire, send_clock=deadline - timedelta(microseconds=1))
+        self.assertNotIn(loop.TAM, [r["member_ref"] for r in self._queue(notice)])
+
+        self._beat(wire=wire, send_clock=deadline)
+        tasks = [r for r in self._queue(notice) if r["member_ref"] == loop.TAM]
+        self.assertEqual([r["reason"] for r in tasks], ["outcome_unknown"])
 
 
 if __name__ == "__main__":

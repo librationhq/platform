@@ -204,6 +204,8 @@ RELEASE = "full-loop-rehearsal/v1"
 #: In the real past — the membership mirror's freshness trigger (0051)
 #: refuses an `as_of` later than the DB's wall clock.
 NOW = datetime(2026, 8, 12, 14, 0, tzinfo=timezone.utc)
+_NA1_AUTHORIZER = {"operator_id": "00000000-0000-4000-8000-0000000000a1",
+                   "handle": "ops-lead"}
 #: The seat the founder signs in as (migration 0092 seeds it, in the open).
 SEAT = "dean-rivera"
 PW = "meridian-sandbox"
@@ -223,8 +225,8 @@ TAM = "rehearsal-tam"          # reached
 #: Moves into the hall between the first notice and the follow-up (⑨), so
 #: the second assessment's number is genuinely a different one.
 IMANI = "rehearsal-imani"
-EP = {WREN: "+15550141", OKAFOR: "+15550142", NADIA: "+15550143",
-      TAM: "+15550144", IMANI: "+15550145"}
+EP = {WREN: "+12015550141", OKAFOR: "+12015550142", NADIA: "+12015550143",
+      TAM: "+12015550144", IMANI: "+12015550145"}
 
 
 class FakeWire:
@@ -786,6 +788,10 @@ class FullLoopRehearsal(unittest.TestCase):
         self.assertEqual(blind.status_code, 401,
                          "an UNWITNESSED caller approved a notice — the one "
                          "invariant the acting plane exists for")
+        # What the console SHOWS is shown to a seat (ruling 213, #534: the
+        # notices read needs a witnessed seat), so the seat signs in to read
+        # the count it will bind.
+        self._sign_in()
         shown = self.client.get(f"/api/console/cards/{card}/notices")
         self.assertEqual(shown.status_code, 200, shown.text)
         shown_count = shown.json()["notices"][0]["recipient_count"]
@@ -860,13 +866,14 @@ class FullLoopRehearsal(unittest.TestCase):
                        claimant="rehearsal-worker", adapter=wire)
         self.assertEqual(
             (out["accepted"], out["failed"], out["suppressed"]), (2, 1, 1),
-            f"the wire's own tally is not two reached, one failed, one "
+            f"the wire's own tally is not two accepted by the provider, one "
+            f"failed, one "
             f"withheld: {out}")
         self.assertEqual(sorted(wire.sent), sorted([EP[OKAFOR], EP[TAM]]),
                          "the bytes went somewhere the tally does not admit")
         rows = self._rows(notice)
-        self.assertEqual(rows[OKAFOR][0], "gateway_accepted")
-        self.assertEqual(rows[TAM][0], "gateway_accepted")
+        self.assertEqual(rows[OKAFOR][0], "dispatched")
+        self.assertEqual(rows[TAM][0], "dispatched")
         self.assertEqual(rows[WREN][0], "failed",
                          "a carrier refusal must land as failed, never "
                          "dressed as delivered")
@@ -875,12 +882,13 @@ class FullLoopRehearsal(unittest.TestCase):
             "the member who said STOP has no honest row — a person not "
             "messaged must be recorded as withheld, with the reason")
         # PRESUMED ≠ CONFIRMED, AT THE READ THE OPERATOR ACTUALLY SEES.
-        # `gateway_accepted` is the ceiling sms can prove; nothing on this
-        # surface may claim the message was read.
+        # since #512 a provider's accept is `dispatched` (the carrier's report
+        # earns `gateway_accepted`, the ceiling sms can prove); nothing on
+        # this surface may claim the message was read.
         ladder = self.client.get(
             f"/api/console/cards/{card}/notices").json()["notices"][0]
         rungs = {d["state"]: d for d in ladder["deliveries"]}
-        self.assertEqual(rungs["gateway_accepted"]["honesty"], "presumed",
+        self.assertEqual(rungs["dispatched"]["honesty"], "presumed",
                          "an sms accept was classed CONFIRMED — the console "
                          "would be claiming a delivery nobody can prove")
         self.assertFalse(any(d["claims_read"] for d in ladder["deliveries"]),
@@ -915,7 +923,8 @@ class FullLoopRehearsal(unittest.TestCase):
         confession = authorize_confession_send(
             self.conn, tenant_id=T1, card_id=card,
             correction_event_id=correction_event,
-            expiry=datetime.now(timezone.utc) + timedelta(days=2))
+            expiry=datetime.now(timezone.utc) + timedelta(days=2),
+            authorizer=_NA1_AUTHORIZER)
         # THE CONTROL THAT MAKES THE REFUSAL LOAD-BEARING: the confession
         # sits INSIDE Q-38's override band. Without this, "it refused"
         # would only mean nothing was overriding.
@@ -950,7 +959,10 @@ class FullLoopRehearsal(unittest.TestCase):
         self.assertEqual(tally["harmed"][NADIA]["outcome"], "suppressed",
                          "the sealed reach tally called a suppressed "
                          "confession REACHED")
-        self.assertEqual(tally["harmed"][OKAFOR]["outcome"], "reached")
+        # since #512 (ruling 161) the provider's accept is not reach: the
+        # sealed tally reads the texted harmed resident `pending` until a
+        # carrier reports
+        self.assertEqual(tally["harmed"][OKAFOR]["outcome"], "pending")
 
         # ── ⑦ ESCALATE — the sweep opens the last-inch tasks (called directly
         # here; the worker's beat runs it in production since ARC-δ), and
