@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import closing
+from contextlib import closing, nullcontext
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -496,6 +496,19 @@ class FictionalWorkflowPublication(unittest.TestCase):
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )
 
+    def hold_publisher(self, mode, marker, *, visible=False):
+        process = self.start_publisher(mode, visible=visible)
+
+        def stop():
+            if process.poll() is None:
+                process.kill()
+                process.communicate()
+
+        self.addCleanup(stop)
+        self.assertTrue(select.select([process.stdout], [], [], 10)[0], f"publisher did not report {marker}")
+        self.assertEqual(process.stdout.readline().strip(), marker)
+        return process
+
     def assert_publisher_result(self, process, status, expected, *, resume=None):
         with process:
             try:
@@ -520,20 +533,52 @@ class FictionalWorkflowPublication(unittest.TestCase):
         self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
         self.assert_one_publisher_post()
 
+    def assert_pre_post_read_refusal_leaves_attempt_ready(self, change):
+        self.publisher_process_fixture()
+        self.assert_publisher_result(self.start_publisher("regular", change=change), 75, "pending")
+        self.assert_publisher_result(self.start_publisher("posts"), 0, "[]")
+        self.assert_publisher_result(self.start_publisher("state"), 0, "ready")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        self.assert_one_publisher_post()
+
+    def test_publisher_first_attempt_survives_a_failed_conversation_read(self):
+        self.assert_pre_post_read_refusal_leaves_attempt_ready("read-failed")
+
+    def test_publisher_first_attempt_survives_a_mismatched_conversation_scope(self):
+        self.assert_pre_post_read_refusal_leaves_attempt_ready("scope-mismatch")
+
     def test_publisher_restart_never_posts_twice_while_receipt_is_delayed(self):
         self.publisher_process_fixture()
-        first = self.start_publisher("hold-post")
-        try:
-            self.assertTrue(select.select([first.stdout], [], [], 10)[0], "first POST did not reach the fixture")
-            self.assertEqual(first.stdout.readline().strip(), "dispatched")
-            self.assert_publisher_result(self.start_publisher("regular"), 75, "pending")
-            self.assert_publisher_result(first, 75, "pending", resume="continue\n")
-        finally:
-            if first.poll() is None:
-                first.kill()
-                first.communicate()
+        first = self.hold_publisher("hold-post", "dispatched")
+        self.assert_publisher_result(self.start_publisher("regular"), 75, "pending")
+        self.assert_publisher_result(first, 75, "pending", resume="continue\n")
         self.assert_one_publisher_post()
         self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        self.assert_one_publisher_post()
+
+    def test_publisher_death_during_the_first_read_leaves_the_attempt_ready(self):
+        self.publisher_process_fixture()
+        self.assert_publisher_result(self.start_publisher("die-during-read"), 77, "")
+        self.assert_publisher_result(self.start_publisher("posts"), 0, "[]")
+        self.assert_publisher_result(self.start_publisher("state"), 0, "ready")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        self.assert_one_publisher_post()
+
+    def test_publisher_death_after_reservation_before_post_leaves_recovery_read_only(self):
+        self.publisher_process_fixture()
+        self.assert_publisher_result(self.start_publisher("die-after-reservation"), 78, "")
+        self.assert_publisher_result(self.start_publisher("state"), 0, "reserved")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 75, "pending")
+        self.assert_publisher_result(self.start_publisher("posts"), 0, "[]")
+
+    def test_publisher_cannot_post_from_an_empty_read_after_another_process_posts(self):
+        self.publisher_process_fixture()
+        first = self.hold_publisher("hold-empty-read", "empty-read", visible=True)
+        self.assert_publisher_result(self.start_publisher("posts"), 0, "[]")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        self.assert_publisher_result(first, 75, "pending", resume="continue\n")
         self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
         self.assert_one_publisher_post()
 
@@ -811,7 +856,10 @@ def _publisher_process():
         if change == label:
             operation = replace(operation, scope=replace(scope, **{field: getattr(scope, field) + 1}))
 
+    checkpoint_reserved = False
+
     def checkpoint(key, before, after):
+        nonlocal checkpoint_reserved
         has_id = after == _checkpoint_digest(operation.binding(), "receipt:1") and after != before
         if has_id and mode == "learned-id":
             os._exit(72)
@@ -826,6 +874,15 @@ def _publisher_process():
                 db.execute("UPDATE checkpoint SET digest = ? WHERE operation = ?", (after, key))
         if has_id and mode == "after-checkpoint":
             os._exit(74)
+        checkpoint_reserved = after != before and after == _checkpoint_digest(operation.binding(), "reserved")
+
+    advance = workflow_publisher._advance
+
+    def exit_at_reservation_commit(*args, **kwargs):
+        state = advance(*args, **kwargs)
+        if checkpoint_reserved:
+            os._exit(78)
+        return state
 
     def post(repository, pr, body):
         with closing(sqlite3.Connection(root / "posts.db")) as db, db:
@@ -842,6 +899,8 @@ def _publisher_process():
         fixture = FictionalGitHubReceiptReads(workflow_transfer.ReceiptComment(
             9, scope.repository, scope.pull_request, scope.publisher, "fixture placeholder",
         ))
+        if change == "scope-mismatch":
+            fixture.repository["nameWithOwner"] = "example.edu/fictional-renamed"
         nodes = [fixture.add_receipt(42 if change == "replacement-id" else native_id, body)
                  for native_id, _, _, body in found]
         fixture.pages = {None: {"totalCount": len(nodes), "nodes": nodes, "pageInfo": {
@@ -849,16 +908,35 @@ def _publisher_process():
         }}}
         return fixture
 
+    wait_for_other_process = mode == "hold-empty-read"
+
+    def graphql(query, variables):
+        nonlocal wait_for_other_process
+        if change == "read-failed":
+            raise ConnectionError("fictional HTTP 502 before POST")
+        if mode == "die-during-read":
+            os._exit(77)
+        response = projection().graphql(query, variables)
+        if wait_for_other_process:
+            comments = response["data"]["repository"]["pullRequest"]["comments"]
+            assert comments["totalCount"] == 0
+            wait_for_other_process = False
+            print("empty-read", flush=True)
+            sys.stdin.readline()
+        return response
+
     repo = Path((custody / "destination").read_text(encoding="utf-8"))
     if mode == "stale-checkout":
         repo = root / "publisher.git"
+    crash_probe = (patch.object(workflow_publisher, "_advance", exit_at_reservation_commit)
+                   if mode == "die-after-reservation" else nullcontext())
     try:
-        receipt = workflow_publisher.record_publisher_receipt(
-            repo, operation,
-            store=custody / "receipt.db", checkpoint=None if mode == "no-witness" else checkpoint,
-            graphql=lambda *args: projection().graphql(*args),
-            rest_get=lambda path: projection().rest(path), post=post,
-        )
+        with crash_probe:
+            receipt = workflow_publisher.record_publisher_receipt(
+                repo, operation,
+                store=custody / "receipt.db", checkpoint=None if mode == "no-witness" else checkpoint,
+                graphql=graphql, rest_get=lambda path: projection().rest(path), post=post,
+            )
     except workflow_transfer.ReceiptPending:
         print("pending")
         sys.exit(75)
