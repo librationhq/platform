@@ -326,11 +326,57 @@ class TrancheResumeDraftCredit(TestCase):
         klass = "u6.nothing_missing"
         case = self.qualified_case("fictional-route-only", None, klass)
         case["expect_model"] = {}
+        for empty_assertions in ({}, {"degraded": []}, {"abstained": {}},
+                                 {"degraded": [], "abstained": {}}):
+            with self.subTest(empty_assertions=empty_assertions):
+                selected = {**case, "expect": {**case["expect"], **empty_assertions}}
+                runner._HARNESS.validate_all([selected])
+                self.select(selected)
+                self.previous_rows_only([saved(selected["id"], klass=klass)])
+                summary = self.run_record()
+                self.assertEqual((summary["passed"], summary["strata"][klass]["pass"]), (1, 1))
+                self.assertNotIn("resume_assessment", summary["results"][0])
+        self.assert_no_work()
+
+    def test_saved_route_cannot_substantiate_additional_assertions(self):
+        for klass, extra, model, carried in (
+            ("u6.nothing_missing", {"degraded": ["u4"]}, {}, []),
+            ("u6.nothing_missing", {"other_expected_steps": []}, {}, []),
+            ("u6.nothing_missing", {"abstained": {"u6": {"cause": "invalid_output"}}}, {}, []),
+            ("u6.nothing_missing", {"person_implicating": False}, {}, []),
+            ("u6.nothing_missing", {"degraded": []}, {"u1": {"emergency_like": False}}, []),
+            ("u6.clarification_required", {"degraded": ["u4"]},
+             {"u6": {"drafted_question": "Which gallery door?"}},
+             ["u6.drafted_question: carried: want 'Which gallery door?' · got 'Which entrance?'"]),
+        ):
+            with self.subTest(additional_assertion=(extra, model)):
+                case = self.qualified_case("fictional-route-with-assertions", None, klass)
+                selected = {**case, "expect": {**case["expect"], **extra}, "expect_model": model}
+                runner._HARNESS.validate_all([selected])
+                self.select(selected)
+                self.previous_rows_only([saved(selected["id"], klass=klass, carried=carried)])
+                summary = self.run_record()
+                self.assertEqual((summary["passed"], summary.get("unverified", 0)), (0, 1))
+                self.assertEqual(summary["results"][0]["resume_assessment"], {
+                    "state": "unverified",
+                    "reason": "resume: saved observations do not substantiate every supplied assertion",
+                })
+                self.assertNotIn("resume_provenance", summary["results"][0])
+                self.assertNotIn("grading_evidence", summary)
+        self.assert_no_work()
+
+    def test_fresh_route_grade_does_not_compare_the_degraded_list(self):
+        klass = "u6.nothing_missing"
+        case = self.qualified_case("fictional-fresh-route-degraded", None, klass)
+        case["expect"]["degraded"] = ["u4"]
+        case["expect_model"] = {}
         runner._HARNESS.validate_all([case])
         self.select(case)
-        self.previous_rows_only([saved(case["id"], klass=klass)])
+        self.fresh({})
+        self.walk.return_value["degraded"] = []
+
         summary = self.run_record()
-        self.assert_no_work()
+        self.walk.assert_called_once()
         self.assertEqual((summary["passed"], summary["strata"][klass]["pass"]), (1, 1))
 
     def test_continuing_with_next_file_keeps_the_previously_substantiated_legacy_draft(self):

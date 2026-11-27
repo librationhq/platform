@@ -516,6 +516,7 @@ def _failed_walk_u1(conn, tenant, card_id, input_refs):
 
 UNBOUND_CASE = "resume: the saved pass cannot be bound to an authored case"
 MISSING_DRAFT = "resume: the saved U6 draft observation is unverified"
+INSUFFICIENT_OBSERVATIONS = "resume: saved observations do not substantiate every supplied assertion"
 LEGACY_REASSESSMENT = "legacy_observations_reassessed_v1"
 
 
@@ -592,7 +593,7 @@ def legacy_saved_pass_assessment(row, case):
     gaps = u6.get("missing")
 
     if "u6" in declared:
-        return "unverified", UNBOUND_CASE
+        return "unverified", INSUFFICIENT_OBSERVATIONS
     if draft is not None:
         # An empty historical note cannot tell an observed null from an unseen
         # field, or an exact-text draft from a draft the grader never saw.
@@ -606,11 +607,14 @@ def legacy_saved_pass_assessment(row, case):
 
     if "route" in expected and str(expected["route"]) != row.get("route"):
         return "disagreed", "resume: the saved route disagrees with the supplied expectation"
-    if declared or any(fields for step, fields in model.items() if step != "u6") or any(
-        value is not None for field, value in u6.items() if field not in ("drafted_question", "missing")
-    ):
-        return ("unverified", "resume: the U6 draft is evidenced; other authored claims are unverified"
-                if draft is not None else UNBOUND_CASE)
+    # The fresh grader checks the route and declared abstentions. Empty
+    # degraded metadata is a corpus convention outside that fresh grader.
+    if (expected.get("abstained", {}) != {} or expected.get("degraded", []) != []
+            or expected.keys() - {"route", "abstained", "degraded"}
+            or any(fields for step, fields in model.items() if step != "u6")
+            or any(value is not None for field, value in u6.items()
+                   if field not in ("drafted_question", "missing"))):
+        return "unverified", INSUFFICIENT_OBSERVATIONS
     if gaps is not None:
         observed = carried_observation(row, "missing", gaps)
         if not isinstance(gaps, list) or not isinstance(observed, list):
@@ -618,8 +622,8 @@ def legacy_saved_pass_assessment(row, case):
         passed, carried_note = compare("missing", gaps, observed)
         if not passed or not carried_note:
             return "unverified", "resume: the saved U6 missing-information observation is unverified"
-    if draft is None and gaps is None and (set(expected) != {"route"} or any(model.values())):
-        return "unverified", UNBOUND_CASE
+    if draft is None and gaps is None and ("route" not in expected or any(model.values())):
+        return "unverified", INSUFFICIENT_OBSERVATIONS
     return None
 
 
