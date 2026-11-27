@@ -365,12 +365,19 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, env=BUILD_ENV, **kwargs)
 
 
+def populate_ext4(archive_path, disk, execute, *options):
+    # libarchive converts UTF-8 PAX paths to the process locale during tar import.
+    execute("/usr/bin/env", "LC_ALL=C.UTF-8", "mke2fs", "-t", "ext4", "-F", "-q",
+            *options, "-d", archive_path, disk)
+
+
 def filesystem_preflight(stage, execute=run):
-    """Prove the builder's libarchive-enabled mke2fs preserves guest UIDs without mounts."""
+    """Check that ext4 tar import preserves a UTF-8 guest filename and its metadata."""
+    filename = "ordinary-λ-file"
     archive_path = stage / "preflight.tar"
     contents = b"fictional guest filesystem fixture\n"
     with tarfile.open(archive_path, "w") as archive:
-        member = tarfile.TarInfo("ordinary-file")
+        member = tarfile.TarInfo(filename)
         member.uid = member.gid = 1000
         member.mode = 0o600
         member.size = len(contents)
@@ -378,8 +385,8 @@ def filesystem_preflight(stage, execute=run):
     disk = stage / "preflight.raw"
     with disk.open("xb") as file:
         file.truncate(16 * 1024**2)
-    execute("mke2fs", "-t", "ext4", "-F", "-q", "-d", archive_path, disk)
-    info = execute("debugfs", "-R", "stat /ordinary-file", disk, text=True, capture_output=True).stdout
+    populate_ext4(archive_path, disk, execute)
+    info = execute("debugfs", "-R", f"stat /{filename}", disk, text=True, capture_output=True).stdout
     checked(re.search(r"\bUser:\s+1000\s+Group:\s+1000\b", info) and re.search(r"\bMode:\s+0600\b", info),
             "builder ext4 tool did not preserve the guest file identity")
     execute("e2fsck", "-fn", disk)
@@ -516,7 +523,7 @@ def artifact(stage, inputs, output, pins, dependencies, lock, execute):
     root = stage / "root.raw"
     with root.open("xb") as file:
         file.truncate(ROOT_SIZE)
-    execute("mke2fs", "-t", "ext4", "-F", "-q", "-L", "LIBRATION", "-m", "1", "-d", guest, root)
+    populate_ext4(guest, root, execute, "-L", "LIBRATION", "-m", "1")
     execute("e2fsck", "-fn", root)
     for binary in ("newuidmap", "newgidmap"):
         details = execute("debugfs", "-R", f"stat /usr/bin/{binary}", root, text=True, capture_output=True).stdout
