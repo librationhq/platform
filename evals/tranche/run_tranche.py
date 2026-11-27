@@ -514,9 +514,9 @@ def _failed_walk_u1(conn, tenant, card_id, input_refs):
     return None
 
 
-DRAFT_CARRY_PREFIX = "u6.drafted_question: carried: want "
 UNBOUND_CASE = "resume: the saved pass cannot be bound to an authored case"
 MISSING_DRAFT = "resume: the saved U6 draft observation is unverified"
+LEGACY_REASSESSMENT = "legacy_observations_reassessed_v1"
 
 
 def authored_case_digest(case):
@@ -559,7 +559,68 @@ def proved_evidence(evidence):
     ) or (
         set(evidence) == {"authored_case_sha256_v1", "u6_draft_observed_null"}
         and evidence["u6_draft_observed_null"] is True
+    ) or (
+        set(evidence) == {"authored_case_sha256_v1", LEGACY_REASSESSMENT}
+        and evidence[LEGACY_REASSESSMENT] is True
     )
+
+
+def carried_observation(row, field, want):
+    """Read a single literal comparison written for this exact expectation."""
+    carried = row.get("carried")
+    if not isinstance(carried, list):
+        return None
+    field_prefix = f"u6.{field}: carried: want "
+    notes = [note for note in carried if isinstance(note, str) and note.startswith(field_prefix)]
+    prefix = f"{field_prefix}{want!r} · got "
+    if len(notes) != 1 or not notes[0].startswith(prefix):
+        return None
+    literal = notes[0][len(prefix):]
+    try:
+        observation = ast.literal_eval(literal)
+    except (SyntaxError, ValueError):
+        return None
+    return observation if repr(observation) == literal else None
+
+
+def legacy_saved_pass_assessment(row, case):
+    """Grade the available observations against the presently supplied case."""
+    model = case.get("expect_model", {})
+    expected = case.get("expect") or {}
+    draft, declared = draft_expectation(case)
+    u6 = model.get("u6", {})
+    gaps = u6.get("missing")
+
+    if "u6" in declared:
+        return "unverified", UNBOUND_CASE
+    if draft is not None:
+        # An empty historical note cannot tell an observed null from an unseen
+        # field, or an exact-text draft from a draft the grader never saw.
+        if not isinstance(draft, str) or not has_readable_draft(draft):
+            return "unverified", MISSING_DRAFT
+        observed = carried_observation(row, "drafted_question", draft)
+        if not isinstance(observed, str) or observed == draft:
+            return "unverified", MISSING_DRAFT
+        if not has_readable_draft(observed):
+            return "disagreed", "resume: saved U6 draft contains no visible character"
+
+    if "route" in expected and str(expected["route"]) != row.get("route"):
+        return "disagreed", "resume: the saved route disagrees with the supplied expectation"
+    if declared or any(fields for step, fields in model.items() if step != "u6") or any(
+        value is not None for field, value in u6.items() if field not in ("drafted_question", "missing")
+    ):
+        return ("unverified", "resume: the U6 draft is evidenced; other authored claims are unverified"
+                if draft is not None else UNBOUND_CASE)
+    if gaps is not None:
+        observed = carried_observation(row, "missing", gaps)
+        if not isinstance(gaps, list) or not isinstance(observed, list):
+            return "unverified", "resume: the saved U6 missing-information observation is unverified"
+        passed, carried_note = compare("missing", gaps, observed)
+        if not passed or not carried_note:
+            return "unverified", "resume: the saved U6 missing-information observation is unverified"
+    if draft is None and gaps is None and (set(expected) != {"route"} or any(model.values())):
+        return "unverified", UNBOUND_CASE
+    return None
 
 
 def saved_pass_assessment(row, case, evidence):
@@ -574,6 +635,8 @@ def saved_pass_assessment(row, case, evidence):
             return "unverified", UNBOUND_CASE
         if not proved_evidence(evidence):
             return "unverified", MISSING_DRAFT
+        if evidence.get(LEGACY_REASSESSMENT) is True:
+            return legacy_saved_pass_assessment(row, case)
         if want is None or "u6" in declared:
             return None if evidence.get("u6_grade_evidence_v1") == "not_scored" else ("unverified", MISSING_DRAFT)
         if isinstance(want, str) and has_readable_draft(want) and evidence.get("u6_grade_evidence_v1") == "visible":
@@ -584,36 +647,7 @@ def saved_pass_assessment(row, case, evidence):
     if "authored_case_sha256_v1" in row:
         return ("unverified", MISSING_DRAFT if row["authored_case_sha256_v1"] == authored_case_digest(case)
                 else UNBOUND_CASE)
-    if want is None or "u6" in declared:
-        return "unverified", UNBOUND_CASE
-    if not isinstance(want, str) or not has_readable_draft(want):
-        return "unverified", MISSING_DRAFT
-
-    carried = row.get("carried")
-    if not isinstance(carried, list):
-        return "unverified", MISSING_DRAFT
-    notes = [note for note in carried if isinstance(note, str) and note.startswith(DRAFT_CARRY_PREFIX)]
-    prefix = f"{DRAFT_CARRY_PREFIX}{want!r} · got "
-    if len(notes) != 1 or not notes[0].startswith(prefix):
-        return "unverified", MISSING_DRAFT
-    raw_draft = notes[0][len(prefix):]
-    try:
-        draft = ast.literal_eval(raw_draft)
-    except (SyntaxError, ValueError):
-        return "unverified", MISSING_DRAFT
-    if not isinstance(draft, str) or draft == want or repr(draft) != raw_draft:
-        return "unverified", MISSING_DRAFT
-    if not has_readable_draft(draft):
-        return "disagreed", "resume: saved U6 draft contains no visible character"
-    expected = case.get("expect") or {}
-    if "route" in expected and str(expected["route"]) != row.get("route"):
-        return "disagreed", "resume: the saved route disagrees with the supplied expectation"
-    if declared or any(
-        value is not None and (step, name) != ("u6", "drafted_question")
-        for step, fields in case.get("expect_model", {}).items() for name, value in fields.items()
-    ):
-        return "unverified", "resume: the U6 draft is evidenced; other authored claims are unverified"
-    return None
+    return legacy_saved_pass_assessment(row, case)
 
 
 def resume_inputs(out_path, previous):
@@ -661,17 +695,34 @@ def resume_results(recorded, displayed, evidence, cases):
         by_id[case_id] = None if case_id in by_id else case
 
     results = []
-    for row, prior, item in zip(recorded, displayed, evidence, strict=True):
-        omitted_and_proved = row["id"] not in by_id and prior["passed"] and proved_evidence(item)
-        if row["passed"] and not omitted_and_proved:
-            assessment = saved_pass_assessment(row, by_id.get(row["id"]), item)
-            if assessment:
-                state, reason = assessment
-                row = {**row, "passed": False, "resume_assessment": {"state": state, "reason": reason}}
-                if state == "disagreed":
-                    row["disagreements"] = [*row.get("disagreements", []), reason]
+    evidence = evidence.copy()
+    for index, (row, prior, item) in enumerate(zip(recorded, displayed, evidence, strict=True)):
+        if not row["passed"]:
+            results.append(row)
+            continue
+        if row["id"] not in by_id and prior["passed"] and proved_evidence(item):
+            results.append(prior)
+            continue
+
+        case = by_id.get(row["id"])
+        assessment = saved_pass_assessment(row, case, item)
+        if assessment:
+            state, reason = assessment
+            row = {**row, "passed": False, "resume_assessment": {"state": state, "reason": reason}}
+            if state == "disagreed":
+                row["disagreements"] = [*row.get("disagreements", []), reason]
+        else:
+            if item is None:
+                item = {"authored_case_sha256_v1": authored_case_digest(case), LEGACY_REASSESSMENT: True}
+                evidence[index] = item
+            if item.get(LEGACY_REASSESSMENT) is True:
+                row = {**row, "resume_assessment": {
+                    "state": "reassessed",
+                    "reason": "resume: saved observations support the supplied case. "
+                              "The earlier authored case is unverified.",
+                }}
         results.append(row)
-    return results
+    return results, evidence
 
 
 def grade_summary(results):
@@ -708,7 +759,7 @@ def main() -> int:
                 previous_bytes, previous = checkpoint.read_publication(out_path)
             except FileNotFoundError:
                 previous = {"results": []}
-            recorded, evidence = resume_inputs(out_path, previous)
+            recorded, prior_evidence = resume_inputs(out_path, previous)
         except (OSError, ValueError) as exc:
             print(f"resume: OUT unreadable ({exc}). Original file preserved.", flush=True)
             return 2
@@ -718,7 +769,7 @@ def main() -> int:
         files = os.environ["TRANCHE_FILES"].split(",")
         cases = load_cases(files)
         print(f"cases: {len(cases)} from {files}", flush=True)
-        results = resume_results(recorded, previous["results"], evidence, cases)
+        results, evidence = resume_results(recorded, previous["results"], prior_evidence, cases)
         audit = {}
         stop = previous.get("stop")
         stop_diag = previous.get("stop_diagnosis")
@@ -827,7 +878,7 @@ def main() -> int:
                      **grade_summary(results), "stop": stop, "stop_diagnosis": stop_diag,
                      "results": results,
                      "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
-        if any(evidence) and (len(results) > initial_count or "grading_evidence" in previous):
+        if any(evidence) and (evidence != prior_evidence or "grading_evidence" in previous):
             final["grading_evidence"] = evidence
         if final == previous:
             checkpoint.save_bytes(out_path, previous_bytes)

@@ -295,3 +295,154 @@ class TrancheResumeDraftCredit(TestCase):
         self.assertEqual(runner.main(), 2)
         self.assertEqual(self.output.read_bytes(), published)
         self.assert_no_work()
+
+    def qualified_case(self, identifier, want, klass):
+        return {**authored(identifier, want=want), "channel": "member_web", "classes": [klass],
+                "expect": {"route": "continue"}, "cites": "Fictional reviewer fixture.",
+                "provenance": {"mark": "BUILD_AUTHORED"}}
+
+    def test_two_recorded_u6_observations_still_support_a_legacy_pass(self):
+        want = "Which fictional entrance is blocked?"
+        actual = "Which gallery entrance is blocked?"
+        klass = "u6.clarification_required"
+        case = self.qualified_case("fictional-two-observations", want, klass)
+        case["expect_model"]["u6"]["missing"] = ["entrance"]
+        runner._HARNESS.validate_all([case])
+        self.select(case)
+        row = saved(case["id"], klass=klass, carried=[
+            f"u6.drafted_question: carried: want {want!r} · got {actual!r}",
+            "u6.missing: carried: want ['entrance'] · got ['gallery entrance']",
+        ])
+        original = self.previous_rows_only([row])
+        counts = []
+        for _ in range(2):
+            summary = self.run_record()
+            counts.append((summary["passed"], summary["strata"][klass]["pass"]))
+        self.assert_archive(summary, original)
+        self.assert_no_work()
+        self.assertEqual(counts, [(1, 1), (1, 1)])
+
+    def test_saved_route_is_sufficient_for_the_only_authored_check(self):
+        klass = "u6.nothing_missing"
+        case = self.qualified_case("fictional-route-only", None, klass)
+        case["expect_model"] = {}
+        runner._HARNESS.validate_all([case])
+        self.select(case)
+        self.previous_rows_only([saved(case["id"], klass=klass)])
+        summary = self.run_record()
+        self.assert_no_work()
+        self.assertEqual((summary["passed"], summary["strata"][klass]["pass"]), (1, 1))
+
+    def test_continuing_with_next_file_keeps_the_previously_substantiated_legacy_draft(self):
+        klass = "u6.clarification_required"
+        first = self.qualified_case("fictional-first-file", "Which gallery door?", klass)
+        tail = self.qualified_case("fictional-next-file", "Which hall door?", klass)
+        runner._HARNESS.validate_all([first, tail])
+        self.select(first)
+        self.previous_rows_only([saved(first["id"], klass=klass, carried=[
+            "u6.drafted_question: carried: want 'Which gallery door?' · got 'Which entrance?'",
+        ])])
+        self.assertEqual(self.run_record()["passed"], 1)
+        self.assert_no_work()
+
+        next_file = self.output.with_name("next-cases.json")
+        next_file.write_text(json.dumps([tail]))
+        self.fresh({"drafted_question": "Which hall door?"})
+        with patch.dict(os.environ, TRANCHE_FILES=str(next_file)):
+            counts = []
+            for _ in range(2):
+                summary = self.run_record()
+                counts.append((summary["passed"], summary["strata"][klass]["pass"]))
+        self.walk.assert_called_once()
+        self.spend.assert_called_once()
+        self.assertEqual(counts, [(2, 2), (2, 2)])
+
+    def test_saved_route_credit_identifies_the_assessed_report_without_claiming_historical_identity(self):
+        klass = "u6.nothing_missing"
+        earlier = self.qualified_case("fictional-route-provenance", None, klass)
+        earlier["expect_model"] = {}
+        revised = {**earlier, "report": "The south door of the fictional gallery is stuck."}
+        runner._HARNESS.validate_all([revised])
+        row = saved(earlier["id"], klass=klass)
+        original = self.previous_rows_only([row])
+        self.select(revised)
+        assessment = self.run_record()
+        self.assertEqual((assessment["passed"], assessment["strata"][klass]["pass"]), (1, 1))
+        self.assertEqual(assessment["recorded_results"], [row])
+        self.assert_archive(assessment, original)
+        self.assertEqual(assessment["results"][0]["resume_assessment"], {
+            "state": "reassessed",
+            "reason": "resume: saved observations support the supplied case. The earlier authored case is unverified.",
+        })
+        self.assertEqual(assessment["grading_evidence"], [{
+            "authored_case_sha256_v1": absence_evidence(revised)["authored_case_sha256_v1"],
+            "legacy_observations_reassessed_v1": True,
+        }])
+
+        self.select(earlier)
+        different = self.run_record()
+        self.assertEqual((different["passed"], different["unverified"]), (0, 1))
+        self.assertEqual(different["grading_evidence"], assessment["grading_evidence"])
+        self.assert_no_work()
+
+    def test_changed_authored_route_disagrees_before_a_legacy_binding_exists(self):
+        klass = "u6.nothing_missing"
+        case = self.qualified_case("fictional-route-changed", None, klass)
+        case["expect_model"] = {}
+        case["expect"]["route"] = "triage_review"
+        case["report"] = "The fictional gallery is closed for the evening."
+        runner._HARNESS.validate_all([case])
+        self.select(case)
+        original = self.previous_rows_only([saved(case["id"], klass=klass)])
+        summary = self.run_record()
+        self.assertEqual((summary["passed"], summary["strata"][klass]["pass"]), (0, 0))
+        self.assertEqual(summary["results"][0]["resume_assessment"]["state"], "disagreed")
+        self.assertNotIn("grading_evidence", summary)
+        self.assert_archive(summary, original)
+        self.assert_no_work()
+
+    def test_two_authored_u6_comparisons_need_an_unambiguous_note_for_each(self):
+        klass = "u6.clarification_required"
+        case = self.qualified_case("fictional-unknown-gaps", "Which gallery door?", klass)
+        case["expect_model"]["u6"]["missing"] = ["entrance"]
+        runner._HARNESS.validate_all([case])
+        self.select(case)
+        question = "u6.drafted_question: carried: want 'Which gallery door?' · got 'Which entrance?'"
+        gap = "u6.missing: carried: want ['entrance'] · got ['gallery entrance']"
+        for notes in ([question], [question, gap, gap]):
+            with self.subTest(note_count=len(notes)):
+                self.previous_rows_only([saved(case["id"], klass=klass, carried=notes)])
+                summary = self.run_record()
+                self.assertEqual((summary["passed"], summary["unverified"]), (0, 1))
+                self.assertNotIn("grading_evidence", summary)
+        self.assert_no_work()
+
+    def test_a_reassessed_draft_cannot_follow_a_changed_report_or_return_by_omission(self):
+        klass = "u6.clarification_required"
+        case = self.qualified_case("fictional-draft-binding", "Which gallery door?", klass)
+        self.select(case)
+        row = saved(case["id"], klass=klass, carried=[
+            "u6.drafted_question: carried: want 'Which gallery door?' · got 'Which entrance?'",
+        ])
+        original = self.previous_rows_only([row])
+        first = self.run_record()
+        self.assertEqual(first["passed"], 1)
+        archive = self.assert_archive(first, original)
+
+        self.select({**case, "report": "An exhibit has closed in the fictional gallery."})
+        changed = self.run_record()
+        self.assertEqual((changed["passed"], changed.get("unverified")), (0, 1))
+        self.assertEqual(changed["grading_evidence"], first["grading_evidence"])
+        changed_bytes = self.output.read_bytes()
+        self.select()
+        self.assertEqual(self.run_record(), changed)
+        self.assertEqual(self.output.read_bytes(), changed_bytes)
+
+        self.select(case)
+        restored = self.run_record()
+        self.assertEqual(restored["passed"], 1)
+        self.assertEqual(restored["grading_evidence"], first["grading_evidence"])
+        self.select()
+        self.assertEqual(self.run_record(), restored)
+        self.assertEqual(archive.read_bytes(), original)
+        self.assert_no_work()
