@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote
 from uuid import uuid4
 
 from dependencies import IMAGE, external_images, locked_wheels
@@ -71,6 +71,33 @@ def image_repository(reference):
     return f"{host}/{path}"
 
 
+def provenance_records(metadata):
+    return [value for key, value in metadata.items()
+            if key == PROVENANCE_KEY or key.startswith(PROVENANCE_KEY + "/")]
+
+
+def provenance_materials(predicate):
+    definition = predicate.get("buildDefinition")
+    if predicate.get("buildType") == BUILDKIT_V02:
+        return "slsa-v0.2", predicate.get("materials")
+    if isinstance(definition, dict) and definition.get("buildType") == BUILDKIT_V1:
+        return "slsa-v1", definition.get("resolvedDependencies")
+    return "unrecognized", None
+
+
+def material_repository(uri):
+    reference = uri.removeprefix("pkg:docker/").split("?", 1)[0].split("@", 1)[0]
+    return image_repository(unquote(reference))
+
+
+def declared_base_digests(sources):
+    bases = set()
+    for source in sources:
+        reference, digest = source.split("@sha256:")
+        bases.add((image_repository(reference), digest))
+    return bases
+
+
 def check_build_bases(declared, image, metadata):
     """Bind BuildKit's resolved Docker materials to the locally exported image."""
     if not declared or any(not IMAGE.fullmatch(source) for source in declared):
@@ -80,25 +107,16 @@ def check_build_bases(declared, image, metadata):
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", image) or metadata.get("containerimage.config.digest") != image:
         raise ValueError("the release build receipt does not match the exported image ID")
 
-    records = [value for key, value in metadata.items()
-               if key == PROVENANCE_KEY or key.startswith(PROVENANCE_KEY + "/")]
+    records = provenance_records(metadata)
     if len(records) != 1 or not isinstance(records[0], dict):
         raise ValueError("the release build needs one builder provenance record")
-    predicate = records[0]
-    definition = predicate.get("buildDefinition")
-    if predicate.get("buildType") == BUILDKIT_V02:
-        materials = predicate.get("materials")
-    elif isinstance(definition, dict) and definition.get("buildType") == BUILDKIT_V1:
-        materials = definition.get("resolvedDependencies")
-    else:
+    version, materials = provenance_materials(records[0])
+    if version == "unrecognized":
         raise ValueError("unrecognized BuildKit provenance format")
     if not isinstance(materials, list):
         raise ValueError("the release builder provenance has no resolved materials")
 
-    expected = set()
-    for source in declared:
-        reference, digest = source.split("@sha256:")
-        expected.add((image_repository(reference), digest))
+    expected = declared_base_digests(declared)
     observed = set()
     for material in materials:
         if not isinstance(material, dict) or not isinstance(material.get("uri"), str):
@@ -106,12 +124,11 @@ def check_build_bases(declared, image, metadata):
         uri = material["uri"]
         if not uri.startswith("pkg:docker/"):
             continue
-        reference = uri.removeprefix("pkg:docker/").split("?", 1)[0].split("@", 1)[0]
         digests = material.get("digest")
         digest = digests.get("sha256") if isinstance(digests, dict) else None
         if not isinstance(digest, str) or not SHA256.fullmatch(digest):
             raise ValueError("Docker base material has no resolved SHA-256 digest")
-        observed.add((image_repository(unquote(reference)), digest))
+        observed.add((material_repository(uri), digest))
     if observed != expected:
         raise ValueError("the release build resolved different external bases than the Dockerfile declares")
     return sorted(observed)
@@ -154,6 +171,98 @@ while time.monotonic() < deadline:
 else:
     print('false')
 """
+
+
+def digest_label(fields, key, *, prefix="sha256:"):
+    if key not in fields:
+        return "absent"
+    value = fields[key]
+    if value is None:
+        return "null"
+    if not isinstance(value, str):
+        return "non-string"
+    if not value.startswith(prefix) or not SHA256.fullmatch(value.removeprefix(prefix)):
+        return "invalid-sha256"
+    return "sha256:" + value.removeprefix(prefix)
+
+
+def provenance_diagnostic(declared, receipt):
+    """Show only the original two pinned repository names and typed evidence."""
+    pinned = {name: [] for name in ("docker.io/library/node", "docker.io/library/python")}
+    for name, digest in sorted(declared_base_digests(declared)):
+        if name in pinned:
+            pinned[name].append("sha256:" + digest)
+
+    predicates = []
+    for predicate in provenance_records(receipt):
+        version, materials = provenance_materials(predicate) if isinstance(predicate, dict) else ("non-object", None)
+        found = {name: [] for name in pinned}
+        other, malformed = 0, 0
+        for material in materials if isinstance(materials, list) else ():
+            uri = material.get("uri") if isinstance(material, dict) else None
+            if not isinstance(uri, str):
+                malformed += 1
+                continue
+            if not uri.startswith("pkg:docker/"):
+                continue
+            try:
+                name = material_repository(uri)
+            except ValueError:
+                malformed += 1
+                continue
+            if name not in pinned:
+                other += 1
+                continue
+            digests = material.get("digest", {})
+            digest = digest_label(digests, "sha256", prefix="") if isinstance(digests, dict) else "non-object"
+            platforms = parse_qs(uri.partition("?")[2]).get("platform", [])
+            platform = "absent"
+            if platforms:
+                allowed_platforms = (["linux/amd64"], ["linux/arm64"], ["linux/arm64/v8"])
+                platform = platforms[0] if platforms in allowed_platforms else "other"
+            found[name].append({
+                "platform": platform,
+                "sha256": digest,
+                "matches_declared": digest in pinned[name] if digest.startswith("sha256:") else None,
+            })
+        predicates.append({
+            "version": version,
+            "materials_are_a_list": isinstance(materials, list),
+            "pinned_materials": found,
+            "other_docker_material_count": other,
+            "malformed_material_count": malformed,
+        })
+    return {"predicate_count": len(predicates), "declared_bases": pinned, "predicates": predicates}
+
+
+def report_release_identity(tag, iid, receipt, declared):
+    """Report only typed identifiers from this build and its local export."""
+    evidence = {
+        "iidfile": digest_label({"iid": iid}, "iid"),
+        "config_digest": digest_label(receipt, "containerimage.config.digest"),
+        "export_digest": digest_label(receipt, "containerimage.digest"),
+    }
+    if "containerimage.descriptor" in receipt:
+        descriptor = receipt["containerimage.descriptor"]
+        evidence["export_descriptor_digest"] = (
+            digest_label(descriptor, "digest") if isinstance(descriptor, dict) else "non-object"
+        )
+    else:
+        evidence["export_descriptor_digest"] = "absent"
+    fmt = '{"id":{{json .Id}},"descriptor":{{if .Descriptor}}{{json .Descriptor.Digest}}{{else}}null{{end}}}'
+    try:
+        result = docker("image", "inspect", "--format", fmt, tag,
+                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        loaded = json.loads(result.stdout)
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        loaded = None
+    if isinstance(loaded, dict):
+        evidence["loaded_id"] = digest_label(loaded, "id")
+        evidence["loaded_descriptor_digest"] = digest_label(loaded, "descriptor")
+    else:
+        evidence["loaded_id"] = evidence["loaded_descriptor_digest"] = "unavailable"
+    evidence["provenance"] = provenance_diagnostic(declared, receipt)
+    print("Shipping-image-identity " + json.dumps(evidence, sort_keys=True), flush=True)
 
 
 def installed(image):
@@ -207,7 +316,12 @@ def verify(tree):
             receipt = json.loads(metadata.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             raise ValueError("the release build has no readable builder provenance") from exc
-        observed = check_build_bases(sources, subject, receipt)
+        try:
+            observed = check_build_bases(sources, subject, receipt)
+        except ValueError:
+            if isinstance(receipt, dict):
+                report_release_identity(tag, subject, receipt, sources)
+            raise
         print(f"PASS release base provenance {subject}: " +
               ", ".join(f"{repo}@sha256:{digest}" for repo, digest in observed), flush=True)
         docker("network", "create", "--internal", prefix, stdout=subprocess.DEVNULL)
