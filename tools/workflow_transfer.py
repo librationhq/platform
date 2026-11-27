@@ -155,6 +155,23 @@ def verify_transfer(
     )
 
 
+def verify_published_transfer(
+    repo: Path, *,
+    pull_request: PullRequest,
+    request: OwnerRequest,
+    grant: ReviewGrant,
+    registrations: Iterable[PathRegistration],
+    publisher: str,
+    candidate_commit: str,
+) -> tuple[str, ...]:
+    """Return the verified paths from an isolated readback of the published branch."""
+    return _verify_transfer(
+        repo, pull_request=pull_request, request=request, grant=grant,
+        registrations=registrations, publisher=publisher, candidate_commit=candidate_commit,
+        published=True,
+    )
+
+
 def _verify_transfer(
     repo: Path, *,
     pull_request: PullRequest,
@@ -241,10 +258,9 @@ def record_transfer_receipt(
     """
     if expected_receipt_id is not None and (type(expected_receipt_id) is not int or expected_receipt_id < 1):
         raise ReceiptPending("invalid saved comment ID")
-    paths = _verify_transfer(
+    paths = verify_published_transfer(
         repo, pull_request=pull_request, request=request, grant=grant,
         registrations=registrations, publisher=publisher, candidate_commit=candidate_commit,
-        published=True,
     )
     target = request.transfer
     heading = f"Workflow publication receipt for {candidate_commit}"
