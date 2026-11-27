@@ -2770,6 +2770,24 @@ class TheStructuralMode(unittest.TestCase):
         finally:
             P.STEPS_WITHOUT_AN_INPUT = was
 
+    def test_u5_skip_requires_both_the_cause_and_failure_kind(self):
+        case = next(c for c in self.cases if c["id"] == "ch.sms.lighting.01")
+        out = self._run(case)
+        self.assertEqual(H.disagreements(case, out), [])
+        skip = out["claims"]["u5"]
+
+        for cause, kind in (("refusal", skip.failure_kind),
+                            ("hard_timeout", skip.failure_kind),
+                            (skip.cause, "example-other-kind")):
+            with self.subTest(cause=cause, kind=kind):
+                # Keep the rest of the returned verdict so only the U5
+                # reference check can catch the substituted failure.
+                failure = P_CONTRACTS.Abstained(cause=cause, failure_kind=kind)
+                observed = {**out, "claims": {**out["claims"], "u5": failure}}
+                misses = H.disagreements(case, observed)
+                self.assertEqual(len(misses), 1, misses)
+                self.assertIn("u5 — C5-5's structural skip did not happen", misses[0])
+
 
 def _test_qualification_plan(*languages):
     return {"languages": list(languages), "revision": "fixture-v1",
