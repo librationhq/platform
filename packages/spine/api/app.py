@@ -34,6 +34,7 @@ from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
 from starlette.concurrency import run_in_threadpool
 
 from packages.spine import appeal, ride_back
+from packages.spine import consent_commands
 from packages.spine.api import receipt_door, session
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
@@ -336,6 +337,16 @@ SMS_START_REPLY = (SMS_SAFETY_LINE + " If this number is registered for "
 SMS_HELP_REPLY = (SMS_SAFETY_LINE + " Campus notices: reply STOP to opt "
                   "out, START to opt in. To report a campus issue, "
                   "describe it in a message.")
+#: DRAFT, NOT SEATED: the founder's sentence to seat (rulings 211 and 201).
+#: It renders only on a fictional campus, followed by the DRAFT mark
+#: (`receipt_door.NOT_SEATED`); on any other campus STOP ALL is off and the
+#: text is filed as a report, as before (issue 532).
+SMS_STOP_ALL_DRAFT = ("If this number is registered for campus notices, "
+                      "routine notices to you are now stopped by text and "
+                      "by email. Emergency alerts may still be sent. Reply "
+                      "START to turn routine texts back on.")
+SMS_STOP_ALL_REPLY = (f"{SMS_SAFETY_LINE} {SMS_STOP_ALL_DRAFT} "
+                      f"{receipt_door.NOT_SEATED}")
 # §5.1a's affirmative control, SMS-native: canon requires every intake
 # surface carry an always-present route to the safety-desk handoff
 # "regardless of keywords or model state" (SEC-4: keyword lists are
@@ -1091,6 +1102,12 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     keyword = body.body.strip().upper()
+    # STOP ALL (issue 532): never when the tripwire or a reserved word
+    # engages the text, and only where the campus is fictional.
+    if (consent_commands.is_stop_all(body.body)
+            and not engages(body.body, SMS_CHANNEL)
+            and _sms_stop_all(tenant_id, body.from_number)):
+        return SmsInboundOut(reply=SMS_STOP_ALL_REPLY, disposition="consent")
     if keyword in ("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END",
                    "QUIT"):
         _sms_consent(tenant_id, body.from_number, opted_out=True)
@@ -1339,6 +1356,25 @@ def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
                 # the source names the ENDPOINT's own act, stop from
                 # start, for the same reason the member row above does.
                 source="sms_stop" if opted_out else "sms_start")
+
+
+def _sms_stop_all(tenant_id: str, endpoint: str) -> bool:
+    """STOP ALL's one transaction (issue 532): the campus's `synthetic` flag
+    is read, and on a fictional campus `consent_commands.stop_all` writes
+    the act. False, with nothing written, anywhere else: its reply is an
+    unseated DRAFT, which cannot render there (ruling 201)."""
+    with _conn() as conn:
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT synthetic FROM spine.tenants WHERE "
+                        "tenant_id = %s", (tenant_id,))
+            row = cur.fetchone()
+            if row is None or row[0] is not True:
+                return False
+            consent_commands.stop_all(cur, tenant_id, endpoint)
+    return True
 
 
 @app.get("/n/{token}", response_class=HTMLResponse)
