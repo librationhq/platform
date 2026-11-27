@@ -1,0 +1,91 @@
+"""Independent fictional record-reconciliation witnesses for PR 798."""
+import unittest
+from unittest.mock import patch
+
+from evals.tranche.pipeline_observation import reconcile_observation
+from packages.spine.tests.test_pipeline_observation import pipeline_packet, serialized
+from packages.spine.understand import pipeline
+
+
+def packet_with_step_answer(step_name, replace):
+    """Keep the real rounds and sealing logic, replacing one scripted provider answer."""
+    run = pipeline.run_pipeline
+
+    def with_fictional_answer(conn, *, call, **kwargs):
+        def answer(step, prompt, on_progress):
+            original = call(step, prompt, on_progress)
+            return replace(original) if step == step_name else original
+
+        return run(conn, call=answer, **kwargs)
+
+    with patch.object(pipeline, "run_pipeline", with_fictional_answer):
+        return pipeline_packet()
+
+
+class ObservationReceiptEvidenceTest(unittest.TestCase):
+    def test_losing_u3_candidates_does_not_establish_an_empty_result(self):
+        identified, _ = pipeline_packet()
+        unresolved, _ = packet_with_step_answer(
+            "u3", lambda answer: {**answer, "candidates": []}
+        )
+        self.assertEqual(identified["route"], "continue")
+        self.assertEqual(unresolved["route"], "triage_review")
+        self.assertTrue(reconcile_observation(identified).status)
+        self.assertTrue(reconcile_observation(unresolved).status)
+
+        observations = [serialized(identified), serialized(unresolved)]
+        for observation in observations:
+            del observation["claims"]["u3"]["candidates"]
+
+        with_no_publication = [
+            {key: value for key, value in observation.items() if key != "route"}
+            for observation in observations
+        ]
+        self.assertEqual(with_no_publication[0], with_no_publication[1])
+        for observation in [*observations, with_no_publication[0]]:
+            published = observation.get("route")
+            with self.subTest(published=published):
+                result = reconcile_observation(observation)
+                self.assertEqual(
+                    (result.status, result.route, result.required_route),
+                    (None, published, None),
+                )
+
+    def test_null_step_receipt_and_omitted_step_receipt_are_both_unobserved(self):
+        native, _ = pipeline_packet("refusal")
+        observation = serialized(native)
+        del observation["claims"]["u1"]
+        omitted = reconcile_observation(observation)
+        self.assertEqual((omitted.status, omitted.route, omitted.required_route),
+                         (None, "triage_review", "triage_review"))
+        observation["claims"]["u1"] = None
+        missing = reconcile_observation(observation)
+        self.assertEqual((missing.status, missing.route, missing.required_route),
+                         (omitted.status, omitted.route, omitted.required_route))
+
+    def test_downstream_run_id_still_contradicts_an_observed_u1_stop(self):
+        stopped, called = pipeline_packet("noncampus")
+        continued, _ = pipeline_packet()
+        self.assertEqual(called, ["u1"])
+        self.assertEqual(set(stopped["runs"]), {"u1"})
+        self.assertTrue(reconcile_observation(stopped).status)
+        stopped["runs"]["u2"] = continued["runs"]["u2"]
+        self.assertNotIn("u2", stopped["claims"])
+        self.assertIs(reconcile_observation(stopped).status, False)
+
+    def test_budget_stop_cannot_credit_a_recorded_transport_failure_detail(self):
+        def offline(_):
+            raise ConnectionRefusedError("fictional transport failure")
+
+        failed, called = packet_with_step_answer("u7", offline)
+        self.assertIn("u7", called)
+        wire_receipt = failed["claims"]["u7"]
+        self.assertEqual((wire_receipt.cause, wire_receipt.failure_kind, wire_receipt.detail),
+                         ("transport_error", None, "ConnectionRefusedError"))
+
+        stopped, called = pipeline_packet("budget")
+        self.assertEqual(called, [])
+        self.assertTrue(reconcile_observation(stopped).status)
+        observation = serialized(stopped)
+        observation["claims"]["u7"]["detail"] = wire_receipt.detail
+        self.assertIs(reconcile_observation(observation).status, False)
