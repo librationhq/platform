@@ -1,18 +1,14 @@
-"""How the grader scores the attribution recorded on one refusal.
+"""Read attribution for model refusals and client deadlines.
 
-`refusal` means the model declined (`contracts.Abstained`). Both shipped
-producers seal it with no `failure_kind` and no `detail`: the provider's
-typed result for a native refusal stop reason, and the runner's seal of the
-client's abort. A typed provider callback may add an explanatory note, which
-the runner keeps.
+The runner seals a known client abort as `Abstained(cause=...)`. The
+Anthropic adapter also returns a typed refusal for a native refusal stop
+reason. These paths leave the machine failure kind and detail null. A typed
+callback can supply an explanation in detail.
 
-The rule: a refusal recorded with any `failure_kind`, or with a `detail` in
-one of the spellings the runner reserves for its own wire-failure seals
-(below), is scored as contradictory. This is a grading rule, not proof of the
-producer. A typed callback may return those same bytes itself, and the stored
-fields cannot tell its record from a refusal whose detail was later replaced
-with a connection failure's spelling. Any other note, including "error" or
-"timeout", is scored as a note.
+The recorder treats an observed machine failure kind or a wire-failure
+detail as incompatible with these causes. Other explanatory notes are
+compatible. These fields can establish consistency with the runner's
+record, but cannot establish who produced those bytes.
 """
 import builtins
 import http.client
@@ -41,24 +37,31 @@ _WIRE_DETAIL = re.compile(r"provider:.*|truncated after \d+ frame\(s\)|unmodelle
 # Other classes the client defines are recorded in their own shapes first
 # (pipeline.py L604, L641, L648), so their names are not reserved.
 SHIPPED_CONNECTION_FAILURES = frozenset({"ValueError", "UnicodeEncodeError"})
+# The Anthropic response assembler can also raise on the shapes of decoded
+# message/delta objects and usage. The runner records their exact type names
+# as transport detail using the same fallback as the connection errors.
+_SHIPPED_RESPONSE_FAILURES = frozenset({"AttributeError", "TypeError"})
 _WIRE_ERRORS = frozenset(
     value.__name__ for module in (builtins, socket, ssl, http.client) for value in vars(module).values()
     if isinstance(value, type) and issubclass(value, (OSError, http.client.HTTPException))
-) | {ProviderHTTPError.__name__} | SHIPPED_CONNECTION_FAILURES
+) | {ProviderHTTPError.__name__} | SHIPPED_CONNECTION_FAILURES | _SHIPPED_RESPONSE_FAILURES
 
 
-def refusal_attribution(recorded: Mapping) -> bool | None:
-    """Read a recorded refusal's `failure_kind` and `detail`.
+def abort_attribution(recorded: Mapping) -> bool | None:
+    """Read the evidence for a recorded refusal or client deadline.
 
-    False when an observed `failure_kind` is set or the observed `detail` is
-    a reserved wire-failure spelling; None when either field is missing from
-    the record and neither of those is observed; True otherwise. A missing
-    field is never read as an explicit null.
+    An observed contradiction takes precedence over a missing field.
+    A complete, compatible pair establishes consistency.
     """
-    if recorded.get("cause") != "refusal":
-        raise ValueError("Not a recorded refusal")
     detail = recorded.get("detail")
     if (recorded.get("failure_kind") is not None
             or isinstance(detail, str) and (detail in _WIRE_ERRORS or _WIRE_DETAIL.fullmatch(detail))):
         return False
     return None if {"failure_kind", "detail"} - recorded.keys() else True
+
+
+def refusal_attribution(recorded: Mapping) -> bool | None:
+    """Read the evidence for a recorded refusal."""
+    if recorded.get("cause") != "refusal":
+        raise ValueError("Not a recorded refusal")
+    return abort_attribution(recorded)

@@ -5,6 +5,7 @@ from unittest.mock import patch
 from evals.tranche.pipeline_observation import reconcile_observation
 from packages.spine.tests.test_pipeline_observation import pipeline_packet, serialized
 from packages.spine.understand import pipeline
+from packages.spine.understand.contracts import Abstained
 
 
 def packet_with_step_answer(step_name, replace):
@@ -72,6 +73,29 @@ class ObservationReceiptEvidenceTest(unittest.TestCase):
         stopped["runs"]["u2"] = continued["runs"]["u2"]
         self.assertNotIn("u2", stopped["claims"])
         self.assertIs(reconcile_observation(stopped).status, False)
+
+    def test_timeout_distinguishes_callback_notes_from_missing_or_incompatible_evidence(self):
+        packet, called = packet_with_step_answer(
+            "u7", lambda _: Abstained(cause="first_progress", detail="no token in the fixture window"),
+        )
+        self.assertIn("u7", called)
+        self.assertIs(reconcile_observation(packet).status, True)
+        recorded = serialized(packet)
+        expected = recorded["claims"]["u7"]
+        self.assertIs(reconcile_observation(recorded).status, True)
+
+        for missing in ("failure_kind", "detail"):
+            with self.subTest(missing=missing):
+                receipt = {key: value for key, value in expected.items() if key != missing}
+                recorded["claims"]["u7"] = receipt
+                self.assertIs(reconcile_observation(recorded).status, None)
+
+        receipt = {**expected, "failure_kind": "overloaded_error"}
+        del receipt["detail"]
+        recorded["claims"]["u7"] = receipt
+        result = reconcile_observation(recorded)
+        self.assertIs(result.status, False)
+        self.assertNotIn("detail", result.claims["u7"].observed_fields)
 
     def test_budget_stop_cannot_credit_a_recorded_transport_failure_detail(self):
         def offline(_):
