@@ -37,10 +37,10 @@ _WIRE_DETAIL = re.compile(r"provider:.*|truncated after \d+ frame\(s\)|unmodelle
 # Other classes the client defines are recorded in their own shapes first
 # (pipeline.py L604, L641, L648), so their names are not reserved.
 SHIPPED_CONNECTION_FAILURES = frozenset({"ValueError", "UnicodeEncodeError"})
-# The Anthropic response assembler can also raise on the shapes of decoded
-# message/delta objects and usage. The runner records their exact type names
-# as transport detail using the same fallback as the connection errors.
-_SHIPPED_RESPONSE_FAILURES = frozenset({"AttributeError", "TypeError"})
+# The adapter's JSON handlers let RecursionError propagate. The Anthropic
+# assembler can also raise AttributeError or TypeError on decoded message,
+# delta or usage objects. The runner seals these exact names as transport detail.
+_SHIPPED_RESPONSE_FAILURES = frozenset({"AttributeError", "RecursionError", "TypeError"})
 _WIRE_ERRORS = frozenset(
     value.__name__ for module in (builtins, socket, ssl, http.client) for value in vars(module).values()
     if isinstance(value, type) and issubclass(value, (OSError, http.client.HTTPException))
