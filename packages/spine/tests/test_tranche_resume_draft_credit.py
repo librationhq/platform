@@ -342,7 +342,12 @@ class TrancheResumeDraftCredit(TestCase):
         self.previous_rows_only([saved(first["id"], klass=klass, carried=[
             "u6.drafted_question: carried: want 'Which gallery door?' · got 'Which entrance?'",
         ])])
-        self.assertEqual(self.run_record()["passed"], 1)
+        first_summary = self.run_record()
+        self.assertEqual(first_summary["passed"], 1)
+        first_row = first_summary["results"][0]
+        self.assertNotIn("resume_assessment", first_row)
+        provenance = first_row["resume_provenance"]
+        self.assertEqual(provenance["state"], "reassessed")
         self.assert_no_work()
 
         next_file = self.output.with_name("next-cases.json")
@@ -353,6 +358,8 @@ class TrancheResumeDraftCredit(TestCase):
             for _ in range(2):
                 summary = self.run_record()
                 counts.append((summary["passed"], summary["strata"][klass]["pass"]))
+                self.assertEqual(summary["results"][0], first_row)
+                self.assertNotIn("resume_provenance", summary["results"][1])
         self.walk.assert_called_once()
         self.spend.assert_called_once()
         self.assertEqual(counts, [(2, 2), (2, 2)])
@@ -370,7 +377,8 @@ class TrancheResumeDraftCredit(TestCase):
         self.assertEqual((assessment["passed"], assessment["strata"][klass]["pass"]), (1, 1))
         self.assertEqual(assessment["recorded_results"], [row])
         self.assert_archive(assessment, original)
-        self.assertEqual(assessment["results"][0]["resume_assessment"], {
+        self.assertNotIn("resume_assessment", assessment["results"][0])
+        self.assertEqual(assessment["results"][0]["resume_provenance"], {
             "state": "reassessed",
             "reason": "resume: saved observations support the supplied case. The earlier authored case is unverified.",
         })
@@ -382,6 +390,8 @@ class TrancheResumeDraftCredit(TestCase):
         self.select(earlier)
         different = self.run_record()
         self.assertEqual((different["passed"], different["unverified"]), (0, 1))
+        self.assertEqual(different["results"][0]["resume_assessment"]["state"], "unverified")
+        self.assertNotIn("resume_provenance", different["results"][0])
         self.assertEqual(different["grading_evidence"], assessment["grading_evidence"])
         self.assert_no_work()
 

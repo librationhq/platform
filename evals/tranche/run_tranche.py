@@ -668,7 +668,7 @@ def resume_inputs(out_path, previous):
 
     displayed = previous["results"]
     recorded = previous.get("recorded_results", displayed).copy()
-    grade_fields = {"passed", "resume_assessment", "disagreements"}
+    grade_fields = {"passed", "resume_assessment", "resume_provenance", "disagreements"}
 
     def identity(row):
         return {key: value for key, value in row.items() if key not in grade_fields}
@@ -716,7 +716,7 @@ def resume_results(recorded, displayed, evidence, cases):
                 item = {"authored_case_sha256_v1": authored_case_digest(case), LEGACY_REASSESSMENT: True}
                 evidence[index] = item
             if item.get(LEGACY_REASSESSMENT) is True:
-                row = {**row, "resume_assessment": {
+                row = {**row, "resume_provenance": {
                     "state": "reassessed",
                     "reason": "resume: saved observations support the supplied case. "
                               "The earlier authored case is unverified.",
