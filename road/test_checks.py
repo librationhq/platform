@@ -908,6 +908,65 @@ class DependencyLocks(Tmp):
             with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
                 shipping_image.check_build_bases(sources, image, wrong)
 
+    def test_manifest_export_requires_an_immutable_local_image_before_runtime_proof(self):
+        import shipping_image
+
+        export = "sha256:" + "d" * 64
+        loaded = "sha256:" + "e" * 64
+        control = "sha256:" + "f" * 64
+        materials = [
+            {"uri": "pkg:docker/node@26-slim?platform=linux%2Famd64", "digest": {"sha256": "a" * 64}},
+            {"uri": "pkg:docker/python@3.14-slim?platform=linux%2Famd64", "digest": {"sha256": "b" * 64}},
+        ]
+        receipt = {
+            "containerimage.digest": export,
+            "containerimage.descriptor": {"digest": export},
+            "buildx.build.provenance": {"buildType": shipping_image.BUILDKIT_V02, "materials": materials},
+        }
+        installed = ([("example", "1.0")], [("example", "1.0", "a" * 64)])
+        for link in ("descriptor", "digest reference", "unresolved"):
+            release_tag = None
+
+            def docker(*args, **kwargs):
+                nonlocal release_tag
+                if args[:2] == ("buildx", "build"):
+                    self.assertIn("--load", args)
+                    release_tag = args[args.index("-t") + 1]
+                    put(self.dir, args[args.index("--iidfile") + 1], export + "\n")
+                    put(self.dir, args[args.index("--metadata-file") + 1], json.dumps(receipt))
+                elif args[0] == "build":
+                    put(self.dir, args[args.index("--iidfile") + 1], control + "\n")
+                elif args[:2] == ("image", "inspect"):
+                    fmt, ref = args[3:]
+                    if (fmt, ref) == ("{{.Id}}", release_tag):
+                        return subprocess.CompletedProcess(args, 0, loaded + "\n")
+                    if link == "descriptor" and (fmt, ref) == ("{{.Descriptor.Digest}}", loaded):
+                        return subprocess.CompletedProcess(args, 0, export + "\n")
+                    qualified = release_tag.rsplit(":", 1)[0] + "@" + export
+                    if link == "digest reference" and (fmt, ref) == ("{{.Id}}", qualified):
+                        return subprocess.CompletedProcess(args, 0, loaded + "\n")
+                    raise subprocess.CalledProcessError(1, args)
+                else:
+                    self.assertIn(args[:2], (("image", "rm"), ("network", "create"), ("network", "rm")))
+                return subprocess.CompletedProcess(args, 0)
+
+            with (self.subTest(link=link), patch.object(shipping_image, "docker", side_effect=docker),
+                  patch.object(shipping_image, "installed", side_effect=[([], None)] + [installed] * 4) as inventory,
+                  patch.object(shipping_image, "serves", side_effect=[(False, "exited", 0)] * 2
+                               + [(True, "running", 0)] * 2) as health,
+                  contextlib.redirect_stdout(io.StringIO()) as transcript):
+                if link == "unresolved":
+                    with self.assertRaisesRegex(ValueError, "not bound to the locally loaded image"):
+                        shipping_image.verify(self.dir)
+                    inventory.assert_not_called()
+                    health.assert_not_called()
+                    self.assertNotIn("PASS release base provenance", transcript.getvalue())
+                else:
+                    shipping_image.verify(self.dir)
+                    inventory.assert_called_with(loaded)
+                    self.assertEqual(health.call_args.args[:2], (loaded, loaded))
+                    self.assertIn("PASS release base provenance " + export, transcript.getvalue())
+
     def test_each_base_image_needs_a_digest(self):
         for digest in ("a" * 64, "b" * 64):
             with self.subTest(digest=digest):
@@ -1834,8 +1893,20 @@ class Workflows(Tmp):
         self.assertEqual([run_of(step) for step in fixed_steps if run_of(step)][-3:],
                          ["python3 road/suite.py fixed --tree .", "npx vitest run", "python3 road/shipping_image.py ."])
         aggregate = named_jobs["checks"]
-        self.assertIn("    needs: [tier, fast, suite, fixed]", aggregate.split("\n    steps:\n", 1)[0].splitlines())
-        self.assertIn("python3 road/decide.py verdict --jobs fast,suite,fixed", [run_of(step) for step in steps(aggregate)])
+        aggregate_header = aggregate.split("\n    steps:\n", 1)[0].splitlines()
+        self.assertIn("    needs: [tier, fast, suite, fixed]", aggregate_header)
+        self.assertIn("    if: always()", aggregate_header)
+        self.assertFalse(any(line.startswith(("    continue-on-error:", "    defaults:")) for line in aggregate_header))
+        verdict = "python3 road/decide.py verdict --jobs fast,suite,fixed"
+        aggregate_steps = steps(aggregate)
+        verdict_steps = [[line for line in step if line.strip()] for step in aggregate_steps if run_of(step) == verdict]
+        self.assertEqual(verdict_steps, [[
+            "      - name: Did every needed job pass?",
+            "        env:",
+            "          NEEDS: ${{ toJSON(needs) }}",
+            "        run: " + verdict,
+        ]])
+        self.assertEqual(run_of(aggregate_steps[-1]), verdict)
 
     def test_where_the_changes_code_runs_no_checkout_keeps_its_credentials(self):
         checkouts = [step for step in steps(workflow("checks.yml")) if any("uses: actions/checkout@" in line for line in step)]
