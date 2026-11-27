@@ -228,6 +228,7 @@ def record_transfer_receipt(
     candidate_commit: str,
     transport: ReceiptTransport,
     create: bool,
+    expected_receipt_id: int | None = None,
 ) -> int:
     """Verify a published transfer and return its authenticated PR comment ID.
 
@@ -235,7 +236,11 @@ def record_transfer_receipt(
     write, held by the same publisher. One writer per transfer may set create
     on its first attempt under the publication scan. After an uncertain
     posting attempt, use read-only recovery until the outcome is known.
+    Supply the saved receipt ID on subsequent reads to bind recovery to that
+    exact comment and keep it read-only.
     """
+    if expected_receipt_id is not None and (type(expected_receipt_id) is not int or expected_receipt_id < 1):
+        raise ReceiptPending("invalid saved comment ID")
     paths = _verify_transfer(
         repo, pull_request=pull_request, request=request, grant=grant,
         registrations=registrations, publisher=publisher, candidate_commit=candidate_commit,
@@ -264,12 +269,14 @@ def record_transfer_receipt(
         receipt = matches[0]
         if type(receipt.id) is not int or receipt.id < 1:
             raise ReceiptPending("publisher receipt has no valid comment ID")
+        if expected_receipt_id is not None and receipt.id != expected_receipt_id:
+            raise ReceiptPending("publisher receipt does not match the saved comment ID")
         return receipt.id
 
     receipt_id = read_receipt()
     if receipt_id is not None:
         return receipt_id
-    if create:
+    if create and expected_receipt_id is None:
         try:
             transport.create_comment(target.repository, target.pull_request, body)
         except ReceiptAcknowledgementLost:
