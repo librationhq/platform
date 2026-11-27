@@ -1,7 +1,7 @@
-"""Reserve and recover one workflow receipt in the separate publisher's custody.
+"""Publish an approved workflow and recover its receipt in the publisher's custody.
 
-The publisher supplies current authenticated transfer facts and a publication-
-scanned, single-attempt POST. The separately held custody has one existing
+The publisher supplies current authenticated transfer facts, prepublication
+scans and a single-attempt POST. The separately held custody has one existing
 SQLite file on a local durable filesystem, with a `receipts` table containing
 `operation TEXT PRIMARY KEY, binding TEXT NOT NULL, state TEXT NOT NULL`. Its
 custodian provisions the exact binding as `ready` only with independent evidence
@@ -28,7 +28,7 @@ from pathlib import Path
 from tools.workflow_receipt_reader import GitHubReceiptReader, GitHubReceiptScope
 from tools.workflow_transfer import (
     OwnerRequest, PathRegistration, PullRequest, ReceiptPending, ReviewGrant,
-    record_transfer_receipt, verify_published_transfer,
+    Transfer, TransferRefused, record_transfer_receipt, verify_published_transfer, verify_transfer,
 )
 
 
@@ -56,6 +56,11 @@ class ReceiptOperation:
                 )):
             raise ReceiptPending("incomplete registered publisher operation")
         return json.dumps({"version": 1, "operation": asdict(self)}, sort_keys=True)
+
+    def transfer_facts(self):
+        return dict(pull_request=self.pull_request, request=self.request, grant=self.grant,
+                    registrations=(self.registration,), publisher=self.scope.publisher,
+                    candidate_commit=self.candidate_commit)
 
 
 class _PostingReader(GitHubReceiptReader):
@@ -113,6 +118,7 @@ def record_publisher_receipt(
     checkpoint: Callable[[str, str, str], None] | None,
     graphql: Callable[[str, dict], object], rest_get: Callable[[str], object],
     post: Callable[[str, int, str], None],
+    scan_receipt: Callable[[str, int, str], None] | None = None,
 ) -> int:
     """Return a confirmed native ID only after the publisher has committed it.
 
@@ -121,26 +127,28 @@ def record_publisher_receipt(
     when the two digests are equal. A verified conversation read can find a
     receipt without reserving a dispatch. Only the process that commits the
     `ready` to `reserved` transition at the recorder's posting boundary can
-    invoke the POST.
+    invoke the POST. Use scan_receipt for checks that can refuse before dispatch.
+    With that callback, post must only dispatch the exact scanned bytes once.
     """
     if checkpoint is None:
         raise ReceiptPending("publisher custody has no independent checkpoint")
     key, binding = operation.key(), operation.binding()
-    transfer = dict(pull_request=operation.pull_request, request=operation.request, grant=operation.grant,
-                    registrations=(operation.registration,), publisher=operation.scope.publisher,
-                    candidate_commit=operation.candidate_commit)
+    transfer = operation.transfer_facts()
 
     state = _advance(store, key, binding, checkpoint)
     ready = state == "ready"
     saved_id = int(state.removeprefix("receipt:")) if state.startswith("receipt:") else None
     reserved_here = False
 
-    def recheck_branch():
-        verify_published_transfer(repo, **transfer)
-
     def reserve_and_post(repository, pull_request, body):
         nonlocal reserved_here
-        _advance(store, key, binding, checkpoint, reserve_after=recheck_branch)
+
+        def check_before_reservation():
+            verify_published_transfer(repo, **transfer)
+            if scan_receipt is not None:
+                scan_receipt(repository, pull_request, body)
+
+        _advance(store, key, binding, checkpoint, reserve_after=check_before_reservation)
         reserved_here = True
         post(repository, pull_request, body)
 
@@ -151,3 +159,46 @@ def record_publisher_receipt(
     )
     _advance(store, key, binding, checkpoint, confirmed=receipt_id, adopt=ready and not reserved_here)
     return receipt_id
+
+
+def publish_workflow(
+    operation: ReceiptOperation, *, store: Path,
+    checkpoint: Callable[[str, str, str], None] | None,
+    read_destination: Callable[[], tuple[Path, str]],
+    update_branch: Callable[[Transfer, str], None],
+    scan_branch: Callable[[Path, ReceiptOperation], None],
+    scan_receipt: Callable[[str, int, str], None],
+    graphql: Callable[[str, dict], object], rest_get: Callable[[str], object],
+    post: Callable[[str, int, str], None],
+) -> int:
+    """Publish the exact approved commit, or recover its existing PR receipt.
+
+    Supply fresh authenticated facts and an isolated Git readback of the
+    registered destination and its observed head on each read. update_branch
+    must update only that destination, conditional on the transfer's expected
+    head. The scans must refuse by raising and cover the exact branch object
+    bytes and PR comment bytes before their respective writes. The independent
+    custodian supplies ready custody and its checkpoint before publication.
+    """
+    if checkpoint is None:
+        raise ReceiptPending("publisher custody has no independent checkpoint")
+    if not callable(scan_branch) or not callable(scan_receipt):
+        raise TransferRefused("publisher requires both publication scans")
+    key, binding = operation.key(), operation.binding()
+    candidate = operation.candidate_commit
+    transfer = operation.transfer_facts()
+    repo, head = read_destination()
+    if head != candidate:
+        verify_transfer(repo, **transfer)
+        if _advance(store, key, binding, checkpoint) != "ready":
+            raise ReceiptPending("publisher custody has already attempted the receipt")
+        scan_branch(repo, operation)
+        update_branch(operation.request.transfer, candidate)
+        repo, head = read_destination()
+        if head != candidate:
+            raise TransferRefused("destination readback differs from the exact published commit")
+
+    return record_publisher_receipt(
+        repo, operation, store=store, checkpoint=checkpoint, graphql=graphql, rest_get=rest_get,
+        post=post, scan_receipt=scan_receipt,
+    )

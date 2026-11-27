@@ -525,6 +525,130 @@ class FictionalWorkflowPublication(unittest.TestCase):
         row = [expected.id, expected.repository, expected.pull_request, expected.body]
         self.assert_publisher_result(self.start_publisher("posts"), 0, json.dumps([row]))
 
+    def test_qualification_holder_publishes_and_recovers_receipt_through_one_entry(self):
+        path = ".github/workflows/publisher-qualification.yml"
+        contents = (
+            "name: Publisher qualification\n\non:\n  workflow_dispatch:\n\npermissions: {}\n\n"
+            "jobs:\n  noop:\n    if: ${{ false }}\n    runs-on: ubuntu-latest\n"
+            "    steps:\n      - run: \":\"\n"
+        )
+        workflow = self.git(self.publisher, "hash-object", "-w", "--stdin", stdin=contents)
+        self.assertEqual(workflow, "a8a4a03ab3f69635714bb014df27cbe8e78e0fe7")
+        folder = self.git(self.publisher, "mktree", stdin=f"100644 blob {workflow}\tpublisher-qualification.yml\n")
+        github = self.git(self.publisher, "mktree", stdin=f"040000 tree {folder}\tworkflows\n")
+        readme = self.git(self.publisher, "ls-tree", self.head, "README.md")
+        tree = self.git(self.publisher, "mktree", stdin=f"040000 tree {github}\t.github\n{readme}\n")
+        target = replace(self.request.transfer, tree=tree)
+        self.request = replace(self.request, transfer=target)
+        self.grant = replace(self.grant, transfer=target)
+        commit = self.candidate()
+        registration = replace(self.registration, path=path)
+        expected = workflow_transfer.ReceiptComment(1, target.repository, target.pull_request, registration.publisher,
+            f"Workflow publication receipt for {commit}\n" + json.dumps({
+                "repository": target.repository, "pull_request": target.pull_request, "destination": self.branch,
+                "expected_head": self.head, "commit": commit, "tree": tree,
+                "publisher": registration.publisher, "paths": [path],
+            }, sort_keys=True))
+        operation = workflow_publisher.ReceiptOperation(
+            FictionalGitHubReceiptReads(expected).scope, "fictional-registration-revision", registration,
+            self.pr, self.request, self.grant, commit,
+        )
+        root = self.publisher.parent
+        custody, witness = root / "custody", root / "witness"
+        custody.mkdir()
+        witness.mkdir()
+        store, checkpoint_path, posts = custody / "receipt.db", witness / "checkpoint.db", root / "posts.db"
+        (custody / "operation.json").write_text(operation.binding(), encoding="utf-8")
+        (custody / "destination").write_text(str(self.publisher), encoding="utf-8")
+        _publisher_fixture_state(root, "provision", operation)
+
+        before = {ref: self.head for ref in ("refs/heads/main", self.branch, "refs/heads/codex/fictional-neighbor")}
+        refs = before.copy()
+        writes = []
+        blocked_scans = {"branch", "receipt"}
+
+        def read_destination():
+            self.git(self.publisher, "update-ref", "--no-deref", self.branch, refs[self.branch])
+            return self.publisher, refs[self.branch]
+
+        def update_branch(transfer, candidate):
+            self.assertEqual((transfer, candidate), (target, commit))
+            self.assertEqual(refs[transfer.destination], transfer.expected_head)
+            refs[transfer.destination] = candidate
+            writes.append("branch")
+
+        def scan_branch(repo, supplied):
+            self.assertEqual(supplied, operation)
+            self.assertEqual(self.git(repo, "show", "-s", "--format=%T%n%P", commit).splitlines(), [tree, self.head])
+            self.assertEqual(self.git(repo, "show", f"{commit}:{path}"), contents.rstrip("\n"))
+            if "branch" in blocked_scans:
+                raise TransferRefused("fictional branch scan unavailable")
+
+        def scan_receipt(repository, pull_request, body):
+            self.assertEqual((repository, pull_request, body), (expected.repository, expected.pull_request, expected.body))
+            self.assertEqual(refs[self.branch], commit)
+            if "receipt" in blocked_scans:
+                raise TransferRefused("fictional receipt scan unavailable")
+
+        def checkpoint(key, previous, next_digest):
+            _compare_checkpoint(checkpoint_path, key, previous, next_digest)
+
+        def post(repository, pull_request, body):
+            self.assertEqual((repository, pull_request, body), (expected.repository, expected.pull_request, expected.body))
+            self.assertEqual(refs[self.branch], commit)
+            _post_fictional_comment(posts, repository, pull_request, body)
+            writes.append("receipt")
+            raise workflow_transfer.ReceiptAcknowledgementLost
+
+        def projection():
+            return _receipt_projection(operation.scope, _fictional_posts(posts))
+
+        def publish(facts=operation):
+            with patch.dict(os.environ, self.env, clear=True):
+                return workflow_publisher.publish_workflow(
+                    facts, store=store, checkpoint=checkpoint, read_destination=read_destination,
+                    update_branch=update_branch, scan_branch=scan_branch, scan_receipt=scan_receipt,
+                    graphql=lambda query, variables: projection().graphql(query, variables),
+                    rest_get=lambda route: projection().rest(route), post=post,
+                )
+
+        def assert_custody(state):
+            self.assertEqual(_read_custody_state(store), state)
+            digest = _checkpoint_digest(operation.binding(), state)
+            checkpoint(operation.key(), digest, digest)
+
+        with self.assertRaisesRegex(TransferRefused, "active registration"):
+            publish(replace(operation, registration=replace(registration, active=False)))
+        with self.assertRaisesRegex(TransferRefused, "branch scan unavailable"):
+            publish()
+        self.assertEqual(refs, before)
+        self.assertEqual(writes, [])
+        self.assertEqual(_fictional_posts(posts), [])
+        assert_custody("ready")
+
+        blocked_scans.remove("branch")
+        with self.assertRaisesRegex(TransferRefused, "receipt scan unavailable"):
+            publish()
+        self.assertEqual(refs, before | {self.branch: commit})
+        self.assertEqual(writes, ["branch"])
+        self.assertEqual(_fictional_posts(posts), [])
+        assert_custody("ready")
+
+        blocked_scans.remove("receipt")
+        self.assertEqual(publish(), expected.id)
+        assert_custody(f"receipt:{expected.id}")
+        blocked_scans.update(("branch", "receipt"))
+        self.assertEqual(publish(), expected.id)
+        self.assertEqual(writes, ["branch", "receipt"])
+
+        # Relaunch the same entry against the persisted readback and an externally
+        # supplied checkpoint. The new process forbids either writer or scanner.
+        self.published_refs = self.refs(self.destination)
+        self.assert_publisher_result(self.start_publisher("joined-restart", visible=True), 0, str(expected.id))
+        self.assertEqual(refs, before | {self.branch: commit})
+        self.assertEqual(_fictional_posts(posts), [(expected.id, expected.repository, expected.pull_request, expected.body)])
+        assert_custody(f"receipt:{expected.id}")
+
     def test_publisher_preserves_the_first_attempt_until_the_local_checkout_verifies(self):
         self.publisher_process_fixture()
         self.assert_publisher_result(self.start_publisher("stale-checkout"), 76, "refused")
@@ -802,7 +926,7 @@ def _checkpoint_digest(binding, state):
 
 
 def _publisher_fixture_state(root, mode, operation):
-    """Initialize or inspect fixture-owned files within a subprocess."""
+    """Initialize or inspect fixture-owned files."""
     store = root / "custody" / "receipt.db"
     witness = root / "witness" / "checkpoint.db"
     posts = root / "posts.db"
@@ -821,15 +945,47 @@ def _publisher_fixture_state(root, mode, operation):
         with closing(sqlite3.Connection(store.as_uri() + "?mode=rw", uri=True)) as db, db:
             db.execute("UPDATE receipts SET state = 'unknown'")
     if mode == "state":
-        with closing(sqlite3.Connection(store.as_uri() + "?mode=ro", uri=True)) as db:
-            print(db.execute("SELECT state FROM receipts").fetchone()[0])
+        print(_read_custody_state(store))
     if mode == "posts":
         print(json.dumps(_fictional_posts(posts)))
+
+
+def _read_custody_state(path):
+    with closing(sqlite3.Connection(path.as_uri() + "?mode=ro", uri=True)) as db:
+        return db.execute("SELECT state FROM receipts").fetchone()[0]
+
+
+def _compare_checkpoint(path, key, before, after):
+    with closing(sqlite3.Connection(path.as_uri() + "?mode=rw", uri=True)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT digest FROM checkpoint WHERE operation = ?", (key,)).fetchone() != (before,):
+            raise workflow_transfer.ReceiptPending("checkpoint does not match custody")
+        if after != before:
+            db.execute("UPDATE checkpoint SET digest = ? WHERE operation = ?", (after, key))
+
+
+def _post_fictional_comment(path, repository, pr, body):
+    with closing(sqlite3.Connection(path.as_uri() + "?mode=rw", uri=True)) as db, db:
+        db.execute("INSERT INTO posts (repository, pr, body) VALUES (?, ?, ?)", (repository, pr, body))
 
 
 def _fictional_posts(path):
     with closing(sqlite3.Connection(path.as_uri() + "?mode=ro", uri=True)) as db:
         return db.execute("SELECT id, repository, pr, body FROM posts ORDER BY id").fetchall()
+
+
+def _receipt_projection(scope, posts, *, change=""):
+    fixture = FictionalGitHubReceiptReads(workflow_transfer.ReceiptComment(
+        9, scope.repository, scope.pull_request, scope.publisher, "fixture placeholder",
+    ))
+    if change == "scope-mismatch":
+        fixture.repository["nameWithOwner"] = "example.edu/fictional-renamed"
+    nodes = [fixture.add_receipt(42 if change == "replacement-id" else native_id, body)
+             for native_id, _, _, body in posts]
+    fixture.pages = {None: {"totalCount": len(nodes), "nodes": nodes, "pageInfo": {
+        "hasNextPage": False, "endCursor": "fictional-page-one" if nodes else None,
+    }}}
+    return fixture
 
 
 def _publisher_process():
@@ -865,13 +1021,7 @@ def _publisher_process():
             os._exit(72)
         # This independent fixture retains an irreversible high-water mark when
         # the local receipt database is replaced by an authentic old snapshot.
-        path = root / "witness" / "checkpoint.db"
-        with closing(sqlite3.Connection(path.as_uri() + "?mode=rw", uri=True)) as db, db:
-            db.execute("BEGIN IMMEDIATE")
-            if db.execute("SELECT digest FROM checkpoint WHERE operation = ?", (key,)).fetchone() != (before,):
-                raise workflow_transfer.ReceiptPending("checkpoint does not match custody")
-            if after != before:
-                db.execute("UPDATE checkpoint SET digest = ? WHERE operation = ?", (after, key))
+        _compare_checkpoint(root / "witness" / "checkpoint.db", key, before, after)
         if has_id and mode == "after-checkpoint":
             os._exit(74)
         checkpoint_reserved = after != before and after == _checkpoint_digest(operation.binding(), "reserved")
@@ -885,8 +1035,7 @@ def _publisher_process():
         return state
 
     def post(repository, pr, body):
-        with closing(sqlite3.Connection(root / "posts.db")) as db, db:
-            db.execute("INSERT INTO posts (repository, pr, body) VALUES (?, ?, ?)", (repository, pr, body))
+        _post_fictional_comment(root / "posts.db", repository, pr, body)
         if mode == "after-dispatch":
             os._exit(71)
         if mode == "hold-post":
@@ -896,17 +1045,7 @@ def _publisher_process():
 
     def projection():
         found = _fictional_posts(root / "posts.db") if visible == "1" and change != "missing-id" else []
-        fixture = FictionalGitHubReceiptReads(workflow_transfer.ReceiptComment(
-            9, scope.repository, scope.pull_request, scope.publisher, "fixture placeholder",
-        ))
-        if change == "scope-mismatch":
-            fixture.repository["nameWithOwner"] = "example.edu/fictional-renamed"
-        nodes = [fixture.add_receipt(42 if change == "replacement-id" else native_id, body)
-                 for native_id, _, _, body in found]
-        fixture.pages = {None: {"totalCount": len(nodes), "nodes": nodes, "pageInfo": {
-            "hasNextPage": False, "endCursor": "fictional-page-one" if nodes else None,
-        }}}
-        return fixture
+        return _receipt_projection(scope, found, change=change)
 
     wait_for_other_process = mode == "hold-empty-read"
 
@@ -932,11 +1071,25 @@ def _publisher_process():
                    if mode == "die-after-reservation" else nullcontext())
     try:
         with crash_probe:
-            receipt = workflow_publisher.record_publisher_receipt(
-                repo, operation,
-                store=custody / "receipt.db", checkpoint=None if mode == "no-witness" else checkpoint,
-                graphql=graphql, rest_get=lambda path: projection().rest(path), post=post,
-            )
+            arguments = dict(store=custody / "receipt.db", checkpoint=None if mode == "no-witness" else checkpoint,
+                             graphql=graphql, rest_get=lambda path: projection().rest(path), post=post)
+            if mode == "joined-restart":
+                def read_destination():
+                    head = subprocess.check_output(
+                        ["git", "--no-replace-objects", f"--git-dir={repo}", "show-ref", "--hash", "--verify",
+                         operation.request.transfer.destination], text=True,
+                    ).strip()
+                    return repo, head
+
+                def unexpected(*_):
+                    raise AssertionError("the restarted publisher must be read-only")
+
+                receipt = workflow_publisher.publish_workflow(
+                    operation, **(arguments | {"post": unexpected}), read_destination=read_destination,
+                    update_branch=unexpected, scan_branch=unexpected, scan_receipt=unexpected,
+                )
+            else:
+                receipt = workflow_publisher.record_publisher_receipt(repo, operation, **arguments)
     except workflow_transfer.ReceiptPending:
         print("pending")
         sys.exit(75)
