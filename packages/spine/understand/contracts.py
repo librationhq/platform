@@ -41,7 +41,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 
 #: every step's schema forbids extras — see law 3 above.
 #:
@@ -62,6 +62,58 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 _STRICT = ConfigDict(extra="forbid", frozen=True)
 
 STEPS = ("u1", "u2", "u3", "u4", "u5", "u6", "u7", "u8")
+
+
+class EvaluatedFields:
+    """Which fields of a claim the step that produced it evaluated (#800).
+
+    The runner evaluates every field of a result it returns, its defaults
+    included, and records that here. A claim validated from a record, or a
+    receipt's typed view, carries none, so a field its record omitted stays
+    unobserved. The record travels with the claim through copies and
+    pickling, never through JSON or validation input. It is an annotation,
+    not part of the claim's value: any two compare equal, so claims still
+    compare, hash and serialize by their fields alone.
+    """
+
+    __slots__ = ("names",)
+
+    def __init__(self, names=()):
+        object.__setattr__(self, "names", frozenset(names))
+
+    def __setattr__(self, name, value):
+        raise AttributeError("EvaluatedFields is immutable")
+
+    def __eq__(self, other):
+        return True if isinstance(other, EvaluatedFields) else NotImplemented
+
+    def __hash__(self):
+        return 0
+
+    def __reduce__(self):
+        return EvaluatedFields, (tuple(sorted(self.names)),)
+
+    def __repr__(self):
+        return f"EvaluatedFields({sorted(self.names)!r})"
+
+
+_NOT_EVALUATED = EvaluatedFields()
+
+
+def _restore_claim(self, state) -> None:
+    """Restore a pickled claim. One pickled before claims carried
+    `EvaluatedFields` has no private state; it gets the default, so it
+    compares equal to the same claim made now and establishes only the
+    fields set on it."""
+    BaseModel.__setstate__(self, state)
+    if self.__pydantic_private__ is None:
+        object.__setattr__(self, "__pydantic_private__", {"_evaluated_fields": _NOT_EVALUATED})
+
+
+def evaluated_fields(claim) -> frozenset[str]:
+    """The fields the producing step evaluated; empty unless `claim` is, or copies, a runner result."""
+    evaluated = (getattr(claim, "__pydantic_private__", None) or {}).get("_evaluated_fields")
+    return evaluated.names if isinstance(evaluated, EvaluatedFields) else frozenset()
 
 
 class Abstained(BaseModel):
@@ -123,6 +175,8 @@ class Abstained(BaseModel):
     """
 
     model_config = _STRICT
+    _evaluated_fields: EvaluatedFields = PrivateAttr(default=_NOT_EVALUATED)
+    __setstate__ = _restore_claim
 
     abstained: Literal[True] = True
     cause: Literal["refusal", "transport_error", "first_progress",
@@ -184,6 +238,8 @@ class _Claim(BaseModel):
     """
 
     model_config = _STRICT
+    _evaluated_fields: EvaluatedFields = PrivateAttr(default=_NOT_EVALUATED)
+    __setstate__ = _restore_claim
 
     rationale: str = Field(min_length=1)
     confidence: float = Field(ge=0.0, le=1.0)
