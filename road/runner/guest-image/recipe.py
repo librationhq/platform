@@ -40,6 +40,8 @@ MMDEBSTRAP = "/usr/bin/mmdebstrap"
 MMDEBSTRAP_SHA256 = "c8a55d9731e81c00a78db8824854a099adbdb516f83f88b6d546d4d17b03ea1a"
 TOOLS = (MMDEBSTRAP, "mke2fs", "e2fsck", "debugfs", "zstd", "git")
 BUILD_ENV = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
+GIT_ENV = {**BUILD_ENV, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0",
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_NO_REPLACE_OBJECTS": "1"}
 COMMON = ("ca-certificates,libbz2-1.0,libexpat1,libffi8,libgdbm6t64,libgdbm-compat4t64,liblzma5,libreadline8t64,"
           "libsqlite3-0,libssl3t64,libuuid1,libzstd1,zlib1g")
 
@@ -295,9 +297,21 @@ def verify_ci_lock(direct, lock):
                 "CI lock changes the candidate versions")
 
 
+def git(repo, *args, env=GIT_ENV):
+    return subprocess.check_output(["git", "-c", "core.fsmonitor=false", "-C", repo, *args], env=env)
+
+
+def require_clean_builder(repo):
+    scope = ("--", "road/runner/guest-image")
+    tracked = git(repo, "-c", "core.fileMode=true", "status", "--porcelain", "--untracked-files=no", *scope)
+    # Only the projected .gitignore rules can exempt new files, independently
+    # of an operator's global excludes, .git/info/exclude or status preferences.
+    untracked = git(repo, "ls-files", "--others", "--exclude-per-directory=.gitignore", *scope)
+    checked(not tracked and not untracked, "protected builder must be clean")
+
+
 def git_bytes(repo, ref, path):
-    return subprocess.check_output(["git", "-C", repo, "show", f"{ref}:{path}"],
-                                   env={**BUILD_ENV, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"})
+    return git(repo, "show", f"{ref}:{path}")
 
 
 def install_bytes(root, name, data, mode=0o644, *, image_overlay=False):
@@ -329,10 +343,9 @@ def stage_boot(root):
 
 
 def prepare(repo, stage, pins):
-    actual = subprocess.check_output(["git", "-C", repo, "rev-parse", "HEAD"], text=True).strip()
+    actual = git(repo, "rev-parse", "HEAD").decode().strip()
     checked(actual == pins["recipe_revision"], "checkout does not match the approved recipe revision")
-    checked(not subprocess.check_output(["git", "-C", repo, "status", "--porcelain", "--", "road/runner/guest-image"]),
-            "protected recipe files have local changes")
+    require_clean_builder(repo)
     for name in RUNTIME_FILES:
         contents = git_bytes(repo, pins["workload_revision"], name)
         install_bytes(stage / "guest", "opt/libration/" + name, contents, image_overlay=True)
