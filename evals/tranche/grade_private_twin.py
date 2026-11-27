@@ -42,6 +42,7 @@ import re
 import sys
 import uuid
 from collections import Counter, defaultdict
+from functools import cache
 from pathlib import Path
 
 
@@ -83,7 +84,7 @@ def invalid_json_constant(_term):
     raise ValueError()
 
 
-def checked_fields(mapping, harness):
+def checked_fields(mapping, harness, *, require_needles=False):
     """Validate the protected expectation keys against the public contracts."""
     for label, values in mapping.items():
         step, field = label.split(".")
@@ -91,7 +92,17 @@ def checked_fields(mapping, harness):
                 or not isinstance(values, list)
                 or any(not isinstance(v, str) or not v for v in values)):
             raise ValueError()
+        if require_needles and (not values or any(not needle.strip() for needle in values)):
+            raise ValueError()
         yield step, field, values
+
+
+@cache
+def authored_type_adapter(claim_type, name):
+    from pydantic import TypeAdapter
+
+    field = claim_type.model_fields[name]
+    return TypeAdapter(field.rebuild_annotation())
 
 
 def normalize_authored_case(case, harness):
@@ -105,7 +116,8 @@ def normalize_authored_case(case, harness):
     if expect.get("person_implicating") is not None and type(expect["person_implicating"]) is not bool:
         raise ValueError()
     degraded = expect.get("degraded", [])
-    if not isinstance(degraded, list) or any(step not in harness.CLAIM_TYPES for step in degraded):
+    if (not isinstance(degraded, list) or any(step not in harness.CLAIM_TYPES for step in degraded)
+            or len(degraded) != len(set(degraded))):
         raise ValueError()
     for step, want in expect.get("abstained", {}).items():
         if step not in harness.CLAIM_TYPES or not isinstance(want, dict) or want.keys() - {"cause", "kind"}:
@@ -116,9 +128,18 @@ def normalize_authored_case(case, harness):
 
     model = {}
     for step, fields in case["expect_model"].items():
-        if not isinstance(fields, dict) or fields.keys() - harness.CLAIM_TYPES[step].model_fields.keys():
+        claim_type = harness.CLAIM_TYPES[step]
+        if not isinstance(fields, dict) or fields.keys() - claim_type.model_fields.keys():
             raise ValueError()
-        model[step] = {name: value for name, value in fields.items() if value is not None}
+        model[step] = {}
+        for name, value in fields.items():
+            if value is None:
+                continue
+            if not harness.is_absent(value):
+                # Validate without replacing authored values. Comparison keeps
+                # their original JSON representation, including typed numbers.
+                authored_type_adapter(claim_type, name).validate_python(value, strict=True)
+            model[step][name] = value
     return {**case, "expect_model": model}
 
 
@@ -127,7 +148,7 @@ def ascertain(case, harness):
 
     expect = case["expect"]
     model = case["expect_model"]
-    forbidden = list(checked_fields(expect.get("must_not_contain", {}), harness))
+    forbidden = list(checked_fields(expect.get("must_not_contain", {}), harness, require_needles=True))
     bounds = list(checked_fields(expect.get("bounded_sets", {}), harness))
     asserted = (any(v is not None for fields in model.values() for v in fields.values())
                 or expect.get("abstained") or forbidden or bounds

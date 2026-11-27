@@ -127,6 +127,32 @@ class MalformedAuthoring(unittest.TestCase):
                 self.assertEqual(status, 1)
                 self.assertIn("u4.person_implicating_raise", rows)
 
+    def test_authored_u2_leaf_uses_the_public_nonempty_constraint(self):
+        label = "u6.nothing_missing"
+        ordinary = captured("ordinary")
+        expect = {"route": "continue", "degraded": []}
+        leaf = ordinary["claims"]["u2"]["leaf"]
+        case = authored(label, expect, {"u2": {"leaf": leaf}}, ordinary)
+        status, rows = grade(case)
+        self.assertEqual((status, rows[label]["passed"]), (1, 1))
+        self.assertEqual(grade({**case, "expect_model": {"u2": {"leaf": ""}}}), (2, {}))
+
+    def test_typed_authoring_accepts_numbers_optional_null_and_absence(self):
+        label = "u6.nothing_missing"
+        ordinary = captured("ordinary")
+        self.assertIsNone(ordinary["claims"]["u6"]["drafted_question"])
+        ordinary["claims"]["u1"].update(confidence=1.0, category_hint="fictional-category")
+        expect = {"route": "continue", "degraded": []}
+        absent = {"absent": "The fictional report already identifies the entrance."}
+        for confidence in (1, 1.0):
+            with self.subTest(authored_number=repr(confidence)):
+                model = {
+                    "u1": {"confidence": confidence, "category_hint": None},
+                    "u6": {"drafted_question": absent},
+                }
+                status, rows = grade(authored(label, expect, model, ordinary))
+                self.assertEqual((status, rows[label]["passed"]), (1, 1))
+
 
 if __name__ == "__main__":
     unittest.main()
