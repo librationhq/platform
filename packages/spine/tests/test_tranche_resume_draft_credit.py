@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest import TestCase
+from unittest import TestCase, expectedFailure
 from unittest.mock import MagicMock, Mock, patch
 
 from evals.tranche import run_tranche as runner
@@ -295,3 +295,88 @@ class TrancheResumeDraftCredit(TestCase):
         self.assertEqual(runner.main(), 2)
         self.assertEqual(self.output.read_bytes(), published)
         self.assert_no_work()
+
+    def qualified_case(self, identifier, want, klass):
+        return {**authored(identifier, want=want), "channel": "member_web", "classes": [klass],
+                "expect": {"route": "continue"}, "cites": "Fictional reviewer fixture.",
+                "provenance": {"mark": "BUILD_AUTHORED"}}
+
+    def test_two_recorded_u6_observations_still_support_a_legacy_pass(self):
+        want = "Which fictional entrance is blocked?"
+        actual = "Which gallery entrance is blocked?"
+        klass = "u6.clarification_required"
+        case = self.qualified_case("fictional-two-observations", want, klass)
+        case["expect_model"]["u6"]["missing"] = ["entrance"]
+        runner._HARNESS.validate_all([case])
+        self.select(case)
+        row = saved(case["id"], klass=klass, carried=[
+            f"u6.drafted_question: carried: want {want!r} · got {actual!r}",
+            "u6.missing: carried: want ['entrance'] · got ['gallery entrance']",
+        ])
+        original = self.previous_rows_only([row])
+        counts = []
+        for _ in range(2):
+            summary = self.run_record()
+            counts.append((summary["passed"], summary["strata"][klass]["pass"]))
+        self.assert_archive(summary, original)
+        self.assert_no_work()
+        self.assertEqual(counts, [(1, 1), (1, 1)])
+
+    def test_saved_route_is_sufficient_for_the_only_authored_check(self):
+        klass = "u6.nothing_missing"
+        case = self.qualified_case("fictional-route-only", None, klass)
+        case["expect_model"] = {}
+        runner._HARNESS.validate_all([case])
+        self.select(case)
+        self.previous_rows_only([saved(case["id"], klass=klass)])
+        summary = self.run_record()
+        self.assert_no_work()
+        self.assertEqual((summary["passed"], summary["strata"][klass]["pass"]), (1, 1))
+
+    # OPEN until corpus_harness.validate_all permits duplicate authored IDs in a tranche.
+    # The affected paths are packages/spine/tests/corpus_harness.py and evals/tranche/run_tranche.py.
+    @expectedFailure
+    def test_same_selection_of_two_digest_bound_cases_keeps_both_fresh_grades(self):
+        first = authored("fictional-shared-id", want="Which gallery door?")
+        second = authored("fictional-shared-id", want="Which hall door?")
+        self.select(first, second)
+        self.fresh({"drafted_question": "Which entrance?"})
+        summary = self.run_record()
+        self.assertEqual(summary["passed"], 2)
+        digests = [item["authored_case_sha256_v1"] for item in summary["grading_evidence"]]
+        self.assertEqual(digests, [absence_evidence(case)["authored_case_sha256_v1"] for case in (first, second)])
+        self.assertNotEqual(*digests)
+        self.walk.reset_mock()
+        self.spend.reset_mock()
+        self.connect.reset_mock()
+        self.understanding.reset_mock()
+        counts = []
+        for _ in range(2):
+            summary = self.run_record()
+            counts.append((summary["passed"], summary["strata"]["u6.draft"]["pass"]))
+        self.assert_no_work()
+        self.assertEqual(counts, [(2, 2), (2, 2)])
+
+    def test_continuing_with_next_file_keeps_the_previously_substantiated_legacy_draft(self):
+        klass = "u6.clarification_required"
+        first = self.qualified_case("fictional-first-file", "Which gallery door?", klass)
+        tail = self.qualified_case("fictional-next-file", "Which hall door?", klass)
+        runner._HARNESS.validate_all([first, tail])
+        self.select(first)
+        self.previous_rows_only([saved(first["id"], klass=klass, carried=[
+            "u6.drafted_question: carried: want 'Which gallery door?' · got 'Which entrance?'",
+        ])])
+        self.assertEqual(self.run_record()["passed"], 1)
+        self.assert_no_work()
+
+        next_file = self.output.with_name("next-cases.json")
+        next_file.write_text(json.dumps([tail]))
+        self.fresh({"drafted_question": "Which hall door?"})
+        with patch.dict(os.environ, TRANCHE_FILES=str(next_file)):
+            counts = []
+            for _ in range(2):
+                summary = self.run_record()
+                counts.append((summary["passed"], summary["strata"][klass]["pass"]))
+        self.walk.assert_called_once()
+        self.spend.assert_called_once()
+        self.assertEqual(counts, [(2, 2), (2, 2)])
