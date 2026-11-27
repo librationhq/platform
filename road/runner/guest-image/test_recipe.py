@@ -10,6 +10,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import Mock
 
 import recipe
 
@@ -30,6 +31,16 @@ class ImageRecipeTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory(dir=Path.cwd())
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
+
+    def test_libatomic_is_requested_only_for_the_node_workload(self):
+        for kind in ("guest", "workload"):
+            with self.subTest(kind=kind):
+                bootstrap = Mock()
+                recipe.build_root(kind, self.folder, self.folder, self.folder / (kind + ".tar"),
+                                  {"kernel_release": "1.0-arm64"}, bootstrap)
+                include, = [arg.removeprefix("--include=") for arg in bootstrap.call_args.args
+                            if isinstance(arg, str) and arg.startswith("--include=")]
+                self.assertEqual("libatomic1" in include.split(","), kind == "workload")
 
     def test_oci_index_selects_exact_arm64_child_and_config(self):
         child = json_bytes({"config": {"digest": "sha256:" + "1" * 64}})
