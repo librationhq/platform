@@ -1,14 +1,19 @@
 """Offline transfer qualification against ordinary Git objects in a fictional clone."""
+import hashlib
 import json
 import os
+import select
+import sqlite3
 import subprocess
+import sys
 import tempfile
 import unittest
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import workflow_receipt_reader, workflow_transfer
+from tools import workflow_publisher, workflow_receipt_reader, workflow_transfer
 from tools.workflow_transfer import (
     OwnerRequest,
     PathRegistration,
@@ -458,6 +463,133 @@ class FictionalWorkflowPublication(unittest.TestCase):
             "publisher": self.registration.publisher, "paths": [self.workflow],
         })
 
+    def publisher_process_fixture(self):
+        commit = self.publish_for_pr_receipt()
+        body = f"Workflow publication receipt for {commit}\n" + json.dumps({
+            "repository": self.pr.repository, "pull_request": self.pr.number, "destination": self.branch,
+            "expected_head": self.head, "commit": commit, "tree": self.grant.transfer.tree,
+            "publisher": self.registration.publisher, "paths": [self.workflow],
+        }, sort_keys=True)
+        expected = workflow_transfer.ReceiptComment(1, self.pr.repository, self.pr.number,
+                                                     self.registration.publisher, body)
+        folder = self.publisher.parent
+        (folder / "custody").mkdir()
+        (folder / "witness").mkdir()
+        operation = workflow_publisher.ReceiptOperation(
+            FictionalGitHubReceiptReads(expected).scope, "fictional-registration-revision", self.registration,
+            self.pr, self.request, self.grant, commit,
+        )
+        binding = operation.binding()
+        (folder / "custody" / "operation.json").write_text(binding, encoding="utf-8")
+        (folder / "custody" / "destination").write_text(str(self.destination), encoding="utf-8")
+        self.publisher_record = expected
+        self.published_refs = self.refs(self.destination)
+        self.assert_publisher_result(self.start_publisher("provision"), 0, "")
+        return folder
+
+    def start_publisher(self, mode, *, visible=False, change=""):
+        return subprocess.Popen(
+            [sys.executable, "-c", "import test_workflow_transfer as t; t._publisher_process()",
+             str(self.publisher.parent), mode, str(int(visible)), change],
+            env=self.env | {"PYTHONPATH": os.pathsep.join((str(Path(__file__).resolve().parent),
+                                                        str(Path(__file__).resolve().parents[3])))},
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+
+    def assert_publisher_result(self, process, status, expected, *, resume=None):
+        with process:
+            try:
+                stdout, stderr = process.communicate(input=resume, timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+                raise
+        self.assertEqual((process.returncode, stdout.strip(), stderr), (status, expected, ""))
+        self.assertEqual(self.refs(self.destination), self.published_refs)
+
+    def assert_one_publisher_post(self):
+        expected = self.publisher_record
+        row = [expected.id, expected.repository, expected.pull_request, expected.body]
+        self.assert_publisher_result(self.start_publisher("posts"), 0, json.dumps([row]))
+
+    def test_publisher_preserves_the_first_attempt_until_the_local_checkout_verifies(self):
+        self.publisher_process_fixture()
+        self.assert_publisher_result(self.start_publisher("stale-checkout"), 76, "refused")
+        self.assert_publisher_result(self.start_publisher("posts"), 0, "[]")
+        self.assert_publisher_result(self.start_publisher("state"), 0, "ready")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        self.assert_one_publisher_post()
+
+    def test_publisher_restart_never_posts_twice_while_receipt_is_delayed(self):
+        self.publisher_process_fixture()
+        first = self.start_publisher("hold-post")
+        try:
+            self.assertTrue(select.select([first.stdout], [], [], 10)[0], "first POST did not reach the fixture")
+            self.assertEqual(first.stdout.readline().strip(), "dispatched")
+            self.assert_publisher_result(self.start_publisher("regular"), 75, "pending")
+            self.assert_publisher_result(first, 75, "pending", resume="continue\n")
+        finally:
+            if first.poll() is None:
+                first.kill()
+                first.communicate()
+        self.assert_one_publisher_post()
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        self.assert_one_publisher_post()
+
+    def test_publisher_recovers_process_exit_at_dispatch_and_receipt_boundaries(self):
+        folder = self.publisher_process_fixture()
+        self.assert_publisher_result(self.start_publisher("after-dispatch"), 71, "")
+        store = folder / "custody" / "receipt.db"
+        reserved = store.read_bytes()
+        self.assert_publisher_result(self.start_publisher("regular"), 75, "pending")
+        self.assert_publisher_result(self.start_publisher("learned-id", visible=True), 72, "")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True, change="missing-id"), 75, "pending")
+        self.assert_publisher_result(self.start_publisher("committed-id", visible=True), 73, "")
+        self.assert_publisher_result(self.start_publisher("state"), 0, "receipt:1")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        for change in ("missing-id", "replacement-id", "registration", "pr", "repository", "publisher", "tree"):
+            with self.subTest(change=change):
+                self.assert_publisher_result(self.start_publisher("regular", visible=True, change=change), 75, "pending")
+        confirmed = store.read_bytes()
+        store.write_bytes(reserved)
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 75, "pending")
+        store.write_bytes(confirmed)
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        self.assert_one_publisher_post()
+
+    def test_publisher_stays_pending_after_custody_loss_rollback_or_unknown_state(self):
+        folder = self.publisher_process_fixture()
+        store = folder / "custody" / "receipt.db"
+        witness = folder / "witness" / "checkpoint.db"
+        unspent = store.read_bytes()
+        checkpoint = witness.read_bytes()
+        self.assert_publisher_result(self.start_publisher("no-witness"), 75, "pending")
+        witness.unlink()
+        self.assert_publisher_result(self.start_publisher("regular"), 75, "pending")
+        witness.write_bytes(checkpoint)
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 0, "1")
+        current = store.read_bytes()
+        for state in (None, b"", unspent):
+            with self.subTest(state=None if state is None else len(state)):
+                store.unlink()
+                if state is not None:
+                    store.write_bytes(state)
+                self.assert_publisher_result(self.start_publisher("regular", visible=True), 75, "pending")
+                if state is None:
+                    self.assertFalse(store.exists())
+                store.write_bytes(current)
+        self.assert_publisher_result(self.start_publisher("corrupt-state"), 0, "")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 75, "pending")
+        self.assert_one_publisher_post()
+
+    def test_publisher_stays_pending_when_only_the_external_checkpoint_committed(self):
+        self.publisher_process_fixture()
+        self.assert_publisher_result(self.start_publisher("after-checkpoint", visible=True), 74, "")
+        self.assert_publisher_result(self.start_publisher("state"), 0, "reserved")
+        self.assert_publisher_result(self.start_publisher("regular", visible=True), 75, "pending")
+        self.assert_one_publisher_post()
+
     def test_pr_receipt_recovery_stays_read_only_while_acknowledgement_is_unclear(self):
         commit = self.publish_for_pr_receipt()
         transport = FictionalPRComments(self.registration.publisher)
@@ -617,6 +749,125 @@ class FictionalWorkflowPublication(unittest.TestCase):
                 self.assertEqual(self.refs(self.destination, self.receipt_ref), "")
                 with self.assertRaises(subprocess.CalledProcessError):
                     self.git(self.destination, "cat-file", "-t", self.candidate())
+
+
+
+def _checkpoint_digest(binding, state):
+    return hashlib.sha256(json.dumps([binding, state]).encode()).hexdigest()
+
+
+def _publisher_fixture_state(root, mode, operation):
+    """Initialize or inspect fixture-owned files within a subprocess."""
+    store = root / "custody" / "receipt.db"
+    witness = root / "witness" / "checkpoint.db"
+    posts = root / "posts.db"
+    if mode == "provision":
+        binding = operation.binding()
+        with closing(sqlite3.Connection(store)) as db, db:
+            db.execute("CREATE TABLE receipts (operation TEXT PRIMARY KEY, binding TEXT NOT NULL, state TEXT NOT NULL)")
+            db.execute("INSERT INTO receipts VALUES (?, ?, 'ready')", (operation.key(), binding))
+        with closing(sqlite3.Connection(witness)) as db, db:
+            db.execute("CREATE TABLE checkpoint (operation TEXT PRIMARY KEY, digest TEXT NOT NULL)")
+            db.execute("INSERT INTO checkpoint VALUES (?, ?)",
+                       (operation.key(), _checkpoint_digest(binding, "ready")))
+        with closing(sqlite3.Connection(posts)) as db, db:
+            db.execute("CREATE TABLE posts (id INTEGER PRIMARY KEY, repository, pr, body)")
+    if mode == "corrupt-state":
+        with closing(sqlite3.Connection(store.as_uri() + "?mode=rw", uri=True)) as db, db:
+            db.execute("UPDATE receipts SET state = 'unknown'")
+    if mode == "state":
+        with closing(sqlite3.Connection(store.as_uri() + "?mode=ro", uri=True)) as db:
+            print(db.execute("SELECT state FROM receipts").fetchone()[0])
+    if mode == "posts":
+        print(json.dumps(_fictional_posts(posts)))
+
+
+def _fictional_posts(path):
+    with closing(sqlite3.Connection(path.as_uri() + "?mode=ro", uri=True)) as db:
+        return db.execute("SELECT id, repository, pr, body FROM posts ORDER BY id").fetchall()
+
+
+def _publisher_process():
+    """Independent witness, forked worker and delayed fictional GitHub projection."""
+    root, mode, visible, change = sys.argv[1:]
+    root = Path(root)
+    custody = root / "custody"
+    facts = json.loads((custody / "operation.json").read_text(encoding="utf-8"))["operation"]
+    scope = workflow_receipt_reader.GitHubReceiptScope(**facts["scope"])
+    request = OwnerRequest(facts["request"]["requester"], Transfer(**facts["request"]["transfer"]))
+    grant = ReviewGrant(facts["grant"]["reviewer"], Transfer(**facts["grant"]["transfer"]))
+    operation = workflow_publisher.ReceiptOperation(
+        scope, facts["registration_id"], PathRegistration(**facts["registration"]),
+        PullRequest(**facts["pull_request"]), request, grant, facts["candidate_commit"],
+    )
+    if mode in {"provision", "corrupt-state", "state", "posts"}:
+        _publisher_fixture_state(root, mode, operation)
+        return
+    if change == "registration":
+        operation = replace(operation, registration_id="fictional-other-registration")
+    if change == "tree":
+        operation = replace(operation, grant=replace(grant, transfer=replace(grant.transfer, tree="0" * 40)))
+    for label, field in (("pr", "pull_request_id"), ("repository", "repository_id"), ("publisher", "app_id")):
+        if change == label:
+            operation = replace(operation, scope=replace(scope, **{field: getattr(scope, field) + 1}))
+
+    def checkpoint(key, before, after):
+        has_id = after == _checkpoint_digest(operation.binding(), "receipt:1") and after != before
+        if has_id and mode == "learned-id":
+            os._exit(72)
+        # This independent fixture retains an irreversible high-water mark when
+        # the local receipt database is replaced by an authentic old snapshot.
+        path = root / "witness" / "checkpoint.db"
+        with closing(sqlite3.Connection(path.as_uri() + "?mode=rw", uri=True)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT digest FROM checkpoint WHERE operation = ?", (key,)).fetchone() != (before,):
+                raise workflow_transfer.ReceiptPending("checkpoint does not match custody")
+            if after != before:
+                db.execute("UPDATE checkpoint SET digest = ? WHERE operation = ?", (after, key))
+        if has_id and mode == "after-checkpoint":
+            os._exit(74)
+
+    def post(repository, pr, body):
+        with closing(sqlite3.Connection(root / "posts.db")) as db, db:
+            db.execute("INSERT INTO posts (repository, pr, body) VALUES (?, ?, ?)", (repository, pr, body))
+        if mode == "after-dispatch":
+            os._exit(71)
+        if mode == "hold-post":
+            print("dispatched", flush=True)
+            sys.stdin.readline()
+            raise workflow_transfer.ReceiptAcknowledgementLost
+
+    def projection():
+        found = _fictional_posts(root / "posts.db") if visible == "1" and change != "missing-id" else []
+        fixture = FictionalGitHubReceiptReads(workflow_transfer.ReceiptComment(
+            9, scope.repository, scope.pull_request, scope.publisher, "fixture placeholder",
+        ))
+        nodes = [fixture.add_receipt(42 if change == "replacement-id" else native_id, body)
+                 for native_id, _, _, body in found]
+        fixture.pages = {None: {"totalCount": len(nodes), "nodes": nodes, "pageInfo": {
+            "hasNextPage": False, "endCursor": "fictional-page-one" if nodes else None,
+        }}}
+        return fixture
+
+    repo = Path((custody / "destination").read_text(encoding="utf-8"))
+    if mode == "stale-checkout":
+        repo = root / "publisher.git"
+    try:
+        receipt = workflow_publisher.record_publisher_receipt(
+            repo, operation,
+            store=custody / "receipt.db", checkpoint=None if mode == "no-witness" else checkpoint,
+            graphql=lambda *args: projection().graphql(*args),
+            rest_get=lambda path: projection().rest(path), post=post,
+        )
+    except workflow_transfer.ReceiptPending:
+        print("pending")
+        sys.exit(75)
+    except TransferRefused:
+        print("refused")
+        sys.exit(76)
+    if mode == "committed-id":
+        os._exit(73)
+    print(receipt)
 
 
 if __name__ == "__main__":
