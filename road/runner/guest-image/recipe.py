@@ -404,7 +404,32 @@ def build_root(kind, stage, inputs, output, pins, execute):
         "trixie", output, inputs / "apt.sources")
 
 
+def add_workload_mount_target(layer):
+    # mmdebstrap cleans /run after customization. Add the empty bind target to
+    # the finished tar, before hashing the layer, without retaining runtime state.
+    with tarfile.open(layer, "a:") as archive:
+        seen = set()
+        error = "expected clean workload directories for the private-socket mount target"
+        for member in archive.getmembers():
+            path = PurePosixPath(member.name)
+            checked(not path.is_absolute() and ".." not in path.parts, error)
+            name = path.as_posix()
+            if name in {".", "var"} or path.is_relative_to("run") or path.is_relative_to("var/run"):
+                checked(name not in seen, error)
+                seen.add(name)
+                if name == "var/run":
+                    checked(member.issym() and member.linkname in {"/run", "../run"}, error)
+                else:
+                    checked(name in {".", "var", "run", "run/lock"} and member.isdir(), error)
+        checked({"run", "var", "var/run"} <= seen, error)
+        target = tarfile.TarInfo("run/docker.sock")
+        target.uid = target.gid = 0
+        target.mode = 0o644
+        archive.addfile(target)
+
+
 def workload_archive(layer, stage, output):
+    add_workload_mount_target(layer)
     layout = stage / "workload-oci"
     blobs = layout / "blobs" / "sha256"
     blobs.mkdir(parents=True)
@@ -453,8 +478,6 @@ def artifact(stage, inputs, output, pins, dependencies, lock, execute):
     with tarfile.open(workload) as archive:
         verify_root_transfer_removed(archive)
         workload_versions = json.loads(tar_member(archive, "opt/libration/build-evidence.json", 1024 * 1024))
-        checked(any(member.name.removeprefix("./") == "run/docker.sock" and member.isfile() for member in archive),
-                "workload image lacks the private-socket mount target")
     (stage / "seed").mkdir()
     image_id, workload_config = workload_archive(workload, stage, stage / "seed/workload.tar")
     workload.unlink()

@@ -44,7 +44,14 @@ def rootfs(path, kind, leaked_root):
         if kind == leaked_root:
             add("./var/tmp/libration-transfer/fictional-input", b"transfer only")
         if kind == "workload":
-            add("./run/docker.sock", b"")
+            # mmdebstrap cleans /run after the customize hook and before writing the tar.
+            for name in ("./var", "./run", "./run/lock"):
+                directory = tarfile.TarInfo(name)
+                directory.type = tarfile.DIRTYPE
+                archive.addfile(directory)
+            alias = tarfile.TarInfo("./var/run")
+            alias.type, alias.linkname = tarfile.SYMTYPE, "/run"
+            archive.addfile(alias)
         else:
             add(f"./boot/vmlinuz-{RELEASE}", gzip.compress(b"\0" * 56 + b"ARM\x64" + b"fictional kernel"))
             add("./boot/libration-initrd.img", b"fictional initrd")
