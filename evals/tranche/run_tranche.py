@@ -101,6 +101,7 @@ importing another tree's pipeline.
 loop all live under `main()`, so the graded predicate below is importable
 by a witness without opening a socket or spending anything.
 """
+import ast
 import importlib.util
 import json
 import os
@@ -110,6 +111,7 @@ import time
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from functools import partial
+from hashlib import sha256
 from typing import get_args
 from unicodedata import category
 
@@ -512,42 +514,286 @@ def _failed_walk_u1(conn, tenant, card_id, input_refs):
     return None
 
 
+UNBOUND_CASE = "resume: the saved pass cannot be bound to an authored case"
+MISSING_DRAFT = "resume: the saved U6 draft observation is unverified"
+INSUFFICIENT_OBSERVATIONS = "resume: saved observations do not substantiate every supplied assertion"
+LEGACY_REASSESSMENT = "legacy_observations_reassessed_v1"
+
+
+def authored_case_digest(case):
+    canonical = json.dumps(case, sort_keys=True, separators=(",", ":")).encode()
+    return sha256(canonical).hexdigest()
+
+
+def draft_expectation(case):
+    return (case.get("expect_model", {}).get("u6", {}).get("drafted_question"),
+            (case.get("expect") or {}).get("abstained") or {})
+
+
+def valid_sha256(digest):
+    return (isinstance(digest, str) and len(digest) == 64
+            and all(char in "0123456789abcdef" for char in digest))
+
+
+def newly_graded_evidence(case, fields, passed):
+    """Record which authored case earned the grade and what the draft read established."""
+    if not passed:
+        return None
+    want, declared = draft_expectation(case)
+    evidence = {"authored_case_sha256_v1": authored_case_digest(case)}
+    if want is None or "u6" in declared:
+        return {**evidence, "u6_grade_evidence_v1": "not_scored"}
+    if isinstance(want, str) and has_readable_draft(want):
+        return {**evidence, "u6_grade_evidence_v1": "visible"}
+    got = fields.get("u6", {})
+    if isinstance(want, dict) and "absent" in want and "drafted_question" in got and got["drafted_question"] is None:
+        return {**evidence, "u6_draft_observed_null": True}
+    return None
+
+
+def proved_evidence(evidence):
+    if not isinstance(evidence, dict) or not valid_sha256(evidence.get("authored_case_sha256_v1")):
+        return False
+    return (
+        set(evidence) == {"authored_case_sha256_v1", "u6_grade_evidence_v1"}
+        and evidence["u6_grade_evidence_v1"] in ("not_scored", "visible")
+    ) or (
+        set(evidence) == {"authored_case_sha256_v1", "u6_draft_observed_null"}
+        and evidence["u6_draft_observed_null"] is True
+    ) or (
+        set(evidence) == {"authored_case_sha256_v1", LEGACY_REASSESSMENT}
+        and evidence[LEGACY_REASSESSMENT] is True
+    )
+
+
+def carried_observation(row, field, want):
+    """Read a single literal comparison written for this exact expectation."""
+    carried = row.get("carried")
+    if not isinstance(carried, list):
+        return None
+    field_prefix = f"u6.{field}: carried: want "
+    notes = [note for note in carried if isinstance(note, str) and note.startswith(field_prefix)]
+    prefix = f"{field_prefix}{want!r} · got "
+    if len(notes) != 1 or not notes[0].startswith(prefix):
+        return None
+    literal = notes[0][len(prefix):]
+    try:
+        observation = ast.literal_eval(literal)
+    except (SyntaxError, ValueError):
+        return None
+    return observation if repr(observation) == literal else None
+
+
+def legacy_saved_pass_assessment(row, case):
+    """Grade the available observations against the presently supplied case."""
+    model = case.get("expect_model", {})
+    expected = case.get("expect") or {}
+    draft, declared = draft_expectation(case)
+    u6 = model.get("u6", {})
+    gaps = u6.get("missing")
+
+    if "u6" in declared:
+        return "unverified", INSUFFICIENT_OBSERVATIONS
+    if draft is not None:
+        # An empty historical note cannot tell an observed null from an unseen
+        # field, or an exact-text draft from a draft the grader never saw.
+        if not isinstance(draft, str) or not has_readable_draft(draft):
+            return "unverified", MISSING_DRAFT
+        observed = carried_observation(row, "drafted_question", draft)
+        if not isinstance(observed, str) or observed == draft:
+            return "unverified", MISSING_DRAFT
+        if not has_readable_draft(observed):
+            return "disagreed", "resume: saved U6 draft contains no visible character"
+
+    if "route" in expected and str(expected["route"]) != row.get("route"):
+        return "disagreed", "resume: the saved route disagrees with the supplied expectation"
+    # The fresh grader checks the route and declared abstentions. Empty
+    # degraded metadata is a corpus convention outside that fresh grader.
+    if (expected.get("abstained", {}) != {} or expected.get("degraded", []) != []
+            or expected.keys() - {"route", "abstained", "degraded"}
+            or any(fields for step, fields in model.items() if step != "u6")
+            or any(value is not None for field, value in u6.items()
+                   if field not in ("drafted_question", "missing"))):
+        return "unverified", INSUFFICIENT_OBSERVATIONS
+    if gaps is not None:
+        observed = carried_observation(row, "missing", gaps)
+        if not isinstance(gaps, list) or not isinstance(observed, list):
+            return "unverified", "resume: the saved U6 missing-information observation is unverified"
+        passed, carried_note = compare("missing", gaps, observed)
+        if not passed or not carried_note:
+            return "unverified", "resume: the saved U6 missing-information observation is unverified"
+    if draft is None and gaps is None and ("route" not in expected or any(model.values())):
+        return "unverified", INSUFFICIENT_OBSERVATIONS
+    return None
+
+
+def saved_pass_assessment(row, case, evidence):
+    if case is None or any(
+        row.get(key) != case.get(key, default)
+        for key, default in (("classes", []), ("language", "en"), ("adversarial", False))
+    ):
+        return "unverified", UNBOUND_CASE
+    want, declared = draft_expectation(case)
+    if evidence is not None:
+        if evidence.get("authored_case_sha256_v1") != authored_case_digest(case):
+            return "unverified", UNBOUND_CASE
+        if not proved_evidence(evidence):
+            return "unverified", MISSING_DRAFT
+        if evidence.get(LEGACY_REASSESSMENT) is True:
+            return legacy_saved_pass_assessment(row, case)
+        if want is None or "u6" in declared:
+            return None if evidence.get("u6_grade_evidence_v1") == "not_scored" else ("unverified", MISSING_DRAFT)
+        if isinstance(want, str) and has_readable_draft(want) and evidence.get("u6_grade_evidence_v1") == "visible":
+            return None
+        if isinstance(want, dict) and "absent" in want and evidence.get("u6_draft_observed_null") is True:
+            return None
+        return "unverified", MISSING_DRAFT
+    if "authored_case_sha256_v1" in row:
+        return ("unverified", MISSING_DRAFT if row["authored_case_sha256_v1"] == authored_case_digest(case)
+                else UNBOUND_CASE)
+    return legacy_saved_pass_assessment(row, case)
+
+
+def resume_inputs(out_path, previous):
+    """Validate the recovery reference and pair evidence with its original row."""
+    if ("recorded_results" in previous) != ("resume_source" in previous):
+        raise ValueError("resume audit is missing its recorded rows or source reference")
+    if "resume_source" in previous:
+        source = previous["resume_source"]
+        if not isinstance(source, dict) or not valid_sha256(source.get("sha256")):
+            raise ValueError("invalid resume archive reference")
+        digest = source["sha256"]
+        name = f".tranche-resume-{digest}.json"
+        if source.get("file") != name:
+            raise ValueError("invalid resume archive name")
+        path = out_path.with_name(name)
+        if path.is_symlink() or sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError("resume archive no longer matches its digest")
+
+    displayed = previous["results"]
+    recorded = previous.get("recorded_results", displayed).copy()
+    grade_fields = {"passed", "resume_assessment", "resume_provenance", "disagreements"}
+
+    def identity(row):
+        return {key: value for key, value in row.items() if key not in grade_fields}
+
+    if [identity(row) for row in recorded] != [identity(row) for row in displayed]:
+        raise ValueError("resume results and recorded rows disagree about row identity")
+
+    if "grading_evidence" not in previous:
+        evidence_fields = {"authored_case_sha256_v1", "u6_grade_evidence_v1", "u6_draft_observed_null"}
+        evidence = [{key: row[key] for key in evidence_fields if key in row} for row in recorded]
+        evidence = [item if proved_evidence(item) else None for item in evidence]
+    else:
+        evidence = previous["grading_evidence"]
+        if (not isinstance(evidence, list) or len(evidence) != len(recorded)
+                or any(item is not None and not proved_evidence(item) for item in evidence)):
+            raise ValueError("checkpoint contains unbound grading evidence")
+    return recorded, evidence.copy()
+
+
+def resume_results(recorded, displayed, evidence, cases):
+    by_id = {}
+    for case in cases:
+        case_id = case["id"]
+        by_id[case_id] = None if case_id in by_id else case
+
+    results = []
+    evidence = evidence.copy()
+    for index, (row, prior, item) in enumerate(zip(recorded, displayed, evidence, strict=True)):
+        if not row["passed"]:
+            results.append(row)
+            continue
+        if row["id"] not in by_id and prior["passed"] and proved_evidence(item):
+            results.append(prior)
+            continue
+
+        case = by_id.get(row["id"])
+        assessment = saved_pass_assessment(row, case, item)
+        if assessment:
+            state, reason = assessment
+            row = {**row, "passed": False, "resume_assessment": {"state": state, "reason": reason}}
+            if state == "disagreed":
+                row["disagreements"] = [*row.get("disagreements", []), reason]
+        else:
+            if item is None:
+                item = {"authored_case_sha256_v1": authored_case_digest(case), LEGACY_REASSESSMENT: True}
+                evidence[index] = item
+            if item.get(LEGACY_REASSESSMENT) is True:
+                row = {**row, "resume_provenance": {
+                    "state": "reassessed",
+                    "reason": "resume: saved observations support the supplied case. "
+                              "The earlier authored case is unverified.",
+                }}
+        results.append(row)
+    return results, evidence
+
+
+def grade_summary(results):
+    strata = {}
+    unverified = 0
+    unverified_by_stratum = {}
+    for row in results:
+        unsupported = row.get("resume_assessment", {}).get("state") == "unverified"
+        unverified += int(unsupported)
+        for label in row["classes"]:
+            strata.setdefault(label, []).append(row["passed"])
+            if unsupported:
+                unverified_by_stratum[label] = unverified_by_stratum.get(label, 0) + 1
+    summary = {
+        label: {"n": len(values), "pass": sum(values),
+                "wilson95": [round(x, 4) for x in wilson(sum(values), len(values))]}
+        for label, values in strata.items()
+    }
+    result = {"cases_run": len(results), "passed": sum(row["passed"] for row in results), "strata": summary}
+    if unverified:
+        result["unverified"] = unverified
+        for label, counts in summary.items():
+            counts["unverified"] = unverified_by_stratum.get(label, 0)
+    return result
+
+
 def main() -> int:
     out_path = pathlib.Path(os.environ["TRANCHE_OUT"]).resolve()
     with ExitStack() as scope:
         waited = scope.enter_context(checkpoint.output_lock(out_path))
+        previous_bytes = None
         try:
-            previous = checkpoint.read_record(out_path)
-        except FileNotFoundError:
-            previous = {"results": []}
+            try:
+                previous_bytes, previous = checkpoint.read_publication(out_path)
+            except FileNotFoundError:
+                previous = {"results": []}
+            recorded, prior_evidence = resume_inputs(out_path, previous)
         except (OSError, ValueError) as exc:
             print(f"resume: OUT unreadable ({exc}). Original file preserved.", flush=True)
             return 2
-        else:
-            print(f"resume: {len(previous['results'])} case(s) already sealed in {out_path}", flush=True)
-        results = previous["results"]
-        conn = scope.enter_context(psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True))
-        files = os.environ["TRANCHE_FILES"].split(",")
-        with conn.cursor() as cur:
-            cur.execute("SELECT tenant_id FROM spine.tenants")
-            tenant = str(cur.fetchone()[0])
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
-        route = route_in_force(conn, None)
-        print(f"route: {route.provider} {route.model_id}", flush=True)
+        if previous_bytes is not None:
+            print(f"resume: {len(recorded)} case(s) already sealed in {out_path}", flush=True)
 
+        files = os.environ["TRANCHE_FILES"].split(",")
         cases = load_cases(files)
         print(f"cases: {len(cases)} from {files}", flush=True)
-
+        results, evidence = resume_results(recorded, previous["results"], prior_evidence, cases)
+        audit = {}
         stop = previous.get("stop")
         stop_diag = previous.get("stop_diagnosis")
         initial_count = len(results)
         completed = previous.get("cases_run") == initial_count and "ran_at" in previous
-        done_ids = {row["id"] for row in results}
+        done_ids = {row["id"] for row in recorded}
 
         # A retry finishes a stopped checkpoint. A waiting caller honors the
         # first caller's stop. D-116 carry starts from a completed summary
         # on an uncontended invocation.
         may_dispatch = not stop or (completed and not waited)
+        if may_dispatch and any(case["id"] not in done_ids for case in cases):
+            conn = scope.enter_context(psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True))
+            with conn.cursor() as cur:
+                cur.execute("SELECT tenant_id FROM spine.tenants")
+                tenant = str(cur.fetchone()[0])
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+            route = route_in_force(conn, None)
+            print(f"route: {route.provider} {route.model_id}", flush=True)
+
         for i, case in enumerate(cases if may_dispatch else ()):
             if case["id"] in done_ids:
                 continue
@@ -609,33 +855,44 @@ def main() -> int:
                    "route": str(walked.get("route")), "secs": secs,
                    "spend_total_usd": usd}
             results.append(row)
+            recorded.append(row)
+            evidence.append(newly_graded_evidence(case, fields_by_step, row["passed"]))
             print(f"[{i+1}/{len(cases)}] {case['id']}: "
                   f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
                   f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
-            checkpoint.save(out_path, {"results": results, "stop": stop, "stop_diagnosis": stop_diag})
+            if previous_bytes is not None and not audit:
+                audit = {"recorded_results": recorded,
+                         "resume_source": checkpoint.archive(out_path, previous_bytes)}
+            partial_result = {"results": results, "stop": stop, "stop_diagnosis": stop_diag, **audit}
+            if any(evidence):
+                partial_result["grading_evidence"] = evidence
+            checkpoint.save(out_path, partial_result)
             if stop:
                 print("STOP LAW FIRED:", stop, flush=True)
                 break
 
-        # A completed summary retains the time and inputs of the run that produced it.
+        # A completed summary retains the time, inputs and terminal cause of
+        # its original run when only its grading changes.
         if len(results) == initial_count and completed:
-            final = previous
+            final = dict(previous)
+            final.pop("unverified", None)
+            final.update(grade_summary(results), results=results)
         else:
-            strata = {}
-            for r in results:
-                for k in r["classes"]:
-                    strata.setdefault(k, []).append(r["passed"])
-            summary = {s: {"n": len(v), "pass": sum(v),
-                           "wilson95": [round(x, 4) for x in wilson(sum(v), len(v))]}
-                       for s, v in strata.items()}
             final = {"ran_at": datetime.now(timezone.utc).isoformat(), "files": files,
-                     "cases_run": len(results),
-                     "passed": sum(r["passed"] for r in results),
-                     "stop": stop, "stop_diagnosis": stop_diag,
-                     "strata": summary, "results": results,
+                     **grade_summary(results), "stop": stop, "stop_diagnosis": stop_diag,
+                     "results": results,
                      "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
-        checkpoint.save(out_path, final)
-        print(json.dumps({k: v for k, v in final.items() if k != "results"},
+        if any(evidence) and (evidence != prior_evidence or "grading_evidence" in previous):
+            final["grading_evidence"] = evidence
+        if final == previous:
+            checkpoint.save_bytes(out_path, previous_bytes)
+        else:
+            if previous_bytes is not None and not audit:
+                audit = {"recorded_results": recorded,
+                         "resume_source": checkpoint.archive(out_path, previous_bytes)}
+            final.update(audit)
+            checkpoint.save(out_path, final)
+        print(json.dumps({k: v for k, v in final.items() if k not in {"results", "recorded_results", "grading_evidence"}},
                          indent=1, default=str), flush=True)
         return 0
 
