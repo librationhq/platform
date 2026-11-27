@@ -79,6 +79,12 @@ class WalkedReach(unittest.TestCase):
             json={"reason": "walked to the resident and explained the outage"})
         self.assertEqual(result.status_code, 200, result.text)
 
+    def _outstanding_page_subjects(self):
+        result = self.client.get("/api/console/dispatch")
+        self.assertEqual(result.status_code, 200, result.text)
+        return {p["page_id"]: (p["subject_kind"], p["subject_id"])
+                for p in result.json()["pages"]}
+
     def _history(self, notice, person=WREN):
         with self.conn.cursor() as cur:
             cur.execute("SELECT task_id::text, reason, high_need, resolved_by, "
@@ -126,7 +132,12 @@ class WalkedReach(unittest.TestCase):
         queue = self._queue(notice)
         self.assertEqual({r["member_ref"] for r in queue}, {WREN, NADIA})
         [task] = [r["task_id"] for r in queue if r["member_ref"] == WREN]
+        subject = ("restore_reach_high_need", task)
+        [page_id] = [page for page, target in self._outstanding_page_subjects().items()
+                     if target == subject]
         self._resolve(task)
+        self.assertEqual(self._outstanding_page_subjects().get(page_id), subject,
+                         "resolving the task took its unanswered page off dispatch")
         before = self._history(notice)
         self.assertEqual(len(before[0]), 1)
         self.assertEqual(before[0][0][2:4], (True, loop.SEAT))
@@ -141,6 +152,13 @@ class WalkedReach(unittest.TestCase):
                              {NADIA}, "a walked person reappeared on the queue")
             self.assertEqual(self._history(notice), before,
                              "the original task, events or page changed")
+            self.assertEqual(self._outstanding_page_subjects().get(page_id), subject,
+                             "a later beat lost the original unanswered page")
+        acknowledged = self.client.post(f"/api/console/pages/{page_id}/acknowledge", json={})
+        self.assertEqual(acknowledged.status_code, 200, acknowledged.text)
+        self.assertEqual(acknowledged.json()["page_id"], page_id)
+        self.assertNotIn(page_id, self._outstanding_page_subjects(),
+                         "the acknowledged page is still on dispatch")
         self.assertEqual(self._rows(notice)[WREN][0], "failed",
                          "a human claim must not invent a transport receipt")
         self.assertIn(WREN, {r["member_ref"] for r in
