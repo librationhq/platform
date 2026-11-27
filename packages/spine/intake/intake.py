@@ -67,7 +67,11 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
                   reporter_ref: str | None, verification_tier: str,
                   content_text: str | None, provenance: dict[str, Any],
                   intake_priority: str,
-                  occurred_at=None, arrived_at=None) -> dict[str, str]:
+                  occurred_at=None, arrived_at=None,
+                  report_id=None) -> dict[str, str]:
+    # `report_id` (#485): the id a queued web report reserved when the damper
+    # queued it, passed by the drain and by a re-admission so the report is
+    # filed under it. Every other caller passes none and the database picks.
     # REQUIRED, with no default. §5.1a(iv)'s triage floor sorts by this
     # tier, so a default would silently write `normal` for any caller
     # that forgot — the same class of bug a door found in `model_for`'s
@@ -203,13 +207,14 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
                 **content_commitment(salt, content_text), "dek_ref": dek_id}
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "INSERT INTO spine.reports (report_id, tenant_id, card_id, "
                 "source_channel, reporter_ref, verification_tier, "
                 "content_text, occurred_at, provenance, "
                 "intake_priority) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "VALUES (COALESCE(%s::uuid, gen_random_uuid()), "
+                "%s, %s, %s, %s, %s, %s, %s, %s, %s) "
                 "RETURNING report_id",
-                (tenant_id, card_id, source_channel, reporter_ref,
+                (report_id, tenant_id, card_id, source_channel, reporter_ref,
                  verification_tier, content_text, occurred_at,
                  json.dumps(provenance), intake_priority))
             report_id = cur.fetchone()[0]

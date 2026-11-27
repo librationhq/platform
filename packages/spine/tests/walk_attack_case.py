@@ -308,7 +308,7 @@ class _ChannelMisspelt:
         return getattr(json, name)
 
     def dumps(self, obj, *args, **kwargs):
-        if isinstance(obj, dict) and set(obj) == self.QUEUED:
+        if isinstance(obj, dict) and self.QUEUED <= set(obj):
             obj = {("channel" if k == "source_channel" else k): v
                    for k, v in obj.items()}
         return json.dumps(obj, *args, **kwargs)
