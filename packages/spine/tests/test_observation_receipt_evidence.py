@@ -5,6 +5,7 @@ from unittest.mock import patch
 from evals.tranche.pipeline_observation import reconcile_observation
 from packages.spine.tests.test_pipeline_observation import pipeline_packet, serialized
 from packages.spine.understand import pipeline
+from packages.spine.understand.contracts import Abstained
 
 
 def packet_with_step_answer(step_name, replace):
@@ -72,6 +73,59 @@ class ObservationReceiptEvidenceTest(unittest.TestCase):
         stopped["runs"]["u2"] = continued["runs"]["u2"]
         self.assertNotIn("u2", stopped["claims"])
         self.assertIs(reconcile_observation(stopped).status, False)
+
+    def test_timeout_distinguishes_callback_notes_from_missing_or_incompatible_evidence(self):
+        packet, called = packet_with_step_answer(
+            "u7", lambda _: Abstained(cause="first_progress", detail="no token in the fixture window"),
+        )
+        self.assertIn("u7", called)
+        self.assertIs(reconcile_observation(packet).status, True)
+        recorded = serialized(packet)
+        expected = recorded["claims"]["u7"]
+        self.assertIs(reconcile_observation(recorded).status, True)
+
+        for missing in ("failure_kind", "detail"):
+            with self.subTest(missing=missing):
+                receipt = {key: value for key, value in expected.items() if key != missing}
+                recorded["claims"]["u7"] = receipt
+                self.assertIs(reconcile_observation(recorded).status, None)
+
+        receipt = {**expected, "failure_kind": "overloaded_error"}
+        del receipt["detail"]
+        recorded["claims"]["u7"] = receipt
+        result = reconcile_observation(recorded)
+        self.assertIs(result.status, False)
+        self.assertNotIn("detail", result.claims["u7"].observed_fields)
+
+    def test_adapter_recursion_error_detail_keeps_its_transport_attribution(self):
+        def read(claim):
+            cause = claim.cause if isinstance(claim, Abstained) else claim["cause"]
+            result = reconcile_observation({
+                "route": "triage_review", "degraded": ["u1"], "causes": [cause],
+                "claims": {"u1": claim},
+            })
+            self.assertEqual((result.route, result.required_route), ("triage_review", "triage_review"))
+            return result.status
+
+        transport = Abstained(cause="transport_error", failure_kind=None, detail="RecursionError")
+        self.assertIs(read(transport), True)
+        self.assertIs(read(transport.model_dump()), True)
+        for cause in ("refusal", "first_progress", "hard_timeout"):
+            complete = {"cause": cause, "failure_kind": None, "detail": None}
+            for detail in (None, "fictional timing note", "RuntimeError"):
+                with self.subTest(cause=cause, compatible_detail=detail):
+                    self.assertIs(read(Abstained(**{**complete, "detail": detail})), True)
+            for missing in ("failure_kind", "detail"):
+                with self.subTest(cause=cause, missing=missing):
+                    partial = {key: value for key, value in complete.items() if key != missing}
+                    self.assertIs(read(partial), None)
+            for fields in (
+                {**complete, "detail": transport.detail},
+                {"cause": cause, "detail": transport.detail},
+                {"cause": cause, "failure_kind": "overloaded_error"},
+            ):
+                with self.subTest(cause=cause, contradictory=fields):
+                    self.assertIs(read(fields), False)
 
     def test_budget_stop_cannot_credit_a_recorded_transport_failure_detail(self):
         def offline(_):

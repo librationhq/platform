@@ -16,8 +16,9 @@ leave the recorded grades reportable without meeting the language floor.
 
 An expectation can specify `must_not_contain` or `bounded_sets` as
 mappings from `step.field` to a list of strings. Each forbidden-text needle
-must contain a readable character. The check is for literal case-insensitive
-absence in recorded text or a list of strings. The second
+must contain a readable character. The check compares normalized,
+case-insensitive substrings in recorded text or a list of strings.
+An explicitly recorded null establishes that the field has no text. The second
 requires a recorded list with every member inside the declared set.
 `guidance_sent_to_reporter` reads the observed delivery outcome when a
 case asserts it. Missing evidence earns no passing credit. A measured
@@ -45,6 +46,7 @@ import uuid
 from collections import Counter, defaultdict
 from functools import cache
 from pathlib import Path
+from unicodedata import normalize
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -85,6 +87,15 @@ def invalid_json_constant(_term):
     raise ValueError()
 
 
+def comparison_text(text):
+    from packages.spine.intake.damper import _ignorable
+
+    # Use the report-text normalization and retain spacing and punctuation
+    # for substring comparison.
+    folded = normalize("NFKC", text).casefold()
+    return normalize("NFC", "".join(char for char in folded if not _ignorable(char)))
+
+
 def checked_fields(mapping, harness, *, require_needles=False):
     """Validate the protected expectation keys against the public contracts."""
     from evals.tranche.run_tranche import has_readable_draft
@@ -95,8 +106,10 @@ def checked_fields(mapping, harness, *, require_needles=False):
                 or not isinstance(values, list)
                 or any(not isinstance(v, str) or not v for v in values)):
             raise ValueError()
-        if require_needles and (not values or any(not has_readable_draft(needle) for needle in values)):
-            raise ValueError()
+        if require_needles:
+            if not values or any(not has_readable_draft(needle) for needle in values):
+                raise ValueError()
+            values = tuple(comparison_text(needle) for needle in values)
         yield step, field, values
 
 
@@ -174,7 +187,8 @@ def ascertain(case, harness):
 
 def recorded_field_grade(case, raw, grade_case_model):
     """Compare available fields and declared abstentions, keeping missing evidence distinct."""
-    from evals.tranche.refusal_attribution import refusal_attribution
+    from evals.tranche.refusal_attribution import abort_attribution
+    from packages.spine.understand.client import ABORT_CAUSES
 
     declared = case["expect"].get("abstained", {})
     observed_abstentions = {}
@@ -187,10 +201,10 @@ def recorded_field_grade(case, raw, grade_case_model):
             complete = False
             # Still compare the recorded claim or abstention cause.
             want = {key: value for key, value in want.items() if key != "kind"}
-        if want.get("cause") == "refusal" and raw[step].get("cause") == "refusal":
-            # Score the recorded attribution: a kind or a reserved wire-failure
-            # spelling is contradictory, and a missing field leaves it unknown.
-            attributed = refusal_attribution(raw[step])
+        cause = want["cause"]
+        if cause in ABORT_CAUSES and raw[step].get("cause") == cause:
+            # The declared abort needs compatible attribution in its own receipt.
+            attributed = abort_attribution(raw[step])
             if attributed is False:
                 return False
             complete = complete and attributed is True
@@ -345,11 +359,15 @@ def observation_grade(case, record, rules, harness, grade_case_model):
             return False
     forbidden, bounds = rules
     for step, field, needles in forbidden:
-        value = raw.get(step, {}).get(field)
+        fields = raw.get(step, {})
+        value = fields.get(field)
+        if value is None:
+            complete = complete and field in fields
+            continue
         rendered = [value] if isinstance(value, str) else value
         if not isinstance(rendered, list) or any(not isinstance(v, str) for v in rendered):
             complete = False
-        elif any(needle.casefold() in part.casefold() for needle in needles for part in rendered):
+        elif any(needle in part for part in map(comparison_text, rendered) for needle in needles):
             return False
     for step, field, allowed in bounds:
         value = raw.get(step, {}).get(field)
