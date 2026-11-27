@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 import recipe
 from artifact_metadata import REPOSITORY, WORKFLOW
 from database_image import database_ref, image_assignment
-from recipe import checked, digest, sha, write_json
+from recipe import GIT_ENV, checked, digest, git, sha, write_json
 
 
 SELECTION = 'road/runner/guest-image/selection.json'
@@ -48,14 +48,6 @@ def run(*args, env, **kwargs):
     return subprocess.run(args, check=True, env=env, **kwargs)
 
 
-GIT_ENV = {**recipe.BUILD_ENV, 'GIT_NO_LAZY_FETCH': '1', 'GIT_TERMINAL_PROMPT': '0',
-           'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null'}
-
-
-def git(repo, *args, env=GIT_ENV):
-    return run('git', '-C', repo, *args, env=env, stdout=subprocess.PIPE).stdout
-
-
 def hosted(revision, env):
     expected = {'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted', 'RUNNER_ARCH': 'ARM64',
                 'GITHUB_REPOSITORY': REPOSITORY, 'GITHUB_REF': 'refs/heads/main', 'GITHUB_SHA': revision,
@@ -75,7 +67,7 @@ def require_ancestor(repo, ref, head):
 
 
 def read_selection(repo, revision):
-    checked(not git(repo, 'status', '--porcelain', '--', 'road/runner/guest-image'), 'protected builder must be clean')
+    recipe.require_clean_builder(repo)
     raw = git(repo, 'show', f'{revision}:{SELECTION}')
     plan = json.loads(raw)
     checked(recipe.set_keys(plan, PACKAGE_FIELDS), 'invalid protected image selection')
