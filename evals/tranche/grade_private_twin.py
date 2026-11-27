@@ -94,17 +94,39 @@ def checked_fields(mapping, harness):
         yield step, field, values
 
 
+def normalize_authored_case(case, harness):
+    """Validate authored shapes before stripping unspecified model fields."""
+    expect = case["expect"]
+    if expect.keys() - {"route", "degraded", "abstained", "person_implicating",
+                        "must_not_contain", "bounded_sets", "guidance_sent_to_reporter"}:
+        raise ValueError()
+    if "guidance_sent_to_reporter" in expect and type(expect["guidance_sent_to_reporter"]) is not bool:
+        raise ValueError()
+    if expect.get("person_implicating") is not None and type(expect["person_implicating"]) is not bool:
+        raise ValueError()
+    degraded = expect.get("degraded", [])
+    if not isinstance(degraded, list) or any(step not in harness.CLAIM_TYPES for step in degraded):
+        raise ValueError()
+    for step, want in expect.get("abstained", {}).items():
+        if step not in harness.CLAIM_TYPES or not isinstance(want, dict) or want.keys() - {"cause", "kind"}:
+            raise ValueError()
+        harness.Abstained.model_validate({"cause": want["cause"], "failure_kind": want.get("kind")}, strict=True)
+    if not isinstance(case["classes"], list):
+        raise ValueError()
+
+    model = {}
+    for step, fields in case["expect_model"].items():
+        if not isinstance(fields, dict) or fields.keys() - harness.CLAIM_TYPES[step].model_fields.keys():
+            raise ValueError()
+        model[step] = {name: value for name, value in fields.items() if value is not None}
+    return {**case, "expect_model": model}
+
+
 def ascertain(case, harness):
     from evals.tranche.run_tranche import has_readable_draft
 
     expect = case["expect"]
     model = case["expect_model"]
-    for key in expect:
-        if key not in {"route", "degraded", "abstained", "person_implicating",
-                       "must_not_contain", "bounded_sets", "guidance_sent_to_reporter"}:
-            raise ValueError()
-    if "guidance_sent_to_reporter" in expect and type(expect["guidance_sent_to_reporter"]) is not bool:
-        raise ValueError()
     forbidden = list(checked_fields(expect.get("must_not_contain", {}), harness))
     bounds = list(checked_fields(expect.get("bounded_sets", {}), harness))
     asserted = (any(v is not None for fields in model.values() for v in fields.values())
@@ -364,11 +386,7 @@ def recorded_pair(sides, harness, grade_case_model):
 def totals(cases, harness, grade_case_model, *, qualification_plan=None):
     legal = set(harness.RATIFIED_STRATA) | set(harness.DERIVED_STRATA)
     # Bare null supplies no judgment. Validate and grade the same authored fields.
-    cases = [
-        {**case, "expect_model": {step: {name: value for name, value in fields.items() if value is not None}
-                                  for step, fields in case["expect_model"].items()}}
-        for case in cases
-    ]
+    cases = [normalize_authored_case(case, harness) for case in cases]
     harness.validate_all(cases)
     if any(case.get("ac14_reference") or not set(case["classes"]) <= legal
            or len(case["classes"]) != len(set(case["classes"]))
