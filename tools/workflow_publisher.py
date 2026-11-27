@@ -71,7 +71,7 @@ def _checkpoint_digest(binding, state):
     return hashlib.sha256(json.dumps([binding, state]).encode("utf-8")).hexdigest()
 
 
-def _advance(store, key, binding, checkpoint, preflight, *, confirmed=None):
+def _advance(store, key, binding, checkpoint, *, reserve_after=None, confirmed=None, adopt=False):
     try:
         with closing(sqlite3.connect(store.absolute().as_uri() + "?mode=rw", uri=True)) as db:
             db.execute("PRAGMA synchronous = FULL")
@@ -87,13 +87,14 @@ def _advance(store, key, binding, checkpoint, preflight, *, confirmed=None):
 
             previous = _checkpoint_digest(binding, state)
             next_state = state
-            if confirmed is None and state == "ready":
-                checkpoint(key, previous, previous)
-                preflight()
+            if reserve_after is not None:
+                if state != "ready":
+                    raise ReceiptPending("publisher custody has already spent the dispatch reservation")
+                reserve_after()
                 next_state = "reserved"
-            if confirmed is not None:
+            elif confirmed is not None:
                 next_state = f"receipt:{confirmed}"
-                if state not in {"reserved", next_state}:
+                if state not in {"reserved", next_state} and not (state == "ready" and adopt):
                     raise ReceiptPending("publisher custody lost the attempt or differs on the receipt ID")
 
             # Checkpoint first. A crash between commits leaves a mismatch and
@@ -117,8 +118,10 @@ def record_publisher_receipt(
 
     The checkpoint receives the stable operation key, previous digest and next
     digest. It must reject a missing key or previous-digest mismatch, including
-    when the two digests are equal. Only the process that commits the `ready`
-    to `reserved` transition can pass create=True.
+    when the two digests are equal. A verified conversation read can find a
+    receipt without reserving a dispatch. Only the process that commits the
+    `ready` to `reserved` transition at the recorder's posting boundary can
+    invoke the POST.
     """
     if checkpoint is None:
         raise ReceiptPending("publisher custody has no independent checkpoint")
@@ -127,16 +130,24 @@ def record_publisher_receipt(
                     registrations=(operation.registration,), publisher=operation.scope.publisher,
                     candidate_commit=operation.candidate_commit)
 
-    def preflight():
+    state = _advance(store, key, binding, checkpoint)
+    ready = state == "ready"
+    saved_id = int(state.removeprefix("receipt:")) if state.startswith("receipt:") else None
+    reserved_here = False
+
+    def recheck_branch():
         verify_published_transfer(repo, **transfer)
 
-    state = _advance(store, key, binding, checkpoint, preflight)
-    first = state == "ready"
-    saved_id = int(state.removeprefix("receipt:")) if state.startswith("receipt:") else None
-    reader = (_PostingReader(operation.scope, graphql, rest_get, post) if first
+    def reserve_and_post(repository, pull_request, body):
+        nonlocal reserved_here
+        _advance(store, key, binding, checkpoint, reserve_after=recheck_branch)
+        reserved_here = True
+        post(repository, pull_request, body)
+
+    reader = (_PostingReader(operation.scope, graphql, rest_get, reserve_and_post) if ready
               else GitHubReceiptReader(operation.scope, graphql, rest_get))
     receipt_id = record_transfer_receipt(
-        repo, **transfer, transport=reader, create=first, expected_receipt_id=saved_id,
+        repo, **transfer, transport=reader, create=ready, expected_receipt_id=saved_id,
     )
-    _advance(store, key, binding, checkpoint, preflight, confirmed=receipt_id)
+    _advance(store, key, binding, checkpoint, confirmed=receipt_id, adopt=ready and not reserved_here)
     return receipt_id
