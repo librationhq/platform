@@ -526,6 +526,27 @@ class ApproveRoute(unittest.TestCase):
         self.assertEqual(self._sealed(card), [])
         self.assertEqual(self._seals(card), [])
 
+    def test_a_digest_that_differs_in_ANY_DIGIT_from_what_she_read_is_refused(
+            self):
+        """**THE WHOLE DIGEST IS COMPARED.** Nothing changed on the notice;
+        only the digest sent differs from the one her read served, in its
+        first digit or in its last. Each is refused (409, nothing written).
+        The digest she was served then signs."""
+        card, notice, _ = self._drafted()
+        self.assertEqual(self._sign_in().status_code, 200)
+        d0 = self._reviewed(card, notice)
+        flip = {c: "1" if c == "0" else "0" for c in "0123456789abcdef"}
+        for other in (flip[d0[0]] + d0[1:], d0[:-1] + flip[d0[-1]]):
+            with self.subTest(other=other):
+                r = self._approve(notice, reason="near", reviewed_digest=other)
+                self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(self._notice_row(notice), ("draft", None))
+        self.assertEqual(self._sealed(card), [])
+        signed = self._approve(notice, reason="as read", reviewed_digest=d0)
+        self.assertEqual(signed.status_code, 200, signed.text)
+        [(rendering_hash, _)] = self._sealed(card)
+        self.assertEqual(rendering_hash, d0)
+
     def test_a_line_COMMITTED_WHILE_THE_APPROVAL_WAITS_for_its_locks_is_refused(
             self):
         """**NO RACE WINDOW.** The test holds the card's lock. Her approval
