@@ -44,7 +44,7 @@ NEEDS = {  # what ANY change of a path of the class needs, beyond the fast check
     "FLOOR": ("suite", "attack"),  # the tests that keep a product promise: never on the ladder
     "PRODUCT": ("suite", "attack"),
     "TEST": ("suite", "attack"),  # a new test file too: nothing but trust lightens a test
-    "INSTRUMENT": ("suite", "attack"),  # retired names: a file at one is attacked like any test, before the merge, always
+    "INSTRUMENT": ("suite", "attack"),  # operating instruments always receive independent review before merge
     "PROSE": (),
     "TOOL": (),
     "UNKNOWN": ("suite", "attack"),
@@ -91,8 +91,11 @@ def load_map(path=None):
     for r in raw["rules"]:
         if not set(r) <= {"glob", "class", "retired"} or r.get("class") not in NEEDS or r["class"] == "UNKNOWN":
             raise ValueError(f"path map: bad rule {r}")
-        rules.append({"glob": r["glob"], "class": r["class"], "retired": r.get("retired", False) is True,
-                      "re": _glob_re(r["glob"], _any_case(r["class"]))})
+        retired = r.get("retired", False) is True
+        # Active operating instructions are read from checkouts that can fold letter case.
+        fold = _any_case(r["class"]) or (r["class"] == "INSTRUMENT" and not retired)
+        rules.append({"glob": r["glob"], "class": r["class"], "retired": retired,
+                      "re": _glob_re(r["glob"], fold)})
     return {"rules": rules, "trust": trust}
 
 
