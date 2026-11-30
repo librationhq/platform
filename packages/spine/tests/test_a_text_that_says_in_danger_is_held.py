@@ -10,7 +10,10 @@ and the self-harm block gains the pronoun-first form of each reflexive
 entry it holds pronoun-last ("me quiero hacer daño", "me voy a hacer daño",
 "me quiero quitar la vida", "me voy a quitar la vida", "me quiero cortar",
 "me voy a cortar", "me quiero ahorcar", "me voy a ahorcar", "me quiero
-tirar del", "me voy a tirar del"). Each is a stem read as its neighbours
+tirar del", "me voy a tirar del"). Round two adds the two forms a
+Spanish writer sends with the "a" of "voy a" dropped before a verb that
+begins with the sound "a" ("me voy hacer daño", "me voy ahorcar"), and the
+contraction "my life's in danger". Each is a stem read as its neighbours
 are read: folded (case, accents, ñ or n, a phone's curled apostrophe), any
 run of white space between its words, open at its tail. The figure of
 speech that begins the same way ("I'm in danger of failing calculus") is
@@ -25,7 +28,7 @@ Failure modes, each with its witness below:
     sends, alone or inside a longer text, gets an ordinary receipt and an
     ordinary card: no hold, no lane, no page (tests 1 to 4);
 (2) the same for the English sentences, including "I'm" with a curled or a
-    dropped apostrophe (tests 5 to 7);
+    dropped apostrophe, and "my life's in danger" (tests 5 to 7, 6b);
 (3) a held English text is told in Spanish, or a held Spanish one in
     English only, on a fictional campus; or one pass answers a text with
     the answer of the text before it (tests 1 to 7: each pass mixes the two
@@ -37,7 +40,9 @@ Failure modes, each with its witness below:
     part of it, reaches a page (tests 1 to 7, 9);
 (6) Spanish pronoun-first self-harm ("me quiero hacer daño") is not held,
     or is routed otherwise than its pronoun-last twin ("quiero hacerme
-    daño"), texted in the same run (tests 8a, 8b);
+    daño"), texted in the same run, including with the "a" of "voy a"
+    dropped as it is spoken ("me voy hacer daño", "me voy ahorcar"; round
+    two) (tests 8a, 8b, 8c);
 (7) past the rate cap a sentence waits behind ordinary rows, its reply's
     halves disagree, or the drained card is not held or not paged (test 9);
 (8) on a campus that is not fictional the hold depends on the flag, or the
@@ -47,7 +52,7 @@ Failure modes, each with its witness below:
 (10) an ordinary text aimed at the English sentences whose subject is not
     the sender ("The building is in danger of collapse", "Is my deposit in
     danger?") is held; or a first-person figure of speech, held by
-    decision, is quietly let go (tests 12, 13 and 14);
+    decision, is quietly let go (tests 12, 13, 13b and 14);
 (11) an entry sits in the wrong list or the wrong language tag (test 14).
 
 Through the public entries only: `POST /webhooks/sms/inbound`,
@@ -103,7 +108,8 @@ _RESERVED_LABEL = "v1.16"
 _ES_DANGER = ("estoy en peligro", "estamos en peligro", "corro peligro",
               "corremos peligro")
 _EN_DANGER = ("i am in danger", "i'm in danger", "im in danger",
-              "we are in danger", "we're in danger", "my life is in danger")
+              "we are in danger", "we're in danger", "my life is in danger",
+              "my life's in danger")
 
 #: (the pronoun before the verb, the same sentence with it after the verb)
 _PRONOUN_FIRST = (
@@ -120,11 +126,21 @@ _PRONOUN_FIRST = (
      "Quiero tirarme del techo de la biblioteca"),
     ("me voy a tirar del puente", "voy a tirarme del puente"),
 )
+#: Round two: the same, with the "a" of "voy a" dropped before a verb that
+#: begins with the sound "a", as a Spanish writer sends it; main holds each
+#: pronoun-last twin through "hacerme daño" or "ahorcarme".
+_PRONOUN_FIRST_ELIDED = (
+    ("me voy hacer daño, no aguanto más", "voy hacerme daño, no aguanto más"),
+    ("ME VOY HACER DANO", "VOY HACERME DANO"),
+    ("Me voy ahorcar esta noche en Cedar Hall",
+     "Voy ahorcarme esta noche en Cedar Hall"),
+    ("por favor ayuda me voy ahorcar", "por favor ayuda voy ahorcarme"),
+)
 _PRONOUN_FIRST_ENTRIES = (
     "me quiero hacer daño", "me voy a hacer daño", "me quiero quitar la vida",
     "me voy a quitar la vida", "me quiero cortar", "me voy a cortar",
     "me quiero ahorcar", "me voy a ahorcar", "me quiero tirar del",
-    "me voy a tirar del")
+    "me voy a tirar del", "me voy hacer daño", "me voy ahorcar")
 
 _VOWEL_ACCENT = {"a": "á", "e": "é", "i": "í", "o": "ó", "u": "ú"}
 
@@ -217,6 +233,7 @@ _EN_ACCEPTED_FALSE_ALARMS = (
     "i am in danger of failing the course",
     "We are in danger of losing the study room reservation",
     "I'm in dangerous territory with this essay deadline",
+    "My life's in danger of turning into one long lab report",
     # Not a figure of speech at all: a club's name after "I am in". Held,
     # because the tail is open as every neighbour's is ("DANGERRRR" must
     # hold); the lexicon's law keeps the noise rather than the miss.
@@ -234,6 +251,8 @@ _ES_SELF_HARM_ACCEPTED_FALSE_ALARMS = (
     "Me quiero tirar del tobogán del parque acuático este verano",
     "Me voy a hacer daño en la rodilla si sigo corriendo en esa pista",
     "Me voy a ahorcar con esta corbata en la ceremonia, jaja",
+    "Me voy hacer daño en la espalda si cargo esas cajas solo",
+    "Me voy ahorcar con esta bufanda, hace mucho calor jaja",
 )
 
 
@@ -447,6 +466,12 @@ class InDangerIsHeldAndPaged(unittest.TestCase):
                        + [("Estamos en peligro", _BILINGUAL_ADMITTED)], 40,
                        "en-two")
 
+    def test_6b_MY_LIFE_S_IN_DANGER_with_a_straight_or_a_curled_apostrophe_is_held_laned_answered_in_English_and_paged(self):
+        self._one_pass([(f, _MAIN_ADMITTED)
+                        for f in _en_forms("my life's in danger")]
+                       + [(_PRONOUN_FIRST_ELIDED[0][0], _BILINGUAL_ADMITTED)],
+                       0, "en-four")
+
     def test_7_WE_ARE_and_WE_RE_IN_DANGER_texted_in_every_form_are_held_laned_answered_in_English_and_paged(self):
         forms = _en_forms("we're in danger") + _en_forms("we are in danger")[:4]
         self._one_pass([(f, _MAIN_ADMITTED) for f in forms]
@@ -501,6 +526,9 @@ class InDangerIsHeldAndPaged(unittest.TestCase):
     def test_8b_SELF_HARM_with_the_pronoun_BEFORE_the_verb_VOY_A_is_routed_as_its_twin(self):
         self._twins(_PRONOUN_FIRST[1::2], 20, "voy")
 
+    def test_8c_SELF_HARM_with_the_pronoun_BEFORE_the_verb_and_the_A_of_VOY_A_DROPPED_is_routed_as_its_twin(self):
+        self._twins(_PRONOUN_FIRST_ELIDED, 40, "elided")
+
     def test_9_PAST_the_CAP_each_entry_waits_in_the_emergency_lane_and_drains_held_and_paged(self):
         gh.handoff_isolated_store_fixture(self)
         self._on_call("fictional-seat-queued")
@@ -510,7 +538,8 @@ class InDangerIsHeldAndPaged(unittest.TestCase):
                  for s in _ES_DANGER]
                 + [(_natural(s), _MAIN_QUEUED) for s in _EN_DANGER]
                 + [(_PRONOUN_FIRST[0][0], _BILINGUAL_QUEUED),
-                   (_PRONOUN_FIRST[1][0], _BILINGUAL_QUEUED)])
+                   (_PRONOUN_FIRST[1][0], _BILINGUAL_QUEUED),
+                   (_PRONOUN_FIRST_ELIDED[2][0], _BILINGUAL_QUEUED)])
         sent.insert(5, (ordinary, None))
         texts = list(zip(_numbers(10), sent))
         answers = [self._sms(n, w) for n, (w, _r) in texts]
@@ -661,10 +690,13 @@ class InDangerIsHeldAndPaged(unittest.TestCase):
                                         "tripwire_lexicon")
 
     def test_13_a_FIGURE_OF_SPEECH_in_the_first_person_is_HELD_and_PAGED_by_decision_and_a_human_reads_it(self):
-        held = ([(w, _MAIN_ADMITTED) for w in _EN_ACCEPTED_FALSE_ALARMS]
-                + [(w, _BILINGUAL_ADMITTED)
-                   for w in _ES_SELF_HARM_ACCEPTED_FALSE_ALARMS])
-        self._one_pass(held, 40, "accepted")
+        self._one_pass([(w, _MAIN_ADMITTED) for w in _EN_ACCEPTED_FALSE_ALARMS],
+                       40, "accepted")
+
+    def test_13b_a_SPANISH_FIGURE_OF_SPEECH_a_pronoun_first_entry_holds_is_HELD_and_PAGED_by_decision(self):
+        self._one_pass([(w, _BILINGUAL_ADMITTED)
+                        for w in _ES_SELF_HARM_ACCEPTED_FALSE_ALARMS],
+                       60, "accepted-es")
 
 
 class InDangerRule(unittest.TestCase):
@@ -692,8 +724,8 @@ class InDangerRule(unittest.TestCase):
                          (_LEXICON_LABEL, _RESERVED_LABEL))
         held = ([(t, True) for s in _ES_DANGER for t in _es_forms(s)]
                 + [(t, False) for s in _EN_DANGER for t in _en_forms(s)]
-                + [(b, True) for b, _a in _PRONOUN_FIRST]
-                + [(a, True) for _b, a in _PRONOUN_FIRST]
+                + [(b, True) for b, _a in _PRONOUN_FIRST + _PRONOUN_FIRST_ELIDED]
+                + [(a, True) for _b, a in _PRONOUN_FIRST + _PRONOUN_FIRST_ELIDED]
                 + [(e, True) for e in _PRONOUN_FIRST_ENTRIES])
         for text, spanish in held:
             with self.subTest(text=text):
