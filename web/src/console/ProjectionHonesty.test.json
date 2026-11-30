@@ -1,0 +1,10 @@
+{
+  "first_party_read": ["confirmed_read"],
+  "before_transport": ["queued", "sending"],
+  "dispatch_record": ["dispatched"],
+  "gateway_receipt": ["gateway_accepted"],
+  "carrier_receipt": ["carrier_delivered"],
+  "ambiguous_outcome": ["outcome_ambiguous"],
+  "suppression_record": ["endpoint_suppressed"],
+  "failure_record": ["failed"]
+}

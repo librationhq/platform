@@ -40,7 +40,8 @@ from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.intake import engages
-from packages.spine.intake.tripwire import spanish_entry_hit, tripwire_hit
+from packages.spine.intake.tripwire import (
+    spanish_cry_hit, spanish_entry_hit, tripwire_hit)
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
                                         MalformedSeal,
@@ -1189,7 +1190,9 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
                         **({"sms_keyword": "HELP"}
                            if keyword == "HELP" else {})})
         spanish = False
-        if spanish_entry_hit(body.body):
+        # #1068 (DD-012): a held text with a Spanish cry as its own word
+        # gets the same Spanish DRAFT as a Spanish danger word.
+        if spanish_entry_hit(body.body) or spanish_cry_hit(body.body):
             try:
                 with conn.cursor() as cur:
                     spanish = ride_back._fictional(cur, tenant_id)

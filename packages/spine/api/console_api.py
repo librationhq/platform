@@ -2974,8 +2974,11 @@ class AppealAnswerIn(BaseModel):
     (`extra="forbid"` → 422, the family's law): `answered_by` is the
     session's witnessed operator."""
     model_config = ConfigDict(extra="forbid")
+    #: (2026-11-26, issue #635: and the two answers to a contest of her
+    #: report's handling) `appeal.OUTCOMES`, in its order, written out
     outcome: Literal["covered", "should_have_been", "correctly_not_covered",
-                     "record_expired"]
+                     "record_expired", "handling_stands",
+                     "handling_was_wrong"]
     reason: str = Field(min_length=1, max_length=2000)
     policy: str | None = Field(default=None, min_length=1, max_length=200)
     #: (2026-11-22, issue #651) a question with no object's answer names
@@ -3030,8 +3033,10 @@ def console_answer_appeal(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> dict:
     """**A WITNESSED SEAT ANSWERS AN APPEAL** (ruling 252; canon's
-    `appeal.answered{by, outcome, reason}`, sealed): one of 0004's four
-    answers with its reason; record-expired cites a retention policy this
+    `appeal.answered{by, outcome, reason}`, sealed): ~~one of 0004's four
+    answers~~ one of `appeal.OUTCOMES` (2026-11-26, issue #635: 0004's four
+    and the two handling answers) with its reason; record-expired cites a
+    retention policy this
     campus runs, never a date of the record. should-have-been's correction
     is the same seat's next act through `…/reopen` and `…/corrections`.
 
@@ -3050,6 +3055,13 @@ def console_answer_appeal(
     with no object is answered with `checked_cards` (but for record-expired,
     which names none); a contest of a report names none; a named card not of
     this campus → 409; a holder with its own act on a named card → 403.)
+
+    (2026-11-26, issue #635, first slice: after the seat's refusals and
+    before every other 409, a handling answer is refused 409 with the
+    store's sentence on a question with no object, "was wrong" on a report
+    still closed (reopen it for correction first), and "was right" on a
+    report reopened for correction or returned to triage as a verdict
+    error; nothing is written.)
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if not has_visible_character(body.reason):
