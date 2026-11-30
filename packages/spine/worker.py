@@ -2236,17 +2236,18 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # No seam: 0115 seeds its two policy rows, and a missing row raises
     # LOUDLY into the beat's errors rather than sweeping with a guessed
     # number.
-    # ITS CLOCK (issue 1055, round two): the routed arm compares the
-    # deadline routing sealed with this clock. A clock passed in is the
+    # ITS CLOCK (issue 1055, rounds two and three): the routed arm compares
+    # the deadline routing sealed with this clock. A clock passed in is the
     # clock routing sealed with, so the sweep reads it. A started worker
-    # passes none: routing sealed on the wall clock, so the sweep reads the
-    # wall clock HERE, when the organ runs, as the dispatch organ reads its
-    # send clock; read at the beat's start instead, a deadline that passed
-    # while this beat ran would wait one more beat to be paged.
+    # passes none: routing sealed on the wall clock, so the sweep is handed
+    # the wall clock to read, and the routed arm reads it at its own
+    # statement; read at the beat's start, or when this organ starts, a
+    # deadline that passed while the beat or the organ's earlier arms ran
+    # would wait one more beat to be paged.
     organ("stale",
           lambda: sweep_stale(conn, tenant_id=tenant_id,
                               now=(passed_now if passed_now is not None
-                                   else datetime.now(timezone.utc))))
+                                   else lambda: datetime.now(timezone.utc))))
     # ── the appeal's own clock (issue #634, 2026-11-22) ── its OWN organ,
     # after the stale organ and BEFORE the page lane, deliberately: a
     # missing `appeal_answer_escalation` row refuses loudly HERE alone and
