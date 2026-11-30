@@ -564,10 +564,24 @@ _SPANISH = frozenset({
     "me agredieron sexualmente", "abusaron de mi", "me tocaron sin permiso",
     "no me deja salir de su cuarto",
 })
+# 2026-11-30 (#535, slice 2) — not a lexicon version either; nothing above
+# changes and nothing is sealed. Entries of the ENGLISH blocks that a Spanish
+# speaker types the same once accents are folded, or through a stem the two
+# languages share: explosión and explosiones (`explosion`), paro cardíaco
+# (`cardiac`), overdosis (`overdos`), and the misspellings sucidio (`sucid`)
+# and su1cidio (`su1cid`). They stay out of `_SPANISH`, which agrees with the
+# ratified record's language column; a hit through one also brings ruling
+# 348's bilingual DRAFT. The words do not tell which language a person
+# writes, so an English text holding one ("an explosion") gets the same two
+# halves, its English whole and first.
+_SPANISH_SPELLED_ALIKE = frozenset({
+    "explosion", "cardiac", "overdos", "sucid", "su1cid",
+})
+_BRINGS_SPANISH = _SPANISH | _SPANISH_SPELLED_ALIKE
 _SPANISH_PATTERN = re.compile(_alternation(
-    [t for t in _EXACT if t in _SPANISH],
+    [t for t in _EXACT if t in _BRINGS_SPANISH],
     [t for t in _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS
-     if t in _SPANISH]))
+     if t in _BRINGS_SPANISH]))
 
 
 def spanish_entry_hit(content_text: str) -> bool:
