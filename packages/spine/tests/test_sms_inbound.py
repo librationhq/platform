@@ -1514,7 +1514,7 @@ class GravePhrasesAreHeldAndPaged(unittest.TestCase):
         for key, card in cards.items():
             staged = self._received(card)
             self.assertEqual(staged["tripwire"],
-                             {"version": "v1.7", "hit": key in held}, key)
+                             {"version": "v1.17", "hit": key in held}, key)
             sealed = json.dumps(staged)
             for word in ("self_harm", "self-harm", "sexual", "suicid"):
                 self.assertNotIn(word, sealed, f"{key}: the seal names the class")
@@ -1571,7 +1571,7 @@ class GravePhrasesAreHeldAndPaged(unittest.TestCase):
         self.assertEqual(
             {key: chain[0]["payload"]["tripwire"]
              for key, chain in chains.items()},
-            {key: {"version": "v1.7", "hit": key in held} for key in cards})
+            {key: {"version": "v1.17", "hit": key in held} for key in cards})
 
 
 if __name__ == "__main__":
