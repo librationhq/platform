@@ -1,9 +1,9 @@
--- 0151_a_contested_handling_has_its_own_answers.sql — issue #635, first
+-- 0152_a_contested_handling_has_its_own_answers.sql — issue #635, first
 -- slice: a member who contests how her report was handled is answered in
 -- words true of its handling. The number is TAKEN AT THE LANDING, in the
--- migration order (0149 and 0150 land first): the lander re-keys this file,
+-- migration order (0149 to 0151 land first): the lander re-keys this file,
 -- its schema_migrations row below and its ledger file
--- (`0151_a_contested_handling_has_its_own_answers.ledger.toml`) together.
+-- (`0152_a_contested_handling_has_its_own_answers.ledger.toml`) together.
 -- Everything else, the re-witness in
 -- test_contest_answer_true_of_handling.py included, names it by its stem.
 --
@@ -29,6 +29,6 @@ ALTER TABLE spine.appeals DROP CONSTRAINT appeals_answer_class_check,
         'record_expired', 'handling_stands', 'handling_was_wrong'));
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0151', '(computed by the apply harness at apply time)');
+VALUES ('0152', '(computed by the apply harness at apply time)');
 
 COMMIT;
