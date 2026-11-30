@@ -243,6 +243,16 @@ un-anchored.
     panel's calm line says nothing holds it open. An open `handoff_unconfirmed`
     task makes not-campus refuse after the confirmation until the stale route
     answers it.)
+    (2026-11-30, issue 1063, delegated decision DD-009: ~~"or one that is
+    terminal ... is not engaged: the hit is sealed and the reply leads with
+    911, nothing more"~~: her card is still not engaged and her hit is still
+    sealed on her own appeal; where no hold is live on her card (a terminal,
+    or a hold that already ran), her emergency is born as an emergency
+    report's card, in her appeal's own transaction (`_born_emergency`): the
+    door seals her render on it, the handoff sweep pages the on-call, the
+    queue lists it, and the appeals read lists her appeal after the live
+    holds and before every calm one. Her repeat of the same words inside
+    the burst folds into her appeal, as #669 has it, and births nothing.)
   * ANCHORED APPEALS NEED A RECEIPT ~~TOKEN~~ — since round 5b, MB-1's,
     which only an admitted web report on a fictional campus is handed — so
     a report that was given none — texted, queued past the cap, drained, or
@@ -264,6 +274,7 @@ from __future__ import annotations
 
 import json
 import time
+import uuid
 from datetime import datetime
 
 import psycopg
@@ -271,6 +282,7 @@ import psycopg
 from packages.spine.escalation import start_appeal_clock
 from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
+from packages.spine.intake.intake import intake_report
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
 from packages.spine.reasons import has_visible_character
 from packages.spine.statespec.model import REOPENABLE
@@ -755,6 +767,35 @@ def _recorded_appeal_hit(cur, tenant_id, appeal_id, card_id, report_id):
 #: (2026-11-22, #669), so the two cannot drift apart.
 _CAN_ENGAGE = ("overlay = 'none' AND base NOT IN ('resolved', "
                "'closed_unverified', 'closed_not_campus', 'merged')")
+#: A live §5.8 hold (`api/app.py::_seal_deflection`'s own pair): a card under
+#: one is already on its way to a human, so a hit on it births nothing.
+_HELD_NOW = "overlay IN ('engaged', 'contact_attempted')"
+
+
+def _born_emergency(conn, tenant_id, *, words, tier, provenance,
+                    appeal_id, report_id) -> dict:
+    """ISSUE 1063 (delegated decision DD-009): an emergency typed into her
+    contest of a card that cannot be held (a terminal, 0003's I2, or a hold
+    that already ran) is an emergency report. It is born exactly as one is,
+    by intake's own `intake_report` (a NEW `engaged` card, her words its
+    report's, the tripwire's verdict sealed on its `report.received`), in
+    the contest's own transaction, so neither lands without the other. From
+    there it is the emergency report's one machinery: the receipt door
+    seals the deflection she was shown on it, the handoff sweep opens its
+    episode and pages the on-call, and the queue lists it. Its provenance
+    names her appeal and the report she contested (`contest`); her appeal
+    names it back (`concerns.emergency`, and `emergency` on her sealed
+    `appeal.opened`). Nothing of the card she contested is written."""
+    born = intake_report(
+        conn, tenant_id=tenant_id, source_channel="member_web",
+        reporter_ref=None, verification_tier=tier, content_text=words,
+        provenance={**(provenance or {"source": "member_web",
+                                      "chain": "direct"}),
+                    "contest": {"appeal_id": appeal_id,
+                                "report_id": str(report_id)}},
+        intake_priority=damper.priority_of(words,
+                                           source_channel="member_web"))
+    return {"card_id": born["card_id"], "report_id": born["report_id"]}
 
 
 def _same_words(cur, tenant_id, key, report_id=None, hit=False,
@@ -908,7 +949,8 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
                         "report_id": held[3], "held_by": held[2],
                         "collapsed": True}
-        can_engage = False
+        can_engage = held_now = False
+        appeal_id = emergency = None
         if hit and report_id is not None:
             # 2026-11-22, #669: whether her card can take `overlay_engage`
             # NOW, read under the card's row lock (`route/apply.py`'s FOR NO
@@ -917,10 +959,13 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # is waited for, and one that comes after waits for this. The
             # order is the appeal's lock, then the card's; nothing takes
             # them the other way round.
+            # (2026-11-30, issue 1063: and whether a hold is live on it now,
+            # in the same read under the same lock)
             cur.execute(
-                f"SELECT {_CAN_ENGAGE} FROM spine.cards WHERE tenant_id = %s "
-                "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
-            can_engage = cur.fetchone()[0]
+                f"SELECT {_CAN_ENGAGE}, {_HELD_NOW} FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                (tenant_id, card_id))
+            can_engage, held_now = cur.fetchone()
         same = _same_words(cur, tenant_id, key, report_id, hit, card_id,
                            can_engage)
         if same is not None and report_id is not None:
@@ -945,9 +990,15 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # terminal. A card that can hold is never answered by this
             # return, which comes before the compare-and-swap; the hit opens
             # its own appeal below and that act engages the card.)
+            # (2026-11-30, issue 1063: and the emergency card the contest
+            # it folds into was born on, if any, so the door seals the
+            # render on that card: one emergency, one card, one page.)
+            cur.execute("SELECT concerns->'emergency' FROM spine.appeals "
+                        "WHERE tenant_id = %s AND appeal_id = %s",
+                        (tenant_id, same[0]))
             return {"appeal_id": str(same[0]), "card_id": str(same[1]),
                     "report_id": str(report_id), "held_by": same[2],
-                    "collapsed": True}
+                    "collapsed": True, "emergency": cur.fetchone()[0]}
         if same is not None:
             # ANOTHER person, the same words (the hand's interim on doors
             # 5050 A6 and 5049 A2; his batch item 39 pending): her own
@@ -973,7 +1024,17 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         else:
             concerns = {"report_id": str(report_id), "description": words}
             sealed = {"kind": "report", "report_id": str(report_id)}
-            if hit:
+            if hit and not can_engage and not held_now:
+                # issue 1063: her card cannot be held and no hold is live
+                # on it, so her emergency is born as an emergency report's
+                # card (`_born_emergency`), linked both ways
+                appeal_id = str(uuid.uuid4())
+                emergency = _born_emergency(
+                    conn, tenant_id, words=words, tier=tier,
+                    provenance=provenance, appeal_id=appeal_id,
+                    report_id=report_id)
+                concerns["emergency"] = emergency
+            elif hit:
                 # the statespec's `overlay_engage` guard, as a CAS
                 # (2026-11-22, #669: spelled once, `_CAN_ENGAGE`)
                 cur.execute(
@@ -984,11 +1045,14 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         # issue #651: never a seat she contests (`_route`)
         held_by = _route(cur, tenant_id, card_id,
                          anchored=report_id is not None)
+        # (2026-11-30, issue 1063: its id is chosen before the insert only
+        # where her emergency card, born first, names it)
         cur.execute(
-            "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
-            "concerns, state, routed_to) VALUES (%s, %s, %s, %s, %s, %s) "
+            "INSERT INTO spine.appeals (appeal_id, tenant_id, card_id, "
+            "opened_by, concerns, state, routed_to) VALUES ("
+            "COALESCE(%s::uuid, gen_random_uuid()), %s, %s, %s, %s, %s, %s) "
             "RETURNING appeal_id",
-            (tenant_id, card_id, by, json.dumps(concerns),
+            (appeal_id, tenant_id, card_id, by, json.dumps(concerns),
              "routed" if held_by else "opened", held_by))
         appeal_id = str(cur.fetchone()[0])
         # issue #634: her clock, from the moment the door received her
@@ -1003,7 +1067,9 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 # the server's own {source, chain, time}, as report.received
                 # seals it — for a queued appeal, the moment it was RECEIVED
                 # (door 5064's A8; door F5's law for a report)
-                **({"provenance": provenance} if provenance else {})},
+                **({"provenance": provenance} if provenance else {}),
+                # issue 1063: the emergency card her contest was born on
+                **({"emergency": emergency} if emergency else {})},
                {"type": "human", "ref": by})
         if held_by:
             _stage(cur, tenant_id, card_id, "appeal.routed",
@@ -1011,7 +1077,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                    {"type": "system_job", "ref": "appeal.route"})
     return {"appeal_id": appeal_id, "card_id": str(card_id),
             "report_id": str(report_id) if report_id else None,
-            "held_by": held_by, "collapsed": False}
+            "held_by": held_by, "collapsed": False, "emergency": emergency}
 
 
 def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
@@ -1788,6 +1854,11 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
         # tripwire first (§5.1a(iv)): a LIVE hold leads the list — ~~the
         # overlay not `none`~~, which grouped a released `handoff_confirmed`
         # with live holds (door 5049's A4)
+        # (2026-11-30, issue 1063: a live hold still leads; next, before
+        # every calm appeal, each whose own `appeal.opened` sealed a true
+        # hit, whatever its card's overlay: an emergency on a closed card
+        # holds nothing there. Each carries `emergency`, that sealed
+        # verdict, read from the act's retained staging row (0131).)
         cur.execute(
             "SELECT a.appeal_id::text, a.card_id::text, a.state, "
             + _HOLDER_SQL + ", a.concerns, a.created_at, c.overlay, "
@@ -1796,18 +1867,24 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
                              _opened_seq_sql("a.appeal_id::text"))
             + ") k WHERE k.handle = %(seat)s), "
             "EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
-            + ") z WHERE z.handle = %(seat)s) "
+            + ") z WHERE z.handle = %(seat)s), e.hit "
             "FROM spine.appeals a JOIN spine.cards c "
             "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
+            "CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 "
+            "  FROM spine.event_staging o WHERE o.tenant_id = a.tenant_id "
+            "  AND o.card_id = a.card_id AND o.literal = 'appeal.opened' "
+            "  AND o.payload->>'appeal_id' = a.appeal_id::text "
+            "  AND o.payload->'tripwire'->'hit' = 'true'::jsonb) AS hit) e "
             "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
             "ORDER BY c.overlay NOT IN ('engaged', 'contact_attempted'), "
-            "a.created_at, a.appeal_id",
+            "NOT e.hit, a.created_at, a.appeal_id",
             {"t": tenant_id, "seat": seat, "member": _MEMBER_ACTS})
         rows = cur.fetchall()
     out = []
-    for a, c, s, h, k, t, o, contested, shield in rows:
+    for a, c, s, h, k, t, o, contested, shield, hit in rows:
         item = {"appeal_id": a, "card_id": c, "state": s, "held_by": h,
-                "concerns": k, "opened_at": t, "overlay": o}
+                "concerns": k, "opened_at": t, "overlay": o,
+                "emergency": hit}
         if seat is not None:
             item["this_seat"] = _this_seat(seat, h, contested, shield)
         out.append(item)

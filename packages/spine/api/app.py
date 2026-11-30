@@ -718,7 +718,10 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     whose render never confirmed (ruling 246's lane), which J6's unlanded
     pass 1c closes (door 5063's round-7 A1). The lesser case, a fault
     during `status` after the contest committed, answers MB-1's outage
-    page, whose safety line leads, and leaves the card the same way."""
+    page, whose safety line leads, and leaves the card the same way.
+    (2026-11-30, issue 1063: where her card could not be held, the seal is
+    made on the emergency card her contest was born on, and a refused seal
+    is said at ERROR, never passed silently.)"""
     # `req`, not `request`: test_notice_templates.OnlyReader matches source text
     req = request
     fields = parse_qs((await req.body()).decode("utf-8", "replace"))
@@ -768,10 +771,24 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
             # the member page's own seal, at this render (§5.8). It records
             # that the deflection was SENT, not that she saw it (doors 5063
             # and 5064, round-7 A2; door 5063's round-8 A1)
+            # (2026-11-30, issue 1063: on the card that holds her emergency:
+            # her own, or, where hers could not be held, the emergency card
+            # her contest was born on, `appeal._born_emergency`)
+            born = out.get("emergency")
+            sealed_on = born["report_id"] if born else report_id
             try:
-                _seal_deflection(tenant_id, uuid.UUID(report_id))
-            except HTTPException:
-                pass   # nothing live to seal (a closed card): never false
+                _seal_deflection(tenant_id, uuid.UUID(sealed_on))
+            except HTTPException as exc:
+                # ~~pass   # nothing live to seal (a closed card): never
+                # false~~ (issue 1063): a closed card's emergency is born
+                # held now, so a refusal here is never passed silently. The
+                # seal stays unwritten (a false one is never written), she
+                # is still told 911, and it is said at ERROR, by status and
+                # card only, never her words or her receipt; her appeal,
+                # its hit sealed, leads the appeals read for its holder.
+                logging.getLogger(__name__).error(
+                    "receipt door: the seal was refused (%s) on card %s",
+                    exc.status_code, born["card_id"] if born else st.card_id)
             except psycopg.Error as exc:
                 # the seal's own database failed (door 5063's round-7 A1): a
                 # dropped seal never costs her the guidance; logged, by class
