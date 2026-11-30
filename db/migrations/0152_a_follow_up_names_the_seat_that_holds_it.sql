@@ -1,4 +1,4 @@
--- 0149_a_follow_up_names_the_seat_that_holds_it.sql — issues #1041 and #560,
+-- 0152_a_follow_up_names_the_seat_that_holds_it.sql — issues #1041 and #560,
 -- first slice (delegated decision DD-001): each last-inch follow-up the worker
 -- opens names one console seat that holds it. The number is the next free one
 -- on this change's base; it is re-keyed at the landing if another migration
@@ -186,6 +186,6 @@ ALTER TABLE spine.last_inch_holders
     ENABLE ALWAYS TRIGGER a_last_inch_holding_is_kept_by_truncate;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0149', '(computed by the apply harness at apply time)');
+VALUES ('0152', '(computed by the apply harness at apply time)');
 
 COMMIT;

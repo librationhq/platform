@@ -1,5 +1,5 @@
 # Issues #1041 and #560, first slice (DD-001): a follow-up names the seat that
-# holds it. 0149 adds spine.last_inch_holders (one row per holding of a
+# holds it. 0152 adds spine.last_inch_holders (one row per holding of a
 # last-inch follow-up), its row guard and its TRUNCATE guard (two ENABLE ALWAYS
 # triggers, 0147's a_record_request_is_kept pair as precedent), its row-level
 # security (one ENABLE), and UNIQUE (tenant_id, task_id) on
