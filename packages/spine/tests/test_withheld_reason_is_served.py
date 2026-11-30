@@ -319,20 +319,23 @@ class WithheldReasonIsServed(unittest.TestCase):
 
     # ── T5 · a detail no writer writes ───────────────────────────────────
     def test_t5_an_UNKNOWN_or_NULL_detail_is_served_UNCLASSIFIED(self):
-        """SEATED, and no product door makes either row: one withheld SMS
-        whose detail no writer writes, and one withheld email with no detail
-        at all. The read answers 200 and serves each as `unclassified`.
+        """SEATED, and no product door makes any of these rows: two withheld
+        SMS whose two different details no writer writes, and one withheld
+        email with no detail at all. The read answers 200 and serves each
+        channel as `unclassified`, the two SMS details summed into one rung.
         Exempt from the seal check by name: a seated row has no seal.
         (Named to run after the tests that beat: the last-inch sweep refuses
         a detail it does not know, by design.)"""
-        jo, kay = self._ref("jo"), self._ref("kay")
+        jo, lu, kay = self._ref("jo"), self._ref("lu"), self._ref("kay")
         notice = self._active_with_rows([
             (jo, "sms", "endpoint_suppressed",
              "a legacy sentence no writer writes", None),
+            (lu, "sms", "endpoint_suppressed",
+             "another legacy sentence no writer writes", None),
             (kay, "email", "endpoint_suppressed", None, None)])
         deliveries, _ = self._get(notice)
         self.assertEqual(self._withheld(deliveries),
-                         {("sms", "unclassified"): 1,
+                         {("sms", "unclassified"): 2,
                           ("email", "unclassified"): 1})
         self._holds(notice, deliveries, seals=False)
 
