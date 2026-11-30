@@ -23,9 +23,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks() })
 // the direction and the standing line both carry 911. This is neither of the
 // change's two named exclusions (it is not a completion). Main and pull
 // request 681 do the same, so nobody is worse off than on main.
-// EXPECTED_FAILURE: when a page her own emergency direction replaces took the telephone link she was on, she is put on a link with the same number that is still on the page (issue 1038's family: the in-form guidance)
-// EXPECTED_FAILURE_PATH: web/src/ReportPage.tsx
-it.fails('keeps her on a 911 link when her own appeal’s emergency direction replaces the page she was on', async () => {
+it('keeps her on a 911 link when her own appeal’s emergency direction replaces the page she was on', async () => {
   const held: ReturnType<typeof deferred>[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input)
