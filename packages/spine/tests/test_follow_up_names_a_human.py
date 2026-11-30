@@ -53,6 +53,7 @@ from psycopg.types.json import Jsonb  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify import owed as owed_module  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.route import resolve as route_resolve  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
@@ -348,9 +349,43 @@ class _Campus(unittest.TestCase):
         self.assertNotIn("last_inch", out["errors"], out["errors"])
         return out
 
-    def two_people(self, tag_rows=("a", "b")):
+    def plant(self, desk, policy, minutes, ratified="2026-08-05"):
+        """A graph release ratified after the one in force (the release in
+        force from then on), in which `desk` is governed by `policy` naming
+        `minutes` (`test_ungoverned_seat_clock_attack_1001`'s planting)."""
+        planted = f"meridian-ridge-graph/v1-{desk}"
+        prov = Jsonb({"source_document": "own1041 fixture"})
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','own1041 fixture',"
+                "%s,'a planted policy')", (planted, ratified))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,'{}')",
+                (T, planted, self.ontology))
+            for node, kind, attrs in (
+                    (desk, "duty_seat", {}),
+                    (policy, "escalation_policy",
+                     {"ack_minutes": minutes, "sla_minutes": {}})):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance, attrs) VALUES "
+                    "(%s,%s,%s,%s,%s,%s,'asserted_fact',%s,%s)",
+                    (T, planted, self.ontology, node, kind, node, prov,
+                     Jsonb(attrs)))
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) VALUES (%s,%s,%s,"
+                "'governed_by',%s,%s,'asserted_fact',%s,%s)",
+                (T, planted, self.ontology, desk, policy, prov, Jsonb({})))
+
+    def two_people(self, tag_rows=("a", "b"), owner=DUTY, urgency="urgent"):
         """A hall, two people with a queued text each, a card and its notice
-        owned by the duty seat: the shape a dispatch the clock ended is in."""
+        (owned by the duty seat unless `owner` says otherwise): the shape a
+        dispatch the clock ended is in."""
         node, tag = self.hall()
         rows = []
         for i, t in enumerate(tag_rows):
@@ -359,7 +394,8 @@ class _Campus(unittest.TestCase):
             self.member(node, ref, sms=phone)
             rows.append((ref, "sms", phone, "queued"))
         card = self.card()
-        return card, self.dispatching(node, card, rows), [r[0] for r in rows]
+        return card, self.dispatching(node, card, rows, owner=owner,
+                                      urgency=urgency), [r[0] for r in rows]
 
 
 # ── (1) and (2): the real road ─────────────────────────────────────────────
@@ -707,12 +743,14 @@ class NobodyCanBeNamedThenSomeoneCan(_Campus):
             self):
         """No on-call contact, no roster, the campus-wide seats left, no
         assignee: the follow-ups open with nobody holding them and the lane
-        lists them. A seat then sets the roster naming herself, and a beat
-        with nothing newly unreached names her: the `none` holding is ended
-        `named`, the new one points back at it, and its deadline is not
-        later."""
+        lists them. Then the campus ratifies a release whose policy gives
+        their owner's class a far longer window, a seat sets the roster
+        naming herself, and a beat with nothing newly unreached names her:
+        the `none` holding is ended `named`, the new one points back at it
+        and records the policy's window, and its deadline is not later."""
+        desk, policy = "seat-zz-own1041-none", "policy-zz-own1041-none"
         app = self._app("own1041-none")
-        card, notice, people = self.two_people()
+        card, notice, people = self.two_people(owner=desk, urgency="routine")
         for (h,) in self._q(
                 "SELECT handle FROM spine.operator_roles WHERE tenant_id = %s "
                 "AND zone IS NULL AND role IN ('on_call','approver')", (T,)):
@@ -728,6 +766,7 @@ class NobodyCanBeNamedThenSomeoneCan(_Campus):
             self.assertIn(e["task_id"], lane, "an unheld follow-up is not "
                           "listed on the lane")
             self.assertIsNone(lane[e["task_id"]]["held_by"])
+        self.plant(desk, policy, {"routine": 240})
         self.roster(DISPATCHER, DISPATCHER)
         out = self.beat(app)
         self.assertEqual(out["last_inch"]["opened"], 0, out)
@@ -741,9 +780,57 @@ class NobodyCanBeNamedThenSomeoneCan(_Campus):
                                  ("none", "named"))
                 self.assertIsNone(second["ended_at"])
                 self.assertEqual(second["from_holding"], first["holding_id"])
+                self.assertEqual((second["ack_window_minutes"],
+                                  second["window_source"]), (240, "policy"))
                 self.assertLessEqual(second["ack_deadline"],
                                      first["ack_deadline"])
                 self.assertEqual(_at(e["ack_due"]), second["ack_deadline"])
+
+
+# ── (1) continued: naming that fails never costs the follow-up ────────────
+class NamingThatFailsStillOpensTheFollowUp(_Campus):
+
+    def test_a_failure_to_name_opens_and_seals_the_follow_up_and_a_later_beat_names_it(
+            self):
+        """The resolver's statement fails while the sweep opens two
+        follow-ups (a fault injected at the resolver, the one seam a
+        database cannot be made to fail at on its own). Each follow-up still
+        opens and is sealed, with none of the holder's four keys; the failure
+        is logged by notice id and names no person; the next beat names the
+        on-call contact, from the follow-up's own opening."""
+        self._seat(ONCALL, "Own On-Call")
+        self.roster(APPROVER, ONCALL)
+        app = self._app("own1041-fails")
+        card, notice, people = self.two_people()
+        with mock.patch.object(owed_module, "_HOLDER",
+                               "SELECT handle, basis FROM spine.no_such_seat"), \
+                self.assertLogs("packages.spine.notify.restore_reach",
+                                "WARNING") as logged:
+            self.end_and_sweep(app)
+        self.assertEqual(len(logged.output), len(people))
+        for line in logged.output:
+            self.assertIn(notice, line)
+            for person in people:
+                self.assertNotIn(person, line, "the log names a person")
+        owed = self.owed(notice)
+        self.assertEqual(set(owed), set(people), "a follow-up was refused "
+                         "for want of a holder")
+        seals = self.opened_seals(notice)
+        for e in owed.values():
+            self.assertEqual((e["held_by"], e["holding_id"]), (None, None))
+            [seal] = seals[e["task_id"]]
+            self.assertEqual(set(seal) & {"holder", "basis",
+                                          "ack_window_minutes",
+                                          "ack_deadline"}, set())
+        self.beat(app)
+        for e in self.owed(notice).values():
+            self.assertEqual((e["held_by"], e["holder_basis"]),
+                             (ONCALL, "on_call_contact"))
+            [held] = self.holdings(e["task_id"])
+            self.assertIsNone(held["from_holding"])
+            self.assertEqual(_at(e["ack_due"]) - _at(e["opened_at"]),
+                             timedelta(minutes=self.window_of(DUTY,
+                                                              "urgent")))
 
 
 # ── (6) two beats at once ──────────────────────────────────────────────────
@@ -847,6 +934,13 @@ class AHolderWhoLeavesStopsHolding(_Campus):
                 self.assertLessEqual(new["ack_deadline"], old["ack_deadline"])
                 self.assertLessEqual(_at(e["ack_due"]),
                                      _at(before[member]["ack_due"]))
+        task = sorted(e["task_id"] for e in self.owed(notice).values())[0]
+        r = self.client(BACKUP).post(
+            f"/api/console/escalations/{task}/resolve",
+            json={"reason": "called the resident and read her the notice"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn(task, self.lane(BACKUP),
+                         "a closed follow-up stays on the holder's lane")
 
 
 # ── (8) a shield seat, another campus's seat ──────────────────────────────
@@ -950,36 +1044,7 @@ class WindowsOnAPolicyThatNamesEveryClass(_Campus):
             notices[urgency] = self.dispatching(
                 node, card, [(ref, "sms", phone, "queued")], owner=self.DESK,
                 urgency=urgency)
-        planted = "meridian-ridge-graph/v1-own1041"
-        prov = Jsonb({"source_document": "own1041 fixture"})
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
-                "ratified_at, note) VALUES (%s,'graph','own1041 fixture',"
-                "'2026-08-05','a policy that names every class')",
-                (planted,))
-            cur.execute(
-                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
-                "ontology_release, compiled_from) VALUES (%s,%s,%s,'{}')",
-                (T, planted, self.ontology))
-            for node, kind, attrs in (
-                    (self.DESK, "duty_seat", {}),
-                    (self.POLICY, "escalation_policy",
-                     {"ack_minutes": self.MINUTES, "sla_minutes": {}})):
-                cur.execute(
-                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
-                    "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance, attrs) VALUES "
-                    "(%s,%s,%s,%s,%s,%s,'asserted_fact',%s,%s)",
-                    (T, planted, self.ontology, node, kind, node, prov,
-                     Jsonb(attrs)))
-            cur.execute(
-                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
-                "ontology_release, edge_type, src_node, dst_node, "
-                "epistemic_class, provenance, attrs) VALUES (%s,%s,%s,"
-                "'governed_by',%s,%s,'asserted_fact',%s,%s)",
-                (T, planted, self.ontology, self.DESK, self.POLICY, prov,
-                 Jsonb({})))
+        self.plant(self.DESK, self.POLICY, self.MINUTES)
         self.end_and_sweep(app)
         for i, urgency in enumerate(URGENCIES):
             with self.subTest(urgency=urgency):
