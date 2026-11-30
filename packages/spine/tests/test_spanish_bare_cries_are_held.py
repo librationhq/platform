@@ -60,6 +60,7 @@ import psycopg  # noqa: E402
 from packages.spine.intake import damper  # noqa: E402
 from packages.spine.intake import intake as intake_module  # noqa: E402
 from packages.spine.intake import tripwire  # noqa: E402
+from packages.spine.pii import ALLOWED_PHONE  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_governed_handoff as gh  # noqa: E402
 from packages.spine.tests import test_living_loop as living  # noqa: E402
@@ -161,8 +162,12 @@ _BENIGN = (
 
 
 def _numbers(first):
-    """555-01xx numbers, one per text, starting at 01`first`."""
-    return ("+120155501%02d" % n for n in range(first, 100))
+    """555-01xx numbers, one per text, starting at 01`first`; each is checked
+    against the fiction range the register reads (`pii.ALLOWED_PHONE`)."""
+    for n in range(first, 100):
+        number = "+1201555" + "01%02d" % n
+        assert ALLOWED_PHONE.search(number.encode()), "not a fictional number"
+        yield number
 
 
 class SpanishBareCriesAreHeldAndPaged(unittest.TestCase):
