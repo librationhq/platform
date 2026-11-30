@@ -59,10 +59,15 @@ class TheCureAttackedRoundThree(unittest.TestCase):
         EXPECTED_FAILURE_PATH: packages/spine/tests/test_completion_walk.py
         EXPECTED_FAILURE_PATH: packages/spine/tests/walk_case.py
         """
-        self.assertIn("you should have been covered", self.run_.tb.get(
-            "4c", ""), "the break did not reach her page")
-        self.assertRed("4c", "the seat answered covered and her page tells "
-                       "her a correction follows; that is not #635's gap")
+        # (2026-11-26, #635's first slice: ~~"you should have been
+        # covered"~~; ~~"the seat answered covered and her page tells her a
+        # correction follows; that is not #635's gap"~~: step 4c answers
+        # `handling_stands` and asserts the answer her page shows is it)
+        self.assertIn("the way your report was handled was wrong",
+                      self.run_.tb.get("4c", ""),
+                      "the break did not reach her page")
+        self.assertRed("4c", "the seat answered that her report was handled "
+                       "right and her page tells her it was handled wrong")
 
     @unittest.expectedFailure
     def test_R4_a_filed_delivery_answered_not_yet_processed(self):
