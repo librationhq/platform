@@ -184,9 +184,9 @@ it('keeps A’s emergency visible while B is sending, and then presents B’s ow
   await act(async () => nextReport.resolve(response({ ...returned(second), emergency_redirect: true })))
   const main = screen.getByRole('main')
   expect(within(main).getByRole('link', {name: statusLink}).getAttribute('href')).toBe('/r/' + second)
-  expect(document.activeElement).toBe(within(main).getByRole('heading', {name: heading}))
   const previous = screen.getByRole('region', {name: heading})
   expect(within(previous).getByRole('link', {name: statusLink}).getAttribute('href')).toBe('/r/' + first)
+  expect(document.activeElement).toBe(within(previous).getByRole('link', {name: '555-0199 (demo)'}))
   expect(seals.map(s => [s.path, s.token])).toEqual([
     ['/api/reports/' + firstId + '/deflection-rendered', first + '-render'],
     ['/api/reports/' + secondId + '/deflection-rendered', second + '-render'],
@@ -277,6 +277,7 @@ describe.each(['admitted', 'queued', 'failed'] as const)('when the newer ordinar
     const expectedStatus = { admitted: 'Received.', queued: 'Received, and waiting in line.', failed: 'We could not confirm' }
     expect(status.textContent).toContain(expectedStatus[outcome])
     expect(safetyPhone.isConnected).toBe(true)
-    expect(document.activeElement).toBe(usingWarning ? safetyPhone : status)
+    expect(document.activeElement).toBe(usingWarning ? safetyPhone
+      : outcome === 'admitted' ? status : within(status).getByRole('link', {name: '555-0100 (demo)'}))
   })
 })

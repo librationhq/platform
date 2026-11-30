@@ -66,9 +66,42 @@ type AppealNotice = { attempt: AppealAttempt; reply: Contest | 'sending' | 'fail
 // One render seal per card; `show` reaches the warning now on screen.
 type Seal = { pending: boolean; confirmed: boolean; show: (state: 'confirmed' | 'failed') => void }
 
-// Who is typing, or is using another emergency control, keeps her place.
-function mayMoveFocus(active: Element | null) {
-  return !active?.closest('textarea, input, select, [contenteditable], .deflection, .safety-line')
+// The page never moves focus off a control that calls for help (any
+// telephone link, and anything in a warning or the standing line), nor off
+// a field she is typing in. Every focus the page moves goes through
+// placeFocus, which applies that rule.
+// `sentFrom` is the field a report was just sent from: it was disabled
+// while the report was out, so she was not typing in it.
+function holdsHer(el: Element | null, sentFrom: Element | null) {
+  if (!el || el === el.ownerDocument.body) return false
+  if (el.closest('a[href^="tel:"], .deflection, .safety-line')) return true
+  const field = el.closest<HTMLElement>('textarea, input, select, [contenteditable]')
+  return field !== null && field !== sentFrom && !field.matches(':disabled')
+}
+// Where a telephone link belongs, so that the same link can be found again
+// when the page draws its surface anew: a warning (by its receipt), or her
+// report's status. Other links are never drawn anew by this page.
+function callScope(el: Element) {
+  const warning = el.closest('.deflection')
+  if (warning) return 'warning ' + (warning.querySelector('a[href^="/r/"]')?.getAttribute('href') ?? '')
+  return el.closest('[id="report-status"]') ? 'status' : null
+}
+type LastCall = { el: Element; href: string; scope: string | null }
+// Focus the target unless she is held where she is. If the telephone link
+// she was on was just drawn anew, she is put back on the same link instead.
+function placeFocus(target: HTMLElement, last: LastCall | null, sentFrom: Element | null = null) {
+  const doc = target.ownerDocument
+  if (holdsHer(doc.activeElement, sentFrom)) return false
+  if (last?.scope && !last.el.isConnected) {
+    const same = [...doc.querySelectorAll<HTMLElement>('a[href^="tel:"]')]
+      .find(link => link.getAttribute('href') === last.href && callScope(link) === last.scope)
+    if (same) {
+      same.focus()
+      return false
+    }
+  }
+  target.focus()
+  return true
 }
 
 export function ReportPage() {
@@ -92,6 +125,20 @@ export function ReportPage() {
   // One card, one seal, even when its warning moves on the page.
   const [seals] = useState(() => new Map<string, Seal>())
   const statusRef = useRef<HTMLDivElement>(null)
+  // The telephone link she last moved to, kept so that a link the page
+  // draws anew under her can be found again.
+  const lastCall = useRef<LastCall | null>(null)
+  useEffect(() => {
+    const noted = (event: FocusEvent) => {
+      const link = event.target instanceof Element ? event.target.closest('a[href^="tel:"]') : null
+      lastCall.current = link
+        ? { el: link, href: link.getAttribute('href') ?? '', scope: callScope(link) } : null
+    }
+    document.addEventListener('focusin', noted)
+    return () => { document.removeEventListener('focusin', noted) }
+  }, [])
+  const place = (target: HTMLElement) => placeFocus(target, lastCall.current)
+  const reportField = useRef<HTMLTextAreaElement>(null)
   const [completion, setCompletion] = useState(0)
   const responseLatch = useRef(false)
   const [responseElevated, setResponseElevated] = useState(false)
@@ -257,11 +304,7 @@ export function ReportPage() {
   useEffect(() => {
     if (completion > 0 && (state === 'done' || state === 'failed')) {
       const status = statusRef.current
-      // A member may already be using a warning or the standing emergency
-      // guidance; Enter on its 911 link must still call.
-      if (status && !status.ownerDocument.activeElement?.closest('.deflection, .safety-line')) {
-        status.focus()
-      }
+      if (status) placeFocus(status, lastCall.current, reportField.current)
     }
   }, [completion, state])
 
@@ -272,7 +315,7 @@ export function ReportPage() {
   const warnings = appealGuidance.map(item => (
     <Deflection key={item.attempt.number} reportId={item.reportId} queued={item.queued}
                 receipt={item.attempt.receipt} renderToken={item.renderToken} appeal
-                seals={seals}
+                seals={seals} place={place}
                 secondary={!currentAppealGuidance || item.attempt !== contestAttempt.current} />
   ))
   // The receipt on screen tells its own outcome in its status; every other
@@ -300,7 +343,7 @@ export function ReportPage() {
         queued={result.disposition === 'queued'}
         receipt={result.receipt}
         renderToken={result.render_token}
-        seals={seals}
+        seals={seals} place={place}
       />}
       {warnings}
       {earlierAppeals}
@@ -338,6 +381,7 @@ export function ReportPage() {
         <label htmlFor="content">What is happening, and where?</label>
         <textarea
           id="content"
+          ref={reportField}
           required
           rows={5}
           maxLength={20000}
@@ -489,6 +533,7 @@ function Deflection({
   appeal = false,
   secondary = false,
   seals,
+  place,
 }: {
   reportId: string | null
   queued: boolean
@@ -497,6 +542,7 @@ function Deflection({
   appeal?: boolean
   secondary?: boolean
   seals: Map<string, Seal>
+  place: (target: HTMLElement) => boolean
 }) {
   // §5.8: the deflection RENDERED — confirm that render. The seal
   // fires from the render effect, never from the submit path: a seal for
@@ -519,11 +565,8 @@ function Deflection({
   useEffect(() => {
     const heading = headingRef.current
     if (focused.current || !heading) return
-    // A later warning is read first but takes her place only when she is
-    // not typing and not using another emergency control.
-    if (secondary && !mayMoveFocus(heading.ownerDocument.activeElement)) return
-    focused.current = true
-    heading.focus()
+    // A direction is read first; it takes her place only by the page's rule.
+    if (place(heading)) focused.current = true
   }, [secondary])
 
   async function confirmRender(retry = false) {
