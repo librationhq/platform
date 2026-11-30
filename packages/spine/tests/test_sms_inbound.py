@@ -1324,8 +1324,8 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         staged = [self._received(card) for card in cards]
         self.assertEqual(
             [(s.get("reserved_word"), s["tripwire"]["hit"]) for s in staged],
-            [({"version": "v1.15", "hit": True}, False)] * 3
-            + [({"version": "v1.15", "hit": False}, False)])
+            [({"version": "v1.16", "hit": True}, False)] * 3
+            + [({"version": "v1.16", "hit": False}, False)])
         self.assertEqual([s["provenance"].get("sms_keyword") for s in staged],
                          ["HELP", "HELP", None, None])
         # 4. the operator's queue: the emergency lane three times, then normal
