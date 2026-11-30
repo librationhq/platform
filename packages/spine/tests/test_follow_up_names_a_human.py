@@ -1184,6 +1184,11 @@ class TheHoldingIsKept(_Campus):
         refused("UPDATE spine.last_inch_holders SET ack_deadline = "
                 "ack_deadline - interval '1 minute' WHERE holding_id = %s",
                 (hid,))
+        # …and an end that carries a changed deadline with it is still a
+        # rewrite: the end is admitted only with every other column as it was
+        refused("UPDATE spine.last_inch_holders SET ended_at = now(), "
+                "ended_reason = 'named', ack_deadline = ack_deadline - "
+                "interval '1 minute' WHERE holding_id = %s", (hid,))
         app.execute("UPDATE spine.last_inch_holders SET ended_at = now(), "
                     "ended_reason = 'named' WHERE holding_id = %s", (hid,))
         refused("UPDATE spine.last_inch_holders SET ended_at = now(), "
