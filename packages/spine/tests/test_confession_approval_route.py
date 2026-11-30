@@ -148,9 +148,11 @@ class ConfessionApprovalPayload(unittest.TestCase):
     def approval(self, harm, **extra):
         conn = MagicMock()
         cur = conn.cursor.return_value.__enter__.return_value
+        # #493: the newest snapshot is read again under the locks, where the
+        # artifact the approval seals is derived
         cur.fetchone.side_effect = [
             (CARD, 0, "draft", harm, None), ("snapshot",),
-            ("open",), (APPROVAL,),
+            ("open",), ("snapshot",), (APPROVAL,),
         ]
         cur.rowcount = 1
         locked = SimpleNamespace(card_id=CARD, audience_idx=0,
