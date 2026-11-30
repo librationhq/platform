@@ -841,18 +841,131 @@ class DependencyLocks(Tmp):
         put(self.dir, f"{suite.TESTS}/db_util.py", self.service)
         import dependencies
         self.dependencies = dependencies
-        put(self.dir, "road/requirements.txt", self.options + self.pin)
+        for name in dependencies.LOCKS:
+            put(self.dir, name, self.options + self.pin)
         self.images = "FROM node:26-slim@sha256:" + "a" * 64 + " AS console\nFROM python:3.14-slim@sha256:" + "b" * 64 + "\n"
         put(self.dir, "Dockerfile", self.images)
 
     def test_every_python_pin_requires_a_hash(self):
         self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
-        path = "road/requirements.txt"
-        put(self.dir, path, self.options + self.pin + "another-example==2.0\n")
-        verdict, message = self.dependencies.check_locks(self.dir)
-        self.assertEqual(verdict, "FAIL")
-        self.assertIn(path, message)
-        self.assertIn("hash", message)
+        for path in self.dependencies.LOCKS:
+            with self.subTest(path=path):
+                put(self.dir, path, self.options + self.pin + "another-example==2.0\n")
+                verdict, message = self.dependencies.check_locks(self.dir)
+                put(self.dir, path, self.options + self.pin)
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn(path, message)
+                self.assertIn("hash", message)
+
+    def test_actual_image_inventory_must_match_the_runtime_lock(self):
+        import shipping_image
+        expected = {"example": "1.0", "test-pkg": "2"}
+        installed = [["Example", "1.0"], ["Test_Pkg", "2"], ["pip", "26"]]
+        shipping_image.check_inventory(expected, installed)
+        for wrong in (installed[1:], installed + [["httpx", "1"]], [["Example", "9"], *installed[1:]],
+                      [*installed, ["example", "1.0"]]):
+            with self.subTest(wrong=wrong), self.assertRaises(shipping_image.PackageMismatch):
+                shipping_image.check_inventory(expected, wrong)
+
+    def test_image_wheel_receipts_require_each_exact_locked_artifact(self):
+        import shipping_image
+        wheel = "a" * 64
+        expected = {"example": ("1", {wheel})}
+        shipping_image.check_receipt(expected, [["Example", "1", wheel]])
+        for receipt in (None, [], [["example", "2", wheel]], [["example", "1", "b" * 64]],
+                        [["example", "1", wheel], ["example", "1", wheel]]):
+            with self.subTest(receipt=receipt), self.assertRaises(ValueError):
+                shipping_image.check_receipt(expected, receipt)
+
+    def test_exported_image_and_external_bases_are_bound_by_build_provenance(self):
+        import shipping_image
+
+        image = "sha256:" + "d" * 64
+        sources = self.dependencies.external_images(self.images)
+        materials = [
+            {"uri": "pkg:docker/node@26-slim?platform=linux%2Famd64", "digest": {"sha256": "a" * 64}},
+            {"uri": "pkg:docker/docker.io/library/python@3.14-slim", "digest": {"sha256": "b" * 64}},
+        ]
+        predicate = {"buildType": "https://mobyproject.org/buildkit@v1", "materials": materials}
+        metadata = {"containerimage.config.digest": image, "buildx.build.provenance": predicate}
+        shipping_image.check_build_bases(sources, image, metadata)
+        definition = {
+            "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+            "resolvedDependencies": materials,
+        }
+        shipping_image.check_build_bases(sources, image, {
+            "containerimage.config.digest": image,
+            "buildx.build.provenance/linux/amd64": {"buildDefinition": definition},
+        })
+        mismatched = {**materials[1], "digest": {"sha256": "e" * 64}}
+        for reason, wrong in (
+            ("provenance", {"containerimage.config.digest": image}),
+            ("provenance", {**metadata, "buildx.build.provenance": {}}),
+            ("base", {**metadata, "buildx.build.provenance": {**predicate, "materials": materials[:1]}}),
+            ("base", {**metadata, "buildx.build.provenance": {**predicate, "materials": [materials[0], mismatched]}}),
+            ("image ID", {**metadata, "containerimage.config.digest": "sha256:" + "e" * 64}),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                shipping_image.check_build_bases(sources, image, wrong)
+
+    def test_manifest_export_requires_an_immutable_local_image_before_runtime_proof(self):
+        import shipping_image
+
+        export = "sha256:" + "d" * 64
+        loaded = "sha256:" + "e" * 64
+        control = "sha256:" + "f" * 64
+        materials = [
+            {"uri": "pkg:docker/node@26-slim?platform=linux%2Famd64", "digest": {"sha256": "a" * 64}},
+            {"uri": "pkg:docker/python@3.14-slim?platform=linux%2Famd64", "digest": {"sha256": "b" * 64}},
+        ]
+        receipt = {
+            "containerimage.digest": export,
+            "containerimage.descriptor": {"digest": export},
+            "buildx.build.provenance": {"buildType": shipping_image.BUILDKIT_V02, "materials": materials},
+        }
+        installed = ([("example", "1.0")], [("example", "1.0", "a" * 64)])
+        for link in ("descriptor", "digest reference", "unresolved"):
+            release_tag = None
+
+            def docker(*args, **kwargs):
+                nonlocal release_tag
+                if args[:2] == ("buildx", "build"):
+                    self.assertIn("--load", args)
+                    release_tag = args[args.index("-t") + 1]
+                    put(self.dir, args[args.index("--iidfile") + 1], export + "\n")
+                    put(self.dir, args[args.index("--metadata-file") + 1], json.dumps(receipt))
+                elif args[0] == "build":
+                    put(self.dir, args[args.index("--iidfile") + 1], control + "\n")
+                elif args[:2] == ("image", "inspect"):
+                    fmt, ref = args[3:]
+                    if (fmt, ref) == ("{{.Id}}", release_tag):
+                        return subprocess.CompletedProcess(args, 0, loaded + "\n")
+                    if link == "descriptor" and (fmt, ref) == ("{{.Descriptor.Digest}}", loaded):
+                        return subprocess.CompletedProcess(args, 0, export + "\n")
+                    qualified = release_tag.rsplit(":", 1)[0] + "@" + export
+                    if link == "digest reference" and (fmt, ref) == ("{{.Id}}", qualified):
+                        return subprocess.CompletedProcess(args, 0, loaded + "\n")
+                    raise subprocess.CalledProcessError(1, args)
+                else:
+                    self.assertIn(args[:2], (("image", "rm"), ("network", "create"), ("network", "rm")))
+                return subprocess.CompletedProcess(args, 0)
+
+            with (self.subTest(link=link), patch.object(shipping_image, "docker", side_effect=docker),
+                  patch.object(shipping_image, "installed", side_effect=[([], None)] + [installed] * 4) as inventory,
+                  patch.object(shipping_image, "serves", side_effect=[(False, "exited", 0)] * 2
+                               + [(True, "running", 0)] * 2) as health,
+                  contextlib.redirect_stdout(io.StringIO()) as transcript):
+                if link == "unresolved":
+                    with self.assertRaisesRegex(ValueError, "not bound to the locally loaded image"):
+                        shipping_image.verify(self.dir)
+                    inventory.assert_not_called()
+                    health.assert_not_called()
+                    self.assertNotIn("PASS release base provenance", transcript.getvalue())
+                else:
+                    shipping_image.verify(self.dir)
+                    inventory.assert_called_with(loaded)
+                    self.assertEqual(health.call_args.args[:2], (loaded, loaded))
+                    self.assertIn("PASS release base provenance " + export, transcript.getvalue())
 
     def test_each_base_image_needs_a_digest(self):
         for digest in ("a" * 64, "b" * 64):
@@ -885,6 +998,19 @@ class DependencyLocks(Tmp):
             fh.write(dockerfile.encode())
         self.assertEqual(self.dependencies.external_images(dockerfile), [python])
         self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+
+    def test_declared_bases_support_spacing_and_stage_names(self):
+        node, python = self.dependencies.external_images(self.images)
+        dockerfile = f"  FrOm\t{node} AS console\n\tFROM {python}\nFROM console AS final\n"
+        self.assertEqual(self.dependencies.external_images(dockerfile), [node, python])
+        put(self.dir, "Dockerfile", dockerfile)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+
+    def test_dockerfile_requires_ordinary_indentation(self):
+        put(self.dir, "Dockerfile", self.images + "\N{EM SPACE}RUN echo example\n")
+        status, detail = self.dependencies.check_locks(self.dir)
+        self.assertEqual(status, "FAIL")
+        self.assertIn("indentation", detail)
 
     def test_dockerfile_refuses_unsupported_instruction_forms(self):
         for instruction, expected in (
@@ -1350,7 +1476,8 @@ class Fast(Tmp):
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
             put(tree, "road/path_map.toml", fh.read())
         put(tree, ".github/CODEOWNERS", codeowners.render(tier.load_map()))
-        put(tree, "road/requirements.txt", DependencyLocks.options + DependencyLocks.pin)
+        for path in ("road/requirements.txt", "packages/spine/requirements-runtime.txt"):
+            put(tree, path, DependencyLocks.options + DependencyLocks.pin)
         put(tree, f"{suite.TESTS}/db_util.py", DependencyLocks.service)
         put(tree, "Dockerfile", "FROM node:26-slim@sha256:" + "a" * 64 + "\n"
             + "FROM python:3.14-slim@sha256:" + "b" * 64 + "\n")
@@ -1737,7 +1864,7 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 5), ("checks.yml", 14)):
+        for name, scripts in (("road.yml", 5), ("checks.yml", 15)):
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -1746,6 +1873,40 @@ class Workflows(Tmp):
             self.assertEqual(len(re.findall(r"^permissions: \{\}$", text, re.M)), 1, name)
             for script in runs:  # a shell variable is always inside double quotes
                 self.assertNotIn("$", re.sub(r'"[^"]*"', "", script), script)
+
+    def test_the_required_hosted_fixed_job_verifies_the_shipping_image_after_the_shared_phases(self):
+        text = workflow("checks.yml")
+        jobs = re.split(r"(?m)^  ([\w-]+):[ \t]*\n", text.split("\njobs:\n", 1)[1])
+        self.assertEqual(jobs[1::2].count("fixed"), 1)
+        self.assertEqual(jobs[1::2].count("checks"), 1)
+        named_jobs = dict(zip(jobs[1::2], jobs[2::2], strict=True))
+        fixed = named_jobs["fixed"]
+        fixed_header = fixed.split("\n    steps:\n", 1)[0].splitlines()
+        self.assertIn("    if: needs.tier.outputs.run_fixed == 'true'", fixed_header)
+        self.assertIn("    runs-on: ubuntu-latest", fixed_header)
+        self.assertFalse(any(line.startswith("    continue-on-error:") for line in fixed_header))
+        fixed_steps = steps(fixed)
+        shipping = [[line for line in step if line.strip()] for step in fixed_steps
+                    if run_of(step) == "python3 road/shipping_image.py ."]
+        self.assertEqual(shipping, [["      - name: Verify the built shipping image",
+                                      "        run: python3 road/shipping_image.py ."]])
+        self.assertEqual([run_of(step) for step in fixed_steps if run_of(step)][-3:],
+                         ["python3 road/suite.py fixed --tree .", "npx vitest run", "python3 road/shipping_image.py ."])
+        aggregate = named_jobs["checks"]
+        aggregate_header = aggregate.split("\n    steps:\n", 1)[0].splitlines()
+        self.assertIn("    needs: [tier, fast, suite, fixed]", aggregate_header)
+        self.assertIn("    if: always()", aggregate_header)
+        self.assertFalse(any(line.startswith(("    continue-on-error:", "    defaults:")) for line in aggregate_header))
+        verdict = "python3 road/decide.py verdict --jobs fast,suite,fixed"
+        aggregate_steps = steps(aggregate)
+        verdict_steps = [[line for line in step if line.strip()] for step in aggregate_steps if run_of(step) == verdict]
+        self.assertEqual(verdict_steps, [[
+            "      - name: Did every needed job pass?",
+            "        env:",
+            "          NEEDS: ${{ toJSON(needs) }}",
+            "        run: " + verdict,
+        ]])
+        self.assertEqual(run_of(aggregate_steps[-1]), verdict)
 
     def test_where_the_changes_code_runs_no_checkout_keeps_its_credentials(self):
         checkouts = [step for step in steps(workflow("checks.yml")) if any("uses: actions/checkout@" in line for line in step)]

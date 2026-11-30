@@ -52,6 +52,7 @@ import re
 import shutil
 import sys
 import tempfile
+import tomllib
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -784,72 +785,20 @@ class HealthSeam(unittest.TestCase):
 
 
 class DockerfileDeclaration(unittest.TestCase):
-    """The image's pins, held to the declaration they mirror.
-
-    §III.1 asks for *"the four pinned deps from
-    `packages/spine/pyproject.toml`"*, and the Dockerfile spells them again
-    because pip cannot read that file without a build backend — the same
-    duplication `.github/workflows/ai-code-gates.yml` already carries. A
-    duplicated pin drifts silently and is discovered in production, so it is
-    held here instead. No database, no docker daemon: this reads two files.
-    """
-
-    def _pins(self, text):
-        return set(re.findall(r'"([A-Za-z0-9_.\[\]-]+==[0-9][^"]*)"', text))
+    """The declared runtime dependencies and the documented service commands."""
 
     def test_the_Dockerfiles_pins_MATCH_the_declared_dependencies(self):
-        pyproject = (REPO / "packages" / "spine" / "pyproject.toml"
-                     ).read_text(encoding="utf-8")
-        # `[project] dependencies` only — the `test` extra is deliberately
-        # absent from the runtime image.
-        # Split on "\n]" and not on "]" — the first `]` in this block is
-        # inside `psycopg[binary]`, which truncated the parse to nothing and
-        # made this witness pass a set of zero pins against a set of zero
-        # pins. It was caught on the first run; it is written down because a
-        # parser that reads NOTHING is the failure mode a drift witness dies
-        # of, and this one nearly shipped that way.
-        declared = self._pins(
-            pyproject.split("dependencies = [")[1].split("\n]")[0])
-        self.assertEqual(len(declared), 4, f"expected 4 runtime deps: "
-                                           f"{sorted(declared)}")
-        image = self._pins((REPO / "Dockerfile").read_text(encoding="utf-8"))
-        self.assertEqual(
-            image, declared,
-            "the Dockerfile's pins and pyproject.toml's have drifted — the "
-            "deployed image would run a different spine than every witness "
-            "did. Move both, in one commit, or neither.")
+        project = tomllib.loads((REPO / "packages/spine/pyproject.toml").read_text())["project"]
+        declared = set(project["dependencies"])
+        self.assertEqual({item.partition("==")[0] for item in declared},
+                         {"psycopg[binary]", "fastapi", "uvicorn", "procrastinate"})
+        lock = (REPO / "packages/spine/requirements-runtime.txt").read_text()
+        self.assertLessEqual(declared, set(re.findall(r"^(\S+==\S+)\s", lock, re.M)))
 
     def test_the_test_only_dep_is_NOT_INSTALLED_in_the_image(self):
-        """Asserted on the INSTALLED PINS, not on the file's text: the
-        Dockerfile's comment names `httpx` in order to explain why it is
-        absent, and a witness that read raw text would fail on the sentence
-        that documents the very thing it is checking.
-
-        **RE-GRADED (the A-pass, 2026-08-21). THE OLD EXPECTATION WAS THE
-        PIN SET ALONE, AND IT WAS VACUOUS FOR THE SAME DEP IN ANOTHER
-        SHAPE.** `_pins` only matches a DOUBLE-QUOTED `name==version`, so
-        `pip install ... httpx==0.28.1` written unquoted — which pip
-        installs exactly the same — left the set unchanged. DRIVEN: the
-        unquoted install returned **OK**, with httpx really in the image.
-        The scope was the fix, not the regex: the ban is now read off the
-        `RUN pip install` BLOCK, where the comment above it cannot reach and
-        no quoting convention can hide a dep.
-        """
-        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
-        installed = self._pins(image)
-        self.assertFalse(
-            [p for p in installed if p.startswith("httpx")],
-            "`httpx` is `[project.optional-dependencies].test`; nothing in "
-            "packages/ imports it at runtime, and a production image carrying "
-            "its test tooling is attack surface wearing convenience's clothes")
-        # The install block: everything from the RUN to the blank line that
-        # ends its backslash continuations. The explanatory comment sits
-        # ABOVE the RUN, so it is outside this slice by construction.
-        block = image.split("RUN pip install", 1)[1].split("\n\n", 1)[0]
-        self.assertNotIn(
-            "httpx", block,
-            "`httpx` is installed by the runtime image's pip line — quoted "
-            "or not, pinned or not, it is in the deployed image")
+        """The hosted image check also compares every actual installed distribution with this lock."""
+        lock = (REPO / "packages/spine/requirements-runtime.txt").read_text()
+        self.assertNotRegex(lock, r"(?mi)^\s*httpx(?:\[.*?\])?\s*==")
 
     def test_the_image_runs_as_NON_ROOT(self):
         """§III.1, verbatim: *"runs as non-root"*. Asserted on the file
@@ -880,40 +829,14 @@ class DockerfileDeclaration(unittest.TestCase):
                            image.rindex("COPY --from=console"))
 
     def test_the_THREE_commands_ride_ONE_image(self):
-        """The runbook's whole reason for one image: *"what the API runs is
-        byte-identical to what the workers run"*. That is a property of this
-        file having no role switch in it — one CMD, and two documented
-        overrides.
-
-        **RE-GRADED (the A-pass, 2026-08-21). THE OLD EXPECTATION WAS THREE
-        `assertIn(command, image)` CALLS, AND ALL THREE WERE SATISFIED BY
-        THE HEADER COMMENT.** The CMD is exec-form (`["uvicorn",
-        "packages.spine.api.app:app", …]`), so the space-separated string
-        `uvicorn packages.spine.api.app:app` never appears in the directive
-        at all — only in the prose at the top of the file. DRIVEN: replacing
-        the CMD wholesale with `["python3", "-m", "http.server"]` returned
-        **OK**. The default command is now read off the CMD LINE. The two
-        worker commands stay comment assertions because a comment is all
-        they are — they are documented overrides, not directives — and this
-        docstring says so rather than letting three identical-looking
-        assertions imply three identical-strength checks.
+        """Keep the three documented commands and the single-image role declaration.
+        The fixed job starts the final image with its untouched default and reads the API over HTTP.
         """
         image = (REPO / "Dockerfile").read_text(encoding="utf-8")
-        cmd = re.search(r"(?m)^CMD .*$", image)
-        self.assertIsNotNone(cmd, "the image declares no CMD")
-        self.assertIn(
-            '"uvicorn", "packages.spine.api.app:app"', cmd.group(0),
-            "the DEFAULT command is not the API — the three services no "
-            "longer differ by argv alone")
-        # Documented overrides, and only documented: `docker run … <cmd>`.
-        # The door's B1: the CMD-line read above is the teeth; the header's
-        # documented commands stay asserted too, ALL THREE — the re-grade
-        # had dropped the API's prose line and lost that catch.
         for command in ("uvicorn packages.spine.api.app:app",
                         "python3 -m packages.spine.worker",
                         "python3 -m packages.spine.intake.worker"):
             self.assertIn(command, image)
-        self.assertEqual(len(re.findall(r"(?m)^CMD ", image)), 1)
         self.assertEqual(len(re.findall(r"(?m)^ARG ", image)), 0,
                          "a build ARG that selects a role would give three "
                          "images built alike where the runbook asked for one "
