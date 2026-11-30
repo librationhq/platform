@@ -49,6 +49,11 @@
 #   F7 also covers the arms beside the routed one (round two): the waiting
 #       card's birth age and an assignment's deadline stay on the
 #       database's clock whatever clock the beat is passed.
+#   F10 (round three) a started worker's arm compares its deadline with a
+#       clock read before its own statement (at the organ's start, or the
+#       beat's): a deadline that passes while an earlier arm runs waits one
+#       more beat. Named and witnessed for every arm of the stale organ in
+#       the table at the end of this module.
 #
 # The clocks are offsets from the database's own clock, read at the start
 # of each test (thirty days either side), so no test depends on the date it
@@ -58,6 +63,8 @@
 import os
 import pathlib
 import sys
+import threading
+import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -68,7 +75,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 from psycopg.types.json import Jsonb  # noqa: E402
 
-from packages.spine import worker  # noqa: E402
+from packages.spine import escalation, worker  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.triage.ratify import ratify  # noqa: E402
 
@@ -99,8 +106,12 @@ def _after_hours(_moment):
     return "after_hours"
 
 
-class RouteDeadlineOneClock(unittest.TestCase):
-    """Routing and the stale sweep read one clock: the beat's."""
+class _Campus(unittest.TestCase):
+    """A fictional campus of its own per test, and the public entries every
+    witness here reads through. No test of its own."""
+
+    #: The campus policy's window for the band, in minutes (`WINDOW`).
+    WINDOW_MINUTES = 20
 
     @classmethod
     def setUpClass(cls):
@@ -130,6 +141,9 @@ class RouteDeadlineOneClock(unittest.TestCase):
     def setUp(self):
         """One campus per test, so a beat in one test never routes, sweeps
         or pages another test's card."""
+        self._new_campus()
+
+    def _new_campus(self):
         n = uuid.uuid4().hex[:12]
         self.tenant = str(uuid.UUID(f"00000000-0000-4000-8000-{n}"))
         release = f"zz-witness-1055-{n}/v1"
@@ -154,7 +168,8 @@ class RouteDeadlineOneClock(unittest.TestCase):
                     (ASSET, "asset", {}),
                     (DESK, "duty_seat", {}),
                     (POLICY, "escalation_policy",
-                     {"ack_minutes": {BAND: 20}, "sla_minutes": {BAND: 240}})):
+                     {"ack_minutes": {BAND: self.WINDOW_MINUTES},
+                      "sla_minutes": {BAND: 240}})):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -306,6 +321,11 @@ class RouteDeadlineOneClock(unittest.TestCase):
             self.assertEqual(out["page"]["pages_sent"], 1, out["page"])
             self.assertEqual([k for _, k in self._pages(card)],
                              [ROUTED_KIND])
+
+
+
+class RouteDeadlineOneClock(_Campus):
+    """Routing and the stale sweep read one clock: the beat's."""
 
     # -- F1, F3, F4: a passed clock behind the database's -------------------
 
@@ -470,6 +490,328 @@ class RouteDeadlineOneClock(unittest.TestCase):
         with self.subTest("nobody was paged"):
             self.assertEqual(self._pages(waiting) + self._pages(card), [])
             self.assertEqual(out["page"]["pages_sent"], 0, out["page"])
+
+
+# -- F10 (round three): every arm reads its "now" at its own statement --------
+#
+# On main every arm of the stale organ read the database's clock at its own
+# statement. The table holds each arm's predecessor open with a row lock (or, before the
+# first arm, a table lock on the organ's own policy read) from a second
+# session, sees the beat wait on it through `pg_blocking_pids`, and releases
+# it only once the arm's deadline has passed on both clocks the process has
+# (the database's and the host's). The arm must act on that same beat.
+# Nothing waits on the machine's speed: the waits below are bounds on a
+# construction that must hold, and a construction that does not hold fails.
+
+#: How far ahead of the database's clock each row's deadline is set: room for
+#: the started beat to reach the held lock before the deadline passes (the
+#: row asserts it did).
+AHEAD = timedelta(seconds=10)
+#: Bounds on each wait, so a construction that does not hold fails loudly.
+BLOCK_WAIT_S = 60
+PASS_WAIT_S = 180
+#: The two writes of `escalation.open_task`, either of which waits on a held
+#: card row (the task's key on the card, or the card's waiting axis).
+OPEN_TASK = ("INSERT INTO spine.escalation_tasks",
+             "UPDATE spine.cards SET stale_pending")
+#: The organ's own policy read (`escalation._clock_minutes`), its first
+#: statement that a table lock holds.
+POLICY_READ = ("SELECT value FROM spine.send_policy WHERE policy_key",)
+
+
+class EveryArmReadsItsClockAtItsOwnStatement(_Campus):
+    """F10: for every arm of the stale organ, a deadline that passes while
+    the organ is held open BEFORE that arm's statement is acted on by the
+    same started beat, as on main."""
+
+    WINDOW_MINUTES = 1
+
+    # -- the fixtures each row builds (the database's own tables) ------------
+
+    def _db_clock(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp()")
+            return cur.fetchone()[0]
+
+    def _policy(self, key):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT value FROM spine.send_policy WHERE "
+                        "policy_key = %s ORDER BY version DESC LIMIT 1",
+                        (key,))
+            return cur.fetchone()[0]
+
+    def _card(self, base, *, born=None):
+        with self.conn.cursor() as cur:
+            if base == "active":
+                cur.execute(
+                    "INSERT INTO spine.cards (tenant_id, base, resolve, "
+                    "protect) VALUES (%s, 'active', 'owner_assigned', "
+                    "'impact_assessing') RETURNING card_id", (self.tenant,))
+            else:
+                cur.execute(
+                    "INSERT INTO spine.cards (tenant_id, base) VALUES "
+                    "(%s, %s) RETURNING card_id", (self.tenant, base))
+            card = str(cur.fetchone()[0])
+            if born is not None:
+                cur.execute("UPDATE spine.cards SET created_at = %s "
+                            "WHERE tenant_id = %s AND card_id = %s",
+                            (born, self.tenant, card))
+        return card
+
+    def _draft(self, card, created_at):
+        """An unclassified draft notice (the urgent clock), made at
+        `created_at`."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, "
+                "audience_idx) VALUES (%s, %s, 0) ON CONFLICT DO NOTHING",
+                (self.tenant, card))
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+                "owner_ref, urgency) VALUES (%s, %s, 0, 'ops-lead', NULL) "
+                "RETURNING notice_id", (self.tenant, card))
+            notice = cur.fetchone()[0]
+            cur.execute("UPDATE spine.notices SET created_at = %s "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (created_at, self.tenant, notice))
+
+    def _assigned(self, deadline):
+        """A routed card a seat assigned, to be acknowledged by `deadline`."""
+        from packages.spine.assign.store import assign_card
+        card = self._card("active")
+        assign_card(self.conn, tenant_id=self.tenant, card_id=card,
+                    assignee_ref=SEAT, assigned_by="dispatch.zz-1055",
+                    ack_deadline=deadline, now=deadline - timedelta(hours=1))
+        return card
+
+    def _claimed(self):
+        """A manual emergency episode a named human claimed, through the
+        product's own doors: a web danger report (the intake), its card
+        three minutes old (`test_overlay_release`'s W-J6-3 fixture), one
+        beat that takes it, and the seat's claim at the console. Returns
+        the card and the moment the claimed owner's two minutes run out:
+        the claim's own staged moment plus ruling 189's cadence. The claim
+        is stamped by the database and its staged row can be neither
+        backdated nor hand-made (`staging_rows_are_kept`,
+        `eh_progress_binding`), so this row waits those two minutes."""
+        r = self.client.post("/api/reports", json={
+            "content_text": "There is a fire near the fictional west "
+                            f"annex {uuid.uuid4().hex[:6]}"})
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        self.assertIs(r.json()["emergency_redirect"], True, r.text[:300])
+        card = r.json()["card_id"]
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET created_at = now() - "
+                        "interval '3 minutes' WHERE tenant_id = %s "
+                        "AND card_id = %s", (self.tenant, card))
+        self._beat()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT episode_id, phase FROM spine.emergency_handoffs "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (self.tenant, card))
+            row = cur.fetchone()
+        self.assertIsNotNone(row, "the beat took no episode for the card")
+        self.assertEqual(row[1], "manual_required")
+        self.client.cookies.clear()
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": SEAT, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        r = self.client.post(
+            f"/api/console/emergency-handoffs/{row[0]}/claim",
+            json={"request_id": str(uuid.uuid4()),
+                  "reason": "Fictional on-call takes the web report."})
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT max(created_at) + make_interval(mins => %s) "
+                "FROM spine.event_staging WHERE tenant_id = %s "
+                "AND card_id = %s AND literal = 'redirect.handoff_progress' "
+                "AND payload->>'operation' = 'owner_claimed'",
+                (escalation.HANDOFF_MINUTES_PER_CONTACT, self.tenant, card))
+            deadline = cur.fetchone()[0]
+        self.assertIsNotNone(deadline, "the claim staged no progress row")
+        return card, deadline
+
+    # -- each arm: the card due at `deadline`, and its held predecessor -----
+
+    def _approval_row(self, deadline):
+        due = self._card("active")
+        minutes = self._policy("approval_escalation")["urgent_minutes"]
+        self._draft(due, deadline - timedelta(minutes=minutes))
+        return due, deadline
+
+    def _waiting_row(self, deadline):
+        minutes = self._policy("waiting_card_escalation")["minutes"]
+        due = self._card("received",
+                         born=deadline - timedelta(minutes=minutes))
+        return due, deadline
+
+    def _ack_row(self, deadline):
+        return self._assigned(deadline), deadline
+
+    def _routed_row(self, deadline):
+        """Routed for real, on a beat whose passed clock seals the window to
+        end at `deadline`."""
+        card = self._ratified_card()
+        routing = self._beat(now=deadline - timedelta(
+            minutes=self.WINDOW_MINUTES))
+        self.assertEqual(routing["ratified"]["routed"], 1, routing)
+        return card, self._sealed_deadline(card)
+
+    def _handoff_row(self, _ahead):
+        return self._claimed()
+
+    def _blocker(self, arm):
+        """A card the arm BEFORE `arm` opens a task on this beat (built after
+        every preparatory beat, so its task is new on the held beat)."""
+        long_ago = self._db_clock() - timedelta(hours=5)
+        if arm == "waiting_card":       # held in the approval arm
+            card = self._card("active")
+            self._draft(card, long_ago)
+        elif arm == "assignment_ack":   # held in the waiting-card arm
+            card = self._card("received", born=long_ago)
+        elif arm == "routed":           # held in the assignment arm
+            card = self._assigned(long_ago)
+        elif arm == "handoff":          # held in the routed arm (birth age)
+            card = self._card("active", born=long_ago)
+        else:                           # the approval arm: see `_stages`
+            card = self._ratified_card()
+        return card
+
+    def _hold_until_past(self, stages, deadline, seen):
+        """Hold the beat open: `stages[0]` is taken now; in a thread, each
+        later stage is taken once the beat waits on the one before, which
+        is then released; the last is released once `deadline` has passed
+        on the database's clock and on this host's. Returns the thread."""
+        worker_pid = self.conn.info.backend_pid
+        sessions = []
+
+        def take(sql, args):
+            s = psycopg.connect(db_util.DSN)
+            sessions.append(s)
+            s.execute("SET lock_timeout = '20s'")
+            s.execute("SELECT set_config('app.tenant_id', %s, true)",
+                      (self.tenant,))
+            s.execute(sql, args)
+            return s.info.backend_pid
+
+        def wait_blocked(m, holder_pid):
+            end = time.monotonic() + BLOCK_WAIT_S
+            while True:
+                blocked, at, query = m.execute(
+                    "SELECT %s = ANY(pg_blocking_pids(%s)), "
+                    "  clock_timestamp(), (SELECT query FROM "
+                    "  pg_stat_activity WHERE pid = %s)",
+                    (holder_pid, worker_pid, worker_pid)).fetchone()
+                if blocked or time.monotonic() > end:
+                    return blocked, at, query
+                time.sleep(0.02)
+
+        first = take(*stages[0])
+
+        def run():
+            try:
+                with psycopg.connect(db_util.DSN, autocommit=True) as m:
+                    holder = first
+                    for i in range(len(stages)):
+                        blocked, at, query = wait_blocked(m, holder)
+                        seen.setdefault("queries", []).append(query)
+                        if not blocked:
+                            seen["blocked"] = False
+                            return
+                        if i + 1 < len(stages):
+                            holder = take(*stages[i + 1])
+                            sessions[i].rollback()
+                    seen["blocked"], seen["blocked_at"] = True, at
+                    end = time.monotonic() + PASS_WAIT_S
+                    while not (m.execute("SELECT clock_timestamp() > %s",
+                                         (deadline,)).fetchone()[0]
+                               and datetime.now(timezone.utc) > deadline):
+                        if time.monotonic() > end:
+                            return
+                        time.sleep(0.05)
+                    seen["released_at"] = m.execute(
+                        "SELECT clock_timestamp()").fetchone()[0]
+            finally:
+                for s in sessions:
+                    s.rollback()
+                    s.close()
+
+        thread = threading.Thread(target=run)
+        thread.start()
+        return thread
+
+    def _stages(self, arm, blocker):
+        hold = ("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = %s FOR UPDATE", (self.tenant, blocker))
+        if arm == "approval":
+            # No arm runs before the first: an earlier organ (the routing of
+            # a ratified card) is held until the organ's policy table is
+            # locked, so the beat then waits INSIDE the organ, after it
+            # started and before the approval arm's statement.
+            return [hold, ("LOCK TABLE spine.send_policy IN ACCESS "
+                           "EXCLUSIVE MODE", ())]
+        return [hold]
+
+    def _open_kinds(self, card):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT kind FROM spine.escalation_tasks WHERE "
+                        "tenant_id = %s AND card_id = %s AND resolved_at "
+                        "IS NULL ORDER BY kind", (self.tenant, card))
+            return [k for (k,) in cur.fetchall()]
+
+    #: arm, its row builder, the report's key, the task's kind, where the
+    #: started beat must be waiting when the deadline passes.
+    ARMS = (
+        ("approval", "_approval_row", "notice_tasks", "notice_draft",
+         POLICY_READ),
+        ("waiting_card", "_waiting_row", "card_tasks",
+         "card_waiting_received", OPEN_TASK),
+        ("assignment_ack", "_ack_row", "ack_tasks", "assignment_ack",
+         OPEN_TASK),
+        ("routed", "_routed_row", "routed_tasks", ROUTED_KIND, OPEN_TASK),
+        ("handoff", "_handoff_row", "handoff_tasks", "handoff_unconfirmed",
+         OPEN_TASK),
+    )
+
+    def test_EVERY_arm_acts_on_a_deadline_that_passed_while_the_STARTED_beat_was_held_before_it(self):  # noqa: E501
+        for arm, build, key, kind, place in self.ARMS:
+            with self.subTest(arm=arm):
+                self._new_campus()
+                due, deadline = getattr(self, build)(
+                    self._db_clock() + AHEAD)
+                blocker = self._blocker(arm)
+                # every routed card has its work order before the hold, so
+                # the work-order organ writes nothing on a held card
+                worker._draft_work_orders(self.conn, tenant_id=self.tenant)
+                seen: dict = {}
+                thread = self._hold_until_past(
+                    self._stages(arm, blocker), deadline, seen)
+                try:
+                    with self.conn.cursor() as cur:
+                        cur.execute("SELECT set_config('app.tenant_id', %s, "
+                                    "false)", (self.tenant,))
+                    out = worker.beat(self.conn, tenant_id=self.tenant,
+                                      window_at=_after_hours)
+                finally:
+                    thread.join(BLOCK_WAIT_S * 2 + PASS_WAIT_S + 10)
+                self.assertFalse(thread.is_alive(), "a holding session hung")
+                # the construction held
+                self.assertTrue(seen.get("blocked"),
+                                f"the beat never waited on the hold: {seen}")
+                self.assertTrue((seen["queries"][-1] or "").startswith(place),
+                                f"the beat waited somewhere else: {seen}")
+                self.assertLess(seen["blocked_at"], deadline,
+                                "the deadline passed before the beat was "
+                                f"held: the construction did not hold {seen}")
+                self.assertIn("released_at", seen,
+                              f"the clocks never passed the deadline {seen}")
+                self.assertEqual(out["errors"], {}, out["errors"])
+                # the arm acted on this beat, as on main
+                self.assertEqual(out["stale"][key], 1, out["stale"])
+                self.assertEqual(self._open_kinds(due), [kind])
+                self.assertEqual([k for _, k in self._pages(due)], [kind],
+                                 out["page"])
 
 
 if __name__ == "__main__":
