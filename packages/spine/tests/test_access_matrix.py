@@ -251,9 +251,16 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 93,
+            len(self.surfaces), 94,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (92→93 on 2026-11-26, measured "
+            "view entered or left the system. (93→94 on 2026-11-30, measured "
+            "for issue #504 slice 1.1's a_member_signs_in_with_a_code: "
+            "spine.member_sign_ins, a member's code and session rows, "
+            "tenant-scoped, RLS-ENABLED and RLS-FORCED, no grant to any "
+            "matrix role: the migration writes no GRANT, and spine_app's "
+            "reach rides 0116's DEFAULT PRIVILEGES. It holds keyed MACs and "
+            "sha256 hashes, never a code, a number or a token. Before: "
+            "92→93 on 2026-11-26, measured "
             "for issue #602's a_signed_out_session_stays_ended: "
             "spine.operator_session_ends, one row per signed-out operator "
             "session, tenant-scoped, RLS-ENABLED and RLS-FORCED, no grant to "
