@@ -1,4 +1,4 @@
--- 0150_a_member_signs_in_with_a_code.sql — issue #504, slice 1.1: the code
+-- 0151_a_member_signs_in_with_a_code.sql — issue #504, slice 1.1: the code
 -- door. A member who lost her receipt asks for a code at `/m/code`; the
 -- worker texts it to her number (after every notice and page of the beat);
 -- typed in the same browser, it opens a stored session only when exactly one
@@ -264,6 +264,6 @@ ALTER TABLE spine.member_sign_ins
     ENABLE ALWAYS TRIGGER a_member_sign_in_is_kept_by_truncate;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0150', '(computed by the apply harness at apply time)');
+VALUES ('0151', '(computed by the apply harness at apply time)');
 
 COMMIT;
