@@ -71,7 +71,6 @@ class SpanishDangerSentencesAttackRoundOne(unittest.TestCase):
             "AND card_id = %s AND literal = 'page.sent'",
             (db_util.TENANT, card)).fetchone()[0]
 
-    @unittest.expectedFailure
     def test_O1_self_harm_with_the_pronoun_BEFORE_the_verb_is_held_and_paged_as_with_it_after(self):  # noqa: E501
         """OPEN (on main before this change; the change adds third-person
         sentences to `_STEMS` and leaves the self-harm block as it was). A
@@ -80,10 +79,6 @@ class SpanishDangerSentencesAttackRoundOne(unittest.TestCase):
         ordinary card, no page to the human on call. The same words with the
         pronoun after the verb, texted in the same run, are held, laned,
         paged once and answered in English and Spanish.
-        EXPECTED_FAILURE: #1068 (DD-012), the Spanish self-harm block of the danger tripwire gains the forms with the pronoun before the verb ("me quiero hacer daño", "me voy a hacer daño", "me quiero quitar la vida"), classified, with the lexicon's version and its pins, so each is held as its twin is
-        EXPECTED_FAILURE_PATH: packages/spine/intake/tripwire.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_tripwire_spanish.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_sms_inbound.py
         """
         gh.handoff_isolated_store_fixture(self)
         self.sign, _ca, _ca_path = self._authority()
