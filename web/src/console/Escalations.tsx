@@ -229,22 +229,36 @@ function ResolveAct(
       {/* THE REASON WELL'S QUESTION — the shape ruled as a class in Round
           1: <the true question of this act>, in your words.
           A43 ask:close · A43-RAT 2026-08-15 */}
-      <label className="reasonlabel" htmlFor={`walk-${e.task_id}`}>
+      <label className="reasonlabel" htmlFor={`walk-${e.task_id}`}
+             id={`walk-label-${e.task_id}`}>
         How you reached them, in your words
       </label>
+      {/* WHOSE FOLLOW-UP THIS IS, in the accessibility tree (issue 1043). A
+          screen-reader user moving by control hears its name and description,
+          not the row above it, so with several rows every field and button
+          read alike. Each control's NAME now begins with the person the row
+          already shows (`escwho`) and its DESCRIPTION carries the notice line
+          the row already shows (`escmeta`): no new words, nothing about the
+          person beyond the row. The ids are keyed by the TASK, the act's own
+          identity, because one notice holds many rows and one person can be
+          owed on two notices. */}
       <input
         id={`walk-${e.task_id}`}
         className="reasonin"
         value={reason}
         disabled={sending}
+        aria-labelledby={`esc-who-${e.task_id} walk-label-${e.task_id}`}
+        aria-describedby={`esc-meta-${e.task_id}`}
         onChange={(ev) => setReason(ev.target.value)}
       />
       <div className="actrow">
         <button
           type="button"
+          id={`close-${e.task_id}`}
           className={`fill signhold${holding ? ' holding' : ''}`}
           disabled={!ready}
-          aria-describedby={`weight-${e.task_id}`}
+          aria-labelledby={`esc-who-${e.task_id} close-${e.task_id}`}
+          aria-describedby={`esc-meta-${e.task_id} weight-${e.task_id}`}
           // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
           // a claim about having reached a person must not land on a keypress
           // that happens to be where the focus was. Enter is swallowed.
@@ -330,7 +344,7 @@ function EscRow(
       </div>
       {/* the WHO — the member ref, machine identity (mono), the row's
           headline. The one piece of person-data on this seat. */}
-      <div className="escwho">{e.member_ref}</div>
+      <div className="escwho" id={`esc-who-${e.task_id}`}>{e.member_ref}</div>
       {/* THE WHY — the human voice, and the words live in `lexicon.ts` now
           (R8: one home). DON'T 5 says the reason is never bare, and this
           surface is the one that exists because a real person was not
@@ -356,7 +370,7 @@ function EscRow(
           (A44 row 24, `A44-RAT 2026-08-16`) — the same collapse A43 found in
           §11-A42. *waiting* is the true verb: `opened_at` is how long this
           person has waited, not when a report arrived. */}
-      <div className="escmeta">
+      <div className="escmeta" id={`esc-meta-${e.task_id}`}>
         {e.notice_owner_ref ? (
           // A44 escmeta:owner · A44-RAT 2026-08-16
           <>notice owned by <span className="mono">{e.notice_owner_ref}</span></>
