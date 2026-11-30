@@ -39,6 +39,7 @@ import logging
 from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
 from packages.spine.route.resolve import (
     _UNGOVERNED_ACK, _one_hop, _release_in_force, routing_edge_types)
+from packages.spine.tenancy import assert_session_tenant
 
 _LOG = logging.getLogger(__name__)
 
@@ -217,6 +218,9 @@ def hold_unheld(conn, *, tenant_id: str,
     raises into the beat. Requires an idle AUTOCOMMIT connection."""
     try:
         with conn.cursor() as cur:
+            # a set from a tenant-scoped table: the session must see this
+            # campus, or an empty answer would read as nothing unheld
+            assert_session_tenant(cur, tenant_id)
             cur.execute(_UNHELD, {"t": tenant_id, "n": notice_id})
             unheld = cur.fetchall()
     except Exception:  # noqa: BLE001 — never the beat
