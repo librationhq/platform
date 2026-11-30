@@ -609,9 +609,26 @@ def spanish_entry_hit(content_text: str) -> bool:
 # with the reserved words (EMERGENCY HELP, HELP EMERGENCY, URGENT HELP,
 # HELP URGENT) is still not held: whether it should be is a question that
 # is not this file's to settle.
+#
+# APPENDED 2026-11-30 (#1068, delegated decision DD-012; it widens ruling 127
+# as ruling 349 did and narrows nothing): five Spanish cries join the two
+# classes, under the same reading of a word. EMERGENCIA and URGENTE join
+# the reserved words, AUXILIO, SOCORRO and AYUDA join HELP, so "AYUDA",
+# "¡Socorro!", " emergencia ", "AUXILIO AUXILIO" and "HELP AYUDA" are held;
+# the fold already strips an accent and `_TOKEN` already reads ¡ and ¿ as
+# edges. Mixing the two classes ("EMERGENCIA AYUDA") is not held, as
+# EMERGENCY HELP is not; none of the five joins `_ANYWHERE`, since each is
+# an ordinary word inside a longer Spanish text ("necesito ayuda con el
+# aire", "primeros auxilios", a person or a street named Socorro).
+# `spanish_cry_hit` below never holds: the SMS reply reads it to add ruling
+# 348's bilingual DRAFT to a text that is held. The label is not bumped
+# here: the bump is owed with its pin in `test_sms_inbound` (#1068).
 RESERVED_WORD_VERSION = "v1.15"
-_RESERVED = frozenset({"emergency", "911", "urgent", "sos"})
-_BARE_HELP = frozenset({"help"})
+_RESERVED_ES = frozenset({"emergencia", "urgente"})
+_BARE_HELP_ES = frozenset({"auxilio", "socorro", "ayuda"})
+_SPANISH_CRIES = _RESERVED_ES | _BARE_HELP_ES
+_RESERVED = frozenset({"emergency", "911", "urgent", "sos"}) | _RESERVED_ES
+_BARE_HELP = frozenset({"help"}) | _BARE_HELP_ES
 _ANYWHERE = frozenset({"911", "sos"})
 _TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
 # (2026-10-01, door 4784's A8: `[^\W_]` is every letter and EVERY numeric —
@@ -619,14 +636,24 @@ _TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
 # in the reading above is the approximation, and this pattern the rule.)
 
 
+def _words(content_text: str) -> list[str]:
+    """The rule's reading of a word (above); both functions below read it."""
+    return ["".join(str(unicodedata.decimal(c)) for c in t)
+            if t.isdecimal() else t
+            for t in _TOKEN.findall(_fold(content_text).casefold())]
+
+
 def reserved_word_hit(content_text: str) -> bool:
     """Every word reserved, every word HELP, or 911 or SOS standing apart.
 
     The first and the last are ruling 127's; the middle one is the v1.15
-    clause."""
-    words = ["".join(str(unicodedata.decimal(c)) for c in t)
-             if t.isdecimal() else t
-             for t in _TOKEN.findall(_fold(content_text).casefold())]
+    clause. (DD-012: each class also holds its Spanish cries.)"""
+    words = _words(content_text)
     return bool(words) and (all(w in _RESERVED for w in words)
                             or all(w in _BARE_HELP for w in words)
                             or not _ANYWHERE.isdisjoint(words))
+
+
+def spanish_cry_hit(content_text: str) -> bool:
+    """Whether a Spanish cry stands as its own word (DD-012). Never a hold."""
+    return not _SPANISH_CRIES.isdisjoint(_words(content_text))
