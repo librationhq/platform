@@ -537,6 +537,11 @@ class Decide(Tmp):
         self.assertRaises(ValueError, p, "push", "queue", self.F)
         self.assertRaises(ValueError, p, "pull_request", "", self.F)
         self.assertRaises(ValueError, p, "workflow_dispatch", "QUEUE", self.F)
+        for flags in (self.F, after, self.NONE, {**self.NONE, "approval": True}):  # #435: road.yml judges a group as a pull request
+            for event in ("pull_request_target", "merge_group"):
+                self.assertEqual(p(event, "", flags, for_="road"), p("pull_request_target", "", flags), (event, flags))
+            for event in ("pull_request", "push", "workflow_dispatch"):
+                self.assertRaises(ValueError, p, event, "QUEUE", flags, for_="road")
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):  # a branch name is no longer read
             decide.main(["plan", "--event", "push", "--mode", "QUEUE", "--ref", "refs/heads/reform/suite-1"])
 
@@ -2453,6 +2458,254 @@ def job_block(lines, key):
     return out
 
 
+def load_workflow(text):
+    """#435: a workflow file read as one tree, in the subset of YAML road.yml and checks.yml are written in: block
+    mappings and sequences indented by spaces; plain, single- and double-quoted scalars; `>` and `|` block scalars;
+    flow sequences of scalars; the empty flow mapping `{}`; comments. Refused, naming the line: a tab in indentation,
+    a duplicated key at any level (a quoted key is the same key), an anchor, an alias, a tag, a merge key (`<<`), a
+    flow mapping that is not empty, nested flow, a document marker, a carriage return, any line the subset does not
+    read. The triggers pin and the harness read this one parse."""
+    lines = text.split("\n")
+
+    def fail(i, why):
+        raise AssertionError(f"the workflow reader refuses line {i + 1}, {why}: {lines[i]!r}")
+    for i, line in enumerate(lines):
+        if "\r" in line or line.rstrip() in ("---", "..."):
+            fail(i, "a carriage return or a document marker")
+        if "\t" in line[:len(line) - len(line.lstrip(" \t"))]:
+            fail(i, "a tab in indentation")
+
+    def skip(i):  # the next line that is neither blank nor a comment
+        while i < len(lines) and (not lines[i].strip() or lines[i].lstrip().startswith("#")):
+            i += 1
+        return i
+    indent = lambda i: len(lines[i]) - len(lines[i].lstrip(" "))  # noqa: E731
+
+    def quoted(i, v):  # -> (the scalar, what follows it)
+        q, out, k = v[0], [], 1
+        while k < len(v):
+            if q == '"' and v[k] == "\\" and k + 1 < len(v):
+                out.append(v[k + 1]); k += 2
+            elif v[k] == q and q == "'" and v[k + 1:k + 2] == "'":
+                out.append("'"); k += 2
+            elif v[k] == q:
+                return "".join(out), v[k + 1:]
+            else:
+                out.append(v[k]); k += 1
+        fail(i, "an unclosed quote")
+
+    def scalar(i, v):
+        v = v.strip()
+        if v[:1] in ("&", "*", "!"):
+            fail(i, "an anchor, an alias or a tag")
+        if v[:1] in ('"', "'"):
+            value, rest = quoted(i, v)
+            if rest.strip() and not rest.strip().startswith("#"):
+                fail(i, "text after a quoted scalar")
+            return value
+        v = re.split(r"\s#", v, 1)[0].strip()
+        if v.startswith("{"):
+            if v != "{}":
+                fail(i, "a flow mapping that is not empty")
+            return {}
+        if v.startswith("["):
+            if not v.endswith("]") or re.search(r"[\[\]{}&*!]", v[1:-1]):
+                fail(i, "a flow sequence the subset does not read")
+            return [scalar(i, x) for x in v[1:-1].split(",")] if v[1:-1].strip() else []
+        return v
+
+    def key_of(i, content):
+        if content[:1] in ('"', "'"):
+            key, rest = quoted(i, content)
+            if not rest.startswith(":"):
+                fail(i, "a quoted key without its colon")
+            return key, rest[1:]
+        found = re.match(r"([A-Za-z0-9_.-]+|<<)\s*:(?:\s|$)(.*)", content)
+        if not found:
+            fail(i, "a line the subset does not read")
+        if found.group(1) == "<<":
+            fail(i, "a merge key")
+        return found.group(1), found.group(2)
+
+    def value(i, ind, rest):
+        style = rest.strip()
+        if style in (">", "|", ">-", "|-"):
+            j, body = i + 1, []
+            while j < len(lines) and (not lines[j].strip() or indent(j) > ind):
+                body.append(lines[j]); j += 1
+            while body and not body[-1].strip():
+                body.pop()
+            if not body:
+                fail(i, "an empty block scalar")
+            k = min(len(b) - len(b.lstrip(" ")) for b in body if b.strip())
+            if style[0] == ">" and any(not b.strip() for b in body):
+                fail(i, "a blank line in a folded block")
+            text = (" " if style[0] == ">" else "\n").join(b[k:] for b in body)
+            return text + ("" if style.endswith("-") else "\n"), j
+        if not re.split(r"(?:^|\s)#", style, 1)[0].strip():
+            j = skip(i + 1)
+            if j < len(lines) and indent(j) > ind:
+                return block(j, indent(j))
+            return None, i + 1
+        return scalar(i, style), i + 1
+
+    def mapping(i, ind, first=None):
+        out = {}
+        while True:
+            if first is None:
+                i = skip(i)
+                if i >= len(lines) or indent(i) < ind:
+                    return out, i
+                if indent(i) > ind:
+                    fail(i, "an indentation the subset does not read")
+                content = lines[i][ind:]
+            else:
+                content, first = first, None
+            key, rest = key_of(i, content)
+            if key in out:
+                fail(i, f"a duplicated key {key!r}")
+            out[key], i = value(i, ind, rest)
+
+    def block(i, ind):
+        if not lines[i][ind:].startswith("- "):
+            return mapping(i, ind)
+        out = []
+        while True:
+            i = skip(i)
+            if i >= len(lines) or indent(i) < ind:
+                return out, i
+            if indent(i) > ind or not lines[i][ind:].startswith("- "):
+                fail(i, "an indentation the subset does not read")
+            content = lines[i][ind + 2:]
+            if re.match(r"(\"[^\"]*\"|'[^']*'|[A-Za-z0-9_.-]+|<<)\s*:(\s|$)", content):
+                item, i = mapping(i, ind + 2, content)
+            else:
+                item, i = scalar(i, content), i + 1
+            out.append(item)
+    i = skip(0)
+    tree, i = mapping(i, 0) if i < len(lines) else ({}, i)
+    if skip(i) < len(lines):
+        fail(skip(i), "a line the subset does not read")
+    return tree
+
+
+# #435: road.yml as one tree, closed. At each level the harness descends through, the keys that exist, and who reads
+# each: "harness" (it runs it, evaluates it, or holds its value: see `closed`), or the named Workflows pin. A key at a
+# level that is not in this table, and a level that is not in it, fail the test; the table is exactly the file's keys.
+H, TRIGGERS, TWIN = "harness", "pin: test_the_triggers_are_what_the_road_says_and_no_others", \
+    "pin: test_the_approval_job_of_road_yml_is_the_attack_jobs_twin_and_runs_no_code_of_the_change"
+ROAD_TABLE = {
+    "": {"name": H, "on": TRIGGERS, "permissions": "pin: test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none",
+         "jobs": H},
+    "on": {"pull_request_target": TRIGGERS, "merge_group": TRIGGERS},
+    "on.pull_request_target": {"types": TRIGGERS, "branches": TRIGGERS},
+    "on.merge_group": {},
+    "permissions": {},
+    "jobs": dict.fromkeys(("tier", "attack", "approval", "road"), H),
+    "jobs.*": {**dict.fromkeys(("name", "needs", "if", "runs-on", "timeout-minutes", "outputs", "steps"), H), "permissions": TWIN},
+    "jobs.*.permissions": dict.fromkeys(("contents", "pull-requests", "statuses"), TWIN),
+    "jobs.*.outputs": dict.fromkeys(("suite", "attack", "founder", "approval", "attack_after_merge", "run_attack", "run_approval",
+                                     "head", "author"), H),
+    "jobs.*.steps.*": dict.fromkeys(("name", "id", "if", "uses", "with", "env", "run"), H),
+    "jobs.*.steps.*.with": dict.fromkeys(("ref", "fetch-depth", "filter", "sparse-checkout", "persist-credentials",
+                                          "python-version"), H),
+    "jobs.*.steps.*.env": dict.fromkeys(("HEAD_SHA", "CHANGE_SHA", "GROUP_REF", "GH_TOKEN", "REPO", "NUMBER", "BASE_SHA",
+                                         "GROUP_SHA", "EVENT", "ATTACK", "AFTER", "AUTHOR", "APPROVAL", "NEEDS"), H),
+}
+WITH_VALUES = {"fetch-depth": "0", "filter": "blob:none", "sparse-checkout": "road", "persist-credentials": "false",
+               "python-version": "3.12"}  # the `with:` values the harness holds; `ref` it evaluates
+
+
+def levels(tree):
+    """-> [(level, where, node)]: each mapping of road.yml the table speaks of, in the file's order."""
+    out = [("", "the top", tree), ("on", "on", tree.get("on")), ("permissions", "permissions", tree.get("permissions")),
+           ("jobs", "jobs", tree.get("jobs"))]
+    out += [(f"on.{t}", f"on.{t}", node) for t, node in (tree.get("on") or {}).items()]
+    for j, job in (tree.get("jobs") or {}).items():
+        out.append(("jobs.*", f"jobs.{j}", job))
+        out += [(f"jobs.*.{k}", f"jobs.{j}.{k}", job[k]) for k in ("permissions", "outputs") if isinstance(job, dict) and k in job]
+        for n, step in enumerate((job or {}).get("steps") or []):
+            out.append(("jobs.*.steps.*", f"jobs.{j}.steps[{n}]", step))
+            out += [(f"jobs.*.steps.*.{k}", f"jobs.{j}.steps[{n}].{k}", step[k]) for k in ("with", "env")
+                    if isinstance(step, dict) and k in step]
+    return out
+
+
+def closed(text):
+    """#435: road.yml read as one tree and refused unless each key is in ROAD_TABLE at its level and each value the
+    harness holds is as it holds it. -> the tree."""
+    tree = load_workflow(text)
+    for level, where, node in levels(tree):
+        if level not in ROAD_TABLE or not isinstance(node, dict) and node is not None:
+            raise AssertionError(f"`{where}`: a level the harness does not read, or not a mapping")
+        other = [k for k in (node or {}) if k not in ROAD_TABLE[level]]
+        if other:
+            raise AssertionError(f"a key the harness does not read: {other}, at `{where}` (ROAD_TABLE[{level!r}])")
+    jobs = tree["jobs"]
+    held = {"name": tree.get("name") == "road", "steps": all(isinstance(j.get("steps"), list) for j in jobs.values()),
+            "needs": {j: job.get("needs") for j, job in jobs.items()} == {"tier": None, "attack": "tier", "approval": "tier",
+                                                                       "road": ["tier", "attack", "approval"]},
+            "if": (jobs["tier"].get("if"), jobs["road"].get("if")) == (None, "always()"),
+            "job": all((job.get("name"), job.get("runs-on")) == (j, "ubuntu-latest")
+                       and re.fullmatch(r"[1-9][0-9]?", str(job.get("timeout-minutes"))) for j, job in jobs.items())}
+    for job in jobs.values():
+        for step in job["steps"]:
+            uses = step.get("uses", "").split("@")
+            held["uses"] = held.get("uses", True) and (("uses" in step) != ("run" in step)) and (
+                "uses" not in step or ACTIONS.get(uses[0]) == uses[-1] and uses[0] in ("actions/checkout", "actions/setup-python"))
+            held["with"] = held.get("with", True) and all(WITH_VALUES.get(k, v) == v for k, v in (step.get("with") or {}).items()
+                                                          if k != "ref")
+    if not all(held.values()):
+        raise AssertionError(f"a value the harness holds is not as it holds it: {[k for k, v in held.items() if not v]}")
+    return tree
+
+
+def evaluate(expr, ctx):
+    """#435: one expression in the only grammar the harness allows: dotted lookups into `github` (event_name, event,
+    repository, token), `steps.<id>.outputs.<k>` and `needs.tier.outputs.<k>`; 'literals'; `==`; `||` (the first
+    value that is not empty). A lookup that finds nothing is empty, as GitHub's null. Anything else fails the test."""
+    def atom(a):
+        if re.fullmatch(r"'[^']*'", a):
+            return a[1:-1]
+        if not re.fullmatch(r"github\.(event_name|repository|token|event(\.[\w-]+)+)|steps\.[\w-]+\.outputs\.[\w-]+"
+                            r"|needs\.tier\.outputs\.[\w-]+", a):
+            raise AssertionError(f"an expression outside the harness's grammar: {expr!r}")
+        value = ctx
+        for key in a.split("."):
+            value = value.get(key) if isinstance(value, dict) else None
+        return "" if value is None else value
+    value = ""
+    for alt in expr.split("||"):
+        parts = [atom(p.strip()) for p in alt.split("==")]
+        if len(parts) > 2:
+            raise AssertionError(f"an expression outside the harness's grammar: {expr!r}")
+        value = parts[0] == parts[1] if len(parts) == 2 else parts[0]
+        if value:
+            return value
+    return value
+
+
+def text_of(value, ctx):
+    """A value with each `${{ }}` in it evaluated, as GitHub writes it into a job's environment."""
+    shown_as = lambda v: ("true" if v else "false") if isinstance(v, bool) else str(v)  # noqa: E731
+    return re.sub(r"\$\{\{(.*?)\}\}", lambda m: shown_as(evaluate(m.group(1).strip(), ctx)), value)
+
+
+FAKE_GH = '''import json, os, re, sys
+args = sys.argv[1:]
+with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as fh:
+    fh.write(json.dumps(args) + "\\n")
+found = len(args) == 2 and args[0] == "api" and re.fullmatch(
+    r"repos/o/r/(pulls/[0-9]+|commits/[0-9a-f]{40}/statuses)(?:[?]per_page=100)?", args[1])
+name = found and os.path.join(os.environ["FAKE_GH_DIR"], found.group(1).replace("/", "-") + ".json")
+if not found or ("/statuses" in found.group(1)) != args[1].endswith("?per_page=100") or not os.path.exists(name):
+    sys.exit(1)  # a write, any flag, any other path, or a record not served
+with open(name, encoding="utf-8") as fh:
+    sys.stdout.write(fh.read())
+'''
+PLANTED = 'import os\nwith open(os.environ["FAKE_GH_LOG"], "a") as fh:\n    fh.write("PLANTED\\n")\n'
+
+
 ACTIONS = {"actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",
            "actions/setup-python": "a26af69be951a213d495a4c3e4e4022e16d87065",
            "actions/setup-node": "49933ea5288caeca8642d1e84afbd3f7d6820020"}
@@ -2540,7 +2793,7 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 7), ("checks.yml", 14)):
+        for name, scripts in (("road.yml", 10), ("checks.yml", 14)):  # road.yml: #435 added three, on a merge group only
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -2564,24 +2817,26 @@ class Workflows(Tmp):
         self.assertEqual(job_key(found["road"], "if"), "always()")
         self.assertEqual(job_block(approve, "permissions"), job_block(attack, "permissions"))
         self.assertEqual(job_block(approve, "permissions"), ["contents: read", "statuses: read"])
-        self.assertEqual([job_block(lines, "permissions") for lines in (found["tier"], found["road"])], [["contents: read"]] * 2)
+        self.assertEqual([job_block(lines, "permissions") for lines in (found["tier"], found["road"])],
+                         [["contents: read", "pull-requests: read"], ["contents: read"]])  # #435: the tier reads the group's pull request
         mine, theirs = steps("\n".join(approve)), steps("\n".join(attack))
         self.assertEqual(len(mine), len(theirs))
         self.assertEqual(mine[:3], theirs[:3])                      # main's programs, Python, the statuses: the same lines
         self.assertEqual(mine[3][1:3], ["        env:", "          APPROVAL: ${{ needs.tier.outputs.approval }}"])
-        self.assertEqual(mine[3][3:5], theirs[3][4:6])               # the head and the author as the attack job takes them
+        self.assertEqual(mine[3][3:6], theirs[3][4:7])               # the head, the author and the event as the attack job takes them
         self.assertEqual(" ".join(run_of(mine[3]).split()), 'python3 road/decide.py approval --approval "$APPROVAL" '
-                         '--statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR"')
+                         '--statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR" --event "$EVENT"')
         checkout = [step for step in mine if any("uses: actions/checkout@" in line for line in step)]
         self.assertEqual(len(checkout), 1)
         self.assertEqual([line.strip() for line in checkout[0][2:] if line.strip()],
-                         ["with:", "sparse-checkout: road", "persist-credentials: false"])
-        self.assertFalse([line for line in approve if re.search(r"\b(ref|repository|token|fetch-depth|filter):", line)])
+                         ["with:", "ref: ${{ github.event.merge_group.base_sha }}", "sparse-checkout: road", "persist-credentials: false"])
+        self.assertEqual([line.strip() for line in approve if re.search(r"\b(ref|repository|token|fetch-depth|filter):", line)],
+                         ["ref: ${{ github.event.merge_group.base_sha }}"])  # #435: on a merge group, main's programs at the group's base; on a pull request, main's tip
         self.assertNotIn("git fetch", "\n".join(approve))
         for key in ("approval", "run_approval"):
             self.assertIn(f"      {key}: ${{{{ steps.plan.outputs.{key} }}}}", found["tier"])
         verbs = re.findall(r"python3 road/decide\.py (\w+)", text)
-        self.assertEqual(verbs, ["plan", "attack", "approval", "verdict"])
+        self.assertEqual(verbs, ["number", "group", "plan", "attack", "approval", "verdict"])
         self.assertIn("run: python3 road/decide.py verdict --jobs attack,approval", text)
 
     def test_no_other_workflow_makes_a_result_named_road_checks_attack_or_approval_or_sets_a_status(self):
@@ -2655,30 +2910,64 @@ class Workflows(Tmp):
         self.assertNotIn("github.token", workflow("checks.yml")); self.assertNotIn("GH_TOKEN", workflow("checks.yml"))
 
     def test_the_triggers_are_what_the_road_says_and_no_others(self):
-        def triggers(text):
-            body = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
-            return [line for line in body.split("\n") if not line.lstrip().startswith("#")]
+        # read through the one parse the harness reads (#435): a trigger after a blank line is read, a duplicated or
+        # quoted second `on` and a tab are refused (load_workflow's own test)
+        triggers = lambda text: load_workflow(text)["on"]  # noqa: E731
+        self.assertEqual(triggers("name: x\non:\n  pull_request:\n\n  # a comment\n  push:\n\npermissions: {}\n"),
+                         {"pull_request": None, "push": None})
         # an edit of the pull request's title or description starts `road` again: the maker's way to have it judge
         # again after the verdict (the agents may not re-run a job); `checks` keeps GitHub's default types
-        self.assertEqual(triggers(workflow("road.yml")), ["  pull_request_target:", "    types: [opened, synchronize, reopened, edited]",
-                                                          "    branches: [ main ]"])
+        self.assertEqual(triggers(workflow("road.yml")), {"pull_request_target": {"types": ["opened", "synchronize", "reopened", "edited"],
+                                                                                  "branches": ["main"]},
+                                                          "merge_group": None})  # #435: the queue's candidate
         self.assertNotIn("types:", workflow("checks.yml"))
-        self.assertEqual(triggers(workflow("checks.yml")), ["  pull_request:", "    branches: [ main ]", "  merge_group:",
-                                                            "  push:", "    branches: [ main ]"])
+        self.assertEqual(triggers(workflow("checks.yml")), {"pull_request": {"branches": ["main"]}, "merge_group": None,
+                                                            "push": {"branches": ["main"]}})
         for name in ("road.yml", "checks.yml"):
             text = workflow(name)
             self.assertEqual(len(re.findall(r"^on:$", text, re.M)), 1, name)
-            for word in ("EXPERIMENT", "reform/", "pull_request_target" if name == "checks.yml" else "merge_group"):
+            for word in ("EXPERIMENT", "reform/") + (("pull_request_target",) if name == "checks.yml" else ()):
                 self.assertNotIn(word, "\n".join(l for l in text.split("\n") if not l.lstrip().startswith("#")), name)
         with open(os.path.join(HERE, "decide.py"), encoding="utf-8") as fh:
             self.assertNotIn("EXPERIMENT", fh.read())
+
+    def test_the_workflow_reader_refuses_what_its_subset_does_not_read(self):
+        """#435 (line C's R2-4): one parse for the trigger pin and the harness; each refusal names its line."""
+        good = "name: x\non:\n  push:\npermissions: {}\njobs:\n  a:\n    steps:\n      - run: >\n          echo\n          one\n"
+        self.assertEqual(load_workflow(good), {"name": "x", "on": {"push": None}, "permissions": {},
+                                               "jobs": {"a": {"steps": [{"run": "echo one\n"}]}}})
+        for bad, said in ((good.replace("permissions: {}\n", 'permissions: {}\n"on":\n  merge_group:\n'), "a duplicated key 'on'"),
+                          (good + "on:\n  pull_request:\n", "a duplicated key 'on'"),
+                          (good.replace("  push:", "\tpush:"), "a tab in indentation"),
+                          (good.replace("  push:", "  push: &p\n    branches: [ main ]\n  pull_request: *p"), "an anchor"),
+                          (good.replace("name: x", "name: &x x"), "an anchor"),
+                          (good.replace("    steps:", "    <<: {}\n    steps:"), "a merge key"),
+                          (good.replace("permissions: {}", "permissions: {contents: write}"), "a flow mapping that is not empty"),
+                          (good.replace("\n", "\r\n"), "a carriage return"),
+                          (good.replace("  a:\n", "  a:\n     x: 1\n    y: 2\n"), "an indentation the subset does not read")):
+            with self.subTest(said=said):
+                with self.assertRaises(AssertionError) as caught:
+                    load_workflow(bad)
+                self.assertIn(said, str(caught.exception)); self.assertIn("line ", str(caught.exception))
+
+    def test_the_table_of_road_yml_is_exactly_its_keys(self):
+        """#435: each key road.yml holds, at each level, is in ROAD_TABLE with who reads it, and the table names no key the
+        file lacks: a later edit that adds a key fails until the table says who reads it."""
+        tree = closed(workflow("road.yml"))
+        in_file = {(level, k) for level, _where, node in levels(tree) for k in (node or {})}
+        self.assertEqual(in_file, {(level, k) for level, keys in ROAD_TABLE.items() for k in keys})
+        self.assertEqual({level for level, _w, _n in levels(tree)}, set(ROAD_TABLE))
+        for who in {w for keys in ROAD_TABLE.values() for w in keys.values()} - {H}:  # each named pin exists
+            self.assertTrue(hasattr(Workflows, who.split("pin: ", 1)[1]), who)
 
     def test_the_workflows_hand_the_programs_what_the_cures_need(self):
         road = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("road.yml"))}
         checks = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
         # trust at main's tip: under pull_request_target the checkout IS main's tip, and the base is that checkout
         self.assertEqual(run_of(road["What this change needs"]),
-                         'python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"')
+                         'python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA"')
+        self.assertEqual(road["What this change needs"][3:5], ["          EVENT: ${{ github.event_name }}",
+                         "          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}"])
         self.assertIn("--base \"$BASE\" --head HEAD --tree .", run_of(checks["What this change needs"]))
         self.assertIn("          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha "
                       "|| github.event.before }}", checks["What this change needs"])
@@ -2686,7 +2975,8 @@ class Workflows(Tmp):
             self.assertIn(line, road["Main's programs and main's history, names only"])
             self.assertIn(line, checks["This commit's road/, its test files, and the history by names only"])
         # the author reaches the attack job through the environment, quoted
-        self.assertIn("          AUTHOR: ${{ github.event.pull_request.user.login }}", road["Has the attack passed?"])
+        self.assertIn("          AUTHOR: ${{ needs.tier.outputs.author }}", road["Has the attack passed?"])  # #435: the bound one
+        self.assertIn("      author: ${{ steps.group.outputs.author || github.event.pull_request.user.login }}", workflow("road.yml"))
         self.assertIn('--head "$HEAD_SHA" --author "$AUTHOR"', run_of(road["Has the attack passed?"]))
         # the tier job of checks.yml holds road/ and the test files tier.py reads, and no walled path
         tier_step = checks["This commit's road/, its test files, and the history by names only"]
@@ -2844,6 +3134,419 @@ class Workflows(Tmp):
                                                if "github.event_name ==" not in l and "outputs.run_" not in l), name)
             self.assertNotIn("pip install", workflow("road.yml"))
 
+
+QUEUE = ("The queue's settings are not what the road expects: report it on #435 with this run, and enqueue nothing "
+         "until the settings are read back.")
+BOUND = "This refusal is the road's binding, not a fault found in the change: do not enqueue again; report it on #435 with this run."
+SAID = {  # the routine lines of #435's brief, section 5, written here and never read from road/decide.py
+    "names": "The merge group names pull request #{n}.",
+    "read_at": "Main's programs were read at {b}, the group's base.",
+    "branch": "Refused: the merge group's branch name does not name one pull request into main. The queue's branch names "
+              "are GitHub's: report it on #435 with this run.",
+    "other": "Refused: the merge group names pull request #{n} but GitHub's record is of #{m}. Report it on #435 with "
+             "this run; do not enqueue again.",
+    "closed": "Refused: pull request #{n} is not open into main. The queue has dropped it. If it was closed, reopen it; if "
+              "its base branch was changed, change it back to main; then enqueue it again, only if it should land into main.",
+    "base": "Refused: the merge group's base {b} is not main's tip {m} as this job fetched it. If main moved after the "
+            "group was built, GitHub is expected to build the group again on the new tip; if the entry does not reappear in "
+            "the queue, enqueue it again. If main did not move, a group is built only on main's tip, one pull request at a "
+            "time: " + QUEUE[0].lower() + QUEUE[1:],
+    "nomain": "Refused: this job's fetch of main gave no main, so the merge group's base {b} was not compared with main's "
+              "tip: nothing about the change was judged. Report it on #435 with this run.",
+    "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. " + QUEUE,
+    "tree": "Refused: the candidate is not pull request #{n}'s current head {h} merged onto main's tip {b}: its tree "
+            "differs. If the pull request was pushed after it entered the queue, that push removed it: enqueue it again "
+            "once its checks pass on the new head. If it was not pushed, " + BOUND[0].lower() + BOUND[1:],
+    "merge": "Refused: pull request #{n}'s head {h} does not merge onto main's tip {b} by git's own merge, though GitHub "
+             "built a candidate. If the pull request was pushed after it entered the queue, that push removed it: resolve "
+             "the conflict with main, and enqueue it again once its checks pass on the new head. If it was not pushed, "
+             + BOUND[0].lower() + BOUND[1:],
+    "fetch": "Refused: pull request #{n}'s head {h}, as GitHub's record names it, could not be fetched by its id: nothing "
+             "about the change was judged. Report it on #435 with this run, and enqueue the pull request again only once "
+             "that fetch is understood.",
+    "none": "No status on its head can count while this holds, so it cannot pass a group: do not enqueue it again until "
+            "that changes.",
+    "bound": "The candidate is pull request #{n}'s head {h}, merged onto main's tip {b}: the attack and the approval are "
+             "read on {h}.",
+    "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this run.",
+    "unread": "GitHub's record of pull request #{n} could not be read: nothing about the change was judged, and "
+              "enqueuing it again is fine.",
+    # where the brief gives no line, the maker's, in its manner
+    "programs": "Refused: the road's programs were read at {p}, not at the merge group's base {b}. The workflow is not "
+                "what the road expects: report it on #435 with this run; do not enqueue again.",
+    "parent": "Refused: the candidate's parent {p} is not the merge group's base {b}; a group holds one pull request, "
+              "squashed onto its base. " + QUEUE,
+    "head": "Refused: GitHub's record of pull request #{n} names no head commit the road can read. Report it on #435 "
+            "with this run.",
+}
+LEFT = ("This pull request has left the merge queue: its head {h} has no passing {what} that counts (",
+        "then enqueue the pull request again. Editing its description re-judges only the pull request, not a group.")
+
+
+class MergeGroup(Tmp):
+    """#435: road.yml's own steps, run as written against a fictional merge group (and a pull request), each job in a
+    clone of a fictional origin at the ref its checkout names; main holds the road's programs (road_copy's, with a
+    reviewer and an approver named). A `gh` of the test's own serves fixtures, records every call, refuses writes."""
+    N = 7
+
+    def setUp(self):
+        super().setUp()
+        self.work = os.path.join(self.dir, "work")
+        os.makedirs(self.work); git(self.work, "init", "-q", "-b", "main")
+        self.start = commit(self.work, "the start", **{"README.md": "a\n", "packages/spine/x.py": "1\n", "evals/run_evals.py": "1\n"})
+        road = road_copy(os.path.join(self.dir, "copy"), self.start)
+        put(road, "attack_identity.toml", 'creator = "reviewer-bot"\nunbound_allowed = false\n')
+        put(road, "approval_identity.toml", 'creator = "approver-bot"\nunbound_allowed = false\n')
+        shutil.copytree(road, os.path.join(self.work, "road"))
+        commit(self.work, "the road (#1)")
+        self.base = commit(self.work, "main moves after the cut (#2)", **{"docs/a.md": "a\n"})
+        self.served, self.bin = os.path.join(self.dir, "served"), os.path.join(self.dir, "bin")
+        os.makedirs(self.served); put(self.bin, "gh", f"#!{sys.executable}\n" + FAKE_GH)
+        os.chmod(os.path.join(self.bin, "gh"), 0o755)
+
+    def pull(self, parent=None, files=None):
+        """A pull request's head, cut from `parent` (main's first commit with the road): kept where GitHub keeps it,
+        at refs/pull/N/head, which a clone does not fetch."""
+        git(self.work, "checkout", "-q", "--detach", parent or git(self.work, "rev-parse", "main~1"))
+        head = commit(self.work, "the change", **(files or {"packages/spine/x.py": "2\n", "evals/run_evals.py": "2\n"}))
+        git(self.work, "checkout", "-q", "main"); git(self.work, "update-ref", f"refs/pull/{self.N}/head", head)
+        return head
+
+    def squash(self, base, head, *more):
+        """GitHub's candidate: the head's change merged onto `base`, one commit whose parents are `base` (and `more`)."""
+        tree = git(self.work, "merge-tree", "--write-tree", base, head).split("\n")[0]
+        return git(self.work, "commit-tree", tree, "-p", base, *[x for p in more for x in ("-p", p)], "-m", f"the change (#{self.N})")
+
+    def group(self, base, cand, ref=None, n=None):
+        queue = f"refs/heads/gh-readonly-queue/main/pr-{n or self.N}-{base}"
+        git(self.work, "update-ref", queue, cand)  # the queue's branch, as GitHub makes it
+        return {"merge_group": {"head_sha": cand, "head_ref": queue if ref is None else ref, "base_sha": base,
+                                "base_ref": "refs/heads/main"}}
+
+    def serve(self, sha, login="the-maker", statuses=(), **record):
+        """GitHub's record of pull request N, its head `sha` (a key of `record` replaces its own; None leaves it out),
+        and commits' statuses."""
+        pull = {"number": self.N, "state": "open", "base": {"ref": "main"}, "head": {"sha": sha}, "user": {"login": login},
+                **record}
+        put(self.served, f"pulls-{self.N}.json", json.dumps({k: v for k, v in pull.items() if v is not None}))
+        for sha, listed in dict(statuses).items():
+            put(self.served, f"commits-{sha}-statuses.json", json.dumps(listed))
+
+    def road(self, event_name, event):
+        """road.yml as written, read through `closed` (one tree; a key outside ROAD_TABLE fails the test before anything
+        runs): the tier job, attack and approval where their `if:` asks, and the road job, whose `NEEDS` is GitHub's
+        `toJSON(needs)` of the three. -> SimpleNamespace(jobs={id: (result, outputs, summary, log)}, refs={id: its
+        checkout's ref}, calls=[gh calls])."""
+        found = closed(workflow("road.yml"))["jobs"]
+        origin = os.path.join(tempfile.mkdtemp(dir=self.dir), "origin.git")
+        git(self.dir, "clone", "-q", "--mirror", self.work, origin)
+        git(origin, "config", "uploadpack.allowFilter", "true"); git(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+        default = event["merge_group"]["head_sha"] if event_name == "merge_group" else git(origin, "rev-parse", "main")
+        log = put(self.dir, "gh-calls.log")
+        ctx = {"github": {"event_name": event_name, "event": event, "repository": "o/r", "token": "fictional-token"}, "needs": {}}
+        ran, refs = {}, {}
+
+        def job(name):
+            here, said, out_log, result, ctx["steps"] = None, [], [], "success", {}
+            temp = tempfile.mkdtemp(dir=self.dir)
+            for f in found[name]["steps"]:
+                if "if" in f and not evaluate(f["if"], ctx):
+                    continue
+                if f.get("uses", "").startswith("actions/checkout@"):
+                    refs[name] = text_of((f.get("with") or {}).get("ref") or "", ctx)
+                    here = os.path.join(tempfile.mkdtemp(dir=self.dir), "clone")
+                    git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + origin, here)
+                    git(here, "checkout", "-q", "--detach", refs[name] or default)
+                    continue
+                if "uses" in f:  # setup-python: this machine's python3 stands for the runner's
+                    continue
+                out, summary = put(temp, "out"), put(temp, "summary")
+                given = {k: json.dumps(ctx["needs"]) if v == "${{ toJSON(needs) }}" else text_of(v, ctx)
+                         for k, v in (f.get("env") or {}).items()}
+                env = {**own_env(), **given, "PATH": self.bin + os.pathsep + os.environ["PATH"], "RUNNER_TEMP": temp,
+                       "GITHUB_OUTPUT": out, "GITHUB_STEP_SUMMARY": summary, "FAKE_GH_DIR": self.served, "FAKE_GH_LOG": log}
+                done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", f["run"]], cwd=here, env=env,
+                                      capture_output=True, text=True)
+                with open(out, encoding="utf-8") as fh:
+                    ctx["steps"][f.get("id", "")] = {"outputs": dict(l.split("=", 1) for l in fh.read().splitlines() if "=" in l)}
+                with open(summary, encoding="utf-8") as fh:
+                    said.append(fh.read())
+                out_log.append(done.stdout + done.stderr)
+                if done.returncode:
+                    result = "failure"
+                    break
+            outputs = {k: text_of(v, ctx) for k, v in (found[name].get("outputs") or {}).items()}
+            ran[name] = (result, outputs, "".join(said), "".join(out_log))
+        job("tier")
+        ctx["needs"] = {"tier": {"result": ran["tier"][0], "outputs": ran["tier"][1]}}
+        for name in ("attack", "approval"):
+            if ran["tier"][0] == "success" and evaluate(found[name]["if"], ctx):
+                job(name)
+            ctx["needs"][name] = {"result": ran[name][0] if name in ran else "skipped", "outputs": {}}
+        job("road")  # `if: always()`, which `closed` holds
+        with open(log, encoding="utf-8") as fh:
+            calls = [json.loads(l) if l.startswith("[") else l.strip() for l in fh]
+        return types.SimpleNamespace(jobs=ran, refs=refs, calls=calls)
+
+    def refused(self, r, key, **values):
+        """The tier job failed with exactly that routine line, wrote no head, and nobody's statuses were read."""
+        result, outputs, summary, log = r.jobs["tier"]
+        self.assertEqual(result, "failure", log)
+        self.assertIn(SAID[key].format(n=self.N, **values), summary.splitlines(), summary + log)
+        self.assertEqual(len([l for l in summary.splitlines() if l.startswith(("Refused:", "GitHub's record"))]), 1, summary)
+        self.assertEqual((outputs["head"], outputs["author"], list(r.jobs), r.jobs["road"][0]), ("", "", ["tier", "road"], "failure"))
+        self.assertEqual([c for c in r.calls if "statuses" in str(c)], [])
+
+    def statuses_call(self, sha):
+        return ["api", f"repos/o/r/commits/{sha}/statuses?per_page=100"]
+
+    def test_one_pull_requests_head_squashed_onto_mains_tip_is_bound_and_judged_on_that_head(self):
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head),
+                                          approval("success", "approved", "approver-bot", head)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        result, outputs, summary, log = r.jobs["tier"]
+        self.assertEqual(result, "success", log)
+        self.assertEqual((outputs["head"], outputs["author"], outputs["run_attack"], outputs["run_approval"]),
+                         (head, "the-maker", "true", "true"))
+        self.assertIn(SAID["names"].format(n=self.N), summary.splitlines())
+        self.assertIn(SAID["read_at"].format(b=self.base), summary.splitlines())
+        self.assertIn(SAID["bound"].format(n=self.N, h=head, b=self.base), summary.splitlines())  # the record Consolidation asks for
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), self.base))  # never the candidate
+        self.assertEqual([r.jobs[j][0] for j in ("attack", "approval", "road")], ["success", "success", "success"])  # `road` itself
+        self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]] + [self.statuses_call(head)] * 2)
+        # the control: a success on the candidate commit is nothing; the bound head's own record is what counts
+        self.serve(head, statuses={head: [], cand: [status("success", "x", "reviewer-bot", cand), approval("success", "x", "approver-bot", cand)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        self.assertEqual([r.jobs[j][0] for j in ("tier", "attack", "approval", "road")], ["success", "failure", "failure", "failure"])
+        self.assertIn(LEFT[0].format(h=head, what="attack"), r.jobs["attack"][2])
+        self.assertIn(LEFT[0].format(h=head, what="approval"), r.jobs["approval"][2])
+        self.assertEqual([c for c in r.calls if "statuses" in str(c)], [self.statuses_call(head)] * 2)
+
+    def test_on_a_pull_request_the_road_reads_main_and_the_pull_requests_head_as_before(self):
+        head = self.pull()
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head)]})
+        r = self.road("pull_request_target", {"pull_request": {"number": self.N, "head": {"sha": head}, "user": {"login": "the-maker"}}})
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), ""))  # main's tip, as today
+        self.assertEqual((r.jobs["tier"][0], r.jobs["tier"][1]["head"], r.jobs["tier"][1]["author"]), ("success", head, "the-maker"))
+        self.assertEqual((r.jobs["attack"][0], r.jobs["approval"][0], r.jobs["road"][0]), ("success", "failure", "failure"))
+        self.assertIn("add a line that names the approval to the pull request's description", r.jobs["approval"][2])
+        self.assertNotIn("merge queue", r.jobs["approval"][2])
+        self.assertEqual(r.calls, [self.statuses_call(head)] * 2)  # no record of the pull request is read
+
+    def test_the_programs_that_judge_a_group_are_mains_at_its_base_never_the_candidates(self):
+        head = self.pull(files={"packages/spine/x.py": "2\n", "road/decide.py": PLANTED})
+        cand = self.squash(self.base, head)
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        self.assertNotIn("PLANTED", r.calls)
+        self.assertEqual([(j, r.jobs[j][0]) for j in r.jobs], [("tier", "success"), ("attack", "success"), ("road", "success")])
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "road"), self.base))  # (the tier asks for no approval)
+        # and `group` itself refuses when the programs were not read at the group's base
+        here = os.path.join(self.dir, "elsewhere")
+        git(self.dir, "clone", "-q", self.work, here); git(here, "checkout", "-q", "--detach", self.start)
+        put(self.dir, "pull.json", json.dumps({"number": self.N, "state": "open", "base": {"ref": "main"}, "head": {"sha": head},
+                                               "user": {"login": "the-maker"}}))
+        done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "group", "--ref", self.group(self.base, cand)["merge_group"]["head_ref"],
+                               "--pull", os.path.join(self.dir, "pull.json"), "--base", self.base, "--head", cand], cwd=here,
+                              capture_output=True, text=True, env=own_env())
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(SAID["programs"].format(p=self.start, b=self.base), done.stdout.splitlines())
+        git(here, "checkout", "-q", "--detach", self.base); git(here, "update-ref", "-d", "refs/remotes/origin/main")
+        done = subprocess.run(done.args, cwd=here, capture_output=True, text=True, env=own_env())  # main not fetched at all
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(SAID["nomain"].format(b=self.base), done.stdout.splitlines())
+
+    def test_a_branch_name_or_a_record_of_another_pull_request_is_refused(self):
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        for record, key, more in (({"number": 8}, "other", {"m": 8}), ({"number": str(self.N)}, "other", {"m": f'"{self.N}"'}),
+                                  ({"state": "closed"}, "closed", {}), ({"state": None}, "closed", {}), ({"base": None}, "closed", {}),
+                                  ({"base": {"ref": "release"}}, "closed", {}), ({"head": {"sha": head[:39]}}, "head", {}),
+                                  ({"head": {"sha": head + "0"}}, "head", {}),  # matched in full, not by its first 40
+                                  ({"user": {"login": ""}}, "author", {}), ({"user": {"login": "the maker"}}, "author", {}),
+                                  ({"head": {"sha": "e" * 40}}, "fetch", {"h": "e" * 40})):  # a head the origin lacks
+            with self.subTest(record=record):
+                self.serve(head, **record)
+                self.refused(self.road("merge_group", self.group(self.base, cand)), key, **more)
+        self.serve(head)
+        r = self.road("merge_group", self.group(self.base, cand, ref="refs/heads/release/x"))
+        self.refused(r, "branch"); self.assertEqual(r.calls, [])
+        good = f"gh-readonly-queue/main/pr-{self.N}-{self.base}"
+        for ref in (good.replace(f"pr-{self.N}-", f"pr-0{self.N}-"), good[:-1], good + "\n", good.upper(), good + "x",
+                    good.replace("/main/", "/release/"), "", "refs/heads/" + good.replace(f"pr-{self.N}", "pr-\u0667"), "x/" + good):
+            done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "number", "--ref", ref], capture_output=True,
+                                  text=True, env=dict(own_env(), GITHUB_OUTPUT=put(self.dir, "out")))
+            self.assertEqual((done.returncode, done.stdout.splitlines()[:1]), (1, [SAID["branch"]]), repr(ref))
+            done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "group", "--ref", ref, "--pull", "none",
+                                   "--base", self.base, "--head", cand], capture_output=True, text=True, cwd=self.dir, env=own_env())
+            self.assertEqual((done.returncode, done.stdout.splitlines()), (1, [SAID["branch"]]), repr(ref))  # `group` reads it in full too
+            with open(os.path.join(self.dir, "out"), encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), "")
+        for ref in (good, "refs/heads/" + good):
+            done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "number", "--ref", ref], capture_output=True,
+                                  text=True, env=dict(own_env(), GITHUB_OUTPUT=put(self.dir, "out")))
+            self.assertEqual(done.returncode, 0, done.stderr)
+            with open(os.path.join(self.dir, "out"), encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), f"number={self.N}\n")
+
+    def test_a_head_that_moved_after_entry_is_refused_and_no_status_is_read(self):
+        self.N = 12  # another pull request than the others' #7: no number is wired into the road
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        moved = git(self.work, "commit-tree", git(self.work, "rev-parse", "main^{tree}"), "-p", head, "-m", "pushed later")
+        git(self.work, "update-ref", f"refs/pull/{self.N}/head", moved)
+        self.serve(moved, statuses={moved: [status("success", "attacked", "reviewer-bot", moved)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        self.refused(r, "tree", h=moved, b=self.base)
+        self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]])
+
+    def test_a_group_of_two_or_a_group_built_on_another_entry_is_refused(self):
+        head = self.pull()
+        self.serve(head)
+        two = self.squash(self.base, head, head)                                         # two parents
+        self.refused(self.road("merge_group", self.group(self.base, two)), "parents", p=2)
+        other = self.squash(self.start, head)                                            # one parent, not the base
+        self.refused(self.road("merge_group", self.group(self.base, other)), "parent", p=self.start, b=self.base)
+        git(self.work, "checkout", "-q", "--detach", self.base)                          # an entry ahead, not landed
+        ahead = self.squash(self.base, commit(self.work, "another change (#6)", **{"docs/b.md": "b\n"}))
+        git(self.work, "checkout", "-q", "main")
+        self.group(self.base, ahead, n=6)
+        behind = self.squash(ahead, head)
+        self.refused(self.road("merge_group", self.group(ahead, behind)), "base", b=ahead, m=self.base)
+
+    def test_a_candidate_gits_own_merge_cannot_build_is_refused_as_the_roads_binding(self):
+        git(self.work, "checkout", "-q", "main")
+        tip = commit(self.work, "main changes the line (#3)", **{"README.md": "b\n"})
+        head = self.pull(files={"README.md": "c\n", "packages/spine/x.py": "2\n"})
+        resolved = put(self.dir, "resolved", "b and c\n")
+        blob = git(self.work, "hash-object", "-w", resolved)
+        env = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, "index"))
+        subprocess.run(["git", "-C", self.work, "read-tree", tip], check=True, env=env)
+        subprocess.run(["git", "-C", self.work, "update-index", "--cacheinfo", f"100644,{blob},README.md"], check=True, env=env)
+        tree = subprocess.run(["git", "-C", self.work, "write-tree"], check=True, env=env, capture_output=True, text=True).stdout.strip()
+        cand = git(self.work, "commit-tree", tree, "-p", tip, "-m", "resolved by hand")
+        self.serve(head)
+        self.refused(self.road("merge_group", self.group(tip, cand)), "merge", h=head, b=tip)
+
+    def test_a_read_of_githubs_record_that_fails_is_said_and_judges_nothing(self):
+        head = self.pull()
+        r = self.road("merge_group", self.group(self.base, self.squash(self.base, head)))  # nothing served: gh exits 1
+        self.refused(r, "unread")
+        self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]])
+
+    def test_the_authors_own_record_never_counts_and_a_withdrawn_verdict_stops_the_group(self):
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        ok = [status("success", "attacked", "reviewer-bot", head), approval("success", "approved", "approver-bot", head)]
+        for login, failing, words in (("Reviewer-Bot", "attack", "the named reviewer is the author of this pull request"),
+                                      ("approver-bot", "approval", "the named approver is the author of this pull request")):
+            with self.subTest(login=login):
+                self.serve(head, login=login, statuses={head: ok})
+                r = self.road("merge_group", self.group(self.base, cand))
+                self.assertEqual(r.jobs["tier"][1]["author"], login)
+                for job in ("attack", "approval"):
+                    self.assertEqual(r.jobs[job][0], "failure" if job == failing else "success", r.jobs[job][3])
+                self.assertIn(words, r.jobs[failing][2]); self.assertIn("left the merge queue", r.jobs[failing][2])
+        self.serve(head, statuses={head: [status("pending", "cannot judge: x", "reviewer-bot", head),
+                                          approval("failure", "refused", "approver-bot", head)] + ok})
+        r = self.road("merge_group", self.group(self.base, cand))
+        for job in ("attack", "approval"):
+            result, _, summary, log = r.jobs[job]
+            self.assertEqual(result, "failure", log)
+            for part in LEFT:
+                self.assertIn(part.format(h=head, what=job), summary)
+            self.assertIn(f"records {'PASS' if job == 'attack' else 'GRANTED'} on {head} with `road/{job}_status.py --apply`", summary)
+            self.assertNotIn("add a line that names", summary)
+
+    def test_trust_narrowed_between_the_pull_requests_road_and_the_merge_is_read_at_the_groups_base(self):
+        repo = os.path.join(self.dir, "repo")
+        os.makedirs(repo); git(repo, "init", "-q", "-b", "main")
+        start = commit(repo, "the start", **{"README.md": "x\n"})
+        commit(repo, "first (#1)", **{"packages/spine/a.py": "1\n"})
+        widened = commit(repo, "second (#2)", **{"packages/spine/a.py": "2\n"})  # two clean landings: PRODUCT widens
+        git(repo, "checkout", "-q", "-b", "change")
+        change = commit(repo, "a change cut here", **{"packages/spine/b.py": "new\n"})
+        git(repo, "checkout", "-q", "main")
+        narrowed = commit(repo, 'Revert "second (#2)"', **{"packages/spine/a.py": "1\n"})
+        road = road_copy(os.path.join(self.dir, "r"), start)
+
+        def plan(base, head, *more, code=0):
+            out = put(self.dir, "out.txt")
+            done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", "merge_group", *more,
+                                   "--base", base, "--head", head, "--repo", repo], capture_output=True, text=True,
+                                  env=dict(os.environ, GITHUB_OUTPUT=out))
+            self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+            with open(out, encoding="utf-8") as fh:
+                return dict(line.rstrip("\n").split("=") for line in fh), done.stdout
+        squash = lambda base, head: git(repo, "commit-tree", git(repo, "merge-tree", "--write-tree", base, head).split("\n")[0],  # noqa: E731
+                                        "-p", base, "-m", "a change (#3)")
+        got, _ = plan(narrowed, squash(narrowed, change), "--for", "road")
+        self.assertEqual((got["attack"], got["attack_after_merge"], got["run_attack"], got["run_fast"]), ("true", "false", "true", "false"))
+        got, _ = plan(widened, squash(widened, change), "--for", "road")   # the control: had main not narrowed
+        self.assertEqual((got["attack"], got["attack_after_merge"]), ("false", "true"))
+        got, _ = plan(narrowed, squash(narrowed, change), "--mode", "QUEUE")  # checks.yml's own plan, unchanged
+        self.assertEqual((got["run_fast"], got["run_attack"]), ("true", "false"))
+        git(repo, "checkout", "-q", "--detach", narrowed)                    # the founder's twin guard judges a group too
+        twin = commit(repo, "a twin", **{"Road/Tier.py": "1\n"})
+        _, said = plan(narrowed, twin, "--for", "road", code=1)
+        self.assertIn("the code-owner file cannot see 1 changed path(s)", said)
+        for event in ("push", "pull_request"):
+            done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", event, "--mode", "QUEUE",
+                                   "--for", "road", "--base", narrowed, "--head", twin, "--repo", repo], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+
+    def test_the_harness_refuses_a_key_it_does_not_read_at_each_level(self):
+        """Line B's Q-B1 and Q-B4: on GitHub `continue-on-error`, a top-level `defaults:` (a shell that runs nothing) or
+        `env:` (`SHELLOPTS: noexec`) changes what runs where the harness would run it as before. The harness reads road.yml
+        as one tree and refuses a key outside ROAD_TABLE at each level, before anything runs."""
+        text, cand = workflow("road.yml"), self.squash(self.base, self.pull())
+        group, perm, env = "        id: group\n", "      pull-requests: read\n", "          GROUP_SHA: ${{ github.event.merge_group.head_sha }}\n"
+        for old, new, key in (("\njobs:\n", "\nenv:\n  SHELLOPTS: noexec\n\njobs:\n", "env"),                       # the top
+                              ("\njobs:\n", "\ndefaults:\n  run:\n    shell: bash\n\njobs:\n", "defaults"),
+                              ("\njobs:\n", '\ndefaults: {run: {shell: "true {0}"}}\n\njobs:\n', "defaults"),
+                              ("  merge_group:\n", "  merge_group:\n    types: [checks_requested]\n", "types"),   # a trigger
+                              ("    branches: [ main ]\n", "    branches: [ main ]\n    paths: [ docs ]\n", "paths"),
+                              ("  tier:\n    name: tier\n", "  tier:\n    name: tier\n    continue-on-error: true\n", "continue-on-error"),
+                              ("  attack:\n    name: attack\n", "  attack:\n    name: attack\n    env:\n      X: y\n", "env"),  # a job
+                              (perm, perm + "      actions: write\n", "actions"),                                 # its permissions
+                              (group, group + "        continue-on-error: true\n", "continue-on-error"),          # a step
+                              (group, group + "        shell: bash\n", "shell"),
+                              ("          persist-credentials: false\n", "          repository: o/other\n          persist-credentials: false\n",
+                               "repository"),                                                                     # with
+                              (env, env + "          SHELLOPTS: noexec\n", "SHELLOPTS"),                         # env
+                              ("    needs: tier\n", "    needs: [tier, road]\n", "needs"),
+                              ("          sparse-checkout: road\n          persist-credentials", "          sparse-checkout: .\n          persist-credentials", "with"),
+                              ("uses: actions/setup-python@", "uses: actions/cache@", "uses")):
+            with self.subTest(key=key, new=new), patch.object(sys.modules[__name__], "workflow", lambda name: text.replace(old, new, 1)):
+                self.assertEqual(text.count(old) >= 1, True, old)
+                with self.assertRaises(AssertionError) as caught:
+                    self.road("merge_group", self.group(self.base, cand))
+                self.assertIn(key, str(caught.exception))
+
+    def test_on_a_group_where_no_status_can_count_the_words_do_not_say_enqueue_again(self):
+        """Line C's Q5: in a closed identity mode, or when the named reviewer or approver opened the pull request, no record
+        on the head can count: a group's words must not send the maker to record one and enqueue again."""
+        for who, author in ((NOBODY, "the-maker"), (BOT, "reviewer-bot"), (BOT, "")):
+            for words in (decide.attack(True, False, [], who, SHA, author, True)[1],
+                          decide.approval(True, [], who, SHA, author, True)[1]):
+                self.assertTrue(words.startswith("This pull request has left the merge queue: "), words)
+                self.assertIn(SAID["none"], words); self.assertNotIn("enqueue the pull request again", words)
+        self.assertIn("enqueue the pull request again", decide.attack(True, False, [], BOT, SHA, "the-maker", True)[1])  # a reviewer can
+
+    def test_each_verb_takes_only_its_own_options_and_a_group_never_takes_an_empty_author(self):
+        listed = put(self.dir, "s.json", json.dumps([]))
+        for argv in (["number", "--event", "merge_group"], ["group", "--mode", "QUEUE"], ["attack", "--ref", "x"],
+                     ["approval", "--for", "road"], ["verdict", "--head", SHA], ["plan", "--pull", listed]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                decide.main(argv)
+        for verb, flag in (("attack", ["--attack", "true", "--after", "false"]), ("approval", ["--approval", "true"])):
+            argv = [verb, *flag, "--statuses", listed, "--head", SHA]
+            for author, event, want in (("", "merge_group", 2), (" ", "merge_group", 2), ("x", "merge_queue", 2),
+                                        ("the-maker", "merge_group", 1), ("the-maker", "pull_request_target", 1), ("the-maker", "", 1)):
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(decide.main(argv + ["--author", author, "--event", event]), want, (verb, author, event))
 
 
 class Weekly(unittest.TestCase):
