@@ -273,6 +273,49 @@ class Scan(Tmp):
         os.symlink("real.txt", os.path.join(self.dir, "link.txt"))
         self.assertEqual(scan.scan_change(self.dir, [("A", "link.txt")]), [])
 
+    def test_a_link_target_is_scanned_without_following_the_link(self):
+        account = "fictional-home" + "-case-475"
+        windows_separator = chr(92)
+        cure = " (use a relative path or an environment variable)"
+        targets = (
+            ("macOS", "/".join(("", "Users", account, "notes.txt")), "home-directory path"),
+            ("Linux", "/".join(("", "home", account, "notes.txt")), "home-directory path"),
+            ("Windows", windows_separator.join(("C:", "Users", account, "notes.txt")), "home-directory path"),
+            ("key", f"secrets/{KEY}/notes.txt", "key shape"),
+        )
+        for kind, target, expected_class in targets:
+            with self.subTest(kind=kind):
+                rel = f"links/{kind}.link"
+                os.makedirs(os.path.join(self.dir, "links"), exist_ok=True)
+                os.symlink(target, os.path.join(self.dir, rel))
+                found = scan.scan_change(self.dir, [("A", rel)])
+                joined = " ".join(found)
+                self.assertNotIn(account, joined)
+                self.assertNotIn(KEY, joined)
+                expected = (f"home-directory path at the link target of {rel!r}:1{cure}"
+                            if expected_class == "home-directory path"
+                            else f"key shape at the link target of {rel!r}:1")
+                self.assertEqual(found, [expected])
+        # Control character in a link target is also reported.
+        ctrl_rel = "links/ctrl.link"
+        os.symlink("notes\x07target", os.path.join(self.dir, ctrl_rel))
+        self.assertEqual(scan.scan_change(self.dir, [("A", ctrl_rel)]),
+                         [f"control character in the link target of {ctrl_rel!r}"])
+        # When the link's own filename also holds a home path, both name and target redact the filename.
+        bad_name = "/".join(("links", "path=", "Users", account, "l"))
+        os.makedirs(os.path.join(self.dir, os.path.dirname(bad_name)), exist_ok=True)
+        os.symlink("/".join(("", "Users", account, "notes.txt")), os.path.join(self.dir, bad_name))
+        found = scan.scan_change(self.dir, [("A", bad_name)])
+        self.assertNotIn(account, " ".join(found))
+        self.assertEqual(found, [
+            f"home-directory path at the name of changed path 1 of 1:1{cure}",
+            f"home-directory path at the link target of changed path 1 of 1:1{cure}",
+        ])
+        # An OSError from os.readlink is a finding by changed-path ordinal.
+        with patch.object(scan.os, "readlink", side_effect=PermissionError("fictional link error")):
+            self.assertEqual(scan.scan_change(self.dir, [("A", "links/macOS.link")]),
+                             ["could not read link target (changed path 1 of 1)"])
+
 
 class CodeOwners(Tmp):
     def test_each_glob_form_of_the_map_has_its_pattern(self):
@@ -1203,6 +1246,49 @@ class Fast(Tmp):
             "FAIL", "home-directory path at the name of changed path 1 of 1:1 (use a relative path or an environment variable); "
                     "key shape at changed path 1 of 1:1; "
                     "a wall path the code-owner file cannot see (letter case): '[redacted home-directory path]'"))
+
+    def test_public_runner_account_passes_while_lookalikes_and_tracked_tree_are_checked(self):
+        base = self.repo()
+        runner = "libration-ci"
+        allowed = (
+            "/".join(("", "Users", runner)),
+            "/".join(("", "Users", runner, "stage-macos.sh")),
+            "/".join(("", "Users", runner, ".libration-runner")),
+            "HOME=" + "/".join(("", "Users", runner)),
+        )
+        put(self.dir, "kept.md", "\n".join(allowed) + "\n")
+        self.assertEqual(fast.check_scan(self.dir, (base, [("M", "kept.md")], [])),
+                         ("ok", "1 changed paths, 0 messages: clean"))
+        for text in allowed:
+            self.assertEqual(fast.printable(text), text)
+
+        windows_separator = chr(92)
+        other_account = "fictional-home" + "-case-475"
+        refused = (
+            ("hyphen suffix", "/".join(("", "Users", runner + "-alice", "x.txt"))),
+            ("digit suffix", "/".join(("", "Users", runner + "2", "x.txt"))),
+            ("dot suffix", "/".join(("", "Users", runner + ".bak", "x.txt"))),
+            ("different case", "/".join(("", "Users", "Libration-ci", "x.txt"))),
+            ("Linux home", "/".join(("", "home", runner, "x.txt"))),
+            ("Windows home", windows_separator.join(("C:", "Users", runner, "x.txt"))),
+            ("mixed line", "/".join(("", "Users", runner, "a")) + " " + "/".join(("", "Users", other_account, "b"))),
+        )
+        for label, line in refused:
+            with self.subTest(case=label):
+                put(self.dir, "kept.md", line + "\n")
+                verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md")], []))
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn("home-directory path at kept.md:1", words)
+                self.assertNotIn(other_account, words)
+
+        listed = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, check=True, env=own_env())
+        tracked = sorted({os.fsdecode(p) for p in listed.stdout.split(b"\0") if p})
+        root_head = git(ROOT, "rev-parse", "HEAD")
+        changes = [("M", p) for p in tracked
+                   if os.path.isfile(os.path.join(ROOT, p)) and not os.path.islink(os.path.join(ROOT, p))]
+        self.assertGreater(len(changes), 100)
+        verdict, words = fast.check_scan(ROOT, (root_head, changes, []))
+        self.assertEqual(verdict, "ok", words)
 
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his

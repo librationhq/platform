@@ -3,10 +3,14 @@
 author chose is printed.
 
 The key and secret shapes (`KEYS`) are the landing tool's disclosure scan's (`tools/landing/scan.py`), which
-leaves the tree. Every changed path is scanned: its name, and its contents when it is a plain file in the tree
-(the net change, not each commit on the way to it). A path with a control character in its name is itself a
-finding and is not opened. A home-directory finding names the location and suggests a cure. The position in
-the list of changed paths identifies unreadable files and file names containing home-directory paths.
+leaves the tree. Every changed path is scanned: its name, its contents when it is a plain file in the tree, or
+its target (never followed) when it is a symbolic link (the net change, not each commit on the way to it). A
+path with a control character in its name is itself a finding and is not opened. A home-directory finding names
+the location and suggests a cure; the repository's own public macOS CI runner service account
+(`/Users/libration-ci`, required by #657/#881/#916/#954 including `.github/workflows/runner-guest-jobs.yml`) is
+the one non-personal macOS account path excluded from home-directory findings. The position in the list of
+changed paths identifies unreadable files, unreadable link targets, and file names containing home-directory
+paths.
 
 ONE kind of path is not opened and not tested: one the CALLER says is the founder's own (`his`; road/check-fast
 passes the path map's answer, class WALL-FOUNDER). Nothing here decides that from a name: a folder that only looks
@@ -19,9 +23,10 @@ KEYS = re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr
                   r"|xox[abpr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}")
 # Punctuation can delimit a path unless it continues an ordinary path component or separator.
 # Consume the route separator after a bracketed URL authority, where the closing bracket is URL syntax.
+# Exclude only the exact dedicated public CI runner service account under macOS `/Users/` (`/Users/libration-ci`).
 PATH_START = re.compile(
     r"(?<![\w./\\~-])(?:"
-    r"(?P<home>(?:(?i:file://(?:localhost)?)?/(?:Users|home)/+"
+    r"(?P<home>(?:(?i:file://(?:localhost)?)?/(?:Users/+(?!libration-ci(?![\w.-]))|home/+)"
     r"|(?:(?i:file://(?:localhost)?)/)?(?i:[a-z]:[\\/]+Users[\\/]+))\.*[\w-])"
     r"|//(?:[^@\s/?#]+@)?\[[^\s/\[\]]+\]/+)"
 )
@@ -73,14 +78,24 @@ def scan_change(tree, changes, messages=(), his=lambda path: False):
             file_label = name_label = f"changed path {k} of {len(changes)}"
         found += scan_text(f"the name of {name_label}", path)
         full = os.path.join(tree, path)
-        if status[:1] != "D" and os.path.isfile(full) and not os.path.islink(full):
-            try:
-                with open(full, encoding="utf-8", errors="replace") as fh:
-                    contents = fh.read()
-            except OSError:
-                found.append(f"could not read file contents (changed path {k} of {len(changes)})")
-            else:
-                found += scan_text(file_label, contents)
+        if status[:1] != "D":
+            if os.path.islink(full):
+                try:
+                    target = os.readlink(full)
+                except OSError:
+                    found.append(f"could not read link target (changed path {k} of {len(changes)})")
+                else:
+                    if CONTROL.search(target):
+                        found.append(f"control character in the link target of {name_label}")
+                    found += scan_text(f"the link target of {name_label}", target)
+            elif os.path.isfile(full):
+                try:
+                    with open(full, encoding="utf-8", errors="replace") as fh:
+                        contents = fh.read()
+                except OSError:
+                    found.append(f"could not read file contents (changed path {k} of {len(changes)})")
+                else:
+                    found += scan_text(file_label, contents)
     for k, message in enumerate(messages, 1):
         found += scan_text(f"commit message {k}", message)
     return found
