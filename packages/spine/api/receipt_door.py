@@ -164,8 +164,8 @@ SEATED = {
     "closed_unverified": "Your report about {place} is closed. We could not "
                          "confirm the fix with anyone. If it has not been put "
                          "right, tell us again.",
-    # its first sentence only: the second promises an appeal that does not
-    # exist until MB-4 (PLAN-V2 F-2), so DRAFTS["not_campus"] follows it.
+    # its first sentence only: his second is not in the agents' tree (#1048),
+    # so DRAFTS["not_campus"] follows it and points her to the contest form.
     "not_campus": "Your report is not something the campus can act on.",
 }
 
@@ -182,7 +182,7 @@ DRAFTS = {
     "closed_unverified": "Your report is closed. We could not confirm the fix "
                          "with anyone. If it has not been put right, tell us "
                          "again.",
-    "not_campus": "If you think that is wrong, report it again and say why.",
+    "not_campus": "If you think that is wrong, say why in the form below.",
     "reopened": "Your report was opened again. We do not know yet what "
                 "happens next.",
     "unknown": "The campus has your report, but this page cannot say where it "
