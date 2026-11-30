@@ -77,6 +77,46 @@ def swap_in(case, path, aside, substitute):
     os.rename(substitute, path)
 
 
+SIBLINGS = ("-journal", "-wal", "-shm")
+
+
+def captured_wal(case, store_uuid, schema_source):
+    """#539: the bytes of a log the enrolled store never wrote: the -wal of a
+    fresh store carrying `store_uuid` and the schema of a COPY of
+    `schema_source`, its whole content in that -wal (copied while its
+    connection was open), in a folder of this test's own."""
+    import shutil
+    folder = fresh_folder(case, "fictional-substitute-")
+    source = folder / "schema-source.sqlite3"
+    shutil.copyfile(schema_source, source)
+    with closing(sqlite3.connect(source)) as conn:
+        schema = [r[0] for r in conn.execute(
+            "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY rowid")]
+    made = folder / "made.sqlite3"
+    conn = sqlite3.connect(made, isolation_level=None)
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("BEGIN IMMEDIATE")
+        for statement in schema:
+            conn.execute(statement)
+        conn.execute("INSERT INTO store VALUES (1,1,?,?)", (store_uuid, b"[]"))
+        conn.execute("COMMIT")
+        return Path(f"{made}-wal").read_bytes()
+    finally:
+        conn.close()
+
+
+def kept_warnings(case):
+    """The fake's warnings from now on, as a list this test reads."""
+    import logging
+    kept, handler = [], logging.Handler()
+    handler.emit = lambda record: kept.append(record.getMessage())
+    logger = logging.getLogger(FAKE_LOG)
+    logger.addHandler(handler)
+    case.addCleanup(logger.removeHandler, handler)
+    return kept
+
+
 def store_rows(path):
     """Every row of a store file; `mode=rw` never creates a missing file."""
     with closing(sqlite3.connect(Path(path).as_uri() + "?mode=rw", uri=True)) as conn:
@@ -659,6 +699,254 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         self.assertEqual(store_rows(self.path), before)
         self.assertEqual(logs.output, [NOT_ENROLLED])
 
+    def _bounded(self, call, pipe=None, bound=5):
+        """`call()` in a thread given `bound` seconds. A reader then still
+        waiting in the open of a named pipe at `pipe` is let go (a writer
+        opens and closes it), at most 30 times. -> (waited, answers)."""
+        import os
+        import threading
+        answers = []
+        caller = threading.Thread(target=lambda: answers.append(call()), daemon=True)
+        caller.start()
+        caller.join(bound)
+        waited = caller.is_alive()
+        for _ in range(30):
+            if not caller.is_alive():
+                break
+            try:
+                os.close(os.open(pipe, os.O_WRONLY | os.O_NONBLOCK))
+            except (OSError, TypeError):
+                pass
+            caller.join(1)
+        self.assertFalse(caller.is_alive(), f"bound reached: the call still waited after its release ({pipe})")
+        return waited, answers
+
+    def test_E539_F8_a_sibling_file_that_is_not_regular_is_refused_before_any_open(self):
+        """#539 F8 (the beat lens's round-two finding, at the fake).
+
+        Failure modes: at the store's -journal, -wal or -shm stands
+        something that is not a regular file; SQLite opens it by name at
+        the fake's first statement, and a named pipe there makes that open
+        wait (inside the worker's fence, holding its locks). Cases, at each
+        of the three: a named pipe with no writer, a directory, a symlink
+        to /dev/zero, a symlink to a named pipe. Expected for each: `lookup`
+        and `accept` answer `unavailable` without waiting, each with the
+        warning "fixture file is not the enrolled store"; the sibling still
+        there; the store's rows unchanged. Each call is given 5 s; a cured
+        call answers in milliseconds.
+        σ: drop the sibling check (`_connect`, handoff_fake.py) → the pipe
+        at -journal waits, the other cases are read as the store.
+        Role: none (the SQLite fixture only). Real wait: none; the bound
+        only names how long a call was given.
+        """
+        import os
+        self.maxDiff = None
+        kept = kept_warnings(self)
+        before = self.rows()
+        pipes = fresh_folder(self, "fictional-pipes-")
+        seen, expected = {}, {}
+        for suffix in SIBLINGS:
+            for kind in ("a named pipe", "a directory", "a link to /dev/zero", "a link to a named pipe"):
+                sibling = Path(f"{self.path}{suffix}")
+                target = pipes / f"pipe{suffix}"
+                if kind == "a named pipe":
+                    os.mkfifo(sibling)
+                elif kind == "a directory":
+                    os.mkdir(sibling)
+                elif kind == "a link to /dev/zero":
+                    os.symlink("/dev/zero", sibling)
+                else:
+                    os.mkfifo(target)
+                    os.symlink(target, sibling)
+                try:
+                    del kept[:]
+                    lookup = self._bounded(self.lookup, sibling)
+                    accept = self._bounded(self.accept, sibling)
+                    seen[suffix, kind] = (lookup[0], accept[0], [r.status for r in lookup[1] + accept[1]],
+                                          list(kept), os.path.lexists(sibling))
+                finally:
+                    if os.path.lexists(sibling):
+                        (os.rmdir if kind == "a directory" else os.unlink)(sibling)
+                    if os.path.lexists(target):
+                        os.unlink(target)
+                expected[suffix, kind] = (False, False, ["unavailable"] * 2,
+                                          ["fixture file is not the enrolled store"] * 2, True)
+        self.assertEqual(seen, expected)
+        self.assertEqual(self.rows(), before)
+
+    def test_E539_F9_a_wal_or_shm_beside_the_store_is_refused_and_nothing_is_read_or_written(self):
+        """#539 F9 (the store lens's open finding A1005_3).
+
+        Failure modes: the store keeps no -wal and no -shm of its own, so a
+        regular one beside the enrolled file came from elsewhere; SQLite
+        reads a -wal by name at the first statement, so the fake answers
+        `not_seen` for a contact already made (and on close copies the
+        foreign pages into the enrolled file), and `accept` makes the
+        contact again. Cases: a -wal captured from a fresh same-UUID store
+        put beside the untouched enrolled file after a contact; a regular
+        -shm; the same -wal put there inside the fake's own open (after its
+        identity checks). Expected for each: `lookup` and `accept` answer
+        `unavailable`, each with the warning "fixture file is not the
+        enrolled store"; the enrolled file and the planted file
+        byte-identical; nothing else created beside it. With the planted
+        file gone, the same receipt is read and `accept` is a replay.
+        σ: let a regular -wal or -shm through (`_connect`, handoff_fake.py)
+        → `not_seen`, then a second `accepted`.
+        Role: none (the SQLite fixture only). Real wait: none.
+        """
+        import os
+        from unittest import mock
+        self.maxDiff = None
+        first = self.accept()
+        self.assertEqual(first.status, "accepted")
+        self.assertEqual([s for s in SIBLINGS if os.path.lexists(f"{self.path}{s}")], [])
+        kept = kept_warnings(self)
+        main = self.path.read_bytes()
+        cases = {"a captured -wal": ("-wal", captured_wal(self, self.store_uuid, self.path), False),
+                 "a regular -shm": ("-shm", b"\0" * 32768, False),
+                 "a captured -wal put there inside the open": (
+                     "-wal", captured_wal(self, self.store_uuid, self.path), True)}
+        connect = sqlite3.connect
+        seen, expected = {}, {}
+        for label, (suffix, raw, inside) in cases.items():
+            sibling = Path(f"{self.path}{suffix}")
+
+            def connecting(*args, **kwargs):
+                if kwargs.get("uri"):   # the fake's own connection, after its identity checks
+                    sibling.write_bytes(raw)
+                return connect(*args, **kwargs)
+            try:
+                del kept[:]
+                if inside:
+                    with mock.patch.object(sqlite3, "connect", connecting):
+                        answers = [self.lookup().status]
+                    if os.path.lexists(sibling):
+                        sibling.unlink()
+                    with mock.patch.object(sqlite3, "connect", connecting):
+                        answers.append(self.accept().status)
+                else:
+                    sibling.write_bytes(raw)
+                    answers = [self.lookup().status, self.accept().status]
+                seen[label] = (answers, list(kept), self.path.read_bytes() == main,
+                               os.path.lexists(sibling) and sibling.read_bytes() == raw,
+                               [s for s in SIBLINGS if s != suffix and os.path.lexists(f"{self.path}{s}")])
+            finally:
+                if os.path.lexists(sibling):
+                    sibling.unlink()
+            expected[label] = (["unavailable"] * 2, ["fixture file is not the enrolled store"] * 2, True, True, [])
+        self.assertEqual(seen, expected)
+        self.assertEqual(self.lookup().receipt, first.receipt)
+        self.assertTrue(self.accept().replay)
+        self.assertEqual(sorted(r[4] for r in self.rows()["calls"]), ["accepted", "replay"])
+
+    def test_E539_F10_a_writers_own_journal_is_read_beside_and_a_dead_writers_keeps_the_receipt(self):
+        """#539 F10: the one sibling the store does write.
+
+        Failure modes: the store's own rollback journal (a regular file)
+        is refused like a foreign log, so a lookup beside a live writer, or
+        after a writer died inside its transaction, answers `unavailable`
+        for a store that is there; or the journal of a writer that died is
+        not rolled back and its uncommitted rows are read. Built: (live)
+        this test's own connection holds a write transaction with a row
+        written, its -journal a regular file, while the fake looks up the
+        receipt; (dead) a child process writes rows inside a transaction
+        and dies before COMMIT, leaving its -journal. Expected: (live) the
+        receipt; (dead) the receipt, the child's rows gone, its -journal
+        gone, nothing else beside the store.
+        σ: refuse a regular -journal too (`_connect`, handoff_fake.py) →
+        `unavailable` in both.
+        Role: none (the SQLite fixture only). Real wait: none.
+        """
+        import os
+        import stat as stats
+        first = self.accept()
+        journal = f"{self.path}-journal"
+        row = (self.store_uuid, self.request["tenant_id"], self.request["attempt_id"])
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as writer:
+            writer.execute("BEGIN IMMEDIATE")
+            writer.execute("INSERT INTO calls (store_uuid,tenant_id,attempt_id,observation) "
+                           "VALUES (?,?,?,'replay')", row)
+            live = (os.path.lexists(journal) and stats.S_ISREG(os.lstat(journal).st_mode), self.lookup().receipt)
+            writer.execute("ROLLBACK")
+        code = ("import os,sqlite3,sys; c=sqlite3.connect(sys.argv[1],isolation_level=None); "
+                "c.execute('PRAGMA cache_size=1'); c.execute('BEGIN IMMEDIATE'); "
+                "[c.execute(\"INSERT INTO calls (store_uuid,tenant_id,attempt_id,observation) "
+                "VALUES (?,?,?,'replay')\", (sys.argv[2], sys.argv[3], str(i) * 300)) for i in range(200)]; "
+                "os._exit(24)")
+        died = subprocess.run([sys.executable, "-B", "-c", code, str(self.path), self.store_uuid,
+                               self.request["tenant_id"]], capture_output=True, text=True, timeout=15)
+        left = os.path.lexists(journal) and stats.S_ISREG(os.lstat(journal).st_mode)
+        dead = (died.returncode, left, self.lookup().receipt,
+                [s for s in SIBLINGS if os.path.lexists(f"{self.path}{s}")])
+        self.assertEqual(live, (True, first.receipt))
+        self.assertEqual(dead, (24, True, first.receipt, []), died.stderr[-2000:])
+        self.assertEqual(sorted(r[4] for r in self.rows()["calls"]), ["accepted"])
+
+    def test_E539_F11_a_named_pipe_at_the_record_whose_writer_holds_a_valid_record_is_never_read(self):
+        """#539 F11: witness of the record's regular-file check (the store
+        lens's R9, live and unwitnessed).
+
+        Failure modes: a named pipe stands at the enrollment record's path
+        and a writer has put the valid record into it; without the
+        regular-file check the fake reads the record from the pipe and
+        accepts it. Built: the pipe opened read-write by this test (so its
+        own open never waits), the valid record's bytes written into it.
+        Expected: `lookup` answers `unavailable` within 5 s with the warning
+        "fixture enrollment unavailable", and every byte of the record is
+        still in the pipe (refused before any read).
+        σ: drop `S_ISREG` from `_enrolled` (handoff_fake.py) → `not_seen`.
+        Role: none (the SQLite fixture only). Real wait: none.
+        """
+        import os
+        valid = self.enrollment.read_bytes()
+        pipe = fresh_folder(self) / "enrollment.json"
+        os.mkfifo(pipe)
+        self.addCleanup(os.unlink, pipe)
+        held = os.open(pipe, os.O_RDWR | os.O_NONBLOCK)
+        self.addCleanup(os.close, held)
+        os.write(held, valid)
+        kept = kept_warnings(self)
+        self.fake = enrolled_fake(self.path, self.store_uuid, pipe)
+        waited, answers = self._bounded(self.lookup, pipe)
+        try:
+            remaining = os.read(held, 4096)
+        except BlockingIOError:   # the pipe was drained
+            remaining = b""
+        self.assertEqual((waited, [r.status for r in answers], kept, remaining),
+                         (False, ["unavailable"], ["fixture enrollment unavailable"], valid))
+
+    def test_E539_F12_a_negative_device_number_at_setup_enrolls_nothing(self):
+        """#539 F12: witness of the writer's own check of the record (the
+        store lens's R7, live and unwitnessed).
+
+        Failure modes: the file system reports a negative device number
+        for the new store (setup's check before it creates sizes the record
+        with the widest positive values, so it does not see the sign); the
+        writer writes the record anyway, setup reports success, and its
+        fake refuses that record. Built: `os.fstat` and `os.lstat` of the
+        store file report device -1 while setup runs. Expected: setup
+        raises `ValueError` and no enrollment record exists.
+        σ: write the record without `_enrollment_bytes` in
+        `_write_enrollment` (handoff_fake.py) → setup succeeds.
+        Role: none (the SQLite fixture only). Real wait: none.
+        """
+        import os
+        from unittest import mock
+        directory = fresh_folder(self, "fictional-handoff-")
+        enrollment = fresh_folder(self) / "enrollment.json"
+        store = str(directory / "handoff-receipts.sqlite3")
+        real_fstat, real_lstat = os.fstat, os.lstat
+
+        def negative(info):
+            return os.stat_result((info.st_mode, info.st_ino, -1, info.st_nlink, info.st_uid, info.st_gid,
+                                   info.st_size, int(info.st_atime), int(info.st_mtime), int(info.st_ctime)))
+        with mock.patch.object(os, "fstat", lambda fd: negative(real_fstat(fd))), \
+                mock.patch.object(os, "lstat", lambda path, *a, **k: negative(real_lstat(path, *a, **k))
+                                  if str(path) == store else real_lstat(path, *a, **k)), \
+                self.assertRaises(ValueError):
+            self.fake_module.initialize_fake_store(directory, enrollment=enrollment)
+        self.assertFalse(os.path.lexists(enrollment))
+
 
 # ═════════════════════════════════════════════════════════════════════════
 # PR-117 CUT C — PROCESS-DEATH, CONCURRENCY AND SQLITE-BOUNDARY WITNESSES
@@ -796,6 +1084,18 @@ def cutc_child_main(spec):
             real_accept(self, request, entry=entry)
             os._exit(23)
         GovernedHandoffFake.accept = accept
+    elif mode == 'exit_at_fake_commit':
+        # #539: the child dies as the fake's own COMMIT returns, before its
+        # SQLite connection is closed.
+        real_connect = sqlite3.connect
+
+        class Dying(sqlite3.Connection):
+            def execute(self, sql, *params):
+                done = super().execute(sql, *params)
+                if sql == 'COMMIT':
+                    os._exit(23)
+                return done
+        sqlite3.connect = lambda *a, **k: real_connect(*a, factory=Dying, **k)
     elif mode == 'slow_accept':
         def accept(self, request, *, entry):
             Path(args['marker']).write_text('inside the callback')
@@ -1299,6 +1599,81 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
         self.assertEqual(self._listed_open(episode['episode_id']), ('manual_required', 'backend_unavailable', False))
         self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']])
 
+    def test_E539_F13_a_death_at_the_fakes_commit_leaves_no_log_and_a_planted_wal_makes_no_second_contact(self):
+        """#539 F13 (the store lens's open finding A1005_3, through the
+        worker's beat).
+
+        Failure modes: (1) a worker dies as the fake's COMMIT returns,
+        before its SQLite connection closes, and the committed receipt then
+        lives only in a log beside the store, which any refusal of a log
+        would lose (a second contact); (2) a -wal the enrolled store never
+        wrote, captured from a fresh same-UUID store, is put beside the
+        untouched enrolled file; the restarted worker's lookup reads it,
+        answers `not_seen` for the contact already made, and `accept`
+        makes it again while the store's history shows one. Built: a real
+        child dies inside `accept` right after its COMMIT
+        (`exit_at_fake_commit`); then the captured -wal is put beside the
+        enrolled file and a NEW fake is built from the original's
+        enrollment, as a restarted worker would. Expected: (1) after the
+        death nothing lies beside the store and its main file alone holds
+        the child's receipt; (2) the beat calls `accept` 0 times, records
+        no `not_seen`, leaves the attempt in `reconcile` with the episode
+        `manual_required/backend_unavailable`, recovery pending, and one
+        page; the enrolled file and the planted -wal byte-identical; the
+        fake's warnings all "fixture file is not the enrolled store". With
+        the planted -wal taken away, the same attempt id is observed
+        `accepted` by `lookup_result`, the store's calls stay
+        `{'accepted': 1}`, one governed contact fact, still one page.
+        σ: let a regular -wal through (`_connect`, handoff_fake.py) → a
+        `not_seen` and a second accept; keep the store in WAL mode → the
+        child's receipt is left in a -wal.
+        Role: owner DSN. Real wait: one 10-s lease on the database clock,
+        and another before each beat after the -wal is taken away.
+        """
+        import shutil
+        x = self._campus(db_util.TENANT, 'exit_at_fake_commit')
+        left = [s for s in SIBLINGS if os.path.lexists(f'{x.path}{s}')]
+        copy = fresh_folder(self, 'fictional-read-') / 'main-only.sqlite3'
+        shutil.copyfile(x.path, copy)
+        with closing(sqlite3.connect(copy)) as conn:
+            in_main = [r[0] for r in conn.execute('SELECT attempt_id FROM receipts')]
+        child = [a['attempt_id'] for a in gh.cutc_attempts(self, x.card)]
+        self.assertEqual((x.child.returncode, left, in_main), (23, [], child), x.child.stderr[-3000:])
+        self.conn.execute('INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) VALUES(%s,%s)',
+                          (db_util.TENANT, 'fictional-handoff-oncall'))
+        planted, main = Path(f'{x.path}-wal'), x.path.read_bytes()
+        raw = captured_wal(self, x.fake.store_uuid, x.path)
+        planted.write_bytes(raw)
+        self.addCleanup(lambda: planted.unlink() if os.path.lexists(planted) else None)
+        fake = enrolled_fake(x.path, x.fake.store_uuid, x.fake.enrollment)
+        counts = gh.cutc_counting(fake)
+        gh.cutc_leases_expired(self)
+        kept = kept_warnings(self)
+        out = gh.cutc_beat(self, fake, 'fictional-cutc-f13')
+        attempts, episode = gh.cutc_attempts(self, x.card), gh.cutc_episode(self, x.card)
+        self.assertEqual(([a['attempt_id'] for a in attempts], counts['accept'],
+                          [o['kind'] for o in attempts[0]['lookup_observations'] if o['kind'] == 'not_seen'],
+                          attempts[0]['outbox']['state']), (child, 0, [], 'reconcile'), out)
+        self.assertEqual((episode['phase'], episode['manual_reason'], episode['recovery_pending']),
+                         ('manual_required', 'backend_unavailable', True), out)
+        self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']])
+        self.assertEqual((x.path.read_bytes() == main, planted.read_bytes() == raw, set(kept)),
+                         (True, True, {'fixture file is not the enrolled store'}))
+        planted.unlink()
+        for _ in range(4):
+            gh.cutc_leases_expired(self)
+            out = gh.cutc_beat(self, fake, 'fictional-cutc-f13')
+            if gh.cutc_attempts(self, x.card)[0]['status'] == 'observed':
+                break
+        else:
+            self.fail(f'bound reached: the attempt was not observed in 4 beats after the -wal was taken away: {out}')
+        attempts = gh.cutc_attempts(self, x.card)
+        self.assertEqual([(a['attempt_id'], a['status'], a['outcome'], a['result_provenance']) for a in attempts],
+                         [(child[0], 'observed', 'accepted', 'lookup_result')], out)
+        self.assertEqual((gh.cutc_store(x.path, x.tenant)[1], counts['accept'], len(gh.cutc_governed(self, x.card))),
+                         ({'accepted': 1}, 0, 1))
+        self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']])
+
 
 class GovernedHandoffCutCConcurrency(unittest.TestCase):
     """PR-117 Cut C, family 3: C-W10, C-W11, C-W17 — two workers, one campus.
@@ -1754,7 +2129,8 @@ class GovernedHandoffCutCSqliteBoundary(unittest.TestCase):
 
     def _busy_beat(self, path, fake, claimant):
         """One beat while the store is write-locked: the fence's lookup reads
-        (WAL), its accept cannot begin, and the fake reports `unavailable`."""
+        (a reserved lock leaves reading open), its accept cannot begin, and
+        the fake reports `unavailable`."""
         holder = sqlite3.connect(path, isolation_level=None, timeout=0.1)
         try:
             holder.execute('BEGIN IMMEDIATE')
@@ -1886,6 +2262,72 @@ class GovernedHandoffCutCSqliteBoundary(unittest.TestCase):
         self.assertEqual((episode['phase'], episode['manual_reason'], episode['recovery_pending']),
                          ('manual_required', 'backend_unavailable', True))
         self.assertEqual(set(logs.output), {NOT_ENROLLED})
+
+    def test_E539_F14_a_named_pipe_at_the_journal_is_refused_through_the_beat_and_the_claim_is_the_routes(self):
+        """#539 F14 (the beat lens's round-two finding, through the beat).
+
+        Failure modes: a named pipe at the store's -journal makes the
+        fake's first statement wait inside the fence: the beat does not
+        return, nobody is contacted or paged, and the operator's claim
+        answers 503 while the fence holds the episode. Built: a fresh card,
+        its store and an on-call contact, a named pipe at the store's
+        -journal; one real `worker.beat` on its own connection in a thread,
+        given 20 s; then the operator claims the episode through the
+        console route. Expected: the beat returns without error; the
+        episode `manual_required/backend_unavailable` with recovery
+        pending; one page bound to it; the claim answered by the route
+        itself (200 or its own 409 refusal, not 503: the fence is closed);
+        the fake's warning "fixture
+        file is not the enrolled store". The pipe is let go and removed at
+        the end in every case.
+        σ: drop the sibling check (`_connect`, handoff_fake.py) → the beat
+        still waits after 20 s and the claim answers 503.
+        Role: owner DSN. Real wait: none; the bound only names how long the
+        beat was given.
+        """
+        from packages.spine import worker
+        gh.cutc_ratify(self)
+        _, card = gh.cutc_card(self)
+        path, fake = gh.cutc_fake(self)
+        self.conn.execute('INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) VALUES(%s,%s)',
+                          (db_util.TENANT, 'fictional-handoff-oncall'))
+        journal = f'{path}-journal'
+        os.mkfifo(journal)
+        own = worker._connect(db_util.DSN, db_util.TENANT)
+        self.addCleanup(own.close)
+        kept, errors = kept_warnings(self), []
+
+        def beat():
+            try:
+                worker.beat(own, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-f14')
+            except BaseException as exc:  # noqa: BLE001 — reported below, never swallowed
+                errors.append(repr(exc))
+        running = threading.Thread(target=beat, daemon=True)
+        try:
+            running.start()
+            running.join(20)
+            returned = not running.is_alive()
+            episode = gh.cutc_episode(self, card)
+            gh.handoff_login(self)
+            claim = self.client.post('/api/console/emergency-handoffs/' + episode['episode_id'] + '/claim',
+                                     json={'request_id': str(uuid4()),
+                                           'reason': 'Fictional named human takes the handoff.'})
+        finally:
+            for _ in range(30):
+                if not running.is_alive():
+                    break
+                try:   # a writer opens and closes the pipe: SQLite's waiting open goes on
+                    os.close(os.open(journal, os.O_WRONLY | os.O_NONBLOCK))
+                except OSError:
+                    pass
+                running.join(1)
+            os.unlink(journal)
+        self.assertEqual((returned, errors), (True, []), (episode, claim.status_code))
+        self.assertEqual((episode['phase'], episode['manual_reason'], episode['recovery_pending']),
+                         ('manual_required', 'backend_unavailable', True))
+        self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']])
+        self.assertIn(claim.status_code, (200, 409), claim.text)   # the route's own answers; a held fence gives 503
+        self.assertEqual(set(kept), {'fixture file is not the enrolled store'})
 
 
 class GovernedHandoffCutCCap(unittest.TestCase):
