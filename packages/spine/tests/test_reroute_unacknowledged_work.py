@@ -399,13 +399,19 @@ class RerouteUnacknowledgedWork(unittest.TestCase):
         self._refused_whole(d, card, DESK_B)
 
     def test_a_TRIAGED_an_EXCEPTED_and_a_CLOSED_card_are_refused(self):
+        """F8, and the tuple's own half of F7: an `(active, acknowledged)`
+        card is refused by the statespec's guard even with no assignment
+        row for the store's read to find."""
         d = self._client()
-        for base in ("triaged", "routing_exception", "closed_not_campus"):
-            with self.subTest(base=base):
+        for base, resolve in (("triaged", "none"),
+                              ("routing_exception", "none"),
+                              ("closed_not_campus", "none"),
+                              ("active", "acknowledged")):
+            with self.subTest(base=base, resolve=resolve):
                 with self.conn.cursor() as cur:
-                    cur.execute("INSERT INTO spine.cards (tenant_id, base) "
-                                "VALUES (%s,%s) RETURNING card_id",
-                                (T1, base))
+                    cur.execute("INSERT INTO spine.cards (tenant_id, base, "
+                                "resolve) VALUES (%s,%s,%s) "
+                                "RETURNING card_id", (T1, base, resolve))
                     card = str(cur.fetchone()[0])
                 self._refused_whole(d, card, DESK_B)
 
@@ -426,6 +432,15 @@ class RerouteUnacknowledgedWork(unittest.TestCase):
         r = d.post(f"/api/console/cards/{card}/reroute",
                    json={"owner_ref": DESK_B, "reason": REASON})
         self.assertEqual(r.status_code, 200, r.text)
+        # Once moved, the desk it is on is the one the NEWEST seal names.
+        self._refused_whole(d, card, DESK_B)
+        r = d.post(f"/api/console/cards/{card}/reroute",
+                   json={"owner_ref": DESK, "reason": REASON})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(
+            [(s["owner_ref"], s.get("rerouted_from"))
+             for s in self._route_seals(card)],
+            [(DESK, None), (DESK_B, DESK), (DESK, DESK_B)])
 
     def test_the_REASON_must_be_visible_and_the_SEAT_witnessed(self):
         d = self._client()
