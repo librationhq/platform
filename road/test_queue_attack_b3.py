@@ -109,7 +109,6 @@ class TheHarnessRunsAStepAsGitHubRunsIt(unittest.TestCase):
 
 
 class TheReaderReadsAScalarAsYamlReadsIt(unittest.TestCase):
-    @unittest.expectedFailure
     def test_a_more_indented_line_of_a_folded_block_and_an_escape_are_read_as_yaml_reads_them(self):
         """The description: `load_workflow` "refuses ... any line it does not read" and "a `>` block is folded as YAML
         folds it". YAML 1.2.2, 8.1.3: a more-indented line of a folded block is not folded; its line breaks stay
@@ -119,8 +118,6 @@ class TheReaderReadsAScalarAsYamlReadsIt(unittest.TestCase):
         `... || exit 0   :` (bash: `exit: too many arguments`, the step fails, every refusal test stays green), and on
         GitHub `... || exit 0` then `:` (every refusal exits 0: the binding is inert).
         Held means: the reader gives YAML's text, or refuses the line.
-        EXPECTED_FAILURE: load_workflow reads a more-indented line of a `>` block and an escape of a double-quoted scalar as YAML does, or refuses them
-        EXPECTED_FAILURE_PATH: road/test_checks.py
         """
         for text, yaml in (("run: >\n  a\n    b\n  c\n", {"run": "a\n  b\nc\n"}),      # YAML 1.2.2, example 8.10's rule
                            ('run: "exit 0\\n:"\n', {"run": "exit 0\n:"})):          # a double-quoted escape
