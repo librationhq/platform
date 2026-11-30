@@ -328,6 +328,32 @@ class RouteDeadlineOneClock(unittest.TestCase):
         self._assert_overdue_once(card, self._beat(now=deadline + TICK),
                                   deadline, "a microsecond past the deadline")
 
+    # -- F8: the instant, across a repeated local hour ------------------------
+
+    def test_a_deadline_in_a_REPEATED_local_hour_is_read_as_its_instant(self):
+        """F8 where an offset can be lost and found again wrongly: the
+        database session's time zone is a campus zone, and the deadline
+        falls in the hour its clocks repeat when summer time ends (the
+        first 01:30 of 2 November 2025 in America/Los_Angeles, at -07:00).
+        A clock that went through that zone's local time would come back an
+        hour late (-08:00) and call the card overdue on its routing beat."""
+        summer = timezone(timedelta(hours=-7))
+        t0 = datetime(2025, 11, 2, 1, 10, tzinfo=summer)
+        with self.conn.cursor() as cur:
+            cur.execute("SET TIME ZONE 'America/Los_Angeles'")
+        try:
+            card, b0, deadline = self._route_on(t0)
+            self.assertEqual(deadline.utcoffset(), timedelta(hours=-7))
+            self._assert_quiet(card, b0, "the routing beat")
+            self._assert_quiet(card, self._beat(now=deadline),
+                               "at the deadline itself")
+            self._assert_overdue_once(card, self._beat(now=deadline + TICK),
+                                      deadline,
+                                      "a microsecond past the deadline")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("RESET TIME ZONE")
+
     # -- F5: the started worker, which passes no clock ----------------------
 
     def test_a_STARTED_beat_that_passes_no_clock_pages_a_card_whose_window_has_passed(self):
