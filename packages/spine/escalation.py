@@ -147,12 +147,21 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     them: `{"notice_tasks": n, "card_tasks": m}` — tasks OPENED this
     pass (an already-open task is idempotently skipped by the store).
 
-    `now` is accepted for signature symmetry with the beat's organs and
-    deliberately unused: the ages below are measured by the DATABASE's
-    clock against its own `created_at` stamps — one clock, the same one
-    the rest of the durable machinery reads (`DbProviderHealth`'s lesson).
+    The AGES below are measured by the DATABASE's clock against its own
+    `created_at` stamps — one clock, the same one the rest of the durable
+    machinery reads (`DbProviderHealth`'s lesson).
+
+    (Issue 1055, 30 November 2026: the routed arm's SEALED deadline is the
+    exception, and `now` is read there. `route_card` seals `ack_deadline`
+    as the beat's `now` plus the policy's minutes, so that deadline is
+    compared with the same `now`: the beat's clock seals it and the beat's
+    clock enforces it. Compared with the database's clock, a card routed on
+    a clock behind it was overdue on its own routing beat and the on-call
+    was paged for work nobody had had time to see; on a clock ahead of it,
+    nobody was paged when the window had passed. A started worker's beat
+    passes the wall clock it read. Left out (a direct caller), the
+    database's clock stands in, as before.)
     """
-    del now  # the database's clock is the clock — see docstring
     opened_notices = 0
     opened_cards = 0
     with conn.cursor() as cur:
@@ -318,11 +327,13 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             "  AND NOT EXISTS (SELECT 1 FROM spine.assignment_states a "
             "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
             "      AND a.state IN ('assigned', 'assignee_acknowledged')) "
+            # The sealed deadline against the clock that sealed it (issue
+            # 1055, the docstring); the birth age against the database's.
             "  AND CASE WHEN r.ack_deadline IS NOT NULL "
-            "           THEN r.ack_deadline < now() "
+            "           THEN r.ack_deadline < coalesce(%s::timestamptz, now()) "
             "           ELSE now() - c.created_at > make_interval(mins => %s) "
             "      END",
-            (waiting["minutes"], tenant_id, waiting["minutes"]))
+            (waiting["minutes"], tenant_id, now, waiting["minutes"]))
         unassigned = cur.fetchall()
     for card_id, sealed, born, by_row in unassigned:
         if sealed is not None:
