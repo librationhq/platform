@@ -1,0 +1,1054 @@
+"""A FOLLOW-UP NAMES THE SEAT THAT HOLDS IT (issues #1041 and #560, first
+slice; delegated decision DD-001).
+
+When the platform fails to reach a person, the worker opens a follow-up
+(`spine.restore_reach_tasks`) and a human must reach her another way. Before
+this slice no follow-up named a human: the escalations read named only the
+notice's owner, which on a routed notice is a duty seat of the campus graph
+nobody can sign in as. DD-001: each follow-up names one console seat that can
+sign in, resolved from whoever holds the owning duty at that moment, with the
+on-call seat as the fallback, and that seat finds it on its own lane.
+
+Ways it can fail, each named before the code and each witnessed below:
+  (1) nobody is named: a routed notice's follow-ups name only the rota;
+  (2) a person holds the duty (the card's assignee) and the rota is named;
+  (3) an assignee left stuck on a closed card is named;
+  (4) issue #560: the harmed resident whose correction her STOP withheld is
+      held by nobody who can act;
+  (5) nobody can be named, and the follow-up is dropped or stays unnamed
+      after a seat can be named, or the clock is extended by the naming;
+  (6) two beats at once write two holdings or two opening seals;
+  (7) a holder who leaves keeps holding, or the next naming extends the clock;
+  (8) a shield seat, or another campus's seat, is named;
+  (9) a more urgent notice gets a longer window;
+  (11) the record is not append-only, or not the campus's own.
+(10, the lane's words, is the web test `Dispatch.follow-up.test.tsx`.)
+
+Public entries: `POST /api/reports`, the worker's beat on the application's
+own role (`spine_app`, 0116) with the tree's stand-in carrier and mail wires,
+sign-in at `/api/console/session/login`, the console's assign, roster,
+correction, confession, escalations and dispatch routes, and
+`/webhooks/sms/inbound`. Clocks are the database's; races are held by a lock
+the test holds and observed in `pg_stat_activity`. A seat leaving is an
+owner write of `active = false` (`test_ask_a_named_human_attack_r1`'s
+precedent). Every name, number and address is fictional (`example.edu`,
+201-555-01xx).
+"""
+import json
+import os
+import pathlib
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+from psycopg.types.json import Jsonb  # noqa: E402
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.route import resolve as route_resolve  # noqa: E402
+from packages.spine.store.fold import fold_staging  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import walk_case as case  # noqa: E402
+from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
+from packages.spine.window import assemble_window  # noqa: E402
+
+T = db_util.TENANT
+OTHER = "00000000-0000-4000-8000-0000000000d4"
+#: The campus's domain clock (the sweep's own fixture date).
+NOW = datetime(2026, 8, 12, 14, 0, tzinfo=timezone.utc)
+CAMPUS_TZ = "America/Los_Angeles"
+PASSWORD = "meridian-sandbox"           # 0092's seeded fictional seats
+APPROVER, COLLEAGUE, DISPATCHER = "dean-rivera", "r-okafor", "ops-lead"
+ONCALL, BACKUP = "own-oncall", "own-backup"
+#: A routed notice's owner shape: a duty seat of the fictional graph (0032),
+#: which no console seat holds.
+DUTY = "seat-access-coordinator"
+PAGER, BACKUP_PAGER = "+12015550191", "+12015550192"
+URGENCIES = ("routine", "elevated", "urgent", "critical")
+BOUND = 60
+
+
+def _at(value):
+    return datetime.fromisoformat(value) if isinstance(value, str) else value
+
+
+class _WorkerDied(BaseException):
+    """The worker process dying with a send in the carrier's hands: not an
+    `Exception`, so no organ's catch takes it (the sweep trace's own)."""
+
+
+class _Wire:
+    """A stand-in carrier or mail wire that accepts everything."""
+    wire = "fake"
+
+    def __init__(self):
+        self.sent = []
+
+    def send(self, *, endpoint, client_ref, body, subject=None):
+        self.sent.append(endpoint)
+        return f"SM-{client_ref[:12]}"
+
+    def lookup(self, *, client_ref):
+        return None
+
+
+class _Campus(unittest.TestCase):
+    """One fresh campus per class (db_util: one clone per class), the
+    application's runtime role through a login of the class's own, and the
+    console's routes through the app."""
+
+    LOGIN = "own1041_login"
+
+    @classmethod
+    def setUpClass(cls):
+        env = mock.patch.dict(os.environ)
+        env.start()
+        cls.addClassCleanup(env.stop)
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T
+        os.environ["SPINE_SESSION_SECRET"] = "follow-up-names-a-human-secret"
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True,
+                                   application_name="own1041-owner")
+        cls.addClassCleanup(cls.conn.close)
+        cls.login = f"{cls.LOGIN}_{cls.__name__.lower()}"[:60]
+        cls.login_password = "own1041-fictional"
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+            cur.execute(
+                "SELECT release_id, ontology_release FROM graph.releases "
+                "WHERE tenant_id = %s "
+                "ORDER BY ratified_at DESC, release_id DESC LIMIT 1", (T,))
+            cls.release, cls.ontology = cur.fetchone()
+            cur.execute(f"DROP ROLE IF EXISTS {cls.login}")
+            cur.execute(f"CREATE ROLE {cls.login} LOGIN PASSWORD "
+                        f"'{cls.login_password}' NOSUPERUSER NOBYPASSRLS")
+            cur.execute(f"GRANT spine_app TO {cls.login}")
+        cls.addClassCleanup(cls._drop_login)
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.app, cls.TestClient = app, TestClient
+        cls.clients = {}
+
+    @classmethod
+    def _drop_login(cls):
+        with psycopg.connect(db_util.DSN, autocommit=True) as c:
+            c.execute("SELECT pg_terminate_backend(pid) FROM "
+                      "pg_stat_activity WHERE usename = %s", (cls.login,))
+            c.execute(f"DROP ROLE IF EXISTS {cls.login}")
+
+    # ── connections ─────────────────────────────────────────────────────
+    @classmethod
+    def _app_dsn(cls):
+        return db_util.DSN.replace(
+            "postgres:test@", f"{cls.login}:{cls.login_password}@")
+
+    def _app(self, name, *, cleanup=True):
+        """A connection as the product's runtime role (`worker._connect`'s
+        shape: autocommit, the tenant GUC set at connect), proven to be
+        `spine_app` and unprivileged."""
+        conn = psycopg.connect(self._app_dsn(), autocommit=True,
+                               application_name=name)
+        if cleanup:
+            self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute("SET ROLE spine_app")
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+            cur.execute("SELECT current_user, "
+                        "(SELECT rolsuper OR rolbypassrls FROM pg_roles "
+                        " WHERE rolname = current_user)")
+            who, privileged = cur.fetchone()
+        assert (who, privileged) == ("spine_app", False), (who, privileged)
+        return conn
+
+    def _q(self, sql, args=()):
+        with self.conn.cursor() as cur:
+            cur.execute(sql, args)
+            return cur.fetchall() if cur.description else None
+
+    # ── seats, seen from their own browsers ─────────────────────────────
+    @classmethod
+    def _seat(cls, handle, name):
+        """SEATED (no product door makes a seat): a console seat."""
+        with cls.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.operators (tenant_id, handle, "
+                        "display_name, password_hash) VALUES (%s, %s, %s, "
+                        "crypt(%s, gen_salt('bf')))",
+                        (T, handle, name, PASSWORD))
+
+    def client(self, handle):
+        if handle not in self.clients:
+            browser = self.TestClient(self.app)
+            type(self).addClassCleanup(browser.close)
+            r = browser.post("/api/console/session/login",
+                             json={"handle": handle, "password": PASSWORD})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.clients[handle] = browser
+        return self.clients[handle]
+
+    def get(self, path, handle=APPROVER):
+        r = self.client(handle).get(path)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def owed(self, notice, handle=APPROVER):
+        """The open follow-ups on `notice`, as a signed-in seat reads the
+        escalations: `{member_ref: row}`."""
+        return {e["member_ref"]: e
+                for e in self.get("/api/console/escalations",
+                                  handle)["escalations"]
+                if e["notice_id"] == notice}
+
+    def lane(self, handle):
+        """`{task_id: entry}` of the follow-ups on `handle`'s dispatch lane."""
+        return {f["task_id"]: f
+                for f in self.get("/api/console/dispatch", handle)
+                ["follow_ups"]}
+
+    def roster(self, by, primary, backup=None):
+        body = {"primary_ref": primary, "primary_endpoint": PAGER}
+        if backup:
+            body.update(backup_ref=backup, backup_endpoint=BACKUP_PAGER)
+        r = self.client(by).put("/api/console/oncall/roster", json=body)
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def leave(self, handle):
+        """A seat leaving: the directory's own owner write (0092: disabled,
+        never deleted)."""
+        self._q("UPDATE spine.operators SET active = false WHERE "
+                "tenant_id = %s AND handle = %s", (T, handle))
+
+    # ── the record, beside the screens ──────────────────────────────────
+    def eligible(self):
+        """The campus's active seats that are not shield seats."""
+        return {h for (h,) in self._q(
+            "SELECT o.handle FROM spine.operators o WHERE o.tenant_id = %s "
+            "AND o.active AND o.handle NOT IN (SELECT r.handle FROM "
+            "spine.operator_roles r WHERE r.tenant_id = %s AND r.role IN "
+            "('shield_officer','shield_backup'))", (T, T))}
+
+    def holdings(self, task):
+        """Every holding of `task`, oldest first, as dicts."""
+        cols = ("holding_id", "holder_ref", "basis", "assigned_at",
+                "ack_window_minutes", "window_source", "window_policy",
+                "ack_deadline", "ended_at", "ended_reason", "from_holding")
+        return [dict(zip(cols, r)) for r in self._q(
+            "SELECT holding_id::text, holder_ref, basis, assigned_at, "
+            "ack_window_minutes, window_source, window_policy, ack_deadline, "
+            "ended_at, ended_reason, from_holding::text "
+            "FROM spine.last_inch_holders WHERE tenant_id = %s "
+            "AND task_id = %s ORDER BY assigned_at, ended_at NULLS LAST",
+            (T, task))]
+
+    def opened_seals(self, notice):
+        """`{task_id: [payload]}` of `restore_reach.opened` on `notice`."""
+        out = {}
+        for (p,) in self._q(
+                "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+                "AND literal = 'restore_reach.opened' "
+                "AND payload->>'notice_id' = %s", (T, notice)):
+            out.setdefault(p["task_id"], []).append(p)
+        return out
+
+    def window_of(self, owner, urgency):
+        """The window the routing policy gives `owner` at `urgency`, computed
+        here from the graph in force: for each class up to `urgency`, the
+        policy's named number or routing's fallback; the least of them."""
+        fallback = int(route_resolve._UNGOVERNED_ACK.total_seconds() // 60)
+        rel = self._q("SELECT release_id FROM graph.releases WHERE "
+                      "tenant_id = %s ORDER BY ratified_at DESC, "
+                      "release_id DESC LIMIT 1", (T,))[0][0]
+        attrs = self._q(
+            "SELECT n.attrs FROM graph.edges e JOIN graph.nodes n ON "
+            "n.release_id = e.release_id AND n.node_id = e.dst_node WHERE "
+            "e.release_id = %s AND e.src_node = %s AND e.edge_type = "
+            "'governed_by' ORDER BY e.dst_node LIMIT 1", (rel, owner))
+        named = (attrs[0][0] or {}).get("ack_minutes") or {} if attrs else {}
+        return min(named.get(u, fallback)
+                   for u in URGENCIES[:URGENCIES.index(urgency) + 1])
+
+    # ── a hall, its people, a notice whose dispatch the clock ends ──────
+    _n = 0
+
+    def hall(self):
+        type(self)._n += 1
+        node = f"space-own1041-{self._n:03d}"
+        self._q("INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES (%s,%s,%s,%s,'space',%s,"
+                "'asserted_fact','{\"source_document\":\"plan.pdf\"}')",
+                (T, self.release, self.ontology, node,
+                 f"Holding Hall {self._n}"))
+        return node, f"h{self._n:02d}"
+
+    def member(self, node, ref, sms=None, email=None):
+        self._q("INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, mirrored_at)"
+                " VALUES (%s,%s,%s,'residence',%s,'sis.housing',%s,%s)",
+                (T, ref, node, NOW - timedelta(days=30),
+                 NOW - timedelta(hours=1), NOW))
+        for channel, endpoint in (("sms", sms), ("email", email)):
+            if endpoint:
+                self._q("INSERT INTO spine.member_contacts (tenant_id, "
+                        "member_ref, channel, endpoint, source, as_of, "
+                        "mirrored_at, opted_out) VALUES (%s,%s,%s,%s,"
+                        "'sis.contacts',%s,%s,false)",
+                        (T, ref, channel, endpoint,
+                         NOW - timedelta(hours=1), NOW))
+
+    def card(self):
+        return self._q("INSERT INTO spine.cards (tenant_id, base, resolve, "
+                       "protect) VALUES (%s,'triaged','none','none') "
+                       "RETURNING card_id::text", (T,))[0][0]
+
+    def dispatching(self, node, card, rows, owner=DUTY, urgency="urgent"):
+        """A notice over `node` owned by `owner`, approved by a named human,
+        then DISPATCHING with its own expiry at the database's clock, with
+        the delivery rows `rows` = [(ref, channel, endpoint, state)]
+        (`test_dispatch_expiry_serves`'s fixture)."""
+        d = assess_and_draft(self.conn, tenant_id=T, card_id=card,
+                             entities=[node], owner_ref=owner, now=NOW,
+                             urgency=urgency)
+        notice = str(d["notice_id"])
+        record_approval(self.conn, tenant_id=T, notice_id=notice,
+                        approver_ref=APPROVER,
+                        reason="the outage affects the hall")
+        self._q("UPDATE spine.notices SET state = 'dispatching', "
+                "expiry = clock_timestamp() WHERE tenant_id = %s "
+                "AND notice_id = %s", (T, notice))
+        for ref, channel, endpoint, state in rows:
+            self._q("INSERT INTO spine.delivery_projections (tenant_id, "
+                    "notice_id, recipient_ref, channel, endpoint, state) "
+                    "VALUES (%s,%s,%s,%s,%s,%s)",
+                    (T, notice, ref, channel, endpoint, state))
+        return notice
+
+    def end_and_sweep(self, conn):
+        ended = worker._expire(conn, tenant_id=T)
+        self.assertGreaterEqual(ended.get("dispatch_expired", 0), 1, ended)
+        swept = worker._sweep(conn, tenant_id=T, now=NOW)
+        self.assertNotIn("unreadable_notices", swept, swept)
+        return swept
+
+    def beat(self, conn):
+        """A beat with nothing newly unreached, on the application's role."""
+        out = worker.beat(conn, tenant_id=T, adapter=_Wire(),
+                          email_adapter=_Wire(), now=NOW)
+        self.assertNotIn("last_inch", out["errors"], out["errors"])
+        return out
+
+    def two_people(self, tag_rows=("a", "b")):
+        """A hall, two people with a queued text each, a card and its notice
+        owned by the duty seat: the shape a dispatch the clock ended is in."""
+        node, tag = self.hall()
+        rows = []
+        for i, t in enumerate(tag_rows):
+            ref = f"own-{tag}-{t}"
+            phone = f"+120155501{(self._n * 2 + i) % 100:02d}"
+            self.member(node, ref, sms=phone)
+            rows.append((ref, "sms", phone, "queued"))
+        card = self.card()
+        return card, self.dispatching(node, card, rows), [r[0] for r in rows]
+
+
+# ── (1) and (2): the real road ─────────────────────────────────────────────
+class _Road(_Campus):
+    """The sweep trace's road (issue #1041's BREAK 2): a member reports
+    through the public door; the worker's beat understands and routes the
+    report with a scripted model and drafts a notice, its owner the routed
+    duty seat (nothing planted); a named approver approves through the
+    console; inside the carrier's call for one text the notice's own clock
+    reaches its end and the worker dies; a new worker ends the dispatch
+    `dispatch_expired` and opens the follow-ups. The on-call herself set
+    the roster in her own session. `ASSIGN`: a dispatcher assigns the card
+    to that seat through the assign route before the dispatch."""
+
+    ASSIGN = None
+    PEOPLE = {"own-a-mail": (None, "own-a@example.edu"),
+              "own-b-text": ("+12015550193", None),
+              "own-c-flight": ("+12015550194", None),
+              "own-d-queued": ("+12015550195", None)}
+    FLIGHT = "+12015550194"
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for handle, name in ((ONCALL, "Own On-Call"),
+                             (BACKUP, "Own Backup")):
+            cls._seat(handle, name)
+        with cls.conn.cursor() as cur:
+            cur.execute("UPDATE spine.tenants SET timezone = %s WHERE "
+                        "tenant_id = %s", (CAMPUS_TZ, T))
+            for ref, (sms, email) in cls.PEOPLE.items():
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                    "entity_ref, relation, valid_from, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,%s,'role',%s,'sis.roles',"
+                    "%s,%s)", (T, ref, case.OPENER, NOW - timedelta(days=30),
+                               NOW - timedelta(hours=1), NOW))
+                for channel, endpoint in (("sms", sms), ("email", email)):
+                    if endpoint:
+                        cur.execute(
+                            "INSERT INTO spine.member_contacts (tenant_id, "
+                            "member_ref, channel, endpoint, source, as_of, "
+                            "mirrored_at) VALUES (%s,%s,%s,%s,'sis.contacts',"
+                            "%s,%s)", (T, ref, channel, endpoint,
+                                       NOW - timedelta(hours=1), NOW))
+        lists = tempfile.mkdtemp(prefix="own1041-wires-")
+        cls.addClassCleanup(shutil.rmtree, lists, True)
+        cls.carrier = case.Carrier(os.path.join(lists, "carrier.jsonl"))
+        cls.mail = case.Mail(os.path.join(lists, "mail.jsonl"))
+        road = cls("_road")
+        road._road()
+
+    def _road(self):
+        """The road, once per class (its steps are asserted where they can
+        fail; what each test reads is what it left)."""
+        self.roster(ONCALL, ONCALL, BACKUP)
+        machine = self._app("own1041-worker-1", cleanup=False)
+        window, why = assemble_window(machine, tenant_id=T)
+        self.assertIsNone(why, why)
+        member = self.TestClient(self.app)
+        type(self).addClassCleanup(member.close)
+        r = member.post("/api/reports", json={
+            "reporter_ref": "own-reporter@example.edu",
+            "content_text": "The Aspen west door opener will not open the "
+                            "door for a wheelchair."})
+        self.assertEqual(r.status_code, 200, r.text)
+        card = r.json()["card_id"]
+        out = worker.beat(machine, tenant_id=T, adapter=self.carrier,
+                          email_adapter=self.mail,
+                          understanding=self._mind(window), window_at=window,
+                          now=NOW, send_clock=self._db_now())
+        self.assertEqual(out["understanding"]["drafted"], 1, out)
+        [n] = self.get(f"/api/console/cards/{card}/notices")["notices"]
+        notice = n["notice_id"]
+        if self.ASSIGN:
+            r = self.client(DISPATCHER).post(
+                f"/api/console/cards/{card}/assign",
+                json={"assignee_ref": self.ASSIGN, "ack_minutes": 30})
+            self.assertEqual(r.status_code, 200, r.text)
+        r = self.client(APPROVER).post(
+            f"/api/console/notices/{notice}/approve",
+            json={"reason": "the people who use this entrance must be told"})
+        self.assertEqual(r.status_code, 200, r.text)
+
+        def in_the_carriers_hands():
+            self._q("UPDATE spine.notices SET expiry = clock_timestamp() "
+                    "WHERE tenant_id = %s AND notice_id = %s", (T, notice))
+            raise _WorkerDied("the worker process dies here")
+
+        self.carrier.hold[self.FLIGHT] = in_the_carriers_hands
+        with self.assertRaises(_WorkerDied):
+            worker.beat(machine, tenant_id=T, adapter=self.carrier,
+                        email_adapter=self.mail, now=NOW,
+                        send_clock=self._db_now())
+        machine.close()                      # the process is gone
+        again = self._app("own1041-worker-2", cleanup=False)
+        type(self).addClassCleanup(again.close)
+        out = worker.beat(again, tenant_id=T, adapter=self.carrier,
+                          email_adapter=self.mail, now=NOW,
+                          send_clock=self._db_now() + timedelta(minutes=2))
+        for organ in ("lifecycle", "last_inch"):
+            self.assertNotIn(organ, out["errors"], out["errors"])
+        self.assertEqual(out["lifecycle"].get("dispatch_expired"), 1, out)
+        type(self).card_id, type(self).notice = card, notice
+        type(self).urgency = self._q(
+            "SELECT urgency FROM spine.notices WHERE tenant_id = %s AND "
+            "notice_id = %s", (T, notice))[0][0]
+
+    def _db_now(self):
+        return self._q("SELECT now()")[0][0]
+
+    def _mind(self, window):
+        """The scripted model (the sweep trace's): the report is the
+        opener's access problem."""
+        release = self.release
+        app_dsn = self._app_dsn()
+
+        def call(step, prompt, on_progress):
+            base = {"rationale": "because", "confidence": 0.9}
+            return {
+                "u1": {**base, "campus_relevant": True,
+                       "emergency_like": False, "person_implicating": False},
+                "u2": {**base, "leaf": "access.entrance"},
+                "u3": {**base, "graph_release_ref": release,
+                       "candidates": [{"entity_ref": case.OPENER, "rank": 1,
+                                       "score": 0.95}]},
+                "u4": {**base, "urgency": "elevated",
+                       "safety_adjacent": False, "person_implicating": False},
+                "u6": {**base},
+                "u7": {**base, "issue_description": "a door opener that "
+                                                    "does not open"},
+                "u8": {**base},
+            }[step]
+
+        def health_conn():
+            c = psycopg.connect(app_dsn, autocommit=True)
+            c.execute("SET ROLE spine_app")
+            return c
+
+        return worker.Understanding(
+            call=call,
+            prompts_for=lambda conn, card_id, step, so_far, **_kw:
+                f"prompt for {step}",
+            model_for=lambda step: ("stub-model", "v0"),
+            taxonomy_release="issue-taxonomy/v0",
+            window_at=window,
+            health=DbProviderHealth(health_conn))
+
+    def _the_road_left_the_gap_open(self, owed):
+        """The precondition that makes this the gap: every follow-up is on a
+        notice whose owner no console seat holds (the routed duty seat)."""
+        seats = {h for (h,) in self._q(
+            "SELECT handle FROM spine.operators WHERE tenant_id = %s", (T,))}
+        self.assertEqual(set(owed), set(self.PEOPLE),
+                         "the road did not leave every person owed")
+        for e in owed.values():
+            self.assertNotIn(e["notice_owner_ref"], seats,
+                             "the notice's owner is a seat: the road no "
+                             "longer shows the gap")
+
+    def _expected_holder(self):
+        raise NotImplementedError
+
+    def _each_follow_up_is_held_and_listed(self):
+        owed = self.owed(self.notice)
+        self._the_road_left_the_gap_open(owed)
+        holder, basis = self._expected_holder()
+        window = self.window_of(owed[next(iter(owed))]["notice_owner_ref"],
+                                self.urgency)
+        eligible = self.eligible()
+        seals = self.opened_seals(self.notice)
+        private = [v for pair in self.PEOPLE.values() for v in pair if v]
+        private += [PAGER, BACKUP_PAGER]
+        for member, e in owed.items():
+            with self.subTest(member=member):
+                self.assertIn(e["held_by"], eligible,
+                              "the follow-up names no seat that can sign in")
+                self.assertEqual((e["held_by"], e["holder_basis"]),
+                                 (holder, basis))
+                self.assertEqual(_at(e["ack_due"]) - _at(e["opened_at"]),
+                                 timedelta(minutes=window))
+                [seal] = seals[e["task_id"]]
+                self.assertEqual(
+                    (seal["holder"], seal["basis"],
+                     seal["ack_window_minutes"], _at(seal["ack_deadline"])),
+                    (e["held_by"], e["holder_basis"], window,
+                     _at(e["ack_due"])))
+                text = json.dumps(seal)
+                for key in seal:
+                    self.assertNotRegex(key, "endpoint|phone|email")
+                for value in private:
+                    self.assertNotIn(value, text, "the seal carries a contact")
+        lane = self.lane(holder)
+        for e in owed.values():
+            self.assertIn(e["task_id"], lane,
+                          "the holder's own lane does not list it")
+            self.assertEqual(lane[e["task_id"]]["held_by"], holder)
+
+
+class FollowUpsOfAnExpiredDispatchAreHeld(_Road):
+    """(1) The gap: nobody planted; the on-call contact holds each."""
+
+    def _expected_holder(self):
+        (contact,) = self._q("SELECT contact_ref FROM spine.oncall_contacts "
+                             "WHERE tenant_id = %s", (T,))[0]
+        return contact, "on_call_contact"
+
+    def test_each_follow_up_of_an_expired_dispatch_is_held_by_a_seat_that_can_sign_in(
+            self):
+        self._each_follow_up_is_held_and_listed()
+
+
+class FollowUpsOnAnAssignedCardAreTheAssignees(_Road):
+    """(2) The duty holder is a person: the card's assignee holds each."""
+
+    ASSIGN = COLLEAGUE
+
+    def _expected_holder(self):
+        return self.ASSIGN, "card_assignee"
+
+    def test_each_follow_up_on_an_assigned_card_is_held_by_its_assignee(self):
+        self._each_follow_up_is_held_and_listed()
+
+
+# ── (3) a stale assignee ───────────────────────────────────────────────────
+class AStaleAssigneeIsNotNamed(_Campus):
+
+    def test_an_assignee_stuck_on_a_closed_card_is_not_named(self):
+        """The card is assigned, then closed by a named human, leaving its
+        assignment stuck in `assigned`; then a follow-up opens on it. The
+        assignee is not named; the next seat in the order (the notice's
+        owner is the duty seat, so the on-call contact) is."""
+        self._seat(ONCALL, "Own On-Call")
+        self.roster(APPROVER, ONCALL)
+        app = self._app("own1041-stale")
+        node, tag = self.hall()
+        ref, phone = f"own-{tag}-a", "+12015550196"
+        self.member(node, ref, sms=phone)
+        card = self.card()
+        r = self.client(DISPATCHER).post(
+            f"/api/console/cards/{card}/assign",
+            json={"assignee_ref": COLLEAGUE, "ack_minutes": 30})
+        self.assertEqual(r.status_code, 200, r.text)
+        notice = self.dispatching(node, card, [(ref, "sms", phone, "queued")])
+        ended = worker._expire(app, tenant_id=T)
+        self.assertEqual(ended.get("dispatch_expired"), 1, ended)
+        r = self.client(APPROVER).post(
+            f"/api/console/cards/{card}/not-campus",
+            json={"reason": "a contractor's line, not ours"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._q(
+            "SELECT state FROM spine.assignment_states WHERE tenant_id = %s "
+            "AND card_id = %s", (T, card)), [("assigned",)],
+            "fixture: the assignment is not left stuck on the closed card")
+        worker._sweep(app, tenant_id=T, now=NOW)
+        e = self.owed(notice)[ref]
+        self.assertNotEqual(e["held_by"], COLLEAGUE,
+                            "the assignee of a closed card was named")
+        self.assertEqual((e["held_by"], e["holder_basis"]),
+                         (ONCALL, "on_call_contact"))
+
+
+# ── (4) issue #560 ─────────────────────────────────────────────────────────
+class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
+
+    AUTHORIZER = DISPATCHER
+
+    def test_the_harmed_resident_whose_STOP_withheld_her_correction_is_held(
+            self):
+        """She texts STOP through the carrier's inbound door; a seat that
+        holds no campus-wide grant issues the correction and authorizes its
+        confession through the console (the confession's approver, and so
+        its owner, is the correction's own human); the beat sends it, her
+        text is withheld for her STOP, and her follow-up opens. No card is
+        assigned. The authorizing seat holds it, with the fallback window: a
+        correction's owner is not a graph node."""
+        node, tag = self.hall()
+        harmed, phone = f"own-{tag}-harmed", "+12015550197"
+        self.member(node, harmed, sms=phone)
+        wire = self.TestClient(self.app)
+        self.addCleanup(wire.close)
+        r = wire.post("/webhooks/sms/inbound",
+                      json={"from_number": phone, "body": "STOP"})
+        self.assertEqual((r.status_code, r.json().get("disposition")),
+                         (200, "consent"), r.text)
+        card = self.card()
+        d = assess_and_draft(self.conn, tenant_id=T, card_id=card,
+                             entities=[node], owner_ref=DUTY, now=NOW)
+        notice = str(d["notice_id"])
+        r = self.client(APPROVER).post(
+            f"/api/console/notices/{notice}/approve",
+            json={"reason": "the outage affects the hall"})
+        self.assertEqual(r.status_code, 200, r.text)
+        fold_staging(self.conn, tenant_id=T)
+        (approved,) = self._q(
+            "SELECT event_id::text FROM spine.events WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'notice.approved' ORDER BY seq "
+            "LIMIT 1", (T, card))[0]
+        r = self.client(self.AUTHORIZER).post(
+            f"/api/console/cards/{card}/corrections",
+            json={"corrects_event_id": approved,
+                  "corrects_notice_id": notice,
+                  "reason": "the notice sent residents toward the closed "
+                            "stair",
+                  "harmed_recipients": [harmed]})
+        self.assertEqual(r.status_code, 200, r.text)
+        fold_staging(self.conn, tenant_id=T)
+        (issued,) = self._q(
+            "SELECT event_id::text FROM spine.events WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'correction.issued' ORDER BY seq "
+            "DESC LIMIT 1", (T, card))[0]
+        r = self.client(self.AUTHORIZER).post(
+            f"/api/console/cards/{card}/confessions",
+            json={"correction_event_id": issued,
+                  "expiry": (datetime.now(timezone.utc)
+                             + timedelta(days=2)).isoformat()})
+        self.assertEqual(r.status_code, 200, r.text)
+        app = self._app("own1041-560")
+        out = worker.beat(app, tenant_id=T, adapter=_Wire(),
+                          email_adapter=_Wire(), now=NOW,
+                          send_clock=self._q("SELECT now()")[0][0])
+        self.assertNotIn("last_inch", out["errors"], out["errors"])
+        rows = [e for e in self.get("/api/console/escalations")
+                ["escalations"]
+                if e["member_ref"] == harmed and e["notice_harm_correction"]]
+        self.assertEqual(len(rows), 1, "her withheld correction opened no "
+                         "follow-up through the opener")
+        (e,) = rows
+        self.assertEqual(e["reason"], "endpoint_suppressed")
+        self.assertEqual(e["notice_owner_ref"], self.AUTHORIZER)
+        self.assertEqual((e["held_by"], e["holder_basis"]),
+                         (self.AUTHORIZER, "notice_owner"))
+        fallback = int(route_resolve._UNGOVERNED_ACK.total_seconds() // 60)
+        [held] = self.holdings(e["task_id"])
+        self.assertEqual((held["ack_window_minutes"], held["window_source"],
+                          held["window_policy"]),
+                         (fallback, "ungoverned", None))
+        self.assertIn(e["task_id"], self.lane(self.AUTHORIZER))
+
+
+# ── (5) nobody can be named, then someone can ─────────────────────────────
+class NobodyCanBeNamedThenSomeoneCan(_Campus):
+
+    def test_unnamed_follow_ups_are_listed_then_named_without_a_later_clock(
+            self):
+        """No on-call contact, no roster, the campus-wide seats left, no
+        assignee: the follow-ups open with nobody holding them and the lane
+        lists them. A seat then sets the roster naming herself, and a beat
+        with nothing newly unreached names her: the `none` holding is ended
+        `named`, the new one points back at it, and its deadline is not
+        later."""
+        app = self._app("own1041-none")
+        card, notice, people = self.two_people()
+        for (h,) in self._q(
+                "SELECT handle FROM spine.operator_roles WHERE tenant_id = %s "
+                "AND zone IS NULL AND role IN ('on_call','approver')", (T,)):
+            self.leave(h)
+        self.assertEqual(self._q("SELECT count(*) FROM spine.oncall_contacts "
+                                 "WHERE tenant_id = %s", (T,)), [(0,)])
+        self.end_and_sweep(app)
+        owed = self.owed(notice, DISPATCHER)
+        self.assertEqual(set(owed), set(people))
+        lane = self.lane(DISPATCHER)
+        for e in owed.values():
+            self.assertEqual((e["held_by"], e["holder_basis"]), (None, None))
+            self.assertIn(e["task_id"], lane, "an unheld follow-up is not "
+                          "listed on the lane")
+            self.assertIsNone(lane[e["task_id"]]["held_by"])
+        self.roster(DISPATCHER, DISPATCHER)
+        out = self.beat(app)
+        self.assertEqual(out["last_inch"]["opened"], 0, out)
+        owed = self.owed(notice, DISPATCHER)
+        for e in owed.values():
+            with self.subTest(task=e["task_id"]):
+                self.assertEqual((e["held_by"], e["holder_basis"]),
+                                 (DISPATCHER, "on_call_contact"))
+                first, second = self.holdings(e["task_id"])
+                self.assertEqual((first["basis"], first["ended_reason"]),
+                                 ("none", "named"))
+                self.assertIsNone(second["ended_at"])
+                self.assertEqual(second["from_holding"], first["holding_id"])
+                self.assertLessEqual(second["ack_deadline"],
+                                     first["ack_deadline"])
+                self.assertEqual(_at(e["ack_due"]), second["ack_deadline"])
+
+
+# ── (6) two beats at once ──────────────────────────────────────────────────
+class TwoBeatsAtOnceWriteOneHolding(_Campus):
+
+    def test_two_beats_at_once_write_one_holding_and_one_seal_per_follow_up(
+            self):
+        """The test holds the notice's row lock; two beats start, each on
+        its own connection as the application's role, and both are seen
+        waiting on that lock in the opener's notice-lock statement. On
+        release: one live holding and one `restore_reach.opened` per
+        follow-up."""
+        self._seat(ONCALL, "Own On-Call")
+        self.roster(APPROVER, ONCALL)
+        card, notice, people = self.two_people()
+        ended = worker._expire(self._app("own1041-race-end"), tenant_id=T)
+        self.assertEqual(ended.get("dispatch_expired"), 1, ended)
+        lock = psycopg.connect(db_util.DSN, autocommit=False)
+        self.addCleanup(lock.close)
+        lock.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s AND "
+                     "notice_id = %s FOR UPDATE", (T, notice))
+        names = ("own1041-race-a", "own1041-race-b")
+        conns = [self._app(n) for n in names]
+        outs, errors = {}, []
+
+        def run(name, conn):
+            try:
+                outs[name] = worker.beat(conn, tenant_id=T, adapter=_Wire(),
+                                         email_adapter=_Wire(), now=NOW)
+            except BaseException as exc:  # noqa: BLE001 — reported below
+                errors.append(exc)
+
+        threads = [threading.Thread(target=run, args=(n, c))
+                   for n, c in zip(names, conns)]
+        for t in threads:
+            t.start()
+        deadline = time.monotonic() + BOUND
+        waiting = []
+        while time.monotonic() < deadline:
+            waiting = self._q(
+                "SELECT application_name, query FROM pg_stat_activity "
+                "WHERE application_name = ANY(%s) AND wait_event_type = "
+                "'Lock'", (list(names),))
+            if len(waiting) == 2:
+                break
+            time.sleep(0.05)
+        lock.rollback()
+        for t in threads:
+            t.join(BOUND)
+        self.assertEqual(errors, [])
+        self.assertEqual(sorted(n for n, _ in waiting), sorted(names),
+                         "fixture: both beats were not seen waiting on the "
+                         "notice's lock")
+        for _, query in waiting:
+            self.assertIn("FOR NO KEY UPDATE", query)
+            self.assertIn("spine.notices", query)
+        for name in names:
+            self.assertNotIn("last_inch", outs[name]["errors"])
+        owed = self.owed(notice)
+        self.assertEqual(set(owed), set(people))
+        seals = self.opened_seals(notice)
+        for e in owed.values():
+            live = [h for h in self.holdings(e["task_id"])
+                    if h["ended_at"] is None]
+            self.assertEqual(len(live), 1)
+            self.assertEqual(len(seals[e["task_id"]]), 1)
+            self.assertEqual(e["held_by"], ONCALL)
+
+
+# ── (7) the holder leaves ──────────────────────────────────────────────────
+class AHolderWhoLeavesStopsHolding(_Campus):
+
+    def test_a_holder_who_leaves_holds_nothing_and_the_next_seat_is_named(
+            self):
+        """The on-call contact holds the follow-ups, then leaves. At once the
+        escalations name nobody for them; the next beat ends her holding
+        `holder_left` and names the next seat (the roster's backup), whose
+        holding points back at hers with a deadline at or before hers."""
+        self._seat(ONCALL, "Own On-Call")
+        self._seat(BACKUP, "Own Backup")
+        self.roster(APPROVER, ONCALL, BACKUP)
+        app = self._app("own1041-leaves")
+        card, notice, people = self.two_people()
+        self.end_and_sweep(app)
+        before = self.owed(notice)
+        self.assertEqual({e["held_by"] for e in before.values()}, {ONCALL})
+        self.leave(ONCALL)
+        now = self.owed(notice)
+        for e in now.values():
+            self.assertEqual((e["held_by"], e["holder_basis"]), (None, None),
+                             "a seat that left still holds the follow-up")
+        self.beat(app)
+        for member, e in self.owed(notice).items():
+            with self.subTest(member=member):
+                self.assertEqual((e["held_by"], e["holder_basis"]),
+                                 (BACKUP, "on_call_backup"))
+                old, new = self.holdings(e["task_id"])
+                self.assertEqual((old["holder_ref"], old["ended_reason"]),
+                                 (ONCALL, "holder_left"))
+                self.assertEqual(new["from_holding"], old["holding_id"])
+                self.assertLessEqual(new["ack_deadline"], old["ack_deadline"])
+                self.assertLessEqual(_at(e["ack_due"]),
+                                     _at(before[member]["ack_due"]))
+
+
+# ── (8) a shield seat, another campus's seat ──────────────────────────────
+class NoShieldSeatAndNoOtherCampusSeatIsNamed(_Campus):
+
+    def test_a_shield_on_call_contact_and_another_campus_grant_are_passed_over(
+            self):
+        """A shield seat is set as the on-call contact, and another campus
+        grants `on_call` to a handle that sorts first and that this campus
+        also has as an ordinary seat. Neither is named: the next eligible
+        seat, this campus's own campus-wide on-call grant, is."""
+        shield = self._q("SELECT handle FROM spine.operator_roles WHERE "
+                         "tenant_id = %s AND role = 'shield_officer' "
+                         "ORDER BY handle LIMIT 1", (T,))[0][0]
+        elsewhere = "aa-own-elsewhere"
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (OTHER,))
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, "
+                        "'own-elsewhere', 'Another Campus (synthetic)', true)",
+                        (OTHER,))
+            cur.execute("INSERT INTO spine.operators (tenant_id, handle, "
+                        "display_name, password_hash) VALUES (%s, %s, "
+                        "'Elsewhere Desk', crypt(%s, gen_salt('bf')))",
+                        (OTHER, elsewhere, PASSWORD))
+            cur.execute("INSERT INTO spine.operator_roles (tenant_id, handle, "
+                        "role, zone, granted_by) VALUES (%s, %s, 'on_call', "
+                        "NULL, 'hand:own1041-fixture')", (OTHER, elsewhere))
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+        self._seat(elsewhere, "Elsewhere Namesake")
+        self.roster(APPROVER, shield)
+        app = self._app("own1041-shield")
+        card, notice, people = self.two_people()
+        self.end_and_sweep(app)
+        on_call = {h for (h,) in self._q(
+            "SELECT r.handle FROM spine.operator_roles r JOIN "
+            "spine.operators o ON o.tenant_id = r.tenant_id AND o.handle = "
+            "r.handle AND o.active WHERE r.tenant_id = %s AND r.zone IS NULL "
+            "AND r.role = 'on_call'", (T,))}
+        self.assertTrue(on_call, "fixture: the campus has no on-call grant")
+        for e in self.owed(notice).values():
+            self.assertNotIn(e["held_by"], (shield, elsewhere))
+            self.assertIn(e["held_by"], self.eligible())
+            self.assertIn(e["held_by"], on_call)
+            self.assertEqual(e["holder_basis"], "campus_on_call")
+
+
+# ── (9) the window lengthens with urgency, never the other way ────────────
+class WindowsOnTheFictionalGraph(_Campus):
+
+    def test_an_urgent_notice_never_gets_a_longer_window_than_an_elevated_one(
+            self):
+        """The fictional policy governing the duty seat names `urgent` and
+        no other notice class. An urgent and an elevated notice on that
+        owner each get the window the rule computes, and the urgent one's
+        is not the longer."""
+        named = self._q(
+            "SELECT n.attrs->'ack_minutes' FROM graph.edges e JOIN "
+            "graph.nodes n ON n.release_id = e.release_id AND n.node_id = "
+            "e.dst_node WHERE e.release_id = %s AND e.src_node = %s AND "
+            "e.edge_type = 'governed_by'", (self.release, DUTY))[0][0]
+        self.assertIn("urgent", named, "fixture: the policy names no urgent")
+        app = self._app("own1041-windows")
+        got = {}
+        for urgency in ("urgent", "elevated"):
+            node, tag = self.hall()
+            ref, phone = f"own-{tag}-{urgency}", f"+120155501{60 + self._n}"
+            self.member(node, ref, sms=phone)
+            card = self.card()
+            notice = self.dispatching(node, card,
+                                      [(ref, "sms", phone, "queued")],
+                                      urgency=urgency)
+            self.end_and_sweep(app)
+            (e,) = self.owed(notice).values()
+            got[urgency] = _at(e["ack_due"]) - _at(e["opened_at"])
+            self.assertEqual(got[urgency],
+                             timedelta(minutes=self.window_of(DUTY, urgency)))
+        self.assertLessEqual(got["urgent"], got["elevated"],
+                             "a more urgent notice got the longer window")
+
+
+class WindowsOnAPolicyThatNamesEveryClass(_Campus):
+
+    DESK, POLICY = "seat-zz-own1041-desk", "policy-zz-own1041-every"
+    MINUTES = {"routine": 240, "elevated": 30, "urgent": 60, "critical": 10}
+
+    def test_each_class_gets_the_least_window_of_itself_and_the_less_urgent(
+            self):
+        """A release, ratified after the one in force, whose policy names all
+        four notice classes and is not monotone. Each class gets the
+        minimum over itself and every less urgent class, recorded as the
+        policy's with its node id."""
+        app = self._app("own1041-every")
+        notices = {}
+        for urgency in URGENCIES:
+            node, tag = self.hall()
+            ref, phone = f"own-{tag}-{urgency}", f"+120155501{70 + self._n}"
+            self.member(node, ref, sms=phone)
+            card = self.card()
+            notices[urgency] = self.dispatching(
+                node, card, [(ref, "sms", phone, "queued")], owner=self.DESK,
+                urgency=urgency)
+        planted = "meridian-ridge-graph/v1-own1041"
+        prov = Jsonb({"source_document": "own1041 fixture"})
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','own1041 fixture',"
+                "'2026-08-05','a policy that names every class')",
+                (planted,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,'{}')",
+                (T, planted, self.ontology))
+            for node, kind, attrs in (
+                    (self.DESK, "duty_seat", {}),
+                    (self.POLICY, "escalation_policy",
+                     {"ack_minutes": self.MINUTES, "sla_minutes": {}})):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance, attrs) VALUES "
+                    "(%s,%s,%s,%s,%s,%s,'asserted_fact',%s,%s)",
+                    (T, planted, self.ontology, node, kind, node, prov,
+                     Jsonb(attrs)))
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) VALUES (%s,%s,%s,"
+                "'governed_by',%s,%s,'asserted_fact',%s,%s)",
+                (T, planted, self.ontology, self.DESK, self.POLICY, prov,
+                 Jsonb({})))
+        self.end_and_sweep(app)
+        for i, urgency in enumerate(URGENCIES):
+            with self.subTest(urgency=urgency):
+                want = min(self.MINUTES[u] for u in URGENCIES[:i + 1])
+                self.assertEqual(want, self.window_of(self.DESK, urgency))
+                (e,) = self.owed(notices[urgency]).values()
+                self.assertEqual(_at(e["ack_due"]) - _at(e["opened_at"]),
+                                 timedelta(minutes=want))
+                [held] = self.holdings(e["task_id"])
+                self.assertEqual((held["ack_window_minutes"],
+                                  held["window_source"],
+                                  held["window_policy"]),
+                                 (want, "policy", self.POLICY))
+
+
+# ── (11) the database's guard ──────────────────────────────────────────────
+class TheHoldingIsKept(_Campus):
+
+    def test_the_application_cannot_rewrite_remove_or_double_a_holding(self):
+        """As the application's role: DELETE, TRUNCATE, ending a row twice,
+        and changing its seat or its deadline are each refused; a second
+        live holding is refused by the index; another campus's session sees
+        none of this campus's rows. (The owner's TRUNCATE is refused by the
+        guard too, so the refusal is the trigger's, not a privilege's.)"""
+        self._seat(ONCALL, "Own On-Call")
+        self.roster(APPROVER, ONCALL)
+        app = self._app("own1041-guard")
+        card, notice, people = self.two_people()
+        self.end_and_sweep(app)
+        owed = self.owed(notice)
+        first, second = sorted(e["task_id"] for e in owed.values())
+        (live,) = [h for h in self.holdings(first) if h["ended_at"] is None]
+        hid = live["holding_id"]
+
+        def refused(sql, args=(), conn=None):
+            with self.assertRaises(psycopg.Error, msg=sql):
+                (conn or app).execute(sql, args)
+
+        refused("DELETE FROM spine.last_inch_holders WHERE holding_id = %s",
+                (hid,))
+        refused("TRUNCATE spine.last_inch_holders")
+        with self.assertRaisesRegex(psycopg.Error, "kept"):
+            self.conn.execute("TRUNCATE spine.last_inch_holders")
+        refused("UPDATE spine.last_inch_holders SET holder_ref = %s WHERE "
+                "holding_id = %s", (APPROVER, hid))
+        refused("UPDATE spine.last_inch_holders SET ack_deadline = "
+                "ack_deadline + interval '1 minute' WHERE holding_id = %s",
+                (hid,))
+        app.execute("UPDATE spine.last_inch_holders SET ended_at = now(), "
+                    "ended_reason = 'named' WHERE holding_id = %s", (hid,))
+        refused("UPDATE spine.last_inch_holders SET ended_at = now(), "
+                "ended_reason = 'holder_left' WHERE holding_id = %s", (hid,))
+        with self.assertRaisesRegex(psycopg.Error,
+                                    "last_inch_one_live_holding"):
+            app.execute(
+                "INSERT INTO spine.last_inch_holders (tenant_id, task_id, "
+                "holder_ref, basis, ack_window_minutes, window_source, "
+                "ack_deadline) VALUES (%s, %s, NULL, 'none', 5, 'ungoverned', "
+                "now())", (T, second))
+        self.assertEqual(app.execute(
+            "SELECT count(*) FROM spine.last_inch_holders").fetchone()[0],
+            len(self.holdings(first)) + len(self.holdings(second)))
+        elsewhere = self._app("own1041-guard-elsewhere")
+        elsewhere.execute("SELECT set_config('app.tenant_id',%s,false)",
+                          (OTHER,))
+        self.assertEqual(elsewhere.execute(
+            "SELECT count(*) FROM spine.last_inch_holders").fetchone()[0], 0,
+            "another campus's session reads this campus's holdings")
+
+
+if __name__ == "__main__":
+    unittest.main()
