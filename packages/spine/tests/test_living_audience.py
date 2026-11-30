@@ -91,6 +91,7 @@ from packages.spine.criteria import people
 from packages.spine.notify import draft
 from packages.spine.notify.audience_delta import _SEEDS
 from packages.spine.notify.compose import record_approval
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as loop
 
@@ -1017,7 +1018,9 @@ class LivingAudienceJourney(_Campus, unittest.TestCase):
         self._sign_in()
         signed = self.client.post(f"/api/console/notices/{notice}/approve",
                                   json={"reason": "residents need the "
-                                                  "guidance"})
+                                                  "guidance",
+                                        "reviewed_digest": shown_digest(
+                                            self.client, notice)})
         self.assertEqual(signed.status_code, 200, signed.text)
         beat(wire=loop.FakeWire())
         self.assertEqual(self._notice_of(card)[1], "notice_active")

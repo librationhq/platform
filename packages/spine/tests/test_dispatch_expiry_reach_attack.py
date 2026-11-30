@@ -35,6 +35,7 @@ from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.provider import (  # noqa: E402
     SendAmbiguous, SendRefused)
 from packages.spine.notify.send import record_dlr  # noqa: E402
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util  # noqa: E402
 
 T = db_util.TENANT
@@ -286,7 +287,9 @@ class DispatchExpiryAttack(unittest.TestCase):
         card, notice = self._draft(node)
         self._sign_in()
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the outage affects the hall"})
+                             json={"reason": "the outage affects the hall",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, notice)})
         self.assertEqual(r.status_code, 200, r.text)
         carrier = Carrier({"+12015550122": self._expire_on_the_db_clock(
             notice, self._app(f"ex1att-ender-{tag}"), delivered=[reached])})

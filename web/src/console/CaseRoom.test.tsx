@@ -536,9 +536,12 @@ describe('§7.3 — a refusal is quiet, and it carries its reason', () => {
 // already in flight is never offered a second ceremony.
 const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
 
+/** #493: the digest the read serves for what an approval would seal now. */
+const DIGEST = 'a'.repeat(64)
+
 function draft(over: Partial<CardNotice> = {}): CardNotice {
   return { ...approved(), state: 'draft', approval: null, deliveries: [],
-           words: UNSIGNED, ...over }
+           words: UNSIGNED, reviewed_digest: DIGEST, ...over }
 }
 
 /** The wire, dispatching on URL so the POST is a real, separately-asserted
@@ -685,7 +688,8 @@ describe('§7.5 — the hold IS the ceremony', () => {
     }, { timeout: HOLD_MS * 3 })
     expect(post.init!.method).toBe('POST')
     const body = JSON.parse(String(post.init!.body))
-    expect(body).toEqual({ reason: 'the outage affects Cadwell Commons' })
+    expect(body).toEqual({ reason: 'the outage affects Cadwell Commons',
+                           reviewed_digest: DIGEST })
     // THE LOAD-BEARING NEGATIVE: no approver rides the body. The name is the
     // session's, and the server FORBIDS a body that carries one.
     expect(Object.keys(body)).not.toContain('approver_ref')
@@ -744,6 +748,82 @@ describe('§7.5 — the hold IS the ceremony', () => {
     expect(container.querySelector('.theact .refused')!.textContent)
       .toContain('an approval MOVES a draft')
     expect(container.querySelector('.breakage')).toBeNull()
+  })
+})
+
+describe('#493 — she signs the notice she is shown, or nothing', () => {
+  async function hold(container: HTMLElement, reason: string) {
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: reason } })
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+  }
+
+  it('posts the digest of the notice it is SHOWING, never one of its own',
+     async () => {
+    // a different digest on the read: a constant in the panel passes the
+    // hold test above and fails this one
+    const shown = '0123456789abcdef'.repeat(4)
+    const { container, calls } = await withAct(draft({ reviewed_digest: shown }))
+    await hold(container, 'a reason')
+    const post = await waitFor(() => {
+      const c = calls.find((x) => x.url.includes('/approve'))
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    expect(JSON.parse(String(post.init!.body)).reviewed_digest).toBe(shown)
+  })
+
+  it('on a 409 shows the server\'s sentence AND re-reads, so the next hold '
+     + 'signs what she now reads', async () => {
+    const fresh = 'b'.repeat(64)
+    const LINE = 'Use the east entrance until the opener is fixed.'
+    const reads = [notices([draft()]),
+                   notices([draft({ reviewed_digest: fresh,
+                                    words: { ...UNSIGNED, instruction: LINE,
+                                             body: `${UNSIGNED.body} ${LINE}` } })])]
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    let approves = 0
+    const detail = 'This notice changed after you read it'
+    vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                       init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      const approve = String(url).includes('/approve')
+      if (approve) approves += 1
+      const [b, status] = approve
+        ? (approves === 1 ? [{ detail }, 409]
+          : [{ approval_id: 'ap-1', state: 'approved',
+               approved_by: SEAT.handle }, 200])
+        : [reads[Math.min(calls.filter((c) => !c.url.includes('/approve'))
+                                .length, reads.length) - 1], 200]
+      return Promise.resolve(new Response(JSON.stringify(b), {
+        status: status as number,
+        headers: { 'Content-Type': 'application/json' } }))
+    }) as typeof fetch)
+    const { container } = render(
+      <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector('.signhold')).toBeTruthy())
+    await hold(container, 'as I read it')
+    await waitFor(() =>
+      expect(container.querySelector('.theact .refused')).toBeTruthy(),
+                  { timeout: HOLD_MS * 3 })
+    // the server's own sentence, kept on screen through the re-read
+    expect(container.querySelector('.theact .refused')!.textContent)
+      .toContain(detail)
+    await waitFor(() => expect(container.textContent).toContain(LINE))
+    expect(calls.filter((c) => c.url.endsWith('/notices'))).toHaveLength(2)
+    expect(container.querySelector('.theact .refused')!.textContent)
+      .toContain(detail)
+    const [first] = calls.filter((c) => c.url.includes('/approve'))
+    expect(JSON.parse(String(first.init!.body)).reviewed_digest).toBe(DIGEST)
+
+    await hold(container, 'as I read it now')
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(2),
+                  { timeout: HOLD_MS * 3 })
+    const [, second] = calls.filter((c) => c.url.includes('/approve'))
+    expect(JSON.parse(String(second.init!.body)).reviewed_digest).toBe(fresh)
   })
 })
 

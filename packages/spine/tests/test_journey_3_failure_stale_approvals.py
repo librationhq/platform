@@ -102,6 +102,7 @@ from psycopg import sql
 
 from packages.spine.api.session import SESSION_COOKIE
 # Modules, not classes: a TestCase imported here would be run here too.
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import test_living_loop as loop
 
 T1, SEAT, OTHER_SEAT = loop.T1, loop.SEAT, loop.OTHER_SEAT
@@ -204,8 +205,11 @@ class StaleApprovals(unittest.TestCase):
             seat_session and other_session and seat_session != other_session,
             "A: SEAT and OTHER_SEAT do not hold two distinct sessions")
         present(seat_session)
+        # #493: each approval carries the digest its seat's read serves
+        shown_a = shown_digest(self.client, notice_a)
         approving = snapshot()
-        r = post(f"/api/console/notices/{notice_a}/approve", why)
+        r = post(f"/api/console/notices/{notice_a}/approve",
+                 {**why, "reviewed_digest": shown_a})
         self.assertEqual(r.status_code, 200, r.text)
         approved = snapshot()
         # The digest half's standing control: the approval UPDATEs card A's
@@ -218,7 +222,9 @@ class StaleApprovals(unittest.TestCase):
                          "A: card A's approval changed spine.notices' row "
                          "count")
         present(other_session)
-        r = post(f"/api/console/notices/{notice_b}/approve", why)
+        r = post(f"/api/console/notices/{notice_b}/approve",
+                 {**why, "reviewed_digest": shown_digest(self.client,
+                                                         notice_b)})
         self.assertEqual(r.status_code, 200, r.text)
         beat()                                  # the fold seals both
 

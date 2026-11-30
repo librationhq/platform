@@ -157,6 +157,7 @@ import tempfile
 import time
 import unittest
 
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import stranger_capture as capture
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -557,7 +558,9 @@ class OperatorAccepts(unittest.TestCase):
         self.assertEqual(typed.json()["typed_by"], DISPATCHER, typed.text)
         signed = self.client.post(f"/api/console/notices/{notice}/approve",
                                   json={"reason": "the corridor must be told "
-                                                  "which stair is lit"})
+                                                  "which stair is lit",
+                                        "reviewed_digest": shown_digest(
+                                            self.client, notice)})
         self.assertEqual(signed.json()["approved_by"], DISPATCHER,
                          signed.text)
         self.assertEqual(self.client.post(
@@ -622,7 +625,9 @@ class OperatorAccepts(unittest.TestCase):
                          409, "a notice nobody signed was withdrawn")
         self.assertEqual(self.client.post(
             f"/api/console/notices/{b_notice}/approve",
-            json={"reason": "the hall must be told"}).status_code, 200)
+            json={"reason": "the hall must be told",
+                  "reviewed_digest": shown_digest(self.client, b_notice)}
+        ).status_code, 200)
         self.assertEqual(self.client.post(withdraw, json=recall).status_code,
                          200)
         self.assertEqual(self._notice_of(b), (b_notice, "withdrawn"))

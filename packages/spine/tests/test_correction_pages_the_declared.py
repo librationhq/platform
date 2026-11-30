@@ -43,6 +43,7 @@ from packages.spine import worker  # noqa: E402
 from packages.spine.criteria import people  # noqa: E402
 from packages.spine.notify.confession import (  # noqa: E402
     confession_reach, confession_told_first)
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util  # noqa: E402
 # A module, not its classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
@@ -117,7 +118,9 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
     def _approve(self, notice):
         self._sign_in()
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the hall must be told"})
+                             json={"reason": "the hall must be told",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, notice)})
         assert r.status_code == 200, r.text
 
     def _confess(self):

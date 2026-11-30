@@ -154,6 +154,7 @@ from datetime import timedelta
 import psycopg
 
 from packages.spine import worker
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as living
 from packages.spine.understand.health_store import DbProviderHealth
@@ -478,7 +479,9 @@ class EntranceOpener(unittest.TestCase):
         self._sign_in()
         r = self.client.post(f"/api/console/notices/{notice}/approve",
                              json={"reason": "the people who use this "
-                                             "entrance must be told"})
+                                             "entrance must be told",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, notice)})
         self.assertEqual(r.status_code, 200,
                          f"the seat's approval was refused: {r.text}")
         out, wire = self._beat()

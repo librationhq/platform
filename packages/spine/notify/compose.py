@@ -322,6 +322,46 @@ def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str,
     }
 
 
+#: #493: the routine refusal of an approval whose digest is not the digest of
+#: the artifact it would seal now (the words moved after she read them).
+STALE_REVIEW = ("This notice changed after you read it, so nothing was "
+                "signed: read it again and sign what it says now.")
+
+
+def signing_artifact(conn, *, tenant_id: str, card_id: str, notice_id: str,
+                     harm_correction: bool) -> tuple[str, dict] | None:
+    """#493: `(snapshot_id, artifact)` an approval of this notice would seal
+    NOW: the newest snapshot of the notice's own lineage (`NEWEST_SNAPSHOT`)
+    and `rendering_artifact` over it. `None` where that lineage has no sealed
+    assessment. The ONE derivation `record_approval` seals under its locks and
+    the case room's read digests (`reviewed_digest`), so what she is served to
+    sign and what the approval compares cannot be two implementations. Raises
+    `rendering_artifact`'s refusals (a notice no one can lawfully word)."""
+    with conn.cursor() as cur:
+        cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, harm_correction))
+        snap = cur.fetchone()
+    if snap is None:
+        return None
+    snapshot_id = str(snap[0])
+    return snapshot_id, rendering_artifact(
+        conn, tenant_id=tenant_id, snapshot_id=snapshot_id,
+        notice_id=notice_id)
+
+
+def reviewed_digest(conn, *, tenant_id: str, card_id: str, notice_id: str,
+                    harm_correction: bool) -> str | None:
+    """#493: the hex of `artifact_hash` over `signing_artifact`: the digest an
+    approval must carry to sign this notice as it stands. `None` where no
+    approval could seal one (no assessment, or no lawful words)."""
+    try:
+        signing = signing_artifact(conn, tenant_id=tenant_id, card_id=card_id,
+                                   notice_id=notice_id,
+                                   harm_correction=harm_correction)
+    except ValueError:
+        return None
+    return None if signing is None else artifact_hash(signing[1]).hex()
+
+
 def artifact_hash(artifact: dict) -> bytes:
     """`rendering_hash` — the hash of the evidence view AS APPROVED.
 
@@ -572,10 +612,19 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
         return notice_id
 
 
+def _no_set_of_its_kind(card_id: str, harm_correction: bool) -> ValueError:
+    return ValueError(
+        f"card {card_id!r} has no sealed assessment in the "
+        f"{'harm_correction' if harm_correction else 'ordinary'} "
+        f"lineage: §5.6 binds the approval to the recipient SET, "
+        f"and there is no set of this notice's kind")
+
+
 def record_approval(conn, *, tenant_id: str, notice_id: str,
                     approver_ref: str, reason: str,
                     authorized_by: Mapping[str, str] | None = None,
-                    expiry: datetime | None = None) -> str:
+                    expiry: datetime | None = None,
+                    reviewed_digest: str | None = None) -> str:
     """A named human's approval, and the notice's only lawful way to fly.
 
     §5.6's schema lock: the approval row carries *"the approver's
@@ -619,6 +668,14 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     (`authorized_by`, with operator id and handle) and selected `expiry` in
     UTC with six fractional digits. The approver remains `_actor`.
     Ordinary approvals retain their existing payload.
+
+    **#493: THE APPROVAL BINDS THE ARTIFACT SHE REVIEWED.** The sealed
+    artifact is derived under the card and notice locks (`signing_artifact`),
+    and where `reviewed_digest` is given (the console route requires it) an
+    artifact whose `artifact_hash` is not that digest is refused with
+    `STALE_REVIEW`: nothing is written and the notice stays as it was. A
+    caller that gives none (the confession act, which composes and approves
+    in one act with no draft reviewed) seals the artifact as it stands.
     """
     if not has_visible_character(approver_ref):
         # §5.6 names *"the approver's identity ref (a named human in the
@@ -767,11 +824,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, harm_correction))
         snap = cur.fetchone()
         if snap is None:
-            raise ValueError(
-                f"card {card_id!r} has no sealed assessment in the "
-                f"{'harm_correction' if harm_correction else 'ordinary'} "
-                f"lineage: §5.6 binds the approval to the recipient SET, "
-                f"and there is no set of this notice's kind")
+            raise _no_set_of_its_kind(card_id, harm_correction)
         snapshot_id = str(snap[0])
         if state not in ("draft", "pending_approval"):
             # `pending_approval` is approvable too (Q-19 door F3): after a
@@ -785,9 +838,12 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"draft or a re-touched pending_approval, and re-signing "
                 f"something already in flight would record a ceremony "
                 f"that did not happen")
-    artifact = rendering_artifact(conn, tenant_id=tenant_id,
-                                  snapshot_id=snapshot_id,
-                                  notice_id=notice_id)
+    # Its refusals (a notice no one can lawfully word) keep their place
+    # before the locks; the artifact that is SEALED is derived again under
+    # them below (#493), so a line committed in between cannot be sealed
+    # unseen.
+    rendering_artifact(conn, tenant_id=tenant_id, snapshot_id=snapshot_id,
+                       notice_id=notice_id)
     # **MY CONCESSION WAS SMALLER THAN THE TRUTH, AND A DOOR MEASURED
     # THE DIFFERENCE.** I wrote that the CAS was defensive and its
     # sabotage survived — naming the WITNESS gap and concealing the
@@ -810,8 +866,9 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         # (notice, then card): a reject racing this approval on the same
         # draft waits instead of deadlocking.
         # PR-38 corrects that historical notice-first order: these writers
-        # takes the parent before the notice. Derivation stays outside this
-        # short transaction; its identity and ceremony are rechecked here.
+        # takes the parent before the notice. Its identity and ceremony are
+        # rechecked here, and since #493 the artifact it seals is derived
+        # here too, under both locks (below).
         try:
             locked = lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
         except LookupError as exc:
@@ -889,12 +946,25 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"authorized_by and expiry seal a confession's authorizer "
                 f"and are refused on an ordinary approval — no approval is "
                 f"recorded")
+        # #493: THE ARTIFACT SEALED IS THE ONE THESE LOCKS SEE. The
+        # instruction route's write takes the notice's row, so a line
+        # committed before this point is in what is derived here, and one
+        # arriving after waits for this commit and meets 0106's seal.
+        signing = signing_artifact(conn, tenant_id=tenant_id, card_id=card_id,
+                                   notice_id=notice_id,
+                                   harm_correction=harm_correction)
+        if signing is None:
+            raise _no_set_of_its_kind(card_id, harm_correction)
+        snapshot_id, artifact = signing
+        sealed = artifact_hash(artifact)
+        if reviewed_digest is not None and sealed.hex() != reviewed_digest:
+            raise ValueError(STALE_REVIEW)
         cur.execute(
             "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
             "reason, rendering_hash, artifact, snapshot_digest) "
             "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING approval_id",
             (tenant_id, card_id, approver_ref, reason,
-             artifact_hash(artifact), json.dumps(artifact),
+             sealed, json.dumps(artifact),
              snapshot_commitment(conn, tenant_id=tenant_id,
                                  snapshot_id=snapshot_id)))
         approval_id = str(cur.fetchone()[0])

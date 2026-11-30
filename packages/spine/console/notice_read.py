@@ -98,7 +98,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from packages.spine.notify.compose import NEWEST_SNAPSHOT
+from packages.spine.notify.compose import NEWEST_SNAPSHOT, reviewed_digest
 from packages.spine.notify.send import (NO_SIGNED_WORDS, Unsendable,
                                         check_sendable, signed_words)
 from packages.spine.notify.templates import render_body
@@ -120,6 +120,8 @@ _DID_NOT_GO = frozenset({"endpoint_suppressed", "failed"})
 #: other state has ended, or never began, its sending.
 _STILL_SENDING = frozenset({"draft", "pending_approval", "approved",
                             "dispatching", "notice_active"})
+#: The states `record_approval` moves (#493 serves a digest only on these).
+_APPROVABLE = frozenset({"draft", "pending_approval"})
 
 
 def _classify(state: str) -> tuple[str, bool]:
@@ -306,6 +308,13 @@ class CardNotice(BaseModel):
     #: every notice has one of the two sources, and which one it is is part
     #: of the answer.
     words: NoticeWords
+    #: #493: on a notice an approval may move (`draft`, `pending_approval`),
+    #: the hex digest of the artifact an approval would seal NOW, from
+    #: `compose.reviewed_digest` (the one derivation `record_approval` seals).
+    #: The sign panel sends it back; an approval whose digest is no longer
+    #: this one is refused. `None` on every other notice, and where no
+    #: approval could seal one. Not shown to a person.
+    reviewed_digest: str | None = None
 
 
 class CardNotices(BaseModel):
@@ -517,7 +526,11 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             # back with the row.
             # ponytail: N+1 on drafts, and a card carries a handful. Batch it
             # the day a card's notice list is long enough to measure.
-            words=_words(conn, tenant_id=tenant_id, row=r)))
+            words=_words(conn, tenant_id=tenant_id, row=r),
+            reviewed_digest=reviewed_digest(
+                conn, tenant_id=tenant_id, card_id=wanted, notice_id=nid,
+                harm_correction=bool(r["harm_correction"]))
+            if r["state"] in _APPROVABLE else None))
 
     # THE CANONICAL FORM, not the caller's spelling — the same reason
     # `ledger.py` echoes the normalised id: the surface builds links from it.

@@ -193,6 +193,7 @@ from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.store.anchor import (  # noqa: E402
     checkpoint_card, local_tsa_signer)
 from packages.spine.store.fold import fold_staging  # noqa: E402
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
 from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
@@ -782,9 +783,14 @@ class FullLoopRehearsal(unittest.TestCase):
         # Three covenant properties, in order: there is NO machine path to an
         # approval; the count the console SHOWS is the count the signature
         # BINDS; and the name sealed is the SESSION's, never a caller string.
+        # #493: the body is whole (the digest her seat's read serves), so
+        # the refusal below is the missing session's alone
+        self._sign_in()
+        shown = shown_digest(self.client, notice)
         self.client.cookies.clear()
         blind = self.client.post(f"/api/console/notices/{notice}/approve",
-                                 json={"reason": "no session"})
+                                 json={"reason": "no session",
+                                       "reviewed_digest": shown})
         self.assertEqual(blind.status_code, 401,
                          "an UNWITNESSED caller approved a notice — the one "
                          "invariant the acting plane exists for")
@@ -817,7 +823,8 @@ class FullLoopRehearsal(unittest.TestCase):
         signed = self.client.post(
             f"/api/console/notices/{notice}/approve",
             json={"reason": "the outage affects every Rehearsal Hall "
-                            "resident"})
+                            "resident",
+                  "reviewed_digest": shown_digest(self.client, notice)})
         self.assertEqual(signed.status_code, 200, signed.text)
         self.assertEqual(signed.json()["approved_by"], SEAT,
                          "the sealed approver is not the seat the system "
@@ -1108,7 +1115,9 @@ class FullLoopRehearsal(unittest.TestCase):
         self.assertEqual(
             self.client.post(f"/api/console/notices/{followup}/approve",
                              json={"reason": "the repair window is set and "
-                                             "the hall must be told"}
+                                             "the hall must be told",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, followup)}
                              ).status_code, 200)
         with self.conn.cursor() as cur:
             cur.execute(

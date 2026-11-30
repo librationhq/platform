@@ -24,6 +24,7 @@ from packages.spine import worker
 from packages.spine.notify import restore_reach
 from packages.spine.notify.compose import record_approval
 from packages.spine.notify.draft import assess_and_draft
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util
 from packages.spine.tests import test_journey_3_recipient_guided as guidance
 from packages.spine.tests import test_living_loop as loop
@@ -120,7 +121,9 @@ class WalkedReach(unittest.TestCase):
         self.assertEqual(state, "draft")
         self._sign_in()
         result = self.client.post(f"/api/console/notices/{notice}/approve",
-                                  json={"reason": "residents need the guidance"})
+                                  json={"reason": "residents need the guidance",
+                                        "reviewed_digest": shown_digest(
+                                            self.client, notice)})
         self.assertEqual(result.status_code, 200, result.text)
         return card, notice
 

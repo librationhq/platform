@@ -513,15 +513,17 @@ STEPS = {
         "flip on #619's landing alone: the change that lands #619 must send "
         "R5a's two acts through the command id it adds"),
     "test_84_the_words_change_after_the_approver_reviewed_them": (
-        "R3a", "the approver reads card E's draft in her session; the "
-        "dispatcher then types an instruction into it; her session's read "
-        "of the draft now carries the typed line in the words she would "
-        "approve"),
+        "R3a", "the approver reads card E's draft in her session (the read "
+        "carries the digest of what she would sign); the dispatcher then "
+        "types an instruction into it; her session's read of the draft now "
+        "carries the typed line in the words she would approve"),
     "test_85_an_approval_made_stale_by_changed_words_is_refused": (
-        "R3", "refusal: the approver's approval of words she did not review "
-        "is refused. Outside the mark: the answer is true of the state it "
-        "leaves (a refusal left a draft, a success moved it, in her read), "
-        "or the step FAILED"),
+        "R3", "refusal: the approver signs from the screen she read before "
+        "the line was typed (the case room re-reads only when it opens and "
+        "after an act), so her approval carries the digest of words she no "
+        "longer has: refused, and the answer is true of the state it leaves "
+        "(a refusal left a draft, a success moved it, in her read), or the "
+        "step FAILED"),
     "test_86_only_a_seat_with_the_approval_right_approves": (
         "1.5b", "report to proof: the assignee's seat, which has no approval "
         "right, approves card B's draft: refused. Outside the mark: the "
@@ -1191,6 +1193,12 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()["notices"]
 
+    def reviewed(self, card, notice, seat=case.APPROVER):
+        """The digest of what an approval would sign, as that seat's case
+        room reads it (#493): every approval the walk makes sends it."""
+        [n] = [n for n in self.notices(card, seat) if n["notice_id"] == notice]
+        return n.get("reviewed_digest")
+
     @staticmethod
     def ladder(notice, channel="sms"):
         return {d["state"]: d["count"] for d in notice["deliveries"]
@@ -1489,7 +1497,10 @@ class CompletionWalk(unittest.TestCase):
             self):
         card, notice = self.need("a_card", "a_notice")
         act = f"/api/console/notices/{notice}/approve"
-        body = {"reason": "the people who use this entrance must be told"}
+        # the approver's own read's digest: each refusal below is the
+        # session's alone, never the body's (#493)
+        body = {"reason": "the people who use this entrance must be told",
+                "reviewed_digest": self.reviewed(card, notice)}
         nobody = self.TestClient(self.app)
         self.addCleanup(nobody.close)
         self.assertEqual(nobody.post(act, json=body).status_code, 401)
@@ -1543,7 +1554,8 @@ class CompletionWalk(unittest.TestCase):
                   for ref, p in case.PHONE.items()}
         r = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people who use this entrance must be told"})
+            json={"reason": "the people who use this entrance must be told",
+                  "reviewed_digest": self.reviewed(card, notice)})
         self.assertEqual(r.status_code, 200, r.text)
         self.beat()
         # each phone, at the stand-in carrier: what arrived with this send
@@ -1968,7 +1980,8 @@ class CompletionWalk(unittest.TestCase):
         notice = draft["notice_id"]
         approved = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people at the west door must know"})
+            json={"reason": "the people at the west door must know",
+                  "reviewed_digest": draft.get("reviewed_digest")})
         self.assertEqual(approved.status_code, 200, approved.text)
         self.case["d_notice"] = notice
         phones = {ref: len(self.carrier.phone(p))
@@ -2316,6 +2329,8 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual([(n["notice_id"], n["state"]) for n in reviewed],
                          [(notice, "draft")])
         self.assertNotIn(line, reviewed[0]["words"]["body"])
+        # what her screen holds: the digest of the words she read (#493)
+        self.case["e_reviewed"] = reviewed[0].get("reviewed_digest")
         typed = self.seat(case.DISPATCHER).post(
             f"/api/console/notices/{notice}/instruction", json={"line": line})
         self.assertEqual(typed.status_code, 200, typed.text)
@@ -2333,10 +2348,12 @@ class CompletionWalk(unittest.TestCase):
         EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         EXPECTED_FAILURE_PATH: packages/spine/notify/compose.py
         """
-        card, notice, _changed = self.need("e_card", "e_notice", "e_changed")
+        card, notice, reviewed, _changed = self.need(
+            "e_card", "e_notice", "e_reviewed", "e_changed")
         signed = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "reviewed and approved"})
+            json={"reason": "reviewed and approved",
+                  "reviewed_digest": reviewed})
         state = [n["state"] for n in self.notices(card)
                  if n["notice_id"] == notice]
         # OUTSIDE THE PROMISE: the answer is true of the state it leaves
@@ -2356,7 +2373,9 @@ class CompletionWalk(unittest.TestCase):
         card, draft = self.need("b_card", "b_draft")
         signed = self.seat(case.ASSIGNEE).post(
             f"/api/console/notices/{draft}/approve",
-            json={"reason": "approving from the assignee's seat"})
+            json={"reason": "approving from the assignee's seat",
+                  "reviewed_digest": self.reviewed(card, draft,
+                                                   case.ASSIGNEE)})
         state = [n["state"] for n in self.notices(card)
                  if n["notice_id"] == draft]
         # OUTSIDE THE PROMISE: the answer is true of the state it leaves

@@ -101,6 +101,11 @@ export type CardNotice = {
   deliveries: DeliveryRung[]
   confession: Confession | null
   words: NoticeWords
+  /** #493: the digest of the artifact an approval would seal now, served on
+   *  a notice an approval may move (`null` elsewhere). The sign panel sends
+   *  back the one it was shown, so a notice that changed after it was read
+   *  is refused rather than signed. Never shown. */
+  reviewed_digest?: string | null
 }
 export type CardNotices = { card_id: string; notices: CardNotice[] }
 
@@ -422,8 +427,11 @@ const APPROVABLE = ['draft', 'pending_approval']
  *  and §5.9's law in the founder's own caption: *"asking is free; acting signs
  *  your name."* */
 function SignPanel(
-  { n, seat, onSigned }:
-  { n: CardNotice; seat: Seat | null; onSigned: () => void },
+  { n, seat, onSigned, onStale }:
+  {
+    n: CardNotice; seat: Seat | null; onSigned: () => void
+    onStale: () => void
+  },
 ) {
   const [reason, setReason] = useDraft(`sign:${n.notice_id}`)
   const answer = useAct(setReason)
@@ -455,11 +463,16 @@ function SignPanel(
       const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no approver
-        // field here and the server FORBIDS one (`ApproveIn`, extra=forbid) —
-        // the name comes from the session or the request is refused.
-        body: JSON.stringify({ reason }),
+        // THE BODY CARRIES A REASON AND THE DIGEST OF WHAT SHE IS SHOWN
+        // (#493), nothing else. There is no approver field here and the
+        // server FORBIDS one (`ApproveIn`, extra=forbid) — the name comes
+        // from the session or the request is refused.
+        body: JSON.stringify({ reason, reviewed_digest: n.reviewed_digest }),
       }))
+      // #493: a 409 means the notice is not what she was shown (it changed,
+      // or it moved on); the room re-reads it under the server's sentence,
+      // so what she reads next is what a signature would seal.
+      if (r.status === 409) onStale()
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -895,11 +908,21 @@ export function CaseRoom(
   // you" from its own memory would be showing a claim rather than the seal.
   const [signed, setSigned] = useState(0)
   const reload = useCallback(() => setSigned((n) => n + 1), [])
+  // #493: the re-read after a refused signature KEEPS the room on screen,
+  // so the sign panel stays mounted with the server's sentence in it.
+  const keep = useRef(false)
+  const reread = useCallback(() => {
+    keep.current = true
+    setSigned((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     let live = true
-    setData(null)
-    setRefused(null)
+    if (!keep.current) {
+      setData(null)
+      setRefused(null)
+    }
+    keep.current = false
     read(`/api/console/cards/${cardId}/notices`)
       .then(async (r) => {
         if (r.ok) return r.json()
@@ -968,7 +991,7 @@ export function CaseRoom(
               notice shows NO signature affordance — the record already has its
               ceremony and a second one would be a false one. */}
           {APPROVABLE.includes(n.state) && (
-            <SignPanel n={n} seat={seat} onSigned={reload} />
+            <SignPanel n={n} seat={seat} onSigned={reload} onStale={reread} />
           )}
           {/* THE SECOND EXIT, BELOW THE FIRST (D-078). §5.6's gravity folds
               down and a refusal is the heavier act — it ENDS the notice. It

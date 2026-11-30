@@ -274,15 +274,19 @@ def _resolve_again_then_refuse(conn, *, tenant_id, task_id, actor_ref, reason):
 _approve = console_api.record_approval
 
 
-def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason):
+def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason,
+                         reviewed_digest=None):
     """1.5b and R3: the right check and the staleness check run AFTER the
-    approval is written, and the route answers a refusal."""
+    approval is written, and the route answers a refusal. (#493: at R3 the
+    write skips the digest, so the staleness refusal comes only after it.)"""
+    stale = reason == "reviewed and approved"    # the walk's R3 approval
     approval = _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
-                        approver_ref=approver_ref, reason=reason)
+                        approver_ref=approver_ref, reason=reason,
+                        reviewed_digest=None if stale else reviewed_digest)
     if approver_ref == case.ASSIGNEE:
         raise HTTPException(status_code=403,
                             detail="this seat has no approval right")
-    if reason == "reviewed and approved":    # the walk's R3 approval
+    if stale:
         raise ValueError("the words changed after they were reviewed")
     return approval
 
@@ -917,7 +921,10 @@ def _filed_with_other_words(conn, **kwargs):
 
 
 def _approval_recorded_as_the_dispatcher(conn, *, approver_ref, **kwargs):
-    """R3: the approval is recorded under the dispatcher, whoever pressed."""
+    """R3: the approval is recorded under the dispatcher, whoever pressed,
+    over the words as they now stand (#493: the digest she sent is dropped,
+    so the write is reached and its name is what breaks)."""
+    kwargs.pop("reviewed_digest", None)
     return _approve(conn, approver_ref=case.DISPATCHER, **kwargs)
 
 

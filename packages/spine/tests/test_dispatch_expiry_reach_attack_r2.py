@@ -39,6 +39,7 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import record_dlr  # noqa: E402
 from packages.spine.notify.lifecycle import withdraw_notice  # noqa: E402
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util  # noqa: E402
 
 T = db_util.TENANT
@@ -322,7 +323,9 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         notice = self._draft(node, card)
         self._sign_in()
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the outage affects the hall"})
+                             json={"reason": "the outage affects the hall",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, notice)})
         self.assertEqual(r.status_code, 200, r.text)
 
         # beat 1: the worker dies inside b's provider call
@@ -488,7 +491,9 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         notice = self._draft(node, card)
         self._sign_in()
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the stair is closed"})
+                             json={"reason": "the stair is closed",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, notice)})
         self.assertEqual(r.status_code, 200, r.text)
         w = self._app("ex1r2-live-worker")
         out = worker.beat(w, tenant_id=T, now=NOW, email_adapter=Mail(),

@@ -32,6 +32,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine import page_delivery, worker  # noqa: E402
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util  # noqa: E402
 # Modules, not classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
@@ -235,7 +236,9 @@ class DeliveredAnyHour(_Journey):
         self.assertEqual(state, "draft")
         self._sign_in()
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "residents need the guidance"})
+                             json={"reason": "residents need the guidance",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, notice)})
         self.assertEqual(r.status_code, 200, r.text)
         wire = pd.FakeWire(refuse={loop.EP[loop.WREN]})
         out = self._beat(wire=wire, sign=sign)
@@ -371,7 +374,9 @@ class ManualPathAnyHour(_Journey):
         self.assertEqual(state, "draft")
         self._sign_in()
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "residents need the guidance"})
+                             json={"reason": "residents need the guidance",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, notice)})
         self.assertEqual(r.status_code, 200, r.text)
         wire = pd.FakeWire(refuse={loop.EP[loop.WREN]})
         out = self._beat(wire=wire, sign=sign)
