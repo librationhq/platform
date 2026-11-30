@@ -164,8 +164,8 @@ SEATED = {
     "closed_unverified": "Your report about {place} is closed. We could not "
                          "confirm the fix with anyone. If it has not been put "
                          "right, tell us again.",
-    # its first sentence only: his second is not in the agents' tree (#1048),
-    # so DRAFTS["not_campus"] follows it and points her to the contest form.
+    # its first sentence only: his second (his register) was not read for
+    # #1048, so DRAFTS["not_campus"] follows it and points her to the form.
     "not_campus": "Your report is not something the campus can act on.",
 }
 
@@ -351,6 +351,10 @@ class Status(NamedTuple):
     # issue #624 (2026-11-22): every contest's words, in the order the door
     # received them, shown first; empty when she has contested nothing
     contests: tuple[str, ...] = ()
+    # issue 1048 (round one's attack): on a not-campus decision, whether a
+    # contest she files now would fold into an open one of hers and keep
+    # none of her words (`appeal.folds_her_next_contest`)
+    folds: bool = False
 
 
 _STATUS = (
@@ -408,7 +412,9 @@ def status(conn, tenant_id: str, report_id: str) -> Status | None:
     with conn.cursor() as cur:
         contests = appeal.contests(cur, tenant_id=tenant_id,
                                    report_id=report_id)
-    return Status(key, str(card_id), place, role, contests)
+        folds = key == "not_campus" and appeal.folds_her_next_contest(
+            cur, tenant_id=tenant_id, report_id=report_id)
+    return Status(key, str(card_id), place, role, contests, folds)
 
 
 # ── THE PAGE (D-3's server shape; the member design round replaces it) ──────
@@ -472,8 +478,11 @@ def render(st: Status) -> str:
         seated = SEATED.get(st.key)
         filled = seated and _filled(seated, st.place, st.role)
         said = [_p(filled)] if filled else []
-        if not filled or st.key == "not_campus":   # F-2: his first sentence,
-            said.append(_drafted(DRAFTS[st.key]))  # then the draft's second
+        # F-2: his first sentence, then the draft's second; issue 1048: never
+        # a pointer to a form that would fold her words into her open
+        # contest, which leads the page instead (`Status.folds`)
+        if (not filled or st.key == "not_campus") and not st.folds:
+            said.append(_drafted(DRAFTS[st.key]))
     if len(st.contests) == 1:   # ruling 252: her contest leads, before
         said.insert(0, _drafted(st.contests[0]))   # `returned` too
     elif st.contests:   # issue #624: every contest leads, in a list
