@@ -152,6 +152,31 @@ def _breach_page(conn, tenant):
     return page, card, task
 
 
+def _sign_in(client, handle):
+    client.cookies.clear()
+    r = client.post("/api/console/session/login",
+                    json={"handle": handle, "password": PW})
+    assert r.status_code == 200, r.text
+
+
+def _ack_as(client, seat, page):
+    """The acknowledgment route signed in as `seat`, SEAT signed in again
+    after (#547: a page answers only to a seat it addressed)."""
+    try:
+        _sign_in(client, seat)
+        return client.post(f"/api/console/pages/{page}/acknowledge",
+                           json={})
+    finally:
+        _sign_in(client, SEAT)
+
+
+def _operator(cur, tenant, handle):
+    cur.execute("INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s, %s, %s, "
+                "crypt(%s, gen_salt('bf')))",
+                (tenant, handle, f"Seat {handle}", PW))
+
+
 class Delivery(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -174,6 +199,8 @@ class Delivery(unittest.TestCase):
                         (B, EP_B))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
                         "contact_ref) VALUES (%s, 'pg1-d-oncall')", (D,))
+            # The paged primary of A can sign in and answer (#547).
+            _operator(cur, A, ONCALL)
         cls.client.cookies.clear()
         r = cls.client.post("/api/console/session/login",
                             json={"handle": SEAT, "password": PW})
@@ -391,8 +418,7 @@ class Delivery(unittest.TestCase):
     # ── W7 ─────────────────────────────────────────────────────────────
     def test_w07_an_ANSWER_stops_delivery(self):
         page, _, _ = _breach_page(self.conn, A)
-        r = self.client.post(f"/api/console/pages/{page}/acknowledge",
-                             json={})
+        r = _ack_as(self.client, ONCALL, page)
         self.assertEqual(r.status_code, 200, r.text)
         wire = FakeWire()
         self._pass(wire)
@@ -400,8 +426,7 @@ class Delivery(unittest.TestCase):
         self.assertEqual(self._attempts(page), [])
         page, _, _ = _breach_page(self.conn, A)
         self._pass(FakeWire(ambiguous=True))
-        r = self.client.post(f"/api/console/pages/{page}/acknowledge",
-                             json={})
+        r = _ack_as(self.client, ONCALL, page)
         self.assertEqual(r.status_code, 200, r.text)
         after = FakeWire()
         self._pass(after)
@@ -617,9 +642,7 @@ class Delivery(unittest.TestCase):
             page, out = beat(None)
             self.assertGreaterEqual(out["page_delivery"]["accepted"], 1)
             for r in (self.client.get("/api/console/dispatch"),
-                      self.client.post(
-                          f"/api/console/pages/{page}/acknowledge",
-                          json={})):
+                      _ack_as(self.client, ONCALL, page)):
                 self.assertEqual(r.status_code, 200, r.text)
                 self.assertEqual(_carried(r.text), [], r.text)
             self.assertGreaterEqual(
@@ -891,8 +914,7 @@ class Delivery(unittest.TestCase):
         out = self._pass(under)
         self.assertEqual(under.sent, [], "a page went out under the switch")
         self.assertEqual(out["held"], 3)
-        r = self.client.post(f"/api/console/pages/{answered}/acknowledge",
-                             json={})
+        r = _ack_as(self.client, ONCALL, answered)
         self.assertEqual(r.status_code, 200, r.text)
         self._lift(A)
         wire = FakeWire()
@@ -1428,9 +1450,8 @@ class Escalation(unittest.TestCase):
         backup_phase, _ = self._overdue()       # roster still has a backup
         self._beat(FakeWire())
         answered, _ = self._manual()
-        self.assertEqual(self.client.post(
-            f"/api/console/pages/{answered}/acknowledge",
-            json={}).status_code, 200)
+        self.assertEqual(
+            _ack_as(self.client, ONCALL, answered).status_code, 200)
         reached, reached_card = self._manual()
         other = _session(B)
         self.addCleanup(other.close)
@@ -1496,14 +1517,9 @@ class Escalation(unittest.TestCase):
         lost = FakeWire(ambiguous=True)
         self._beat(lost)
         self.assertEqual([s[0] for s in lost.sent], [EP_BACKUP])
-        self._login(OTHER_SEAT)
-        try:
-            r = self.client.post(f"/api/console/pages/{page}/acknowledge",
-                                 json={})
-            self.assertEqual(r.json(), {"page_id": page,
-                                        "acknowledged_by": OTHER_SEAT})
-        finally:
-            self._login(SEAT)
+        r = _ack_as(self.client, BACKUP, page)
+        self.assertEqual(r.json(), {"page_id": page,
+                                    "acknowledged_by": BACKUP})
         quiet = FakeWire()
         self.assertEqual(self._beat(quiet), QUIET)
         self.assertEqual(quiet.sent, [], "an answered backup page re-sent")
@@ -1530,14 +1546,10 @@ class Escalation(unittest.TestCase):
                                             "manual": 0, "failed": {}})
         self.assertEqual(self._escalation(page)[0][2], "backup")
         self.assertEqual(self._tries(page), [])
-        self._login(OTHER_SEAT)
-        try:
-            r = self.client.post(f"/api/console/pages/{page}/acknowledge",
-                                 json={})
-            self.assertEqual(r.json(), {"page_id": page,
-                                        "acknowledged_by": OTHER_SEAT})
-        finally:
-            self._login(SEAT)
+        # The escalation alone addresses the backup: no try was sent.
+        r = _ack_as(self.client, BACKUP, page)
+        self.assertEqual(r.json(), {"page_id": page,
+                                    "acknowledged_by": BACKUP})
         wire = FakeWire()
         self.assertEqual(self._beat(wire), QUIET)
         self.assertEqual(wire.sent, [], "an answered page's backup was sent")
@@ -2159,21 +2171,15 @@ class Escalation(unittest.TestCase):
 
         class AnsweringWire(FakeWire):
             """Answers, during its first send, the page that send is not
-            for, as another seat, through the console route."""
+            for, as the named backup, through the console route."""
 
             answered = None
 
             def send(self, *, endpoint, body, client_ref):
                 if not self.sent:
                     [other] = [p for p in pages if p not in body]
-                    test._login(OTHER_SEAT)
-                    try:
-                        r = test.client.post(
-                            f"/api/console/pages/{other}/acknowledge",
-                            json={})
-                        self.answered = (other, r.status_code, r.json())
-                    finally:
-                        test._login(SEAT)
+                    r = _ack_as(test.client, BACKUP, other)
+                    self.answered = (other, r.status_code, r.json())
                 return super().send(endpoint=endpoint, body=body,
                                     client_ref=client_ref)
 
@@ -2194,7 +2200,7 @@ class Escalation(unittest.TestCase):
         [sent] = [p for p in pages if p in wire.sent[0][1]]
         [other] = [p for p in pages if p != sent]
         self.assertEqual(wire.answered, (other, 200, {
-            "page_id": other, "acknowledged_by": OTHER_SEAT}))
+            "page_id": other, "acknowledged_by": BACKUP}))
         self.assertEqual(
             [s[:2] for s in wire.sent],
             [(EP_BACKUP, page_delivery.BACKUP_BODY.format(page_id=sent))],
@@ -2983,8 +2989,8 @@ class Escalation(unittest.TestCase):
         self.assertEqual(self.client.post(
             _fallback(page), json={"outcome": "attempted"}).status_code, 409)
         self._backdate_backup(page)
-        ack = self.client.post(f"/api/console/pages/{page}/acknowledge",
-                               json={})
+        # The primary, paged first, still answers after the escalation.
+        ack = _ack_as(self.client, ONCALL, page)
         self.assertEqual(ack.status_code, 200, ack.text)
         self.assertNotIn(page, self._listed())
         self.assertEqual(self.client.post(
@@ -3210,6 +3216,7 @@ class Escalation(unittest.TestCase):
     def test_w48_ONLY_the_seat_that_ACTED_is_told_it_was_its_own_never_a_CASE_VARIANT_or_ANOTHER_seat(self):  # noqa: E501
         self._roster(WITH_BACKUP)
         page, card = self._overdue()
+        self._beat(FakeWire())          # the backup is paged, so addressed
         one = (ONCALL, [(card, {"type": "human", "ref": ONCALL})])
         answers = {}
         try:
@@ -3229,9 +3236,104 @@ class Escalation(unittest.TestCase):
         self.assertEqual(answers[ONCALL][1], (409, {
             "detail": console_api.PAGE_ALREADY_ACKNOWLEDGED_BY_THIS_SEAT}))
         self.assertEqual(len(answers[ONCALL]), 2)
-        self.assertEqual(answers[ONCALL_CASED], [(409, store)])
+        # A case variant of the primary was never paged: refused before
+        # the store is asked (#547).
+        self.assertEqual([a[0] for a in answers[ONCALL_CASED]], [403])
+        self.assertEqual(answers[ONCALL_CASED], [(403, {
+            "detail": console_api.PAGE_NOT_ADDRESSED_TO_THIS_SEAT})])
         self.assertEqual(answers[BACKUP], [(409, store)])
         self.assertEqual(self._answered(page), one)
+
+    # ── W49-W51: a page answers only to a seat it addressed (#547) ─────
+    def _lane_entry(self, page):
+        r = self.client.get("/api/console/dispatch")
+        self.assertEqual(r.status_code, 200, r.text)
+        return [p for p in r.json()["pages"] if p["page_id"] == page]
+
+    def _refused_as(self, seat, page):
+        """`seat` asks; the answer must be the addressee refusal, naming
+        no one, with nothing written for the page."""
+        before = self._answered(page)
+        r = _ack_as(self.client, seat, page)
+        self.assertEqual(r.status_code, 403, (seat, r.text))
+        self.assertEqual((r.status_code, r.json()), (403, {
+            "detail": console_api.PAGE_NOT_ADDRESSED_TO_THIS_SEAT}), seat)
+        for name in (ONCALL, BACKUP, OTHER_SEAT, SEAT, ONCALL_CASED):
+            self.assertNotIn(name, r.text, "the refusal names a seat")
+        self.assertEqual(self._answered(page), before, "a refusal wrote")
+
+    # ── W49 ────────────────────────────────────────────────────────────
+    def test_w49_a_seat_the_page_never_ADDRESSED_is_REFUSED_writes_NOTHING_and_the_page_goes_on_ESCALATING(self):  # noqa: E501
+        self._roster(WITH_BACKUP)
+        page, card, _ = _breach_page(self.conn, A)
+        self.assertEqual(self._beat(FakeWire())["accepted"], 1)
+        self.assertEqual([t[1:3] for t in self._tries(page, "primary")],
+                         [(1, "accepted")])
+        lane = self._lane_entry(page)
+        self.assertEqual(len(lane), 1)
+        # Signed in, never paged: another seat, the seat that set the
+        # roster, and a case variant of the primary's handle.
+        for seat in (OTHER_SEAT, SEAT, ONCALL_CASED):
+            self._refused_as(seat, page)
+        self.assertEqual(self._answered(page), (None, []))
+        self.assertEqual(self._lane_entry(page), lane,
+                         "a refusal moved the page on the dispatch read")
+        # Nobody answered: the primary's clock runs out and the backup is
+        # paged, as with no refusal at all.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.pages SET ack_deadline = now() - "
+                        "interval '1 minute' WHERE tenant_id = %s "
+                        "AND page_id = %s", (A, page))
+        sweep_pages(self.conn, tenant_id=A, window_at=AFTER_HOURS)
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire), {**QUIET, "sent": 1,
+                                            "accepted": 1, "escalated": 1})
+        self.assertEqual([s[0] for s in wire.sent], [EP_BACKUP])
+        self._refused_as(OTHER_SEAT, page)
+        # The primary, paged first, still answers after the escalation.
+        r = _ack_as(self.client, ONCALL, page)
+        self.assertEqual((r.status_code, r.json()),
+                         (200, {"page_id": page, "acknowledged_by": ONCALL}))
+        self.assertEqual(self._answered(page),
+                         (ONCALL, [(card, {"type": "human", "ref": ONCALL})]))
+        self.assertEqual(self._lane_entry(page), [])
+
+    # ── W50 ────────────────────────────────────────────────────────────
+    def test_w50_the_BACKUP_is_addressed_only_once_ESCALATED_then_answers(self):  # noqa: E501
+        self._roster(WITH_BACKUP)
+        page, card = self._overdue()
+        self.assertEqual(self._escalation(page), [])
+        self._refused_as(BACKUP, page)
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire)["escalated"], 1)
+        self.assertEqual([s[0] for s in wire.sent], [EP_BACKUP])
+        r = _ack_as(self.client, BACKUP, page)
+        self.assertEqual((r.status_code, r.json()),
+                         (200, {"page_id": page, "acknowledged_by": BACKUP}))
+        self.assertEqual(self._answered(page),
+                         (BACKUP, [(card, {"type": "human", "ref": BACKUP})]))
+
+    # ── W51 ────────────────────────────────────────────────────────────
+    def test_w51_a_LATER_roster_never_addresses_an_EARLIER_page(self):
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._beat(FakeWire()),
+                         {**QUIET, "sent": 1, "accepted": 1, "escalated": 1})
+        # The roster changes after the page was sent and escalated: its
+        # new seats were never paged for this page.
+        self._roster({"primary_ref": BACKUP, "primary_endpoint": EP_BACKUP,
+                      "backup_ref": ONCALL_CASED,
+                      "backup_endpoint": EP_BACKUP_2})
+        self._refused_as(ONCALL_CASED, page)
+        fresh, _, _ = _breach_page(self.conn, A)
+        self.assertEqual(self._beat(FakeWire())["accepted"], 1)
+        self._refused_as(ONCALL, fresh)
+        r = _ack_as(self.client, BACKUP, page)
+        self.assertEqual((r.status_code, r.json()),
+                         (200, {"page_id": page, "acknowledged_by": BACKUP}))
+        r = _ack_as(self.client, BACKUP, fresh)
+        self.assertEqual((r.status_code, r.json()),
+                         (200, {"page_id": fresh, "acknowledged_by": BACKUP}))
 
 
 if __name__ == "__main__":
