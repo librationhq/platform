@@ -145,7 +145,6 @@ class EndedRowsSayWhoseClock(unittest.TestCase):
                 "a row the dispatch's clock ended says a named human set "
                 f"that clock, beside the end's 'no human chose it': {detail!r}")
 
-    @unittest.expectedFailure
     def test_O2_a_failed_read_does_not_seal_that_the_record_lacks_what_it_holds(
             self):
         """OPEN. An ordinary notice dispatches and activates on the present
@@ -162,8 +161,6 @@ class EndedRowsSayWhoseClock(unittest.TestCase):
         sits in. Only when the read fails (a condition the change handles but
         nothing makes happen today), and main sealed a false sentence on every
         end, so OPEN. Fixture assertions say "fixture:".
-        EXPECTED_FAILURE: no issue found: an end whose attribution could not be read seals that it could not be read, never that the record does not show who set a clock the record's notice.dispatched shows
-        EXPECTED_FAILURE_PATH: packages/spine/notify/lifecycle.py
         """
         card, notice = self._approved(
             "The Loop Hall dryer room smells of burning.")
