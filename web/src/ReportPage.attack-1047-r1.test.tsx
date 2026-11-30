@@ -109,9 +109,7 @@ it.each(Object.keys(firstOutcomes) as (keyof typeof firstOutcomes)[])(
 // lands in that notice nothing takes her to it. Issue 1047's title, on the one
 // button this change does not cure. Pull request 1040 and this change state it
 // as a limit, and main does the same, so nobody is worse off than on main.
-// EXPECTED_FAILURE: her retry of an earlier receipt's appeal, pressed by keyboard in that receipt's notice, keeps her focus in that notice while it is out and when its answer lands (issue 1047's "Say this is wrong" in a notice; the stated limit of pull request 1040 and of issue 1047's change)
-// EXPECTED_FAILURE_PATH: web/src/ReportPage.tsx
-it.fails('she retries A’s appeal by keyboard from A’s notice: while it is out and when its answer lands she is in that notice, never on the page’s body', async () => {
+it('she retries A’s appeal by keyboard from A’s notice: while it is out and when its answer lands she is in that notice, never on the page’s body', async () => {
   const held = await openPage(false)
   sendReportByPointer('The fictional ramp needs repair.')
   await act(async () => held[0].resolve(admitted(A)))
