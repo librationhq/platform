@@ -1088,6 +1088,7 @@ from packages.spine.statespec import model  # noqa: E402
 
 BACKUP_2, EP_BACKUP_2 = "pg2-backup-2", "+12015550164"
 B_BACKUP, EP_B_BACKUP = "pg2-b-backup", "+12015550165"
+E = "00000000-0000-4000-8000-0000000006e5"          # synthetic, minted in W53
 PG2_ENDPOINTS = ENDPOINTS + (EP_B, EP_BACKUP_2, EP_B_BACKUP)
 ROSTER = "/api/console/oncall/roster"
 MANUAL = "/api/console/pages/manual-required"
@@ -3334,6 +3335,41 @@ class Escalation(unittest.TestCase):
         r = _ack_as(self.client, BACKUP, fresh)
         self.assertEqual((r.status_code, r.json()),
                          (200, {"page_id": fresh, "acknowledged_by": BACKUP}))
+
+    # ── W52 (found by the kill table) ──────────────────────────────────
+    def test_w52_a_page_DELIVERED_after_a_roster_change_answers_to_the_seat_it_REACHED(self):  # noqa: E501
+        # The page row names the primary of its hour; the delivery goes to
+        # the primary of the roster current at the beat. The seat the try
+        # went to is addressed though the row never named it.
+        self._roster(NO_BACKUP)
+        page, card, _ = _breach_page(self.conn, A)
+        self._roster({"primary_ref": BACKUP, "primary_endpoint": EP_BACKUP})
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire)["accepted"], 1)
+        self.assertEqual([s[0] for s in wire.sent], [EP_BACKUP])
+        r = _ack_as(self.client, BACKUP, page)
+        self.assertEqual((r.status_code, r.json()),
+                         (200, {"page_id": page, "acknowledged_by": BACKUP}))
+        self.assertEqual(self._answered(page),
+                         (BACKUP, [(card, {"type": "human", "ref": BACKUP})]))
+
+    # ── W53 (found by the kill table) ──────────────────────────────────
+    def test_w53_ANOTHER_campus_roster_at_the_SAME_revision_addresses_nothing_here(self):  # noqa: E501
+        revision = self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._beat(None)["escalated"], 1)
+        self.assertEqual(self._escalation(page)[0][1], revision)
+        # Another campus, written as the owner, whose roster at the same
+        # revision names a seat that is also a seat of this campus.
+        with self.conn.cursor() as cur:
+            _tenant(cur, E, "pg2-e", True)
+            for slot in ("primary", "backup"):
+                cur.execute(
+                    "INSERT INTO spine.oncall_roster (tenant_id, revision, "
+                    "slot, seat_ref, endpoint, set_by) VALUES "
+                    "(%s, %s, %s, %s, %s, 'fixture')",
+                    (E, revision, slot, OTHER_SEAT, EP_BACKUP_2))
+        self._refused_as(OTHER_SEAT, page)
 
 
 if __name__ == "__main__":
