@@ -257,7 +257,8 @@ class NoticeEndSaysWhoseClock(unittest.TestCase):
         row; test_a and test_b read the rows.)"""
         card, _, correction = self._corrected_card(
             "The north stair of Loop Hall is dark.")
-        window = (datetime.now(timezone(timedelta(hours=5, minutes=30)))
+        window = (self._db_now().astimezone(
+            timezone(timedelta(hours=5, minutes=30)))
                   + timedelta(days=2)).replace(microsecond=0)
         posted = self._post_confession(card, correction, B, window)
         self.assertEqual(posted.status_code, 200, posted.text)
@@ -309,7 +310,7 @@ class NoticeEndSaysWhoseClock(unittest.TestCase):
         the clock that ended it, so the end does not name `B`."""
         card, _, correction = self._corrected_card(
             "The south stair of Loop Hall is dark.")
-        window = (datetime.now(timezone.utc)
+        window = (self._db_now().astimezone(timezone.utc)
                   + timedelta(days=2)).replace(microsecond=0)
         posted = self._post_confession(card, correction, B, window)
         self.assertEqual(posted.status_code, 200, posted.text)
@@ -331,7 +332,6 @@ class NoticeEndSaysWhoseClock(unittest.TestCase):
         self.assertNotIn("the dispatch set", reason)
         self.assertIn("does not show who set this clock", reason)
         self._names_no_seat(reason)
-
 
     def test_f_an_attribution_that_cannot_be_read_never_holds_the_end_back(
             self):
