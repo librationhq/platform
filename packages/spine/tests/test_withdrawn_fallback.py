@@ -349,18 +349,30 @@ class WithdrawnFallback(unittest.TestCase):
 
     def test_b_the_notice_s_OWN_CLOCK_ends_it_and_she_is_still_followed_up(
             self):
-        """M1, by the clock instead of a hand. The send clock is set eight
+        """M1, by the clock instead of a hand. ~~The send clock is set eight
         days back, so the notice's expiry (set at dispatch, seven days on —
-        `test_send_clock`'s test_b) has passed by the next beat, whose
-        lifecycle organ ends it before the dispatch organ can release her
-        email (`worker.beat`'s organ order)."""
+        `test_send_clock`'s test_b) has passed by the next beat~~ The
+        dispatch finishes and activates; then the notice's own expiry is
+        brought to the database's clock, so the next beat's lifecycle organ
+        ends it before the dispatch organ can release her email
+        (`worker.beat`'s organ order). (Composed with #483: a send clock
+        eight days back sets an expiry that has ALREADY passed when the
+        dispatch tries to activate, and EX1's activation refuses past its
+        own expiry, so that notice ends `dispatch_expired` and she is
+        followed up under that reason, once: EX1's
+        `test_dispatch_expiry_serves.py` holds that shape. This witness keeps
+        #871's own path, an active notice ended `expired` by its clock.)"""
         cy = f"wf-cy-{_letters()}"
         notice, phone = self._drafted("elevated", {cy: {}})
         self._approve(notice)
-        self._beat(Phones(refuse={phone[cy]}),
-                   send_clock=self._db_now() - timedelta(days=8))
+        self._beat(Phones(refuse={phone[cy]}))
+        self.assertEqual(self._notice_state(notice), "notice_active")
         self.assertEqual(self._rows(notice)[(cy, "email")][0], "queued")
         self.assertEqual(self._tasks(notice), {})
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
+                        "- interval '1 second' WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T1, notice))
         self._beat()
         self.assertEqual(self._notice_state(notice), "expired")
         state, detail = self._rows(notice)[(cy, "email")]

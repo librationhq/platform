@@ -2636,17 +2636,17 @@ class CompletionWalk(unittest.TestCase):
         self.beat()
         [read] = [n for n in self.notices(card)
                   if n["notice_id"] == confession]
-        self.assertEqual(read["state"], "expired", read)
+        # #483 (EX1): a row was still in flight when the apology's own
+        # expiry passed, so its dispatch never finished: the activation
+        # refuses past the expiry and the clock ends it `dispatch_expired`
+        # (served, as `expired` serves; design A, #717). ~~"expired"~~
+        self.assertEqual(read["state"], "dispatch_expired", read)
 
-    @unittest.expectedFailure
     def test_91_a_notice_expiring_during_dispatch_leaves_a_follow_up(self):
-        """EXPECTED_FAILURE: #483 an expired dispatch leaves a follow-up.
-        (Pins #483's own reason word, `dispatch_expired`, on the desk's
-        escalations read, for the notice step 5.2a expired in flight.)
-        EXPECTED_FAILURE_PATH: packages/spine/worker.py
-        EXPECTED_FAILURE_PATH: packages/spine/notify/lifecycle.py
-        EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
-        """
+        """#483 an expired dispatch leaves a follow-up. (Pins #483's own
+        reason word, `dispatch_expired`, on the desk's escalations read, for
+        the notice step 5.2a expired in flight.) ~~EXPECTED_FAILURE~~ kept
+        since #483's cure (EX1), so no longer marked."""
         confession, a_notice, d_notice = self.need(
             "d_confession", "a_notice", "d_notice")
         tasks = self.seat(case.APPROVER).get("/api/console/escalations")
@@ -2676,8 +2676,10 @@ class CompletionWalk(unittest.TestCase):
                              "to a human while her email is still live")
         reasons = [t["reason"] for t in listed
                    if t["notice_id"] == confession]
-        self.promise("#483", "dispatch_expired" in reasons,
-                     f"the expired apology's follow-ups: {reasons}")
+        # ~~self.promise("#483", …)~~: the promise is kept, so it is an
+        # ordinary assertion now (`promise` answers only a marked step)
+        self.assertIn("dispatch_expired", reasons,
+                      f"the expired apology's follow-ups: {reasons}")
 
     # ── 0 · STEP ZERO, LAST: THE BURST ────────────────────────────────────
     def test_93_a_burst_queues_a_report(self):

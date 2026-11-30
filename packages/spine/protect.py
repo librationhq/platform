@@ -37,7 +37,10 @@ a lawful word.
 door's F1, driven before this predicate existed: `DISCHARGE over a LIVE,
 DISPATCHED notice -> 200`, row sealed `('discharged','we never told
 them',…)` while its notice still stood at `notice_active`). The SERVED half
-above fires only on `_SERVES = {notice_resolved, expired}`, so for the WHOLE
+above fires only on `_SERVES = {notice_resolved, expired}` (and, since
+#483's design A, `dispatch_expired`: a dispatch the clock ended serves its
+slot, so a DISPATCHED audience never rests `unserved` with nothing in
+flight, and this CAS's two predicates stay enough), so for the WHOLE
 live window — approved, dispatching, `notice_active`, the wire carrying it,
 people receiving it — the row is still `'unserved'` and a CAS anchored on
 that word alone admits the seal. `status='unserved'` conflates *"nobody was
@@ -207,13 +210,18 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                 # **THE EDGE SET, MEASURED** — every production writer of
                 # `spine.notices.state` is `compose.py` (→ approved),
                 # `send.py` (→ dispatching, → notice_active),
-                # `lifecycle.py`'s five `_ACTS` and
+                # `lifecycle.py`'s ~~five~~ six `_ACTS` and
                 # `notify/reassess.py`'s CAS. The first two only ENTER
                 # flight or move within it; `withdraw` and `reject` leave
-                # draft/pending_approval, which is never in it. **FOUR
-                # edges leave `NOTICE_IN_FLIGHT`, and TWO of them serve:**
+                # draft/pending_approval, which is never in it. ~~**FOUR
+                # edges leave `NOTICE_IN_FLIGHT`, and TWO of them serve:**~~
+                # **FIVE edges leave `NOTICE_IN_FLIGHT`, and THREE of them
+                # serve (#483, design A, the founder's decision of
+                # 2026-11-24):**
                 # `resolve` → notice_resolved and `expire` → expired, both
-                # from `notice_active`, both in `_SERVES`. The two that do
+                # from `notice_active`, and `dispatch_expire` →
+                # dispatch_expired from `dispatching`, all three in
+                # `_SERVES`. The two that do
                 # not are this one and
                 # `notify/reassess.py::reassess_notice`'s
                 # approved → pending_approval — `approved` is in

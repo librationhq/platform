@@ -72,6 +72,7 @@ from packages.spine.console import queue as console_queue
 from packages.spine.intake import damper
 from packages.spine.intake import intake
 from packages.spine.intake.intake import engages
+from packages.spine.notify import restore_reach
 from packages.spine.notify import send
 from packages.spine.tests import db_util
 from packages.spine.tests import test_completion_walk as walk
@@ -173,7 +174,9 @@ class Breaks(ReadsTheResult):
         "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
         "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
-        "5.2": "NOT BUILT #483",
+        # (#483, EX1's cure: ~~"5.2": "NOT BUILT #483"~~: an expired
+        # dispatch leaves its follow-ups, so a sound walk walks 5.2, which
+        # is no longer marked)
         "F": "NOT BUILT #461",
         "R1": "REFUSED AS EXPECTED", "R2": "REFUSED AS EXPECTED",
         "R5a": "REFUSED AS EXPECTED"}
@@ -655,6 +658,15 @@ def _fold_stops_part_way(conn, **kwargs):
 
 
 _expire = worker._expire
+_derive_unreached = restore_reach.derive_unreached
+
+
+def _clocks_end_hands_nobody(conn, **kwargs):
+    """5.2 (#483): when the clock ends a dispatch, the sweep opens no
+    follow-up under `dispatch_expired`: the people it did not reach are
+    handed to nobody. Every other follow-up is derived as before."""
+    return [u for u in _derive_unreached(conn, **kwargs)
+            if u.get("reason") != "dispatch_expired"]
 
 
 def _nothing_expires(conn, **kwargs):
