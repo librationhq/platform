@@ -261,3 +261,54 @@ con el aire".
 
 **To undo.** Remove the five words and the phrases; those texts are ordinary reports, as on main before issue
 1068's cure.
+
+## DD-013 · The member code door's provisional numbers stand on fictional campuses — 30 November 2026
+
+**Question.** The door by which a member signs in with a code texted to her (issue 504) needs numbers nobody has
+ruled: the code's length and life, the tries, the caps on sends, the session's length.
+
+**Decision.** On fictional campuses they stand as built: a code of 8 digits that lives 10 minutes from its send; a
+request stale after 10 minutes; the browser's challenge 21 minutes; 5 failed tries per browser; 3 sends per number
+in 15 minutes and 5 in 24 hours; 20 sends per beat inside a 5-second budget; a 24-hour session. They are provisional
+under ruling 209 and are ratified or changed before any real use.
+
+**Reasons.** Each number trades her convenience against a stranger's reach: a shorter code is easier to type and to
+guess; higher caps let a stranger flood her phone; a longer session leaves a forgotten shared device open. The
+fictional campus needs numbers for the door to be tested at all.
+
+**Who it protects.** The member whose number a stranger knows; and the member who must get in.
+
+**To undo.** Change the constants in the door's module.
+
+## DD-014 · A sign-in code may reach her phone at most once a night — 30 November 2026
+
+**Question.** May a requested sign-in code be texted during the campus's quiet hours (issue 504)? Anyone who knows
+her number can ask for one.
+
+**Decision.** At most one code per number inside the campus's quiet hours. It is built before the door opens to
+anyone: the record and the lane that land first open no route.
+
+**Reasons.** Without a night limit a stranger can make her phone sound three times in fifteen minutes at any hour.
+One code still lets her in at night.
+
+**Who it protects.** The member asleep. The cost falls on the member who mistypes at night: she waits for morning
+or asks a person.
+
+**The alternative not taken.** No night limit.
+
+**To undo.** Remove the night cap; the day's caps apply at every hour.
+
+## DD-015 · The member code door gets a key of its own before real use — 30 November 2026
+
+**Question.** The door stores a code and a number only as keyed MACs, under the deploy's session secret (issue
+504). Rotating that secret voids every code in flight and resets every number's cap.
+
+**Decision.** Before real use the door gets a key of its own, rotating apart from the session secret, as receipt
+keys do.
+
+**Reasons.** A routine rotation of one secret should not lock members out mid-sign-in, nor hand a stranger a fresh
+quota of texts to her phone.
+
+**Who it protects.** The member signing in; and the member whose cap shields her from a flood.
+
+**To undo.** Keep the session secret as the door's key, as built.
