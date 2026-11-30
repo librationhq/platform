@@ -124,7 +124,7 @@ class AuthorizationEpoch(unittest.TestCase):
         self.assertIn("frozen", epoch["freeze_state"]["tenant"])
         self.assertTrue(epoch["policy_cap"]["stored"])
         self.assertEqual(epoch["policy_cap"]["cap"], 150,
-                         "the cap is E9.2's founder-ratified 150")
+                         "the founder-ratified cap stored by migration 0067 is 150")
         self.assertIsInstance(epoch["policy_cap"]["version"], int)
         self.assertTrue(epoch["approval"])
         self.assertEqual(epoch["graph_release"], RELEASE)
