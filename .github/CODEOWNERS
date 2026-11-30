@@ -42,6 +42,7 @@
 /session/harness                                               @librationhq/keepers
 /session/harness/                                              @librationhq/keepers
 /PROMPTS_RATIFICATION.md                                       @librationhq/keepers
+/PLATFORM_UPDATE_FORMAT.md                                     @librationhq/keepers
 /PRODUCT_RULINGS.md                                            @librationhq/keepers
 /A35_RATIFICATION.md                                           @librationhq/keepers
 /A43_PANEL_SENTENCES.md                                        @librationhq/keepers
