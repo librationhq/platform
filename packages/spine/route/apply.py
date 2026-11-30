@@ -595,12 +595,6 @@ def _actor(ref: str) -> dict:
     return {"_actor": {"type": "system_job", "ref": ref}}
 
 
-def _human(ref: str) -> dict:
-    """A NAMED HUMAN's actor: the one builder both human acts of this module
-    seal with (`override`, and since issue #546 `reroute`)."""
-    return {"_actor": {"type": "human", "ref": ref}}
-
-
 def _card_is_elevated(conn, tenant_id, card_id) -> bool:
     """CARD-scoped, the same aggregation the queue uses. 0016 was
     written against the mixed-scope defect — a card judged by its
@@ -796,7 +790,7 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
         "owner_ref": owner_ref,
         "override_reason": reason,
         "overrides": "routing_exception",
-        **_human(actor_ref),
+        "_actor": {"type": "human", "ref": actor_ref},
     }
     commit_action(conn, tenant_id, card_id, "manual_route", payload,
             expect_base="routing_exception")
@@ -914,7 +908,10 @@ def reroute(conn, *, tenant_id: str, card_id: str, owner_ref: str,
             "rerouted_from": prior.get("owner_ref"),
             **{key: prior[key] for key in REROUTE_CARRIED_KEYS
                if key in prior},
-            **_human(actor_ref),
+            # Its OWN `"human"`, no builder shared with `override`: the
+            # census in `test_human_act_actor.py` counts them, and a shared
+            # builder would hide this second human act from that count.
+            "_actor": {"type": "human", "ref": actor_ref},
         }
 
     with conn.transaction():

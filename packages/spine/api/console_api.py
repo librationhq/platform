@@ -1377,7 +1377,7 @@ def console_route_card_manually(
     actor, and is the ONE place in that module sealing `{"type": "human"}`
     rather than `system_job`, because there a person decided. It had no
     caller. This is it. (Since issue #546 `reroute` seals a human too,
-    through the same builder, behind `/reroute` below.)
+    with its own `{"type": "human"}`, behind `/reroute` below.)
 
     **WHY IT LANDS WITH THE TRIAGE EXITS RATHER THAN LATER.** A door put
     the question exactly right: the ratify arc's own SUCCESS path can end
