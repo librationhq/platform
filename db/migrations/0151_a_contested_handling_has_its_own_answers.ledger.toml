@@ -1,0 +1,21 @@
+# Issue #635, first slice (a_contested_handling_has_its_own_answers): its ONE
+# drop is 0103's shape, a closed CHECK restated whole and WIDENED: 0004's
+# `appeals_answer_class_check` keeps its four answers in their order and
+# gains two, handling_stands and handling_was_wrong, the answers to a contest
+# of her report's handling. Nothing is taken away and every stored row keeps
+# its meaning; the ADD is not NOT VALID, so it applies only where every
+# stored class is admitted. Re-witnessed, as 0103's vocabulary is in a test
+# module of its own, by test_contest_answer_true_of_handling.py's test 7 (the
+# live CHECK, the organ's OUTCOMES and the route's Literal read as one list;
+# a word outside it refused by name; the CHECK validated; the statement run
+# again over stored answers, changing none). The number is taken at the
+# landing; re-key with the migration.
+# 0151 adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = ["DROP CONSTRAINT"]
+always_triggers = 0
+enable_rls = 0
+
+[[widening]]
+vocabulary = "spine.appeals.answer_class"
+stated_at = "0004"
+added = ["handling_stands", "handling_was_wrong"]
