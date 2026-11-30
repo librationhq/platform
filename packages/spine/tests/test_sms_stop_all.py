@@ -58,6 +58,19 @@ MAIN_HELP = SAFETY + (" Campus notices: reply STOP to opt out, START to opt "
                       "in. To report a campus issue, describe it in a "
                       "message.")
 
+#: A report with no tripwire word and no reserved word: T2 asserts that the
+#: answer to each body built from it carries `emergency_redirect` False.
+REPORT = "the heater in room 12 is stuck on"
+#: Each joiner a reading of part of a text could cut on: a line break, a
+#: blank line, a sentence end (full stop, `!`, `?`), a comma, a colon, a
+#: semicolon, a dash (hyphen, en dash, em dash) and a single space.
+JOINERS = ("\n", "\n\n", ". ", "! ", "? ", ", ", ": ", "; ", " - ",
+           " – ", "—", " ")
+#: The report with the two words placed before it, then after it, by each
+#: joiner: one generated list, T2's witnesses of the whole body.
+JOINED = (tuple("STOP ALL" + j + REPORT for j in JOINERS)
+          + tuple(REPORT + j + "STOP ALL" for j in JOINERS))
+
 _LINES = iter(range(100, 200))
 
 
@@ -154,8 +167,9 @@ class StopAllWebhook(unittest.TestCase):
         number's reports; her live rows; the number's live suppression.
         The edges of the list each have a form here and a body in T2: tab,
         CR and no-break space around the words (obeyed) against an em space
-        or VT around them (a report); a mixed run of `.` and `!` (obeyed)
-        against two runs (a report).
+        or VT around them, an em space before them alone and a VT after them
+        alone (reports); a mixed run of `.` and `!` (obeyed) against two
+        runs (a report).
         RED ON MAIN: main answers `admitted` and files a report."""
         forms = ("STOP ALL", "stop all", "Stop All", "Stop all", "sToP aLl",
                  "STOP  ALL", "STOP\tALL", "STOP\nALL", "STOP\r\nALL",
@@ -182,36 +196,69 @@ class StopAllWebhook(unittest.TestCase):
         with a report (the control characters included: the webhook's text
         rule refuses only a NUL and a lone surrogate).
 
-        THE RECOGNISER'S WITNESSES ARE `whole`: real reports with no tripwire
-        word and no reserved word that begin or end with the two words. They
-        post first, so they land before the damper's cap, and each must be
-        filed with main's reply, a card and the normal lane. Under each
-        sabotage the first assertion to fail is the disposition (`consent`)
-        of the body named:
-        - `"stop all" in body.lower()`, or only the first line, or the first
-          line when it alone is the command: the first-line body;
-        - the last two words: the last-words body;
-        - the last paragraph: the last-paragraph body.
-        The near-misses below them hold the edges of the bounded list
-        (punctuation, separators, white space at the ends, two runs).
+        THE RECOGNISER'S WITNESSES ARE `JOINED`, ONE GENERATED LIST: `REPORT`,
+        a report with no tripwire word and no reserved word, with the two
+        words placed before it and after it by each of `JOINERS` (line
+        break, blank line, full stop, `!`, `?`, comma, colon, semicolon,
+        hyphen, en dash, em dash, single space). A reading that obeys the
+        part of a text it cuts at one of those joiners obeys one of these
+        bodies. Each answer must carry `emergency_redirect` False: a body the
+        tripwire catches is a report whatever the recogniser answers, and
+        could witness nothing (#1009's round-one finding).
+
+        WHAT EACH BODY ASSERTS HOLDS ON BOTH SIDES OF THE DAMPER'S CAP. This
+        test posts more than 20 reports, and the damper counts its window by
+        the database's `now()`, with no clock a test can pass in; which
+        bodies land and which are queued depends on what was filed before
+        and on the machine's speed, and nothing here sleeps to steer it. So
+        each body asserts only: the disposition is `admitted` or `queued`
+        (an obeyed command answers `consent` before the damper runs, so a
+        body obeyed by mistake fails here wherever it sits), one filed row,
+        her contacts unchanged, no suppression, no DRAFT in the reply. The
+        exact reply, card and lane are asserted for three of `JOINED`,
+        posted first on a database of their own (`StopAllWordsInAReport`).
+
+        Under each sabotage the first assertion to fail is the disposition
+        (`consent`) of the body named (each run, recorded in the pull
+        request):
+        - `"stop all" in body.lower()`; only the first line; the first line
+          when it alone is the command; the first two words; the first two
+          words when a line break follows them; any whole line:
+          `STOP ALL` + line break + `REPORT`;
+        - the text up to the first full stop: `STOP ALL. ` + `REPORT`;
+        - the words before the first `?`: `STOP ALL? ` + `REPORT`;
+        - the words before the first comma, colon, semicolon or dash:
+          `STOP ALL, ` + `REPORT`; before the first hyphen alone:
+          `STOP ALL - ` + `REPORT`;
+        - the last two words: `REPORT` + line break + `STOP ALL`;
+        - the last paragraph: `REPORT` + blank line + `STOP ALL`;
+        - the last sentence: `REPORT` + `. STOP ALL`; after the last `?`
+          alone, `!` alone: the body with that joiner;
+        - the words after the last comma, colon, semicolon or dash:
+          `REPORT` + `, STOP ALL`; after the colon, semicolon, en dash or
+          em dash alone: the body with that joiner.
+        The near-misses after the smoke bodies hold the edges of the bounded
+        list. Their first failures: `,` `;` `:` taken into the trailing run:
+        `STOP ALL,`; VT and FF as separators: `STOP\\x0bALL`; every Unicode
+        white space stripped at both ends: `\\u2003STOP ALL\\x0b`; at the
+        leading end alone: `\\u2003STOP ALL`; at the trailing end alone:
+        `STOP ALL\\x0b`.
 
         THE SMOKE BODIES WITNESS THE ORDER, NOT THE RECOGNISER: each trips the
         tripwire, which `sms_inbound` reads before any command, so they are
         reports whatever `is_stop_all` answers. Sabotage: the `engages` guard
         dropped (T3 is that guard's own witness)."""
-        whole = ("STOP ALL\nthe heater in room 12 is stuck on",
-                 "the heater in room 12 is stuck on, please stop all",
-                 "the heater in room 12 is stuck on\n\nSTOP ALL")
         smoke = ("please stop all the smoke",
                  "please stop all the smoke in the stairwell",
                  "STOP ALL\nthere is smoke in room 12")
-        bodies = whole + smoke + (
+        bodies = JOINED + smoke + (
             "stop all the water leaking in room 12", "STOP-ALL", "STOP_ALL",
             "STOP, ALL", "STOP ALL?", "STOP ALL TEXTS", "S T O P ALL",
             "\uff33\uff34\uff2f\uff30 \uff21\uff2c\uff2c", "STOP\u3000ALL",
             "STOP\x1fALL", "STOP\u200bALL", "\u017ftop all", "STOP ALL,",
             "STOP ALL;", "STOP ALL:", "STOP\x0bALL", "STOP\x0cALL",
-            "\u2003STOP ALL\x0b", "STOP ALL. !")
+            "\u2003STOP ALL\x0b", "\u2003STOP ALL", "STOP ALL\x0b",
+            "STOP ALL. !")
         for body in bodies:
             with self.subTest(body=body):
                 ref, number = self._member()
@@ -224,17 +271,8 @@ class StopAllWebhook(unittest.TestCase):
                 self.assertEqual(self._suppressed(number), [])
                 if body in smoke:
                     self.assertIs(out["emergency_redirect"], True)
-                if body in whole:
-                    self.assertEqual(out, {
-                        "reply": "Your report was received. " + SAFETY,
-                        "disposition": "admitted",
-                        "emergency_redirect": False})
-                    self.assertEqual(self._q(
-                        "SELECT r.content_text, r.intake_priority FROM "
-                        "spine.reports r JOIN spine.cards c ON c.tenant_id = "
-                        "r.tenant_id AND c.card_id = r.card_id WHERE "
-                        "r.tenant_id = %s AND r.reporter_ref = %s", T1,
-                        number), [(body, "normal")])
+                if body in JOINED:
+                    self.assertIs(out["emergency_redirect"], False)
 
     def test_the_tripwire_wins_over_a_recognised_form(self):
         """T3. Failure: a future tripwire stem, or a future reserved word on
@@ -401,6 +439,59 @@ class StopAllWebhook(unittest.TestCase):
         self.assertIn(out["disposition"], ("admitted", "queued"))
         self.assertEqual(self._filed(number), 1)
         self.assertEqual(self._live(ref)["email"][2:], (False, "sis.contacts"))
+
+
+class StopAllWordsInAReport(unittest.TestCase):
+    """The first reports of a database of their own, read whole: what T2
+    cannot assert past the damper's cap.
+
+    `StopAllWebhook`'s fixture: its `setUpClass` calls `db_util.start_db()`,
+    which gives each class a fresh database, and this class has one test, so
+    the bodies below are the first reports its window counts. The test
+    checks that rather than assuming it."""
+
+    _w = StopAllWebhook.__dict__
+    setUpClass = _w["setUpClass"]
+    _q, _member, _post = _w["_q"], _w["_member"], _w["_post"]
+    _live, _suppressed = _w["_live"], _w["_suppressed"]
+
+    def test_the_first_reports_with_the_words_are_filed_as_on_main(self):
+        """T2a. Failure: a report that begins or ends with the two words is
+        filed, but not as main files it: another reply, no card, or another
+        lane than a report without them.
+
+        Construction: three bodies of T2's `JOINED`, each from its own member
+        with live, opted-in rows, posted first on this class's database:
+        three are under the cap of 20 a minute, and each has its own content
+        key, so the burst throttle (which queues a third identical text)
+        holds none of them. Surfaces: the whole answer; the number's reports
+        joined to their cards, with the lane; her live rows; the number's
+        suppressions. GREEN ON MAIN BY CONSTRUCTION. Sabotage: a reading
+        that obeys one of these bodies (the first line, the last sentence, or
+        the words after a dash). First assertion expected to fail: the whole
+        answer (`consent`)."""
+        first = ("STOP ALL\n" + REPORT, REPORT + ". STOP ALL",
+                 REPORT + " - STOP ALL")
+        self.assertLessEqual(set(first), set(JOINED))
+        self.assertEqual(self._q(
+            "SELECT (SELECT count(*) FROM spine.reports WHERE tenant_id = %s)"
+            " + (SELECT count(*) FROM spine.intake_overflow WHERE tenant_id "
+            "= %s)", T1, T1), [(0,)], "these bodies are not the first filed")
+        for body in first:
+            with self.subTest(body=body):
+                ref, number = self._member()
+                before = self._live(ref)
+                self.assertEqual(self._post(number, body), {
+                    "reply": "Your report was received. " + SAFETY,
+                    "disposition": "admitted", "emergency_redirect": False})
+                self.assertEqual(self._q(
+                    "SELECT r.content_text, r.intake_priority FROM "
+                    "spine.reports r JOIN spine.cards c ON c.tenant_id = "
+                    "r.tenant_id AND c.card_id = r.card_id WHERE "
+                    "r.tenant_id = %s AND r.reporter_ref = %s", T1,
+                    number), [(body, "normal")])
+                self.assertEqual(self._live(ref), before)
+                self.assertEqual(self._suppressed(number), [])
 
 
 class StopAllThenBeat(unittest.TestCase):
