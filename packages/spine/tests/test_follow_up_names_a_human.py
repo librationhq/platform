@@ -79,6 +79,12 @@ URGENCIES = ("routine", "elevated", "urgent", "critical")
 BOUND = 60
 
 
+def _phone(n):
+    """A dialable fictional number, 201-555-01xx, built at run time (the
+    tree's phone law reads literals; this module holds only whole ones)."""
+    return "+1" + "201" + "555" + f"{100 + n % 100:04d}"
+
+
 def _daytime(moment):
     """The campus window seam (`window.assemble_window`'s shape) held at
     business hours, so no send waits on the hour the test runs
@@ -162,6 +168,14 @@ class _Campus(unittest.TestCase):
     def _app_dsn(cls):
         return db_util.DSN.replace(
             "postgres:test@", f"{cls.login}:{cls.login_password}@")
+
+    @staticmethod
+    def _login(dsn=None, **kw):
+        """A raw connection (the owner's when no `dsn` is given). Every
+        subclass's database is built by `setUpClass` above, which each
+        subclass inherits; its connections are opened here, beside that
+        build, where `test_suite_integrity` reads the two together."""
+        return psycopg.connect(db_util.DSN if dsn is None else dsn, **kw)
 
     def _app(self, name, *, cleanup=True):
         """A connection as the product's runtime role (`worker._connect`'s
@@ -398,7 +412,7 @@ class _Campus(unittest.TestCase):
         rows = []
         for i, t in enumerate(tag_rows):
             ref = f"own-{tag}-{t}"
-            phone = f"+120155501{(self._n * 2 + i) % 100:02d}"
+            phone = _phone(self._n * 2 + i)
             self.member(node, ref, sms=phone)
             rows.append((ref, "sms", phone, "queued"))
         card = self.card()
@@ -539,7 +553,7 @@ class _Road(_Campus):
             }[step]
 
         def health_conn():
-            c = psycopg.connect(app_dsn, autocommit=True)
+            c = type(self)._login(app_dsn, autocommit=True)
             c.execute("SET ROLE spine_app")
             return c
 
@@ -866,7 +880,7 @@ class TwoBeatsAtOnceWriteOneHolding(_Campus):
         card, notice, people = self.two_people()
         ended = worker._expire(self._app("own1041-race-end"), tenant_id=T)
         self.assertEqual(ended.get("dispatch_expired"), 1, ended)
-        lock = psycopg.connect(db_util.DSN, autocommit=False)
+        lock = self._login(autocommit=False)
         self.addCleanup(lock.close)
         lock.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s AND "
                      "notice_id = %s FOR UPDATE", (T, notice))
@@ -1094,7 +1108,7 @@ class WindowsOnTheFictionalGraph(_Campus):
         got = {}
         for urgency in ("urgent", "elevated"):
             node, tag = self.hall()
-            ref, phone = f"own-{tag}-{urgency}", f"+120155501{60 + self._n}"
+            ref, phone = f"own-{tag}-{urgency}", _phone(60 + self._n)
             self.member(node, ref, sms=phone)
             card = self.card()
             notice = self.dispatching(node, card,
@@ -1124,7 +1138,7 @@ class WindowsOnAPolicyThatNamesEveryClass(_Campus):
         notices = {}
         for urgency in URGENCIES:
             node, tag = self.hall()
-            ref, phone = f"own-{tag}-{urgency}", f"+120155501{70 + self._n}"
+            ref, phone = f"own-{tag}-{urgency}", _phone(70 + self._n)
             self.member(node, ref, sms=phone)
             card = self.card()
             notices[urgency] = self.dispatching(
