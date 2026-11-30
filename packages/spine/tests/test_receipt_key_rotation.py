@@ -11,8 +11,13 @@ she could no longer reach them.
 **WHAT IS BUILT** (`api/receipt_door.py`): a receipt key of its own,
 `SPINE_RECEIPT_KEY` (current; signs and verifies), and one accepted key,
 `SPINE_RECEIPT_KEY_ACCEPTED` (verifies only). Each is used only when present
-and not blank. With `SPINE_RECEIPT_KEY` unset or blank the current key is
-the session key, exactly as on main. The two receipt domains (a report's and
+and not blank, and then byte for byte as the environment holds it: a byte
+that is not UTF-8 among visible characters (round two's O1, T11a and T11b),
+spaces, a newline and letters outside ASCII (T11d); a value made only of
+bytes that are not UTF-8 is blank (T11c). With
+`SPINE_RECEIPT_KEY` unset or blank the current key is the session key,
+exactly as on main; the one warning is for a blank value, and nothing is
+logged when it is absent (T7c). The two receipt domains (a report's and
 an un-anchored appeal's) ride these keys; every other token under the same
 framing, the emergency guidance's render token among them, stays on the
 session key alone.
@@ -23,17 +28,22 @@ JSON contest), the seat's console routes, the render callback. The tables
 are read only to count stored contests and seals. A receipt reads no clock,
 so no test reads one. "Rotated" changes the session secret as well, so that
 main's answer is unambiguous. Each configuration is a `mock.patch.dict` over
-the environment, scoped to one block; one test reads her receipt in a fresh
-interpreter, as a restarted server would.
+the environment, scoped to one block; T1, T1b, T11a and T11b read her
+receipt in a fresh interpreter, as a restarted server would, handed the
+environment's bytes by the operating system.
 
 **PARTS.** A (the accepted key and the domain scope): T1, T1b, T2, T3, T5,
-T6, T7's first two legs, T10a, T10c. B (the dedicated key): T4, T5b, T7's
-third leg, T8, T8b, T9, T10b. (Round two, 2026-11-27: T5b, T8b and T10c
-answer the attack's W3, W1 and W2.)
+T6, T7's first two legs, T7c, T10a, T10c. B (the dedicated key): T4, T5b,
+T7's third leg, T8, T8b, T9, T10b, T11a to T11d. (Round two, 2026-11-27:
+T5b, T8b and T10c answer the attack's W3, W1 and W2. 2026-11-30: T11a to
+T11d answer its O1, T7c its surviving break A15.)
 
 **NOT COVERED.** Words of its own for a revoked receipt (a later slice);
 any expiry (the founder's, PLAN-V2 F-6); the access log; the deploy's secret
-map, which does not yet name either variable. Fictional campus, keys and
+map, which does not yet name either variable. The operators' session
+secret's own reader (`session._secret`) still encodes with "utf-8", so a
+`SPINE_SESSION_SECRET` with a byte that is not UTF-8 fails as it does on
+main; its change is issue 1018, not this one. Fictional campus, keys and
 identities only; no key here is a real one.
 """
 import base64
@@ -80,6 +90,22 @@ K1 = "fictional-receipt-key-one"
 K2 = "fictional-receipt-key-two"
 K3 = "fictional-receipt-key-three"
 KEYS = (S0, S1, S2, S3, K0, K1, K2, K3)
+
+#: Round two's O1: a fictional key with one byte that is not UTF-8 among
+#: visible characters, as a tool that prints random bytes would give one.
+#: The environment holds RAW_BYTES; Python reads the byte 0xff through
+#: `surrogateescape` as U+DCFF, so RAW is what `os.environ` serves.
+RAW = "fictional-receipt-key-\udcff-raw"
+RAW_BYTES = b"fictional-receipt-key-\xff-raw"
+#: What a reader that does not keep the byte would sign with instead:
+#: errors "replace", "ignore", "backslashreplace", and an ASCII "?".
+NEAR = (b"fictional-receipt-key-\xef\xbf\xbd-raw",
+        b"fictional-receipt-key--raw",
+        b"fictional-receipt-key-\\udcff-raw",
+        b"fictional-receipt-key-?-raw")
+#: Values made only of bytes that are not UTF-8, as served and as held.
+ONLY_RAW = (("\udcff", b"\xff"),
+            ("\udcff\udcfe\udc80\udcc3", b"\xff\xfe\x80\xc3"))
 
 CURRENT, ACCEPTED = "SPINE_RECEIPT_KEY", "SPINE_RECEIPT_KEY_ACCEPTED"
 LOGGER = "packages.spine.api.receipt_door"
@@ -468,6 +494,23 @@ class ReceiptKeyRotation(unittest.TestCase):
         with keys(S2):
             self._opens(report["receipt"], "under the session key alone")
 
+    def test_T7c_an_ABSENT_receipt_key_logs_NOTHING(self):
+        """Round two's A15: the warning is for a blank `SPINE_RECEIPT_KEY`
+        only. With it absent (nothing accepted, or the old session secret
+        accepted), nothing is logged when her receipt is minted, nor when
+        her page or its contest reads it."""
+        for accepted in (None, S1):
+            with self.subTest(accepted=accepted), keys(S2, None, accepted):
+                with self.assertNoLogs(LOGGER, logging.DEBUG):
+                    report, tag = self._report()
+                with self.assertNoLogs(LOGGER, logging.DEBUG):
+                    self._opens(report["receipt"], "no receipt key")
+                    r = self.her.post(f"/r/{report['receipt']}", data={
+                        "why": f"Nobody told me the fictional {tag} hall "
+                               "was shut."})
+                    self.assertEqual(r.status_code, 200, r.text[-300:])
+                self.assertEqual(self._stored(report["report_id"]), 1)
+
     # ── T8, T9: rolling the key forward ──────────────────────────────────
     def test_T8_a_NEW_receipt_is_signed_with_the_CURRENT_key_only(self):
         with keys(S2, K2, K1):
@@ -563,6 +606,153 @@ class ReceiptKeyRotation(unittest.TestCase):
                 with keys(S3, None, S1):
                     self._refused(self.her.get(f"/r/{report['receipt']}"),
                                   "S2 neither current nor accepted")
+
+    # ── T11: a key the environment holds as raw bytes (round two's O1) ──
+    def _held(self, name, held):
+        """The fixture's own witness: the environment holds `held`."""
+        self.assertEqual(os.environb[name.encode()], held,
+                         "fixture: the environment does not hold the bytes")
+
+    def _near_misses_refused(self, report_id):
+        """A MAC under a key that lost the raw byte opens nothing: GET and
+        POST before any database, the JSON contest as on main, each the
+        one refusal page."""
+        for near in NEAR:
+            forged = _forged(TENANT, report_id, self.door._DOMAIN, near)
+            with self.subTest(near=near):
+                with self._no_database() as conn:
+                    self._refused(self.her.get(f"/r/{forged}"),
+                                  "a near-miss MAC at GET")
+                    self._refused(self.her.post(
+                        f"/r/{forged}", data={"why": "This was wrong."}),
+                        "a near-miss MAC at POST")
+                    conn.assert_not_called()
+                self._refused(self.her.post("/api/reports", json={
+                    "content_text": "This was wrong.",
+                    "appeal": {"receipt": forged}}),
+                    "a near-miss MAC at JSON")
+
+    def test_T11a_a_CURRENT_key_with_a_byte_that_is_not_UTF8_signs_BYTE_FOR_BYTE(self):  # noqa: E501
+        """Under {session S2, receipt key RAW}, her report's receipt and her
+        un-anchored appeal's are the MACs under the bytes the environment
+        holds, RAW_BYTES. Each opens; a fresh interpreter, handed the raw
+        byte by the operating system, serves the same page; her page's
+        contest is stored; a MAC under the key without its raw byte opens
+        nothing and stores nothing; the JSON contest on another of her
+        receipts is stored. (On main the report was saved and no receipt
+        was handed out.)"""
+        with keys(S2, RAW):
+            self._held(CURRENT, RAW_BYTES)
+            report, tag = self._report()
+            self.assertEqual(
+                report["receipt"],
+                _forged(TENANT, report["report_id"], self.door._DOMAIN,
+                        RAW_BYTES),
+                "her receipt is not the MAC under the bytes the "
+                "environment holds")
+            page = self._opens(report["receipt"], "under the raw key").content
+            self.assertEqual(self._fresh(report["receipt"]), b"200\n" + page,
+                             "a fresh process reads her page differently")
+            asked = self._unanchored()
+            self.assertEqual(
+                asked["receipt"],
+                _forged(TENANT, asked["appeal_id"], self.door.APPEAL_DOMAIN,
+                        RAW_BYTES),
+                "her appeal's receipt is not the MAC under the held bytes")
+            self._opens(asked["receipt"], "her appeal's, under the raw key")
+            self._near_misses_refused(report["report_id"])
+            self.assertEqual(self._stored(report["report_id"]), 0)
+            r = self.her.post(f"/r/{report['receipt']}", data={
+                "why": f"Nobody told me the fictional {tag} hall was shut."})
+            self.assertEqual(r.status_code, 200, r.text[-300:])
+            json_door, json_tag = self._report()
+            self._contest(json_door["receipt"], "Nobody told me the "
+                          f"fictional {json_tag} hall was shut.")
+        self.assertEqual(self._stored(report["report_id"]), 1)
+        self.assertEqual(self._stored(json_door["report_id"]), 1)
+
+    def test_T11b_an_ACCEPTED_key_with_a_byte_that_is_not_UTF8_opens_her_OLDER_receipt(self):  # noqa: E501
+        """Minted under {S1, RAW}, then read under {S2, K2, accepted RAW}:
+        a receipt minted now under K2 opens (O1's own property), her older
+        receipts open at her page (in a fresh interpreter too), its contest
+        and the JSON contest, and both contests are stored; a MAC under the
+        key without its raw byte opens nothing."""
+        with keys(S1, RAW):
+            older, tag = self._report()
+            json_door, json_tag = self._report()
+            page = self._opens(older["receipt"], "before").content
+        with keys(S2, K2, RAW):
+            self._held(ACCEPTED, RAW_BYTES)
+            current, _ = self._report()
+            self._opens(current["receipt"], "minted under the current key")
+            self.assertEqual(self._fresh(older["receipt"]), b"200\n" + page,
+                             "a rotated fresh process reads her page "
+                             "differently")
+            self._near_misses_refused(older["report_id"])
+            self.assertEqual(self._stored(older["report_id"]), 0)
+            r = self.her.post(f"/r/{older['receipt']}", data={
+                "why": f"Nobody told me the fictional {tag} hall was shut."})
+            self.assertEqual(r.status_code, 200, r.text[-300:])
+            self._contest(json_door["receipt"], "Nobody told me the "
+                          f"fictional {json_tag} hall was shut.")
+        self.assertEqual(self._stored(older["report_id"]), 1)
+        self.assertEqual(self._stored(json_door["report_id"]), 1)
+
+    def test_T11d_spaces_a_newline_and_letters_outside_ASCII_are_PART_of_the_key(self):  # noqa: E501
+        """Byte for byte, the other way a reader can drift: a current key
+        with a leading space, a letter outside ASCII and a trailing newline
+        (as a key pasted from a file) signs her receipt under exactly the
+        bytes the environment holds; the same key read without its
+        newline, without its space, or with the letter in Latin-1 opens
+        nothing, each the one refusal page."""
+        spaced = " fictional-receipt-clé-key\n"
+        held = b" fictional-receipt-cl\xc3\xa9-key\n"
+        with keys(S2, spaced):
+            self._held(CURRENT, held)
+            report, _ = self._report()
+            self.assertEqual(
+                report["receipt"],
+                _forged(TENANT, report["report_id"], self.door._DOMAIN, held),
+                "her receipt is not the MAC under the bytes the environment "
+                "holds")
+            self._opens(report["receipt"], "under the key as held")
+        for drifted in (held[:-1], held[1:], held.strip(),
+                        spaced.encode("latin-1")):
+            with self.subTest(drifted=drifted), \
+                    keys(S2, drifted.decode("utf-8", "surrogateescape")):
+                self._refused(self.her.get(f"/r/{report['receipt']}"),
+                              "a key that is not the one held")
+
+    def test_T11c_a_value_with_NO_byte_that_is_UTF8_is_BLANK(self):
+        """A value made only of bytes that are not UTF-8 has no visible
+        character (`reasons.has_visible_character` reads each as a lone
+        surrogate), so it is blank, as an empty value is: current, it logs
+        the one warning at mint and her receipt is signed under the session
+        key and opens; accepted, a MAC under its bytes opens nothing and her
+        receipt under the current key opens."""
+        for value, held in ONLY_RAW:
+            with self.subTest(held=held):
+                with keys(S2, value):
+                    self._held(CURRENT, held)
+                    with self.assertLogs(LOGGER, logging.WARNING) as said:
+                        report, _ = self._report()
+                    self.assertEqual(said.output, [WARNING])
+                    self.assertEqual(
+                        report["receipt"],
+                        _forged(TENANT, report["report_id"],
+                                self.door._DOMAIN, S2.encode()),
+                        "not signed under the session key")
+                    self._opens(report["receipt"], "the value current")
+                with keys(S2, K2, value):
+                    self._held(ACCEPTED, held)
+                    mine, _ = self._report()
+                    self._opens(mine["receipt"], "the value accepted")
+                    forged = _forged(TENANT, mine["report_id"],
+                                     self.door._DOMAIN, held)
+                    with self._no_database() as conn:
+                        self._refused(self.her.get(f"/r/{forged}"),
+                                      "a MAC under a blank accepted value")
+                        conn.assert_not_called()
 
 
 if __name__ == "__main__":

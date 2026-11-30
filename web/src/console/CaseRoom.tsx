@@ -56,6 +56,10 @@ export type DeliveryRung = {
   /** True for `confirmed_read` and nothing else — the one claim that may not
    *  lie, computed and witnessed one layer down. */
   claims_read: boolean
+  /** Issue 515: on a withheld rung, the recorded reason (`notify/withheld.py`);
+   *  `null` elsewhere. Optional, and an absent one never earns his STOP
+   *  sentence. */
+  why?: string | null
 }
 export type Approval = {
   approver_ref: string
@@ -213,11 +217,33 @@ export function chan(channel: string): string {
   return sentence(`channel:${channel}`) ?? channel
 }
 
+/** His STOP sentence is true only of a person who TEXTED STOP: an SMS rung
+ *  the read serves as withheld `opted_out` (issue 515). The channel is asked
+ *  through `chan()`, the one home for its word. */
+function saysStop(d: DeliveryRung): boolean {
+  return d.state === 'endpoint_suppressed' && d.why === 'opted_out'
+    && chan(d.channel) === chan('sms')
+}
+
+/** The fates, one row per (channel, state, STOP or not), counts summed, in
+ *  the order each first appears: until his words for the other reasons are
+ *  seated, a channel's other withheld rungs read as one row (issue 515). */
+function foldFates(fates: DeliveryRung[]): DeliveryRung[] {
+  const rows: DeliveryRung[] = []
+  for (const d of fates) {
+    const same = rows.find((r) => chan(r.channel) === chan(d.channel)
+      && r.state === d.state && saysStop(r) === saysStop(d))
+    if (same) same.count += d.count
+    else rows.push({ ...d })
+  }
+  return rows
+}
+
 /** The delivery-honesty panel (§5.6 L399-403) — a required fixture of any
  *  surface that sends. */
 function Delivery({ n }: { n: CardNotice }) {
   const rungs = n.deliveries.filter((d) => d.honesty !== 'did_not_go')
-  const fates = n.deliveries.filter((d) => d.honesty === 'did_not_go')
+  const fates = foldFates(n.deliveries.filter((d) => d.honesty === 'did_not_go'))
   return (
     <div className="deliverypanel">
       {/* **THE DRAWN WORD IS BACK** (A44 row 12, `A44-RAT 2026-08-16`). This
@@ -287,10 +313,12 @@ function Delivery({ n }: { n: CardNotice }) {
         // tail is gone and the fallback is the raw wire term, which is what
         // `null` MEANS everywhere else on this console. Composing prose here
         // again would be growing the second home back.
-        const said = sentence(`delivery:${d.state}`)
+        const said = held && !saysStop(d)
+          ? null
+          : sentence(`delivery:${d.state}`)
         return (
           <div className={`fate ${held ? 'held' : 'gone'}`}
-               key={`${d.channel}-${d.state}`}>
+               key={`${d.channel}-${d.state}-${saysStop(d)}`}>
             {/* DON'T 5 — never a bare mark: the reason travels with it. The
                 MARK stays gated on the raw wire word: the register is the
                 state's, and a sentence must never be able to move it.

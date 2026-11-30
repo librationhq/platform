@@ -172,3 +172,189 @@ the notice; and the reason her follow-up carries does not depend on the moment a
 **Who it protects.** The person who said STOP; and the human who must reach her another way.
 
 **To undo.** Remove the row's reason; every such row reads as the notice's end, as on main.
+
+## DD-009 · An emergency typed anywhere a member can type is an emergency — 30 November 2026
+
+**Question.** A member writes emergency words into the contest form of a card that is already closed (issue 1063,
+found by the independent verifier). On main she reads the 911 direction and no human is told.
+
+**Decision.** An emergency-worded contest on a card in any terminal state starts the same emergency pipeline as an
+emergency report: the deflection is sealed, a handoff opens, the on-call is paged through the existing page
+machinery, and the card is on the operator's emergency lists. Because a terminal card may not carry a live overlay,
+her emergency is born as a new engaged card, linked both ways to her appeal and to the closed case. Her appeal of
+the closed decision stays owed its answer by a named human. On the appeals read such an appeal carries an emergency
+indicator derived from the sealed fact and sorts first; the 24-hour fold never swallows an emergency; her repeat of
+the same words is one emergency and one page. The 911 direction she reads is unchanged.
+
+**Reasons.** The page already tells her to call 911, which is right; telling no human is the defect, and a closed
+case is exactly where a member uses that form.
+
+**Who it protects.** The person in harm's way who reaches for the only form in front of her.
+
+**To undo.** Remove the contest handler's emergency arm: an emergency-worded contest is filed as an ordinary appeal
+and she reads the 911 direction, as on main before issue 1063's cure.
+
+## DD-010 · A contest of how a report was handled is answered in words about the handling — 30 November 2026
+
+**Question.** A member contests how her report was HANDLED (for example a not-campus decision; issue 635). On main
+the seat can answer only in the four coverage answers, which are words about a notice.
+
+**Decision.** The seat that holds such a contest answers with one of two answers of their own, "the handling
+stands" (`handling_stands`) and "the handling was wrong" (`handling_was_wrong`), beside the four coverage answers,
+which stay because a contest filed through her receipt can still be "I was not told". The four sentences she reads
+land marked DRAFT on fictional campuses and go to the seating docket.
+
+**Reasons.** The receiving-side trace of main found her contest of a not-campus decision answered in words about a
+notice, in both directions: she cannot tell whether the decision she contested stands.
+
+**Who it protects.** The member who appeals; and the human who answers, who is given words that fit the question.
+
+**The alternatives not taken.** A third answer (part right, part wrong): one more code and a rule for its refusals;
+it can be added later by a widening. Refusing coverage words on such a contest: her "I was not told" would then be
+answered in handling words.
+
+**To undo.** A new migration that removes the two answers; rows already sealed keep their code and must still be
+read. The cost was weighed before landing: the names say plainly what they mean, so they are taken as built.
+
+## DD-011 · Closing the work beneath a page retires the page, truthfully — 30 November 2026
+
+**Question.** A named human closes, answers, reconciles or confirms the subject of an open on-call page (issue
+1066). On main the page goes on: it escalates, texts the backup and advances to manual-required for finished work.
+
+**Decision.** The page is retired with a terminal state of its own that says so and names the act that closed its
+subject. It is never recorded as acknowledged by a human who did not acknowledge it. From that moment no stale
+escalation is sealed, nothing more is texted to the primary or the backup, it does not advance to manual-required,
+and the dispatch lane does not list it as waiting. One rule for every kind of subject, enforced where the page
+machinery decides, under the same lock as the subject's state, so that a subject closed between two beats cannot be
+raced. The other direction is unchanged: acknowledging a page never closes the breach beneath it.
+
+**Reasons.** A backup woken at night for work a colleague already finished learns to distrust the pager, and the
+next page may be the one that matters. And once DD-006 binds acknowledgement to the seat a page was sent to, the
+human who closes the work could no longer stop its page at all.
+
+**Who it protects.** The human who must act; and through them the person whose emergency the next page is about.
+
+**To undo.** Remove the retired state and its reads; a page ends only by acknowledgement or escalation, as on main.
+It needs a migration.
+
+## DD-012 · A text that is only a Spanish cry for help is held and paged, as the English one is — 30 November 2026
+
+**Question.** A text that is only "EMERGENCIA", "URGENTE", "AUXILIO", "SOCORRO" or "AYUDA" gets an ordinary receipt
+in English and an ordinary card (issue 1068, found by the independent verifier), while a text that is only
+"EMERGENCY", "URGENT" or "HELP" places the emergency hold and pages the on-call (rulings 127 and 349).
+
+**Decision.** A text that is ONLY one of those five words (any case, with or without its accent, with its opening
+and closing marks) is a reserved-word text: it places the hold and pages exactly as the English bare words do, on
+every campus, on the admitted and the overflow-queued path. None of the five stands "anywhere": inside a longer
+text each is an ordinary Spanish word, so there it stays with the danger tripwire, exactly as ruling 127 keeps
+EMERGENCY and URGENT; only 911 and SOS stand anywhere, as today. The reply is main's English 911 direction first,
+byte for byte, then on a fictional campus the Spanish DRAFT sentences under their mark (ruling 348). A short,
+bounded list of first-person danger phrases ("estoy en peligro" and the like) is added to the tripwire's Spanish
+block, each shown not to trip on a facilities report, and listed for the native Spanish review issue 535 owes.
+
+**Reasons.** Ruling 127's own: "A false alarm costs a page; a miss costs far more." The person most likely to text
+one of these words alone is the one the multilingual floor was written for. This widens ruling 127 and narrows
+nothing in it.
+
+**Who it protects.** The Spanish-speaking person in danger; and the on-call, who is not paged for "necesito ayuda
+con el aire".
+
+**To undo.** Remove the five words and the phrases; those texts are ordinary reports, as on main before issue
+1068's cure.
+
+## DD-013 · The member code door's provisional numbers stand on fictional campuses — 30 November 2026
+
+**Question.** The door by which a member signs in with a code texted to her (issue 504) needs numbers nobody has
+ruled: the code's length and life, the tries, the caps on sends, the session's length.
+
+**Decision.** On fictional campuses they stand as built: a code of 8 digits that lives 10 minutes from its send; a
+request stale after 10 minutes; the browser's challenge 21 minutes; 5 failed tries per browser; 3 sends per number
+in 15 minutes and 5 in 24 hours; 20 sends per beat inside a 5-second budget; a 24-hour session. They are provisional
+under ruling 209 and are ratified or changed before any real use.
+
+**Reasons.** Each number trades her convenience against a stranger's reach: a shorter code is easier to type and to
+guess; higher caps let a stranger flood her phone; a longer session leaves a forgotten shared device open. The
+fictional campus needs numbers for the door to be tested at all.
+
+**Who it protects.** The member whose number a stranger knows; and the member who must get in.
+
+**To undo.** Change the constants in the door's module.
+
+## DD-014 · A sign-in code may reach her phone at most once a night — 30 November 2026
+
+**Question.** May a requested sign-in code be texted during the campus's quiet hours (issue 504)? Anyone who knows
+her number can ask for one.
+
+**Decision.** At most one code per number inside the campus's quiet hours. It is built before the door opens to
+anyone: the record and the lane that land first open no route.
+
+**Reasons.** Without a night limit a stranger can make her phone sound three times in fifteen minutes at any hour.
+One code still lets her in at night.
+
+**Who it protects.** The member asleep. The cost falls on the member who mistypes at night: she waits for morning
+or asks a person.
+
+**The alternative not taken.** No night limit.
+
+**To undo.** Remove the night cap; the day's caps apply at every hour.
+
+## DD-015 · The member code door gets a key of its own before real use — 30 November 2026
+
+**Question.** The door stores a code and a number only as keyed MACs, under the deploy's session secret (issue
+504). Rotating that secret voids every code in flight and resets every number's cap.
+
+**Decision.** Before real use the door gets a key of its own, rotating apart from the session secret, as receipt
+keys do.
+
+**Reasons.** A routine rotation of one secret should not lock members out mid-sign-in, nor hand a stranger a fresh
+quota of texts to her phone.
+
+**Who it protects.** The member signing in; and the member whose cap shields her from a flood.
+
+**To undo.** Keep the session secret as the door's key, as built.
+
+## DD-016 · A text that says its sender is in danger is held and paged, in English and Spanish — 30 November 2026
+
+**Question.** "Por favor ayuda estoy en peligro" texted to a campus is answered by a machine and no human is told
+(issue 1068's last row). The phrase that would catch it, "estoy en peligro", also begins ordinary sentences
+("estoy en peligro de reprobar cálculo"). English has the same gap: "I'm in danger" is not held either.
+
+**Decision.** The danger lexicon holds the first-person sentences that say the sender is in danger, in Spanish
+("estoy en peligro", "estamos en peligro", "corro peligro", "corremos peligro") and in English ("I am in danger"
+and its contractions, "we are in danger", "my life is in danger"), and pages for each. The false alarms are kept:
+a text that begins one of them as a figure of speech is held and a human reads it. The entries are the
+orchestrator's drafts on fictional campuses; the founder ratifies the stems of a person-danger class (ruling 23),
+and they go to him with the native Spanish review issue 535 owes.
+
+**Reasons.** The lexicon's own law, written after an earlier cure went the wrong way: "on a life-safety floor,
+never trade a false positive away for a false negative; gate the phrase, or keep the noise." No gate in the
+lexicon's form can tell "en peligro de reprobar" from "en peligro de muerte". Ruling 14: "accept the false
+positives; a human reads every hit." Ruling 127: "A false alarm costs a page; a miss costs far more." The first
+charge for this work told its maker to leave out any phrase that tripped a benign text; that instruction was the
+orchestrator's error, and the maker said so.
+
+**Who it protects.** The person who says, in a sentence, that she is in danger. The cost is the on-call's: a page
+for a student in danger of failing calculus.
+
+**To undo.** Remove the entries; those texts are ordinary reports, as on main before the change.
+
+## DD-017 · A roster names only seats someone can answer as — 30 November 2026
+
+**Question.** The on-call roster's door checks the shape of a seat reference and nothing else, so a roster can name
+a seat that no operator of the campus holds (issue 1096). Until acknowledgements were bound to seats (DD-006) that
+harmed nothing: anyone signed in could acknowledge. With DD-006 a page sent to such a seat can be acknowledged in
+the console by nobody; it runs its clocks to the backup and to the manual fallback.
+
+**Decision.** At the door, a seat reference that no active operator of the campus holds is refused, nothing is
+written, and the sentence says why. Afterwards, when an operator named on a roster is deactivated, the roster read
+says so on that seat's row, and a page that would go to that seat takes the next rung at once and a human is told
+why. The first half is built with issue 1078 (identical endpoints) as one concern: the roster door refuses a
+roster that cannot work. The second half is designed against issues 1075 and 953 before it is built.
+
+**Reasons.** The Card's one question: the human who was told must be able to say so, and a backup must not be
+woken for work someone already has. DD-006 stands unchanged; this closes the gap it opened between two issues.
+
+**Who it protects.** The on-call who answers a page and is refused; the backup woken for nothing; behind both, the
+person waiting on the work the page is about.
+
+**To undo.** Remove the refusal; a roster may again name any well-formed reference.

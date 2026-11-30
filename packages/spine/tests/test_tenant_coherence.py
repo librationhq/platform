@@ -284,7 +284,8 @@ class TenantCoherenceTest(unittest.TestCase):
         self.assertEqual(
             governed, 64,
             f"the governed foreign-key count moved to {governed} (61 → 64 "
-            "on 2026-11-30, measured on base 16bb818c for issues "
+            "on 2026-11-30, measured on base 16bb818c and again on "
+            "2026-12-01 on the merge of main 2045cc62, for issues "
             "#1041/#560's a_follow_up_names_the_seat_that_holds_it: "
             "spine.last_inch_holders adds three tenancy-carrying edges, each "
             "composite (tenant_id, …) per the law — the follow-up "
@@ -461,14 +462,23 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 528,
+            len(triggers), 536,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(512 → 528 on 2026-11-30, measured on base 16bb818c for issues "
-            "#1041/#560's a_follow_up_names_the_seat_that_holds_it: four FKs "
-            "×4 = +16 — last_inch_holders→tenants and its three composite "
-            "edges (the follow-up, the holder's seat, the holding it "
-            "replaced), each RI ENABLE ALWAYS like all. Before: 500 → 512 "
-            "on 2026-11-25, measured for issue #528's "
+            "(520 → 536 on 2026-12-01, measured on the merge of main "
+            "2045cc62 for issues #1041/#560's "
+            "a_follow_up_names_the_seat_that_holds_it: four FKs ×4 = +16 — "
+            "last_inch_holders→tenants and its three composite edges (the "
+            "follow-up, the holder's seat, the holding it replaced), each RI "
+            "ENABLE ALWAYS like all. Before: "
+            "516 → 520 on 2026-11-30, measured for issue #504 slice 1.1's "
+            "a_member_signs_in_with_a_code: one FK, member_sign_ins→tenants, "
+            "×4 = +4, each RI ENABLE ALWAYS like all; its contact_id is a "
+            "plain uuid, never a foreign key. Before: "
+            "512 → 516 on 2026-11-26, measured for issue #602's "
+            "a_signed_out_session_stays_ended: one FK, "
+            "operator_session_ends→tenants, ×4 = +4, each RI ENABLE ALWAYS "
+            "like all; the governed-edge count does not move. Before: "
+            "500 → 512 on 2026-11-25, measured for issue #528's "
             "anyone_can_ask_a_named_human: three FKs ×4 = +12 — "
             "record_requests→tenants and its two composite edges into "
             "itself (the fold and the flood mark), each RI ENABLE ALWAYS like "

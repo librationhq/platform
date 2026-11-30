@@ -632,7 +632,8 @@ class FictionalWorkflowPublication(unittest.TestCase):
         self.assertEqual(refs, before | {self.branch: commit})
         self.assertEqual(writes, ["branch"])
         self.assertEqual(_fictional_posts(posts), [])
-        assert_custody("ready")
+        # Confirmed branch publication is recorded while the receipt POST reservation stays unspent.
+        assert_custody("published")
 
         blocked_scans.remove("receipt")
         self.assertEqual(publish(), expected.id)
