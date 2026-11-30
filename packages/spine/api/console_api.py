@@ -264,7 +264,7 @@ from packages.spine.notify.lifecycle import (
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
-from packages.spine.paging import acknowledge_page
+from packages.spine.paging import acknowledge_page, page_addressed_to
 from packages.spine.notify.templates import PersonDataInNotice, render_body
 from packages.spine.route.apply import override
 from packages.spine.triage.release import (
@@ -2974,8 +2974,11 @@ class AppealAnswerIn(BaseModel):
     (`extra="forbid"` → 422, the family's law): `answered_by` is the
     session's witnessed operator."""
     model_config = ConfigDict(extra="forbid")
+    #: (2026-11-26, issue #635: and the two answers to a contest of her
+    #: report's handling) `appeal.OUTCOMES`, in its order, written out
     outcome: Literal["covered", "should_have_been", "correctly_not_covered",
-                     "record_expired"]
+                     "record_expired", "handling_stands",
+                     "handling_was_wrong"]
     reason: str = Field(min_length=1, max_length=2000)
     policy: str | None = Field(default=None, min_length=1, max_length=200)
     #: (2026-11-22, issue #651) a question with no object's answer names
@@ -3030,8 +3033,10 @@ def console_answer_appeal(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> dict:
     """**A WITNESSED SEAT ANSWERS AN APPEAL** (ruling 252; canon's
-    `appeal.answered{by, outcome, reason}`, sealed): one of 0004's four
-    answers with its reason; record-expired cites a retention policy this
+    `appeal.answered{by, outcome, reason}`, sealed): ~~one of 0004's four
+    answers~~ one of `appeal.OUTCOMES` (2026-11-26, issue #635: 0004's four
+    and the two handling answers) with its reason; record-expired cites a
+    retention policy this
     campus runs, never a date of the record. should-have-been's correction
     is the same seat's next act through `…/reopen` and `…/corrections`.
 
@@ -3050,6 +3055,13 @@ def console_answer_appeal(
     with no object is answered with `checked_cards` (but for record-expired,
     which names none); a contest of a report names none; a named card not of
     this campus → 409; a holder with its own act on a named card → 403.)
+
+    (2026-11-26, issue #635, first slice: after the seat's refusals and
+    before every other 409, a handling answer is refused 409 with the
+    store's sentence on a question with no object, "was wrong" on a report
+    still closed (reopen it for correction first), and "was right" on a
+    report reopened for correction or returned to triage as a verdict
+    error; nothing is written.)
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if not has_visible_character(body.reason):
@@ -3193,6 +3205,11 @@ PAGE_ALREADY_ACKNOWLEDGED_BY_THIS_SEAT = (
     "This seat already acknowledged this page; the acknowledgment is "
     "recorded in its name. Nothing more was written.")
 
+#: Routine error sentence (the hand's, inside approved behaviour; #547): the
+#: 403 for a signed-in seat the page was never sent to. It names no one.
+PAGE_NOT_ADDRESSED_TO_THIS_SEAT = (
+    "This page was not sent to this seat; nothing was written.")
+
 
 @router.post("/pages/{page_id}/acknowledge")
 def console_acknowledge_page(
@@ -3222,16 +3239,21 @@ def console_acknowledge_page(
     (`_FLAT_MISS_PAGE`, asked of the database here because the store raises
     one `ValueError` for absent-and-answered both — the approve route's
     measured reason: string-matching would make the 404/409 boundary a
-    property of prose); a page already answered → 409. A seat repeating
+    property of prose); a seat the page was never sent to → 403
+    (`PAGE_NOT_ADDRESSED_TO_THIS_SEAT`, #547: `paging.page_addressed_to`
+    names who was sent it, the escalated backup included), asked before
+    the store and whether or not the page is answered, so it writes
+    nothing and the page goes on escalating (a handle differing only in
+    letter case from an addressed one is not addressed); a page already
+    answered → 409. A seat repeating
     its own committed act (a retry after a lost reply, or a double press)
     is told so (`PAGE_ALREADY_ACKNOWLEDGED_BY_THIS_SEAT`, #547): the page's
     `acked_by` is read after the store refused, and compared exactly with
-    this seat's handle. Any other seat, a handle differing only in letter
-    case included, still gets the store's own sentence, which names
-    nobody. **The residual, named:** a page answered between the ask and
-    the act lands as that same 409 — honest, since the sentence says what
-    actually happened; nothing deletes a page row, so the reverse race
-    cannot fire.
+    this seat's handle. Any other addressed seat still gets the store's
+    own sentence, which names nobody. **The residual, named:** a page
+    answered between the ask and the act lands as that same 409 — honest,
+    since the sentence says what actually happened; nothing deletes a
+    page row, so the reverse race cannot fire.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
@@ -3241,6 +3263,13 @@ def console_acknowledge_page(
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404,
                                     detail=_FLAT_MISS_PAGE) from None
+        # Read outside the store's transaction: a seat once addressed stays
+        # addressed, so a seat this read admits cannot have been taken back.
+        if not page_addressed_to(conn, tenant_id=tenant_id,
+                                 page_id=str(page_id), seat=operator.handle):
+            raise HTTPException(
+                status_code=403,
+                detail=PAGE_NOT_ADDRESSED_TO_THIS_SEAT) from None
         try:
             acknowledge_page(conn, tenant_id=tenant_id,
                              page_id=str(page_id),

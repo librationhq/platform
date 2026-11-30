@@ -2,10 +2,12 @@
 
 Only the future governed performer may interpret database authority. This fake
 validates its closed payload/receipt protocol, not a claimed epoch's authority,
-a witnessed session, institutional ratification or actual delivery. SQLite WAL
-and FULL synchronization support the named process-exit model, not hostile-host,
-power-loss or external-provider guarantees. A callback budget cannot preempt a
-stuck filesystem. No network, credentials or factory.
+a witnessed session, institutional ratification or actual delivery. SQLite's
+rollback journal and FULL synchronization support the named process-exit
+model, not hostile-host, power-loss or external-provider guarantees: a commit
+returns only once the receipt is in the store's own file, so a process that
+dies after it leaves no log that the receipt depends on. A callback budget
+cannot preempt a stuck filesystem. No network, credentials or factory.
 
 Enrollment (ruling 222): setup mints the store's UUID and records the store's
 identity (UUID, path, device, inode) in an enrollment record whose folder is,
@@ -15,19 +17,29 @@ nobody who can write its folder. A different file at the store's path is
 refused, before the open and again right after it, when its device and inode
 differ from the record; this holds across a process restart on the same
 mount. A named pipe at the record's path is refused without waiting. Never
-delete the enrolled file; move it only together with its -wal and -shm files.
+delete the enrolled file; move it only together with its -journal, if one is
+there.
+
+Sibling files: right after the second check, before its first statement, the
+fake looks at the store's -journal, -wal and -shm with lstat alone, opening
+none of them, and refuses (one fixed warning, then `unavailable`) a -wal or a
+-shm of any kind, which this store never writes, and a -journal that is not a
+regular file (a named pipe, a directory, a device, a socket, a symlink).
 
 Not detected:
-- the store's sibling files (-wal, -shm, a hot -journal): SQLite opens them by
-  name at the first statement, after both checks, and nothing identifies them;
-  a foreign -wal or journal beside the enrolled file is read as the store and
-  can be written into it; a named pipe at the -journal path makes SQLite's own
-  open wait;
-- a swap at the store's path, by whoever can write the fixture folder, after
-  the second check and before the first statement (the fake then reads "not
-  seen" from the substitute's own -wal, or writes a receipt beside the
-  substitute), or a swap and swap-back between the two checks (the connection
-  keeps the file it opened);
+- a regular -journal beside the enrolled file that its store did not write:
+  when no live writer holds the store, SQLite takes it for a dead writer's
+  journal and plays it back into the enrolled file, which can remove
+  receipts; the store's own journal (a live writer's, or a dead writer's
+  whose transaction never committed) is a regular file at the same path,
+  and nothing here tells the two apart;
+- a sibling file put beside the store, or a swap at the store's path, by
+  whoever can write the fixture folder, after the fake's last look and
+  before or during its statements (SQLite opens -journal and -wal by name as
+  each read begins; the fake then reads "not seen" from what it finds, or
+  writes a receipt into a substitute, and the enrolled store then answers
+  "not seen" for that contact), or a swap and swap-back between the two
+  checks (the connection keeps the file it opened);
 - a copy restored after the original was deleted (the inode can be reused), an
   in-place content rollback, enrollment rollback or re-declaration, a remount
   or host reboot that changes the device number, a hostile host, power loss,
@@ -67,6 +79,7 @@ ENROLLMENT_SCHEMA = "emergency-handoff-enrollment/v1"
 _ENROLLMENT_KEYS = frozenset({"schema", "store_uuid", "path", "device", "inode"})
 _ENROLLMENT_BOUND = 1024   # bytes: no record larger is written or read
 _WIDEST_ID = 2 ** 64 - 1   # setup's check before it creates: the widest device or inode
+_SIBLINGS = ("-journal", "-wal", "-shm")
 _log = logging.getLogger(__name__)
 
 
@@ -283,7 +296,7 @@ def _create_schema(path, store_uuid, refused_contact_refs):
     # never replaces it with an empty successful history.
     conn = sqlite3.connect(path, isolation_level=None)
     try:
-        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA journal_mode=DELETE")
         conn.execute("PRAGMA synchronous=FULL")
         conn.execute("PRAGMA busy_timeout=100")
         conn.executescript("""
@@ -357,6 +370,19 @@ class GovernedHandoffFake:
             _log.warning("fixture file is not the enrolled store")
             raise ValueError("fixture file is not the enrolled store")
 
+    def _siblings_are_the_stores(self):
+        """lstat alone, so nothing here can wait: no -wal and no -shm (this
+        store keeps a rollback journal and never writes either), and a
+        -journal only as a regular file."""
+        for suffix in _SIBLINGS:
+            try:
+                info = os.lstat(f"{self.path}{suffix}")
+            except FileNotFoundError:
+                continue
+            if suffix != "-journal" or not stat.S_ISREG(info.st_mode):
+                _log.warning("fixture file is not the enrolled store")
+                raise ValueError("fixture file is not the enrolled store")
+
     def _connect(self):
         _uuid(self.store_uuid)
         _regular_path(self.path)
@@ -369,10 +395,11 @@ class GovernedHandoffFake:
             # enrolled one (a swap and swap-back between the two stats is a
             # stated limit).
             self._is_enrolled_file(identity)
+            self._siblings_are_the_stores()
             conn.execute("PRAGMA busy_timeout=100")
             conn.execute("PRAGMA synchronous=FULL")
-            if conn.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
-                raise ValueError("fixture is not the initialized WAL store")
+            if conn.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
+                raise ValueError("fixture is not the initialized rollback-journal store")
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             triggers = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}
             if tables != _TABLES or triggers != _TRIGGERS:

@@ -514,6 +514,41 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     return 1
 
 
+def page_addressed_to(conn, *, tenant_id: str, page_id: str,
+                      seat: str) -> bool:
+    """Was this page sent to `seat`? A read, for the console's
+    acknowledgment route (#547); it writes nothing.
+
+    A page addresses: the seat its row names (`contact_ref`); the seat of
+    each delivery attempt of it, read from the roster revision and slot
+    the attempt was bound to; and the backup seat of the roster revision
+    its escalation was bound to, with or without an attempt (no SMS seam
+    configured still escalates). A later roster revision addresses
+    nothing already sent. The seat is compared exactly, letter case
+    included. No code in this tree removes these rows or rewrites the
+    columns compared here, so a seat addressed stays addressed."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM spine.pages p "
+            "  WHERE p.tenant_id = %s AND p.page_id = %s "
+            "    AND p.contact_ref = %s) "
+            "OR EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+            "  JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
+            "    AND r.revision = a.roster_revision AND r.slot = a.slot "
+            "  WHERE a.tenant_id = %s AND r.tenant_id = %s "
+            "    AND a.page_id = %s AND r.seat_ref = %s) "
+            "OR EXISTS (SELECT 1 FROM spine.page_deliveries d "
+            "  JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
+            "    AND r.revision = d.roster_revision "
+            "    AND r.slot = d.backup_slot "
+            "  WHERE d.tenant_id = %s AND r.tenant_id = %s "
+            "    AND d.page_id = %s AND r.seat_ref = %s)",
+            (tenant_id, page_id, seat, tenant_id, tenant_id, page_id, seat,
+             tenant_id, tenant_id, page_id, seat))
+        return cur.fetchone()[0] is True
+
+
 def acknowledge_page(conn, *, tenant_id: str, page_id: str,
                      actor_ref: str) -> None:
     """`page.acknowledged` — the on-call human answers, by name.

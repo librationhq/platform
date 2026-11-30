@@ -71,6 +71,15 @@ class _Journey(unittest.TestCase):
                            json={"primary_ref": ONCALL,
                                  "primary_endpoint": EP_ONCALL})
         assert r.status_code == 200, r.text
+        # The roster's seats can sign in and answer the pages sent to
+        # them (#547: a page answers only to a seat it addressed).
+        with cls.conn.cursor() as cur:
+            for handle in (ONCALL, BACKUP):
+                cur.execute(
+                    "INSERT INTO spine.operators (tenant_id, handle, "
+                    "display_name, password_hash) VALUES (%s, %s, %s, "
+                    "crypt(%s, gen_salt('bf')))",
+                    (T1, handle, f"Seat {handle}", loop.PW))
 
     @classmethod
     def tearDownClass(cls):
@@ -116,6 +125,26 @@ class _Journey(unittest.TestCase):
             capture_output=True, text=True, timeout=600)
         events = sorted(bundle["events"], key=lambda e: e["seq"])
         return r.returncode, r.stdout + r.stderr, served.text, events
+
+    def _answers_only_the_addressed(self, page, seat):
+        """The dispatcher, signed in and never paged, is refused and
+        writes nothing; then `seat`, which the page was sent to, answers
+        (#547). The dispatcher is signed in again after."""
+        self._sign_in()
+        refused = self.client.post(f"/api/console/pages/{page}/acknowledge",
+                                   json={})
+        self.assertEqual(refused.status_code, 403, refused.text)
+        self.assertNotIn(seat, refused.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT acked_at FROM spine.pages WHERE "
+                        "tenant_id = %s AND page_id = %s", (T1, page))
+            self.assertEqual(cur.fetchall(), [(None,)], "a refusal wrote")
+        self._sign_in(seat)
+        acked = self.client.post(f"/api/console/pages/{page}/acknowledge",
+                                 json={})
+        self.assertEqual(acked.json(), {"page_id": page,
+                                        "acknowledged_by": seat})
+        self._sign_in()
 
     def _assert_chain(self, events, page, export_text):
         sent = [e["seq"] for e in events if e["literal"] == "page.sent"
@@ -186,10 +215,7 @@ class DeliveredAfterHours(_Journey):
         lane = self.client.get("/api/console/dispatch")
         self.assertEqual(lane.status_code, 200, lane.text)
         self.assertIn(page, [p["page_id"] for p in lane.json()["pages"]])
-        acked = self.client.post(f"/api/console/pages/{page}/acknowledge",
-                                 json={})
-        self.assertEqual(acked.json(), {"page_id": page,
-                                        "acknowledged_by": loop.SEAT})
+        self._answers_only_the_addressed(page, ONCALL)
         for _ in range(2):
             quiet = pd.FakeWire()
             self.assertEqual(self._beat(wire=quiet)["page_delivery"],
@@ -313,11 +339,7 @@ class EscalatedAfterHours(_Journey):
         self.assertEqual(body, page_delivery.BACKUP_BODY.format(page_id=page))
         self.assertEqual([s for s in backup.sent if s[0] == EP_ONCALL], [])
 
-        self._sign_in()
-        acked = self.client.post(f"/api/console/pages/{page}/acknowledge",
-                                 json={})
-        self.assertEqual(acked.json(), {"page_id": page,
-                                        "acknowledged_by": loop.SEAT})
+        self._answers_only_the_addressed(page, BACKUP)
         for _ in range(2):
             quiet = pd.FakeWire()
             self.assertEqual(self._beat(wire=quiet)["page_delivery"],
@@ -340,6 +362,8 @@ class EscalatedAfterHours(_Journey):
         self.assertEqual((chain[3]["payload"]["seat_ref"],
                           chain[3]["payload"]["outcome"]),
                          (BACKUP, "accepted"))
+        self.assertEqual((chain[4]["actor_type"], chain[4]["actor_ref"]),
+                         ("human", BACKUP))
         for endpoint in (EP_ONCALL, EP_BACKUP):
             self.assertNotIn(endpoint, text)
 
