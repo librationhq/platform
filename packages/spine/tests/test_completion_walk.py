@@ -635,7 +635,8 @@ CANNOT_FAIL: dict = {}
 #: The steps whose passing means the product refused what it must refuse.
 REFUSALS = {"test_15_a_stranger_cannot_reach_her_report",
             "test_16_no_session_a_forged_session_and_another_campus_are_refused",
-            "test_82_an_operator_act_sent_twice_is_applied_once"}
+            "test_82_an_operator_act_sent_twice_is_applied_once",
+            "test_85_an_approval_made_stale_by_changed_words_is_refused"}
 
 #: Where a person meets a screen. ("web", name, file, [routes it calls]):
 #: a screen under web/src; ("page", name, route): a page the API serves
@@ -2341,12 +2342,8 @@ class CompletionWalk(unittest.TestCase):
                       "the typed line is not in the words she would approve")
         self.case["e_changed"] = now["words"]["body"]
 
-    @unittest.expectedFailure
     def test_85_an_approval_made_stale_by_changed_words_is_refused(self):
-        """EXPECTED_FAILURE: #493 an approval of words not reviewed is refused.
-        (Pins: refused means any 4xx and nothing written; no status code.)
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
-        EXPECTED_FAILURE_PATH: packages/spine/notify/compose.py
+        """(Pins: refused means any 4xx and nothing written; no status code.)
         """
         card, notice, reviewed, _changed = self.need(
             "e_card", "e_notice", "e_reviewed", "e_changed")
@@ -2356,13 +2353,13 @@ class CompletionWalk(unittest.TestCase):
                   "reviewed_digest": reviewed})
         state = [n["state"] for n in self.notices(card)
                  if n["notice_id"] == notice]
-        # OUTSIDE THE PROMISE: the answer is true of the state it leaves
+        # the answer is true of the state it leaves
         self.consistent(signed, state, "the approval")
         if 200 <= signed.status_code < 300:
             self.approved_by(card, notice, case.APPROVER, sealed=False)
-        self.promise("#493", 400 <= signed.status_code < 500,
-                     f"the approval answered {signed.status_code} and the "
-                     f"notice is {state}")
+        self.assertTrue(400 <= signed.status_code < 500,
+                        f"the approval answered {signed.status_code} and the "
+                        f"notice is {state}")
 
     @unittest.expectedFailure
     def test_86_only_a_seat_with_the_approval_right_approves(self):
