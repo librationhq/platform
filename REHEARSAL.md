@@ -621,14 +621,16 @@ cd -
 python3 - <<'PY'
 import os, psycopg
 from packages.spine.store.fold import fold_staging
-from packages.spine.store.anchor import checkpoint_card, local_tsa_signer
+from packages.spine.store.anchor import checkpoint_card, checkpoint_tenant, local_tsa_signer
 T = os.environ["SPINE_TENANT_ID"]
 c = psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True)
 with c.cursor() as cur:
     cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
 fold_staging(c, tenant_id=T)
-print("CHECKPOINT:", checkpoint_card(c, tenant_id=T, card_id=os.environ["CARD"],
-                                     sign=local_tsa_signer("/tmp/rehearsal-tsa")))
+sign = local_tsa_signer("/tmp/rehearsal-tsa")
+print("CARD CHECKPOINT:", checkpoint_card(c, tenant_id=T, card_id=os.environ["CARD"], sign=sign))
+# The console reads also sealed events without a card. Cover those in the export.
+print("TENANT CHECKPOINT:", checkpoint_tenant(c, tenant_id=T, sign=sign))
 PY
 ```
 

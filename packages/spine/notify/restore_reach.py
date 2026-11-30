@@ -205,7 +205,9 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 
+from psycopg import Cursor
 from psycopg.pq import TransactionStatus
 
 from packages.spine.notify.cascade import OVERRIDES_QUIET
@@ -1257,8 +1259,9 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     return opened
 
 
-def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
-                               resolver_ref: str, reason: str) -> dict:
+def resolve_restore_reach_task(
+        conn, *, tenant_id: str, task_id: str, resolver_ref: str, reason: str,
+        record_read: Callable[[Cursor, dict], None] | None = None) -> dict:
     """**THE RESOLVE ACT — A NAMED HUMAN CLOSES THE LAST INCH** (founder
     ruling R4a, frontier council 2026-08-12: *"the RESOLVE act behind
     require_operator — named human closes the last inch, reasoned,
@@ -1429,7 +1432,10 @@ def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
                     # `system_job` and not a string a client supplied.
                     "_actor": {"type": "human", "ref": resolver_ref.strip()},
                 })))
-    return {"task_id": str(task_id), "notice_id": str(notice_id),
-            "member_ref": member_ref, "reason": opened_reason,
-            "high_need": high_need, "resolved_by": resolver_ref.strip(),
-            "resolved_at": resolved_at.isoformat()}
+            served = {"task_id": str(task_id), "notice_id": str(notice_id),
+                      "member_ref": member_ref, "reason": opened_reason,
+                      "high_need": high_need, "resolved_by": resolver_ref.strip(),
+                      "resolved_at": resolved_at.isoformat()}
+            if record_read is not None:
+                record_read(cur, served)
+    return served

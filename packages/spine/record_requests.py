@@ -315,10 +315,40 @@ def file_request(conn, *, tenant_id: str, words: str,
 
 _HER_STATE = (
     "SELECT r.request_id, r.final_class, r.interim_class, "
-    "  r.escalated_at IS NOT NULL OR r.passed_at IS NOT NULL, r.routed_to "
+    "  r.escalated_at IS NOT NULL OR r.passed_at IS NOT NULL, r.routed_to, "
+    "  r.seal_salt "
     "FROM spine.record_requests r "
     "JOIN spine.tenants t ON t.tenant_id = r.tenant_id AND t.synthetic "
     "WHERE r.tenant_id = %s AND r.token_hash = %s")
+
+
+def her_state_with_tie(
+        conn, *, tenant_id: str,
+        token: str) -> tuple[str, str, str | None] | None:
+    """`(short reference, what her page says, seal_ref or None)` for her link
+    on this fictional campus, or None for every link that opens nothing.
+    `seal_ref` is the request's hiding HMAC commitment while unscrubbed, and
+    None after the scrub so no post-scrub read ties a seal to her request."""
+    digest = hash_of(token)
+    if digest is None:
+        return None
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(_HER_STATE, (tenant_id, digest))
+        row = cur.fetchone()
+    if row is None:
+        return None
+    request_id, final, interim, moved, routed_to, salt = row
+    said = final or interim
+    if said is None:
+        officers, backups = _seats(conn, tenant_id)
+        if not (officers or backups):
+            said = "no_seat"
+        elif moved and routed_to == "shield_backup" and backups:
+            said = "escalated"
+        else:
+            said = "waiting"
+    return ref(request_id), said, _tie(salt, tenant_id, request_id)
 
 
 def her_state(conn, *, tenant_id: str, token: str) -> tuple[str, str] | None:
@@ -329,26 +359,8 @@ def her_state(conn, *, tenant_id: str, token: str) -> tuple[str, str] | None:
     `waiting` (N-10) while an active shield seat can read it, `no_seat`
     (N-13) when none can. Only her own row is read: a request that shares
     her words with another never reads the other's state (decision B)."""
-    digest = hash_of(token)
-    if digest is None:
-        return None
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(_HER_STATE, (tenant_id, digest))
-        row = cur.fetchone()
-    if row is None:
-        return None
-    request_id, final, interim, moved, routed_to = row
-    said = final or interim
-    if said is None:
-        officers, backups = _seats(conn, tenant_id)
-        if not (officers or backups):
-            said = "no_seat"
-        elif moved and routed_to == "shield_backup" and backups:
-            said = "escalated"
-        else:
-            said = "waiting"
-    return ref(request_id), said
+    got = her_state_with_tie(conn, tenant_id=tenant_id, token=token)
+    return None if got is None else (got[0], got[1])
 
 
 # ── the seat's side ─────────────────────────────────────────────────────────
