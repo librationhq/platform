@@ -18,7 +18,8 @@ The failure modes, written before the code, each with its witness:
   C3. the end of a window a named human chose does not name that human, or
       names the approver in the authorizer's place (test_c);
   C4. a clock whose source the record does not show (an expiry written after
-      dispatch) is credited to the dispatch or to a human (test_d);
+      dispatch, or after a human chose a window) is credited to the dispatch
+      or to a human (test_d, test_e);
   C5. the withdrawn rows keep the old words, or lose the mark the readers key
       on (`notice <act>d: never sent — `, `restore_reach._ENDING_MARKS`)
       (test_a, test_b);
@@ -35,11 +36,11 @@ THE CLOCK. test_a ends a dispatch whose send clock was passed in eight days
 back, so its own expiry has passed on the database's clock and the beat's
 lifecycle organ ends it; nothing is written to the store. An ACTIVE notice's
 end reads the process clock inside the beat (`worker._expire`), which a test
-cannot pass in without sleeping, so test_b and test_c call the organ's own
+cannot pass in without sleeping, so test_b to test_e call the organ's own
 function, `lifecycle.expire_due_notices`, with the clock passed in (`now=`),
-and the beat that follows folds and signs the end. test_d writes the expiry
-directly, as several witnesses on this tree do, because that is the shape C4
-is about. Fictional data only: example.edu, 201-555-01xx.
+and the beat that follows folds and signs the end. test_d and test_e write
+the expiry directly, as several witnesses on this tree do, because that is
+the shape C4 is about. Fictional data only: example.edu, 201-555-01xx.
 """
 import os
 import re
@@ -294,6 +295,36 @@ class NoticeEndSaysWhoseClock(unittest.TestCase):
                          "C4: a clock the dispatch did not seat is credited "
                          "to it")
         self.assertNotIn("chose this clock", reason)
+        self.assertIn("does not show who set this clock", reason)
+        self._names_no_seat(reason)
+
+    def test_e_a_chosen_window_moved_afterwards_is_not_credited_to_its_human(
+            self):
+        """C4, C3. `B` chose a window; the expiry is then written to
+        another instant, the same store write as test_d. `B` did not choose
+        the clock that ended it, so the end does not name `B`."""
+        card, _, correction = self._corrected_card(
+            "The south stair of Loop Hall is dark.")
+        window = (datetime.now(timezone.utc)
+                  + timedelta(days=2)).replace(microsecond=0)
+        posted = self._post_confession(card, correction, B, window)
+        self.assertEqual(posted.status_code, 200, posted.text)
+        confession = posted.json()["notice_id"]
+        self._signed_beat(loop.FakeWire())
+        self.assertEqual(self._state_and_expiry(confession),
+                         ("notice_active", window))
+        moved = window + timedelta(hours=1)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = %s WHERE "
+                        "tenant_id = %s AND notice_id = %s",
+                        (moved, T1, confession))
+        self.assertEqual(len(self._end_on(moved + timedelta(seconds=1))), 1)
+
+        reason = self._sealed_end(card, confession)["reason"]
+        self.assertNotIn("chose this clock", reason,
+                         "C4: a seat is credited with a clock it did not "
+                         "choose")
+        self.assertNotIn("the dispatch set", reason)
         self.assertIn("does not show who set this clock", reason)
         self._names_no_seat(reason)
 
