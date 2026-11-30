@@ -18,7 +18,15 @@ THE WAYS IT CAN FAIL, each refused by the one test below:
      the form right after D12, the page's own mark last; or D11 ("You do
      not need to report it again.") is added to a decided report;
   6. the pointing sentence shows on a page that has no decision (the
-     received page), where it would answer nothing.
+     received page), where it would answer nothing;
+  7. (round one's attack) the page points her to the form while a contest
+     of hers is open and unanswered, where the form folds what she says
+     next into that contest and keeps none of it;
+  8. the cure of 7 overreaches: the page never points her to the form
+     again, even once a named human has answered and the form keeps her
+     words.
+Failures 1-6 are refused by the first test, 7 and 8 by the second; 7 with
+a contest filed before the decision is the attack module's (round one).
 
 THE ACTORS, each using only what that actor holds: the member reports
 through the report page's own request body (`POST /api/reports`) and opens
@@ -30,9 +38,10 @@ not-campus through the console's own route. What she sees is read off
 
 THE WORDS. The founder's seated first sentence is copied here from
 `api/receipt_door.py` SEATED (his §3 table). The pointing sentence is the
-hand's, marked DRAFT; his seated second sentence for this state is not in
-the agents' tree, so it waits for his seating (the pull request's "For the
-seating docket"). Both are written out here, never read from the renderer,
+hand's, marked DRAFT; his seated second sentence for this state is in his
+register, which the agents' brief does not let this slice open, so it was
+not compared and the DRAFT waits for his seating (the pull request's "For
+the seating docket"). Both are written out here, never read from the renderer,
 so a change there cannot move the expectation with it. Fictional data only.
 """
 import os
@@ -68,6 +77,12 @@ PRIVATE = ("Anyone with this link can see this page and contest in your "
            "name, so keep it to yourself.")
 LOUNGE = "The Loop Hall lounge lights are out and the hallway is dark."
 REASON = "The lounge is the city's building, not ours."
+#: Her contest while a named human holds it (`appeal.HELD`), the hand's.
+HELD = "You said this was wrong. A named human holds that."
+#: Failures 7 and 8: another report, and what she says in the form.
+STUDY = "The Loop Hall study room ceiling tile is hanging loose."
+WHY = "The study room is inside Loop Hall, and the campus runs Loop Hall."
+WHY_AGAIN = "The tile is still hanging over the desks in Loop Hall."
 
 
 def _not_the_campus(step):
@@ -198,6 +213,93 @@ class NotCampusPagePointsToTheAppeal(unittest.TestCase):
             self.assertNotIn("report it again", text.lower(), texts)
         # the reason the seat typed stays off her page
         self.assertNotIn("city's building", page)
+
+    def _decide_not_campus(self, card):
+        """The worker hands her report to a person; a signed-in seat decides,
+        through the console's route, that it is not the campus's. Returns
+        the seat's signed-in client."""
+        out = worker.beat(self.conn, tenant_id=T1, adapter=None,
+                          understanding=_mind(), sign=self.authority[0],
+                          window_at=lambda now: "business_hours",
+                          now=living.NOW, trusted_ca_pem=self.authority[1])
+        self.assertEqual(out["errors"], {}, out)
+        desk = self._browser()
+        signed = desk.post("/api/console/session/login",
+                           json={"handle": DECIDER, "password": living.PW})
+        self.assertEqual(signed.status_code, 200, signed.text)
+        decided = desk.post(f"/api/console/cards/{card}/not-campus",
+                            json={"reason": REASON})
+        self.assertEqual(decided.status_code, 200, decided.text)
+        return desk
+
+    def _her_open_contests(self, desk, report_id):
+        """Her open contests as the console's appeals read serves them to a
+        named human: (appeal id, holder, her words)."""
+        seen = desk.get("/api/console/appeals")
+        self.assertEqual(seen.status_code, 200, seen.text)
+        return [(a["appeal_id"], a["held_by"], a["concerns"].get("description"))
+                for a in seen.json()["appeals"]
+                if a["concerns"].get("report_id") == report_id]
+
+    def _says_in_the_form(self, receipt, words):
+        r = self._browser().post(f"/r/{receipt}", data={"why": words})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_once_she_has_SAID_WHY_her_page_stops_pointing_to_the_form_until_a_named_human_ANSWERS(self):  # noqa: E501
+        """Failure 7 (round one's attack): her page points her to the form
+        while a contest she filed through it is open and unanswered, so a
+        second "why" she writes there folds into that contest and is kept
+        nowhere (`appeal.open_appeal`'s identity leg). Failure 8, its
+        over-cure: the page stops pointing her to the form for good, even
+        once a named human has answered and the form keeps her words
+        again."""
+        r = self._browser().post("/api/reports",
+                                 json={"content_text": STUDY})
+        self.assertEqual(r.status_code, 200, r.text)
+        filed = r.json()
+        self.assertEqual(filed["disposition"], "admitted", r.text)
+        receipt, report_id = filed["receipt"], filed["report_id"]
+        desk = self._decide_not_campus(filed["card_id"])
+        texts, _ = self._reads(receipt)
+        self.assertIn(_drafted(POINTS_TO_THE_FORM), texts,
+                      "fixture: the decided page points her to the form")
+
+        # ── She says why in the form below; a named human can read it.
+        self._says_in_the_form(receipt, WHY)
+        [(appeal_id, holder, words)] = self._her_open_contests(desk,
+                                                               report_id)
+        self.assertEqual(words, WHY)
+        self.assertIsNotNone(holder, "fixture: a named human holds it")
+
+        # failure 7: while that contest is open, her page no longer sends
+        # her to the form; her contest leads, then his sentence, then D12.
+        texts, page = self._reads(receipt)
+        self.assertEqual(texts, _page(_drafted(HELD), NOT_CAMPUS,
+                                      _drafted(PRIVATE)))
+        self.assertEqual(page, _page_html(texts))
+
+        # ── The named human who holds it answers it (the console's route,
+        # signed in on his own client).
+        seat = self._browser()
+        signed = seat.post("/api/console/session/login",
+                           json={"handle": holder, "password": living.PW})
+        self.assertEqual(signed.status_code, 200, signed.text)
+        answered = seat.post(f"/api/console/appeals/{appeal_id}/answer",
+                             json={"outcome": "correctly_not_covered",
+                                   "reason": "Fictional: the decision was "
+                                             "checked and stands."})
+        self.assertEqual(answered.status_code, 200, answered.text)
+
+        # failure 8: answered, the form keeps her words again, and her page
+        # points her to it again, below his sentence and above D12.
+        texts, _ = self._reads(receipt)
+        self.assertEqual(texts[-4:], [NOT_CAMPUS,
+                                      _drafted(POINTS_TO_THE_FORM),
+                                      _drafted(PRIVATE), ride_back.DRAFT_MARK])
+        self._says_in_the_form(receipt, WHY_AGAIN)
+        self.assertEqual(
+            [w for _, _, w in self._her_open_contests(desk, report_id)],
+            [WHY_AGAIN])
 
 
 if __name__ == "__main__":
