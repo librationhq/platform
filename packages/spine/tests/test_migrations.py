@@ -23,12 +23,18 @@ The laws it holds today:
 """
 from __future__ import annotations
 
+import concurrent.futures
 import contextlib
 import io
+import json
+import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import tomllib
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -1546,12 +1552,12 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # stepped back is handed to the on-call through the existing page lane
     # instead of waiting silently for its fold. A widening of one admission;
     # every other refusal stands. Re-witnessed in
-    # test_fold_seals_what_is_due.py: D5 and D8 (the admission, through
+    # test_fold_seals_what_is_due.py: D5, D7 and D8 (the admission, through
     # the beat and the console), G1 (0127's refusals of clock_uncertain on a
     # live episode with a past origin and on an episode manual for another
-    # reason) and D1 (a callback that only waited one fold is never moved or
-    # refused); D6 and D7 return in part two of #893's split. The
-    # number is provisional; re-key with the migration.
+    # reason), D1 (a callback that only waited one fold is never moved or
+    # refused) and D6 (a lead shorter than a beat is never manual). It
+    # landed as 0146, and a landed migration is never renumbered.
     "0146": ["CREATE OR REPLACE FUNCTION"],
     # Issue #528 (anyone_can_ask_a_named_human): its TWO drops are 0115's own
     # DROP+re-ADD discipline, as 0142's. (a) send_policy_value_is_typed
@@ -1781,6 +1787,229 @@ def _authorization_comments() -> dict[str, str]:
     return blocks
 
 
+#: THE MIGRATION LEDGER (issue 990, slice 1). A migration above
+#: FROZEN_THROUGH declares its weakening spellings, its vocabulary widenings
+#: and its ENABLE ALWAYS TRIGGER / ENABLE ROW LEVEL SECURITY counts in its own
+#: db/migrations/NNNN_slug.ledger.toml, so two changes that each carry a
+#: migration no longer edit the same lines here. Its `#` lines are its
+#: authorization, read as the comment block above a registry key is read.
+#: ALLOWED_WEAKENINGS and KNOWN_WIDENINGS take no version after
+#: FROZEN_THROUGH. A version up to it may still gain a registry key, as on
+#: main, or declare its weakenings and widenings (not its counts) in a
+#: ledger, but not in both places; the two base sums count the versions up
+#: to FROZEN_THROUGH. Only a reviewer stops a change from raising
+#: FROZEN_THROUGH, which returns those versions to the registries, an edit
+#: of this file as today. Read only inside test methods:
+#: test_rls_probe imports GLOBAL_TABLES, and a bad ledger must not stop it.
+FROZEN_THROUGH = "0147"
+BASE_ALWAYS_TRIGGERS = 121
+BASE_ENABLE_RLS = 71
+_LEDGER_KEYS = ("weakenings", "always_triggers", "enable_rls", "widening")
+_LEDGER_NAME = re.compile(r"([0-9]{4})_[a-z0-9_]+\.ledger\.toml")
+_ALWAYS = re.compile(r"ENABLE\s+ALWAYS\s+TRIGGER", re.IGNORECASE)
+_ENABLE_RLS = re.compile(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", re.IGNORECASE)
+_NAMED = re.compile(r'named=["\']([^"\']+)["\']')
+_THIS = "packages/spine/tests/test_migrations.py"
+
+
+def _frozen(version: str) -> bool:
+    return int(version) <= int(FROZEN_THROUGH)
+
+
+def _ledger_path(version: str) -> str:
+    stem = next((p.stem for p in MIGRATIONS
+                 if p.name.split("_")[0] == version), f"{version}_slug")
+    return f"db/migrations/{stem}.ledger.toml"
+
+
+def _ledger_shape(path: str, data: dict) -> list[str]:
+    """The refusals of a parsed ledger's keys, types and ranges."""
+    out = []
+    unknown = sorted(set(data) - set(_LEDGER_KEYS))
+    if unknown:
+        out.append(f"{path} names keys the ledger does not know: {unknown}; "
+                   "the keys are weakenings, always_triggers, enable_rls, widening")
+    w = data.get("weakenings", [])
+    if type(w) is not list or any(type(s) is not str for s in w):
+        out.append(f"{path}: weakenings must be a list of strings, each a "
+                   'spelling as L6 prints it, e.g. ["DROP CONSTRAINT"]')
+    for key in ("always_triggers", "enable_rls"):
+        if key in data and not (type(data[key]) is int and data[key] >= 0):
+            out.append(f"{path}: {key} must be a whole number of 0 or more; "
+                       f"found {data[key]!r}")
+    tables = data.get("widening", [])
+    if type(tables) is not list:
+        return out + [f"{path}: widening must be an array of tables, each "
+                      "headed [[widening]]"]
+    for i, t in enumerate(tables, 1):
+        at = f"{path} [[widening]] number {i}"
+        if type(t) is not dict or set(t) != {"vocabulary", "stated_at", "added"}:
+            out.append(f"{at} must hold exactly vocabulary, stated_at and added")
+            continue
+        added = t["added"]
+        if type(t["vocabulary"]) is not str:
+            out.append(f"{at}: vocabulary must be a string, as the walk prints it")
+        if type(t["stated_at"]) is not str or not re.fullmatch(r"[0-9]{4}", t["stated_at"]):
+            out.append(f"{at}: stated_at must be four digits in a string, the "
+                       "migration that last stated the vocabulary")
+        if type(added) is not list or any(type(a) is not str for a in added):
+            out.append(f"{at}: added must be a list of strings")
+        elif not added:
+            out.append(f"{at}: added must not be empty; a table with no added "
+                       "word is no widening")
+        elif len(set(added)) != len(added):
+            out.append(f"{at}: added names a word twice; name each once")
+        elif added != sorted(added):
+            out.append(f"{at}: added must be sorted; write {json.dumps(sorted(added))}")
+    return out
+
+
+def _ledgers() -> dict[str, dict]:
+    """version → its ledger: {"path", "data", "authorization"}.
+
+    Reads each entry whose name ends .toml or holds "ledger" in any letter
+    case, but not a name ending .sql, which is a migration. Each such entry
+    it cannot read whole as a ledger, a parse the TOML reader cannot finish
+    included, is refused with its file and its cure as one AssertionError,
+    so the tests that read the ledgers fail rather than error. Another
+    name that is not a lawful migration is refused by the folder test, and
+    a ledger left unread declares nothing, so the floor only grows
+    stricter."""
+    folder = pathlib.Path(__file__).resolve().parents[3] / "db" / "migrations"
+    sql_stems = {p.stem for p in MIGRATIONS}
+    problems, found = [], {}
+    for entry in sorted(folder.iterdir()):
+        name, path = entry.name, f"db/migrations/{entry.name}"
+        if name.endswith(".sql") or not (
+                name.lower().endswith(".toml") or "ledger" in name.lower()):
+            continue  # a migration (L3 reads it), or not a ledger's name
+        named = _LEDGER_NAME.fullmatch(name)
+        if not named:
+            problems.append(f"{path} is not a ledger name: a ledger is "
+                            "NNNN_slug.ledger.toml in lowercase, the stem of "
+                            "its migration; rename it")
+            continue
+        if entry.is_symlink() or not entry.is_file():
+            problems.append(f"{path} is not a regular file: write the ledger "
+                            "as a plain file")
+            continue
+        version, stem = named.group(1), name[:-len(".ledger.toml")]
+        try:
+            text = entry.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            problems.append(f"{path} cannot be read as UTF-8 text: rewrite "
+                            f"it ({type(exc).__name__})")
+            continue
+        if "'''" in text or '"""' in text:
+            problems.append(f"{path} holds a multi-line string delimiter "
+                            "(''' or \"\"\"), which can hide # lines inside a "
+                            "string: write each value on one line")
+        for number, line in enumerate(text.splitlines(), 1):
+            if line.strip() and not line.lstrip().startswith("#") and "#" in line:
+                problems.append(f"{path} line {number} carries a # after a "
+                                "value: put the reason on its own # line, "
+                                "where the floor reads it")
+        try:
+            data = tomllib.loads(text)
+        except (ValueError, RecursionError) as exc:  # TOMLDecodeError is a ValueError
+            problems.append(f"{path} does not parse as TOML: fix its syntax ({exc})")
+            continue
+        problems += _ledger_shape(path, data)
+        if stem not in sql_stems:
+            problems.append(f"{path} has no db/migrations/{stem}.sql: a ledger "
+                            "sits beside the migration of its own stem; rename "
+                            "it to that stem or delete it")
+        if version in MIGRATION_ZERO:
+            problems.append(f"{path} is a ledger for migration zero "
+                            f"({version}), which is exempt by name: delete it")
+        counted = [k for k in ("always_triggers", "enable_rls") if k in data]
+        if counted and _frozen(version):
+            problems.append(
+                f"{path} declares {' and '.join(counted)}, and {version} is "
+                "counted only in BASE_ALWAYS_TRIGGERS and BASE_ENABLE_RLS (the "
+                f"versions up to FROZEN_THROUGH): delete {' and '.join(counted)} "
+                "from it")
+        if version in found:
+            problems.append(f"{found[version]['path']} and {path} are two "
+                            f"ledgers for {version}: a migration has one "
+                            "ledger, named for its own stem; when two changes "
+                            "took one number, renumber the later one, its "
+                            "ledger with it")
+            continue
+        found[version] = {"path": path, "data": data, "authorization": "\n".join(
+            line.lstrip() for line in text.splitlines()
+            if line.lstrip().startswith("#"))}
+    if problems:
+        raise AssertionError("refused ledger file(s):\n" + "\n".join(problems))
+    return found
+
+
+def allowed(version: str, ledgers: dict | None = None) -> list[str]:
+    """L6's expected spellings: the ledger's weakenings when it has that
+    key, else ALLOWED_WEAKENINGS' entry, else none."""
+    ledger = (_ledgers() if ledgers is None else ledgers).get(version)
+    if ledger and "weakenings" in ledger["data"]:
+        return list(ledger["data"]["weakenings"])
+    return ALLOWED_WEAKENINGS.get(version, [])
+
+
+def expected_widenings(ledgers: dict | None = None) -> set:
+    """KNOWN_WIDENINGS and every ledger's [[widening]] tables, in the walk's
+    own shape."""
+    out = set(KNOWN_WIDENINGS)
+    for version, ledger in (_ledgers() if ledgers is None else ledgers).items():
+        for t in ledger["data"].get("widening", []):
+            out.add((version, t["vocabulary"], t["stated_at"], tuple(t["added"])))
+    return out
+
+
+def authorization(version: str, ledgers: dict | None = None) -> str | None:
+    """The text a widening's added words must be named in: the `#` lines of
+    a ledger that declares widening, else the comment block above the
+    version's ALLOWED_WEAKENINGS key (None when it has none)."""
+    ledger = (_ledgers() if ledgers is None else ledgers).get(version)
+    if ledger and "widening" in ledger["data"]:
+        return ledger["authorization"]
+    return _authorization_comments().get(version)
+
+
+def _cited_by_source(ledgers: dict | None = None) -> dict[str, set]:
+    """source → the names its `#` lines cite: this file, then each ledger."""
+    out = {_THIS: set()}
+    for line in pathlib.Path(__file__).read_text().splitlines():
+        if line.lstrip().startswith("#"):
+            out[_THIS].update(_NAMED.findall(line))
+    for ledger in (_ledgers() if ledgers is None else ledgers).values():
+        out[ledger["path"]] = set()
+        for line in ledger["authorization"].splitlines():
+            out[ledger["path"]].update(_NAMED.findall(line))
+    return out
+
+
+def cited(ledgers: dict | None = None) -> set:
+    return set().union(*_cited_by_source(ledgers).values())
+
+
+def base_anchor_sums() -> tuple[int, int]:
+    """(ENABLE ALWAYS TRIGGER, ENABLE ROW LEVEL SECURITY), comments stripped,
+    over the versions up to FROZEN_THROUGH."""
+    stripped = [strip_comments(p.read_text()) for p in MIGRATIONS
+                if _frozen(p.name.split("_")[0])]
+    return (sum(len(_ALWAYS.findall(s)) for s in stripped),
+            sum(len(_ENABLE_RLS.findall(s)) for s in stripped))
+
+
+def version_counts(version: str, ledgers: dict | None = None) -> dict | None:
+    """The two counts a version above FROZEN_THROUGH must carry, as its
+    ledger declares them (0 when the ledger or the key is absent); None at
+    or below it, where the base sums count it."""
+    if _frozen(version):
+        return None
+    ledger = (_ledgers() if ledgers is None else ledgers).get(version)
+    data = ledger["data"] if ledger else {}
+    return {k: data.get(k, 0) for k in ("always_triggers", "enable_rls")}
+
+
 class TestMigrationCorpus(unittest.TestCase):
     def test_migrations_exist_and_gapless(self):
         self.assertTrue(MIGRATIONS, "db/migrations is empty")
@@ -1826,10 +2055,8 @@ class TestMigrationCorpus(unittest.TestCase):
         self.assertGreater(len(live), 20,
                            "the harness's named= probes were not found, so "
                            "this law is passing over an empty room")
-        cited = set()
-        for line in pathlib.Path(__file__).read_text().splitlines():
-            if line.lstrip().startswith("#"):
-                cited.update(re.findall(r'named=["\']([^"\']+)["\']', line))
+        by_source = _cited_by_source()
+        cited = by_source.pop(_THIS)
         self.assertGreater(len(cited), 3,
                            "no citations found — the scan is measuring "
                            "nothing")
@@ -1842,6 +2069,15 @@ class TestMigrationCorpus(unittest.TestCase):
             "about the current code: cite the string the probe actually "
             "passes, or the authorization rests on a witness that does "
             "not exist.")
+        for path, names in sorted(by_source.items()):
+            with self.subTest(ledger=path):
+                self.assertEqual(
+                    [], sorted(names - live),
+                    f"{sorted(names - live)} are cited in {path} as the "
+                    "re-witness for a schema change, and NO probe in "
+                    "db/apply_harness.py passes that name: cite the string "
+                    "the probe actually passes, or the declaration rests on a "
+                    "witness that does not exist.")
 
     def test_counting_tripwire_no_invisible_shapes(self):
         """F-3: a table-creating shape the strict parser cannot classify is a
@@ -1876,6 +2112,7 @@ class TestMigrationCorpus(unittest.TestCase):
         `_WEAKENING`. The isolation law's real proof is behavioural and
         lives in db/apply_harness.py.
         """
+        ledgers = _ledgers()
         for p in MIGRATIONS:
             version = p.name.split("_")[0]
             if version in MIGRATION_ZERO:
@@ -1893,12 +2130,22 @@ class TestMigrationCorpus(unittest.TestCase):
             sql = strip_comments(p.read_text())
             found = [" ".join(m.split()).upper()
                      for m in _WEAKENING.findall(sql)]
-            allowed = [" ".join(a.split()).upper()
-                       for a in ALLOWED_WEAKENINGS.get(version, [])]
+            expected = [" ".join(a.split()).upper()
+                        for a in allowed(version, ledgers)]
+            if not _frozen(version):
+                self.assertEqual(
+                    found, expected,
+                    f"{p.name}: L6 — weakening shape(s) not declared in "
+                    f"{_ledger_path(version)}: {found} vs {expected}. Declare "
+                    "them there as weakenings, with # lines giving the reason "
+                    "each is a reviewed law change, and re-witness the law it "
+                    "weakens in db/apply_harness.py with a named= probe, or "
+                    "do not land it.")
+                continue
             self.assertEqual(
-                found, allowed,
+                found, expected,
                 f"{p.name}: L6 — weakening shape(s) not enumerated in "
-                f"ALLOWED_WEAKENINGS: {found} vs {allowed}. Under v1.20 a "
+                f"ALLOWED_WEAKENINGS: {found} vs {expected}. Under v1.20 a "
                 "weakening is a campaign P0 unless it is a REVIEWED law "
                 "change: add it here with its reason, and re-witness the "
                 "law it weakens in db/apply_harness.py with a named= "
@@ -2085,12 +2332,19 @@ class TestMigrationCorpus(unittest.TestCase):
         #634's 0142 makes it 118 and 70; #651's 0143, the keeper of an
         appeal act's moment, 119 and 70; #528's anyone_can_ask_a_named_human,
         the record request's two guards and its table, 121 and 71.
+
+        **SPLIT 2026-11-26 (issue 990, the migration ledger):** the two
+        anchors now count only the versions up to FROZEN_THROUGH, against
+        BASE_ALWAYS_TRIGGERS and BASE_ENABLE_RLS, which hold the 121 and 71
+        above. A migration after it declares its own counts as
+        always_triggers and enable_rls in its db/migrations/<stem>.ledger.toml
+        (0 when absent), and each is compared with that file alone, so two
+        changes that each add one no longer edit the same number here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
         # moves, which is the day the sentence would otherwise start
         # lying, and the cure is to re-read the number here.
-        stripped = [strip_comments(p.read_text()) for p in MIGRATIONS]
         # Re-measured 2026-09-29 (maker 4653 / 0127 cancel mirror): 104 =
         # the docstring's PR83 103 (now history) plus one ALWAYS for
         # zz_eh_episode_mirrors. ENABLE RLS stays 63.
@@ -2130,17 +2384,31 @@ class TestMigrationCorpus(unittest.TestCase):
         # 121 = 119 plus the record request's two ENABLE ALWAYS guards (its
         # row trigger and its truncate trigger); ENABLE RLS 71 = 70 plus
         # spine.record_requests.
+        always, rls = base_anchor_sums()
         self.assertEqual(
-            sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 121,
+            always, BASE_ALWAYS_TRIGGERS,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
-            sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 71,
+            rls, BASE_ENABLE_RLS,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
+        ledgers = _ledgers()
+        for p in MIGRATIONS:
+            declared = version_counts(p.name.split("_")[0], ledgers)
+            if declared is None:
+                continue
+            sql = strip_comments(p.read_text())
+            for key, rx, spelling in (
+                    ("always_triggers", _ALWAYS, "ENABLE ALWAYS TRIGGER"),
+                    ("enable_rls", _ENABLE_RLS, "ENABLE ROW LEVEL SECURITY")):
+                found = len(rx.findall(sql))
+                with self.subTest(migration=p.name, key=key):
+                    self.assertEqual(
+                        found, declared[key],
+                        f"{p.name} carries {found} {spelling}; declare {key} "
+                        f"= {found} in {_ledger_path(p.name.split('_')[0])}")
 
         weakening = ("ALTER TABLE spine.events "
                      "ENABLE REPLICA TRIGGER events_insert_only;")
@@ -2267,22 +2535,48 @@ class TestMigrationCorpus(unittest.TestCase):
                            "no column vocabulary was extracted from the "
                            "migrations, so this law is passing over an "
                            "empty room")
+        ledgers = _ledgers()
+        walked = {(v, ".".join(k), was, tuple(added))
+                  for v, k, was, added in widenings}
+        expected = expected_widenings(ledgers)
+        moved = sorted({_ledger_path(t[0]) for t in walked ^ expected
+                        if not _frozen(t[0])})
+        if moved:
+            self.assertEqual(
+                walked, expected,
+                f"the widening SET moved at {', '.join(moved)}: declare each "
+                "widening of a migration after FROZEN_THROUGH there as a "
+                "[[widening]] table (vocabulary, stated_at, added) exactly as "
+                "this walk prints it, or find the one that VANISHED: a "
+                "re-statement that renames the tested expression leaves this "
+                "walk's key entirely and takes its widening with it.")
         self.assertEqual(
-            {(v, ".".join(k), was, tuple(added))
-             for v, k, was, added in widenings},
-            KNOWN_WIDENINGS,
+            walked,
+            expected,
             "the widening SET moved. Add the new widening to "
             "KNOWN_WIDENINGS with the words it adds — in the same commit "
             "that lands it, beside its ALLOWED_WEAKENINGS entry — or find "
             "the one that VANISHED: a re-statement that renames the tested "
             "expression (quoting the column, say) leaves this walk's key "
             "entirely and takes its widening with it.")
-        blocks = _authorization_comments()
         for version, key, before, added in widenings:
-            entry = blocks.get(version, "")
+            entry = authorization(version, ledgers) or ""
             missing = [w for w in added
                        if not re.search(rf"\b{re.escape(w)}\b", entry)]
+            ledger = ledgers.get(version)
             with self.subTest(migration=version, vocabulary=".".join(key)):
+                if ledger and "widening" in ledger["data"]:
+                    self.assertEqual(
+                        [], missing,
+                        f"{version} widens {'.'.join(key)} (stated at "
+                        f"{before}) with {missing}, and {ledger['path']} does "
+                        f"not name {'them' if len(missing) > 1 else 'it'} on a "
+                        "# line. L6 cannot tell a widening from a narrowing, so "
+                        "the ledger's # lines are the only place that can say "
+                        "which way the vocabulary moved: name the added "
+                        "word(s) there with the reason they are lawful, or do "
+                        "not land the widening.")
+                    continue
                 self.assertEqual(
                     [], missing,
                     f"{version} widens {'.'.join(key)} (stated at "
@@ -2294,6 +2588,72 @@ class TestMigrationCorpus(unittest.TestCase):
                     "that can say which way the vocabulary moved. Name "
                     "the added word(s) there with the reason they are "
                     "lawful, or do not land the widening.")
+
+    def test_each_LEDGER_FILE_is_read_whole_or_refused(self):
+        """Issue 990: a ledger that does not parse, names an unknown key,
+        holds a wrong type, hides text in a multi-line string or after a
+        value, has no migration of its stem, shares a version, or counts a
+        version the base sums already count is refused here by name."""
+        self.assertIsInstance(_ledgers(), dict)
+
+    def test_the_REGISTRIES_take_nothing_after_FROZEN_THROUGH(self):
+        """Issue 990: a version after FROZEN_THROUGH declares in its ledger
+        file, and a version declares each thing in one place."""
+        ledgers, refused = _ledgers(), []
+        for v in sorted(ALLOWED_WEAKENINGS):
+            if not _frozen(v):
+                refused.append(
+                    f"ALLOWED_WEAKENINGS holds {v}, above FROZEN_THROUGH: the "
+                    "registry is frozen; declare its weakenings in "
+                    f"{_ledger_path(v)} instead")
+            if v in ledgers and "weakenings" in ledgers[v]["data"]:
+                refused.append(
+                    f"{v} is declared twice: ALLOWED_WEAKENINGS holds it and "
+                    f"{ledgers[v]['path']} has weakenings; keep the ledger "
+                    "file and delete the ALLOWED_WEAKENINGS key")
+        for v in sorted({t[0] for t in KNOWN_WIDENINGS}):
+            if not _frozen(v):
+                refused.append(
+                    f"KNOWN_WIDENINGS holds a widening at {v}, above "
+                    "FROZEN_THROUGH: the registry is frozen; declare it as a "
+                    f"[[widening]] table in {_ledger_path(v)} instead")
+            if v in ledgers and "widening" in ledgers[v]["data"]:
+                refused.append(
+                    f"{v} is declared twice: KNOWN_WIDENINGS holds a widening "
+                    f"at it and {ledgers[v]['path']} has widening; keep the "
+                    "ledger file and delete the KNOWN_WIDENINGS tuple")
+        if refused:
+            self.fail("\n".join(refused))
+
+    def test_db_migrations_holds_only_MIGRATIONS_and_LEDGERS(self):
+        """Issue 990 (B8b): an entry the floor would not read is refused, not
+        passed over: a directory, a symbolic link, another extension, other
+        letter case."""
+        folder = pathlib.Path(__file__).resolve().parents[3] / "db" / "migrations"
+        stray = []
+        for entry in sorted(folder.iterdir()):
+            if entry.is_symlink():
+                kind = "a symbolic link"
+            elif entry.is_dir():
+                kind = "a directory"
+            elif not entry.is_file():
+                kind = "not a regular file"
+            elif not re.fullmatch(r"[0-9]{4}_[a-z0-9_]+\.(?:sql|ledger\.toml)",
+                                  entry.name):
+                kind = "a file of another name"
+            else:
+                continue
+            stray.append(
+                f"db/migrations/{entry.name} is {kind}. db/migrations holds "
+                "only regular files named NNNN_slug.sql or "
+                "NNNN_slug.ledger.toml, in lowercase. This test reads the "
+                "folder on disk, so a file git does not track (a .DS_Store, "
+                "say) is red on this machine while CI, which checks out "
+                "tracked files only, stays green: if git does not track it, "
+                "delete it; if it does, rename it or remove it in its own "
+                "change")
+        if stray:
+            self.fail("\n".join(stray))
 
     def test_rls_law_every_table(self):
         for p in MIGRATIONS:
@@ -2317,9 +2677,9 @@ class TestMigrationCorpus(unittest.TestCase):
                     f"{p.name}: L2 — {name} has no policy")
 
     def test_tuple_checks_match_the_model(self):
-        """H-5's own law at the schema boundary: 0003's CHECK lists must equal
-        the statespec enums byte-for-byte — the model is the source of truth,
-        and schema drift from it is refused here, not discovered in prod."""
+        """H-5's law at the schema boundary: the effective CHECK lists must
+        equal the statespec enums byte-for-byte. A later migration may
+        restate a named CHECK; the latest restatement is the effective law."""
         from packages.spine.statespec.model import (
             REOPENABLE, Aud, Base, Notice, Overlay, Protect, Resolve)
         sql = next(p for p in MIGRATIONS if p.name.startswith("0003")).read_text()
@@ -2337,7 +2697,19 @@ class TestMigrationCorpus(unittest.TestCase):
         self.assertEqual(check_list("prior_terminal"),
                          {b.value for b in REOPENABLE})
         self.assertEqual(check_list("status"), {a.value for a in Aud})
-        self.assertEqual(check_list("state"), {n.value for n in Notice})
+        # 0148 (EX1) widens the named notices CHECK. Resolve its latest complete
+        # restatement rather than comparing the current model to 0003's
+        # superseded definition or merely unioning the new word in a test.
+        state_check = check_list("state")
+        restatement = re.compile(
+            r"ALTER\s+TABLE\s+spine\.notices\s+ADD\s+CONSTRAINT\s+"
+            r"notices_state_check\s+CHECK\s*\(\s*state\s+IN\s*\("
+            r"\s*([^)]+)\)\s*\)", re.IGNORECASE | re.DOTALL)
+        for migration in MIGRATIONS:
+            match = restatement.search(strip_comments(migration.read_text()))
+            if match:
+                state_check = set(re.findall(r"'([a-z_]+)'", match.group(1)))
+        self.assertEqual(state_check, {n.value for n in Notice})
 
         # G5S3-5: the invariant expressions' embedded sets must also track
         # the model (TERMINALS in I2's base list; OVERLAY_LIVE in its overlay
@@ -2437,6 +2809,317 @@ class TestScratchReadinessWait(unittest.TestCase):
         self.assertEqual(tick, 90)
         self.assertEqual(
             out, "db-apply: ✗ the scratch `spine` database never answered\n")
+
+
+#: ISSUE 990's WITNESSES. Each case copies this module, the corpus and the
+#: harness into a temporary tree, plants one fault there and runs
+#: TestMigrationCorpus over that tree in a child process. The planted
+#: version is the copied corpus's highest plus one; every other version is
+#: read from this module's own registries, never written down.
+_WITNESS_MODULE = "packages/spine/tests/test_migrations.py"
+_WITNESS_COPIED = ("packages/__init__.py", "packages/spine/__init__.py",
+                   "packages/spine/tests/__init__.py",
+                   "packages/spine/tests/sqltext.py", "db/apply_harness.py")
+_W_AW = "ALLOWED_WEAKENINGS: dict[str, list[str]] = {\n"
+_W_KW = "KNOWN_WIDENINGS = {\n"
+_W_ALWAYS = "ALTER TABLE spine.events ENABLE ALWAYS TRIGGER zz_witness;\n"
+_W_RLS = "ALTER TABLE spine.events ENABLE ROW LEVEL SECURITY;\n"
+_W_DROP = "ALTER TABLE spine.events DROP CONSTRAINT zz_witness;\n"
+
+
+def _witness_sql(n: str, body: str = "") -> str:
+    return ("-- a witness migration, never applied\nBEGIN;\n" + body
+            + "INSERT INTO spine.schema_migrations (version, file_sha256)\n"
+            f"VALUES ('{n}', 'witness');\nCOMMIT;\n")
+
+
+def _witness_widen(n: str, *words: str) -> str:
+    """Its own vocabulary, stated as ('a') and restated with `words` added."""
+    lits = ", ".join(f"'{w}'" for w in ("a",) + words)
+    return (f"ALTER TABLE spine.zz_witness_{n} ADD CONSTRAINT zz_a "
+            "CHECK (kind IN ('a'));\n"
+            f"ALTER TABLE spine.zz_witness_{n} ADD CONSTRAINT zz_b "
+            f"CHECK (kind IN ({lits}));\n")
+
+
+def _witness_toml(vocabulary: str, stated_at: str, added) -> str:
+    return (f'[[widening]]\nvocabulary = "{vocabulary}"\n'
+            f'stated_at = "{stated_at}"\nadded = {json.dumps(list(added))}\n')
+
+
+def _witness_cases(ctx: dict) -> list:
+    """(id, plant, the sentence(s) it must be refused with, or None for OK).
+    A plant maps a path to its text, or to ("symlink", target); "@module"
+    holds (old, new) edits to the copied module."""
+    n, st = ctx["N"], ctx["stems"]
+    n1 = f"{int(n) + 1:04d}"
+    s = f"{n}_witness"
+    sql, led = f"db/migrations/{s}.sql", f"db/migrations/{s}.ledger.toml"
+    vocab = f"spine.zz_witness_{n}.kind"
+    plain, widen = {sql: _witness_sql(n)}, {sql: _witness_sql(n, _witness_widen(n, "b"))}
+    always, drop = {sql: _witness_sql(n, _W_ALWAYS)}, {sql: _witness_sql(n, _W_DROP)}
+    v1 = _witness_toml(vocab, n, ["b"])
+    frozen, weak, zero = max(ALLOWED_WEAKENINGS), min(ALLOWED_WEAKENINGS), min(MIGRATION_ZERO)
+    wide = min(t[0] for t in KNOWN_WIDENINGS)
+    fl, wl, zl, kl = (f"db/migrations/{st[v]}.ledger.toml" for v in (frozen, weak, zero, wide))
+    kw = sorted(t for t in KNOWN_WIDENINGS if t[0] == wide)
+    kw_text = ("# witness: " + " ".join(w for t in kw for w in t[3]) + "\n"
+               + "".join(_witness_toml(t[1], t[2], t[3]) for t in kw))
+
+    def bad(text):
+        return {**plain, led: text}
+
+    def table(stated_at, added, extra=""):
+        return bad(f'[[widening]]\nvocabulary = "{vocab}"\nstated_at = "{stated_at}"\n'
+                   f"added = {json.dumps(added)}\n{extra}")
+    count = f"{s}.sql carries 1 ENABLE ALWAYS TRIGGER; declare always_triggers = 1 in {led}"
+    moved = f"the widening SET moved at {led}:"
+    multi = f"{led} holds a multi-line string delimiter (''' or \"\"\")"
+    wn = f"{led} [[widening]] number 1"
+
+    def stray(path, kind):
+        return (f"{path} is {kind}. db/migrations holds only regular files "
+                "named NNNN_slug.sql or NNNN_slug.ledger.toml, in lowercase. This "
+                "test reads the folder on disk, so a file git does not track (a "
+                ".DS_Store, say) is red on this machine while CI, which checks "
+                "out tracked files only, stays green: if git does not track it, "
+                "delete it; if it does, rename it or remove it in its own change")
+    return [
+        ("H1", {"db/migrations/x/witness.txt": "witness\n"},
+         stray("db/migrations/x", "a directory")),
+        ("H2", {**plain, led: ("symlink", f"{s}.sql")},
+         stray(led, "a symbolic link")),
+        ("H3", {**plain, f"db/migrations/{s}.LEDGER.toml": "weakenings = []\n"},
+         (stray(f"db/migrations/{s}.LEDGER.toml", "a file of another name"),
+          f"db/migrations/{s}.LEDGER.toml is not a ledger name")),
+        ("H4", {**plain, f"db/migrations/{s}.ledger.tml": "weakenings = []\n"},
+         (stray(f"db/migrations/{s}.ledger.tml", "a file of another name"),
+          f"db/migrations/{s}.ledger.tml is not a ledger name")),
+        ("H5", {"db/migrations/README": "witness\n"},
+         stray("db/migrations/README", "a file of another name")),
+        ("A1", {**always, led: "always_triggers = 1\n"}, None),
+        ("A2", {**always, led: "always_triggers = 2\n"}, count),
+        ("A3", always, count),
+        ("A4", {sql: _witness_sql(n, _W_RLS), led: "enable_rls = 1\n"}, None),
+        ("A5", {fl: "always_triggers = 0\n"},
+         f"{fl} declares always_triggers, and {frozen} is counted only in "
+         "BASE_ALWAYS_TRIGGERS and BASE_ENABLE_RLS (the versions up to "
+         "FROZEN_THROUGH): delete always_triggers from it"),
+        ("A6", {zl: "weakenings = []\n"},
+         f"{zl} is a ledger for migration zero ({zero}), which is exempt "
+         "by name: delete it"),
+        ("A7", {sql: _witness_sql(n, _W_RLS)},
+         f"{s}.sql carries 1 ENABLE ROW LEVEL SECURITY; declare "
+         f"enable_rls = 1 in {led}"),
+        ("W1", {**drop, led: "# witness: the check is re-added stricter\n"
+                'weakenings = ["DROP CONSTRAINT"]\n'}, None),
+        ("W2", drop, f"{s}.sql: L6 — weakening shape(s) not declared in "
+         f"{led}: ['DROP CONSTRAINT'] vs []."),
+        ("W3", {**drop, led: 'weakenings = ["DROP POLICY"]\n'},
+         f"{s}.sql: L6 — weakening shape(s) not declared in {led}: "
+         "['DROP CONSTRAINT'] vs ['DROP POLICY']."),
+        ("W4", {**drop, "@module": [
+            (_W_AW, _W_AW + f'    "{n}": ["DROP CONSTRAINT"],\n')]},
+         f"ALLOWED_WEAKENINGS holds {n}, above FROZEN_THROUGH: the registry "
+         f"is frozen; declare its weakenings in {led} instead"),
+        ("W5", {wl: f"weakenings = {json.dumps(ALLOWED_WEAKENINGS[weak])}\n"},
+         f"{weak} is declared twice: ALLOWED_WEAKENINGS holds it and {wl} "
+         "has weakenings; keep the ledger file and delete the "
+         "ALLOWED_WEAKENINGS key"),
+        ("V1", {**widen, led: "# witness: b joins its vocabulary\n" + v1}, None),
+        ("V2", {**widen, led: "# witness: b\n" + _witness_toml(
+            vocab, f"{int(n) - 1:04d}", ["b"])}, moved),
+        ("V3", {**widen, led: "# witness: c\n" + _witness_toml(vocab, n, ["c"])},
+         moved),
+        ("V4", {sql: _witness_sql(n, _witness_widen(n, "b", "c")),
+                led: "# witness: b and c\n" + _witness_toml(vocab, n, ["c", "b"])},
+         f'{wn}: added must be sorted; write ["b", "c"]'),
+        ("V5", {**widen, led: "# witness: one word joins\n" + v1},
+         f"{n} widens {vocab} (stated at {n}) with ['b'], and {led} does not "
+         "name it on a # line"),
+        ("V6", {**widen, "@module": [
+            (_W_AW, _W_AW + "    # witness: b joins\n" + f'    "{n}": [],\n'),
+            (_W_KW, _W_KW + f'    ("{n}", "{vocab}", "{n}", ("b",)),\n')]},
+         f"KNOWN_WIDENINGS holds a widening at {n}, above FROZEN_THROUGH: the "
+         f"registry is frozen; declare it as a [[widening]] table in {led} "
+         "instead"),
+        ("V7", {kl: kw_text},
+         f"{wide} is declared twice: KNOWN_WIDENINGS holds a widening at it "
+         f"and {kl} has widening; keep the ledger file and delete the "
+         "KNOWN_WIDENINGS tuple"),
+        ("W6", {sql: _witness_sql(n, _W_DROP + _W_DROP),
+                led: 'weakenings = ["DROP CONSTRAINT"]\n'},
+         f"{s}.sql: L6 — weakening shape(s) not declared in {led}: "
+         "['DROP CONSTRAINT', 'DROP CONSTRAINT'] vs ['DROP CONSTRAINT']."),
+        ("V8", {**widen, led: "# witness: one word joins\n" + v1,
+                f"db/migrations/{n1}_witness.sql": _witness_sql(n1),
+                f"db/migrations/{n1}_witness.ledger.toml": "# witness: b\n"},
+         f"{n} widens {vocab} (stated at {n}) with ['b'], and {led} does not "
+         "name it on a # line"),
+        ("C1", {**plain, led: "# witness cites " + 'named="zz_no_such_probe"\n'},
+         f"['zz_no_such_probe'] are cited in {led} as the re-witness"),
+        ("C2", {**plain, led: "# witness cites " + f'named="{ctx["live"]}"\n'},
+         None),
+        ("L1", bad("weakenings = [\n"), f"{led} does not parse as TOML: fix its syntax"),
+        ("L2", bad("weakening = []\n"),
+         f"{led} names keys the ledger does not know: ['weakening']; the keys "
+         "are weakenings, always_triggers, enable_rls, widening"),
+        ("L3", bad('weakenings = "DROP CONSTRAINT"\n'),
+         f"{led}: weakenings must be a list of strings"),
+        ("L4", bad("always_triggers = true\n"),
+         f"{led}: always_triggers must be a whole number of 0 or more; found True"),
+        ("L5", bad("always_triggers = -1\n"),
+         f"{led}: always_triggers must be a whole number of 0 or more; found -1"),
+        ("L6", bad("weakenings = ['''DROP CONSTRAINT''']\n"), multi),
+        ("L17", {**drop, led: 'weakenings = [\n  "DROP CONSTRAINT",  # witness\n]\n'},
+         f"{led} line 2 carries a # after a value: put the reason on its own "
+         "# line"),
+        ("L7", bad("weakenings = []  # witness\n"),
+         f"{led} line 1 carries a # after a value: put the reason on its own "
+         "# line"),
+        ("L8", {f"db/migrations/{s}_orphan.ledger.toml": "weakenings = []\n"},
+         f"db/migrations/{s}_orphan.ledger.toml has no "
+         f"db/migrations/{s}_orphan.sql"),
+        ("L9", {**bad("weakenings = []\n"),
+                f"db/migrations/{s}_two.ledger.toml": "weakenings = []\n"},
+         f"{led} and db/migrations/{s}_two.ledger.toml are two ledgers for {n}"),
+        ("L10", table("12", ["b"]), f"{wn}: stated_at must be four digits"),
+        ("L11", table(n, []), f"{wn}: added must not be empty"),
+        ("L12", table(n, ["b", "b"]), f"{wn}: added names a word twice"),
+        ("L13", table(n, ["b"], 'reason = "x"\n'),
+         f"{wn} must hold exactly vocabulary, stated_at and added"),
+        ("L14", bad('weakenings = ["""DROP CONSTRAINT"""]\n'), multi),
+        ("L15", {**plain, f"db/migrations/{n}_Witness.ledger.toml": "weakenings = []\n"},
+         f"db/migrations/{n}_Witness.ledger.toml is not a ledger name"),
+        ("L16", bad('enable_rls = "1"\n'),
+         f"{led}: enable_rls must be a whole number of 0 or more; found '1'"),
+    ]
+
+
+def _witness_tree(dest: pathlib.Path) -> dict:
+    """Copies the corpus and the harness to `dest`; returns the context the
+    cases are computed from."""
+    root = pathlib.Path(__file__).resolve().parents[3]
+    for rel in _WITNESS_COPIED:
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / rel, dest / rel)
+    shutil.copytree(root / "db/migrations", dest / "db/migrations", symlinks=True)
+    stems = {p.name.split("_")[0]: p.name[:-len(".sql")]
+             for p in (dest / "db/migrations").glob("*.sql")}
+    live = sorted(set(re.findall(r'named=["\']([^"\']+)["\']',
+                                 (dest / "db/apply_harness.py").read_text())))
+    return {"N": f"{max(int(v) for v in stems) + 1:04d}", "stems": stems,
+            "live": live[0]}
+
+
+def _witness_targets() -> list:
+    """Every TestMigrationCorpus test but the tuple check, which imports the
+    state model; the copied tree holds no model and no plant touches 0003."""
+    return sorted(t for t in dir(TestMigrationCorpus) if t.startswith("test_")
+                  and t != "test_tuple_checks_match_the_model")
+
+
+def _witness_run(base: pathlib.Path, case, module_text: str, targets) -> tuple:
+    """-> (tests ran, the closing line, the whole output) for one case."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = pathlib.Path(tmp) / "tree"
+        shutil.copytree(base, tree, symlinks=True)
+        text = module_text
+        for old, new in case[1].get("@module", ()):
+            if text.count(old) != 1:
+                raise AssertionError(f"{case[0]}: the module edit is not unique")
+            text = text.replace(old, new)
+        (tree / _WITNESS_MODULE).write_text(text)
+        for rel, content in case[1].items():
+            if rel == "@module":
+                continue
+            (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+            if type(content) is tuple:
+                os.symlink(content[1], tree / rel)
+            else:
+                (tree / rel).write_text(content)
+        proc = subprocess.run(
+            [sys.executable, "-m", "unittest", "-v", *(
+                f"packages.spine.tests.test_migrations.TestMigrationCorpus.{t}"
+                for t in targets)],
+            cwd=tree, capture_output=True, text=True, timeout=600,
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    out = proc.stdout + proc.stderr
+    ran = re.search(r"^Ran (\d+) tests? in ", out, re.M)
+    end = re.search(r"^(OK|FAILED \([^)]*\))$", out, re.M)
+    return int(ran.group(1)) if ran else 0, end.group(1) if end else None, out
+
+
+class TestMigrationLedgerWitness(unittest.TestCase):
+    """Issue 990: a fault planted in a copy of the corpus meets its refusal,
+    and a correct ledger is admitted. Judged by the child's own output, never
+    by its return code: an ERROR is not a refusal."""
+
+    def test_each_planted_fault_meets_its_refusal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp) / "base"
+            cases = _witness_cases(_witness_tree(base))
+            text, targets = pathlib.Path(__file__).read_text(), _witness_targets()
+            self.assertEqual(len(cases), len({c[0] for c in cases}))
+            with concurrent.futures.ThreadPoolExecutor(8) as pool:
+                results = list(pool.map(
+                    lambda c: _witness_run(base, c, text, targets), cases))
+        for (cid, _plant, sentence), (ran, end, out) in zip(cases, results):
+            with self.subTest(case=cid):
+                self.assertGreaterEqual(ran, 1, out[-3000:])
+                if sentence is None:
+                    self.assertEqual("OK", end, out[-3000:])
+                    continue
+                self.assertRegex(end or "", r"^FAILED \(failures=\d+\)$",
+                                 out[-3000:])
+                for one in sentence if type(sentence) is tuple else (sentence,):
+                    self.assertIn(one, out, out[-3000:])
+
+
+def _ladder_refusal(map_path: pathlib.Path) -> str | None:
+    """The refusal when the map at `map_path` lets trust widen and classes a
+    ledger path on its ladder; None otherwise. road.tier is imported here,
+    never when this module is imported."""
+    from road import tier
+    m = tier.load_map(str(map_path))
+    path = "db/migrations/0999_x.ledger.toml"
+    klass = tier.classify(path, m)[0]
+    if m["trust"]["widening"] and klass in tier.LADDER_CLASSES:
+        return (f"{path} is classed {klass}, on trust's ladder, and [trust] "
+                "widening is on: a ledger holds a weakening's authorization, "
+                "which this file kept off the ladder as class FLOOR, so the "
+                "ledger path must be classed off the ladder (FLOOR, as this "
+                "file is) in road/path_map.toml before trust widens")
+    return None
+
+
+class TestLedgerOffTheTrustLadder(unittest.TestCase):
+    """Issue 990 (B9): a weakening's authorization moved from this file
+    (class FLOOR, never on trust's ladder) to db/** (class PRODUCT, on it).
+    Until the path map classes the ledger off the ladder, trust may not
+    widen."""
+
+    def test_a_LEDGER_is_off_the_ladder_while_trust_may_widen(self):
+        root = pathlib.Path(__file__).resolve().parents[3]
+        sentence = _ladder_refusal(root / "road" / "path_map.toml")
+        if sentence:
+            self.fail(sentence)
+
+    def test_the_restraint_refuses_a_map_whose_trust_widens(self):
+        root = pathlib.Path(__file__).resolve().parents[3]
+        text = (root / "road" / "path_map.toml").read_text()
+        self.assertEqual(1, text.count("\nwidening = false\n"))
+        with tempfile.TemporaryDirectory() as tmp:
+            widened = pathlib.Path(tmp) / "path_map.toml"
+            widened.write_text(text.replace("\nwidening = false\n",
+                                            "\nwidening = true\n"))
+            sentence = _ladder_refusal(widened)
+        self.assertIsNotNone(sentence)
+        self.assertTrue(sentence.startswith(
+            "db/migrations/0999_x.ledger.toml is classed "), sentence)
+        self.assertIn("must be classed off the ladder (FLOOR, as this file "
+                      "is) in road/path_map.toml before "
+                      "trust widens", sentence)
 
 
 if __name__ == "__main__":

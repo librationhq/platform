@@ -140,7 +140,9 @@ from packages.spine.notify.cascade import plan_channels
 # a second thing that can drift from what the approver actually signed.
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
-    EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch)
+    NOTICE_IN_FORCE, NOTICE_OPEN_FOR_HANDOFF, NOTICE_UNEXPIRED, EpochStale,
+    claim_for_send, proceed_to_wire, verify_hold_epoch)
+from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.reasons import has_visible_character
@@ -205,7 +207,8 @@ def _seal(cur, tenant_id, card_id, literal, payload):
 
 def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
           detail=None, provider_ref=None, wire=None, channel=None,
-          observed_attempt: tuple[datetime, int] | None = None, send_clock=None):
+          observed_attempt: tuple[datetime, int] | None = None, send_clock=None,
+          notice_id=None):
     """One honest state move + its seal, in ONE transaction; refuses when
     the row is not where the caller believed (the CAS discipline).
 
@@ -253,7 +256,17 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     it. A caller that passes none, as `record_dlr`'s webhook does, keeps
     the database's `now()` for both, as before: that fallback is the one
     database clock the no-own-clock witness admits here, and no send path
-    reaches it."""
+    reaches it.
+
+    **THE HANDOFF TAKES THE NOTICE'S PARENT LOCK (#483).** A move INTO
+    `sending` names its `notice_id` (or has it read off the row), locks the
+    notice's card and then the notice (`locking.lock_notice_parent`, the
+    order every ending takes), and lands only while that notice has not
+    ended and its expiry has not reached the database's clock
+    (`dispatch.NOTICE_OPEN_FOR_HANDOFF`). So the expiry sweeper and a wire
+    handoff are serialized: either the handoff lands first and its row is
+    `sending` when the notice ends, or the end lands first and nothing more
+    is handed to a wire."""
     stamp = "%(clock)s" if send_clock is not None else "now()"
     since, read_attempts = observed_attempt or (None, None)
     freeze_legs = ""
@@ -267,6 +280,24 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
             "WHERE f.tenant_id = %(t)s), false)")
     with conn.transaction():
         with conn.cursor() as cur:
+            if to == "sending" and notice_id is None:
+                # A caller that names only the row (the freeze witnesses do)
+                # is fenced all the same: the row's own notice is read off
+                # the row, and a row that is not there moves nothing.
+                cur.execute("SELECT notice_id::text FROM "
+                            "spine.delivery_projections WHERE tenant_id = %s "
+                            "AND delivery_id = %s", (tenant_id, delivery_id))
+                found = cur.fetchone()
+                notice_id = found[0] if found else None
+            if notice_id is not None:
+                # #483: the handoff, the wire's answer and a provider's
+                # callback each take the notice's parent lock, the lock the
+                # expiry's end holds, so an end and an answer are never
+                # interleaved: the record's order is the lock's order.
+                parent = lock_notice_parent(
+                    cur, tenant_id=tenant_id, notice_id=notice_id)
+                if parent.card_id != str(card_id):
+                    raise ValueError("delivery and locked notice disagree on card")
             cur.execute(
                 # kept one literal so the tenancy census sees tenant_id in it
                 ("UPDATE spine.delivery_projections SET state = %(to)s, "
@@ -279,6 +310,15 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                  " WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
                  "AND state = %(expect)s").replace("{stamp}", stamp)
                 + freeze_legs
+                # THE HANDOFF IS FENCED BY ITS NOTICE (#483): under the
+                # parent lock taken above, the row moves to `sending` only
+                # while its own notice has not ended and its expiry has not
+                # reached the database's clock, so a notice the sweeper
+                # ended hands nothing more to a wire.
+                + (" AND notice_id = %(n)s AND EXISTS (SELECT 1 FROM "
+                   "spine.notices n WHERE n.tenant_id = %(t)s "
+                   "AND n.notice_id = %(n)s AND " + NOTICE_OPEN_FOR_HANDOFF
+                   + ")" if to == "sending" else "")
                 # A sweep must still see the attempt it read, even when a
                 # later attempt has the same send timestamp.
                 + (" AND updated_at = %(since)s AND attempt_count = %(read_attempts)s"
@@ -286,7 +326,8 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                 {"to": to, "detail": detail, "ref": provider_ref,
                  "accept": list(_ACCEPT_STAMPED),
                  "t": tenant_id, "d": delivery_id, "expect": expect,
-                 "since": since, "read_attempts": read_attempts, "clock": send_clock})
+                 "since": since, "read_attempts": read_attempts, "clock": send_clock,
+                 "n": notice_id})
             if cur.rowcount != 1:
                 if to == "sending":
                     cur.execute(
@@ -299,7 +340,10 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                         raise EpochStale(
                             "the send FREEZE engaged mid-loop: this and "
                             "every remaining recipient stays honestly "
-                            "queued for `resume_send` after the thaw")
+                            "queued for `resume_send` after the thaw — or "
+                            "the notice ended or reached its own expiry "
+                            "(#483), and no wire handoff occurred; its end "
+                            "withdraws the queued rows")
                 from packages.spine.notify.dispatch import EpochStale
                 raise EpochStale(
                     f"delivery {delivery_id!r} was not in {expect!r} — "
@@ -598,6 +642,34 @@ NOT_ATTEMPTED_BOUND = timedelta(minutes=10)
 #: The fixed words such a row is failed with. No value is ever in them.
 NOT_ATTEMPTED_PAST_BOUND = ("not attempted: the provider could not be reached "
                             "for longer than the bound")
+
+
+#: THE REFUSAL A ROW'S TURN EARNS when its notice has ended, or its own expiry
+#: has reached the database's clock, before the wire is asked (#483 with
+#: #502). No value is ever in it.
+HANDOFF_CLOSED = ("the notice ended or reached its own expiry (#483) before "
+                  "this row's turn: no wire was asked and nothing was handed "
+                  "over; its end withdraws the queued rows")
+
+
+def _turn_is_open(conn, *, tenant_id, notice_id) -> None:
+    """**THE NOTICE'S TURN, ASKED BEFORE THE WIRE (#483 with #502).** The one
+    question the hand-over's own move asks under the notice's parent lock
+    (`dispatch.NOTICE_OPEN_FOR_HANDOFF`, the database's clock, the end's own
+    instant), asked first without the lock, so that a row whose notice has
+    already ended or expired never reaches the wire: no connection is
+    opened, nothing is moved or sealed, and the record never shows an
+    attempt that was not made. The move still asks it again under the lock:
+    a notice that expires between the opening and the move is refused there,
+    and the opened wire is closed unwritten. Raises `EpochStale` with
+    `HANDOFF_CLOSED`; the end (`lifecycle.expire_due_notices`) withdraws the
+    rows and owes their people."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM spine.notices n WHERE n.tenant_id = %s "
+                    "AND n.notice_id = %s AND " + NOTICE_OPEN_FOR_HANDOFF,
+                    (tenant_id, notice_id))
+        if cur.fetchone() is None:
+            raise EpochStale(HANDOFF_CLOSED)
 
 
 class NotFictional(ValueError):
@@ -1349,6 +1421,15 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         if budget is not None and budget.spent():
             counts["over_budget"] = counts.get("over_budget", 0) + 1
             continue
+        # **ONE TRANSITION, BOTH OBLIGATIONS (#483 with #502).** The row's
+        # turn at the wire asks, in this order: is its notice still open
+        # (not ended, its expiry not reached on the database's clock)? Only
+        # then the wire (#502: opened before the row moves, a send that never
+        # left is known first), and only then the move, which asks the
+        # notice again under its parent lock. Every path that hands a row to
+        # a wire (`run_send`, `resume_send`, `release_deferred`, and the
+        # bound's own move below) comes through here.
+        _turn_is_open(conn, tenant_id=tenant_id, notice_id=notice_id)
         # **ASK THE WIRE FIRST, THEN MOVE THE ROW (#502).** The schema has no
         # way back out of `sending` (0144), so a send that provably never
         # left must be known before the row moves: `opened` connects and
@@ -1375,11 +1456,11 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                 counts["failed"] += 1
                 _move(conn, tenant_id=tenant_id, card_id=card_id,
                       delivery_id=delivery_id, expect="queued", to="sending",
-                      send_clock=send_clock, **said)
+                      notice_id=notice_id, send_clock=send_clock, **said)
                 _move(conn, tenant_id=tenant_id, card_id=card_id,
                       delivery_id=delivery_id, expect="sending", to="failed",
-                      detail=NOT_ATTEMPTED_PAST_BOUND, send_clock=send_clock,
-                      **said)
+                      detail=NOT_ATTEMPTED_PAST_BOUND, notice_id=notice_id,
+                      send_clock=send_clock, **said)
                 continue
             # NOT ATTEMPTED: nothing was written. The row says why it waits
             # (`detail` is mutable; a same-state write is lawful) and stays
@@ -1395,7 +1476,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         try:
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="queued", to="sending",
-                  send_clock=send_clock, **said)
+                  notice_id=notice_id, send_clock=send_clock, **said)
         except BaseException:
             if wire_open is not None:
                 wire_open.close()  # the row could not move: nothing is written
@@ -1408,13 +1489,15 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             counts["failed"] += 1
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="sending", to="failed",
-                  detail=str(exc), send_clock=send_clock, **said)
+                  detail=str(exc), notice_id=notice_id, send_clock=send_clock,
+                  **said)
         except SendAmbiguous as exc:
             counts["ambiguous"] += 1
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="sending",
                   to="outcome_ambiguous", detail=str(exc),
-                  send_clock=send_clock, **said)
+                  notice_id=notice_id, send_clock=send_clock,
+                  **said)
         else:
             counts["accepted"] += 1
             # THE ACCEPT LANDS ON ITS OWN CHANNEL'S RUNG (§5.6a, via
@@ -1424,29 +1507,43 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="sending",
                   to=_ACCEPT_STATE[channel], provider_ref=ref,
-                  send_clock=send_clock, **said)
+                  notice_id=notice_id, send_clock=send_clock,
+                  **said)
     return counts
 
 
 def _activate(conn, *, tenant_id, notice_id) -> None:
     """dispatching → notice_active — the computed consequence (the
     module docstring's stated choice). Rowcount 0 is lawful ONLY when the
-    notice is already active; anything else refuses (the door's F6)."""
-    with conn.cursor() as cur:
+    notice is already active; anything else refuses (the door's F6).
+
+    **NOT PAST ITS OWN EXPIRY (#483).** Under the notice's parent lock, the
+    move lands only while the expiry has not reached the database's clock
+    (`dispatch.NOTICE_UNEXPIRED`): a dispatch the clock overtook is the
+    sweeper's to end `dispatch_expired`, and activating it would let the
+    next sweep end it `expired`, which ~~says the audience was served~~
+    **says the dispatch finished. Both ends serve the audience since #483's
+    design A (the founder's decision of 2026-11-24); what the refusal keeps
+    is reach and reason: only `dispatch_expired` seals the reach its end
+    proved and owes every other signed person a last inch under its own
+    reason.**"""
+    with conn.transaction(), conn.cursor() as cur:
+        lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
         cur.execute(
-            "UPDATE spine.notices SET state = 'notice_active' "
-            "WHERE tenant_id = %s AND notice_id = %s "
-            "AND state = 'dispatching'",
+            "UPDATE spine.notices n SET state = 'notice_active' "
+            "WHERE n.tenant_id = %s AND n.notice_id = %s "
+            "AND n.state = 'dispatching' AND " + NOTICE_UNEXPIRED,
             (tenant_id, notice_id))
         if cur.rowcount != 1:
             cur.execute("SELECT state FROM spine.notices WHERE "
                         "tenant_id = %s AND notice_id = %s",
                         (tenant_id, notice_id))
             got = cur.fetchone()
-            if not got or got[0] != "notice_active":
-                raise ValueError(
-                    "activation expected 'dispatching' and found "
-                    f"{got[0] if got else None!r}")
+            if got and got[0] == "notice_active":
+                return
+            raise ValueError(
+                "activation expected unexpired 'dispatching' and found "
+                f"{got[0] if got else None!r}")
 
 
 def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
@@ -2136,9 +2233,11 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
                 break
             return
         try:
+            # #483: under the notice's parent lock, so a callback and the
+            # expiry's end are serialized and the end's sealed reach is true
             _move(conn, tenant_id=tenant_id, card_id=str(card_id),
                   delivery_id=delivery_id, expect=state, to=to,
-                  detail=f"dlr:{status}")
+                  detail=f"dlr:{status}", notice_id=str(notice_id))
         except EpochStale as exc:
             # THE ROW MOVED UNDER US — re-read and re-decide against what
             # the winner wrote. `_move`'s own sentence names a resumer or
@@ -2242,6 +2341,10 @@ def mark_ambiguous(conn, *, tenant_id: str,
         stuck = cur.fetchall()
     swept = 0
     for delivery_id, card_id, since, attempts in stuck:
+        # No parent lock (#483), deliberately: `sending → outcome_ambiguous`
+        # neither leaves nor reaches the bar, and an expiry's end neither
+        # withdraws a `sending` row nor counts one as reach, so no order of
+        # the two can make that end's seal untrue.
         try:
             _move(conn, tenant_id=tenant_id, card_id=str(card_id),
                   delivery_id=delivery_id, expect="sending",
@@ -2376,12 +2479,22 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
             ref = None
         try:
             if ref:
+                # #483: ~~an accept puts the row AT the bar, which an
+                # expiry's end seals as the reach it proves
+                # (`reached_at_end`).~~ Since #512 (ruling 161) the
+                # provider's list is the provider's word: the accept lands at
+                # `dispatched` on both channels, BELOW the bar, so an
+                # expiry's end never seals it as reach. It still takes the
+                # notice's parent lock, as every wire answer does, so it
+                # lands wholly before that end or wholly after it and the
+                # record's order is the lock's order; only the carrier's
+                # report (`record_dlr`) puts an SMS row AT the bar.
                 _move(conn, tenant_id=tenant_id, card_id=str(card_id),
                       delivery_id=delivery_id, expect="outcome_ambiguous",
                       to=_ACCEPT_STATE[channel], provider_ref=ref,
                       detail="reconciled: the provider's message list holds "
                              "this send", wire=wires[channel], channel=channel,
-                      send_clock=now)
+                      send_clock=now, notice_id=str(notice_id))
                 counts["reconciled"] += 1
             elif since > retry_cutoff:
                 counts["waiting"] += 1
@@ -2474,19 +2587,26 @@ def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
     detail = (f"resent on ambiguity: no provider evidence within the "
               f"{window}-minute reconciliation window")
     with conn.transaction(), conn.cursor() as cur:
-        cur.execute("SELECT state FROM spine.notices WHERE tenant_id = %s "
-                    "AND notice_id = %s FOR SHARE", (tenant_id, notice_id))
+        cur.execute("SELECT n.state, " + NOTICE_UNEXPIRED + " FROM "
+                    "spine.notices n WHERE n.tenant_id = %s "
+                    "AND n.notice_id = %s FOR SHARE", (tenant_id, notice_id))
         notice = cur.fetchone()
         if notice is None or notice[0] not in ("dispatching",
                                                "notice_active"):
+            return "ended"
+        if not notice[1]:
+            # #483: its expiry reached the database's clock — the sweeper's
+            # to end, never a resend's to extend.
             return "ended"
         cur.execute(
             "UPDATE spine.delivery_projections SET state = 'queued', "
             "detail = %s, updated_at = %s WHERE tenant_id = %s "
             "AND delivery_id = %s AND state = 'outcome_ambiguous' "
-            "AND attempt_count = %s AND updated_at = %s",
+            "AND attempt_count = %s AND updated_at = %s "
+            "AND EXISTS (SELECT 1 FROM spine.notices n WHERE "
+            "n.tenant_id = %s AND n.notice_id = %s AND " + NOTICE_IN_FORCE + ")",
             (detail, send_clock, tenant_id, delivery_id, read_attempts,
-             read_since))
+             read_since, tenant_id, notice_id))
         if cur.rowcount != 1:
             return "raced"
         # `delivery.resent_on_ambiguity` is NOT staged here: 0130's trigger

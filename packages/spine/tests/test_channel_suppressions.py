@@ -252,6 +252,16 @@ class SuppressionMint(_ClockHeld, unittest.TestCase):
                         approver_ref="dean-rivera",
                         reason="the outage affects Q37 Hall")
         with self.conn.cursor() as cur:
+            # #483 (EX1): the send paths' expiry legs read the DATABASE's
+            # clock (`dispatch.NOTICE_UNEXPIRED`, the fence's own rule),
+            # while `run_send` stamps a missing expiry from the send clock,
+            # held here at NOW. That stamp is long past on the database's
+            # clock, so the notice carries its expiry BY CONSTRUCTION: one
+            # day ahead of the database's own clock, read in SQL (no read of
+            # the process clock), which `run_send`'s COALESCE keeps.
+            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
+                        "+ interval '1 day' WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T1, drafted["notice_id"]))
             cur.execute(
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
                 "payload_ref) VALUES (%s,'notice.dispatch',%s) "

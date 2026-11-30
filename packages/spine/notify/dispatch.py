@@ -141,6 +141,7 @@ import uuid
 
 import psycopg
 
+from packages.spine.statespec.model import NOTICE_TERMINAL
 from packages.spine.tenancy import assert_session_tenant
 
 #: §5.7's OWN list, quoted rather than summarised: *"approval row +
@@ -149,6 +150,36 @@ from packages.spine.tenancy import assert_session_tenant
 #: quotation of the law — the same ground `SEC_5_6_THRESHOLDS` stands on.
 EPOCH_COMPONENTS = ("approval", "freeze_state", "policy_cap",
                     "graph_release")
+
+#: **THE EXPIRY LEG, SPELLED ONCE, ON THE DATABASE'S CLOCK (#483).** A
+#: notice over alias `n` is still IN FORCE for a wire handoff, an
+#: activation or a resend while its own expiry has not reached the
+#: database's clock. The boundary is the same instant the expiry sweeper
+#: ends on (`lifecycle.expire_due_notices`: `expiry <= clock_timestamp()`),
+#: so the two can never both win: at `expiry == clock_timestamp()` the
+#: sweeper ends the notice and this refuses. `clock_timestamp()` and not
+#: `now()`: a long transaction must not keep a clock that has already
+#: passed. It lives HERE, beside this fence's own expiry legs, because
+#: `send.py`'s walked send paths read the beat's send clock and no clock of
+#: their own (`tests/test_send_clock.py`, whose docstring keeps the fence's
+#: expiry legs on the database's clock by rule); the send paths import it.
+NOTICE_UNEXPIRED = "(n.expiry IS NULL OR n.expiry > clock_timestamp())"
+#: …and in a state that may still send at all (0130's resend trigger reads
+#: the same two states as "still in effect"): the resend's belt.
+NOTICE_IN_FORCE = ("(n.state IN ('dispatching','notice_active') AND "
+                   + NOTICE_UNEXPIRED + ")")
+#: **THE WIRE HANDOFF'S LEG: NOT ENDED, NOT PAST ITS CLOCK.** A row moves
+#: `queued → sending` only while its notice has not reached a terminal state
+#: (`statespec.model.NOTICE_TERMINAL`, so `dispatch_expired` with the rest)
+#: and its expiry has not reached the database's clock. It does NOT demand
+#: `dispatching`: what may be handed over before that is the outbox fence's
+#: question (`claim_for_send`/`proceed_to_wire`), and the freeze witnesses
+#: drive this move on a bare fixture notice.
+NOTICE_OPEN_FOR_HANDOFF = (
+    "(n.state <> ALL (ARRAY["
+    + ",".join(f"'{t.value}'" for t in sorted(NOTICE_TERMINAL,
+                                             key=lambda t: t.value))
+    + "]) AND " + NOTICE_UNEXPIRED + ")")
 
 
 def _assert_connection_contract(conn) -> None:

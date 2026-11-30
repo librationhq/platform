@@ -709,44 +709,62 @@ def _expire(conn, *, tenant_id: str) -> dict:
     2026-08-08: *"a sweeper MAY expire a notice on the clock a human
     already set"*).
 
-    **THE OTHER HALF OF THE ARC-δ DOOR'S P1, AND IT IS ONLY A HALF.** The
-    fence now refuses to send past an expiry (`dispatch.py`, both legs);
-    this ENDS the notice so the refusal is not a permanent strand — an
-    active notice past its printed clock is *"its own small dishonesty"*,
-    and its held rows are withdrawn with the human's own clock cited. The
-    two are complementary and the split is by STATE: this sweeps
-    `notice_active`, the fence covers `approved` (a notice that never
-    dispatched is never swept, and that is exactly the shape the door
-    drove — an accumulate-then-wire-later apology).
+    **THE OTHER HALF OF THE ARC-δ DOOR'S P1.** The fence refuses to send
+    past an expiry (`dispatch.py`, both legs); this ENDS the notice so the
+    refusal is not a permanent strand, and its held rows are withdrawn with
+    the human's own clock cited. An active notice ends `expired` (served).
+    **Since #483 a `dispatching` notice whose clock passes before activation
+    ends too, `dispatch_expired`, ~~unserved~~ served (design A, the
+    founder's decision of 2026-11-24), every person its end did not show
+    reached owed a last inch:** before it, the sweep read only
+    `notice_active`, so a dispatch the clock overtook stayed `dispatching`
+    forever and nobody was asked to walk its last inch. The count rides out
+    as `dispatch_expired`, only when non-zero, so every exact
+    `{"expired": n}` this organ answered before still reads the same.
 
     **IT USES THE WALL CLOCK, NOT THE BEAT'S `now`, AND THAT IS NOT A
     DETAIL.** The beat's `now` is a DOMAIN input — `assess_and_draft`'s
-    impact window brackets it, and a witness or a replay legitimately
-    walks a fixture date. Enforcing a human's real-world deadline against
-    a fixture clock would expire live notices on a rehearsal's calendar.
-    So the sweeper reads the process clock and the fence reads the
-    database's; both are wall clocks, and a skew between them only decides
-    WHICH of the two refuses first — the notice is refused either way.
+    impact window brackets it, and a witness or a replay legitimately walks
+    a fixture date. Enforcing a human's real-world deadline against a
+    fixture clock would expire live notices on a rehearsal's calendar.
+    So the sweeper reads the process clock for an ACTIVE notice and the
+    fence reads the database's; both are wall clocks, and a skew between
+    them only decides WHICH of the two refuses first — the notice is refused
+    either way. **A `dispatching` notice is the exception (#483):** its end
+    races the activation and the wire handoff, which read the database's
+    clock, so its end reads that clock too (`expiry <= clock_timestamp()`,
+    inclusive), under the notice's parent lock, and the three cannot
+    disagree about one instant.
 
     **AND THE RIDE-BACK ASK'S HOUSEKEEPING RUNS FIRST, IN ITS OWN CATCH
     (2026-09-30; PR-135 A1; plan v3 §1.5b).** This organ is ungated, so an
-    ask no text can ever carry still ends here on every campus; first,
-    because `expire_due_notices` has no per-notice isolation and a raise
-    there must not starve it. Its report rides out under `ride_back` only
-    when non-zero, so every exact `{"expired": n}` this organ answered
-    before still reads the same.
+    ask no text can ever carry still ends here on every campus. Since #483
+    `expire_due_notices` also isolates each notice: a notice that refuses is
+    logged, counted as `expiry_refused`, and does not starve the rest. A
+    dispatching notice whose activation held the parent lock before its end
+    is no refusal: it is counted `activated_before_end` and ends on its own
+    clock at a later sweep. Each count, and the housekeeping's report under
+    `ride_back`, rides out only when non-zero.
     """
     try:
         asks = ride_back.housekeep(conn, tenant_id=tenant_id)
     except Exception as exc:  # noqa: BLE001 — the asks, never the notices
         asks = {"errors": [{"code": "housekeeping",
                             "error": type(exc).__name__}]}
+    failures, activated = [], []
     ended = expire_due_notices(conn, tenant_id=tenant_id,
-                               now=datetime.now(timezone.utc))
+                               now=datetime.now(timezone.utc), errors=failures,
+                               activated=activated)
     # COUNT ONLY: each entry names a notice and its ending, and the record
     # already carries every one (`notice.expired`, sealed). γ-D2's
     # log-shape question is RULED and this is its answer (C3-4).
-    return {"expired": len(ended), **({"ride_back": asks} if asks else {})}
+    active = sum(item["state"] == "expired" for item in ended)
+    preactive = len(ended) - active
+    return {"expired": active,
+            **({"dispatch_expired": preactive} if preactive else {}),
+            **({"activated_before_end": len(activated)} if activated else {}),
+            **({"expiry_refused": len(failures)} if failures else {}),
+            **({"ride_back": asks} if asks else {})}
 
 
 # ── organ 3: dispatch ────────────────────────────────────────────────────
@@ -2292,12 +2310,17 @@ def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
     brought to it in the same act. The record already carries who is owed
     (`restore_reach_tasks` + the sealed `restore_reach.opened`), and the
     console's gated `/escalations` is where a witnessed seat reads them.
+    An unreadable signed audience, need trace, or suppression meaning is
+    counted by notice; no task receives a guessed person, high-need mark,
+    or obligation, and other notices on the campus still sweep.
     """
     try:
         living = observe_standing_notices(conn, tenant_id=tenant_id, now=now)
     except Exception as exc:  # noqa: BLE001 — the comparison, never the reach
         living = {"errors": [{"notice_id": None, "error": type(exc).__name__}]}
-    tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id)
+    unreadable = []
+    tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id,
+                                     errors=unreadable)
     # `t["refused"]` rather than `.get` since F-09: `derive_unreached` sets
     # the key on EVERY row, so a missing one is now a real defect and should
     # raise here instead of silently counting as "not refused".
@@ -2305,6 +2328,8 @@ def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
            "standing": sum(1 for t in tasks
                            if not t.get("opened") and not t["refused"]),
            "refused": sum(1 for t in tasks if t["refused"])}
+    if unreadable:
+        out["unreadable_notices"] = len(unreadable)
     if any(living.get(k) for k in ("recorded", "parked", "unobservable",
                                    "errors", "enclosed")):
         out["living_audience"] = living

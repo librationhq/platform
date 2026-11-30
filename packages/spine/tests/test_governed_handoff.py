@@ -224,9 +224,11 @@ def handoff_owned_fake(case):
     tmp = tempfile.TemporaryDirectory(prefix='fictional-handoff-')
     case.addCleanup(tmp.cleanup)
     folder = Path(tmp.name).resolve()
-    store = str(uuid4())
-    path = initialize_fake_store(folder, store_uuid=store)
-    return path, GovernedHandoffFake(path, store_uuid=store)
+    held = tempfile.TemporaryDirectory(prefix='fictional-handoff-enrollment-')
+    case.addCleanup(held.cleanup)
+    enrollment = Path(held.name).resolve() / 'enrollment.json'
+    path, store = initialize_fake_store(folder, enrollment=enrollment)
+    return path, GovernedHandoffFake(path, store_uuid=store, enrollment=enrollment)
 
 
 @contextmanager
@@ -3288,10 +3290,12 @@ def cutc_fake(case, *, refused=()):
     from packages.spine.triage.handoff_fake import initialize_fake_store, GovernedHandoffFake
     tmp = tempfile.TemporaryDirectory(prefix='fictional-handoff-')
     case.addCleanup(tmp.cleanup)
-    store = str(uuid4())
-    path = initialize_fake_store(Path(tmp.name).resolve(), store_uuid=store,
-                                 refused_contact_refs=tuple(refused))
-    return path, GovernedHandoffFake(path, store_uuid=store)
+    held = tempfile.TemporaryDirectory(prefix='fictional-handoff-enrollment-')
+    case.addCleanup(held.cleanup)
+    enrollment = Path(held.name).resolve() / 'enrollment.json'
+    path, store = initialize_fake_store(Path(tmp.name).resolve(), enrollment=enrollment,
+                                        refused_contact_refs=tuple(refused))
+    return path, GovernedHandoffFake(path, store_uuid=store, enrollment=enrollment)
 
 
 def cutc_store(path, tenant):
@@ -3694,7 +3698,7 @@ class GovernedHandoffCutCOrganBoundaries(unittest.TestCase):
         out = cutc_beat(self, fake, 'fictional-cutc-w28')
         self.assertEqual(out.get('dispatch'), {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}, out)
         self.assertEqual(len(cutc_store(path, db_util.TENANT)[0]), 1)
-        for label, seam in (('subclass', lambda p, f: FictionalSubclass(p, store_uuid=f.store_uuid)),
+        for label, seam in (('subclass', lambda p, f: FictionalSubclass(p, store_uuid=f.store_uuid, enrollment=f.enrollment)),
                             ('look-alike', lambda p, f: FictionalLookAlike())):
             campus = self._second_tenant()
             with cutc_on(self, campus), self.subTest(seam=label):

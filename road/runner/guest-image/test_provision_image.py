@@ -1,5 +1,11 @@
+import base64
+import hashlib
 import json
+import os
+import shutil
+import stat
 import subprocess
+import sys
 from types import SimpleNamespace
 import tarfile
 from pathlib import Path
@@ -13,6 +19,52 @@ import recipe
 
 
 class ProvisionImageTests(unittest.TestCase):
+    def test_os_bootstrap_matches_authenticated_package_and_only_umoci_is_added_to_path(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            def download(stage, name, version, env, arch):
+                package = root / (name + '.deb')
+                package.write_bytes(('fictional signed ' + name).encode())
+                return package, {'version': version}
+
+            def extract(command, flag, package, target, **_):
+                self.assertEqual((command, flag), ('dpkg-deb', '--extract'))
+                executable = target / 'usr/bin' / package.stem
+                executable.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(package, executable)
+                executable.chmod(0o755)
+
+            with patch.object(provision, 'apt_environment', return_value={}), \
+                    patch.object(provision, 'download_apt', side_effect=download), \
+                    patch.object(provision, 'run', side_effect=extract), \
+                    patch.object(provision, 'release_hashes', return_value={}), \
+                    patch.object(recipe, 'verify_bootstrap', create=True) as verify:
+                env, _, _ = provision.collect_native_tools(root / 'native', {'PATH': '/usr/bin'})
+            verify.assert_called_once_with(recipe.sha(root / 'mmdebstrap.deb'))
+            tools = Path(env['PATH'].split(':')[0])
+            self.assertTrue((tools / 'umoci').is_file())
+            self.assertFalse((tools / 'mmdebstrap').exists())
+
+    def test_installed_bootstrap_refuses_changed_bytes_owner_or_mode(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            file = Path(scratch) / 'mmdebstrap'
+            file.write_bytes(b'fictional authenticated executable')
+            expected = recipe.sha(file)
+            with patch.object(recipe, 'MMDEBSTRAP', str(file), create=True):
+                for owner, mode, changed in ((0, stat.S_IFREG | 0o755, False),
+                                             (1000, stat.S_IFREG | 0o755, False),
+                                             (0, stat.S_IFREG | 0o775, False),
+                                             (0, stat.S_IFLNK | 0o755, False),
+                                             (0, stat.S_IFREG | 0o755, True)):
+                    with self.subTest(owner=owner, mode=mode, changed=changed):
+                        info = os.stat_result((mode, 0, 0, 1, owner, 0, 0, 0, 0, 0))
+                        with patch.object(Path, 'lstat', return_value=info):
+                            if owner == 0 and mode == stat.S_IFREG | 0o755 and not changed:
+                                recipe.verify_bootstrap(expected)
+                            else:
+                                with self.assertRaisesRegex(ValueError, 'installed Ubuntu mmdebstrap'):
+                                    recipe.verify_bootstrap('0' * 64 if changed else expected)
+
     def test_rejects_source_outside_protected_ancestry(self):
         with patch.object(provision, 'git', side_effect=subprocess.CalledProcessError(1, 'git')):
             with self.assertRaises(ValueError):
@@ -173,6 +225,51 @@ class ProvisionImageTests(unittest.TestCase):
             with self.subTest(override=override), self.assertRaises(ValueError):
                 provision.validate_npm_lock(lock(package | override))
 
+    def test_npm_cache_installs_locked_package_offline_with_isolated_configs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            build, inputs, account, restored = (root / name for name in ('build', 'inputs', 'account', 'restored'))
+            for path in (build, inputs, account, restored):
+                path.mkdir()
+            name = 'fictional-cache-package'
+            package = {'name': name, 'version': '1.0.0', 'scripts': {'install': 'node -e "process.exit(83)"'}}
+            source = root / 'source.json'
+            source.write_text(json.dumps(package))
+            tarball = root / 'fixture.tgz'
+            with tarfile.open(tarball, 'w:gz') as archive:
+                archive.add(source, arcname='package/package.json')
+            integrity = 'sha512-' + base64.b64encode(hashlib.sha512(tarball.read_bytes()).digest()).decode()
+            project = {'name': 'fictional-web', 'version': '1.0.0', 'devDependencies': {name: '1.0.0'}}
+            package_lock = {'lockfileVersion': 3, 'packages': {'': project, 'node_modules/' + name: {
+                'version': '1.0.0', 'dev': True, 'hasInstallScript': True, 'integrity': integrity,
+                'resolved': f'https://registry.npmjs.org/{name}/-/{name}-1.0.0.tgz'}}}
+            lock = json.dumps(package_lock).encode()
+            provision.validate_npm_lock(lock)
+            for cwd in (build, restored):
+                (cwd / 'package.json').write_text(json.dumps(project))
+                (cwd / 'package-lock.json').write_bytes(lock)
+            env = {'PATH': os.environ['PATH'], 'HOME': str(root), 'NPM_CONFIG_OFFLINE': 'true',
+                   'NPM_CONFIG_GLOBALCONFIG': str(root / 'empty-global.npmrc')}
+            # Seed only the fictional tarball, retaining npm's real integrity-checked cache format.
+            subprocess.run(['npm', 'cache', 'add', tarball, '--cache', build / 'npm-cache'], env=env, cwd=root, check=True)
+            tarball.unlink()
+            (account / '.npmrc').write_text('omit=dev\n')
+            (account / 'global.npmrc').write_text('dry-run=true\n')
+            real_run = provision.run
+            def run(*args, **kwargs):
+                if args[0] != sys.executable:  # Wheel downloads are outside this npm regression.
+                    return real_run(*args, **kwargs)
+            with patch.object(provision, 'run', side_effect=run):
+                provision.collect_dependencies(inputs, build, {**env, 'HOME': str(account),
+                                               'NPM_CONFIG_GLOBALCONFIG': str(account / 'global.npmrc')})
+            self.assertEqual(json.loads((build / 'node_modules' / name / 'package.json').read_bytes()), package)
+            with tarfile.open(inputs / 'npm-cache.tar.gz') as archive:
+                archive.extractall(restored / 'cache', filter='data')
+            subprocess.run(['npm', 'ci', '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
+                            '--cache', restored / 'cache'], env=env, cwd=restored, check=True)
+            self.assertEqual(json.loads((restored / 'node_modules' / name / 'package.json').read_bytes()), package)
+            self.assertEqual((build / 'package-lock.json').read_bytes(), lock)
+
     def test_snapshots_keep_signatures_and_use_reviewed_primary_keys(self):
         debian = 'D' * 40
         docker = 'E' * 40
@@ -187,6 +284,40 @@ class ProvisionImageTests(unittest.TestCase):
             self.assertEqual(sources.count('Check-Valid-Until: no'), 1)
             self.assertNotIn('Trusted: yes', sources)
             self.assertIn('https://snapshot.debian.org/archive/debian/20261121T000000Z/', sources)
+
+    def test_signed_by_uses_only_the_approved_primary_after_designated_revokers(self):
+        debian, docker, other = 'D' * 40, 'E' * 40, 'A' * 40
+        plan = {'apt_snapshot': '20261121T000000Z', 'debian_key_fingerprint': debian,
+                'docker_key_fingerprint': docker}
+        pub, sub = 'pub:-:4096:1:1::::::::', 'sub:-:4096:1:2::::::::'
+        def fpr(value):
+            return 'fpr:::::::::' + value + ':'
+        revoker = 'rvk:::1::::::' + other + ':80:'
+        debian_rows = [pub] + [revoker] * 5 + [fpr(debian), 'uid:::::::::fictional:', sub, fpr(other)]
+        docker_rows = [pub, fpr(docker), sub, fpr(other)]
+        armor = '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nfictional\n-----END PGP PUBLIC KEY BLOCK-----'
+        def sources(rows):
+            def run(tool, *args, **kwargs):
+                if tool == 'curl':
+                    Path(args[args.index('--output') + 1]).write_text(armor)
+                else:
+                    self.assertEqual((tool, args[-2]), ('gpg', '--show-keys'))
+                    listing = rows if args[-1].name == 'debian.asc' else docker_rows
+                    return SimpleNamespace(stdout='\n'.join(listing))
+            with tempfile.TemporaryDirectory() as folder, patch.object(provision, 'run', side_effect=run):
+                return provision.apt_sources(Path(folder), plan, {})
+
+        self.assertEqual(sources(debian_rows).count('Signed-By:\n -----BEGIN'), 2)
+        for rows in ([pub, revoker, fpr(other), sub, fpr(debian)],       # approved value is only a subkey
+                     [pub, revoker, sub, fpr(debian)],                  # no primary fingerprint
+                     [pub, revoker.replace(other, debian), fpr(other)], # approved value is only a revoker
+                     [pub, fpr(debian), pub, fpr(other)],               # additional primary
+                     [pub.replace('pub:-', 'pub:r'), fpr(debian)],       # revoked primary
+                     [pub, fpr(debian), fpr(other)],                    # ambiguous second fingerprint
+                     [fpr(other), pub, fpr(debian)],                    # orphan fingerprint
+                     [pub, 'uid:::::::::fictional:', fpr(debian)]):     # identity is not a key record
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, 'debian.*primary fingerprint'):
+                sources(rows)
 
     def test_authenticated_package_metadata_requires_one_exact_arm64_record(self):
         package = ('Package: docker-ce\nVersion: 5:29.5.0-1~debian.13~trixie\nArchitecture: arm64\n'

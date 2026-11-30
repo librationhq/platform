@@ -1,0 +1,532 @@
+"""#532, SLICE 1: A MEMBER'S STOP ALL IS OBEYED HOWEVER IT IS SPACED.
+
+Ruling 211: STOP ALL by text withholds a member's routine notices on every
+channel, and emergency alerts may still be sent. On main a text whose whole
+body is `STOP ALL` falls through to intake: it is filed as a report for a
+human and changes neither of her contact choices.
+
+The rule built here (`consent_commands.is_stop_all`): exactly two words of
+ASCII letters, STOP then ALL in any letter case, separated and surrounded only
+by space, tab, CR, LF or no-break space, optionally ending in one run of `.`
+and `!`. It is obeyed only when the tripwire and the reserved-word reading do
+not engage the text, and only on a fictional campus, because its reply is a
+DRAFT sentence the founder has not seated (ruling 201).
+
+Every act is a public entry: `POST /webhooks/sms/inbound`, and for the send
+side a signed-in seat's approval and `worker.beat` with fixed clocks passed
+in. What a stranger reads: the JSON answer, `spine.reports` and the intake
+overflow for the number, the live `spine.member_contacts` rows, the live
+`spine.channel_suppressions` rows, what each fake adapter was handed, the
+delivery rows and `spine.restore_reach_tasks`.
+
+Fixtures are fictional: example.edu mail, dialable 415-555-01xx numbers, each
+used once in this module.
+"""
+import os
+import pathlib
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import test_withdrawn_fallback as wf  # noqa: E402
+
+T1 = db_util.TENANT
+NOW = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc)
+
+# main's own words, written out, never read from the module under test
+SAFETY = "If this is an emergency, call 911 or campus safety now."
+STOP_ALL = {"reply": SAFETY + " If this number is registered for campus "
+            "notices, routine notices to you are now stopped by text and by "
+            "email. Emergency alerts may still be sent. Reply START to turn "
+            "routine texts back on. DRAFT \u2014 not seated",
+            "disposition": "consent", "emergency_redirect": False}
+MAIN_STOP = SAFETY + (" If this number is registered for campus notices, it "
+                      "is now opted out of routine texts; reply START to opt "
+                      "back in. Emergency alerts may still be sent.")
+MAIN_START = SAFETY + (" If this number is registered for campus notices, it "
+                       "is now opted in; reply STOP to opt out of routine "
+                       "texts.")
+MAIN_HELP = SAFETY + (" Campus notices: reply STOP to opt out, START to opt "
+                      "in. To report a campus issue, describe it in a "
+                      "message.")
+
+_LINES = iter(range(100, 200))
+
+
+def _number():
+    return f"+1415555{next(_LINES):04d}"
+
+
+class StopAllWebhook(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+
+    # ── fixture and reads ────────────────────────────────────────────
+    def _q(self, sql, *args):
+        with self.conn.cursor() as cur:
+            cur.execute(sql, args)
+            return cur.fetchall()
+
+    def _member(self, number=None):
+        """A member with live, opted-in rows: SMS on `number` (a fresh one by
+        default) and email."""
+        ref = f"sa-{wf._letters()}"
+        number = number or _number()
+        for channel, endpoint in (("sms", number),
+                                  ("email", f"{ref}@example.edu")):
+            self._q("INSERT INTO spine.member_contacts (tenant_id, "
+                    "member_ref, channel, endpoint, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,%s,%s,'sis.contacts',%s,%s) "
+                    "RETURNING contact_id", T1, ref, channel, endpoint,
+                    NOW - timedelta(hours=1), NOW)
+        return ref, number
+
+    def _post(self, number, body):
+        r = self.client.post("/webhooks/sms/inbound",
+                             json={"from_number": number, "body": body})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def _live(self, ref):
+        """Her live rows: {channel: (contact_id, endpoint, opted_out,
+        source)}."""
+        return {c: (str(i), e, o, s) for c, i, e, o, s in self._q(
+            "SELECT channel, contact_id, endpoint, opted_out, source FROM "
+            "spine.member_contacts WHERE tenant_id = %s AND member_ref = %s "
+            "AND superseded_at IS NULL", T1, ref)}
+
+    def _suppressed(self, number):
+        """The number's live SMS suppressions: [(suppressed, source)]."""
+        return self._q("SELECT suppressed, source FROM "
+                       "spine.channel_suppressions WHERE tenant_id = %s AND "
+                       "channel = 'sms' AND endpoint = %s AND superseded_at "
+                       "IS NULL", T1, number)
+
+    def _filed(self, number):
+        """Reports from the number, landed or queued past the damper's cap."""
+        return self._q(
+            "SELECT (SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
+            "AND reporter_ref = %s) + (SELECT count(*) FROM "
+            "spine.intake_overflow WHERE tenant_id = %s AND "
+            "payload->>'reporter_ref' = %s)", T1, number, T1, number)[0][0]
+
+    def _stopped(self, ref, number):
+        live = self._live(ref)
+        self.assertEqual(sorted(live), ["email", "sms"])
+        self.assertEqual((live["sms"][1], live["email"][1]),
+                         (number, f"{ref}@example.edu"), "an endpoint moved")
+        for channel, (_, _, opted_out, source) in live.items():
+            self.assertEqual((opted_out, source),
+                             (True, "member_sms_stop_all"), channel)
+        self.assertEqual(self._suppressed(number), [(True, "sms_stop_all")])
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.channel_suppressions WHERE tenant_id "
+            "= %s AND endpoint = %s", T1, f"{ref}@example.edu")[0][0], 0,
+            "her email address was suppressed: START cannot lift that, and "
+            "it outlives her")
+
+    # ── the witnesses ────────────────────────────────────────────────
+    def test_each_listed_form_is_obeyed_and_files_nothing(self):
+        """T1. Failure: a real STOP ALL, spaced, cased or punctuated as people
+        type it, is filed as a report and obeyed nowhere.
+
+        Construction: each listed form from its own member, who has live,
+        opted-in SMS and email rows. Surfaces: the whole JSON answer; the
+        number's reports; her live rows; the number's live suppression.
+        The edges of the list each have a form here and a body in T2: tab,
+        CR and no-break space around the words (obeyed) against an em space
+        or VT around them (a report); a mixed run of `.` and `!` (obeyed)
+        against two runs (a report).
+        RED ON MAIN: main answers `admitted` and files a report."""
+        forms = ("STOP ALL", "stop all", "Stop All", "Stop all", "sToP aLl",
+                 "STOP  ALL", "STOP\tALL", "STOP\nALL", "STOP\r\nALL",
+                 "STOP\u00a0ALL", " STOP ALL ", "\nstop all\n", "STOP ALL.",
+                 "Stop all!", "STOP ALL!!", "stop all .", "\tSTOP ALL\t",
+                 "\rSTOP ALL\r", "\u00a0STOP ALL\u00a0", "Stop all!.!")
+        for form in forms:
+            with self.subTest(form=form):
+                ref, number = self._member()
+                self.assertEqual(self._post(number, form), STOP_ALL)
+                self.assertEqual(self._filed(number), 0)
+                self._stopped(ref, number)
+
+    def test_a_text_that_is_not_exactly_the_command_is_handled_as_before(
+            self):
+        """T2. Failure: a report that contains the words, or a form outside
+        the rule, is obeyed as the command: she is stopped and no human sees
+        her report.
+
+        Construction: each body from its own member with live, opted-in rows.
+        Surfaces: the answer; her live rows; the number's suppressions; the
+        number's reports (landed, or queued past the damper's cap of 20 a
+        minute). GREEN ON MAIN BY CONSTRUCTION: main answers every body here
+        with a report (the control characters included: the webhook's text
+        rule refuses only a NUL and a lone surrogate).
+
+        THE RECOGNISER'S WITNESSES ARE `whole`: real reports with no tripwire
+        word and no reserved word that begin or end with the two words. They
+        post first, so they land before the damper's cap, and each must be
+        filed with main's reply, a card and the normal lane. Under each
+        sabotage the first assertion to fail is the disposition (`consent`)
+        of the body named:
+        - `"stop all" in body.lower()`, or only the first line, or the first
+          line when it alone is the command: the first-line body;
+        - the last two words: the last-words body;
+        - the last paragraph: the last-paragraph body.
+        The near-misses below them hold the edges of the bounded list
+        (punctuation, separators, white space at the ends, two runs).
+
+        THE SMOKE BODIES WITNESS THE ORDER, NOT THE RECOGNISER: each trips the
+        tripwire, which `sms_inbound` reads before any command, so they are
+        reports whatever `is_stop_all` answers. Sabotage: the `engages` guard
+        dropped (T3 is that guard's own witness)."""
+        whole = ("STOP ALL\nthe heater in room 12 is stuck on",
+                 "the heater in room 12 is stuck on, please stop all",
+                 "the heater in room 12 is stuck on\n\nSTOP ALL")
+        smoke = ("please stop all the smoke",
+                 "please stop all the smoke in the stairwell",
+                 "STOP ALL\nthere is smoke in room 12")
+        bodies = whole + smoke + (
+            "stop all the water leaking in room 12", "STOP-ALL", "STOP_ALL",
+            "STOP, ALL", "STOP ALL?", "STOP ALL TEXTS", "S T O P ALL",
+            "\uff33\uff34\uff2f\uff30 \uff21\uff2c\uff2c", "STOP\u3000ALL",
+            "STOP\x1fALL", "STOP\u200bALL", "\u017ftop all", "STOP ALL,",
+            "STOP ALL;", "STOP ALL:", "STOP\x0bALL", "STOP\x0cALL",
+            "\u2003STOP ALL\x0b", "STOP ALL. !")
+        for body in bodies:
+            with self.subTest(body=body):
+                ref, number = self._member()
+                before = self._live(ref)
+                out = self._post(number, body)
+                self.assertIn(out["disposition"], ("admitted", "queued"))
+                self.assertNotIn("DRAFT", out["reply"])
+                self.assertEqual(self._filed(number), 1)
+                self.assertEqual(self._live(ref), before)
+                self.assertEqual(self._suppressed(number), [])
+                if body in smoke:
+                    self.assertIs(out["emergency_redirect"], True)
+                if body in whole:
+                    self.assertEqual(out, {
+                        "reply": "Your report was received. " + SAFETY,
+                        "disposition": "admitted",
+                        "emergency_redirect": False})
+                    self.assertEqual(self._q(
+                        "SELECT r.content_text, r.intake_priority FROM "
+                        "spine.reports r JOIN spine.cards c ON c.tenant_id = "
+                        "r.tenant_id AND c.card_id = r.card_id WHERE "
+                        "r.tenant_id = %s AND r.reporter_ref = %s", T1,
+                        number), [(body, "normal")])
+
+    def test_the_tripwire_wins_over_a_recognised_form(self):
+        """T3. Failure: a future tripwire stem, or a future reserved word on
+        the SMS channel, that matches the words loses to the command, so a
+        danger text is swallowed.
+
+        Construction: `intake.tripwire_hit`, then `intake.reserved_word_hit`,
+        answers True for one post of `STOP ALL` each. Surfaces: the answer,
+        the number's reports, her live rows, the number's suppressions. GREEN
+        ON MAIN (a report there). Sabotage: drop the `engages` guard, or
+        give it the web's reading (no channel). First assertion expected to
+        fail: the disposition."""
+        for seam in ("tripwire_hit", "reserved_word_hit"):
+            with self.subTest(seam=seam):
+                ref, number = self._member()
+                before = self._live(ref)
+                with mock.patch("packages.spine.intake.intake." + seam,
+                                return_value=True):
+                    out = self._post(number, "STOP ALL")
+                self.assertIn(out["disposition"], ("admitted", "queued"))
+                self.assertIs(out["emergency_redirect"], True)
+                self.assertEqual(self._filed(number), 1)
+                self.assertEqual(self._live(ref), before)
+                self.assertEqual(self._suppressed(number), [])
+
+    def test_a_retried_stop_all_writes_once_and_answers_the_same(self):
+        """T4. Failure: a provider retry grows undeletable history, or the
+        second reply differs. Construction: three posts from one matched
+        member. Surfaces: every `member_contacts` row of hers and every
+        `channel_suppressions` row of the number (not only live ones); the
+        answers; the reports. RED ON MAIN."""
+        ref, number = self._member()
+
+        def counts():
+            return (self._q("SELECT count(*) FROM spine.member_contacts "
+                            "WHERE tenant_id = %s AND member_ref = %s",
+                            T1, ref)[0][0],
+                    self._q("SELECT count(*) FROM spine.channel_suppressions "
+                            "WHERE tenant_id = %s AND endpoint = %s",
+                            T1, number)[0][0])
+        first = self._post(number, "STOP ALL")
+        after_first = counts()
+        again = [self._post(number, form) for form in ("STOP ALL", "stop all")]
+        self.assertEqual(counts(), after_first)
+        self.assertEqual(after_first, (4, 1))
+        self.assertEqual([first] + again, [STOP_ALL] * 3)
+        self.assertEqual(self._filed(number), 0)
+        self._stopped(ref, number)
+
+    def test_an_unmatched_number_records_its_own_stop_and_answers_alike(self):
+        """T5. Failure: no member is behind the number, and the answer
+        crashes, reveals that the number is not registered, or records no
+        stop. Construction: STOP ALL from a number no member holds, and from
+        a matched member. Surfaces: both answers; the number's suppression;
+        `member_contacts` rows on that endpoint; the reports. RED ON MAIN."""
+        stranger = _number()
+        _, matched = self._member()
+        self.assertEqual(self._post(stranger, "STOP ALL"),
+                         self._post(matched, "STOP ALL"))
+        self.assertEqual(self._post(stranger, "Stop all"), STOP_ALL)
+        self.assertEqual(self._suppressed(stranger), [(True, "sms_stop_all")])
+        self.assertEqual(self._q("SELECT count(*) FROM spine.member_contacts "
+                                 "WHERE tenant_id = %s AND endpoint = %s",
+                                 T1, stranger)[0][0], 0)
+        self.assertEqual(self._filed(stranger), 0)
+
+    def test_stop_then_stop_all_stops_her_email(self):
+        """T6. Failure: she sends STOP, sees that email continues, sends
+        STOP ALL, and her email keeps coming while the reply says it stopped
+        (the `opted_out IS DISTINCT FROM` lookup finds nobody once her SMS row
+        is opted out). Surfaces: her live rows (the SMS row's id: not
+        rewritten); the answer; the reports. RED ON MAIN."""
+        ref, number = self._member()
+        self.assertEqual(self._post(number, "STOP")["reply"], MAIN_STOP)
+        sms = self._live(ref)["sms"]
+        self.assertEqual(sms[2:], (True, "member_sms_stop"))
+        self.assertEqual(self._post(number, "STOP ALL"), STOP_ALL)
+        live = self._live(ref)
+        self.assertEqual(live["sms"], sms, "her STOP row was rewritten")
+        self.assertEqual(live["email"][2:], (True, "member_sms_stop_all"))
+        self.assertEqual(self._filed(number), 0)
+
+    def test_only_live_holders_of_the_number_are_stopped(self):
+        """T7. Failure: the wrong people are stopped: an old number stops its
+        former holder, or one member's text stops an unrelated member.
+
+        Construction: A's SMS row for N1 is superseded by a live row for N2;
+        B holds N3; C and D both hold N4 live. STOP ALL from N1, then N4.
+        Surfaces: each member's live rows; N1's suppression. RED ON MAIN (N1
+        and N4 record nothing there; C and D stay opted in)."""
+        a, n1 = self._member()
+        n2 = _number()
+        self._q("UPDATE spine.member_contacts SET superseded_at = now() "
+                "WHERE tenant_id = %s AND member_ref = %s AND channel = 'sms' "
+                "RETURNING contact_id", T1, a)
+        self._q("INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, source, as_of, mirrored_at) VALUES "
+                "(%s,%s,'sms',%s,'sis.contacts',%s,%s) RETURNING contact_id",
+                T1, a, n2, NOW, NOW)
+        b, _ = self._member()
+        c, n4 = self._member()
+        d, _ = self._member(n4)
+        before = {m: self._live(m) for m in (a, b)}
+        self.assertEqual(self._post(n1, "STOP ALL"), STOP_ALL)
+        self.assertEqual(self._post(n4, "STOP ALL"), STOP_ALL)
+        self.assertEqual({m: self._live(m) for m in (a, b)}, before)
+        self.assertEqual(self._suppressed(n1), [(True, "sms_stop_all")])
+        for m in (c, d):
+            self._stopped(m, n4)
+
+    def test_on_a_campus_that_is_not_fictional_stop_all_is_handled_as_on_main(
+            self):
+        """T8. Failure: an unseated DRAFT reaches a real campus, or the
+        capability is half on. Construction: the campus's `synthetic` flag
+        off for the test (restored in `finally`, as `test_appeals` does).
+        Surfaces: the answer; the reports; her live rows; the suppressions.
+        GREEN ON MAIN. Sabotage: drop the `synthetic` check. First assertion
+        expected to fail: the disposition (`consent`)."""
+        ref, number = self._member()
+        before = self._live(ref)
+        self._q("UPDATE spine.tenants SET synthetic = false WHERE "
+                "tenant_id = %s RETURNING tenant_id", T1)
+        try:
+            out = self._post(number, "STOP ALL")
+        finally:
+            self._q("UPDATE spine.tenants SET synthetic = true WHERE "
+                    "tenant_id = %s RETURNING tenant_id", T1)
+        self.assertIn(out["disposition"], ("admitted", "queued"))
+        self.assertIs(out["emergency_redirect"], False)
+        self.assertTrue(out["reply"].startswith("Your report was received"))
+        self.assertNotIn("DRAFT", out["reply"])
+        self.assertEqual(self._filed(number), 1)
+        self.assertEqual(self._live(ref), before)
+        self.assertEqual(self._suppressed(number), [])
+
+    def test_every_other_carrier_keyword_answers_as_on_main(self):
+        """Failure: the new branch reaches the other carrier keywords: STOP
+        or STOPALL becomes STOP ALL (her email stopped unasked), or a
+        keyword's answer changes. Construction: each keyword from its own
+        member with both rows. Surfaces: the whole answer, against main's
+        words written out here; her live email row; the reports. GREEN ON
+        MAIN BY CONSTRUCTION. Sabotage: a recogniser that also accepts one
+        word, or `STOPALL`. First assertion expected to fail: that keyword's
+        answer."""
+        stop = {"reply": MAIN_STOP, "disposition": "consent",
+                "emergency_redirect": False}
+        start = dict(stop, reply=MAIN_START)
+        info = {"reply": MAIN_HELP, "disposition": "help",
+                "emergency_redirect": False}
+        cases = [(w, stop) for w in ("STOP", "STOPALL", "UNSUBSCRIBE",
+                                     "CANCEL", "END", "QUIT", " stop ")]
+        cases += [(w, start) for w in ("START", "UNSTOP", "YES")]
+        cases += [("INFO", info)]
+        for word, answer in cases:
+            with self.subTest(word=word):
+                ref, number = self._member()
+                self.assertEqual(self._post(number, word), answer)
+                self.assertEqual(self._filed(number), 0)
+                self.assertEqual(self._live(ref)["email"][2:],
+                                 (False, "sis.contacts"))
+        ref, number = self._member()
+        out = self._post(number, "HELP")
+        self.assertEqual(out["reply"], MAIN_HELP)
+        self.assertIn(out["disposition"], ("admitted", "queued"))
+        self.assertEqual(self._filed(number), 1)
+        self.assertEqual(self._live(ref)["email"][2:], (False, "sis.contacts"))
+
+
+class StopAllThenBeat(unittest.TestCase):
+    """The send side, unchanged by this slice, read through the worker's beat
+    (`test_first_channel_she_has`'s fixture)."""
+
+    _wf = wf.WithdrawnFallback.__dict__
+    setUpClass = _wf["setUpClass"]
+    _person, _sign_in, _approve = (_wf["_person"], _wf["_sign_in"],
+                                   _wf["_approve"])
+    _quiet_over, _tasks = _wf["_quiet_over"], _wf["_tasks"]
+    _db_now = _wf["_db_now"]
+
+    def _number(self):
+        return _number()
+
+    def _stopped_then_beat(self, *, open_emergency):
+        """One ordinary resident of a fresh space, with live `sms` and
+        `email`. She texts STOP ALL (after a danger text when
+        `open_emergency`); then a routine and an urgent notice for her space
+        are drafted and approved, and one beat runs outside quiet hours.
+
+        THE SEND CLOCK IS THE DATABASE'S NOW, READ ONCE AND PASSED IN, as
+        `test_sms_accept_is_dispatched` does: restore-reach closes an
+        accepted channel when its window has passed the database's `now()`
+        (`restore_reach._CLOSED`), so a send clock days away from it would
+        close the urgent notice's channels at once and open an
+        `unreached_timeout` task no person caused. Quiet hours are set away
+        from that instant, so the time of day decides nothing. Returns her ref, phone, the two notices, what each fake was
+        handed, and the delivery rows."""
+        tag = wf._letters()
+        space, ref = f"space-sa-{tag}", f"sa-{tag}"
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES (%s,%s,%s,%s,'space',"
+                "%s,'asserted_fact','{\"source_document\":\"plan.pdf\"}')",
+                (T1, wf.RELEASE, self.ontology, space, f"Stop Hall {tag}"))
+            phone = self._person(cur, ref, space)
+        texts = ["there is smoke in the stairwell"] if open_emergency else []
+        for body in texts + ["STOP ALL"]:
+            r = self.client.post("/webhooks/sms/inbound",
+                                 json={"from_number": phone, "body": body})
+            self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), STOP_ALL)
+        notices = {}
+        for urgency in ("routine", "urgent"):
+            with self.conn.cursor() as cur:
+                cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES"
+                            " (%s,'triaged') RETURNING card_id", (T1,))
+                card = str(cur.fetchone()[0])
+            notices[urgency] = assess_and_draft(
+                self.conn, tenant_id=T1, card_id=card, entities=[space],
+                owner_ref=wf.OWNER, now=NOW, urgency=urgency)["notice_id"]
+            self._approve(notices[urgency])
+        send = self._db_now()
+        self._quiet_over(send + timedelta(hours=4))
+        phones, mail = wf.Phones(), wf.Mail()
+        out = worker.beat(self.conn, tenant_id=T1, adapter=phones,
+                          email_adapter=mail, send_clock=send, now=send)
+        self.assertNotIn("dispatch", out["errors"], out["errors"])
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT notice_id, channel, state, detail FROM "
+                "spine.delivery_projections WHERE tenant_id = %s AND "
+                "recipient_ref = %s", (T1, ref))
+            rows = {(str(n), c): (s, d) for n, c, s, d in cur.fetchall()}
+        return ref, phone, notices, (phones.sent, mail.sent), rows
+
+    def _withholds_routine_sends_urgent(self, ref, phone, notices, sent, rows):
+        routine, urgent = notices["routine"], notices["urgent"]
+        email = f"{ref}@example.edu"
+        self.assertEqual(sent, ([phone], [email]),
+                         "each wire is handed her endpoint once, for the "
+                         "urgent notice alone")
+        for channel in ("sms", "email"):
+            self.assertEqual(rows[(routine, channel)],
+                             ("endpoint_suppressed", "opted_out"), channel)
+            self.assertEqual(rows[(urgent, channel)][0], "dispatched",
+                             channel)
+
+    def test_after_stop_all_the_beat_withholds_routine_and_sends_urgent(self):
+        """T9. Failure: her routine notices still go out, or her emergency
+        alert is silenced, and the human work the stop creates goes unseen.
+
+        Construction: `_stopped_then_beat`. Surfaces: what each fake adapter
+        was handed; her delivery rows; `spine.restore_reach_tasks`. RED ON
+        MAIN (STOP ALL is a report there; both notices reach both wires).
+
+        (c) is THE INTERIM PENDING THE FOUNDER'S ANSWER: one open task for
+        (the routine notice, her) with reason `endpoint_suppressed`, none for
+        the urgent one. That is today's restore-reach law
+        (`notify/restore_reach.py::_OBLIGATION_SURVIVES` reads `opted_out` as
+        still owed), pinned as the pull request's limit 1, not claimed as
+        right."""
+        ref, phone, notices, sent, rows = self._stopped_then_beat(
+            open_emergency=False)
+        self._withholds_routine_sends_urgent(ref, phone, notices, sent, rows)
+        self.assertEqual(self._tasks(notices["routine"]),
+                         {ref: [("endpoint_suppressed", False, True)]})
+        self.assertEqual(self._tasks(notices["urgent"]), {})
+
+    def test_a_stop_all_while_her_emergency_is_open_keeps_it_and_her_alert(
+            self):
+        """Failure: STOP ALL sent while her own danger report is open hides
+        that report, or silences the emergency alert for her space (ruling
+        211: emergency alerts may still be sent).
+
+        Construction: `_stopped_then_beat`, after she texts a danger report.
+        Surfaces: the number's reports and their cards' state; the fakes; her
+        delivery rows. RED ON MAIN (STOP ALL is filed as a second report)."""
+        ref, phone, notices, sent, rows = self._stopped_then_beat(
+            open_emergency=True)
+        self._withholds_routine_sends_urgent(ref, phone, notices, sent, rows)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT r.content_text, c.base FROM spine.reports r "
+                        "JOIN spine.cards c ON c.tenant_id = r.tenant_id AND "
+                        "c.card_id = r.card_id WHERE r.tenant_id = %s AND "
+                        "r.reporter_ref = %s", (T1, phone))
+            [(text, base)] = cur.fetchall()
+        self.assertEqual(text, "there is smoke in the stairwell")
+        self.assertNotIn(base, ("resolved_pending_proof", "resolved",
+                                "closed_unverified", "closed_not_campus",
+                                "merged"))
+
+
+if __name__ == "__main__":
+    unittest.main()

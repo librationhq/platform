@@ -34,12 +34,13 @@ from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
 from starlette.concurrency import run_in_threadpool
 
 from packages.spine import appeal, ride_back
+from packages.spine import consent_commands
 from packages.spine.api import receipt_door, session
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.intake import engages
-from packages.spine.intake.tripwire import tripwire_hit
+from packages.spine.intake.tripwire import spanish_entry_hit, tripwire_hit
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
                                         MalformedSeal,
@@ -315,6 +316,16 @@ SMS_EMERGENCY_REDIRECT = (
     "If this is an emergency, call 911 or campus safety now — do not "
     "wait for this channel. Your report was still received.")
 
+#: Ruling 348's bilingual DRAFT, added beneath the English above when a text
+#: trips a Spanish-tagged tripwire entry. Rendered only on a fictional campus
+#: (rulings 323 and 339, as 348 names them) and marked `NOT_SEATED`: the
+#: founder's to seat. LA-1's variant lookup (#522) takes them over.
+SMS_ES_REDIRECT = ("Si es una emergencia, llame ahora al 911 o a la seguridad "
+                   "del campus; no espere a este canal.")
+SMS_ES_RECEIVED = "Recibimos su reporte."
+SMS_ES_QUEUED = ("Recibimos su reporte y está en espera; todavía no se ha "
+                 "procesado.")
+
 #: The anti-oracle STOP confirmation: ONE text whether the number matched
 #: a member or not. A confirmation that varies is a member-directory
 #: lookup for anyone holding a phone.
@@ -336,6 +347,16 @@ SMS_START_REPLY = (SMS_SAFETY_LINE + " If this number is registered for "
 SMS_HELP_REPLY = (SMS_SAFETY_LINE + " Campus notices: reply STOP to opt "
                   "out, START to opt in. To report a campus issue, "
                   "describe it in a message.")
+#: DRAFT, NOT SEATED: the founder's sentence to seat (rulings 211 and 201).
+#: It renders only on a fictional campus, followed by the DRAFT mark
+#: (`receipt_door.NOT_SEATED`); on any other campus STOP ALL is off and the
+#: text is filed as a report, as before (issue 532).
+SMS_STOP_ALL_DRAFT = ("If this number is registered for campus notices, "
+                      "routine notices to you are now stopped by text and "
+                      "by email. Emergency alerts may still be sent. Reply "
+                      "START to turn routine texts back on.")
+SMS_STOP_ALL_REPLY = (f"{SMS_SAFETY_LINE} {SMS_STOP_ALL_DRAFT} "
+                      f"{receipt_door.NOT_SEATED}")
 # §5.1a's affirmative control, SMS-native: canon requires every intake
 # surface carry an always-present route to the safety-desk handoff
 # "regardless of keywords or model state" (SEC-4: keyword lists are
@@ -979,10 +1000,9 @@ def _appeal(body: ReportIn) -> ReportOut:
 LIVE_STATES = frozenset({"draft", "pending_approval", "approved",
                          "dispatching", "notice_active"})
 
-# The POST-DISPATCH endings — per `statespec/model.py` both are reachable
-# only from `notice_active`, so these are the two a page-holder can
-# lawfully meet. Each ends the notice for a DIFFERENT reason and the reader
-# is owed the real one; "expired" is not a polite synonym for "resolved".
+# The post-dispatch endings can reach a page-holder after activation, or
+# after expiry while a row was already sending. Each ends the notice for a
+# reason the reader is owed; "expired" is not a synonym for "resolved".
 #
 # The DRAFT-SIDE terminals are here too, and they say something different
 # ON PURPOSE. §5.9 (B-4) makes `withdrawn` and `rejected` alike reachable
@@ -1002,6 +1022,10 @@ OVER_STATES = {
     "rejected": "This notice was not approved, and a message should not "
                 "have gone out for it.",
 }
+# A dispatch can now expire before activation while an already-sending row
+# still returns a receipt. Reuse the existing accurate clock-ending words;
+# this maps a known terminal without authoring new member-facing copy.
+OVER_STATES["dispatch_expired"] = OVER_STATES["expired"]
 UNKNOWN_STATE = ("The status of this notice could not be determined, so "
                  "this page does not say whether it is still in effect.")
 #: The endings whose words stay on the page under their banner (#833): what
@@ -1009,7 +1033,10 @@ UNKNOWN_STATE = ("The status of this notice could not be determined, so "
 #: `rejected` are not here: their banners say a message should not have gone
 #: out, and the page does not carry on a message nobody should have sent; an
 #: unknown state is not here either, because its words would read as current.
-SHOWN_WHEN_OVER = frozenset({"notice_resolved", "expired"})
+#: `dispatch_expired` (#483) is here: the notice was approved and sent, and
+#: the clock a human set ended it, as it ends `expired`, whose banner it
+#: carries; she holds the message, and what it said stays under that banner.
+SHOWN_WHEN_OVER = frozenset({"notice_resolved", "expired", "dispatch_expired"})
 
 #: THE HAND'S DRAFTS FOR THE NOTICE PAGE (#833; ruling 201: a sentence false
 #: on main is corrected to a true draft by its owning unit without waiting).
@@ -1091,6 +1118,12 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     keyword = body.body.strip().upper()
+    # STOP ALL (issue 532): never when the tripwire or a reserved word
+    # engages the text, and only where the campus is fictional.
+    if (consent_commands.is_stop_all(body.body)
+            and not engages(body.body, SMS_CHANNEL)
+            and _sms_stop_all(tenant_id, body.from_number)):
+        return SmsInboundOut(reply=SMS_STOP_ALL_REPLY, disposition="consent")
     if keyword in ("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END",
                    "QUIT"):
         _sms_consent(tenant_id, body.from_number, opted_out=True)
@@ -1155,6 +1188,15 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
                         **reply_thread.provenance(threads, channel="sms"),
                         **({"sms_keyword": "HELP"}
                            if keyword == "HELP" else {})})
+        spanish = False
+        if spanish_entry_hit(body.body):
+            try:
+                with conn.cursor() as cur:
+                    spanish = ride_back._fictional(cur, tenant_id)
+            except psycopg.Error as exc:
+                logging.getLogger(__name__).warning(
+                    "sms: the campus flag could not be read (%s); the reply "
+                    "stays English", type(exc).__name__)
     disposition = ("admitted" if out["disposition"] == "admitted"
                    else "queued")
     if keyword == "HELP":
@@ -1180,6 +1222,10 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
         reply = SMS_EMERGENCY_REDIRECT + " " + received
     else:
         reply = received + " " + SMS_SAFETY_LINE
+    if redirect and spanish:
+        reply += ("\n" + SMS_ES_REDIRECT + " "
+                  + (SMS_ES_RECEIVED if disposition == "admitted"
+                     else SMS_ES_QUEUED) + " " + receipt_door.NOT_SEATED)
     return SmsInboundOut(reply=reply, disposition=disposition,
                          emergency_redirect=bool(redirect))
 
@@ -1339,6 +1385,25 @@ def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
                 # the source names the ENDPOINT's own act, stop from
                 # start, for the same reason the member row above does.
                 source="sms_stop" if opted_out else "sms_start")
+
+
+def _sms_stop_all(tenant_id: str, endpoint: str) -> bool:
+    """STOP ALL's one transaction (issue 532): the campus's `synthetic` flag
+    is read, and on a fictional campus `consent_commands.stop_all` writes
+    the act. False, with nothing written, anywhere else: its reply is an
+    unseated DRAFT, which cannot render there (ruling 201)."""
+    with _conn() as conn:
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT synthetic FROM spine.tenants WHERE "
+                        "tenant_id = %s", (tenant_id,))
+            row = cur.fetchone()
+            if row is None or row[0] is not True:
+                return False
+            consent_commands.stop_all(cur, tenant_id, endpoint)
+    return True
 
 
 @app.get("/n/{token}", response_class=HTMLResponse)
@@ -1755,9 +1820,9 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
     if expiry is None:
         validity = "No expiry was recorded for this notice."
     elif over_by_state is not None:
-        # The clock is NOT why this ended, so it is reported as the
-        # recorded fact it is — never as a validity window that outlived
-        # the notice.
+        # A terminal state's recorded expiry is a fact, never a validity
+        # window that outlived the notice. For dispatch_expired the clock
+        # also caused the ending; the banner above says that plainly.
         validity = f"Its recorded expiry was {esc(expiry)}."
     elif expired_by_clock:
         validity = f"This notice was valid until {esc(expiry)}."

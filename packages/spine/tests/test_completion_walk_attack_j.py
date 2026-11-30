@@ -19,7 +19,9 @@ from packages.spine.tests.walk_attack_case import (
     _terminal, _no_terminal, _confirm_calls, _first_confirm_not_written,
     _reconcile_dropping_answers, _read_in_8x, _b_draft_read_as_approved,
     _resolve_calls, _repeat_applied_again, _typed_line_read_away,
-    _queued_with_other_words, _beat, _beat_beside_a_reader_connection)
+    _queued_with_other_words, _beat, _beat_beside_a_reader_connection,
+    _derive_unreached, _clocks_end_hands_nobody)
+from packages.spine.notify import restore_reach
 
 
 class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
@@ -39,6 +41,10 @@ class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
         # (in this run because, with her contest held by no seat, 4c has no
         # seat to answer as: a spread run one cannot have)
         "4": "no seat holds it",
+        # (#483) EX1's promise itself, broken while 5.2a's beats run the
+        # sweep: the read and its STOP precondition stay sound, so 5.2 fails
+        # on its promise and on nothing before it
+        "5.2": "'dispatch_expired' not found in",
     }
     #: R5's non-promise break is R5a's: its observations are R5a's, and
     #: with none left it must print FAILED inside its mark, never NOT BUILT
@@ -90,6 +96,8 @@ class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
                 "0z.1", _queued_with_other_words, _submit)),
             mock.patch.object(console_api, "open_appeals", during(
                 "4", _contest_held_by_no_one, _open_appeals)),
+            mock.patch.object(restore_reach, "derive_unreached", during(
+                "5.2a", _clocks_end_hands_nobody, _derive_unreached)),
         ])
 
     def test_1_6_the_terminal_never_resolves(self):
@@ -126,6 +134,9 @@ class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
 
     def test_4_her_contest_held_by_no_one(self):
         self.assertBroke("4")
+
+    def test_5_2_the_clocks_end_hands_nobody_to_a_human(self):
+        self.assertBroke("5.2")
 
 
 if __name__ == "__main__":

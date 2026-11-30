@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 import recipe
 from artifact_metadata import REPOSITORY, WORKFLOW
 from database_image import database_ref, image_assignment
-from recipe import checked, digest, sha, write_json
+from recipe import GIT_ENV, checked, digest, git, sha, write_json
 
 
 SELECTION = 'road/runner/guest-image/selection.json'
@@ -27,7 +27,7 @@ KEYS = {'debian': 'https://ftp-master.debian.org/keys/archive-key-13.asc',
         'docker': 'https://download.docker.com/linux/debian/gpg'}
 IMAGES = {'python': 'docker.io/library/python', 'node': 'docker.io/library/node',
           'postgres': 'docker.io/pgvector/pgvector'}
-TOOLS = (*(name for name in recipe.TOOLS if name != 'mmdebstrap'), 'apt-get', 'apt-cache', 'dpkg-deb',
+TOOLS = (*recipe.TOOLS, 'apt-get', 'apt-cache', 'dpkg-deb',
          'curl', 'gpg', 'node', 'npm', 'skopeo', 'tar', 'newuidmap', 'newgidmap')
 NATIVE_PACKAGES = {'mmdebstrap': ('1.5.7-3', 'all'), 'umoci': ('0.4.7+ds-4', 'arm64')}
 DB_FILES = ('packages/spine/tests/db_util.py', 'db/apply_harness.py')
@@ -46,14 +46,6 @@ BLOBS = {OCI + 'config.v1+json': OCI + 'config.v1+json',
 
 def run(*args, env, **kwargs):
     return subprocess.run(args, check=True, env=env, **kwargs)
-
-
-GIT_ENV = {**recipe.BUILD_ENV, 'GIT_NO_LAZY_FETCH': '1', 'GIT_TERMINAL_PROMPT': '0',
-           'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null'}
-
-
-def git(repo, *args, env=GIT_ENV):
-    return run('git', '-C', repo, *args, env=env, stdout=subprocess.PIPE).stdout
 
 
 def hosted(revision, env):
@@ -75,7 +67,7 @@ def require_ancestor(repo, ref, head):
 
 
 def read_selection(repo, revision):
-    checked(not git(repo, 'status', '--porcelain', '--', 'road/runner/guest-image'), 'protected builder must be clean')
+    recipe.require_clean_builder(repo)
     raw = git(repo, 'show', f'{revision}:{SELECTION}')
     plan = json.loads(raw)
     checked(recipe.set_keys(plan, PACKAGE_FIELDS), 'invalid protected image selection')
@@ -288,10 +280,27 @@ def download_key(url, scratch, fingerprint, env):
     gpg.mkdir(mode=0o700, exist_ok=True)
     listing = run('gpg', '--batch', '--no-options', '--homedir', gpg, '--with-colons', '--show-keys', destination,
                   env=env, text=True, stdout=subprocess.PIPE).stdout.splitlines()
-    primary = [listing[i + 1].split(':')[9] for i, line in enumerate(listing)
-               if line.startswith('pub:') and i + 1 < len(listing) and listing[i + 1].startswith('fpr:')]
-    checked(sum(line.startswith('pub:') for line in listing) == 1 and primary == [fingerprint],
-            'public APT key differs from the approved primary fingerprint')
+    error = f'{label} APT key differs from the approved primary fingerprint'
+    checked(sum(line.startswith('pub:') for line in listing) == 1, error)
+    primary_verified = False
+    previous = None
+    for line in listing:
+        record = line.split(':')
+        kind = record[0]
+        # GnuPG emits designated revokers between a primary key and its fingerprint.
+        if kind == 'rvk' and previous == 'pub':
+            continue
+        if kind == 'pub':
+            checked(len(record) > 1 and record[1] != 'r', error)
+        elif kind == 'sub':
+            checked(primary_verified, error)
+        elif kind == 'fpr':
+            checked(previous in ('pub', 'sub') and len(record) > 9 and record[9], error)
+            if previous == 'pub':
+                checked(record[9] == fingerprint, error)
+                primary_verified = True
+        previous = kind
+    checked(primary_verified, error)
     armor = destination.read_text(encoding='ascii').strip()
     checked(armor.startswith('-----BEGIN PGP PUBLIC KEY BLOCK-----\n') and
             armor.endswith('\n-----END PGP PUBLIC KEY BLOCK-----'), 'expected one armored APT public key')
@@ -366,10 +375,13 @@ def collect_native_tools(stage, env):
     tools, records = stage / 'tools', {}
     for name, (version, architecture) in NATIVE_PACKAGES.items():
         package, records[name] = download_apt(stage, name, version, apt_env, architecture)
-        run('dpkg-deb', '--extract', package, tools, env=env)
-        executable = tools / 'usr/bin' / name
+        destination = stage / 'bootstrap-package' if name == 'mmdebstrap' else tools
+        run('dpkg-deb', '--extract', package, destination, env=env)
+        executable = destination / 'usr/bin' / name
         checked(executable.is_file() and not executable.is_symlink() and os.access(executable, os.X_OK),
                 'verified Ubuntu package lacks its builder executable')
+        if name == 'mmdebstrap':
+            recipe.verify_bootstrap(sha(executable))
     return {**env, 'PATH': str(tools / 'usr/bin') + ':' + env['PATH']}, records, release_hashes(stage)
 
 
@@ -402,8 +414,13 @@ def collect_dependencies(inputs, build, env):
     run(sys.executable, '-I', '-m', 'pip', '--isolated', 'download', '--index-url', 'https://pypi.org/simple',
         '--no-cache-dir', '--disable-pip-version-check', '--only-binary=:all:', '--require-hashes',
         '--dest', wheels, '-r', build / 'requirements.txt', env={**env, 'PIP_CONFIG_FILE': '/dev/null'})
+    # npm loads the user and global configs separately and rejects the same path for both.
+    user_config, global_config = build / 'npm-user.rc', build / 'npm-global.rc'
+    for config in (user_config, global_config):
+        config.touch(mode=0o600, exist_ok=False)
     run('npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org/',
-        '--cache', cache, env={**env, 'NPM_CONFIG_USERCONFIG': '/dev/null', 'NPM_CONFIG_GLOBALCONFIG': '/dev/null'}, cwd=build)
+        '--cache', cache, env={**env, 'NPM_CONFIG_USERCONFIG': str(user_config),
+                               'NPM_CONFIG_GLOBALCONFIG': str(global_config)}, cwd=build)
     run('tar', '-czf', inputs / 'wheelhouse.tar.gz', '-C', wheels, '.', env=env)
     run('tar', '-czf', inputs / 'npm-cache.tar.gz', '-C', cache, '_cacache', env=env)
 
@@ -426,7 +443,6 @@ def build(repo, output):
     checked(not missing, 'protected native builder tools unavailable: ' + ', '.join(missing))
     with tempfile.TemporaryDirectory(prefix='guest-provision-', dir=output.parent) as scratch:
         stage = Path(scratch)
-        recipe.run('unshare', '--user', '--map-root-user', '/usr/bin/true')
         recipe.filesystem_preflight(stage)
         isolated = stage / 'home'
         isolated.mkdir(mode=0o700)

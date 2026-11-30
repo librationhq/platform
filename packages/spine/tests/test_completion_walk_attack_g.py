@@ -32,7 +32,10 @@ class EveryStepItsBreakSecondRun(Breaks, unittest.TestCase):
         "2.1": "the door does not tell danger words from others",
         "6": "one-minute clock runs out in",
         "7": "card A's record is not all folded",
-        "5.2a": "'expired'",
+        # (#483: ~~"'expired'"~~: since EX1 a row still in flight at the
+        # apology's own expiry ends it `dispatch_expired`; with nothing
+        # expiring it stays `dispatching`, the falsified assertion)
+        "5.2a": "'dispatching' != 'dispatch_expired'",
         "0z.1": "the burst never queued a report",
     }
     SPREAD = {
@@ -43,6 +46,11 @@ class EveryStepItsBreakSecondRun(Breaks, unittest.TestCase):
         "3": "1.4's break, through 1.6: no closed words to read again",
         "0z": "0z.1's break: no report was queued",
         "0 (end)": "0z.1's break, through 0z: the intake worker never ran",
+        # (#483) 5.2 reads the follow-ups the apology's clock-ended dispatch
+        # leaves; with nothing expiring the dispatch never ends, so nobody
+        # is owed under `dispatch_expired`
+        "5.2": "5.2a's break: the apology's dispatch never ended, so no "
+               "follow-up opens under dispatch_expired",
         # (#640 with #651) 2.1's and 6's breaks change card B's history:
         # B is never held, so the approver's handoff on B is refused (2.3);
         # step 6 stops before the on-call answers B's escalation page and

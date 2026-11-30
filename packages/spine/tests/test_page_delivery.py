@@ -1058,6 +1058,7 @@ if __name__ == "__main__":
 # passes, the manual path is asked for and a witnessed seat records it.
 from datetime import datetime, timedelta  # noqa: E402
 
+from packages.spine.api import console_api  # noqa: E402
 from packages.spine.api.console_api import _FLAT_MISS_PAGE  # noqa: E402
 from packages.spine.api import oncall_roster  # noqa: E402
 from packages.spine.paging import acknowledge_page  # noqa: E402
@@ -1071,6 +1072,8 @@ MANUAL = "/api/console/pages/manual-required"
 WITH_BACKUP = {"primary_ref": ONCALL, "primary_endpoint": EP,
                "backup_ref": BACKUP, "backup_endpoint": EP_BACKUP}
 NO_BACKUP = {"primary_ref": ONCALL, "primary_endpoint": EP}
+#: A seat whose handle differs from the primary's only in letter case.
+ONCALL_CASED = ONCALL.upper()
 WORD = "page.manual_fallback_recorded"
 QUIET = {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0,
          "escalated": 0, "manual": 0, "failed": {}}
@@ -1162,6 +1165,14 @@ class Escalation(unittest.TestCase):
                     "(%s, 1, %s, %s, %s, 'fixture')", (B, slot, seat, endpoint))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
                         "contact_ref) VALUES (%s, 'pg2-b-oncall')", (B,))
+            # The paged seats of A can sign in (#547): the primary, the
+            # backup, and a seat whose handle differs only in letter case.
+            for handle in (ONCALL, BACKUP, ONCALL_CASED):
+                cur.execute(
+                    "INSERT INTO spine.operators (tenant_id, handle, "
+                    "display_name, password_hash) VALUES (%s, %s, %s, "
+                    "crypt(%s, gen_salt('bf')))",
+                    (A, handle, f"Seat {handle}", PW))
         cls._login(SEAT)
 
     @classmethod
@@ -2057,10 +2068,11 @@ class Escalation(unittest.TestCase):
                         "WHERE pid <> %s AND pid <> pg_backend_pid() "
                         "  AND wait_event_type = 'Lock' "
                         "  AND (query LIKE %s OR query LIKE %s OR "
-                        "query LIKE %s)",
+                        "query LIKE %s OR query LIKE %s)",
                         (holder.info.backend_pid, "%FOR UPDATE OF d, p%",
                          "%INSERT INTO spine.page_manual_fallbacks%",
-                         "%SELECT acked_at, stale_sealed_at FROM spine.pages%"))
+                         "%SELECT acked_at, stale_sealed_at FROM spine.pages%",
+                         "%UPDATE spine.pages SET acked_at%"))
                     seen = cur.fetchone()[0] > 0
         finally:
             holder.commit()
@@ -3118,6 +3130,108 @@ class Escalation(unittest.TestCase):
                          got["response"].text)
         self.assertEqual(self._escalation(page)[0][5], deadline)
         self.assertEqual(self._records(page), [(SEAT, "attempted")])
+
+    # ── W46-W48: two acknowledgements of one page (#547) ──────────────
+    def _ack(self, page):
+        return self.client.post(f"/api/console/pages/{page}/acknowledge",
+                                json={})
+
+    def _answered(self, page):
+        """The seat the page row names, and the card and actor of every
+        staged `page.acknowledged` for the page."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT acked_by FROM spine.pages WHERE "
+                        "tenant_id = %s AND page_id = %s", (A, page))
+            [(by,)] = cur.fetchall()
+        return by, [(card, payload["_actor"]) for card, payload
+                    in self._seal("page.acknowledged", "page_id", page)]
+
+    def _store_refusal(self, page):
+        """The store's own sentence for this answered page, asked of the
+        store itself (a refused acknowledgement writes nothing)."""
+        with self.assertRaises(ValueError) as refused:
+            acknowledge_page(self.conn, tenant_id=A, page_id=page,
+                             actor_ref="pg2-desk")
+        return str(refused.exception)
+
+    def _dispatched(self):
+        r = self.client.get("/api/console/dispatch")
+        self.assertEqual(r.status_code, 200, r.text)
+        return [p["page_id"] for p in r.json()["pages"]]
+
+    def _racing_ack(self, seat):
+        """A page paged to the primary and then to the backup (try 1 on
+        the page's own record), the primary's acknowledgement held
+        uncommitted, and `seat`'s POST waiting on the page's row lock."""
+        self._roster(WITH_BACKUP)
+        page, card = self._overdue()
+        self._beat(FakeWire())
+        self.assertEqual([t[1] for t in self._tries(page)], [1])
+        holder = self._held(acknowledge_page, page_id=page,
+                            actor_ref=ONCALL)
+        self._login(seat)
+        try:
+            got, seen = self._contend(holder, lambda: self._ack(page))
+        finally:
+            self._login(SEAT)
+        self.assertIsNone(got.get("exc"), "the route let an exception out")
+        self.assertEqual(got["r"].status_code, 409, got["r"].text)
+        return page, card, got["r"].json()["detail"], seen
+
+    # ── W46 ────────────────────────────────────────────────────────────
+    def test_w46_two_SEATS_acknowledging_AT_ONCE_commit_ONE_act_and_the_other_hears_the_STORES_sentence(self):  # noqa: E501
+        # The primary's acknowledgement is held uncommitted while the paged
+        # backup's waits on the page's row lock; when the first commits,
+        # the store's conditional write finds the page answered.
+        page, card, detail, seen = self._racing_ack(BACKUP)
+        self.assertEqual(self._answered(page),
+                         (ONCALL, [(card, {"type": "human", "ref": ONCALL})]))
+        self.assertIn("already acknowledged", detail)
+        self.assertEqual(detail, self._store_refusal(page))
+        self.assertNotIn(page, self._dispatched())
+        self.assertTrue(seen, "the second acknowledgement never waited")
+
+    # ── W47 ────────────────────────────────────────────────────────────
+    def test_w47_ONE_SEAT_acknowledging_TWICE_at_once_commits_ONE_act_and_is_told_it_was_HERS(self):  # noqa: E501
+        # A retry after a lost reply, or a double press: the seat's own
+        # second acknowledgement waits on her first, and is told that the
+        # act recorded is hers, never only that the page is answered.
+        page, card, detail, seen = self._racing_ack(ONCALL)
+        self.assertEqual(self._answered(page),
+                         (ONCALL, [(card, {"type": "human", "ref": ONCALL})]))
+        self.assertNotEqual(detail, self._store_refusal(page),
+                            "the seat was not told the act was its own")
+        self.assertEqual(detail,
+                         console_api.PAGE_ALREADY_ACKNOWLEDGED_BY_THIS_SEAT)
+        self.assertNotIn(page, self._dispatched())
+        self.assertTrue(seen, "the second acknowledgement never waited")
+
+    # ── W48 ────────────────────────────────────────────────────────────
+    def test_w48_ONLY_the_seat_that_ACTED_is_told_it_was_its_own_never_a_CASE_VARIANT_or_ANOTHER_seat(self):  # noqa: E501
+        self._roster(WITH_BACKUP)
+        page, card = self._overdue()
+        one = (ONCALL, [(card, {"type": "human", "ref": ONCALL})])
+        answers = {}
+        try:
+            for seat in (ONCALL, ONCALL, ONCALL_CASED, BACKUP):
+                self._login(seat)
+                r = self._ack(page)
+                answers.setdefault(seat, []).append(
+                    (r.status_code, r.json()))
+                self.assertEqual(self._answered(page), one)
+        finally:
+            self._login(SEAT)
+        store = {"detail": self._store_refusal(page)}
+        self.assertEqual(answers[ONCALL][0],
+                         (200, {"page_id": page, "acknowledged_by": ONCALL}))
+        self.assertNotEqual(answers[ONCALL][1], (409, store),
+                            "the seat was not told the act was its own")
+        self.assertEqual(answers[ONCALL][1], (409, {
+            "detail": console_api.PAGE_ALREADY_ACKNOWLEDGED_BY_THIS_SEAT}))
+        self.assertEqual(len(answers[ONCALL]), 2)
+        self.assertEqual(answers[ONCALL_CASED], [(409, store)])
+        self.assertEqual(answers[BACKUP], [(409, store)])
+        self.assertEqual(self._answered(page), one)
 
 
 if __name__ == "__main__":

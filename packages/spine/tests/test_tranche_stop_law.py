@@ -413,8 +413,8 @@ class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
                         "U5-published-degraded", "TRV-1"}
 
     @staticmethod
-    def _strip_docstrings(src):
-        """Every docstring out — module, class AND function.
+    def _fresh_scope_body(src):
+        """Strip docstrings and the legacy reassessment from the scope scan.
 
         ⟢ A DOOR'S N-1, TAKEN (2026-08-23): the first version split on the
         MODULE docstring alone, so function docstrings stayed in `body` and
@@ -426,7 +426,10 @@ class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
         defect class, one level up.** Now it is literally true."""
         import ast as _ast
         tree = _ast.parse(src)
-        spans = []
+        # The scope disclosure inventories observations the fresh runner
+        # grades. The legacy reassessment handles saved metadata and rows.
+        spans = [(n.lineno, n.end_lineno) for n in tree.body
+                 if isinstance(n, _ast.FunctionDef) and n.name == "legacy_saved_pass_assessment"]
         for node in _ast.walk(tree):
             if not isinstance(node, (_ast.Module, _ast.ClassDef,
                                      _ast.FunctionDef, _ast.AsyncFunctionDef)):
@@ -445,7 +448,7 @@ class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
         cls.runner_src = _SRC.read_text(encoding="utf-8")
         # A CLAIM must never satisfy a check about the code it claims about —
         # and a docstring at ANY level is a claim.
-        cls.body = cls._strip_docstrings(cls.runner_src)
+        cls.body = cls._fresh_scope_body(cls.runner_src)
         cls.doc = cls.runner_src.split('"""', 2)[1]
 
     def _reference_sites(self):

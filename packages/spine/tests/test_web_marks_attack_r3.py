@@ -4,15 +4,19 @@ The finding is a test that failed on 969d069e, driven through the guard's own en
 `web_marks.vitest_collect` and `web_marks.compare`, as the real-tree guard drives them. Every tree is planted in a
 temporary folder, never the real one, and holds fictional code only.
 
-FINDING OPEN (BLOCKING on 969d069e; OPEN from part one of the split, 35144771): vitest's own in-source tests
-(`if (import.meta.vitest) { const { it, expect } = import.meta.vitest; it(...) }`, vitest's documented form, typed by the `vitest/importMeta.d.ts` vitest 4.1.12
-ships) in a product script under `web/` never run, because `web/vitest.config.ts` has no `includeSource`, and
+FINDING, CURED in part two of the split (6e5becfd; BLOCKING on 969d069e, OPEN on part one): vitest's own
+in-source tests (`if (import.meta.vitest) { const { it, expect } = import.meta.vitest; it(...) }`, vitest's
+documented form, typed by the `vitest/importMeta.d.ts` vitest 4.1.12 ships) in a product script under `web/` never run, because `web/vitest.config.ts` has no `includeSource`, and
 the census says nothing: the script is not in scope, since `import.meta.vitest` is not one of the ways the
 reader knows a script uses vitest's API. On 969d069e `web_marks.py` said "A dead test cannot hide in product code
 by any route the reader knows ... the routes it does not know are A and B below"; part one withdrew that claim
 and names this route as open. It is OPEN, not BLOCKING, because the fault was there before the census (nothing
 ran or checked an in-source test), the census neither makes nor reaches it, and the change no longer claims
-product code. Its cure is part two's (decided on issue 976: an in-source test is refused, not allowed).
+product code. Part two cures it (decided on issue 976: an in-source test is refused, not allowed): every read
+of `import.meta.vitest`, and `import.meta` reached so that the field read is hidden, is refused. The tests stay
+as the witnesses of the cure; `ImportMetaRouteTest` holds three of its rules that the attack on part two found
+held by no test (a renamed or computed destructuring of `import.meta`, and a cast of `import.meta` that reads a
+lawful field).
 """
 import pathlib
 import tempfile
@@ -36,9 +40,9 @@ def _plant(files):
 
 
 class InSourceTestTest(unittest.TestCase):
-    """FINDING OPEN (issue 976): vitest's in-source tests in product code never run, and nothing says so.
+    """FINDING (issue 976), cured in part two: vitest's in-source tests in product code are refused.
 
-    The finding, as found on 969d069e (BLOCKING then; OPEN since part one withdrew the claim it broke).
+    What follows is the finding as found on 969d069e (BLOCKING then; OPEN on part one).
 
     Where: `packages/spine/tests/web_marks.py`, `census` and `_READER`. A script under `web/` that is not a test
     file is held to the test files' rules only if it "uses vitest's API": imports or re-exports from `vitest`,
@@ -75,13 +79,8 @@ class InSourceTestTest(unittest.TestCase):
             "import.meta.vitest?.test('labels a flood', () => { throw new Error('fictional defect') })\n"),
     }
 
-    @unittest.expectedFailure
     def test_an_in_source_test_that_never_runs_is_refused_or_named(self):
-        """FINDING OPEN (issue 976): vitest's in-source tests in product code never run, and nothing says so.
-
-        EXPECTED_FAILURE: the census takes import.meta.vitest for a use of vitest's API, so a test registered through it in a product script under web/, which web/vitest.config.ts does not collect, is refused (part two of the split of pull request 981, issue 976)
-        EXPECTED_FAILURE_PATH: packages/spine/tests/web_marks.py
-        """
+        """An in-source test in a product script, which vitest never runs, is refused or named by the comparison."""
         self._an_in_source_test_that_never_runs_is_refused_or_named()
 
     def _an_in_source_test_that_never_runs_is_refused_or_named(self):
@@ -108,6 +107,40 @@ class InSourceTestTest(unittest.TestCase):
                     said,
                     f"{product}: an in-source vitest test never runs, and neither the census nor the comparison "
                     "says a word")
+
+
+
+class ImportMetaRouteTest(unittest.TestCase):
+    """Rules of part two that no test held when it was attacked (issue 976): each break below survived the guard's
+    own module. A renamed or computed destructuring of `import.meta` is a read of `import.meta.vitest` (or hides
+    which field it reads), so the product script that holds one is refused; without the rule, an in-source test
+    written behind it never runs and nothing says so. A cast of `import.meta` that reads `env` is lawful, and must
+    not be taken for `import.meta` as a whole value."""
+
+    def test_a_renamed_or_computed_destructuring_of_import_meta_is_refused(self):
+        for code in ("const { vitest: vt } = import.meta as any\nexport const label = 'x'\n"
+                     "vt?.it('never runs', () => { throw new Error('fictional defect') })\n",
+                     "const { ['vi' + 'test']: vt } = import.meta as any\nexport const label = 'x'\n"
+                     "vt?.it('never runs', () => { throw new Error('fictional defect') })\n"):
+            with self.subTest(code=code):
+                holder, root = _plant({"web/src/console/product.ts": code,
+                                       "web/src/console/product.test.tsx": "it('runs', () => {})\n"})
+                with holder:
+                    census = web_marks.census(root, node_modules=NODE_MODULES)
+                refused = [r for r in census.refusals if r.path == "web/src/console/product.ts"]
+                self.assertTrue(refused, "a destructuring of import.meta that reaches vitest was not refused")
+                self.assertIn("line 1:", refused[0].words)
+
+    def test_a_cast_of_import_meta_that_reads_a_lawful_field_is_not_refused(self):
+        holder, root = _plant({
+            "web/src/console/settings.ts": (
+                "export const api = (import.meta as unknown as { env: Record<string, string> }).env.VITE_API\n"
+                "export const mode = (import.meta).env.MODE\n"
+                "export const icon = new URL('./icon.svg', (import.meta as ImportMeta).url).href\n"),
+            "web/src/console/settings.test.tsx": "it('runs', () => {})\n"})
+        with holder:
+            census = web_marks.census(root, node_modules=NODE_MODULES)
+        self.assertEqual([str(r) for r in census.refusals], [])
 
 
 if __name__ == "__main__":

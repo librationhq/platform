@@ -71,6 +71,7 @@ import json
 import logging
 import re
 import unicodedata
+import uuid
 from datetime import datetime
 
 import psycopg
@@ -624,9 +625,10 @@ _BACKLOG_COUNT_SQL = (
 # drain's landing, the drain's dead letter, the unchanneled sweep's dead
 # letter. Nothing is deleted; the runtime role cannot (0116).
 #
-# WHAT A DONE ROW KEEPS, and why none of it is hers: `overflow_id` and
-# `tenant_id` (identity and the RLS key); `priority` (the lane the law
-# sorted it in, which ruling 172 keeps until removal); `enqueued_at` and
+# WHAT A DONE ROW KEEPS, and why none of it is her words or her contact:
+# `overflow_id` and `tenant_id` (identity and the RLS key); `priority`
+# (the lane the law sorted it in, which ruling 172 keeps until removal);
+# `enqueued_at` and
 # `not_before` (the queue's own clocks); `drained_at` (the mark); and the
 # payload cut to the one key `source_channel` is GENERATED from, so the
 # column keeps naming the door it came through — only when that is a
@@ -635,7 +637,11 @@ _BACKLOG_COUNT_SQL = (
 # WHAT IS REMOVED: everything else in the payload — her words
 # (`content_text`), her contact (`reporter_ref`), her own "when"
 # (`occurred_at`), `provenance`, `verification_tier`, and an appeal's
-# `where`/`when`/`report_id`.
+# `where`/`when`/`report_id`, and a web row's `queued_report_id`.
+# ONE KEPT IDENTIFIER IS NOW ALSO HERS (#485): a web row reserved at
+# queueing has `overflow_id` equal to her report's id. That is an id and
+# not her words or her contact, and it is what lets her one reference lead
+# from the queue to her report.
 #
 # The `AND drained_at IS NULL` guard makes the mark happen ONCE: a row
 # another transaction finished first matches nothing, and the caller
@@ -864,7 +870,7 @@ def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
 def submit_report(conn, *, tenant_id: str, source_channel: str,
                   reporter_ref, verification_tier: str,
                   content_text: str, provenance: dict,
-                  occurred_at=None) -> dict:
+                  occurred_at=None, report_id=None) -> dict:
     """The damped intake door. Returns a disposition — NEVER a refusal.
 
     `admitted`  → the report landed on the sealed path immediately.
@@ -872,6 +878,15 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                   will land when drained. It is not lost, and the
                   reporter is owed an honest "received, not yet
                   processed" — which the surface must say.
+
+    THE QUEUED WEB REPORT'S ID (#485): a fresh `member_web` filing that
+    queues reserves its report's id here, so its `overflow_id` IS the id
+    the drain (or a re-admission) later files the report under; the
+    payload carries it as `queued_report_id`. `report_id` is a
+    re-admission's: the id the row reserved when it was first queued. It is
+    filed under that id when admitted, and when queued again it rides the
+    new row's payload, whose `overflow_id` the database picks (the finished
+    first row already holds the id). Nothing else reserves an id.
     """
     # Validate BEFORE anything is enqueued (door R2-2's root cause): the
     # overflow path used to accept unvalidated input, so the queue could
@@ -1025,7 +1040,8 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 reporter_ref=reporter_ref,
                 verification_tier=verification_tier,
                 content_text=content_text, provenance=provenance,
-                occurred_at=occurred_at, intake_priority=priority)
+                occurred_at=occurred_at, intake_priority=priority,
+                report_id=report_id)
             return {"disposition": "admitted", **out}
 
         payload = {
@@ -1048,6 +1064,13 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # other protected lane from the DEFERRAL.
         deferred = (burst > BURST["identical_tolerance"]
                     and priority == "normal")
+        # #485: the id her report will be filed under, fixed now (see the
+        # docstring). Only a fresh web filing reserves one and keys its row
+        # by it; a re-admission carries the id it already holds.
+        key = (uuid.uuid4() if report_id is None
+               and source_channel == "member_web" else None)
+        if report_id is not None or key is not None:
+            payload["queued_report_id"] = str(report_id or key)
         with conn.cursor() as cur:
             cur.execute(
                 # `source_channel` is GENERATED from the payload (0010)
@@ -1055,13 +1078,14 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 # the sweep and the drain can never disagree about what
                 # channel a row belongs to.
                 "INSERT INTO spine.intake_overflow "
-                "(tenant_id, payload, priority, not_before) "
-                "VALUES (%s, %s, %s, CASE WHEN %s THEN "
-                "now() + make_interval(secs => %s) END) "
+                "(overflow_id, tenant_id, payload, priority, not_before) "
+                "VALUES (COALESCE(%s::uuid, gen_random_uuid()), %s, %s, %s, "
+                "CASE WHEN %s THEN now() + make_interval(secs => %s) END) "
                 "RETURNING overflow_id",
-                (tenant_id, json.dumps(payload), priority, deferred,
+                (key, tenant_id, json.dumps(payload), priority, deferred,
                  BURST["window_seconds"]))
             overflow_id = cur.fetchone()[0]
+    # For a fresh web filing, `overflow_id` is the reserved report id.
     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
 
 
@@ -1181,7 +1205,10 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                             # 4784's A8: against a fresh check of the HOLD
                             # since EM-2 — the tripwire, or on a text a
                             # reserved word, ruling 127; W5 witnesses it.)
-                            intake_priority=priority)
+                            intake_priority=priority,
+                            # #485: the id the row reserved when it was
+                            # queued; a row queued before then has none.
+                            report_id=payload.get("queued_report_id"))
                     with conn.cursor() as cur:
                         # census W1 — MARKED AND SCRUBBED, never deleted
                         # (ruling 160), in the same transaction as the
@@ -1350,6 +1377,24 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
 INTAKE_SOURCE = "spine.intake_overflow"
 
 
+def _readmit_origin_time(conn, tenant_id: str, locator: object, quarantined_at: datetime) -> datetime:
+    """Use the finished queue row while retention still preserves its original clock."""
+    if not isinstance(locator, str):
+        return quarantined_at
+    try:
+        overflow_id = uuid.UUID(locator)
+    except ValueError:
+        return quarantined_at
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT enqueued_at FROM spine.intake_overflow "
+            "WHERE tenant_id = %s AND overflow_id = %s AND drained_at IS NOT NULL",
+            (tenant_id, overflow_id))
+        row = cur.fetchone()
+    return row[0] if row else quarantined_at
+
+
 def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                         operator_ref: str, reason: str) -> dict:
     """**A NAMED HUMAN PUTS A DESTROYED REPORT BACK** (founder ruling C4-3,
@@ -1398,18 +1443,12 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
         The one thing worse than a destroyed report is a destroyed report
         marked handled.
 
-    **WHEN THE PERSON REPORTED IS NOT IN THE RECORD, AND THIS DOES NOT
-    INVENT IT.** Both writers copy the overflow row's `payload` and drop its
-    `enqueued_at`; the payload never carried one. §5.0's rule is *"`time` is
-    the channel's own timing where it has one; when the channel gives none,
-    the received moment IS the time"* — so where the reporter's channel
-    supplied a `provenance.time` it survives UNTOUCHED, and where it did not
-    this fills the quarantine row's own `created_at`: the earliest moment
-    about this payload the record can prove. That is an UPPER bound on when
-    the person actually reported (later than the truth, never earlier) and it
-    is strictly better than the alternative of letting `intake_report`
-    default it to `now()`, which would erase the whole dwell. Named as a
-    bound rather than presented as the reporter's moment.
+    A channel-supplied provenance time survives re-entry. When it is absent,
+    the quarantine envelope's overflow ID identifies the original queue row.
+    A finished row in this tenant supplies its enqueue time. Both database
+    timestamps record transaction starts, so overlapping writers can put the
+    quarantine timestamp first. An unusable locator or a removed row leaves
+    the quarantine creation time as the available receipt.
 
     **AND SINCE C5-7 THE REVERSAL IS IN THE SEALED CHAIN, NOT ONLY ON THE
     ROW** (the fifth council, 2026-08-14: *"a named human's reversal of the
@@ -1550,15 +1589,27 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 "to re-admit — the envelope is a shape this repo did not "
                 "write, and guessing a report out of it is exactly the "
                 "invention this act refuses")
-        # §5.0's own fill, done with the truest moment the record holds. The
-        # reporter's channel time survives untouched where it exists; where
-        # it does not, the quarantine's own clock is an upper bound on when
-        # we received it — see the docstring. Copied, never mutated in place:
-        # a rollback rolls back the DATABASE, not this dict (fold.py's F4).
+        # Carry the original receipt when available. Keep the envelope's
+        # provenance unchanged if the re-entry rolls back.
         provenance = payload.get("provenance")
         if isinstance(provenance, dict):
             provenance = dict(provenance)
-            provenance.setdefault("time", quarantined_at.isoformat())
+            if provenance.get("time") is None:
+                origin = _readmit_origin_time(conn, tenant_id, row_.get("overflow_id"), quarantined_at)
+                provenance["time"] = origin.isoformat()
+        # #485: the report id the row reserved when it was queued, so the
+        # re-admitted report is the one her reference names. A value that
+        # is not an id is refused like the shapes above, and the row stays
+        # open.
+        reserved = payload.get("queued_report_id")
+        if reserved is not None:
+            try:
+                reserved = uuid.UUID(reserved)
+            except (TypeError, ValueError, AttributeError):
+                raise ValueError(
+                    f"quarantined row {quarantine_id!r} names a reserved "
+                    "report id that is not an id, so it cannot be filed "
+                    "under the id it was given") from None
         out = submit_report(
             conn, tenant_id=tenant_id,
             source_channel=payload.get("source_channel"),
@@ -1566,7 +1617,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             verification_tier=payload.get("verification_tier"),
             content_text=payload.get("content_text"),
             provenance=provenance,
-            occurred_at=payload.get("occurred_at"))
+            occurred_at=payload.get("occurred_at"), report_id=reserved)
         # ── C5-7 · THE REVERSAL ENTERS THE CHAIN ─────────────────────────
         # Staged INSIDE the same transaction as the CAS and the re-entry, so
         # the row's reconciliation, the report's arrival and the record of

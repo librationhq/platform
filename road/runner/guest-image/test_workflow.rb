@@ -13,8 +13,16 @@ conditions = job.fetch('if').delete_prefix('${{').delete_suffix('}}').split('&&'
 raise 'wrong protected route' unless conditions == ["github.event_name == 'push'", "github.repository == 'librationhq/platform'",
   'github.event.repository.private', "github.ref == 'refs/heads/main'", 'github.ref_protected']
 steps = job.fetch('steps')
+package = steps.first
+raise 'install the pinned Ubuntu package before source or actions run' unless package.keys.sort ==
+  %w[name run working-directory] && package['working-directory'] == '/' && package['run'].lines.map(&:strip) == [
+    'apt=(/usr/bin/sudo -n /usr/bin/apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)',
+    '"${apt[@]}" -o APT::Update::Error-Mode=any update',
+    '"${apt[@]}" --yes --no-remove --no-install-recommends install mmdebstrap=1.5.7-3',
+  ]
+raise 'only system package installation uses sudo' if steps.drop(1).any? { |step| step['run'].to_s.match?(/\bsudo\b/) }
 raise 'expected one credential step' unless steps.count { |step| step.fetch('env', {}).key?('PLATFORM_BUILDER_GIT_ACCESS') } == 1
-raise 'expected unpersisted checkout credential' unless steps.first.fetch('with').fetch('persist-credentials') == false
+raise 'expected unpersisted checkout credential' unless steps.fetch(1).fetch('with').fetch('persist-credentials') == false
 upload = steps.find { |step| step['id'] == 'image' }.fetch('with')
 raise 'expected an immutable content-bound artifact name' unless upload['name'] ==
   'libration-guest-image-${{ github.sha }}-${{ github.run_attempt }}-${{ steps.build.outputs.inner_sha256 }}'

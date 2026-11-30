@@ -797,7 +797,12 @@ a card sub-object with its own lifecycle** (mirrored by the protect track's
 `guiding` state, §5.9): `draft → pending_approval → {approved | withdrawn |
 rejected} `; `approved → dispatching →
 notice_active(expiry clock) ⟲ update_due/updated/corrected → expired |
-notice_resolved` — **`withdrawn`** (drafter abandons pre-approval) and
+notice_resolved`, and `dispatching → dispatch_expired` when the notice's own
+expiry reaches the database's clock before its dispatch finished (#483: the
+same sweeper and the same `notice.expired` literal, its seal naming the
+deliveries at the bar at that end as `reached_at_end`; every signed person
+it does not show reached is owed a human's last inch under the reason
+`dispatch_expired`) — **`withdrawn`** (drafter abandons pre-approval) and
 **`rejected`** (approver declines) are first-class draft-side terminals here
 exactly as §5.9 states them (B-4; the W3 audit caught this lifecycle line and
 §5.9 disagreeing). The stale
@@ -1563,7 +1568,10 @@ legal silent-suffering path that B-4's deadlock cure quietly opened):**
 `protect_complete` is a predicate over the OBLIGATIONS, not the drafts — every
 audience in the ratified impact estimate must be either **SERVED** (at least
 one notice for that audience was dispatched and reached its honest lifecycle
-end, `notice_resolved` or `expired`) or **DISCHARGED** by a named-human
+end, `notice_resolved`, `expired` or `dispatch_expired` — the last by #483's
+design A, the founder's decision of 2026-11-24; SERVED is that lifecycle fact,
+never per-person reach, which is the last inch's restore-reach tasks) or
+**DISCHARGED** by a named-human
 determination sealed as `protect.obligation_discharged{audience_ref, reason,
 ratified_by}` (the `no_impact_beyond_repair` determination generalized
 per-audience: notification is no longer owed, and the record says why).

@@ -12,6 +12,7 @@ import posixpath
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -34,8 +35,13 @@ ENGINE = {"containerd.io", "docker-ce", "docker-ce-cli", "docker-ce-rootless-ext
 SHA = r"[0-9a-f]{64}"
 DIGEST = rf"sha256:{SHA}"
 COMMIT = r"[0-9a-f]{40}"
-TOOLS = ("mmdebstrap", "mke2fs", "e2fsck", "debugfs", "zstd", "git", "unshare")
+MMDEBSTRAP = "/usr/bin/mmdebstrap"
+# Executable in Ubuntu Resolute's signed mmdebstrap 1.5.7-3 package.
+MMDEBSTRAP_SHA256 = "c8a55d9731e81c00a78db8824854a099adbdb516f83f88b6d546d4d17b03ea1a"
+TOOLS = (MMDEBSTRAP, "mke2fs", "e2fsck", "debugfs", "zstd", "git")
 BUILD_ENV = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
+GIT_ENV = {**BUILD_ENV, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0",
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_NO_REPLACE_OBJECTS": "1"}
 COMMON = ("ca-certificates,libbz2-1.0,libexpat1,libffi8,libgdbm6t64,libgdbm-compat4t64,liblzma5,libreadline8t64,"
           "libsqlite3-0,libssl3t64,libuuid1,libzstd1,zlib1g")
 
@@ -56,6 +62,14 @@ def write_json(path, data):
 def checked(condition, text):
     if not condition:
         raise ValueError(text)
+
+
+def verify_bootstrap(expected):
+    executable = Path(MMDEBSTRAP)
+    info = executable.lstat()
+    checked(stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o755 and
+            info.st_uid == 0 and info.st_gid == 0 and sha(executable) == expected,
+            "installed Ubuntu mmdebstrap differs from the verified package")
 
 
 def set_keys(obj, keys):
@@ -124,7 +138,7 @@ def read_pins(file, expected):
     return pins
 
 
-def verify_assets(folder, pins):
+def verify_assets(folder, pins, workload_cli=None):
     total = 0
     for name, wanted in sorted(pins["assets"].items()):
         path = folder / name
@@ -142,7 +156,7 @@ def verify_assets(folder, pins):
             "https://download.docker.com/linux/debian" in source and "Signed-By:" in source and
             not re.search(r"(?im)^\s*(?:Trusted|Allow-Insecure|Allow-Weak|Allow-Downgrade-To-Insecure):\s*yes", source),
             "expected authenticated Debian snapshot and Docker package sources")
-    verify_apt_debs(folder, pins["apt_packages"])
+    verify_apt_debs(folder, pins["apt_packages"], workload_cli)
     verify_database_seed(folder / "postgres.tar", (folder / "postgres.index.json").read_bytes(),
                          (folder / "postgres.arm64.json").read_bytes(), pins["images"]["postgres"])
 
@@ -191,7 +205,7 @@ def verify_database_seed(path, index, child, pins):
         checked((metadata["os"], metadata["architecture"]) == ("linux", "arm64"), "database config is not Linux ARM64")
 
 
-def verify_apt_debs(folder, packages):
+def verify_apt_debs(folder, packages, workload_cli=None):
     records = json.loads((folder / "apt-packages.json").read_bytes())
     checked(set_keys(records, packages), "expected the signed package records")
     remaining = {name + ".deb": name for name in packages}
@@ -204,8 +218,13 @@ def verify_apt_debs(folder, packages):
             checked(set_keys(record, {"version", "filename", "sha256"}) and
                     record["version"] == packages[name], "signed package version differs")
             with archive.extractfile(member) as file:
-                checked(hashlib.file_digest(file, "sha256").hexdigest() == record["sha256"],
-                        "signed package payload digest differs")
+                if name == "docker-ce-cli" and workload_cli is not None:
+                    with workload_cli.open("xb") as cli:
+                        shutil.copyfileobj(file, cli)
+                    actual = sha(workload_cli)
+                else:
+                    actual = hashlib.file_digest(file, "sha256").hexdigest()
+                checked(actual == record["sha256"], "signed package payload digest differs")
     checked(not remaining, "signed package archive is incomplete")
 
 
@@ -278,14 +297,34 @@ def verify_ci_lock(direct, lock):
                 "CI lock changes the candidate versions")
 
 
+def git(repo, *args, env=GIT_ENV):
+    return subprocess.check_output(["git", "-c", "core.fsmonitor=false", "-C", repo, *args], env=env)
+
+
+def require_clean_builder(repo):
+    scope = ("--", "road/runner/guest-image")
+    tracked = git(repo, "-c", "core.fileMode=true", "status", "--porcelain", "--untracked-files=no", *scope)
+    # Only the projected .gitignore rules can exempt new files, independently
+    # of an operator's global excludes, .git/info/exclude or status preferences.
+    untracked = git(repo, "ls-files", "--others", "--exclude-per-directory=.gitignore", *scope)
+    checked(not tracked and not untracked, "protected builder must be clean")
+
+
 def git_bytes(repo, ref, path):
-    return subprocess.check_output(["git", "-C", repo, "show", f"{ref}:{path}"],
-                                   env={**BUILD_ENV, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"})
+    return git(repo, "show", f"{ref}:{path}")
 
 
-def install_bytes(root, name, data, mode=0o644):
+def install_bytes(root, name, data, mode=0o644, *, image_overlay=False):
     path = root / name
-    path.parent.mkdir(parents=True, exist_ok=True)
+    if image_overlay:
+        # cp -a carries these directories into the image, including its root.
+        for parent in reversed(Path(name).parents):
+            directory = root / parent
+            directory.mkdir(mode=0o755, parents=True, exist_ok=True)
+            checked(stat.S_ISDIR(directory.lstat().st_mode), "image overlay ancestor must be a direct directory")
+            directory.chmod(0o755)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     path.chmod(mode)
 
@@ -295,23 +334,23 @@ def stage_boot(root):
         target = {"libration-job.service": "etc/systemd/system/libration-job.service",
                   "libration-docker.service": "etc/systemd/user/libration-docker.service",
                   "boot-job.sh": "usr/local/libexec/libration-boot-job"}[name]
-        install_bytes(root, target, (HERE / name).read_bytes(), 0o755 if name.endswith(".sh") else 0o644)
+        install_bytes(root, target, (HERE / name).read_bytes(), 0o755 if name.endswith(".sh") else 0o644,
+                      image_overlay=True)
     install_bytes(root, "etc/udev/rules.d/99-libration-block.rules",
-                  b'SUBSYSTEM=="block", KERNEL=="vd[abc]", OWNER:="root", GROUP:="root", MODE:="0600"\n')
+                  b'SUBSYSTEM=="block", KERNEL=="vd[abc]", OWNER:="root", GROUP:="root", MODE:="0600"\n', image_overlay=True)
     install_bytes(root, "etc/systemd/system/user@.service.d/delegate.conf",
-                  b"[Service]\nDelegate=cpu cpuset io memory pids\n")
+                  b"[Service]\nDelegate=cpu cpuset io memory pids\n", image_overlay=True)
 
 
 def prepare(repo, stage, pins):
-    actual = subprocess.check_output(["git", "-C", repo, "rev-parse", "HEAD"], text=True).strip()
+    actual = git(repo, "rev-parse", "HEAD").decode().strip()
     checked(actual == pins["recipe_revision"], "checkout does not match the approved recipe revision")
-    checked(not subprocess.check_output(["git", "-C", repo, "status", "--porcelain", "--", "road/runner/guest-image"]),
-            "protected recipe files have local changes")
+    require_clean_builder(repo)
     for name in RUNTIME_FILES:
         contents = git_bytes(repo, pins["workload_revision"], name)
-        install_bytes(stage / "guest", "opt/libration/" + name, contents)
+        install_bytes(stage / "guest", "opt/libration/" + name, contents, image_overlay=True)
         if name.endswith("/workload.py"):
-            install_bytes(stage / "workload", "opt/libration/" + name, contents)
+            install_bytes(stage / "workload", "opt/libration/" + name, contents, image_overlay=True)
     files = {key: git_bytes(repo, pins["dependency_revision"], name) for key, name in DEPENDENCIES.items()}
     lock = git_bytes(repo, pins["wheel_lock_revision"], "road/requirements.txt")
     verify_ci_lock(files["requirements_sha256"], lock)
@@ -349,16 +388,61 @@ def filesystem_preflight(stage, execute=run):
 
 
 def build_root(kind, stage, inputs, output, pins, execute):
-    extra = ("bash,git,openssl,perl,findutils,procps,tar,gzip,util-linux" if kind == "workload" else
+    extra = ("bash,git,openssl,perl,findutils,procps,tar,gzip,util-linux,libatomic1" if kind == "workload" else
              "systemd-sysv,udev,dbus-user-session,uidmap,initramfs-tools,busybox,kmod,iproute2,slirp4netns,iptables,e2fsprogs")
     include = ",".join((COMMON, extra))
-    hook = shlex.join(["/bin/sh", str(HERE / "build-root.sh"), kind, str(stage), str(inputs), pins["kernel_release"]]) + ' "$1"'
-    execute("mmdebstrap", "--mode=unshare", "--architectures=arm64", "--variant=minbase", "--format=tar",
+    transfer = "/var/tmp/libration-transfer"
+    sources = [HERE / "build-root.sh", stage / kind, inputs / "python-prefix.tar.gz"]
+    if kind == "workload":
+        sources += [stage / "docker-ce-cli.deb", stage / "build", inputs / "node-prefix.tar.gz",
+                    inputs / "wheelhouse.tar.gz", inputs / "npm-cache.tar.gz"]
+    else:
+        checked(kind == "guest", "unknown image root")
+        sources += [inputs / "apt-debs.tar.gz", inputs / "postgres.tar", inputs / "postgres.arm64.json",
+                    stage / "seed/workload.json", stage / "seed/workload.tar"]
+    # copy-in's original-user listener can read private build directories. The mapped
+    # worker receives only the named inputs and never needs to traverse their parents.
+    copy_in = shlex.join(["copy-in", *map(str, sources), transfer])
+    # The ordinary hook inherits mmdebstrap's parent-side transfer capability. Close
+    # that descriptor before entering the target or executing any package program.
+    enter = shlex.join(["/usr/bin/python3", "-I", "-S", "-c",
+                        'import os, sys; os.close(int(os.environ["MMDEBSTRAP_HOOKSOCK"])); '
+                        'os.execvp("chroot", ["chroot", *sys.argv[1:]])'])
+    customize = shlex.join(["/usr/bin/env", "-i", "HOME=/root", "PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                            "LC_ALL=C", "/bin/sh", transfer + "/build-root.sh", kind, pins["kernel_release"]])
+    execute(MMDEBSTRAP, "--mode=unshare", "--architectures=arm64", "--variant=minbase", "--format=tar",
         '--aptopt=Acquire::AllowInsecureRepositories "false"', '--aptopt=APT::Get::AllowUnauthenticated "false"',
-        f"--include={include}", f"--customize-hook={hook}", "trixie", output, inputs / "apt.sources")
+        f"--include={include}", f'--customize-hook=mkdir -m 0700 "$1{transfer}"', f"--customize-hook={copy_in}",
+        f'--customize-hook={enter} "$1" {customize}', f'--customize-hook=rm -r "$1{transfer}"',
+        "trixie", output, inputs / "apt.sources")
+
+
+def add_workload_mount_target(layer):
+    # mmdebstrap cleans /run after customization. Add the empty bind target to
+    # the finished tar, before hashing the layer, without retaining runtime state.
+    with tarfile.open(layer, "a:") as archive:
+        seen = set()
+        error = "expected clean workload directories for the private-socket mount target"
+        for member in archive.getmembers():
+            path = PurePosixPath(member.name)
+            checked(not path.is_absolute() and ".." not in path.parts, error)
+            name = path.as_posix()
+            if name in {".", "var"} or path.is_relative_to("run") or path.is_relative_to("var/run"):
+                checked(name not in seen, error)
+                seen.add(name)
+                if name == "var/run":
+                    checked(member.issym() and member.linkname in {"/run", "../run"}, error)
+                else:
+                    checked(name in {".", "var", "run", "run/lock"} and member.isdir(), error)
+        checked({"run", "var", "var/run"} <= seen, error)
+        target = tarfile.TarInfo("run/docker.sock")
+        target.uid = target.gid = 0
+        target.mode = 0o644
+        archive.addfile(target)
 
 
 def workload_archive(layer, stage, output):
+    add_workload_mount_target(layer)
     layout = stage / "workload-oci"
     blobs = layout / "blobs" / "sha256"
     blobs.mkdir(parents=True)
@@ -395,16 +479,20 @@ def kernel_image(contents):
     return contents
 
 
+def verify_root_transfer_removed(archive):
+    checked(not any(PurePosixPath(member.name).is_relative_to("var/tmp/libration-transfer")
+                    for member in archive.getmembers()), "image retains the temporary transfer directory")
+
+
 def artifact(stage, inputs, output, pins, dependencies, lock, execute):
     workload = stage / "workload.tar"
     guest = stage / "guest.tar"
     build_root("workload", stage, inputs, workload, pins, execute)
+    with tarfile.open(workload) as archive:
+        verify_root_transfer_removed(archive)
+        workload_versions = json.loads(tar_member(archive, "opt/libration/build-evidence.json", 1024 * 1024))
     (stage / "seed").mkdir()
     image_id, workload_config = workload_archive(workload, stage, stage / "seed/workload.tar")
-    with tarfile.open(workload) as archive:
-        workload_versions = json.loads(tar_member(archive, "opt/libration/build-evidence.json", 1024 * 1024))
-        checked(any(member.name.removeprefix("./") == "run/docker.sock" and member.isfile() for member in archive),
-                "workload image lacks the private-socket mount target")
     workload.unlink()
     shutil.rmtree(stage / "workload-oci")
     write_json(stage / "seed/workload.json", {**dependencies, "workload_image": image_id,
@@ -414,6 +502,7 @@ def artifact(stage, inputs, output, pins, dependencies, lock, execute):
     build_root("guest", stage, inputs, guest, pins, execute)
     release = pins["kernel_release"]
     with tarfile.open(guest) as archive:
+        verify_root_transfer_removed(archive)
         kernel = kernel_image(tar_member(archive, "boot/vmlinuz-" + release, 256 * 1024**2))
         initrd = tar_member(archive, "boot/libration-initrd.img", 256 * 1024**2)
         guest_versions = json.loads(tar_member(archive, "opt/libration/build-evidence.json", 1024 * 1024))
@@ -439,8 +528,8 @@ def artifact(stage, inputs, output, pins, dependencies, lock, execute):
     execute("zstd", "-T2", "-8", root, "-o", packed)
     checks = {name: sha(output / name) for name in ("kernel.img", "initrd.img", "root.raw.zst")}
     checked(sum((output / name).stat().st_size for name in checks) <= 3 * GIB, "compressed image exceeds its transfer budget")
-    tools = {name: execute(name, flag, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.strip()
-             for name, flag in (("mmdebstrap", "--version"), ("mke2fs", "-V"), ("zstd", "--version"))}
+    tools = {Path(name).name: execute(name, flag, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.strip()
+             for name, flag in ((MMDEBSTRAP, "--version"), ("mke2fs", "-V"), ("zstd", "--version"))}
     write_json(output / "build.json", {"pins": pins, "source_lock_sha256": lock, "dependencies": dependencies,
                                        "workload_image_id": image_id, "workload_config_id": workload_config,
                                        "assets": assets, "transfer": checks, "workload_versions": workload_versions,
@@ -455,14 +544,14 @@ def build(repo, inputs, approved_digest, output, execute=run):
             "build requires unprivileged native ARM64 Linux")
     if execute is run:
         checked(all(shutil.which(tool, path=BUILD_ENV["PATH"]) for tool in TOOLS), "native builder tools are unavailable")
+        verify_bootstrap(MMDEBSTRAP_SHA256)
     checked(not output.exists() and not output.is_symlink() and shutil.disk_usage(output.parent).free >= 8 * GIB,
             "build needs a fresh output path and 8 GiB of free builder disk")
     pins = read_pins(inputs / "pins.json", approved_digest)
-    verify_assets(inputs, pins)
     with tempfile.TemporaryDirectory(prefix="guest-image-", dir=output.parent) as scratch:
         stage = Path(scratch)
+        verify_assets(inputs, pins, stage / "docker-ce-cli.deb")
         dependencies, lock = prepare(repo, stage, pins)
-        execute("unshare", "--user", "--map-root-user", "/usr/bin/true")
         filesystem_preflight(stage, execute)
         pending = stage / "deliverable"
         artifact(stage, inputs, pending, pins, dependencies, lock, execute)

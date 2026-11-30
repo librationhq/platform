@@ -10,6 +10,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import Mock
 
 import recipe
 
@@ -30,6 +31,16 @@ class ImageRecipeTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory(dir=Path.cwd())
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
+
+    def test_libatomic_is_requested_only_for_the_node_workload(self):
+        for kind in ("guest", "workload"):
+            with self.subTest(kind=kind):
+                bootstrap = Mock()
+                recipe.build_root(kind, self.folder, self.folder, self.folder / (kind + ".tar"),
+                                  {"kernel_release": "1.0-arm64"}, bootstrap)
+                include, = [arg.removeprefix("--include=") for arg in bootstrap.call_args.args
+                            if isinstance(arg, str) and arg.startswith("--include=")]
+                self.assertEqual("libatomic1" in include.split(","), kind == "workload")
 
     def test_oci_index_selects_exact_arm64_child_and_config(self):
         child = json_bytes({"config": {"digest": "sha256:" + "1" * 64}})
@@ -63,6 +74,61 @@ class ImageRecipeTests(unittest.TestCase):
         file.write_bytes(b"differently pinned fictional bytes")
         with self.assertRaisesRegex(ValueError, "approved manifest digest"):
             recipe.read_pins(file, "0" * 64)
+
+    def write_clean_layer(self, folder, entries):
+        layer = folder / "workload.tar"
+        with tarfile.open(layer, "w") as archive:
+            for name, kind, target in entries:
+                member = tarfile.TarInfo(name)
+                member.type, member.linkname = kind, target
+                archive.addfile(member)
+        return layer
+
+    def test_sealed_workload_has_one_empty_mount_target_after_run_cleanup(self):
+        entries = [("./run", tarfile.DIRTYPE, ""), ("./run/lock", tarfile.DIRTYPE, ""),
+                   ("./var", tarfile.DIRTYPE, ""), ("./var/run", tarfile.SYMTYPE, "/run")]
+        layer = self.write_clean_layer(self.folder, entries)
+        output = self.folder / "seed.tar"
+        manifest_id, config_id = recipe.workload_archive(layer, self.folder, output)
+        with tarfile.open(output) as seed:
+            def blob(ident):
+                raw = seed.extractfile("blobs/sha256/" + ident[7:]).read()
+                self.assertEqual(digest(raw), ident)
+                return raw
+            manifest = json.loads(blob(manifest_id))
+            self.assertEqual(manifest["config"]["digest"], config_id)
+            rootfs = gzip.decompress(blob(manifest["layers"][0]["digest"]))
+            self.assertEqual(json.loads(blob(config_id))["rootfs"]["diff_ids"], [digest(rootfs)])
+        with tarfile.open(fileobj=io.BytesIO(rootfs)) as sealed:
+            self.assertEqual([m.name.removeprefix("./") for m in sealed],
+                             ["run", "run/lock", "var", "var/run", "run/docker.sock"])
+            target = sealed.getmembers()[-1]
+            self.assertTrue(target.isfile())
+            self.assertEqual((target.size, target.uid, target.gid, target.mode), (0, 0, 0, 0o644))
+
+    def test_workload_archive_requires_clean_run_directory_and_debian_alias(self):
+        dirs = [("run", tarfile.DIRTYPE, ""), ("var", tarfile.DIRTYPE, "")]
+        alias = ("var/run", tarfile.SYMTYPE, "/run")
+        for i, entries in enumerate((
+            [dirs[1], alias], [("run", tarfile.SYMTYPE, "ordinary"), dirs[1], alias],
+            [*dirs, alias, ("./run", tarfile.DIRTYPE, "")],
+            [*dirs, alias, ("run/docker.sock", tarfile.REGTYPE, "")],
+            [*dirs, alias, ("run/ordinary-state", tarfile.REGTYPE, "")],
+            [*dirs, ("var/run", tarfile.DIRTYPE, "")],
+        )):
+            with self.subTest(entries=entries):
+                folder = self.folder / str(i)
+                folder.mkdir()
+                layer = self.write_clean_layer(folder, entries)
+                with self.assertRaisesRegex(ValueError, "workload .*mount target"):
+                    recipe.workload_archive(layer, folder, folder / "seed.tar")
+
+    def test_guest_hook_locks_root_with_debian_passwd(self):
+        script = (HERE / "build-root.sh").read_text()
+        workload, guest = script.split('else\n    test "$kind" = guest\n    /usr/sbin/groupadd')
+        self.assertNotIn("passwd -l root", workload)
+        self.assertEqual([shlex.split(line) for line in guest.splitlines() if "passwd -l root" in line],
+                         [["/usr/bin/passwd", "-l", "root"]])
 
     def test_ci_lock_must_keep_the_candidate_direct_versions_and_hashes(self):
         direct = b"psycopg[binary]==3.3.4\nhttpx==0.28.1\n"

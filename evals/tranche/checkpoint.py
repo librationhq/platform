@@ -4,6 +4,7 @@ import json
 import os
 import stat
 from contextlib import contextmanager
+from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -24,11 +25,18 @@ def output_lock(path):
 
 
 def read_record(path):
-    record = json.loads(path.read_text(encoding="utf-8"))
+    return read_publication(path)[1]
+
+
+def read_publication(path):
+    contents = path.read_bytes()
+    record = json.loads(contents.decode("utf-8"))
     if not isinstance(record, dict) or not isinstance(record.get("results"), list):
         raise ValueError("checkpoint must contain a results list")
-    rows = record["results"]
-    for row in rows:
+    recorded = record.get("recorded_results", [])
+    if not isinstance(recorded, list):
+        raise ValueError("checkpoint must contain a recorded results list")
+    for row in (*record["results"], *recorded):
         if (not isinstance(row, dict)
                 or not isinstance(row.get("id"), str)
                 or not isinstance(row.get("classes"), list)
@@ -36,7 +44,7 @@ def read_record(path):
                 or not isinstance(row.get("passed"), bool)
                 or "spend_total_usd" not in row):
             raise ValueError("checkpoint contains an unreadable result row")
-    return record
+    return contents, record
 
 
 def read_results(path):
@@ -45,7 +53,11 @@ def read_results(path):
 
 def save(path, record):
     """Publish all rows together, keeping the previous file until the new one is synced."""
-    data = json.dumps(record, indent=1, default=str).encode("utf-8")
+    save_bytes(path, json.dumps(record, indent=1, default=str).encode("utf-8"))
+
+
+def save_bytes(path, data):
+    """Atomically publish a checkpoint's exact bytes with its existing mode."""
     with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
         staged = Path(stream.name)
         try:
@@ -60,10 +72,37 @@ def save(path, record):
             stream.flush()
             os.fsync(stream.fileno())
             os.replace(staged, path)
-            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(directory)
-            finally:
-                os.close(directory)
+            _sync_directory(path.parent)
         finally:
             staged.unlink(missing_ok=True)
+
+
+def _sync_directory(path):
+    directory = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
+def archive(path, data):
+    """Make the preceding publication recoverable before replacing it."""
+    digest = sha256(data).hexdigest()
+    target = path.with_name(f".tranche-resume-{digest}.json")
+    with NamedTemporaryFile(dir=target.parent, prefix=".tranche-source-", delete=False) as stream:
+        staged = Path(stream.name)
+        try:
+            if stream.write(data) != len(data):
+                raise OSError("incomplete resume archive write")
+            stream.flush()
+            os.fchmod(stream.fileno(), 0o400)
+            os.fsync(stream.fileno())
+            try:
+                os.link(staged, target)
+            except FileExistsError:
+                if target.is_symlink() or target.read_bytes() != data:
+                    raise ValueError("existing resume archive disagrees with its contents")
+            _sync_directory(target.parent)
+        finally:
+            staged.unlink(missing_ok=True)
+    return {"file": target.name, "sha256": digest}

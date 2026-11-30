@@ -202,6 +202,27 @@ describe('the unreached HIGH-NEED person lands LOUDLY (safety fork #2)', () => {
     // real person was not reached.
     expect(container.textContent).not.toContain('channel_failed')
   })
+
+  it('shows the approved expired-dispatch reason beside the named high-need person',
+     async () => {
+    const { container } = await withEscalations({ escalations: [esc({
+      member_ref: 'esc-expired-high', high_need: true,
+      reason: 'dispatch_expired', notice_state: 'dispatch_expired',
+    })] } satisfies OpenEscalations)
+    const row = await waitFor(() => {
+      const el = container.querySelector('.esc.high')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(row.querySelector('.escwho')!.textContent).toBe('esc-expired-high')
+    expect(row.querySelector('.esckick')!.textContent).toContain('high need')
+    const why = row.querySelector('.escwhy')!.textContent!
+    expect(why).toBe(
+      'The notice expired before dispatch finished. The record does not confirm '
+      + 'reach for this person. A human must check the last inch.')
+    expect(why).not.toContain('DRAFT')
+    expect(why).not.toContain('dispatch_expired')
+  })
 })
 
 describe('§7.1 — no one unreached is the calm best-state', () => {

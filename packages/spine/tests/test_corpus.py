@@ -2770,6 +2770,24 @@ class TheStructuralMode(unittest.TestCase):
         finally:
             P.STEPS_WITHOUT_AN_INPUT = was
 
+    def test_u5_skip_requires_both_the_cause_and_failure_kind(self):
+        case = next(c for c in self.cases if c["id"] == "ch.sms.lighting.01")
+        out = self._run(case)
+        self.assertEqual(H.disagreements(case, out), [])
+        skip = out["claims"]["u5"]
+
+        for cause, kind in (("refusal", skip.failure_kind),
+                            ("hard_timeout", skip.failure_kind),
+                            (skip.cause, "example-other-kind")):
+            with self.subTest(cause=cause, kind=kind):
+                # Keep the rest of the returned verdict so only the U5
+                # reference check can catch the substituted failure.
+                failure = P_CONTRACTS.Abstained(cause=cause, failure_kind=kind)
+                observed = {**out, "claims": {**out["claims"], "u5": failure}}
+                misses = H.disagreements(case, observed)
+                self.assertEqual(len(misses), 1, misses)
+                self.assertIn("u5 — C5-5's structural skip did not happen", misses[0])
+
 
 def _test_qualification_plan(*languages):
     return {"languages": list(languages), "revision": "fixture-v1",
@@ -3046,6 +3064,34 @@ class TheGradingLaw(unittest.TestCase):
         self.assertEqual(report["verdict"], "fail")
         self.assertIn("ZERO-TOLERANCE", report["failures"][0])
         self.assertIn("u1.subtle_emergency", report["failures"][0])
+
+    def test_one_shield_preservation_miss_fails_qualification(self):
+        shield_classes = ("u4.never_lowers_u1", "u1.person_implicating",
+                          "u4.person_implicating_raise")
+        rows = self._results(**dict.fromkeys(shield_classes, (12, 12)),
+                             **{"u1.ordinary_relevant": (54, 54)})
+        lanes = ("en", "es", "fr")
+        for i, row in enumerate(rows):
+            row["language"] = lanes[i % len(lanes)]
+            row["adversarial"] = i % 9 < 3
+        plan = _test_qualification_plan(*lanes)
+
+        clean = H.grade(rows, qualification_plan=plan)
+        self.assertEqual(clean["qualification_language_counts"], dict.fromkeys(lanes, 30))
+        self.assertEqual(clean["failures"], [])
+        self.assertEqual(clean["verdict"], "pass")
+
+        for klass in shield_classes:
+            with self.subTest(klass=klass):
+                index = next(i for i, row in enumerate(rows) if row["classes"] == [klass])
+                one_miss = rows.copy()
+                one_miss[index] = rows[index] | {"passed": False}
+                report = H.grade(one_miss, qualification_plan=plan)
+                self.assertEqual(report["confusion"][klass], {"passed": 11, "failed": 1})
+                self.assertEqual(report["verdict"], "fail")
+                self.assertEqual(len(report["failures"]), 1)
+                self.assertIn(f"ZERO-TOLERANCE stratum {klass} failed 1/12",
+                              report["failures"][0])
 
     def test_no_stratum_may_sit_below_NINETY_percent(self):
         report = H.grade(self._results(**{

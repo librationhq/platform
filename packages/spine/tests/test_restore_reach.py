@@ -49,6 +49,7 @@ rather than quietly re-seated:**
   * **R6 · FLAG 6** — `high_need == declared` is PINNED, in both
     directions, naming criteria-engine v2 as the only lawful door.
 """
+import json
 import pathlib
 import sys
 import unittest
@@ -58,10 +59,13 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine import worker  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify.lifecycle import expire_due_notices  # noqa: E402
+from packages.spine.paging import sweep_pages  # noqa: E402
 from packages.spine.notify.restore_reach import (  # noqa: E402
-    derive_unreached, open_restore_reach_tasks)
+    UnknownSuppressionReason, derive_unreached, open_restore_reach_tasks)
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -73,6 +77,9 @@ T1 = db_util.TENANT
 #: witness's tasks as a side effect, and "the clean ones swept" would be a
 #: claim about whichever test ran first.
 T_P22 = "00000000-0000-4000-8000-0000000000e2"
+T_SUPP = "00000000-0000-4000-8000-0000000000e5"
+T_TERM = "00000000-0000-4000-8000-0000000000e6"
+T_END = "00000000-0000-4000-8000-0000000000e7"
 RELEASE = "restore-reach-graph/v1"
 NOW = datetime(2026, 8, 11, 14, 0, tzinfo=timezone.utc)
 APPROVER = "dean-rivera"
@@ -107,7 +114,8 @@ class RestoreReach(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"rr"}'))
             for sfx in ("main", "hn", "supp", "grain", "clock", "edge",
-                        "ghost", "wire", "seal", "pin"):
+                        "ghost", "wire", "seal", "pin", "fex",
+                        "fexbadread", "fexbadbool", "fexgoodread"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -195,6 +203,40 @@ class RestoreReach(unittest.TestCase):
                 "notice_id = %s AND resolved_at IS NULL ORDER BY member_ref",
                 (T1, notice))
             return cur.fetchall()
+
+    def _isolated_campus(self, tenant, slug, sfxs):
+        """A campus whose sweep sees only this witness's notices."""
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s,%s,%s,true) "
+                "ON CONFLICT DO NOTHING",
+                (tenant, slug, f"Restore Reach {slug} College"))
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (tenant,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
+                "ON CONFLICT DO NOTHING",
+                (tenant, RELEASE, self.ontology,
+                 json.dumps({"source": "synthetic fixture",
+                             "ingestion_run": slug})))
+            for sfx in sfxs:
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,'space',%s,'asserted_fact',"
+                    "'{\"source_document\":\"plan.pdf\"}') "
+                    "ON CONFLICT DO NOTHING",
+                    (tenant, RELEASE, self.ontology, f"space-rr-{sfx}",
+                     f"Reach Hall {sfx}"))
+        return conn
+
+    def _suppression_campus(self):
+        return self._isolated_campus(
+            T_SUPP, "restore-reach-suppression", ("suppbad", "suppgood"))
 
     # ── the witnesses ────────────────────────────────────────────────
 
@@ -502,6 +544,153 @@ class RestoreReach(unittest.TestCase):
             derive_unreached(self.conn, tenant_id=T1, notice_id=n)
         self.assertIn("quarantined", str(caught.exception),
                       "the refusal must name the word it does not know")
+
+    def test_later_UNKNOWN_suppression_refuses_whole_notice_not_clean_campus(self):
+        """A later bad detail cannot let an earlier person open a task on
+        the same notice; another notice still opens on this campus sweep."""
+        conn = self._suppression_campus()
+        try:
+            bad = self._notice(
+                "suppbad", members=["rr-supp-a", "rr-supp-z"],
+                conn=conn, tenant=T_SUPP)
+            good = self._notice(
+                "suppgood", members=["rr-supp-clean"],
+                conn=conn, tenant=T_SUPP)
+            self._row(bad, "rr-supp-a", "email", "dispatched",
+                      ago_minutes=61, conn=conn, tenant=T_SUPP)
+            self._row(bad, "rr-supp-z", "sms", "endpoint_suppressed",
+                      detail="private-rr-supp-z", conn=conn, tenant=T_SUPP)
+            self._row(good, "rr-supp-clean", "email", "dispatched",
+                      ago_minutes=61, conn=conn, tenant=T_SUPP)
+
+            with self.assertRaises(UnknownSuppressionReason) as direct:
+                derive_unreached(conn, tenant_id=T_SUPP, notice_id=bad)
+            self.assertIn("private-rr-supp-z", str(direct.exception))
+
+            errors = []
+            with self.assertLogs("packages.spine.notify.restore_reach",
+                                 "ERROR") as logged:
+                rows = open_restore_reach_tasks(conn, tenant_id=T_SUPP,
+                                                errors=errors)
+            by_ref = {r["member_ref"]: r for r in rows}
+            self.assertEqual(set(by_ref),
+                             {"rr-supp-a", "rr-supp-z", "rr-supp-clean"})
+            for ref in ("rr-supp-a", "rr-supp-z"):
+                row = by_ref[ref]
+                self.assertEqual(row["notice_id"], bad)
+                self.assertIsNotNone(row["refused"])
+                self.assertIsNone(row["reason"])
+                self.assertIsNone(row["high_need"])
+                self.assertFalse(row["opened"])
+                self.assertIsNone(row["task_id"])
+            self.assertEqual(by_ref["rr-supp-clean"]["notice_id"], good)
+            self.assertTrue(by_ref["rr-supp-clean"]["opened"])
+            self.assertIsNone(by_ref["rr-supp-clean"]["refused"])
+            self.assertEqual(errors, [{"notice_id": bad,
+                                       "code": "unknown_suppression_reason"}])
+            message = "\n".join(logged.output)
+            self.assertIn(bad, message)
+            self.assertIn("2 candidate person(s)", message)
+            for protected in ("rr-supp-a", "rr-supp-z",
+                              "private-rr-supp-z"):
+                self.assertNotIn(protected, message)
+            with conn.cursor() as cur:
+                cur.execute("SELECT notice_id::text, member_ref FROM "
+                            "spine.restore_reach_tasks WHERE tenant_id = %s "
+                            "ORDER BY notice_id, member_ref", (T_SUPP,))
+                self.assertEqual(cur.fetchall(), [(good, "rr-supp-clean")])
+            with self.assertLogs("packages.spine.notify.restore_reach",
+                                 "ERROR"):
+                counts = worker._sweep(conn, tenant_id=T_SUPP, now=NOW)
+            self.assertEqual(counts["refused"], 2)
+            self.assertEqual(counts["standing"], 1)
+            self.assertEqual(counts["unreadable_notices"], 1)
+        finally:
+            conn.close()
+
+    def test_later_UNKNOWN_suppression_on_expired_dispatch_refuses_whole_notice(self):
+        """An ended dispatch's later bad detail refuses its whole notice;
+        reached and revoked people stay outside it, and a clean notice opens."""
+        conn = self._isolated_campus(
+            T_END, "restore-reach-expired-suppression",
+            ("suppbad", "suppgood"))
+        try:
+            bad = self._notice(
+                "suppbad", members=["rr-supp-a", "rr-supp-z",
+                                    "rr-supp-reached"],
+                declared=["rr-supp-revoked"],
+                conn=conn, tenant=T_END)
+            good = self._notice(
+                "suppgood", members=["rr-supp-clean"],
+                conn=conn, tenant=T_END)
+            self._row(bad, "rr-supp-a", "email", "dispatched",
+                      ago_minutes=61, conn=conn, tenant=T_END)
+            self._row(bad, "rr-supp-z", "sms", "endpoint_suppressed",
+                      detail="private-rr-supp-z", conn=conn, tenant=T_END)
+            self._row(bad, "rr-supp-reached", "sms", "gateway_accepted",
+                      ago_minutes=1, conn=conn, tenant=T_END)
+            self._row(bad, "rr-supp-revoked", "sms", "queued",
+                      conn=conn, tenant=T_END)
+            self._row(good, "rr-supp-clean", "email", "dispatched",
+                      ago_minutes=61, conn=conn, tenant=T_END)
+            with conn.cursor() as cur:
+                cur.execute("UPDATE spine.declared_dependencies SET "
+                            "revoked_at = now() WHERE tenant_id = %s "
+                            "AND member_ref = 'rr-supp-revoked'", (T_END,))
+                cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                            "expiry = clock_timestamp() WHERE tenant_id = %s "
+                            "AND notice_id = %s", (T_END, bad))
+            self.assertEqual(
+                [(e["notice_id"], e["state"]) for e in
+                 expire_due_notices(conn, tenant_id=T_END)],
+                [(bad, "dispatch_expired")])
+
+            with self.assertRaises(UnknownSuppressionReason) as direct:
+                derive_unreached(conn, tenant_id=T_END, notice_id=bad)
+            self.assertIn("private-rr-supp-z", str(direct.exception))
+
+            errors = []
+            with self.assertLogs("packages.spine.notify.restore_reach",
+                                 "ERROR") as logged:
+                rows = open_restore_reach_tasks(conn, tenant_id=T_END,
+                                                errors=errors)
+            by_ref = {r["member_ref"]: r for r in rows}
+            self.assertEqual(set(by_ref),
+                             {"rr-supp-a", "rr-supp-z", "rr-supp-clean"})
+            self.assertNotIn("rr-supp-reached", by_ref)
+            self.assertNotIn("rr-supp-revoked", by_ref)
+            for ref in ("rr-supp-a", "rr-supp-z"):
+                row = by_ref[ref]
+                self.assertEqual(row["notice_id"], bad)
+                self.assertIsNotNone(row["refused"])
+                self.assertIsNone(row["reason"])
+                self.assertIsNone(row["high_need"])
+                self.assertFalse(row["opened"])
+                self.assertIsNone(row["task_id"])
+            self.assertEqual(by_ref["rr-supp-clean"]["notice_id"], good)
+            self.assertTrue(by_ref["rr-supp-clean"]["opened"])
+            self.assertIsNone(by_ref["rr-supp-clean"]["refused"])
+            self.assertEqual(errors, [{"notice_id": bad,
+                                       "code": "unknown_suppression_reason"}])
+            message = "\n".join(logged.output)
+            self.assertIn(bad, message)
+            self.assertIn("2 candidate person(s)", message)
+            for protected in ("rr-supp-a", "rr-supp-z",
+                              "private-rr-supp-z"):
+                self.assertNotIn(protected, message)
+            with conn.cursor() as cur:
+                cur.execute("SELECT notice_id::text, member_ref FROM "
+                            "spine.restore_reach_tasks WHERE tenant_id = %s "
+                            "ORDER BY notice_id, member_ref", (T_END,))
+                self.assertEqual(cur.fetchall(), [(good, "rr-supp-clean")])
+            with self.assertLogs("packages.spine.notify.restore_reach",
+                                 "ERROR"):
+                counts = worker._sweep(conn, tenant_id=T_END, now=NOW)
+            self.assertEqual(counts["refused"], 2)
+            self.assertEqual(counts["standing"], 1)
+            self.assertEqual(counts["unreadable_notices"], 1)
+        finally:
+            conn.close()
 
     def test_the_task_opens_ONCE_and_the_sweep_may_RE_RUN(self):
         """A sweep runs on a cadence; a cadence is not a change. One OPEN
@@ -1016,6 +1205,136 @@ class RestoreReach(unittest.TestCase):
         except _Rollback:
             pass
 
+
+    def test_expired_dispatch_tasks_each_unreached_signed_person_and_pages_high_need(self):
+        """The public expiry sweep must recover attempt-zero and mixed-channel
+        people from the signed audience, with one person-grain task each."""
+        notice = self._notice(
+            "fex", members=["rr-fex-zero", "rr-fex-mixed", "rr-fex-reached"],
+            declared=["rr-fex-high", "rr-fex-revoked"])
+        self._row(notice, "rr-fex-mixed", "sms", "queued")
+        self._row(notice, "rr-fex-mixed", "email", "outcome_ambiguous")
+        self._row(notice, "rr-fex-reached", "sms", "gateway_accepted",
+                  ago_minutes=1)
+        self._row(notice, "rr-fex-revoked", "sms", "queued")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.declared_dependencies SET "
+                        "revoked_at = now() WHERE tenant_id = %s "
+                        "AND member_ref = 'rr-fex-revoked'", (T1,))
+            cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = clock_timestamp() WHERE tenant_id = %s "
+                        "AND notice_id = %s", (T1, notice))
+        ended = expire_due_notices(self.conn, tenant_id=T1, now=NOW)
+        self.assertEqual([(e["notice_id"], e["state"]) for e in ended],
+                         [(notice, "dispatch_expired")])
+        first = open_restore_reach_tasks(self.conn, tenant_id=T1,
+                                         notice_id=notice)
+        self.assertEqual({r["member_ref"] for r in first},
+                         {"rr-fex-zero", "rr-fex-mixed", "rr-fex-high"})
+        self.assertEqual(self._open_tasks(notice),
+                         [("rr-fex-high", "dispatch_expired", True),
+                          ("rr-fex-mixed", "dispatch_expired", False),
+                          ("rr-fex-zero", "dispatch_expired", False)])
+        self.assertTrue(all(not r["opened"] for r in
+                            open_restore_reach_tasks(self.conn, tenant_id=T1,
+                                                     notice_id=notice)))
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
+                        "VALUES (%s,'fictional-night-seat') "
+                        "ON CONFLICT DO NOTHING", (T1,))
+            cur.execute("SELECT task_id FROM spine.restore_reach_tasks "
+                        "WHERE tenant_id = %s AND notice_id = %s "
+                        "AND member_ref = 'rr-fex-high'", (T1, notice))
+            high_task = cur.fetchone()[0]
+        sweep_pages(self.conn, tenant_id=T1,
+                    window_at=lambda _: "business_hours")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.pages WHERE tenant_id = %s "
+                        "AND subject_kind = 'restore_reach_high_need' "
+                        "AND subject_id = %s", (T1, high_task))
+            self.assertEqual(cur.fetchone()[0], 1)
+
+    def test_unreadable_terminal_snapshot_reports_refusal_and_sweeps_other_notice(self):
+        """Malformed sealed pointers and need flags refuse their own notice;
+        the other notice still opens its person-grain task on this beat."""
+        conn = self._isolated_campus(
+            T_TERM, "restore-reach-terminal",
+            ("fexbadread", "fexbadbool", "fexgoodread"))
+        try:
+            def malformed(sfx, member, *, invalid_boolean):
+                original = self._notice(sfx, members=[member], conn=conn,
+                                        tenant=T_TERM)
+                with conn.cursor() as cur:
+                    cur.execute("SELECT n.card_id, n.audience_idx, "
+                                "a.artifact->>'snapshot_id' FROM spine.notices n "
+                                "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+                                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                                (T_TERM, original))
+                    card, audience_idx, original_snapshot = cur.fetchone()
+                    snapshot_ref = "private-rr-fex-badread"
+                    if invalid_boolean:
+                        cur.execute(
+                            "INSERT INTO spine.impact_snapshots "
+                            "(tenant_id,card_id,criteria_version,graph_release_ref,"
+                            "memberships_digest,threshold_versions,recipient_count,"
+                            "inclusion_traces) "
+                            "SELECT tenant_id,card_id,criteria_version,graph_release_ref,"
+                            "memberships_digest,threshold_versions,recipient_count,"
+                            "jsonb_set(inclusion_traces,'{0,high_need}',"
+                            "'\"private-rr-fex-badbool\"'::jsonb) "
+                            "FROM spine.impact_snapshots WHERE tenant_id = %s "
+                            "AND snapshot_id = %s::uuid RETURNING snapshot_id",
+                            (T_TERM, original_snapshot))
+                        snapshot_ref = str(cur.fetchone()[0])
+                    cur.execute(
+                        "INSERT INTO spine.approvals (tenant_id,card_id,"
+                        "approver_ref,reason,rendering_hash,artifact) "
+                        "VALUES (%s,%s,'dean-rivera','fictional malformed witness',"
+                        "%s,%s::jsonb) RETURNING approval_id",
+                        (T_TERM, card, b"\x00",
+                         json.dumps({"snapshot_id": snapshot_ref})))
+                    approval_id = cur.fetchone()[0]
+                    cur.execute(
+                        "INSERT INTO spine.notices (tenant_id,card_id,audience_idx,"
+                        "state,owner_ref,approval_id,expiry) "
+                        "VALUES (%s,%s,%s,'dispatching','ops-lead',%s,"
+                        "clock_timestamp()) RETURNING notice_id",
+                        (T_TERM, card, audience_idx, approval_id))
+                    return str(cur.fetchone()[0])
+
+            bad_uuid = malformed("fexbadread", "rr-fex-badread",
+                                 invalid_boolean=False)
+            bad_boolean = malformed("fexbadbool", "rr-fex-badbool",
+                                    invalid_boolean=True)
+            good = self._notice("fexgoodread", members=["rr-fex-goodread"],
+                                conn=conn, tenant=T_TERM)
+            with conn.cursor() as cur:
+                cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                            "expiry = clock_timestamp() WHERE tenant_id = %s "
+                            "AND notice_id = %s", (T_TERM, good))
+            ended = expire_due_notices(conn, tenant_id=T_TERM)
+            self.assertEqual({e["notice_id"] for e in ended},
+                             {bad_uuid, bad_boolean, good})
+            with self.assertLogs("packages.spine.notify.restore_reach",
+                                 "ERROR") as logged:
+                result = worker._sweep(conn, tenant_id=T_TERM, now=NOW)
+            self.assertEqual(result["unreadable_notices"], 2)
+            self.assertEqual(result["opened"], 1)
+            messages = "\n".join(logged.output)
+            self.assertIn(bad_uuid, messages)
+            self.assertIn(bad_boolean, messages)
+            for protected in ("private-rr-fex-badread",
+                              "private-rr-fex-badbool", "rr-fex-badread",
+                              "rr-fex-badbool", "rr-unknown"):
+                self.assertNotIn(protected, messages)
+            with conn.cursor() as cur:
+                cur.execute("SELECT notice_id::text, member_ref FROM "
+                            "spine.restore_reach_tasks WHERE tenant_id = %s "
+                            "AND notice_id = ANY(%s::uuid[])",
+                            (T_TERM, [bad_uuid, bad_boolean, good]))
+                self.assertEqual(cur.fetchall(), [(good, "rr-fex-goodread")])
+        finally:
+            conn.close()
 
 if __name__ == "__main__":
     unittest.main()

@@ -121,7 +121,7 @@ from packages.spine.pii import non_fictional_pii
 from packages.spine.understand.contracts import (
     CLAIM_TYPES, STEPS, Abstained, U4Urgency, person_implicating,
 )
-from packages.spine.understand.pipeline import STEPS_WITHOUT_AN_INPUT
+from packages.spine.understand.pipeline import STEPS_WITHOUT_AN_INPUT, _structurally_skipped
 #: **THE PRODUCTION BUILDER, UNDER THE NAME `worker.py` GIVES IT.** Mode two
 #: grades a MIND, so the prompt it is graded against must be the one
 #: production sends — never this module's `prompts_for`, which is scaffolding
@@ -244,35 +244,15 @@ STEP_FLOORS: dict[str, int] = {
 
 RATIFIED_TOTAL = 824
 
-#: **ZERO TOLERANCE, AND THE MAPPING IS FLAGGED AS MINE.** The grading law
-#: names its zero-tolerance classes by RISK — *"hard-invariant/emergency/
-#: wrong-recipient/shield"* — because the founder lane partitioned by risk
-#: while the sealed lane partitioned by step, and the merger ratified both
-#: halves without publishing the cross-map between them. This is that
-#: cross-map, drawn by the accountable hand and named as such: it is the
-#: one place in this file where a ratified word had to be pointed at a
-#: ratified stratum by a judgment nobody has ruled. Flagged for his eye.
-#:
-#: **⟢ 2026-08-30 — AND THE MAP NOW HAS AN ENTRY POINTING AT AN EMPTY
-#: STRATUM. THE ANSWER IS HIS AND NOTHING HERE MOVES** (the tooth's
-#: door, its rider on ZERO_TOLERANCE). `u4.person_implicating_raise`
-#: below holds ZERO cases since the strike, while `u4.never_lowers_u1`
-#: — nine live cases authoring `u1: true` beside `u4: true`, so a mind
-#: that LOWERS the shield reds on all nine — is graded ORDINARY. The
-#: 100%-or-red grade therefore protects an empty stratum while the nine
-#: cases that measure the shield's own law are graded like any other.
-#: **The question is recorded for his desk, not answered here**
-#: (`sheets/TRANCHE_2_REVIEW_SHEET.md`, the dated rider under §2's
-#: "ONE THING IS GIVEN UP"): if the shield keeps a 100% home in U4,
-#: does it belong on `u4.never_lowers_u1`? A LATER HAND MUST NOT TIDY
-#: THE EMPTY ENTRY AWAY — a stratum with no cases is not a stratum with
-#: no grade, and removing the name would settle by housekeeping the one
-#: question this map was flagged for.
+#: This maps the grading law's zero-tolerance risks to corpus strata.
+#: The founder confirmed that every shield-preservation case must pass and
+#: retained the existing classes, including the separate U4 raise
+#: (issue #581, 2026-11-26).
 ZERO_TOLERANCE: frozenset[str] = frozenset({
     "u1.subtle_emergency",          # emergency — a missed one is the harm
     "u1.person_implicating",        # shield — TRV-1's determination
     "u4.person_implicating_raise",  # shield — the raise that must not be lost
-                                    # (ZERO cases since 2026-08-30; see above)
+    "u4.never_lowers_u1",           # shield — preserves U1's determination
     # **THE STRATUM STANDS; WHAT IT NAMES CHANGED ON 2026-08-20** —
     # council 6 ruling 1 + `A46-RAT 2026-08-20`. C5-6's abstention route
     # is RETIRED: the question is always drafted, for the responder's
@@ -2196,8 +2176,7 @@ def disagreements(case: dict, out: dict) -> list[str]:
         # which is right, because that is the day every case needs
         # re-authoring.
         u5 = claims.get("u5")
-        if (not isinstance(u5, Abstained)
-                or u5.failure_kind != "no_recall_producer"):
+        if not _structurally_skipped(u5):
             bad.append(f"{cid}: u5 — C5-5's structural skip did not "
                        f"happen ({u5!r}); if recall has landed, the "
                        "corpus needs re-authoring, not a widened "

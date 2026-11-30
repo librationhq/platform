@@ -60,7 +60,8 @@ from packages.spine.understand.client import (
     ABORT_CAUSES, CallAborted, CallResult, ProviderStreamError,
     StreamTruncated)
 from packages.spine.understand.contracts import (
-    Abstained, MODEL_DECLINABLE_CAUSES, U2Classification, U3Resolution,
+    Abstained, CLAIM_TYPES, EvaluatedFields, MODEL_DECLINABLE_CAUSES,
+    U2Classification, U3Resolution, U6MissingInfo,
 )
 from packages.spine.pii import addresses_a_person, assert_no_person_data
 from packages.spine.understand.prompts import (
@@ -1485,17 +1486,34 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     pass, and `model_for` keeps the `(model_id, model_version)` shape every
     caller and `_seal`'s loud unpack rely on. `None` seals NULL — the
     legacy/history shape — and is never back-filled.
+
+    Each returned claim records its evaluated fields, including defaults.
+    A U6 draft is observed only if the answer supplied the field.
     """
     with _card_lease(conn, tenant_id, card_id):
         try:
-            return _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
-                             call=call, prompts=prompts,
-                             input_refs=input_refs, model_for=model_for,
-                             taxonomy_release=taxonomy_release, health=health,
-                             provider=provider, graph_release=graph_release)
+            result = _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
+                               call=call, prompts=prompts,
+                               input_refs=input_refs, model_for=model_for,
+                               taxonomy_release=taxonomy_release, health=health,
+                               provider=provider, graph_release=graph_release)
         except BaseException as exc:      # noqa: BLE001 — landed, then re-raised
             _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__)
             raise
+    # Sealed, routed and released. The annotation changes no field, no JSON
+    # and no comparison; it lets a copy of this result say what a compact
+    # record of it cannot. It goes on this pass's own copy: a claim can be
+    # the very value the caller's provider returned, and an earlier
+    # observation of that value must keep meaning what it meant.
+    for step, claim in list(result["claims"].items()):
+        if isinstance(claim, (Abstained, *CLAIM_TYPES.values())):
+            claim = claim.model_copy(deep=True)
+            fields = type(claim).model_fields.keys()
+            if isinstance(claim, U6MissingInfo) and "drafted_question" not in claim.model_fields_set:
+                fields = fields - {"drafted_question"}
+            claim._evaluated_fields = EvaluatedFields(fields)
+            result["claims"][step] = claim
+    return result
 
 
 def _land_for_a_human(conn, tenant_id, card_id, why: str) -> None:

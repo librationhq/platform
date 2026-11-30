@@ -116,6 +116,12 @@ _A_READ = "confirmed_read"
 _DID_NOT_GO = frozenset({"endpoint_suppressed", "failed"})
 
 
+#: The notice states in which a delivery may still be sent (§5.6): every
+#: other state has ended, or never began, its sending.
+_STILL_SENDING = frozenset({"draft", "pending_approval", "approved",
+                            "dispatching", "notice_active"})
+
+
 def _classify(state: str) -> tuple[str, bool]:
     """`(honesty, claims_read)` for one delivery rung — the whole honesty
     decision, in one place a test can drive every state through."""
@@ -169,8 +175,10 @@ class DeliveryRung(BaseModel):
     #: #873: on a `queued` rung of a notice the wire refuses for a fact
     #: waiting never cures, the refusal's kind (`seal`, `belt`, `legacy`,
     #: `malformed`, `no_artifact`, `no_snapshot`, `no_reason_refs`: the
-    #: wire's own `Unsendable.kind`), and that rung is `did_not_go`. `None`
-    #: on every other rung.
+    #: wire's own `Unsendable.kind`), and that rung is `did_not_go`. Since
+    #: #483, also on an `endpoint_suppressed` rung of such a notice that has
+    #: ENDED (its clock's end withdrew its queued rows): the refusal is the
+    #: notice's, and its end does not erase it. `None` on every other rung.
     refused: str | None = None
 
 
@@ -451,9 +459,20 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
     # the release and the resume ask, over the same immutable rows), once per
     # notice that has any. Caught by TYPE: a database error raises, as every
     # other read here does, and is never shown as a refusal.
+    # #483 (EX1) composed on #873: a notice whose own clock ENDED it while
+    # it was dispatching had its queued rows withdrawn at that end, so it
+    # has no queued row left to ask about, and the end must not erase the
+    # only trace that the wire refused it. A notice that has ended and has
+    # withdrawn rows is asked the same check (its approval is immutable, so
+    # the answer is the one its queued rows had); its withdrawn rungs carry
+    # the kind. Data only: no screen renders `refused`.
+    ended = {str(r["notice_id"]) for r in rows
+             if r["state"] not in _STILL_SENDING}
     refusals: dict[str, str] = {}
     for nid in sorted({str(d["notice_id"]) for d in drows
-                       if d["state"] == "queued"}):
+                       if d["state"] == "queued"
+                       or (d["state"] == "endpoint_suppressed"
+                           and str(d["notice_id"]) in ended)}):
         try:
             check_sendable(conn, tenant_id=tenant_id, notice_id=nid)
         except Unsendable as refused:
@@ -463,7 +482,9 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
     for d in drows:
         honesty, claims_read = _classify(d["state"])
         refused = (refusals.get(str(d["notice_id"]))
-                   if d["state"] == "queued" else None)
+                   if d["state"] == "queued"
+                   or (d["state"] == "endpoint_suppressed"
+                       and str(d["notice_id"]) in ended) else None)
         if refused is not None:
             honesty = "did_not_go"
         by_notice.setdefault(str(d["notice_id"]), []).append(DeliveryRung(
