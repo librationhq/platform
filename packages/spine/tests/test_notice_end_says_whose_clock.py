@@ -25,7 +25,9 @@ The failure modes, written before the code, each with its witness:
       (test_a, test_b);
   C6. the change moves when anything expires: the sealed expiry is not the
       send clock plus 7 days, or not the window the human chose (test_a,
-      test_c).
+      test_c);
+  C7. the attribution cannot be read and the notice is not ended at all, so
+      its held rows wait and nobody is owed a follow-up (test_f).
 
 Every human act is a console route: a member reports, `dean-rivera` approves,
 names a harm and reopens, `ops-lead` posts the confession with its window. The
@@ -36,7 +38,7 @@ THE CLOCK. test_a ends a dispatch whose send clock was passed in eight days
 back, so its own expiry has passed on the database's clock and the beat's
 lifecycle organ ends it; nothing is written to the store. An ACTIVE notice's
 end reads the process clock inside the beat (`worker._expire`), which a test
-cannot pass in without sleeping, so test_b to test_e call the organ's own
+cannot pass in without sleeping, so test_b to test_f call the organ's own
 function, `lifecycle.expire_due_notices`, with the clock passed in (`now=`),
 and the beat that follows folds and signs the end. test_d and test_e write
 the expiry directly, as several witnesses on this tree do, because that is
@@ -48,8 +50,10 @@ import shutil
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 from packages.spine import worker
+from packages.spine.notify import lifecycle
 from packages.spine.notify.lifecycle import expire_due_notices
 from packages.spine.notify.restore_reach import _ENDING_MARKS
 from packages.spine.tests import db_util
@@ -327,6 +331,29 @@ class NoticeEndSaysWhoseClock(unittest.TestCase):
         self.assertNotIn("the dispatch set", reason)
         self.assertIn("does not show who set this clock", reason)
         self._names_no_seat(reason)
+
+
+    def test_f_an_attribution_that_cannot_be_read_never_holds_the_end_back(
+            self):
+        """C7. The attribution's read fails (its function is made to raise,
+        the one seam it has); the notice still ends on its clock, its held
+        rows are withdrawn, and its reason names no one."""
+        card, notice = self._approved(
+            "The Loop Hall laundry room is flooding.")
+        s0 = self._db_now()
+        self._send_beat(s0)
+        state, expiry = self._state_and_expiry(notice)
+        self.assertEqual(state, "notice_active")
+        with mock.patch.object(lifecycle, "_whose_clock",
+                               side_effect=RuntimeError("fictional")):
+            with self.assertLogs(lifecycle._LOG, "ERROR"):
+                ended = self._end_on(expiry + timedelta(seconds=1))
+        self.assertEqual(len(ended), 1, "C7: the end waited on its words")
+        self.assertEqual(self._state_and_expiry(notice)[0], "expired")
+        reason = self._sealed_end(card, notice)["reason"]
+        self.assertIn("does not show who set this clock", reason)
+        self.assertNotIn(OLD, reason)
+        self._rows_carry(notice, reason, "expired")
 
 
 if __name__ == "__main__":
