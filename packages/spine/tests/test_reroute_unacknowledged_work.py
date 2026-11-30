@@ -18,17 +18,21 @@ THE WAYS IT CAN FAIL, named before the code (each has a test below):
       the work-order packet composed after it loses its locations;
   F5  the unsent notice keeps the old desk (a draft, or one sent back for
       a fresh signature);
-  F6  a signed notice is moved, changing a page people may have received;
+  F6  a signed notice is moved, or a sent one, changing the page people
+      have already received;
   F7  work a person acknowledged is moved (ruling 245 keeps that refusal),
       including the card a manual route opened above an acknowledgment;
   F8  a triaged, a routing-exception or a closed card is moved;
   F9  a refusal writes something (a seal without a move, a notice without
       a seal): every table's digest must be the same after it;
-  F10 the new desk is not checked: a name no release holds, the same desk,
-      another campus's desk, a conjectured seat or a place is accepted;
+  F10 the new desk is not checked: a name no release holds, a desk only a
+      superseded release holds, the same desk, another campus's desk, a
+      conjectured seat or a place is accepted;
   F11 a reason with nothing visible in it is accepted;
   F12 a live person assignment of the old desk is left under the new desk
-      (decided here: refused; the person-level reassign is that act).
+      (decided here: refused; the person-level reassign is that act);
+  F13 the move reads or writes ANOTHER card: it carries another card's
+      clock and places, or moves another card's unsent notice.
 
 The routes run as the application's `spine_app` role; the worker beats and
 the witnesses' reads use the test database's owner. Fictional data only.
@@ -47,6 +51,7 @@ from psycopg import sql  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
+from packages.spine.route.resolve import _release_in_force  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 # A module, not its classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
@@ -56,7 +61,7 @@ from packages.spine.workorder.store import (  # noqa: E402
     compose_packet, packet_sha256)
 
 T1, NOW, RELEASE = loop.T1, loop.NOW, loop.RELEASE
-HALL, DESK = loop.HALL, loop.DESK
+HALL, ANNEX, DESK = loop.HALL, loop.ANNEX, loop.DESK
 PW = loop.PW
 #: The seats (0092 seeds them): the dispatcher who moves the card, and the
 #: duty seat a card's work is handed to.
@@ -69,6 +74,9 @@ CONJECTURED = "seat-loop-conjectured"
 #: Another campus, holding a desk in a release of the SAME id.
 T2 = "00000000-0000-4000-8000-000000000546"
 ELSEWHERE = "seat-elsewhere-desk"
+#: A duty seat of the release a card was routed under, which the newer
+#: release the campus ratifies no longer holds.
+RETIRED = "seat-loop-retired-desk"
 REASON = "The grounds desk owns the outdoor lighting on this side of the hall."
 APP_DSN = make_conninfo(db_util.DSN, options="-c role=spine_app")
 
@@ -159,12 +167,28 @@ class RerouteUnacknowledgedWork(unittest.TestCase):
         db_util.stop_db()
 
     # ── the worker, the seats, and the reads a witness may use ──────────
-    def _beat(self, confident=False):
-        """ONE beat of the real worker at the story's past `NOW`: the
-        routing it does seals an `ack_deadline` already behind the
-        database's clock, so the stale arm is live from the first beat."""
+    def _beat(self, confident=False, place=HALL, now=NOW, **wires):
+        """ONE beat of the real worker at a past `now` (the story's `NOW`
+        unless a witness names a later one): the routing it does seals an
+        `ack_deadline` already behind the database's clock, so the stale
+        arm is live from the first beat. A confident understanding resolves
+        the report to `place`, in the release in force at the beat (U3 must
+        name that release), so a witness that ratifies a newer one leaves
+        later routing working. `wires` are the send seams' fakes."""
+        with self.conn.cursor() as cur:
+            in_force, _ontology = _release_in_force(cur, T1)
+        second = ANNEX if place == HALL else HALL
+
+        def answer(step, prompt, on_progress):
+            out = loop._confident(step)
+            if step == "u3":
+                out = {**out, "graph_release_ref": in_force, "candidates": [
+                    {"entity_ref": place, "rank": 1, "score": 0.95},
+                    {"entity_ref": second, "rank": 2, "score": 0.20}]}
+            return out
+
         mind = confident and worker.Understanding(
-            call=lambda step, prompt, on_progress: loop._confident(step),
+            call=answer,
             prompts_for=loop._scripted_prompt,
             model_for=lambda step: ("stub-model", "v0"),
             taxonomy_release="issue-taxonomy/v0",
@@ -172,7 +196,7 @@ class RerouteUnacknowledgedWork(unittest.TestCase):
             health=DbProviderHealth(
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
         out = worker.beat(self.conn, tenant_id=T1, understanding=mind or None,
-                          now=NOW)
+                          now=now, **wires)
         self.assertEqual(out["errors"], {}, out)
         return out
 
@@ -183,16 +207,16 @@ class RerouteUnacknowledgedWork(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return c
 
-    def _routed_card(self, text, reporter):
+    def _routed_card(self, text, reporter, place=HALL, now=NOW):
         """A fictional report, admitted at the door and routed confidently
-        to `DESK` by the worker's own beat."""
+        to `DESK` by the worker's own beat, on `place` at `now`."""
         r = self.TestClient(self.app).post(
             "/api/reports", json={"reporter_ref": reporter,
                                   "content_text": text})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["disposition"], "admitted", r.text)
         card = r.json()["card_id"]
-        self._beat(confident=True)
+        self._beat(confident=True, place=place, now=now)
         self.assertEqual(self._tuple(card), ("active", "owner_assigned"))
         self.assertEqual(self._route_seals(card)[-1]["owner_ref"], DESK)
         return card
@@ -371,6 +395,112 @@ class RerouteUnacknowledgedWork(unittest.TestCase):
         self.assertEqual(self._notices(d, card)[notice],
                          ("pending_approval", DESK_B))
 
+    def test_a_SENT_notice_and_the_page_people_received_keep_their_desk(
+            self):
+        """F6's sent half: a notice a named human signed and the worker's
+        beat sent is `notice_active`, and its page (`/n/{token}`) reads the
+        owner from the notice's row. After the move the notice and that
+        page still name the desk it was sent under."""
+        card = self._routed_card(
+            "The lamp over Loop Hall's side gate is out after dark.",
+            "loop-reporter-9@example.edu")
+        d = self._client()
+        [notice] = list(self._notices(d, card))
+        r = d.post(f"/api/console/notices/{notice}/approve",
+                   json={"reason": "the residents need to know"})
+        self.assertEqual(r.status_code, 200, r.text)
+        for _ in range(2):   # one beat arms the approved notice, one sends
+            self._beat(adapter=loop.FakeWire(), email_adapter=loop.FakeMail())
+        self.assertEqual(self._notices(d, card)[notice],
+                         ("notice_active", DESK))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT page_token FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
+            tokens = [t for (t,) in cur.fetchall()]
+        self.assertTrue(tokens, "the beat sent the notice to nobody, so no "
+                        "page shows what people received")
+        page = self.TestClient(self.app)
+        for token in tokens:
+            self.assertIn(f"Owner: {DESK}.", page.get(f"/n/{token}").text)
+
+        r = d.post(f"/api/console/cards/{card}/reroute",
+                   json={"owner_ref": DESK_B, "reason": REASON})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["notices_moved"], [])
+        self.assertEqual(self._notices(d, card)[notice],
+                         ("notice_active", DESK))
+        for token in tokens:
+            text = page.get(f"/n/{token}").text
+            self.assertIn(f"Owner: {DESK}.", text)
+            self.assertNotIn(DESK_B, text)
+        self.assertEqual(self._route_seals(card)[-1]["owner_ref"], DESK_B)
+
+    # ── F13: the move reads and writes this card only ──────────────────
+    def test_ONE_card_moves_and_no_other_card_is_read_or_written(self):
+        """The superseded seal is THIS card's newest, never the campus's;
+        only THIS card's unsent notices move. Three cards on the one desk:
+        the card moved, a neighbour routed beside it on the hall, and a
+        later report routed three hours on, on the annex, whose route seal
+        is the campus's newest. Their clocks and places differ, so a seal
+        read from another card shows in the moved card's clock and packet."""
+        with self.conn.cursor() as cur:
+            # The annex routes to the same desk in the release in force.
+            in_force, ontology = _release_in_force(cur, T1)
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) VALUES "
+                "(%s,%s,%s,'route_to',%s,%s,'asserted_fact',"
+                "'{\"source_document\":\"plan.pdf\"}',"
+                "'{\"issue_class\":\"utility.electric_power\"}') "
+                "ON CONFLICT DO NOTHING",
+                (T1, in_force, ontology, ANNEX, DESK))
+        d = self._client()
+        card = self._routed_card(
+            "The lamp at Loop Hall's east steps is out.",
+            "loop-reporter-10@example.edu")
+        neighbour = self._routed_card(
+            "Loop Hall's study room lights have no power.",
+            "loop-reporter-11@example.edu")
+        later = self._routed_card(
+            "The Loop Annex hallway lights are out.",
+            "loop-reporter-12@example.edu", place=ANNEX,
+            now=NOW + timedelta(hours=3))
+        routed = self._route_seals(card)[-1]
+        packet = compose_packet(self.conn, tenant_id=T1, card_id=card)
+        self.assertEqual(packet.locations, (HALL,))
+        self.assertEqual(
+            compose_packet(self.conn, tenant_id=T1, card_id=later).locations,
+            (ANNEX,))
+        self.assertNotEqual(self._route_seals(later)[-1]["ack_deadline"],
+                            routed["ack_deadline"])
+        # The annex has no residents, so the later card has no notice: the
+        # neighbour carries the notice half of this witness.
+        def others():
+            return (self._route_seals(neighbour), self._notices(d, neighbour),
+                    self._route_seals(later))
+        before = others()
+        self.assertEqual({owner for _state, owner in before[1].values()},
+                         {DESK}, "the neighbour has no unsent notice on the "
+                         "old desk, so nothing here could show it moving")
+
+        r = d.post(f"/api/console/cards/{card}/reroute",
+                   json={"owner_ref": DESK_B, "reason": REASON})
+        self.assertEqual(r.status_code, 200, r.text)
+
+        sealed = self._route_seals(card)[-1]
+        self.assertEqual(
+            {k: sealed[k] for k in ("ack_deadline", "reached",
+                                    "unknown_entities", "graph_release")},
+            {k: routed[k] for k in ("ack_deadline", "reached",
+                                    "unknown_entities", "graph_release")},
+            "the moved card carries another report's clock or places")
+        self.assertEqual(compose_packet(self.conn, tenant_id=T1,
+                                        card_id=card), packet)
+        self.assertEqual(others(), before, "moving one card changed another "
+                         "card's seal or notice")
+
     # ── F7, F8, F9, F12: refused, and nothing written ──────────────────
     def test_ACKNOWLEDGED_work_is_refused_and_nothing_is_written(self):
         d = self._client()
@@ -477,6 +607,68 @@ class RerouteUnacknowledgedWork(unittest.TestCase):
             [(s["owner_ref"], s.get("rerouted_from"))
              for s in self._route_seals(card)],
             [(DESK, None), (DESK_B, DESK), (DESK, DESK_B)])
+
+    def test_a_desk_a_NEWER_RELEASE_retired_is_refused(self):
+        """F10's release half. The card is routed under the release in
+        force, which holds a third desk. The campus then ratifies a newer
+        release, the same graph without that desk. The release in force is
+        now the newer one, so the retired desk is refused, whether the
+        desk is read against every release or against the one the card's
+        seal names. The newer release's own desk is taken."""
+        d = self._client()
+        card = self._routed_card(
+            "The lamp post by Loop Hall's car park is out.",
+            "loop-reporter-13@example.edu")
+        sealed_under = self._route_seals(card)[-1]["graph_release"]
+        newer = f"{sealed_under}+r546-without-{RETIRED}"
+        nodes = ("ontology_release, node_id, node_type, label, "
+                 "epistemic_class, provenance, attrs, derivation_rule, "
+                 "method_model, confidence, expiry")
+        edges = ("ontology_release, edge_type, src_node, dst_node, "
+                 "epistemic_class, provenance, attrs, derivation_rule, "
+                 "method_model, confidence, expiry")
+        with self.conn.cursor() as cur:
+            self.assertEqual(_release_in_force(cur, T1)[0], sealed_under)
+            cur.execute("SELECT ontology_release FROM spine.graph_releases "
+                        "WHERE tenant_id = %s AND release_id = %s",
+                        (T1, sealed_under))
+            [ontology] = cur.fetchone()
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES (%s,%s,%s,%s,"
+                "'duty_seat','Loop Retired Desk','asserted_fact',"
+                "'{\"source_document\":\"plan.pdf\"}')",
+                (T1, sealed_under, ontology, RETIRED))
+            cur.execute("SELECT ratified_at FROM spine.releases WHERE "
+                        "release_id = %s", (sealed_under,))
+            [ratified] = cur.fetchone()
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (C2-1)',%s,"
+                "'the retired desk gone')",
+                (newer, ratified + timedelta(days=1)))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (T1, newer, ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"r546b"}'))
+            cur.execute(
+                f"INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                f"{nodes}) SELECT tenant_id, %s, {nodes} FROM "
+                f"spine.graph_nodes WHERE tenant_id = %s AND release_id = %s "
+                f"AND node_id <> %s", (newer, T1, sealed_under, RETIRED))
+            cur.execute(
+                f"INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                f"{edges}) SELECT tenant_id, %s, {edges} FROM "
+                f"spine.graph_edges WHERE tenant_id = %s AND release_id = %s",
+                (newer, T1, sealed_under))
+            self.assertEqual(_release_in_force(cur, T1)[0], newer)
+        self._refused_whole(d, card, RETIRED)
+        r = d.post(f"/api/console/cards/{card}/reroute",
+                   json={"owner_ref": DESK_B, "reason": REASON})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._route_seals(card)[-1]["owner_ref"], DESK_B)
 
     def test_the_REASON_must_be_visible_and_the_SEAT_witnessed(self):
         d = self._client()
