@@ -160,7 +160,8 @@ class Dispatch(unittest.TestCase):
               stale=False):
         """One page row, the sweep's own shape (0120): a card-carrying
         `escalation_task` page unless told otherwise; `fold_quarantine`
-        pages are card-free by the card-scope law."""
+        pages are card-free by the card-scope law. Its contact is the seat
+        this file signs in as, so that seat may answer it (#547)."""
         kind = subject_kind or (
             "escalation_task" if card_id else "fold_quarantine")
         with (conn or self.conn).cursor() as cur:
@@ -168,11 +169,11 @@ class Dispatch(unittest.TestCase):
                 "INSERT INTO spine.pages (tenant_id, subject_kind, "
                 "subject_id, card_id, contact_ref, channel, sent_at, "
                 "ack_deadline, stale_sealed_at) VALUES (%s,%s,%s,%s,"
-                "'oncall-night','seam',"
+                "%s,'seam',"
                 "now() - make_interval(mins => %s),"
                 "now() + make_interval(mins => %s),"
                 f"{'now()' if stale else 'NULL'}) RETURNING page_id",
-                (tenant, kind, str(uuid.uuid4()), card_id,
+                (tenant, kind, str(uuid.uuid4()), card_id, HANDLE,
                  sent_ago_minutes, deadline_in_minutes))
             return str(cur.fetchone()[0])
 
