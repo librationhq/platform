@@ -20,7 +20,8 @@ overflow for the number, the live `spine.member_contacts` rows, the live
 delivery rows and `spine.restore_reach_tasks`.
 
 Fixtures are fictional: example.edu mail, dialable 415-555-01xx numbers, each
-used once in this module.
+used once in this module, and T2's own 212-555-01xx and 617-555-01xx, each
+used once in each run of T2.
 """
 import os
 import pathlib
@@ -61,21 +62,56 @@ MAIN_HELP = SAFETY + (" Campus notices: reply STOP to opt out, START to opt "
 #: A report with no tripwire word and no reserved word: T2 asserts that the
 #: answer to each body built from it carries `emergency_redirect` False.
 REPORT = "the heater in room 12 is stuck on"
-#: Each joiner a reading of part of a text could cut on: a line break, a
-#: blank line, a sentence end (full stop, `!`, `?`), a comma, a colon, a
-#: semicolon, a dash (hyphen, en dash, em dash) and a single space.
-JOINERS = ("\n", "\n\n", ". ", "! ", "? ", ", ", ": ", "; ", " - ",
-           " – ", "—", " ")
-#: The report with the two words placed before it, then after it, by each
-#: joiner: one generated list, T2's witnesses of the whole body.
-JOINED = (tuple("STOP ALL" + j + REPORT for j in JOINERS)
-          + tuple(REPORT + j + "STOP ALL" for j in JOINERS))
+#: Each piece in two forms, so that what stands beside a joiner varies too:
+#: typed in a hurry (all lower case, or the bare upper-case command, no full
+#: stop) and written out (sentence case, ending in a full stop).
+REPORTS = (REPORT, "The heater in room 12 is stuck on.")
+COMMANDS = ("STOP ALL", "Stop all.")
+#: Each joiner a reading of part of a text could cut on: a line break (LF,
+#: CRLF), a blank line (LF, CRLF), a sentence end (full stop, `!`, `?`), a
+#: comma, a colon, a semicolon, a dash (hyphen, en dash, em dash, each
+#: unspaced and set off by spaces), a line break followed by a dash or two
+#: (a list item, a signature line) and a single space.
+JOINERS = ("\n", "\r\n", "\n\n", "\r\n\r\n", ". ", "! ", "? ", ", ", ": ",
+           "; ", "-", " - ", "–", " – ", "—", " — ",
+           "\n- ", "\n-- ", " ")
+
+
+def _join(first: str, joiner: str, then: str) -> str:
+    """`first`, the joiner, `then`. A joiner that is itself punctuation takes
+    the place of `first`'s full stop, as a person would write it."""
+    if joiner[0] in ".!?,:;":
+        first = first.rstrip(".")
+    return first + joiner + then
+
+
+#: Every report form joined to every command form, the two words placed
+#: before it, then after it, by each joiner: one generated list, T2's
+#: witnesses of the whole body. 2 x 2 x 19 x 2 = 152 joinings make 148
+#: distinct bodies: after a full stop the single space is the full-stop
+#: joiner, and each body is kept once, in its first place.
+JOINED = tuple(dict.fromkeys(
+    tuple(_join(c, j, r) for j in JOINERS for r in REPORTS for c in COMMANDS)
+    + tuple(_join(r, j, c) for j in JOINERS for r in REPORTS
+            for c in COMMANDS)))
+#: A polite command at the end of a report: the base's T2 carried it, and
+#: the reading "the words after the last `please`" fails at it alone.
+POLITE = REPORT + ", please stop all"
 
 _LINES = iter(range(100, 200))
 
 
 def _number():
     return f"+1415555{next(_LINES):04d}"
+
+
+def _pool(*areas):
+    """Dialable fictional numbers, 100 for each area code named, drawn by T2
+    alone: a fresh pool for each run of T2, so the module's own 100 above
+    are left to the other tests (and to any harness that runs T2 again in
+    the same process)."""
+    return iter([f"+1{area}555{line:04d}" for area in areas
+                 for line in range(100, 200)])
 
 
 class StopAllWebhook(unittest.TestCase):
@@ -196,15 +232,22 @@ class StopAllWebhook(unittest.TestCase):
         with a report (the control characters included: the webhook's text
         rule refuses only a NUL and a lone surrogate).
 
-        THE RECOGNISER'S WITNESSES ARE `JOINED`, ONE GENERATED LIST: `REPORT`,
-        a report with no tripwire word and no reserved word, with the two
-        words placed before it and after it by each of `JOINERS` (line
-        break, blank line, full stop, `!`, `?`, comma, colon, semicolon,
-        hyphen, en dash, em dash, single space). A reading that obeys the
-        part of a text it cuts at one of those joiners obeys one of these
-        bodies. Each answer must carry `emergency_redirect` False: a body the
-        tripwire catches is a report whatever the recogniser answers, and
-        could witness nothing (#1009's round-one finding).
+        THE RECOGNISER'S WITNESSES ARE `JOINED`, ONE GENERATED LIST, AND
+        `POLITE`. `JOINED` is each of `REPORTS` (a report with no tripwire
+        word and no reserved word, in lower case, and in sentence case with a
+        full stop) with each of `COMMANDS` (`STOP ALL`, `Stop all.`) placed
+        before it and after it by each of `JOINERS` (LF, CRLF, a blank line
+        of each, full stop, `!`, `?`, comma, colon, semicolon, hyphen, en
+        dash and em dash each unspaced and spaced, a line break followed by
+        `-` or `--`, single space): 148 distinct bodies. `POLITE` is the
+        lower-case report, a comma and `please stop all`. What this test
+        claims is that list: each of those bodies is filed as a report. It
+        does not claim that every reading which cuts at those joiners obeys
+        one of them; the readings it was run against are named below, with
+        the ones it does not catch. Each answer must carry
+        `emergency_redirect` False: a body the tripwire catches is a report
+        whatever the recogniser answers, and could witness nothing (#1009's
+        round-one finding).
 
         WHAT EACH BODY ASSERTS HOLDS ON BOTH SIDES OF THE DAMPER'S CAP. This
         test posts more than 20 reports, and the damper counts its window by
@@ -217,32 +260,50 @@ class StopAllWebhook(unittest.TestCase):
         her contacts unchanged, no suppression, no DRAFT in the reply. The
         exact reply, card and lane are asserted for three of `JOINED`,
         posted first on a database of their own (`StopAllWordsInAReport`).
+        T2 draws its numbers from a pool of its own (`_pool`), so the
+        generated list does not spend the module's 100.
 
         Under each sabotage the first assertion to fail is the disposition
-        (`consent`) of the body named (each run, recorded in the pull
-        request):
+        (`consent`) of the body named, R being the lower-case report and R.
+        the sentence-case one (each run, recorded in the pull request):
         - `"stop all" in body.lower()`; only the first line; the first line
           when it alone is the command; the first two words; the first two
-          words when a line break follows them; any whole line:
-          `STOP ALL` + line break + `REPORT`;
-        - the text up to the first full stop: `STOP ALL. ` + `REPORT`;
-        - the words before the first `?`: `STOP ALL? ` + `REPORT`;
+          words when a line break follows them; any whole line; the text
+          before the first joiner of any kind; one clause removed; a
+          word-bounded search; the letters case-folded; any line after a
+          `>` marker: `STOP ALL` LF R;
+        - the text up to the first full stop; the first sentence; the last
+          punctuated sentence: `Stop all.` LF R;
+        - the first sentence where a capital follows: `Stop all.` LF R.;
+        - the first line, lines cut at CRLF: `STOP ALL` CRLF R;
         - the words before the first comma, colon, semicolon or dash:
-          `STOP ALL, ` + `REPORT`; before the first hyphen alone:
-          `STOP ALL - ` + `REPORT`;
-        - the last two words: `REPORT` + line break + `STOP ALL`;
-        - the last paragraph: `REPORT` + blank line + `STOP ALL`;
-        - the last sentence: `REPORT` + `. STOP ALL`; after the last `?`
-          alone, `!` alone: the body with that joiner;
-        - the words after the last comma, colon, semicolon or dash:
-          `REPORT` + `, STOP ALL`; after the colon, semicolon, en dash or
-          em dash alone: the body with that joiner.
+          `STOP ALL, ` R; before the first `?`: `STOP ALL? ` R; before the
+          first hyphen: `STOP ALL-` R; before the first spaced em dash:
+          `STOP ALL — ` R;
+        - the body before a signature line: `STOP ALL` LF `- ` R;
+        - the last two words; the last line; the text after the last joiner
+          of any kind: R LF `STOP ALL`;
+        - the last paragraph: R, a blank line, `STOP ALL`;
+        - the last sentence; the last sentence where a capital follows:
+          R. LF `STOP ALL`;
+        - the last sentence where a capital and a small letter follow:
+          R. LF `Stop all.`;
+        - the words after the last `?`, `!`, colon, semicolon, comma, en
+          dash or em dash: R, then that joiner (a dash unspaced), then
+          `STOP ALL`; after the last comma, colon, semicolon or dash of any
+          kind: R `, STOP ALL`; after a spaced em dash: R ` — STOP ALL`;
+        - the words after the last `please`: `POLITE`.
         The near-misses after the smoke bodies hold the edges of the bounded
         list. Their first failures: `,` `;` `:` taken into the trailing run:
         `STOP ALL,`; VT and FF as separators: `STOP\\x0bALL`; every Unicode
         white space stripped at both ends: `\\u2003STOP ALL\\x0b`; at the
         leading end alone: `\\u2003STOP ALL`; at the trailing end alone:
         `STOP ALL\\x0b`.
+        NOT CAUGHT HERE, AND NOT CLAIMED: the words inside quotation marks
+        or parentheses (no body holds either); the words after a greeting,
+        and the first 160 characters (each obeys only a text that is a
+        greeting, or padding, beside the exact command; none of these
+        bodies is one).
 
         THE SMOKE BODIES WITNESS THE ORDER, NOT THE RECOGNISER: each trips the
         tripwire, which `sms_inbound` reads before any command, so they are
@@ -251,7 +312,7 @@ class StopAllWebhook(unittest.TestCase):
         smoke = ("please stop all the smoke",
                  "please stop all the smoke in the stairwell",
                  "STOP ALL\nthere is smoke in room 12")
-        bodies = JOINED + smoke + (
+        bodies = JOINED + (POLITE,) + smoke + (
             "stop all the water leaking in room 12", "STOP-ALL", "STOP_ALL",
             "STOP, ALL", "STOP ALL?", "STOP ALL TEXTS", "S T O P ALL",
             "\uff33\uff34\uff2f\uff30 \uff21\uff2c\uff2c", "STOP\u3000ALL",
@@ -259,9 +320,10 @@ class StopAllWebhook(unittest.TestCase):
             "STOP ALL;", "STOP ALL:", "STOP\x0bALL", "STOP\x0cALL",
             "\u2003STOP ALL\x0b", "\u2003STOP ALL", "STOP ALL\x0b",
             "STOP ALL. !")
+        numbers = _pool("212", "617")
         for body in bodies:
             with self.subTest(body=body):
-                ref, number = self._member()
+                ref, number = self._member(next(numbers))
                 before = self._live(ref)
                 out = self._post(number, body)
                 self.assertIn(out["disposition"], ("admitted", "queued"))
@@ -271,7 +333,7 @@ class StopAllWebhook(unittest.TestCase):
                 self.assertEqual(self._suppressed(number), [])
                 if body in smoke:
                     self.assertIs(out["emergency_redirect"], True)
-                if body in JOINED:
+                if body in JOINED + (POLITE,):
                     self.assertIs(out["emergency_redirect"], False)
 
     def test_the_tripwire_wins_over_a_recognised_form(self):
