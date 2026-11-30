@@ -60,7 +60,18 @@ import unicodedata
 # v1.15 (2026-10-31) — not a lexicon version either: the same reserved-word
 # rule gains one clause, a text whose every word is HELP (see the foot of this
 # file). `tripwire_hit` is unchanged, so the lexicon stays v1.7.
-TRIPWIRE_VERSION = "v1.7"
+# v1.16 (2026-11-30) — not a lexicon version either: the same reserved-word
+# rule gains the five Spanish bare cries (#1068, DD-012): EMERGENCIA and
+# URGENTE beside the reserved words, AUXILIO, SOCORRO and AYUDA beside HELP.
+# A text the v1.15 rule did not hold is held under this label, not that one.
+# v1.17 (2026-11-30) — a lexicon version: the Spanish block of `_STEMS` gains
+# three first-person sentences that name present danger (#1068, DD-012):
+# "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño".
+# The labels are one sequence and v1.16 is the reserved-word rule's, so the
+# lexicon takes v1.17. Four measured phrases stay out ("estoy en peligro",
+# "estamos en peligro", "corro peligro", "corremos peligro"): each trips an
+# ordinary "en peligro de" text ("Estoy en peligro de reprobar cálculo").
+TRIPWIRE_VERSION = "v1.17"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -101,6 +112,9 @@ _STEMS = [
     "no respira", "tirador", "disparo", "balaz", "sobredosis",
     "atragant", "convulsion", "desmayad", "ahogand", "infarto",
     "no reacciona", "no se mueve",
+    # v1.17 · #1068: a person in danger texts these; a facilities report
+    # does not ("el árbol corre peligro de caerse" is not held).
+    "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño",
 ]
 
 _SELF_HARM_STEMS = [
@@ -554,7 +568,9 @@ _SPANISH = frozenset({
     "fuego", "incendio", "humo", "inconsciente", "arma", "no puede respirar",
     "no puedo respirar", "atrapad", "sangr", "desangr", "no respira",
     "tirador", "disparo", "balaz", "sobredosis", "atragant", "convulsion",
-    "desmayad", "ahogand", "infarto", "no reacciona", "no se mueve", "gas",
+    "desmayad", "ahogand", "infarto", "no reacciona", "no se mueve",
+    "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño",
+    "gas",
     "suicid", "matarme", "quiero morir", "no quiero vivir",
     "acabar con mi vida", "hacerme daño", "cortarme", "ahorcarme",
     "tirarme del", "quitarme la vida", "me quiero matar", "me voy a matar",
@@ -621,9 +637,9 @@ def spanish_entry_hit(content_text: str) -> bool:
 # an ordinary word inside a longer Spanish text ("necesito ayuda con el
 # aire", "primeros auxilios", a person or a street named Socorro).
 # `spanish_cry_hit` below never holds: the SMS reply reads it to add ruling
-# 348's bilingual DRAFT to a text that is held. The label is not bumped
-# here: the bump is owed with its pin in `test_sms_inbound` (#1068).
-RESERVED_WORD_VERSION = "v1.15"
+# 348's bilingual DRAFT to a text that is held. The label is v1.16 (the
+# head of this file): a held cry seals the label of the rule that held it.
+RESERVED_WORD_VERSION = "v1.16"
 _RESERVED_ES = frozenset({"emergencia", "urgente"})
 _BARE_HELP_ES = frozenset({"auxilio", "socorro", "ayuda"})
 _SPANISH_CRIES = _RESERVED_ES | _BARE_HELP_ES
