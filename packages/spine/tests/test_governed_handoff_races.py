@@ -888,6 +888,28 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         self.assertEqual(dead, (24, True, first.receipt, []), died.stderr[-2000:])
         self.assertEqual(sorted(r[4] for r in self.rows()["calls"]), ["accepted"])
 
+    def test_E539_F15_a_store_switched_to_a_write_ahead_log_in_place_is_refused(self):
+        """#539 F15: witness of the journal-mode check.
+
+        Failure modes: the enrolled file itself (same device and inode) is
+        switched to a write-ahead log by whoever can write it; the fake
+        then runs it as one, and a worker that dies at the fake's COMMIT
+        leaves its receipt in a -wal. Built: after a contact, this test's
+        own connection sets `journal_mode=WAL` on the enrolled file and
+        closes (nothing is left beside it). Expected: `lookup` answers
+        `unavailable`; nothing is left beside the store.
+        σ: drop the journal-mode check (`_connect`, handoff_fake.py) →
+        `accepted`.
+        Role: none (the SQLite fixture only). Real wait: none.
+        """
+        import os
+        self.assertEqual(self.accept().status, "accepted")
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as conn:
+            self.assertEqual(conn.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal")
+        self.assertEqual([s for s in SIBLINGS if os.path.lexists(f"{self.path}{s}")], [])
+        self.assertEqual(self.lookup().status, "unavailable")
+        self.assertEqual([s for s in SIBLINGS if os.path.lexists(f"{self.path}{s}")], [])
+
     def test_E539_F11_a_named_pipe_at_the_record_whose_writer_holds_a_valid_record_is_never_read(self):
         """#539 F11: witness of the record's regular-file check (the store
         lens's R9, live and unwitnessed).
@@ -1663,8 +1685,8 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
         self.assertEqual((episode['phase'], episode['manual_reason'], episode['recovery_pending']),
                          ('manual_required', 'backend_unavailable', True), out)
         self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']])
-        self.assertEqual((x.path.read_bytes() == main, planted.read_bytes() == raw, set(kept)),
-                         (True, True, {'fixture file is not the enrolled store'}))
+        self.assertEqual((x.path.read_bytes() == main, os.path.lexists(planted) and planted.read_bytes() == raw,
+                          set(kept)), (True, True, {'fixture file is not the enrolled store'}))
         planted.unlink()
         for _ in range(4):
             gh.cutc_leases_expired(self)
