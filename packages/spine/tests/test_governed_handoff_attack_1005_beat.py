@@ -226,7 +226,6 @@ class AttackBeat1005ASiblingPipeHoldsTheFence(unittest.TestCase):
         running.start()
         return running, errors
 
-    @unittest.expectedFailure
     def test_A1005_3_a_named_pipe_at_the_store_journal_holds_the_fence_and_every_campus_beat(self):
         """FINDING OPEN (packages/spine/triage/handoff_fake.py, `_connect`:
         after both identity checks the fake's first statement, `PRAGMA
@@ -256,8 +255,6 @@ class AttackBeat1005ASiblingPipeHoldsTheFence(unittest.TestCase):
         contacted by nobody and no human is paged; in every other campus
         the worker stops after its current beat, so pages owed later wait
         too, until something opens the pipe.
-        EXPECTED_FAILURE: #TBD-handoff-fake-sibling-files, a named pipe at the store's -journal path is refused or ignored without waiting, so the worker's beat returns, the on-call human is paged and no other campus's beat waits behind the fence
-        EXPECTED_FAILURE_PATH: packages/spine/triage/handoff_fake.py
         """
         gh.cutc_ratify(self)
         _, card = gh.cutc_card(self)
