@@ -102,6 +102,7 @@ from packages.spine.notify.compose import NEWEST_SNAPSHOT
 from packages.spine.notify.send import (NO_SIGNED_WORDS, Unsendable,
                                         check_sendable, signed_words)
 from packages.spine.notify.templates import render_body
+from packages.spine.notify.withheld import Why, withheld_why
 from packages.spine.tenancy import assert_session_tenant
 
 #: The one delivery state that IS a read. The 0006 CHECK guarantees it can
@@ -148,8 +149,8 @@ class Approval(BaseModel):
 
 
 class DeliveryRung(BaseModel):
-    """One `(channel, state)` aggregate — the ladder rung as built, with its
-    honesty classed and NO recipient identity on it (the module docstring
+    """One `(channel, state, why)` aggregate — the ladder rung as built, with
+    its honesty classed and NO recipient identity on it (the module docstring
     says why)."""
 
     model_config = ConfigDict(extra="forbid")
@@ -166,6 +167,11 @@ class DeliveryRung(BaseModel):
     #: surface defect this console can have (DON'T 4); this boolean is where
     #: that defect is refused before it can reach a pixel.
     claims_read: bool
+    #: Issue 515: on an `endpoint_suppressed` rung, the recorded reason its
+    #: rows were withheld (`notify/withheld.py`), one rung per reason, so a
+    #: person with no address is never counted with a person who texted
+    #: STOP. `None` on every other rung.
+    why: Why | None = None
     #: #873: on a `queued` rung of a notice the wire refuses for a fact
     #: waiting never cures, the refusal's kind (`seal`, `belt`, `legacy`,
     #: `malformed`, `no_artifact`, `no_snapshot`, `no_reason_refs`: the
@@ -326,16 +332,37 @@ ORDER BY n.created_at, n.notice_id
 # THE AGGREGATE, AND THE AGGREGATE IS THE POINT: no `recipient_ref`, no
 # `endpoint`, no `page_token` — nothing that names or reaches a person. The
 # join to `spine.notices` scopes by card, because `delivery_projections`
-# carries `notice_id`, not `card_id`.
+# carries `notice_id`, not `card_id`. A withheld row's `detail` is grouped on
+# only to be classed by `_by_why`, and never leaves this module: it can hold
+# a seat's typed reason.
 _DELIVERIES = """
-SELECT d.notice_id, d.channel, d.state, count(*) AS n
+SELECT d.notice_id, d.channel, d.state,
+       CASE WHEN d.state = 'endpoint_suppressed' THEN d.detail END AS detail,
+       count(*) AS n
 FROM spine.delivery_projections d
 JOIN spine.notices n
   ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id
 WHERE d.tenant_id = %(t)s AND n.card_id = %(c)s
-GROUP BY d.notice_id, d.channel, d.state
+GROUP BY d.notice_id, d.channel, d.state,
+         CASE WHEN d.state = 'endpoint_suppressed' THEN d.detail END
 ORDER BY d.notice_id, d.channel, d.state
 """
+
+
+def _by_why(drows: list[dict]) -> list[dict]:
+    """Issue 515: each withheld group classed by its recorded reason, then
+    summed by (notice, channel, state, why), the raw `detail` dropped. Sorted
+    on that key with `None` first, so two reads of one record are one list,
+    and the counts of a (notice, channel, state) still sum to its rows."""
+    summed: dict[tuple, int] = {}
+    for d in drows:
+        why = (withheld_why(d["detail"])
+               if d["state"] == "endpoint_suppressed" else None)
+        key = (str(d["notice_id"]), d["channel"], d["state"], why)
+        summed[key] = summed.get(key, 0) + d["n"]
+    order = sorted(summed, key=lambda k: (k[:3], k[3] is not None, k[3] or ""))
+    return [{"notice_id": k[0], "channel": k[1], "state": k[2], "why": k[3],
+             "n": summed[k]} for k in order]
 
 
 def _words(conn, *, tenant_id: str, row: dict) -> NoticeWords:
@@ -414,6 +441,7 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
         cur.execute(_DELIVERIES, {"t": tenant_id, "c": wanted})
         dcols = [d.name for d in cur.description]
         drows = [dict(zip(dcols, r)) for r in cur.fetchall()]
+        drows = _by_why(drows)
         # THE COUNT THE APPROVAL WILL BIND, per LINEAGE (0086) — at most two
         # queries for a card, because a notice is ordinary or a confession and
         # nothing else. Asked through `compose.NEWEST_SNAPSHOT` rather than a
@@ -461,7 +489,7 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             honesty = "did_not_go"
         by_notice.setdefault(str(d["notice_id"]), []).append(DeliveryRung(
             channel=d["channel"], state=d["state"], count=d["n"],
-            honesty=honesty, claims_read=claims_read, refused=refused))
+            honesty=honesty, claims_read=claims_read, refused=refused, why=d["why"]))
 
     notices = []
     for r in rows:

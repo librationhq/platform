@@ -525,14 +525,53 @@ def _fold(text: str) -> str:
 # The measured prefix misses/counts describe the prior matcher; they have
 # not been remeasured here. STEMS still have a leading boundary and EXACT
 # retains its trailing boundary, so Unicode-table dependencies remain.
-_PATTERN = re.compile(
-    "|".join([re.escape(_fold(t)).replace(r"\ ", r"\s+") + r"\b" for t in _EXACT]
-             + [r"\b" + re.escape(_fold(t)).replace(r"\ ", r"\s+")
-                for t in _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS]))
+def _alternation(exact, stems) -> str:
+    """The one expression: EXACT keeps its trailing boundary, a stem or
+    phrase its leading one (ruling 14)."""
+    return "|".join(
+        [re.escape(_fold(t)).replace(r"\ ", r"\s+") + r"\b" for t in exact]
+        + [r"\b" + re.escape(_fold(t)).replace(r"\ ", r"\s+") for t in stems])
+
+
+_PATTERN = re.compile(_alternation(
+    _EXACT, _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS))
 
 
 def tripwire_hit(content_text: str) -> bool:
     return _PATTERN.search(_fold(content_text)) is not None
+
+
+# 2026-11-26 (#535, slice 1) — not a lexicon version: `tripwire_hit`,
+# `TRIPWIRE_VERSION` and the four lists are unchanged, and nothing is sealed.
+# `_SPANISH` tags which entries are Spanish, so the SMS reply can add ruling
+# 348's bilingual DRAFT; it never feeds the hold. Its sources: the Spanish
+# block of `_STEMS`; the "es" rows of the ratified v0 record
+# (`_D02_V0_RATIFIED` in tests/test_intake.py, ruling 5 of 2026-09-03); the
+# six Spanish phrases of the GS-1 selected delta (`_GS1_SELECTED_PHRASE_DELTA`,
+# same file); and "gas", the same word in both languages. #451, when it adds
+# an entry, must classify it: test_tripwire_spanish's P1 stays red until then.
+_SPANISH = frozenset({
+    "fuego", "incendio", "humo", "inconsciente", "arma", "no puede respirar",
+    "no puedo respirar", "atrapad", "sangr", "desangr", "no respira",
+    "tirador", "disparo", "balaz", "sobredosis", "atragant", "convulsion",
+    "desmayad", "ahogand", "infarto", "no reacciona", "no se mueve", "gas",
+    "suicid", "matarme", "quiero morir", "no quiero vivir",
+    "acabar con mi vida", "hacerme daño", "cortarme", "ahorcarme",
+    "tirarme del", "quitarme la vida", "me quiero matar", "me voy a matar",
+    "me violó", "me violaron", "violación", "violarme", "abuso sexual",
+    "abusó de mí", "me tocó", "me manoseó", "me manosearon", "me drogaron",
+    "agresión sexual", "me forzó", "no me dejó salir", "no me dejaba salir",
+    "me agredieron sexualmente", "abusaron de mi", "me tocaron sin permiso",
+    "no me deja salir de su cuarto",
+})
+_SPANISH_PATTERN = re.compile(_alternation(
+    [t for t in _EXACT if t in _SPANISH],
+    [t for t in _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS
+     if t in _SPANISH]))
+
+
+def spanish_entry_hit(content_text: str) -> bool:
+    return _SPANISH_PATTERN.search(_fold(content_text)) is not None
 
 
 # RULING 127 (2026-09-30; exchange/RULINGS_2026-09-30.md:43-47), cited and
