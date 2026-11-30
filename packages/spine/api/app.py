@@ -1549,10 +1549,10 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
         (delivery_id, owner_ref, expiry, notice_state,
          approver_ref, approved_at, card_id) = row
         # **A NOTICE ENDS TWO WAYS, AND THE CLOCK IS THE RARER ONE.** The
-        # first version of this read `expiry < now()` alone — and
-        # `run_send` stamps `expiry = COALESCE(expiry, now() + 7 days)` on
-        # every dispatch, so a notice RESOLVED on day one still had six
-        # days on its clock. A resident forwarding the link would have been
+        # first version of this read only the expiry. When expiry is NULL,
+        # `run_send` sets it to seven days after the send clock. A notice
+        # with that default could be RESOLVED with six days left on its
+        # clock. A resident forwarding the link would have been
         # shown "This notice is valid until <six days out>" with no banner
         # — the institution's own page asserting a closed notice is live —
         # while every stranger's tap kept counting against that one named
