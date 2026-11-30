@@ -868,7 +868,7 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         first = self.accept()
         journal = f"{self.path}-journal"
         row = (self.store_uuid, self.request["tenant_id"], self.request["attempt_id"])
-        with closing(sqlite3.connect(self.path, isolation_level=None)) as writer:
+        with closing(sqlite3.Connection(self.path, isolation_level=None)) as writer:
             writer.execute("BEGIN IMMEDIATE")
             writer.execute("INSERT INTO calls (store_uuid,tenant_id,attempt_id,observation) "
                            "VALUES (?,?,?,'replay')", row)
@@ -904,7 +904,7 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         """
         import os
         self.assertEqual(self.accept().status, "accepted")
-        with closing(sqlite3.connect(self.path, isolation_level=None)) as conn:
+        with closing(sqlite3.Connection(self.path, isolation_level=None)) as conn:
             self.assertEqual(conn.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal")
         self.assertEqual([s for s in SIBLINGS if os.path.lexists(f"{self.path}{s}")], [])
         self.assertEqual(self.lookup().status, "unavailable")
