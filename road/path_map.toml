@@ -98,6 +98,13 @@ rules = [
   { glob = "packages/spine/tests/test_policy_floors.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_schema_immutability.py", class = "FLOOR-TEST" },
 
+  # WALL-CHECKS: harness files at any depth. Earlier wall rules keep their class where paths overlap.
+  { glob = "**/.agents/**", class = "WALL-CHECKS" },
+  { glob = "**/GEMINI.md", class = "WALL-CHECKS" },
+  { glob = "**/.gemini/**", class = "WALL-CHECKS" },
+  { glob = "**/.cursorrules", class = "WALL-CHECKS" },
+  { glob = "**/.vscode/mcp.json", class = "WALL-CHECKS" },
+
   # FLOOR: the tests that keep a product promise. Any change needs the suite and attack, before the merge,
   # always: trust never moves this class.
   { glob = "packages/spine/tests/test_ac10_crash_replay.py", class = "FLOOR" },

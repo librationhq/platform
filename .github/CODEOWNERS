@@ -63,3 +63,8 @@
 /packages/spine/tests/test_fictional_register.py               @librationhq/keepers
 /packages/spine/tests/test_policy_floors.py                    @librationhq/keepers
 /packages/spine/tests/test_schema_immutability.py              @librationhq/keepers
+**/.agents/                                                    @librationhq/keepers
+**/GEMINI.md                                                   @librationhq/keepers
+**/.gemini/                                                    @librationhq/keepers
+**/.cursorrules                                                @librationhq/keepers
+**/.vscode/mcp.json                                            @librationhq/keepers
