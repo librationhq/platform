@@ -22,6 +22,7 @@ import importlib
 import logging
 import math
 import pathlib
+import re
 import sys
 import unittest
 import uuid
@@ -355,11 +356,26 @@ class SpanishDangerTextIsAnsweredInSpanishToo(unittest.TestCase):
             self.addCleanup(patcher.stop)
         return lines
 
+    #: A stretch of a line written as a telephone number: digits, and the
+    #: separators a number is written with ("+", space, "(", ")", "-", ".",
+    #: "/").
+    _NUMBER_STRETCH = re.compile(r"[0-9][0-9 ()+./-]*")
+
     def _says_nothing_of_her(self, lines, words, number):
-        label = words.rsplit(" ", 1)[-1]
+        """No line names her words or her number, in any of these forms:
+        her words, any TEN-CHARACTER stretch of them (a preview of their
+        head, their tail, the label inside them), compared without case;
+        her number, its last SEVEN digits inside any stretch of a line
+        written as a number, once its separators are dropped (E.164,
+        "(201) 555-0186", "201.555.0186", "555 0186")."""
+        self.assertGreaterEqual(len(words), 10, "FIXTURE: words too short")
+        folded = words.casefold()
+        stretches = {folded[i:i + 10] for i in range(len(folded) - 9)}
+        last_seven = number[-7:]
         said = [line for line in lines
-                if words in line or label in line or number in line
-                or number[-7:] in line]
+                if any(s in line.casefold() for s in stretches)
+                or any(last_seven in "".join(c for c in run if c.isdigit())
+                       for run in self._NUMBER_STRETCH.findall(line))]
         self.assertEqual(said, [], "a log line names her words or number")
 
     def _faulted(self, number, fault):
