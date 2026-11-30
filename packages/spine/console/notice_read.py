@@ -419,7 +419,30 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
 
     Raises `LookupError` when this card has no notices in this tenant — the
     caller turns that into ONE flat refusal (`console_api.py`).
+
+    **#493: ONE SNAPSHOT, SO THE DIGEST IS THE DIGEST OF WHAT IS SHOWN.** The
+    words, the line and the count a draft shows come from earlier statements
+    than its `reviewed_digest`. On the route's autocommit connection each
+    statement took its own snapshot, so a dispatcher's line committed between
+    them was served as the digest of words this read never showed, and her
+    hold signed that line unseen (the attack on round one measured it). The
+    whole read is now one REPEATABLE READ, READ ONLY transaction
+    (`disposition_read.py`'s and `queue.py`'s form): every statement sees the
+    same moment, so a line committed during the read is in neither the words
+    nor the digest, and her approval meets it under its locks and is refused.
+    The connection must be idle (the route's is), as for those two reads.
     """
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(
+                "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        return _read_notices_at_one_moment(conn, tenant_id=tenant_id,
+                                           card_id=card_id)
+
+
+def _read_notices_at_one_moment(conn, *, tenant_id: str,
+                                card_id: str) -> CardNotices:
+    """`read_notices`' body, run inside its one snapshot."""
     # AS A UUID, NOT AS A STRING THE CALLER TYPED — `console/ledger.py`
     # records the door that measured why: an upper-case UUID matched the row
     # in PostgreSQL but a naive string compare refused it, which here would be
