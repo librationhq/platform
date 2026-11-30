@@ -5,7 +5,9 @@ notice and page it owes; typed in the same browser within its ten minutes, the c
 exactly one current member holds that number, the campus's own records last gave it to her, and her membership is
 live (the founder's decision of 26 November 2026 on #504). Anyone else is sent to a named person at `/ask`.
 
-Each witness names a failure of the brief's table (F1 to F22) and was red before the code that greens it. This
+Each witness names a failure of the brief's table (F1 to F22) and was red before the code that greens it; those of
+`TheLaneHolds` came after the code, from the reviewer's first attack, and each was red against the break its
+docstring names (applied once to the code, then restored byte for byte). This
 first part holds the record and the lane: a request is queued through the lane's one entry for it
 (`member_sign_in.request`, which the `/m/code` route calls in the second part), and the acts are `worker.beat` with
 the product's `TwilioShapedSms` against the provider fake in its own process, the fake's ledger read afterwards, and
@@ -26,6 +28,7 @@ import pathlib
 import re
 import secrets
 import sys
+import threading
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -604,6 +607,299 @@ class TheLane(_Door):
                            ("rows", rows), ("events", events)):
             self.assertNotIn(code, text, f"the {name} carries the code")
             self.assertNotIn(ep.lstrip("+"), text, f"the {name} carries her number")
+
+
+# ── the lane's holds, each the witness of a break that once went unseen (part b, the reviewer's first attack) ──
+class Seam:
+    """The product's adapter to the fake, two-phase, with hooks: `before_open(endpoint)` runs while the wire opens
+    (no transaction of the lane open), `after_send(endpoint)` once the fake has taken the text."""
+
+    wire = "fake"
+
+    def __init__(self, inner, *, before_open=None, after_send=None):
+        self.inner, self.before_open, self.after_send = inner, before_open, after_send
+
+    def open_send(self, *, endpoint, body, client_ref):
+        if self.before_open:
+            self.before_open(endpoint)
+        opened = self.inner.open_send(endpoint=endpoint, body=body, client_ref=client_ref)
+        outer = self
+
+        class _Open:
+            def send(self):
+                ref = opened.send()
+                if outer.after_send:
+                    outer.after_send(endpoint)
+                return ref
+
+            def close(self):
+                opened.close()
+        return _Open()
+
+    def send(self, **kw):
+        raise AssertionError("the one-phase send was used on a two-phase seam")
+
+
+def _crash(_endpoint):
+    """The worker dies after the fake took the text: outside the seam's vocabulary, the row stays `sending`."""
+    raise RuntimeError("the worker died after the carrier took the text")
+
+
+class TheLaneHolds(_Door):
+    """Each witness drives the real beat (or, for two lanes at once, the real lane twice) with the product's adapter
+    against the fake, and reads the fake's ledger and the record. Each names the break it was red against."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        _open(cls)
+
+    def second(self, role=None):
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        if role:
+            conn.execute(f"SET ROLE {role}")
+        return conn
+
+    def test_H1_a_FREEZE_that_lands_while_the_wire_OPENS_is_honoured(self):
+        """F16. A campus freeze, then a global one, thrown while her wire opens: the checks run again after the
+        open, the wire is closed unwritten and her row is `frozen` (break M01: the freeze read only at the lane's
+        start)."""
+        from packages.spine.notify.freeze import set_freeze
+        fake = self.fake()
+        for scope in (T1, None):
+            with self.subTest(freeze="campus" if scope else "global"):
+                ep = number()
+                self.member(ep)
+                self.ask(ep)
+
+                def freeze(endpoint, ep=ep, scope=scope):
+                    if endpoint == ep:
+                        set_freeze(self.second(), actor_ref="door-witness", reason="a freeze while the wire opens",
+                                   frozen=True, tenant_id=scope)
+                seam = Seam(self.adapter(fake.port), before_open=freeze)
+                try:
+                    self.beat(seam)
+                finally:
+                    set_freeze(self.conn, actor_ref="door-witness", reason="the witness ends", frozen=False,
+                               tenant_id=scope)
+                self.assertEqual(self.texts(fake, ep), [], "a code was texted under a freeze thrown as it opened")
+                self.assertEqual(self.rows(ep), [("done", "frozen", True, False)])
+
+    def test_H2_AMBIGUOUS_sends_count_toward_her_cap(self):
+        """F5, F13. Four requests, and every send answered by a 5xx after the bytes left: three texts may have
+        reached her, so the fourth is `throttled` (break M04: an ambiguous send not counted)."""
+        ep = number()
+        self.member(ep)
+        fake = self.fake({ep: {"fate": "server_error"}})
+        for _ in range(4):
+            self.ask(ep)
+        self.beat(self.adapter(fake.port))
+        self.assertEqual(len(self.texts(fake, ep)), 3)
+        self.assertEqual(sorted(r[1] for r in self.rows(ep)), ["ambiguous"] * 3 + ["throttled"])
+
+    def test_H3_a_CRASHED_send_counts_toward_her_cap(self):
+        """F5, F14. Four requests, and the worker dies after the fake took each text: three rows stay `sending`,
+        and they count, so the fourth is `throttled` and the fake took three (break M05: a row left `sending` not
+        counted)."""
+        ep = number()
+        self.member(ep)
+        fake = self.fake()
+        for _ in range(4):
+            self.ask(ep)
+        self.beat(Seam(self.adapter(fake.port), after_send=_crash))
+        self.assertEqual(len(self.texts(fake, ep)), 3, "a crashed send did not count toward her cap")
+        self.assertEqual([r[:2] for r in self.rows(ep)], [("sending", None)] * 3 + [("done", "throttled")])
+
+    def test_H4_a_row_ANOTHER_LANE_left_SENDING_while_this_wire_opened_is_not_texted_again(self):
+        """F14, F15. While this lane's wire opens for her row, a second lane claims the same row, the fake takes
+        its text and that worker dies (the row stays `sending`). This lane reads the row again, finds it no longer
+        queued, closes its wire unwritten and says `contended`: one text in all (break M06: only a missing row
+        re-read, so the row is checked and texted a second time)."""
+        ep = number()
+        self.member(ep)
+        self.ask(ep)
+        fake = self.fake()
+        other = self.second()
+        fired = []
+
+        def during(endpoint):
+            if endpoint == ep and not fired:
+                fired.append(worker.beat(other, tenant_id=T1, now=wc.NOW,
+                                         adapter=Seam(self.adapter(fake.port), after_send=_crash))["member_code"])
+        out = self.beat(Seam(self.adapter(fake.port), before_open=during))
+        self.assertEqual(len(fired), 1, "the second lane never ran while the wire opened")
+        self.assertEqual(len(self.texts(fake, ep)), 1, "her one request was texted twice")
+        self.assertEqual(out["member_code"].get("contended"), 1, out["member_code"])
+        self.assertEqual([r[:2] for r in self.rows(ep)], [("sending", None)])
+
+    def test_H5_TWO_LANES_at_once_on_one_number_keep_its_cap(self):
+        """F5. Two sent, two more asked, two lanes at once, each holding one of the two with its wire open. Both
+        are let go together while the record is held from moving, so each counts the cap before either has moved
+        a row: the number's lock makes the second count after the first has moved, and the fake takes one more
+        text, three in all (break M02: no lock on the number, both count two and both send)."""
+        from packages.spine import member_sign_in as ms
+        ep = number()
+        self.member(ep)
+        fake = self.fake()
+        self.ask(ep)
+        self.ask(ep)
+        self.beat(self.adapter(fake.port))
+        self.assertEqual(len(self.texts(fake, ep)), 2)
+        self.ask(ep)
+        self.ask(ep)
+        held_row = self.second()
+        held_table = self.second()
+        lanes = {}
+        for name in ("a", "b"):
+            opened, go = threading.Event(), threading.Event()
+
+            def hold(endpoint, opened=opened, go=go):
+                if endpoint == ep:
+                    opened.set()
+                    if not go.wait(60):
+                        raise AssertionError("the witness never let the lane go")
+            lanes[name] = {"conn": self.second(), "opened": opened, "go": go, "out": [],
+                           "seam": Seam(self.adapter(fake.port), before_open=hold)}
+
+        def run(lane):
+            try:
+                lane["out"].append(ms.lane(lane["conn"], tenant_id=T1, adapter=lane["seam"],
+                                           budget=SendBudget(ms.MEMBER_CODE_BUDGET_SECONDS, clock=VirtualClock())))
+            except Exception as exc:  # noqa: BLE001 — told in the assertion below
+                lane["out"].append(exc)
+        threads = {name: threading.Thread(target=run, args=(lane,), daemon=True) for name, lane in lanes.items()}
+        try:
+            threads["a"].start()  # lane a takes the older of the two and opens its wire
+            self.assertTrue(lanes["a"]["opened"].wait(60), "lane a never opened its wire")
+            with held_row.transaction():  # the older row held, so lane b takes the newer
+                held_row.execute("SELECT 1 FROM spine.member_sign_ins WHERE tenant_id = %s AND state = 'queued' "
+                                 "AND handle_mac = %s ORDER BY requested_at LIMIT 1 FOR UPDATE",
+                                 (T1, ms.handle_mac(SECRET.encode(), T1, ep)))
+                threads["b"].start()
+                self.assertTrue(lanes["b"]["opened"].wait(60), "lane b never opened its wire")
+            with held_table.transaction():  # no row may move while both lanes count
+                held_table.execute("LOCK TABLE spine.member_sign_ins IN SHARE MODE")
+                for lane in lanes.values():
+                    lane["go"].set()
+                pids = [lane["conn"].info.backend_pid for lane in lanes.values()]
+                for _ in range(20000):  # bounded: both lanes waiting on a lock, a named database condition
+                    [(waiting,)] = self._q("SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted "
+                                           "AND pid = ANY(%s)", pids)
+                    if waiting == 2:
+                        break
+                else:
+                    self.fail("the two lanes never both waited on a lock")
+        finally:
+            for lane in lanes.values():
+                lane["go"].set()
+            for thread in threads.values():
+                if thread.ident is not None:  # started
+                    thread.join(60)
+        for name, lane in lanes.items():
+            self.assertFalse(any(isinstance(o, Exception) for o in lane["out"]), (name, lane["out"]))
+        self.assertEqual(len(self.texts(fake, ep)), 3, "two lanes at once sent past her number's cap")
+        self.assertEqual(sorted(r[1] for r in self.rows(ep)), ["sent"] * 3 + ["throttled"])
+
+    def test_H6_her_own_OPT_OUT_and_her_numbers_STOP_each_stop_the_code(self):
+        """F16 (T11). One number whose holder the campus's roster marks opted out, with no suppression row; one
+        whose STOP came before the roster brought her in, so the suppression row stands and her contact is not
+        marked. Neither is texted; both are `suppressed` (break M10: the holder's opt-out not read; break M11: the
+        number's suppression row not read)."""
+        roster, unmatched = number(), number()
+        self.member(roster, opted_out=True)
+        self.text_in(unmatched, "STOP")
+        self.member(unmatched)
+        for ep in (roster, unmatched):
+            self.ask(ep)
+        fake = self.fake()
+        self.beat(self.adapter(fake.port))
+        self.assertEqual((self.texts(fake, roster), self.texts(fake, unmatched)), ([], []))
+        self.assertEqual((self.rows(roster), self.rows(unmatched)),
+                         ([("done", "suppressed", True, False)], [("done", "suppressed", True, False)]))
+
+    def test_H7_TWENTY_a_beat_OLDEST_first_each_code_its_own_and_living_TEN_minutes(self):
+        """F6, F21. Twenty-one members ask, oldest first: one beat texts the twenty oldest, each a different code,
+        each row's code living exactly ten minutes; the newest stays queued (break M13: no limit a beat; break
+        M14: the newest first; break M22: a code living an hour)."""
+        from packages.spine import member_sign_in as ms
+        eps = [number() for _ in range(21)]
+        for ep in eps:
+            self.member(ep)
+            self.ask(ep)
+        fake = self.fake()
+        out = self.beat(self.adapter(fake.port))
+        self.assertEqual([ep for ep in eps if self.texts(fake, ep)], eps[:20])
+        self.assertEqual(out["member_code"].get("sent"), 20, out["member_code"])
+        self.assertEqual(self.rows(eps[20]), [("queued", None, False, False)])
+        self.assertEqual(len({self.code_in(self.texts(fake, ep)[0]) for ep in eps[:20]}), 20)
+        lives = self._q("SELECT DISTINCT expires_at - sent_at FROM spine.member_sign_ins WHERE tenant_id = %s "
+                        "AND handle_mac = ANY(%s)", T1, [ms.handle_mac(SECRET.encode(), T1, ep) for ep in eps[:20]])
+        self.assertEqual([str(x) for (x,) in lives], [f"0:{ms.CODE_MINUTES}:00"])
+        self.assertEqual(ms.CODE_MINUTES, 10)
+
+    def test_H8_a_DONE_rows_outcome_and_contact_ids_are_never_rewritten(self):
+        """F22. Her code texted by the beat, its row done `sent` with its contact ids removed. As `spine_app`:
+        writing her contact id back, and rewriting the outcome to `refused`, are each refused by the guard, by
+        name (break M16: contact ids written back to a done row; break M18: a done row's outcome rewritten)."""
+        from packages.spine import member_sign_in as ms
+        ep = number()
+        ref = self.member(ep)
+        self.ask(ep)
+        fake = self.fake()
+        self.beat(self.adapter(fake.port))
+        self.assertEqual(self.rows(ep), [("done", "sent", True, True)])
+        [(row,)] = self._q("SELECT sign_in_id::text FROM spine.member_sign_ins WHERE tenant_id = %s "
+                           "AND handle_mac = %s", T1, ms.handle_mac(SECRET.encode(), T1, ep))
+        [(contact,)] = self._q("SELECT contact_id::text FROM spine.member_contacts WHERE tenant_id = %s "
+                               "AND member_ref = %s", T1, ref)
+        app = self.second("spine_app")
+        where = "WHERE tenant_id = %s AND sign_in_id = %s"
+        for name, sql, params in (
+                ("contact ids back", f"UPDATE spine.member_sign_ins SET contact_ids = ARRAY[%s::uuid] {where}",
+                 (contact, T1, row)),
+                ("outcome rewritten", f"UPDATE spine.member_sign_ins SET outcome = 'refused' {where}", (T1, row))):
+            with self.subTest(name=name):
+                with self.assertRaises(psycopg.Error, msg=f"{name}: admitted") as caught:
+                    app.execute(sql, params)
+                self.assertIn(GUARD, caught.exception.diag.context or "", caught.exception)
+        self.assertEqual(self.rows(ep), [("done", "sent", True, True)])
+
+    def test_H9_a_holder_the_campus_SUPERSEDED_after_she_asked_is_not_texted(self):
+        """F12. She asks; the campus's records then supersede her contact on that number and give her another.
+        Nobody current holds the number she asked for: it is not texted, and the row is `not_on_file` (break
+        M26: a superseded contact still read as a holder)."""
+        ep = number()
+        ref = self.member(ep)
+        self.ask(ep)
+        self._q("UPDATE spine.member_contacts SET superseded_at = now() WHERE tenant_id = %s AND member_ref = %s "
+                "AND superseded_at IS NULL", T1, ref)
+        self._q("INSERT INTO spine.member_contacts (tenant_id, member_ref, channel, endpoint, source, as_of, "
+                "mirrored_at) VALUES (%s, %s, 'sms', %s, 'sis.contacts', now(), now())", T1, ref, number())
+        fake = self.fake()
+        self.beat(self.adapter(fake.port))
+        self.assertEqual(self.texts(fake, ep), [])
+        self.assertEqual(self.rows(ep), [("done", "not_on_file", True, False)])
+
+    def test_Z1_a_PAGE_written_THIS_beat_is_delivered_before_the_code(self):
+        """F6 (T-order). A card stuck past its clock and a code queued, one after-hours beat: the page lane writes
+        the page, the page-delivery pass after it texts the on-call, and only then is her code texted (break M23:
+        the code lane run before that pass). Last in its class: the page it leaves would be texted again later."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'received') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            cur.execute("UPDATE spine.cards SET created_at = now() - interval '300 minutes' "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, card))
+        ep = number()
+        self.member(ep)
+        self.ask(ep)
+        fake = self.fake()
+        self.beat(self.adapter(fake.port), window_at=wc.AFTER_HOURS)
+        ledger = [r["to_number"] for r in fake.rows()]
+        self.assertIn(wc.EP_ONCALL, ledger)
+        self.assertIn(ep, ledger)
+        self.assertLess(ledger.index(wc.EP_ONCALL), ledger.index(ep), ledger)
 
 
 if __name__ == "__main__":
