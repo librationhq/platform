@@ -38,6 +38,13 @@ The failure modes, written before the code, each with its witness:
       that a human chose its clock (test_a, test_b, test_g: the attribution
       is held to the dispatch's whole sentence, and no word of it but "no
       human chose it" speaks of a human or a choice).
+  C11. (round three, the attack's W3, and its whole family) in one sweep a
+      notice's sealed end depends on anything but its OWN read: a failed
+      read keeps the answer an earlier notice's read gave, a good read
+      keeps an earlier failure, an answer is read once and reused, or the
+      failure of a dispatch-expired notice's read skips its end, seals
+      other words, or is counted as a refusal (test_h, a table of sweeps
+      over every order of the four attributions, in both ending states).
 
 Every human act is a console route: a member reports, `dean-rivera` approves,
 names a harm and reopens, `ops-lead` posts the confession with its window. The
@@ -59,10 +66,14 @@ import re
 import shutil
 import tempfile
 import unittest
+import uuid
+from collections import namedtuple
 from datetime import datetime, timedelta, timezone
+from itertools import pairwise
 from unittest import mock
 
 from packages.spine import worker
+from packages.spine.intake import damper
 from packages.spine.notify import lifecycle
 from packages.spine.notify.lifecycle import expire_due_notices
 from packages.spine.notify.restore_reach import _ENDING_MARKS
@@ -92,6 +103,48 @@ DISPATCH = ("the dispatch set this clock by its own rule (its send clock "
             "plus 7 days); no human chose it")
 UNATTRIBUTED = "the record does not show who set this clock"
 UNREAD = "the sweeper could not read who set this clock"
+
+#: ── C11's table: sweeps, each a sequence of notices ended by ONE call of
+#: the organ. A notice is (whose, state, over): WHOSE clock its end must
+#: name: a seat chose its window ("seat", a confession), the dispatch seated
+#: it ("dispatch", an ordinary notice), its read fails ("failed"), or the
+#: record lacks the fact ("lacks", an ordinary notice whose expiry was
+#: written after its dispatch); the STATE it ends in; and, for a failed
+#: read, what the record would have said ("over": a seat's window or the
+#: dispatch's clock).
+Swept = namedtuple("Swept", "whose state over", defaults=(None,))
+SEAT, SEATED, FAILED, LACKS = "seat", "dispatch", "failed", "lacks"
+X, DX = "expired", "dispatch_expired"
+WHOSE = {SEAT: f"{B} chose this clock when authorizing this notice",
+         SEATED: DISPATCH, FAILED: UNREAD, LACKS: UNATTRIBUTED}
+#: Every order: each ordered pair of different attributions stands adjacent
+#: in some sweep, and each attribution ends in each state it can reach. A
+#: confession cannot end `dispatch_expired` without waiting: its window must
+#: be in the future when its seat posts it, and only its passing on the
+#: database's clock while it is still dispatching would end it so. It is
+#: not built (C11's one gap, named in the description's Limits).
+SWEEPS = (
+    ("a good read, then a failed one, then the record lacks, all "
+     "dispatch-expired; then a seat's window",
+     (Swept(SEATED, DX), Swept(FAILED, DX, SEATED), Swept(LACKS, DX),
+      Swept(SEAT, X))),
+    ("the record lacks (expired), then a failed read, then a good one "
+     "(dispatch-expired); then a seat's window",
+     (Swept(LACKS, X), Swept(FAILED, DX, SEATED), Swept(SEATED, DX),
+      Swept(SEAT, X))),
+    ("a seat, a failed read, a seat, the record lacks, the dispatch, all "
+     "expired",
+     (Swept(SEAT, X), Swept(FAILED, X, SEATED), Swept(SEAT, X),
+      Swept(LACKS, X), Swept(SEATED, X))),
+    ("a seat, the dispatch, the record lacks, then a failed read over a "
+     "seat's window, all expired",
+     (Swept(SEAT, X), Swept(SEATED, X), Swept(LACKS, X),
+      Swept(FAILED, X, SEAT))),
+)
+#: Where each failed read fails, by sweep: a real failed statement on the
+#: sweep's own (autocommit) connection, or an error that is not the
+#: database's. Both are a failed read.
+FAILS_BY = ("statement", "other", "statement", "other")
 
 
 class NoticeEndSaysWhoseClock(unittest.TestCase):
@@ -437,6 +490,204 @@ class NoticeEndSaysWhoseClock(unittest.TestCase):
                          "notice's setter")
         seated = self._sealed_end(card_o, ordinary)["reason"]
         self._credits_the_dispatch(seated, expiry)
+
+    # ── C11: the table ──────────────────────────────────────────────────
+    def _at(self, sweep, i, e_d, late):
+        """Where the sweep's order puts notice `i`: the instant its clock
+        must hold when the organ is called. Notices that end
+        `dispatch_expired` on the dispatch's own clock share it (`e_d`) and
+        are ordered by their ids, as the organ orders them; every other
+        clock is placed around them."""
+        tied = [j for j, s in enumerate(sweep) if s.state == DX
+                and s.whose != LACKS]
+        s = sweep[i]
+        if s.state == DX and s.whose != LACKS:
+            return e_d
+        if tied and i < tied[0]:
+            self.assertEqual(s.whose, LACKS, "table: only a written clock "
+                             "can pass before a dispatch-expired one")
+            return e_d - timedelta(hours=tied[0] - i)
+        if s.state == DX:
+            return e_d + timedelta(minutes=i - (tied[-1] if tied else 0))
+        return late + timedelta(hours=i)
+
+    def _ordinary_active(self, text, send_clock):
+        card, notice = self._approved(text)
+        self._send_beat(send_clock)
+        state, expiry = self._state_and_expiry(notice)
+        self.assertEqual(state, "notice_active", "table: not active")
+        self.assertEqual(expiry, send_clock + RULE, "table: the dispatch's "
+                         "clock moved")
+        return card, notice
+
+    def _confession_active(self, text, window):
+        card, _, correction = self._corrected_card(text)
+        posted = self._post_confession(card, correction, B, window)
+        self.assertEqual(posted.status_code, 200, posted.text)
+        notice = posted.json()["notice_id"]
+        self._signed_beat(loop.FakeWire())
+        self.assertEqual(self._state_and_expiry(notice),
+                         ("notice_active", window), "table: the window moved")
+        return card, notice
+
+    def _dispatching(self, texts, send_clock):
+        """Ordinary notices drafted by one beat, each approved by `A`
+        through the console's route, and dispatched together on a send
+        clock old enough that the clock the dispatch seats has passed: each
+        stays `dispatching`. No beat may follow before the sweep (the next
+        would end them)."""
+        cards = [self._report(t) for t in texts]
+        self._send_beat(self._db_now(), understanding=True)
+        notices = []
+        for card in cards:
+            notice, state = self._notice_of(card)
+            self.assertEqual(state, "draft")
+            self._sign_in(A)
+            r = self.client.post(f"/api/console/notices/{notice}/approve",
+                                 json={"reason": "the hall must be told"})
+            self.assertEqual(r.status_code, 200, r.text)
+            notices.append((card, notice))
+        self._send_beat(send_clock)
+        for _, notice in notices:
+            self.assertEqual(self._state_and_expiry(notice),
+                             ("dispatching", send_clock + RULE),
+                             "table: not dispatching on the dispatch's clock")
+        return notices
+
+    def _fails_for(self, failing, how):
+        """The one seam the read has, failing for the notices named and
+        for no other; every other notice gets the real read."""
+        real = lifecycle._whose_clock
+
+        def read(conn, tenant_id, notice_id, expiry):
+            if str(notice_id) in failing:
+                if how == "statement":
+                    with conn.cursor() as cur:
+                        cur.execute("SELECT 1 / 0")
+                raise RuntimeError("fictional: this notice's read fails")
+            return real(conn, tenant_id, notice_id, expiry)
+        return mock.patch.object(lifecycle, "_whose_clock", read)
+
+    def _sweep(self, r, sweep, how):
+        """Build one sweep's notices, end them in ONE call of the organ,
+        and return [(card, notice, expiry)] in the sweep's order."""
+        t0 = self._db_now().replace(microsecond=0)
+        sent_old = t0 - timedelta(days=8)
+        e_d = sent_old + RULE
+        late = t0 + timedelta(days=2)
+        at = [self._at(sweep, i, e_d, late) for i in range(len(sweep))]
+        built = [None] * len(sweep)
+        for i, s in enumerate(sweep):
+            self.assertFalse(s.state == X and s.whose != LACKS and any(
+                o.state == DX for o in sweep[i + 1:]), "table: a clock a "
+                "seat or the dispatch seated cannot pass before a "
+                "dispatch-expired one")
+            text = f"The Loop Hall door {r}{i} is jammed shut."
+            if s.state == DX:
+                continue
+            if SEAT in (s.whose, s.over):
+                built[i] = self._confession_active(text, at[i])
+            elif s.whose == LACKS:
+                built[i] = self._ordinary_active(text, self._db_now())
+            else:
+                built[i] = self._ordinary_active(text, at[i] - RULE)
+        dx = [i for i, s in enumerate(sweep) if s.state == DX]
+        if dx:
+            made = sorted(self._dispatching(
+                [f"The Loop Hall vent {r}{i} is blowing smoke." for i in dx],
+                sent_old), key=lambda cn: uuid.UUID(cn[1]))
+            for i in dx:      # the organ orders a tie by id: the tied first
+                if sweep[i].whose != LACKS:
+                    built[i] = made.pop(0)
+            for i in dx:
+                if sweep[i].whose == LACKS:
+                    built[i] = made.pop(0)
+        for i, s in enumerate(sweep):   # the clock written after dispatch
+            if s.whose == LACKS:
+                with self.conn.cursor() as cur:
+                    cur.execute("UPDATE spine.notices SET expiry = %s WHERE "
+                                "tenant_id = %s AND notice_id = %s",
+                                (at[i], T1, built[i][1]))
+        rows = []
+        for i, (card, notice) in enumerate(built):
+            state, expiry = self._state_and_expiry(notice)
+            self.assertEqual(expiry, at[i], "table: the clock is not placed")
+            rows.append((card, notice, expiry))
+        failing = {built[i][1] for i, s in enumerate(sweep)
+                   if s.whose == FAILED}
+        now = max(at[i] for i, s in enumerate(sweep) if s.state == X)
+        errors = []
+        with self._fails_for(failing, how), self.assertLogs(
+                lifecycle._LOG, "ERROR") as logged:
+            ended = expire_due_notices(self.conn, tenant_id=T1,
+                                       now=now + timedelta(seconds=1),
+                                       errors=errors)
+        self.assertEqual(errors, [], "C11: a failed read was counted as a "
+                                     "refusal")
+        for notice in failing:
+            self.assertTrue(any(notice in m for m in logged.output),
+                            f"C11: the failed read of {notice} is not logged")
+        self.assertEqual([str(e["notice_id"]) for e in ended],
+                         [n for _, n, _ in rows], "C11: the sweep did not end "
+                         "exactly these notices, in this order")
+        self._send_beat(self._db_now())
+        return rows
+
+    def test_h_each_notice_of_a_sweep_says_its_own_setter_in_every_order(
+            self):
+        """C11 (the attack's W3, closed as a family). Each row of `SWEEPS`
+        is ONE call of the organ that ends three to five notices in the
+        order the row gives. Across the rows every ordered pair of different
+        attributions stands adjacent at least once (a good read then a
+        failed one and the reverse, a seat then the dispatch and the
+        reverse, and the rest), and each attribution ends both `expired` and
+        `dispatch_expired`, but a seat's window, which cannot end
+        `dispatch_expired` without waiting (see `SWEEPS`). For every notice
+        of every row: it ended, in the state the row gives; its sealed end
+        is the WHOLE sentence its own setter owes; a failed read is logged
+        and never counted as a refusal; and no end sealed earlier, in this
+        row or another, changed. Expired notices end on the clock passed in
+        (`now=`); dispatch-expired ones on the database's own clock, which
+        their dispatch's clock (sent eight days back) has passed."""
+        pairs = {(a.whose, b.whose) for _, sweep in SWEEPS
+                 for a, b in pairwise(sweep) if a.whose != b.whose}
+        self.assertEqual(pairs, {(a, b) for a in WHOSE for b in WHOSE
+                                 if a != b}, "table: an order is missing")
+        self.assertEqual({(s.whose, s.state) for _, w in SWEEPS for s in w},
+                         {(a, st) for a in WHOSE for st in (X, DX)}
+                         - {(SEAT, DX)}, "table: a state is missing")
+        self.assertEqual({s.over for _, w in SWEEPS for s in w
+                          if s.whose == FAILED}, {SEAT, SEATED})
+        sealed = {}
+        # The table lands more reports in a minute than §5.0's damper admits
+        # in its window (counted on the database's own clock), and only
+        # waiting would empty that window. The damper is not what this
+        # witness reads, so its cap is opened for the table, as
+        # test_completion_walk_attack_g and test_ledger_withholds_member_
+        # contact open it.
+        open_cap = mock.patch.dict(damper.ADMISSION,
+                                   {"unverified_per_window": 10 ** 6})
+        for r, ((name, sweep), how) in enumerate(zip(SWEEPS, FAILS_BY)):
+            with self.subTest(sweep=name, fails_by=how), open_cap:
+                rows = self._sweep(r, sweep, how)
+                for s, (card, notice, expiry) in zip(sweep, rows):
+                    self.assertEqual(self._state_and_expiry(notice)[0],
+                                     s.state, f"C11: {notice} did not end")
+                    end = self._sealed_end(card, notice)
+                    self.assertEqual(
+                        end["reason"],
+                        f"the notice's own expiry {expiry.isoformat()} "
+                        f"passed — {WHOSE[s.whose]}, and the sweeper "
+                        f"enforces it",
+                        f"C11: the {s.whose} notice of '{name}' is "
+                        f"credited with another notice's answer")
+                    self.assertEqual(end["actor"],
+                                     ("system_job", "notify.expiry_sweeper"))
+                    sealed[notice] = (card, end["reason"])
+                for notice, (card, reason) in sealed.items():
+                    self.assertEqual(self._sealed_end(card, notice)["reason"],
+                                     reason, f"C11: the end of {notice}, "
+                                     "sealed before, changed")
 
 
 if __name__ == "__main__":
