@@ -123,8 +123,11 @@ def _hmac_b64(key: bytes, msg: str) -> str:
 
 def _cookie(operator_id: str, key: bytes) -> str:
     """A session cookie a stranger builds: the open payload shape, signed
-    under `key`."""
+    under `key`. It carries a well-formed session id (issue #602: a token
+    without one is refused before its seat is read), so a refusal of this
+    cookie is its signature's, never the missing id's."""
     msg = _b64e(json.dumps({"op": operator_id, "tid": TENANT,
+                            "sid": "00000000-0000-4000-8000-000000001018",
                             "iat": FAR - 3600, "exp": FAR},
                            separators=(",", ":"),
                            sort_keys=True).encode("utf-8"))
