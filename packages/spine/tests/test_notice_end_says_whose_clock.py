@@ -21,7 +21,7 @@ The failure modes, written before the code, each with its witness:
       dispatch) is credited to the dispatch or to a human (test_d);
   C5. the withdrawn rows keep the old words, or lose the mark the readers key
       on (`notice <act>d: never sent — `, `restore_reach._ENDING_MARKS`)
-      (test_a, test_b, test_c);
+      (test_a, test_b);
   C6. the change moves when anything expires: the sealed expiry is not the
       send clock plus 7 days, or not the window the human chose (test_a,
       test_c).
@@ -161,7 +161,8 @@ class NoticeEndSaysWhoseClock(unittest.TestCase):
         [end] = [e for e in r.json()["events"]
                  if e["literal"] == "notice.expired"
                  and e["payload"]["notice_id"] == notice]
-        return end["payload"]
+        return {**end["payload"], "actor": (end["actor_type"],
+                                            end["actor_ref"])}
 
     def _withdrawn(self, notice):
         """Each row the end withdrew: its detail (a table read beside the
@@ -219,7 +220,8 @@ class NoticeEndSaysWhoseClock(unittest.TestCase):
         self.assertIn("its send clock plus 7 days", reason)
         self.assertIn(expiry.isoformat(), reason)
         self.assertEqual(datetime.fromisoformat(end["expiry"]), s0 + RULE)
-        self.assertEqual(end["_actor"]["type"], "system_job")
+        self.assertEqual(end["actor"],
+                         ("system_job", "notify.expiry_sweeper"))
         self._names_no_seat(reason)
         self._rows_carry(notice, reason, "dispatch_expired")
 
@@ -244,9 +246,10 @@ class NoticeEndSaysWhoseClock(unittest.TestCase):
         self._rows_carry(notice, reason, "expired")
 
     def test_c_a_window_a_named_human_chose_names_that_human(self):
-        """C3, C5, C6. `B` posts the confession and chooses its window; `A`
-        is its approver (C1b). Its end names `B`, never `A`, and never the
-        dispatch."""
+        """C3, C6. `B` posts the confession and chooses its window; `A` is
+        its approver (C1b). Its end names `B`, never `A`, and never the
+        dispatch. (Its one person's text was sent, so its end withdraws no
+        row; test_a and test_b read the rows.)"""
         card, _, correction = self._corrected_card(
             "The north stair of Loop Hall is dark.")
         window = (datetime.now(timezone(timedelta(hours=5, minutes=30)))
@@ -268,8 +271,6 @@ class NoticeEndSaysWhoseClock(unittest.TestCase):
         self.assertNotIn(A, reason, "C3: the approver is named in the "
                                     "authorizer's place")
         self.assertNotIn("the dispatch set", reason)
-        if self._withdrawn(confession):
-            self._rows_carry(confession, reason, "expired")
 
     def test_d_a_clock_the_record_does_not_attribute_is_credited_to_nobody(
             self):
