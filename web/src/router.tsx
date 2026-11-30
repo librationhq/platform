@@ -17,16 +17,18 @@ import { ConsoleShell } from './console/ConsoleShell'
 
 // The permanent document banner survives startup and route failures. A frame
 // supplies one native banner when this actual router is rendered standalone.
-function Stranded({ what }: { what: string }) {
+function Stranded({ missing = false }: { missing?: boolean }) {
   return (
     <SafetyFrame>
       {/* PR284: render failure need not change a loader match's status. */}
       <main data-standing-safety-fallback>
-        <h1>{what}</h1>
-        <p>
-          The page you asked for is not here — but the numbers above are,
-          and a person answers them.
-        </p>
+        <h1>{missing ? 'That page does not exist' : 'Something went wrong here'}</h1>
+        {missing && (
+          <p>
+            The page you asked for is not here — but the numbers above are,
+            and a person answers them.
+          </p>
+        )}
         <a href="/">Go to the report form</a>
       </main>
     </SafetyFrame>
@@ -35,8 +37,8 @@ function Stranded({ what }: { what: string }) {
 
 const rootRoute = createRootRoute({
   component: () => <SafetyFrame><Outlet /></SafetyFrame>,
-  notFoundComponent: () => <Stranded what="That page does not exist" />,
-  errorComponent: () => <Stranded what="Something went wrong here" />,
+  notFoundComponent: () => <Stranded missing />,
+  errorComponent: () => <Stranded />,
 })
 
 const indexRoute = createRoute({
@@ -66,8 +68,8 @@ const consoleRoute = createRoute({
 const router = createRouter({
   routeTree: rootRoute.addChildren([indexRoute, emergencyRoute, consoleRoute]),
   // Child failures retain the same native fallback and inherited ownership.
-  defaultNotFoundComponent: () => <Stranded what="That page does not exist" />,
-  defaultErrorComponent: () => <Stranded what="Something went wrong here" />,
+  defaultNotFoundComponent: () => <Stranded missing />,
+  defaultErrorComponent: () => <Stranded />,
 })
 
 declare module '@tanstack/react-router' {
