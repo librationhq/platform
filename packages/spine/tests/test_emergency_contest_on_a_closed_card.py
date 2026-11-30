@@ -34,6 +34,8 @@ THE WAYS IT CAN FAIL, each held below (the test that holds it in brackets):
        card already under a live hold gets a second card [T7, T8]
   F-13 an emergency on an open card whose hold already ran (released) is
        dropped silently, as a closed card's was [T2]
+  F-14 flagging her appeal first unseats a live hold from the head of the
+       appeals read (main's rule: a live hold leads, always) [T9]
 
 Entries are public, as the issue's reproduction drives them: the on-call
 roster through its route; her report through `POST /api/reports`; the
@@ -41,7 +43,8 @@ worker's beat with a clock passed in (the database's own clock, read and
 handed to it); a signed-in seat closes the card through the console route;
 her emergency contest through `POST /r/{receipt}`; then the receiving side:
 the page in the fake carrier's ledger, `GET /api/console/cards/{id}/
-emergency-handoff`, `GET /api/console/queue`, `GET /api/console/appeals`,
+emergency-handoff`, `GET /api/console/emergency-handoffs` (the open list),
+`GET /api/console/queue`, `GET /api/console/appeals`,
 `GET /api/console/cards/{id}/ledger`. Where no route reaches a terminal
 (`resolved`, `closed_unverified`, `merged`), a row write builds it and says
 FIXTURE (the tuple 0003's CHECKs ask of it, `test_repeat_alarm_holds`'s
@@ -174,12 +177,15 @@ class EmergencyContestOnAClosedCard(unittest.TestCase):
         self.assertEqual(got.status_code, 200, got.text)
         return got.json()
 
-    def _queue_cards(self, words):
-        """The cards on the operator's queue that carry these words."""
+    def _queue_rows(self, words):
+        """The rows on the operator's queue that carry these words."""
         page = self._get("/api/console/queue")
         self.assertFalse(page.get("truncated"), "fixture: the queue was cut")
-        return [r["card_id"] for r in page["rows"]
-                if r.get("content_text") == words]
+        return [r for r in page["rows"] if r.get("content_text") == words]
+
+    def _queue_cards(self, words):
+        """The cards on the operator's queue that carry these words."""
+        return [r["card_id"] for r in self._queue_rows(words)]
 
     def _appeals(self):
         return self._get("/api/console/appeals", ONCALL)["appeals"]
@@ -187,6 +193,19 @@ class EmergencyContestOnAClosedCard(unittest.TestCase):
     def _her_appeals(self, report_id):
         return [a for a in self._appeals()
                 if a["concerns"].get("report_id") == report_id]
+
+    def _open_handoff_cards(self):
+        """The cards on the operator's OPEN emergency-handoffs list
+        (`GET /api/console/emergency-handoffs`), every page of it."""
+        cards, cursor = [], None
+        while True:
+            path = "/api/console/emergency-handoffs?limit=100" + (
+                f"&cursor={cursor}" if cursor else "")
+            page = self._get(path)
+            cards += [h["card_id"] for h in page["items"]]
+            cursor = page["next_cursor"]
+            if cursor is None:
+                return cards
 
     def _pages(self, card_id):
         return [r[0] for r in self._rows(
@@ -235,9 +254,12 @@ class EmergencyContestOnAClosedCard(unittest.TestCase):
     def _close(self, card_id, how):
         """`closed_not_campus` by the seat's route; `handoff_confirmed` (an
         OPEN card whose hold already ran) by the seat's attempt and
-        confirmation routes; the other terminals by a row write (FIXTURE: no
-        route walks a card to `resolved` or `closed_unverified` in this
-        module's reach, and none to `merged`)."""
+        confirmation routes; the other terminals by a row write (FIXTURE:
+        `resolved` is reached through the doors only at the end of the
+        completion walk's proof and protection steps, `closed_unverified`
+        only by the worker's terminal close after a ride-back ask lapses on
+        a card whose work is done, and no route or worker act performs the
+        statespec's `merge`)."""
         if how == "closed_not_campus":
             closed = self._seat(f"/api/console/cards/{card_id}/not-campus",
                                 {"reason": "Fictional: not this campus."})
@@ -303,10 +325,13 @@ class EmergencyContestOnAClosedCard(unittest.TestCase):
         her appeal of the closed decision exists, is held by a named human,
         recorded her hit, and names the emergency card, whose own sealed
         report names her appeal and the report she contested."""
-        cards = self._queue_cards(words)
-        self.assertEqual(len(cards), 1,
+        rows = self._queue_rows(words)
+        self.assertEqual(len(rows), 1,
                          "her emergency is on no operator's queue (or on two)")
-        [born] = cards
+        [row] = rows
+        born = row["card_id"]
+        self.assertEqual(row["intake_priority"], "tripwire_lexicon",
+                         "her emergency is not in the queue's emergency lane")
         self.assertNotEqual(born, report["card_id"])
         self.assertEqual(self._card(report["card_id"]), closed_as,
                          "her closed card was rewritten")
@@ -316,6 +341,8 @@ class EmergencyContestOnAClosedCard(unittest.TestCase):
         [appeal] = mine
         self.assertEqual(appeal["card_id"], report["card_id"])
         self.assertEqual(appeal["state"], "routed")
+        self.assertIsNotNone(appeal["held_by"],
+                             "her appeal is owed its answer by nobody named")
         self.assertEqual(appeal["concerns"]["emergency"]["card_id"], born,
                          "her appeal does not name the emergency card")
         [(staged,)] = self._rows(
@@ -355,6 +382,8 @@ class EmergencyContestOnAClosedCard(unittest.TestCase):
         self.assertEqual(len(pages), 1, "the on-call was not paged once")
         self.assertEqual(episode.get("page_id"), pages[0],
                          "the handoff does not name the on-call's page")
+        self.assertEqual(self._open_handoff_cards().count(born), 1,
+                         "her emergency is not on the open handoffs list once")
         from packages.spine import page_delivery
         self.assertEqual(self._sent(pages[0]), [
             (EP_ONCALL, page_delivery.PAGE_BODY.format(page_id=pages[0]))],
@@ -594,6 +623,32 @@ class EmergencyContestOnAClosedCard(unittest.TestCase):
                          ("contact_attempted", "received"))
         [appeal] = self._her_appeals(report["report_id"])
         self.assertNotIn("emergency", appeal["concerns"])
+
+    def test_T9_a_live_hold_still_leads_her_flagged_appeal(self):
+        """F-14: her flagged appeal on a closed card comes before every calm
+        appeal, and a live hold still leads, always (main's own rule, door
+        5049's A4 in `test_appeals`): a calm contest on a card under a live
+        hold, opened AFTER her emergency contest, is listed before it.
+
+        Green on the base for the live hold's lead; red on the base at
+        `_born`."""
+        report, tag = self._report()
+        self._close(report["card_id"], "closed_not_campus")
+        words = _alarm(tag)
+        self._told_911(self._contest(report["receipt"], words))
+        _, flagged = self._born(report, words, ("none", "closed_not_campus"))
+        held, held_tag = self._report(_alarm(uuid.uuid4().hex[:12], "fire"))
+        self.assertEqual(self._card(held["card_id"]), ("engaged", "received"))
+        calm = self._contest(held["receipt"], _calm(held_tag))
+        self.assertEqual(calm.status_code, 200, calm.text)
+        [live] = self._her_appeals(held["report_id"])
+        self.assertIn(live["overlay"], LIVE)
+        self.assertIs(live["emergency"], False)
+        ids = [a["appeal_id"] for a in self._appeals()]
+        self.assertLess(ids.index(live["appeal_id"]),
+                        ids.index(flagged["appeal_id"]),
+                        "a live hold no longer leads the appeals read")
+        self._flagged_first(flagged["appeal_id"])
 
 
 if __name__ == "__main__":
