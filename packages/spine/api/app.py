@@ -40,7 +40,7 @@ from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.intake import engages
-from packages.spine.intake.tripwire import tripwire_hit
+from packages.spine.intake.tripwire import spanish_entry_hit, tripwire_hit
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
                                         MalformedSeal,
@@ -315,6 +315,16 @@ SMS_SAFETY_LINE = ("If this is an emergency, call 911 or campus safety "
 SMS_EMERGENCY_REDIRECT = (
     "If this is an emergency, call 911 or campus safety now — do not "
     "wait for this channel. Your report was still received.")
+
+#: Ruling 348's bilingual DRAFT, added beneath the English above when a text
+#: trips a Spanish-tagged tripwire entry. Rendered only on a fictional campus
+#: (rulings 323 and 339, as 348 names them) and marked `NOT_SEATED`: the
+#: founder's to seat. LA-1's variant lookup (#522) takes them over.
+SMS_ES_REDIRECT = ("Si es una emergencia, llame ahora al 911 o a la seguridad "
+                   "del campus; no espere a este canal.")
+SMS_ES_RECEIVED = "Recibimos su reporte."
+SMS_ES_QUEUED = ("Recibimos su reporte y está en espera; todavía no se ha "
+                 "procesado.")
 
 #: The anti-oracle STOP confirmation: ONE text whether the number matched
 #: a member or not. A confirmation that varies is a member-directory
@@ -1178,6 +1188,15 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
                         **reply_thread.provenance(threads, channel="sms"),
                         **({"sms_keyword": "HELP"}
                            if keyword == "HELP" else {})})
+        spanish = False
+        if spanish_entry_hit(body.body):
+            try:
+                with conn.cursor() as cur:
+                    spanish = ride_back._fictional(cur, tenant_id)
+            except psycopg.Error as exc:
+                logging.getLogger(__name__).warning(
+                    "sms: the campus flag could not be read (%s); the reply "
+                    "stays English", type(exc).__name__)
     disposition = ("admitted" if out["disposition"] == "admitted"
                    else "queued")
     if keyword == "HELP":
@@ -1203,6 +1222,10 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
         reply = SMS_EMERGENCY_REDIRECT + " " + received
     else:
         reply = received + " " + SMS_SAFETY_LINE
+    if redirect and spanish:
+        reply += ("\n" + SMS_ES_REDIRECT + " "
+                  + (SMS_ES_RECEIVED if disposition == "admitted"
+                     else SMS_ES_QUEUED) + " " + receipt_door.NOT_SEATED)
     return SmsInboundOut(reply=reply, disposition=disposition,
                          emergency_redirect=bool(redirect))
 
