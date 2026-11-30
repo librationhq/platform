@@ -6,7 +6,10 @@ drafted notice: the same fixture shape as `test_withdrawn_fallback` (`assess_and
 step, is the fixture; every human act is a console route on whatever client the caller holds: the in-process
 `TestClient` or an `httpx.Client` on a started API).
 
-`ACCOUNT`, `SECRET` and `SENDER` are the loopback wire's own placeholders, COPIED from `notify/wires.py` on purpose:
+A resident may also carry an `example.edu` email contact, or that alone (#502, the email slice).
+
+`ACCOUNT`, `SECRET`, `SENDER` and `EMAIL_SENDER` are the loopback wires' own placeholders, COPIED from `notify/wires.py`
+on purpose:
 the provider fake must be configured with what the started worker will present, and the started worker takes a port
 and nothing else. `test_wired_worker` asserts the two copies agree. The secret is a placeholder, not a key: no key
 exists anywhere in this repository.
@@ -36,6 +39,7 @@ AFTER_HOURS = lambda now: "after_hours"  # noqa: E731
 ACCOUNT = "loopback-fake-account"
 SECRET = "loopback-fake-placeholder-not-a-key"
 SENDER = "+12025550100"
+EMAIL_SENDER = "notices@example.edu"
 
 _numbers = itertools.count(101)
 
@@ -52,6 +56,11 @@ def number() -> str:
     if n > 199:
         raise AssertionError("the campus ran out of fictional numbers")
     return f"+1415555{n:04d}"
+
+
+def email_of(ref: str) -> str:
+    """A resident's fictional address: her ref at `example.edu`."""
+    return f"{ref}@example.edu"
 
 
 def needles(endpoint: str) -> list[str]:
@@ -82,7 +91,7 @@ def open_release(conn) -> str:
     return ontology
 
 
-def _person(cur, ref, space, endpoint, *, high_need=False):
+def _person(cur, ref, space, endpoint, *, high_need=False, email=None):
     if high_need:
         cur.execute(
             "INSERT INTO spine.declared_dependencies (tenant_id, member_ref, target_ref, target_kind, relation, "
@@ -93,16 +102,18 @@ def _person(cur, ref, space, endpoint, *, high_need=False):
             "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, valid_from, source, as_of, "
             "mirrored_at) VALUES (%s,%s,%s,'residence',%s,'sis.housing',%s,%s)",
             (T1, ref, space, NOW - timedelta(days=30), NOW - timedelta(hours=1), NOW))
-    cur.execute(
-        "INSERT INTO spine.member_contacts (tenant_id, member_ref, channel, endpoint, source, as_of, mirrored_at) "
-        "VALUES (%s,%s,'sms',%s,'sis.contacts',%s,%s)",
-        (T1, ref, endpoint, NOW - timedelta(hours=1), NOW))
+    for channel, address in (("sms", endpoint), ("email", email)):
+        if address is not None:
+            cur.execute(
+                "INSERT INTO spine.member_contacts (tenant_id, member_ref, channel, endpoint, source, as_of, "
+                "mirrored_at) VALUES (%s,%s,%s,%s,'sis.contacts',%s,%s)",
+                (T1, ref, channel, address, NOW - timedelta(hours=1), NOW))
 
 
 def drafted(conn, ontology, people, *, urgency="urgent"):
     """A card and its drafted notice for one hall whose residents are `people`: `{ref: {"high_need": bool,
-    "endpoint": str}}` (each key optional; the endpoint defaults to the next campus number). SMS contacts only.
-    Returns the notice id and each person's number."""
+    "endpoint": str, "sms": bool, "email": str}}` (each key optional; the endpoint defaults to the next campus
+    number; `"sms": False` gives her no number; `email` adds that address). Returns the notice id and each number."""
     tag = letters()
     space = f"space-wired-{tag}"
     phones = {}
@@ -115,8 +126,10 @@ def drafted(conn, ontology, people, *, urgency="urgent"):
         cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s,'triaged') RETURNING card_id", (T1,))
         card = str(cur.fetchone()[0])
         for ref, how in people.items():
-            phones[ref] = how.get("endpoint") or number()
-            _person(cur, ref, space, phones[ref], high_need=how.get("high_need", False))
+            endpoint = (how.get("endpoint") or number()) if how.get("sms", True) else None
+            if endpoint is not None:
+                phones[ref] = endpoint
+            _person(cur, ref, space, endpoint, high_need=how.get("high_need", False), email=how.get("email"))
     out = assess_and_draft(conn, tenant_id=T1, card_id=card, entities=[space], owner_ref=OWNER, now=NOW,
                            urgency=urgency)
     if out["recipient_count"] != len(people):
@@ -163,13 +176,13 @@ def breach_page(conn) -> str:
         return cur.fetchone()[0]
 
 
-def rows(conn, notice) -> dict:
-    """`{recipient: (state, detail, receipt_ref, accepted_at, updated_at)}` of the notice's SMS rows."""
+def rows(conn, notice, channel="sms") -> dict:
+    """`{recipient: (state, detail, receipt_ref, accepted_at, updated_at)}` of the notice's rows on `channel`."""
     with conn.cursor() as cur:
         cur.execute(
             "SELECT recipient_ref, state, coalesce(detail,''), receipt_ref, accepted_at, updated_at "
-            "FROM spine.delivery_projections WHERE tenant_id = %s AND notice_id = %s AND channel = 'sms'",
-            (T1, notice))
+            "FROM spine.delivery_projections WHERE tenant_id = %s AND notice_id = %s AND channel = %s",
+            (T1, notice, channel))
         return {r[0]: tuple(r[1:]) for r in cur.fetchall()}
 
 
