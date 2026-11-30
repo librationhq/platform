@@ -143,11 +143,12 @@ it.each(Object.keys(answers) as (keyof typeof answers)[])(
     if (how === 'queued') expect(screen.queryByLabelText(question)).toBeNull()
   })
 
-it('issue 1047: she moved to "Ask a person" while her appeal was out: its answer takes her to her status', async () => {
+it.each(['received', 'queued', 'lost'] as const)('issue 1047: she moved to "Ask a person" while her appeal was out: its answer (%s) takes her to her status', async how => {
   const held = await openPage(false)
   await contestByKeyboard(held)
   askLink().focus()
-  await act(async () => held[1].resolve(answers.received()))
+  const reply = answers[how]
+  await act(async () => { if (reply) held[1].resolve(reply()); else held[1].reject(Error('fictional reply lost')) })
   expect(document.activeElement).toBe(status())
 })
 
