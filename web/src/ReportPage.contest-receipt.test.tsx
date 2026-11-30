@@ -162,7 +162,7 @@ it.each([false, true])('renders A’s delayed emergency with its own receipt whi
   expect(within(warning).getByRole('link', {name: statusLink}).getAttribute('href')).toBe('/r/' + first)
   expect(within(warning).getAllByRole('link', {name: '911'}).map(a => a.getAttribute('href'))).toEqual(['tel:911', 'tel:911'])
   expect(linkB.getAttribute('href')).toBe('/r/' + second)
-  expect(document.activeElement).toBe(linkB)
+  expect(document.activeElement).toBe(within(warning).getByRole('heading', {name: heading}))
   expect(screen.getByLabelText<HTMLTextAreaElement>(question).value).toBe('')
   if (queued) {
     expect(warning.textContent).toContain('We saved what you said, but it is still waiting in line.')
@@ -245,9 +245,9 @@ it('keeps A’s warning accessible and the report form usable after B’s report
   const main = screen.getByRole('main')
   const report = within(main).getByLabelText('What is happening, and where?')
   report.focus()
-  const failed = within(main).getByRole('status').textContent
+  const failed = main.querySelector('#report-status')!.textContent
   await act(async () => firstAppeal.resolve(emergencyAppeal(false)))
-  expect(within(main).getByRole('status').textContent).toBe(failed)
+  expect(main.querySelector('#report-status')!.textContent).toBe(failed)
   expect(document.activeElement).toBe(report)
   expect(within(main).getByRole('button', {name: 'Send report'})).toHaveProperty('disabled', false)
   const warning = screen.getByRole('region', {name: heading})
@@ -264,7 +264,7 @@ describe.each(['admitted', 'queued', 'failed'] as const)('when the newer ordinar
     await act(async () => firstAppeal.resolve(emergencyAppeal(false)))
     const warning = screen.getByRole('region', {name: heading})
     const safetyPhone = within(warning).getByRole('link', {name: '555-0199 (demo)'})
-    const status = within(screen.getByRole('main')).getByRole('status')
+    const status = screen.getByRole('main').querySelector<HTMLElement>('#report-status')!
     const pendingPhone = within(status).getByRole('link', {name: '555-0100 (demo)'})
     const selected = usingWarning ? safetyPhone : pendingPhone
     selected.focus()
