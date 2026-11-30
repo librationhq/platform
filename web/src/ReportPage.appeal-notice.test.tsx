@@ -451,3 +451,15 @@ it.each([
   expect(target.isConnected).toBe(true)
   expect(document.activeElement).toBe(target)
 })
+
+it('a telephone link she left herself is not given back to her when B’s status is drawn anew', async () => {
+  const { held } = await openPage()
+  sendReport('The fictional sink needs repair.')
+  const pending = within(status()).getByRole('link', { name: '555-0100 (demo)' })
+  pending.focus()
+  await act(async () => { pending.blur() })
+  expect(document.activeElement).toBe(document.body)
+  await act(async () => held[0].reply.resolve(response({ disposition: 'queued', card_id: null,
+    report_id: null, emergency_redirect: false, receipt: null, render_token: null })))
+  expect(document.activeElement).toBe(status())
+})

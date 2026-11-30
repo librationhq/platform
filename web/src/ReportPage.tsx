@@ -134,8 +134,20 @@ export function ReportPage() {
       lastCall.current = link
         ? { el: link, href: link.getAttribute('href') ?? '', scope: callScope(link) } : null
     }
+    // She left the link herself (it is still on the page): forget it. A link
+    // the page drew away is no longer connected, and is kept.
+    const left = (event: FocusEvent) => {
+      const link = event.target
+      queueMicrotask(() => {
+        if (lastCall.current?.el === link && link instanceof Element && link.isConnected) lastCall.current = null
+      })
+    }
     document.addEventListener('focusin', noted)
-    return () => { document.removeEventListener('focusin', noted) }
+    document.addEventListener('focusout', left)
+    return () => {
+      document.removeEventListener('focusin', noted)
+      document.removeEventListener('focusout', left)
+    }
   }, [])
   const place = (target: HTMLElement) => placeFocus(target, lastCall.current)
   const reportField = useRef<HTMLTextAreaElement>(null)
