@@ -25,8 +25,11 @@ REASON's, and the first version of this docstring hung it on the actor).
 Expiry is the one ending a MACHINE may also perform: the founder ruled
 Q-35 (2026-08-08) that a sweeper (`expire_due_notices`) may move
 notice_active → expired when the human-set clock passes — actor
-`system_job`, the reason citing the expiry it enforces. The clock was a
-human's act; the sweeper only makes it arrive on time.
+`system_job`, the reason citing the expiry it enforces. ~~The clock was a
+human's act; the sweeper only makes it arrive on time.~~ **Since #1042 the
+reason says whose clock it was:** an ordinary notice's clock is seated by its
+dispatch (its send clock plus 7 days) and no human chose it; a confession's
+window is chosen by the seat that authorized it, and the end names that seat.
 
 **THE SAME CLOCK MAY END A DISPATCH THAT NEVER FINISHED (#483).** A due
 `dispatching` notice moves to `dispatch_expired`: ~~the signed audience is
@@ -136,6 +139,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime
 
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.reasons import has_visible_character
@@ -558,13 +562,65 @@ def withdraw_from_approved_notice(conn, *, tenant_id: str, notice_id: str,
                        act="withdraw_approved")
 
 
+#: **WHOSE CLOCK ENDED IT (#1042).** Until #1042 every clock's end sealed "a
+#: human set this clock at dispatch". An ordinary notice's clock is seated by
+#: the dispatch (`send.py::run_send`: its send clock plus 7 days, when nothing
+#: seated one before), and the approval route takes no expiry. The one window
+#: a named human chooses on this tree is a confession's, sealed with its
+#: authorizer in its `notice.approved` (NA-1). The end says which the record
+#: shows, and names a human only then. Rows sealed before #1042 keep their
+#: words: the record is append-only. `_DISPATCH_RULE` restates `run_send`'s
+#: interval in words; the two change together.
+_DISPATCH_RULE = "its send clock plus 7 days"
+
+
+def _whose_clock(conn, tenant_id: str, notice_id, expiry) -> str:
+    """Who set the clock that ends `notice_id`, as its sealed record shows:
+    the seat its current approval sealed as choosing exactly this window;
+    else the dispatch, whose `notice.dispatched` sealed exactly this
+    expiry; else nobody the record names. Read per notice, inside the
+    sweep's own catch, so one unreadable payload cannot starve the rest."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT s.literal, s.payload->'authorized_by'->>'handle', "
+            "s.payload->>'expiry' FROM spine.notices n "
+            "JOIN spine.event_staging s ON s.tenant_id = n.tenant_id "
+            "  AND s.card_id = n.card_id "
+            "  AND s.payload->>'notice_id' = n.notice_id::text "
+            "WHERE n.tenant_id = %s AND n.notice_id = %s AND ("
+            "  (s.literal = 'notice.approved' "
+            "   AND s.payload->>'approval_id' = n.approval_id::text) "
+            "  OR s.literal = 'notice.dispatched') "
+            "ORDER BY s.staging_seq", (tenant_id, notice_id))
+        sealed = cur.fetchall()
+
+    def at(text):
+        try:
+            return datetime.fromisoformat(text)
+        except (TypeError, ValueError):
+            return None
+
+    for literal, handle, window in sealed:
+        if (literal == "notice.approved" and isinstance(handle, str)
+                and has_visible_character(handle) and at(window) == expiry):
+            return f"{handle} chose this clock when authorizing this notice"
+    if any(literal == "notice.dispatched" and at(window) == expiry
+           for literal, _, window in sealed):
+        return (f"the dispatch set this clock by its own rule "
+                f"({_DISPATCH_RULE}); no human chose it")
+    return "the record does not show who set this clock"
+
+
 def expire_due_notices(conn, *, tenant_id: str, now=None,
                        errors: list[dict] | None = None,
                        activated: list[dict] | None = None) -> list[dict]:
     """Q-35, ruled 2026-08-08: a SWEEPER MAY expire a notice on the clock
-    a human already set. The expiry timestamp is itself a named human's
+    a human already set. ~~The expiry timestamp is itself a named human's
     act (set at dispatch, §5.6's triad); a sweeper ending the notice when
-    that clock passes is the human's own decision arriving on time, and a
+    that clock passes is the human's own decision arriving on time~~ (#1042:
+    only a confession's window is a named human's choice on this tree; an
+    ordinary notice's clock is seated by its dispatch, and the reason says
+    which, `_whose_clock`), and a
     notice that stays "active" past its own printed expiry is its own small
     dishonesty (the D6 door's Q-35 wire half: an un-swept notice's held rows
     would otherwise still drive at the next release).
@@ -619,8 +675,8 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
                 actor_ref="notify.expiry_sweeper",
                 reason=(f"the notice's own expiry {expiry.isoformat()} passed "
-                        "— a human set this clock at dispatch and the sweeper "
-                        "enforces it"),
+                        f"— {_whose_clock(conn, tenant_id, notice_id, expiry)}"
+                        ", and the sweeper enforces it"),
                 act="dispatch_expire" if dispatching else "expire",
                 actor_type="system_job", require_due=True,
                 due_before=None if dispatching else now))
