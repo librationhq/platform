@@ -54,11 +54,7 @@ class F6TellsTheRostersSeatApart(unittest.TestCase):
         cls.conn.close()
         db_util.stop_db()
 
-    @unittest.expectedFailure
     def test_F6s_roster_seat_is_named_on_call_by_nothing_but_the_roster(self):
-        """EXPECTED_FAILURE: test_correction_pages_the_declared's ONCALL is again a seat no row of spine.operator_roles names on call and neither of the walk's two signed-in seats (as dp560-oncall was, given an operator row of its own so F9 can still sign in as it), so F6 again fails when a page goes anywhere but the roster's seat.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_correction_pages_the_declared.py
-        """
         on_call = roles.holders(self.conn, tenant_id=db_util.TENANT,
                                 role="on_call")
         self.assertTrue(on_call, "FIXTURE: the registry names nobody on call")
