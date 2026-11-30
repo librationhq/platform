@@ -3,7 +3,8 @@
  *
  *  Ways it can fail, named before the code:
  *    (L1) the lane says nothing waits while follow-ups wait (the calm line
- *         keyed on pages and assignments alone);
+ *         keyed on pages and assignments alone), or the follow-ups are
+ *         hidden while a page or an assignment waits;
  *    (L2) "held by you" lands on a row another seat holds;
  *    (L3) a follow-up nobody can hold renders as if it were held;
  *    (L4) a 200 without the follow-up list is rendered as a calm lane;
@@ -75,6 +76,36 @@ describe('the lane lists the follow-ups and who holds each', () => {
     expect(container.querySelector('section.dispatch')
       ?.getAttribute('aria-label'))
       .toBe('Dispatch — pages, assignments and follow-ups')
+  })
+
+  it('(L1) lists the follow-ups beside a page and an assignment', async () => {
+    const { container } = await mount({
+      pages: [{
+        page_id: 'cccccccc-0000-4000-8000-000000000001',
+        subject_kind: 'last_inch_task',
+        subject_id: 'aaaaaaaa-0000-4000-8000-000000000009',
+        card_id: CARD,
+        contact_ref: OTHER,
+        channel: 'sms',
+        sent_at: new Date(NOW.getTime() - 600000).toISOString(),
+        ack_deadline: new Date(NOW.getTime() + 300000).toISOString(),
+        stale_sealed_at: null,
+        manual_required_at: null,
+      }],
+      assignments: [{
+        assignment_id: 'dddddddd-0000-4000-8000-000000000001',
+        card_id: CARD,
+        assignee_ref: OTHER,
+        assigned_at: new Date(NOW.getTime() - 600000).toISOString(),
+        ack_deadline: new Date(NOW.getTime() + 300000).toISOString(),
+      }],
+      follow_ups: [followUp(1), followUp(2, { held_by: OTHER })],
+    })
+    expect(container.textContent).toContain('1 page unanswered')
+    expect(container.textContent).toContain('1 assigned')
+    expect(rows(container)).toHaveLength(2)
+    expect(container.textContent).toContain('2 follow-ups open')
+    expect(container.querySelector('.esccalm')).toBeNull()
   })
 
   it('(L1) keeps the calm line for a lane with nothing at all', async () => {
