@@ -91,12 +91,13 @@ what narrows trust.
 | a new field collected about a person | which helping purpose needs it; when is it deleted? | the promises on minimisation and retention |
 | state kept about a person that outlives the episode (a score, a flag, a ban, an ignore) | is it a judgment: published bounds, a record, notice, decay, appeal to a named human? in doubt it is one | the Card, gates 1 and 3: a reliability score must never quietly become a verdict |
 | a new surface, sensor, feed or audience | does it make Libration an emergency-number replacement, a dispatch or evidence system, a public feed, mass notification, or a way to watch persons? then it blocks: the scope is the founder's | the promise on what Libration is not; the Card, gate 6 |
+| a change that widens what a person is shown (a member, a reporter, an operator: a field, a page, an audience) | where is the founder's word for this widening? none: it blocks | rulings 259 (2) and 280: narrowing is the builder's, widening is his |
 | a new place data is stored | what would a compelled disclosure of it yield? | the promise on what we could be forced to surrender |
 | a migration | does it apply on a database that holds the previous one's rows; is it reversible or expand-contract? | schema defects found at landing |
-| a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? | never weaken a check to pass |
+| a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? A change that deletes a test that witnesses a security refusal or a privacy boundary, or the only witness of a ratified floor, blocks: ruling 99 (3) keeps them | never weaken a check to pass |
 | a guard, a scan or a parser is changed | can the input itself cause a pass, a skip or a default that admits? reach the behaviour from outside the guard | two readers once cleared a complete bypass of the checker they were reading |
 | a path named in an expected-failure mark, or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder | a deferred defect must not outlive its reason |
 | the change claims "every", "all" or "never" | count it over the whole population | claims true of the sample and false of the rest |
-| words about safety, consent, rights or a promise that a member reads | is it the founder's ratified wording, unchanged? | his words are his |
+| words about safety, consent, rights or a promise that a member or an operator reads | is it the founder's ratified wording, unchanged? | his words are his |
 
 A line enters this table only with its trigger and its incidents, and leaves it as the law's section 6 says.
