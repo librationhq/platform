@@ -72,8 +72,9 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg import pq
 
+from packages.spine.criteria.expand import expand
 from packages.spine.criteria.people import (
-    Audience, Recipient, dedupe, seal_assessment)
+    Audience, Recipient, dedupe, seal_assessment, union_declared_dependencies)
 from packages.spine.notify.compose import (
     URGENCY_FLOOR, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
@@ -154,7 +155,7 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
         #    confession and the guidance it corrects on ONE card.
         cur.execute(
             "SELECT s.graph_release_ref, s.criteria_version, "
-            "       s.threshold_versions "
+            "       s.threshold_versions, s.seeds "
             "FROM spine.notices n "
             "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
             "  AND a.approval_id = n.approval_id "
@@ -171,7 +172,7 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
                 "against the exact graph release whose guidance harmed, and "
                 "guidance no named human approved was never signed to "
                 "confess against")
-        release_id, criteria_version, sealed_thresholds = signed
+        release_id, criteria_version, sealed_thresholds, seeds = signed
 
         # ② EACH NAMED-HARMED MEMBER → THEIR REAL MEMBERSHIP ROW(S). Queried
         #    by member (the human named PEOPLE), not by entity, and limited
@@ -207,6 +208,11 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     #    same honest computation `resolve_people` makes against the borrowed
     #    freshness threshold (declared/high_need/under_doubt stay False — a
     #    named-harm inclusion carries none of those computed reasons).
+    #    2026-11-27 (#560, slice 1): from this change a named person's
+    #    unrevoked declaration on a place the corrected notice reached is
+    #    sealed as its own reason through `union_declared_dependencies`
+    #    (③b below); the rest of this comment still holds for every other
+    #    named person, and for every membership reason.
     freshness = int(sealed_thresholds.get("freshness_threshold_seconds", 0))
     now = datetime.now(timezone.utc)
     recipients = tuple(
@@ -217,6 +223,37 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
             membership_ref=str(membership_id))
         for member_ref, entity_ref, relation, source, as_of, membership_id
         in rows)
+
+    # ③b THE DECLARED AMONG THE NAMED (#560, slice 1; R6 flag 6: `high_need`
+    #    IS `declared`). A named person who told the campus a place blocks
+    #    her, on a place the corrected notice's own assessment reached, is
+    #    the most-at-risk class on the correction exactly as on an ordinary
+    #    notice: so the mark is computed by §5.5 step 4's own function, live
+    #    at this authorization (a declaration revoked since is not chased; one
+    #    placed since counts), never borrowed from the harm's trace. The
+    #    reached set is re-expanded from the seeds the corrected snapshot
+    #    sealed (0139), under its own graph release, ontology and depth, as
+    #    `living_candidate.py` re-expands a signed context. Only the NAMED
+    #    keep what it adds, appended after their memberships, unaltered:
+    #    nobody unnamed enters a confession. Seeds NULL (a confession being
+    #    corrected, or a snapshot sealed before 0139): nothing is read, as
+    #    before. A release whose rule lacks `high_need_on_blocks` refuses
+    #    here, before anything is sealed.
+    if seeds is not None:
+        ontology = str(sealed_thresholds.get("ontology_release", ""))
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            reached = expand(
+                cur, tenant_id=tenant_id, release_id=str(release_id),
+                ontology_release=ontology, seeds=list(seeds),
+                max_depth=int(sealed_thresholds["depth_bound"]), doubt=False)
+            declared = union_declared_dependencies(
+                cur, tenant_id=tenant_id, card_id=str(card_id),
+                expansion=reached, ontology_release=ontology,
+                audience=Audience(recipients=()))
+        named = set(harmed)
+        recipients += tuple(r for r in declared.recipients
+                            if r.member_ref in named)
 
     audience = dedupe(Audience(
         recipients=recipients, tenant_id=str(tenant_id), card_id=str(card_id),
@@ -394,18 +431,13 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
       * **`expiry` IS NULL HERE, AND THE CLAIM THAT USED TO SIT IN THIS
         BULLET WAS FALSE.** It said `0006`'s `expiry_in_flight` CHECK
         means this notice *"CANNOT reach a live state until something
-        sets it — the database enforces the gap"*. It does not: the
-        dispatch move in `send.py` writes
-        `expiry = COALESCE(expiry, now() + interval '7 days')`, so the
-        notice reaches `notice_active` carrying a default NOBODY CHOSE,
-        and the CHECK is satisfied by exactly the value the sentence
-        promised could not exist. That 7-day seed is already the
-        founder's to rule — **fork D6, surfaced and PENDING** — so it is
-        cited here rather than changed here, and `send.py` is left alone.
-        What is true: owner and approval are seated by this function,
-        expiry is not; C1c may set an EXPLICIT expiry before flight, and
-        until it does the confession flies on D6's unratified default
-        like every other notice.
+        sets it — the database enforces the gap"*. The CHECK accepts any
+        non-NULL expiry in the active state. On ordinary dispatch, `run_send`
+        supplies seven days after the send clock if expiry is still NULL.
+        That ordinary fallback awaits the founder's ratification (fork D6).
+        On the confession path, `authorize_confession_send` requires the
+        caller's expiry and writes it to the approved notice in the same
+        transaction that arms dispatch. The send preserves that value.
       * **THE TERMINAL-REFUSAL RETRY DOOR, AND IT IS NOW A REAL DOOR.**
         Every refusal below rolls the WHOLE act back, notice included, so
         there is nothing to retry in place: the path forward is to mint a
@@ -912,10 +944,10 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     (ARCHITECTURE.md:530, E5.1) and `0006`'s `expiry_in_flight` CHECK
     (`state <> 'notice_active' OR expiry IS NOT NULL`) makes the third leg
     binding at exactly the state where people are reached. C1b seats owner
-    and approval; nothing seated expiry, so a confession reached
-    `notice_active` on `send.py`'s `COALESCE(expiry, now() + interval '7
-    days')` — a seed its own comment calls unratified, and fork D6
-    surfaced-and-PENDING. Canon was searched for a confession window and
+    and approval. Before C1c supplied an expiry, a confession could reach
+    `notice_active` on the sender's seven-day fallback. That ordinary
+    fallback still awaits ratification under fork D6. Canon was searched
+    for a confession window and
     names none: ARCHITECTURE's confession chapters (635-641, 1024-1061) and
     W13-1 rule the never-held DELIVERY and never a duration; D-046's
     `correction.reach_expired` clock is the RETENTION of reach-refs, a

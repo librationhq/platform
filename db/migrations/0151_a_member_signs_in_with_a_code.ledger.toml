@@ -1,0 +1,12 @@
+# Issue #504, slice 1.1 (the member's code door): one new table,
+# spine.member_sign_ins (a member's code rows and session rows; keyed MACs
+# and sha256 hashes only), ENABLE and FORCE ROW LEVEL SECURITY with its
+# tenant_isolation policy, and its own guard spine.a_member_sign_in_is_kept()
+# as a row trigger and a truncate trigger, each ENABLE ALWAYS. It drops,
+# replaces and widens nothing: no DROP, no restated CHECK, no new word in a
+# landed vocabulary. Its two ALWAYS triggers and its one RLS table are
+# counted here; before the ledger they moved test_migrations' anchors
+# 121 -> 123 and 71 -> 72 (the head built on 26 November 2026).
+weakenings = []
+always_triggers = 2
+enable_rls = 1
