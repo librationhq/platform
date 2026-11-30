@@ -63,7 +63,6 @@ class TheHarnessRunsAStepAsGitHubRunsIt(unittest.TestCase):
                 github = g.road(event_name, event)
         return harness, github
 
-    @unittest.expectedFailure
     def test_a_pipe_after_the_binding_is_run_as_githubs_unnamed_shell_runs_it(self):
         """The harness runs each step with `bash --noprofile --norc -eo pipefail`, which is GitHub's command for
         `shell: bash` named explicitly. road.yml names no shell, and GitHub runs its steps with `bash -e {0}`: no
@@ -73,8 +72,6 @@ class TheHarnessRunsAStepAsGitHubRunsIt(unittest.TestCase):
         the tier job at the refusal, so every MergeGroup test, the witnesses and the queue attacks stay green with the
         edit (measured), and the founder would approve it on the strength of tests that cannot see it.
         Held means: the harness runs a step as GitHub runs road.yml's (`bash -e`, from a file), or refuses a pipeline.
-        EXPECTED_FAILURE: the harness of road.yml runs each `run:` step as GitHub runs a step that names no shell (`bash -e {0}`), or refuses a pipeline in a step
-        EXPECTED_FAILURE_PATH: road/test_checks.py
         """
         text = T.workflow("road.yml")
         self.assertEqual(text.count(GROUP_END), 1)
