@@ -592,6 +592,14 @@ class _Road(_Campus):
             self.assertIn(e["task_id"], lane,
                           "the holder's own lane does not list it")
             self.assertEqual(lane[e["task_id"]]["held_by"], holder)
+        # the lane's order: high need first, then the longest open, then
+        # the task id (the property, over whatever the road opened)
+        listed = [t for t in lane if t in {e["task_id"]
+                                           for e in owed.values()}]
+        self.assertEqual(listed, [e["task_id"] for e in sorted(
+            owed.values(), key=lambda e: (not e["high_need"],
+                                          _at(e["opened_at"]),
+                                          e["task_id"]))])
 
 
 class FollowUpsOfAnExpiredDispatchAreHeld(_Road):
@@ -920,9 +928,12 @@ class AHolderWhoLeavesStopsHolding(_Campus):
         self.assertEqual({e["held_by"] for e in before.values()}, {ONCALL})
         self.leave(ONCALL)
         now = self.owed(notice)
+        lane = self.lane(APPROVER)
         for e in now.values():
             self.assertEqual((e["held_by"], e["holder_basis"]), (None, None),
                              "a seat that left still holds the follow-up")
+            self.assertIsNone(lane[e["task_id"]]["held_by"],
+                              "the lane still says a seat that left holds it")
         self.beat(app)
         for member, e in self.owed(notice).items():
             with self.subTest(member=member):
