@@ -223,14 +223,10 @@ class TheWholeBodyBeyondTheNamedReadings(unittest.TestCase):
                 self.assertEqual((result.testsRun, result.errors,
                                   result.skipped), (9, [], []))
 
-    @unittest.expectedFailure
     def test_F2_a_report_ending_after_a_sentence_or_a_dash_is_witnessed(
             self):
         """OPEN. Under the last-sentence and the after-a-dash readings, the
         module's witnesses must fail; today every one of them passes.
-
-        EXPECTED_FAILURE: #532 T2 carries a report with no tripwire word that ends with the two words after a sentence end, and one that ends with them after a dash; then remove this mark.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_sms_stop_all.py
         """
         for name, result in self.runs.items():
             with self.subTest(sabotage=name):
