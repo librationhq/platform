@@ -11,9 +11,10 @@ she could no longer reach them.
 **WHAT IS BUILT** (`api/receipt_door.py`): a receipt key of its own,
 `SPINE_RECEIPT_KEY` (current; signs and verifies), and one accepted key,
 `SPINE_RECEIPT_KEY_ACCEPTED` (verifies only). Each is used only when present
-and not blank, and then byte for byte as the environment holds it, a byte
-that is not UTF-8 among visible characters included (round two's O1, T11a
-and T11b); a value made only of such bytes is blank (T11c). With
+and not blank, and then byte for byte as the environment holds it: a byte
+that is not UTF-8 among visible characters (round two's O1, T11a and T11b),
+spaces, a newline and letters outside ASCII (T11d); a value made only of
+bytes that are not UTF-8 is blank (T11c). With
 `SPINE_RECEIPT_KEY` unset or blank the current key is the session key,
 exactly as on main; the one warning is for a blank value, and nothing is
 logged when it is absent (T7c). The two receipt domains (a report's and
@@ -27,14 +28,15 @@ JSON contest), the seat's console routes, the render callback. The tables
 are read only to count stored contests and seals. A receipt reads no clock,
 so no test reads one. "Rotated" changes the session secret as well, so that
 main's answer is unambiguous. Each configuration is a `mock.patch.dict` over
-the environment, scoped to one block; one test reads her receipt in a fresh
-interpreter, as a restarted server would.
+the environment, scoped to one block; T1, T1b, T11a and T11b read her
+receipt in a fresh interpreter, as a restarted server would, handed the
+environment's bytes by the operating system.
 
 **PARTS.** A (the accepted key and the domain scope): T1, T1b, T2, T3, T5,
 T6, T7's first two legs, T7c, T10a, T10c. B (the dedicated key): T4, T5b,
-T7's third leg, T8, T8b, T9, T10b, T11a to T11c. (Round two, 2026-11-27:
+T7's third leg, T8, T8b, T9, T10b, T11a to T11d. (Round two, 2026-11-27:
 T5b, T8b and T10c answer the attack's W3, W1 and W2. 2026-11-30: T11a to
-T11c answer its O1, T7c its surviving break A15.)
+T11d answer its O1, T7c its surviving break A15.)
 
 **NOT COVERED.** Words of its own for a revoked receipt (a later slice);
 any expiry (the founder's, PLAN-V2 F-6); the access log; the deploy's secret
@@ -695,6 +697,31 @@ class ReceiptKeyRotation(unittest.TestCase):
                           f"fictional {json_tag} hall was shut.")
         self.assertEqual(self._stored(older["report_id"]), 1)
         self.assertEqual(self._stored(json_door["report_id"]), 1)
+
+    def test_T11d_spaces_a_newline_and_letters_outside_ASCII_are_PART_of_the_key(self):  # noqa: E501
+        """Byte for byte, the other way a reader can drift: a current key
+        with a leading space, a letter outside ASCII and a trailing newline
+        (as a key pasted from a file) signs her receipt under exactly the
+        bytes the environment holds; the same key read without its
+        newline, without its space, or with the letter in Latin-1 opens
+        nothing, each the one refusal page."""
+        spaced = " fictional-receipt-clé-key\n"
+        held = b" fictional-receipt-cl\xc3\xa9-key\n"
+        with keys(S2, spaced):
+            self._held(CURRENT, held)
+            report, _ = self._report()
+            self.assertEqual(
+                report["receipt"],
+                _forged(TENANT, report["report_id"], self.door._DOMAIN, held),
+                "her receipt is not the MAC under the bytes the environment "
+                "holds")
+            self._opens(report["receipt"], "under the key as held")
+        for drifted in (held[:-1], held[1:], held.strip(),
+                        spaced.encode("latin-1")):
+            with self.subTest(drifted=drifted), \
+                    keys(S2, drifted.decode("utf-8", "surrogateescape")):
+                self._refused(self.her.get(f"/r/{report['receipt']}"),
+                              "a key that is not the one held")
 
     def test_T11c_a_value_with_NO_byte_that_is_UTF8_is_BLANK(self):
         """A value made only of bytes that are not UTF-8 has no visible
