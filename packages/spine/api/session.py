@@ -180,7 +180,8 @@ module exists to keep.
 The signing secret is `SPINE_SESSION_SECRET` (the founder's to set at deploy);
 unset, this process signs with an EPHEMERAL per-run secret and says so —
 sessions then die on restart, which is honest and safe for a sandbox and
-refuses to be a forgeable hardcoded key. The IdP's client secret obeys the
+refuses to be a forgeable hardcoded key. A value with no visible character is
+unset too, with its own line (issue #1018). The IdP's client secret obeys the
 same law: it lives in the environment, never in a committed file, and no value
 of it appears anywhere in this tree.
 """
@@ -203,6 +204,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine.api import oidc
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 router = APIRouter(prefix="/api/console", tags=["console-session"])
@@ -286,6 +288,15 @@ def _conn():
 # stops acting the moment `active` flips, token or no token.
 _EPHEMERAL_SECRET: bytes | None = None
 
+#: (2026-11-30, issue #1018) The one line for a value with no visible
+#: character. It names the variable and no character of the value.
+_BLANK_SECRET_WARNING = (
+    "SPINE_SESSION_SECRET is set but has no visible character, so it is "
+    "treated as unset — signing operator sessions with an EPHEMERAL "
+    "per-process key. Sessions will not survive a restart, and this is NOT "
+    "for production; set SPINE_SESSION_SECRET at deploy.")
+_BLANK_SECRET_WARNED = False
+
 
 def _secret() -> bytes:
     """The HMAC key. `SPINE_SESSION_SECRET` when set (the deploy seam); an
@@ -293,17 +304,30 @@ def _secret() -> bytes:
     default, because a shipped default secret is a signing key anyone can
     forge against, which would defeat the one property this module exists
     for. Read from the env EVERY call (not cached) so a deploy can rotate it
-    and a test can sabotage it."""
+    and a test can sabotage it.
+
+    (2026-11-30, issue #1018) A value with no visible character (white space
+    or invisible characters only: `reasons.has_visible_character`, the
+    tree's one emptiness gate) is treated exactly as an unset one: the same
+    ephemeral key, announced once by its own line instead of the unset one.
+    ~~`if env:`~~ took it as the key, so anyone who guessed the secret was
+    blank could sign a seat's cookie and a member's receipt. A value with a
+    visible character is the key byte for byte, as before."""
     env = os.environ.get("SPINE_SESSION_SECRET")
-    if env:
+    if has_visible_character(env):
         return env.encode("utf-8")
-    global _EPHEMERAL_SECRET
+    global _EPHEMERAL_SECRET, _BLANK_SECRET_WARNED
+    if env and not _BLANK_SECRET_WARNED:
+        _BLANK_SECRET_WARNED = True
+        _LOG.warning(_BLANK_SECRET_WARNING)
     if _EPHEMERAL_SECRET is None:
         _EPHEMERAL_SECRET = secrets.token_bytes(32)
-        _LOG.warning(
-            "SPINE_SESSION_SECRET is unset — signing operator sessions with an "
-            "EPHEMERAL per-process key. Sessions will not survive a restart, "
-            "and this is NOT for production; set SPINE_SESSION_SECRET at deploy.")
+        if not env:
+            _LOG.warning(
+                "SPINE_SESSION_SECRET is unset — signing operator sessions "
+                "with an EPHEMERAL per-process key. Sessions will not survive "
+                "a restart, and this is NOT for production; set "
+                "SPINE_SESSION_SECRET at deploy.")
     return _EPHEMERAL_SECRET
 
 
