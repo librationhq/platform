@@ -572,14 +572,17 @@ def withdraw_from_approved_notice(conn, *, tenant_id: str, notice_id: str,
 #: words: the record is append-only. `_DISPATCH_RULE` restates `run_send`'s
 #: interval in words; the two change together.
 _DISPATCH_RULE = "its send clock plus 7 days"
+#: What the end says when the record names no one, or cannot be read.
+_UNATTRIBUTED = "the record does not show who set this clock"
 
 
 def _whose_clock(conn, tenant_id: str, notice_id, expiry) -> str:
     """Who set the clock that ends `notice_id`, as its sealed record shows:
     the seat its current approval sealed as choosing exactly this window;
     else the dispatch, whose `notice.dispatched` sealed exactly this
-    expiry; else nobody the record names. Read per notice, inside the
-    sweep's own catch, so one unreadable payload cannot starve the rest."""
+    expiry; else nobody the record names. The sweep reads it per notice
+    and ends the notice unattributed when it cannot (`expire_due_notices`):
+    the words never hold an end back."""
     with conn.cursor() as cur:
         cur.execute(
             "SELECT s.literal, s.payload->'authorized_by'->>'handle', "
@@ -593,13 +596,7 @@ def _whose_clock(conn, tenant_id: str, notice_id, expiry) -> str:
             "  OR s.literal = 'notice.dispatched') "
             "ORDER BY s.staging_seq", (tenant_id, notice_id))
         sealed = cur.fetchall()
-
-    def at(text):
-        try:
-            return datetime.fromisoformat(text)
-        except (TypeError, ValueError):
-            return None
-
+    at = datetime.fromisoformat
     for literal, handle, window in sealed:
         if (literal == "notice.approved" and isinstance(handle, str)
                 and has_visible_character(handle) and at(window) == expiry):
@@ -608,7 +605,7 @@ def _whose_clock(conn, tenant_id: str, notice_id, expiry) -> str:
            for literal, _, window in sealed):
         return (f"the dispatch set this clock by its own rule "
                 f"({_DISPATCH_RULE}); no human chose it")
-    return "the record does not show who set this clock"
+    return _UNATTRIBUTED
 
 
 def expire_due_notices(conn, *, tenant_id: str, now=None,
@@ -671,12 +668,17 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
     for notice_id, state, expiry in due:
         dispatching = state == "dispatching"
         try:
+            whose = _whose_clock(conn, tenant_id, notice_id, expiry)
+        except Exception:  # noqa: BLE001 — the words, never the end (#1042)
+            _LOG.exception("whose clock ended notice %s could not be read; "
+                           "it ends unattributed", notice_id)
+            whose = _UNATTRIBUTED
+        try:
             expired.append(_end_notice(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
                 actor_ref="notify.expiry_sweeper",
                 reason=(f"the notice's own expiry {expiry.isoformat()} passed "
-                        f"— {_whose_clock(conn, tenant_id, notice_id, expiry)}"
-                        ", and the sweeper enforces it"),
+                        f"— {whose}, and the sweeper enforces it"),
                 act="dispatch_expire" if dispatching else "expire",
                 actor_type="system_job", require_due=True,
                 due_before=None if dispatching else now))
