@@ -572,17 +572,22 @@ def withdraw_from_approved_notice(conn, *, tenant_id: str, notice_id: str,
 #: words: the record is append-only. `_DISPATCH_RULE` restates `run_send`'s
 #: interval in words; the two change together.
 _DISPATCH_RULE = "its send clock plus 7 days"
-#: What the end says when the record names no one, or cannot be read.
+#: What the end says when the record names no one.
 _UNATTRIBUTED = "the record does not show who set this clock"
+#: What the end says when the read fails: a fact of this sweep, never a
+#: claim about the record, whose `notice.dispatched` may show the setter.
+_UNREAD = "the sweeper could not read who set this clock"
 
 
 def _whose_clock(conn, tenant_id: str, notice_id, expiry) -> str:
     """Who set the clock that ends `notice_id`, as its sealed record shows:
     the seat its current approval sealed as choosing exactly this window;
     else the dispatch, whose `notice.dispatched` sealed exactly this
-    expiry; else nobody the record names. The sweep reads it per notice
-    and ends the notice unattributed when it cannot (`expire_due_notices`):
-    the words never hold an end back."""
+    expiry; else nobody the record names. The sweep reads it per notice,
+    never once per sweep (each notice has its own setter), and when the
+    read fails it ends the notice saying the read failed (`_UNREAD`), never
+    that the record does not show the setter (`expire_due_notices`): the
+    words never hold an end back."""
     with conn.cursor() as cur:
         cur.execute(
             "SELECT s.literal, s.payload->'authorized_by'->>'handle', "
@@ -671,8 +676,8 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
             whose = _whose_clock(conn, tenant_id, notice_id, expiry)
         except Exception:  # noqa: BLE001 — the words, never the end (#1042)
             _LOG.exception("whose clock ended notice %s could not be read; "
-                           "it ends unattributed", notice_id)
-            whose = _UNATTRIBUTED
+                           "it ends saying so", notice_id)
+            whose = _UNREAD
         try:
             expired.append(_end_notice(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
