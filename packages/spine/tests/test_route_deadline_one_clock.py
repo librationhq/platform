@@ -39,6 +39,16 @@
 #   F8  the passed clock loses its UTC offset (or its microseconds) on the
 #       way to the comparison, so a campus clock behind UTC is read hours
 #       early or late.
+#   F9  (round two) a started worker's beat hands its sweep no clock and
+#       the database's stands in again: on a host whose clock differs from
+#       the database server's, the routing beat pages the on-call (the
+#       issue's own case, in the supported way of running). The started
+#       sweep reading the clock of its beat's START, so a deadline that
+#       passes while the beat runs waits one more beat, is the attack's
+#       witness (`test_route_deadline_one_clock_attack_1055.py`).
+#   F7 also covers the arms beside the routed one (round two): the waiting
+#       card's birth age and an assignment's deadline stay on the
+#       database's clock whatever clock the beat is passed.
 #
 # The clocks are offsets from the database's own clock, read at the start
 # of each test (thirty days either side), so no test depends on the date it
@@ -51,6 +61,7 @@ import sys
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -368,6 +379,39 @@ class RouteDeadlineOneClock(unittest.TestCase):
         card, b0, _ = self._route_on(self.db_now + timedelta(days=30))
         self._assert_quiet(card, self._beat(), "a started beat")
 
+    def test_a_STARTED_worker_on_a_host_clock_BEHIND_the_databases_pages_at_the_window_on_that_clock(self):
+        """F9: a started worker passes no clock, so every clock it reads is
+        its host's. Here the host's clock is thirty days behind the database
+        server's (`worker.datetime` replaced as `test_confession_told_first`
+        replaces it: the one thing injected). Routing seals the deadline on
+        the host's clock, and the started sweep must compare it with the
+        host's clock too: the routing beat pages nobody, and the first
+        started beat past the window pages once."""
+        host = [self.db_now - timedelta(days=30)]
+
+        class HostClock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                if tz is None:
+                    raise AssertionError("the worker read a naive clock")
+                return host[0].astimezone(tz)
+
+        card = self._ratified_card()
+        with mock.patch.object(worker, "datetime", HostClock):
+            b0 = self._beat()
+            self.assertEqual(b0["ratified"]["routed"], 1, b0["ratified"])
+            deadline = self._sealed_deadline(card)
+            self.assertEqual(deadline - host[0], WINDOW,
+                             "the deadline is not the host's clock plus the "
+                             "campus's window")
+            self._assert_quiet(card, b0, "the routing beat")
+            host[0] = deadline
+            self._assert_quiet(card, self._beat(),
+                               "a started beat at the deadline itself")
+            host[0] = deadline + TICK
+            self._assert_overdue_once(card, self._beat(), deadline,
+                                      "a started beat a microsecond past it")
+
     # -- F7: what no routing sealed stays on the clock that stamped it ------
 
     def test_a_card_a_named_human_ROUTED_BY_HAND_keeps_its_birth_age_on_the_databases_clock(self):
@@ -393,6 +437,39 @@ class RouteDeadlineOneClock(unittest.TestCase):
         for offset in (timedelta(days=30), -timedelta(days=30)):
             self._assert_quiet(card, self._beat(now=self.db_now + offset),
                                f"a beat {offset} from the database's clock")
+
+    def test_the_arms_BESIDE_the_routed_one_keep_the_databases_clock(self):
+        """F7, round two: the passed clock reaches the routed arm's sealed
+        deadline and nothing else. A card nobody has moved (born `received`
+        a moment ago) and a routed card a seat assigned through the console
+        to a seat, with 45 minutes to acknowledge, are not overdue on a beat
+        whose passed clock is thirty days ahead of the database's: the first is
+        clocked by its birth age, the second by the assignment's own
+        deadline, and the database stamped or holds both."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s, 'received') RETURNING card_id", (self.tenant,))
+            waiting = str(cur.fetchone()[0])
+        card, _, _ = self._route_on(self.db_now)
+        self.client.cookies.clear()
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": SEAT, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": SEAT,
+                                   "ack_minutes": 45})
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        out = self._beat(now=self.db_now + timedelta(days=30))
+        with self.subTest("the waiting card's birth age"):
+            self.assertEqual(out["stale"]["card_tasks"], 0, out["stale"])
+            self.assertEqual(self._listed(waiting), [])
+        with self.subTest("the assignment's deadline"):
+            self.assertEqual(out["stale"]["ack_tasks"], 0, out["stale"])
+            self.assertEqual(out["stale"]["routed_tasks"], 0, out["stale"])
+            self.assertEqual(self._listed(card), [])
+        with self.subTest("nobody was paged"):
+            self.assertEqual(self._pages(waiting) + self._pages(card), [])
+            self.assertEqual(out["page"]["pages_sent"], 0, out["page"])
 
 
 if __name__ == "__main__":
