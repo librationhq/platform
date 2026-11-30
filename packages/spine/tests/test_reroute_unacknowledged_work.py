@@ -16,7 +16,8 @@ THE WAYS IT CAN FAIL, named before the code (each has a test below):
       to the card's birth age and an overdue card leaves the stale list;
   F4  the new seal drops `reached` / `unknown_entities` / `graph_release`:
       the work-order packet composed after it loses its locations;
-  F5  the unsent notice keeps the old desk;
+  F5  the unsent notice keeps the old desk (a draft, or one sent back for
+      a fresh signature);
   F6  a signed notice is moved, changing a page people may have received;
   F7  work a person acknowledged is moved (ruling 245 keeps that refusal),
       including the card a manual route opened above an acknowledgment;
@@ -343,6 +344,32 @@ class RerouteUnacknowledgedWork(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self._notices(d, card)[notice], ("approved", DESK))
         self.assertEqual(self._route_seals(card)[-1]["owner_ref"], DESK_B)
+
+    def test_a_notice_SENT_BACK_for_a_fresh_signature_moves_with_the_card(
+            self):
+        """F5's second unsigned state: a signed notice a reassessment sent
+        back (`approved → pending_approval`, its approval cleared) carries
+        no signature any more, so it names the new desk. The move back is
+        `notify/reassess.py`'s own statement, applied here by the fixture."""
+        card = self._routed_card(
+            "The porch light at Loop Hall's north entrance is out.",
+            "loop-reporter-8@example.edu")
+        d = self._client()
+        [notice] = list(self._notices(d, card))
+        r = d.post(f"/api/console/notices/{notice}/approve",
+                   json={"reason": "the residents need to know"})
+        self.assertEqual(r.status_code, 200, r.text)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.notices SET state = 'pending_approval', "
+                "approval_id = NULL WHERE tenant_id = %s AND notice_id = %s "
+                "AND state = 'approved'", (T1, notice))
+            self.assertEqual(cur.rowcount, 1)
+        r = d.post(f"/api/console/cards/{card}/reroute",
+                   json={"owner_ref": DESK_B, "reason": REASON})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._notices(d, card)[notice],
+                         ("pending_approval", DESK_B))
 
     # ── F7, F8, F9, F12: refused, and nothing written ──────────────────
     def test_ACKNOWLEDGED_work_is_refused_and_nothing_is_written(self):
