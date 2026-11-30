@@ -159,7 +159,9 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     a clock behind it was overdue on its own routing beat and the on-call
     was paged for work nobody had had time to see; on a clock ahead of it,
     nobody was paged when the window had passed. A started worker's beat
-    passes the wall clock it read. Left out (a direct caller), the
+    passes the wall clock read when its stale organ runs, not the one it
+    read at its start (round two: a deadline that passed while the beat
+    ran was otherwise paged a beat late). Left out (a direct caller), the
     database's clock stands in, as before.)
     """
     opened_notices = 0
