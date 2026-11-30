@@ -86,19 +86,47 @@ function callScope(el: Element) {
   if (warning) return 'warning ' + (warning.querySelector('a[href^="/r/"]')?.getAttribute('href') ?? '')
   return el.closest('[id="report-status"]') ? 'status' : null
 }
-type LastCall = { el: Element; href: string; scope: string | null }
-// Focus the target unless she is held where she is. If the telephone link
-// she was on was just drawn anew, she is put back on the same link instead.
+// Where the link was: it and each of its ancestors, with the elements before
+// each, nearest first, so that her place can be found once the link is gone.
+type Step = { el: Element; before: Element[] }
+type LastCall = { el: Element; href: string; scope: string | null; trail: Step[] }
+function trailOf(link: Element) {
+  const trail: Step[] = []
+  for (let el: Element | null = link; el; el = el.parentElement) {
+    const before: Element[] = []
+    for (let s = el.previousElementSibling; s; s = s.previousElementSibling) before.push(s)
+    trail.push({ el, before })
+  }
+  return trail
+}
+// The page took away the telephone link she was on: the same link where the
+// page drew its surface anew; else the link with the same number nearest in
+// reading order to where she was (the next one on, else the last one before).
+function sameCall(doc: Document, last: LastCall) {
+  const links = [...doc.querySelectorAll<HTMLElement>('a[href^="tel:"]')]
+    .filter(link => link.getAttribute('href') === last.href)
+  const scoped = last.scope ? links.find(link => callScope(link) === last.scope) : undefined
+  if (scoped) return scoped
+  const kept = last.trail.findIndex(step => step.el.isConnected)
+  if (kept < 1) return undefined
+  const parent = last.trail[kept].el
+  const mark = last.trail[kept - 1].before.find(el => el.isConnected && el.parentElement === parent)
+  const after = (link: Element) => {
+    const position = (mark ?? parent).compareDocumentPosition(link)
+    return (position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      && (!mark || (position & Node.DOCUMENT_POSITION_CONTAINED_BY) === 0)
+  }
+  return links.find(after) ?? links.filter(link => !after(link)).at(-1)
+}
+// Focus the target unless she is held where she is. If the page took away
+// the telephone link she was on, she is put on the same number instead.
 function placeFocus(target: HTMLElement, last: LastCall | null, sentFrom: Element | null = null) {
   const doc = target.ownerDocument
   if (holdsHer(doc.activeElement, sentFrom)) return false
-  if (last?.scope && !last.el.isConnected) {
-    const same = [...doc.querySelectorAll<HTMLElement>('a[href^="tel:"]')]
-      .find(link => link.getAttribute('href') === last.href && callScope(link) === last.scope)
-    if (same) {
-      same.focus()
-      return false
-    }
+  const same = last && !last.el.isConnected ? sameCall(doc, last) : undefined
+  if (same) {
+    same.focus()
+    return false
   }
   target.focus()
   return true
@@ -132,7 +160,7 @@ export function ReportPage() {
     const noted = (event: FocusEvent) => {
       const link = event.target instanceof Element ? event.target.closest('a[href^="tel:"]') : null
       lastCall.current = link
-        ? { el: link, href: link.getAttribute('href') ?? '', scope: callScope(link) } : null
+        ? { el: link, href: link.getAttribute('href') ?? '', scope: callScope(link), trail: trailOf(link) } : null
     }
     // She left the link herself (it is still on the page): forget it. A link
     // the page drew away is no longer connected, and is kept.
@@ -152,6 +180,7 @@ export function ReportPage() {
   const place = (target: HTMLElement) => placeFocus(target, lastCall.current)
   const reportField = useRef<HTMLTextAreaElement>(null)
   const [completion, setCompletion] = useState(0)
+  const [contestAnswered, setContestAnswered] = useState(0)
   const responseLatch = useRef(false)
   const [responseElevated, setResponseElevated] = useState(false)
   const live = useRef(false)
@@ -254,6 +283,12 @@ export function ReportPage() {
     e.preventDefault()
     if (!live.current || contestAttempt.current) return
     if (!result?.receipt) return
+    // Her form leaves the page while the contest is out. Her status stays,
+    // and her answer is told there, so she waits on it, not on the page's
+    // body. The field she wrote in leaves with the form, so it does not hold her.
+    if (statusRef.current) {
+      placeFocus(statusRef.current, lastCall.current, e.currentTarget.querySelector('textarea'))
+    }
     setContest('sending')
     const attempt = { receipt: result.receipt, number: ++attemptNumber.current, why,
       reportId: result.report_id, renderToken: result.render_token }
@@ -297,7 +332,10 @@ export function ReportPage() {
         setNotices(previous => previous.filter(item => item.attempt !== attempt))
       }
       const words = { words: reply.words ?? null, mark: reply.mark ?? null }
-      if (current()) setContest(words)
+      if (current()) {
+        setContest(words)
+        setContestAnswered(value => value + 1)
+      }
       if (reply.emergency_redirect !== true && shownNow.current !== attempt.receipt) {
         setNotices(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
           { attempt, reply: words }])
@@ -307,6 +345,7 @@ export function ReportPage() {
       if (current()) {
         contestAttempt.current = null
         setContest('failed')
+        setContestAnswered(value => value + 1)
       }
       setNotices(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
         { attempt, reply: 'failed' }])
@@ -319,6 +358,15 @@ export function ReportPage() {
       if (status) placeFocus(status, lastCall.current, reportField.current)
     }
   }, [completion, state])
+  // Her contest's answer is told in her status, as her report's is, and
+  // takes her there by the same rule. While her next report is out the
+  // answer is not shown, and she is not moved. A place she chose inside her
+  // status (her receipt link) is already beside the answer, and she keeps it.
+  useEffect(() => {
+    const status = statusRef.current
+    if (contestAnswered > 0 && state === 'done' && status
+        && !status.contains(status.ownerDocument.activeElement)) placeFocus(status, lastCall.current)
+  }, [contestAnswered])
 
   // An emergency appeal still needs its own guidance when a newer receipt
   // is on screen. Only a render for the admitted original can confirm it.
