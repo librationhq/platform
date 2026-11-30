@@ -56,6 +56,17 @@ rules = [
   { glob = "**/.claude/**", class = "WALL-RULE" },
   { glob = "**/.mcp.json", class = "WALL-RULE" },
   { glob = "**/.codex/**", class = "WALL-RULE" },
+  # #567 (#993): five repository harness settings, and GitHub Copilot instruction/agent/prompt/skill paths.
+  { glob = "**/.agents/**", class = "WALL-RULE" },
+  { glob = "**/GEMINI.md", class = "WALL-RULE" },
+  { glob = "**/.gemini/**", class = "WALL-RULE" },
+  { glob = "**/.cursorrules", class = "WALL-RULE" },
+  { glob = "**/.vscode/mcp.json", class = "WALL-RULE" },
+  { glob = ".github/copilot-instructions.md", class = "WALL-RULE" },
+  { glob = ".github/instructions/**", class = "WALL-RULE" },
+  { glob = ".github/agents/**", class = "WALL-RULE" },
+  { glob = ".github/prompts/**", class = "WALL-RULE" },
+  { glob = ".github/skills/**", class = "WALL-RULE" },
 
   # WALL-CHECKS: the other checks (the files of .github/ that are neither workflows nor the code-owner file, the
   # evals' checks, the test runner's settings, the ignore files). A change to them needs the suite, attack and an
@@ -100,12 +111,16 @@ rules = [
   # WALL-WORDS: the founder-ratified words. The live strings sit in product files; these are the sheets and
   # sources the pinning tests read, and the pinning tests themselves (which carry the ratified bytes). A change
   # needs the suite and an approver's status (APPROVAL.md: no sentence of his moves without his word).
+  { glob = "exchange/DERIVED-FLOORS-PACKET-r2.md", class = "WALL-WORDS" },
+  { glob = "exchange/AC-14-DERIVED-SPECIFICATION-r3.md", class = "WALL-WORDS" },
   { glob = "PROMPTS_RATIFICATION.md", class = "WALL-WORDS" },
+  { glob = "PLATFORM_UPDATE_FORMAT.md", class = "WALL-WORDS" },
   { glob = "PRODUCT_RULINGS.md", class = "WALL-WORDS" },  # the founder's product rulings, word for word
   { glob = "A35_RATIFICATION.md", class = "WALL-WORDS" },
   { glob = "A43_PANEL_SENTENCES.md", class = "WALL-WORDS" },
   { glob = "A44_PANEL_SENTENCES_2.md", class = "WALL-WORDS" },
   { glob = "A45_NOTICE_TEMPLATES.md", class = "WALL-WORDS" },
+  { glob = "README.md", class = "WALL-WORDS" },  # the repository's public front page (#448 / #723)
   { glob = "design/console/DESIGN.md", class = "WALL-WORDS" },
   { glob = "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html", class = "WALL-WORDS" },
   # Three texts of the founder's that tests or pins read from disk: the register of his seated member-facing
@@ -113,6 +128,7 @@ rules = [
   # (evals/check_pins.py pins it), and his own acts at activation (a test reads it).
   { glob = "exchange/SEATED_SENTENCES_2026-09-24.md", class = "WALL-WORDS" },
   { glob = "exchange/MERGED_FLOORS_PROPOSAL.md", class = "WALL-WORDS" },
+  { glob = "exchange/FLOOR-ENUMERATIONS.md", class = "WALL-WORDS" },
   { glob = "exchange/ACTIVATION_SHEET.md", class = "WALL-WORDS" },
   # Two more of that kind: his one-sitting checklist on the way from the sandbox to a real phone (the same test
   # reads it), and the ratified contracts of the build's start (no test names it).
@@ -123,13 +139,22 @@ rules = [
   { glob = "packages/spine/tests/test_console_panel_sentences.py", class = "WALL-WORDS" },
   { glob = "packages/spine/tests/test_console_lexicon.py", class = "WALL-WORDS" },
 
-  # FLOOR-TEST: the floors' own probes: four test modules and the schema's harness, which holds the schema's
+  # FLOOR-TEST: the floors' own probes: test modules, expectations, and the schema's harness, which holds the schema's
   # refusal probes. Any change needs the suite, attack and an approver's status (APPROVAL.md).
   { glob = "db/apply_harness.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_appeal_permanence.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_fictional_register.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_policy_floors.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_schema_immutability.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_review_response_words.py", class = "FLOOR-TEST" },
+  { glob = "web/src/review_response_words.json", class = "FLOOR-TEST" },
+  # Exact-word checks and their expected text for the founder-marked member messages (#444 / #673).
+  { glob = "packages/spine/tests/member_word_expectations_python.json", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/ratified_member_words_records.json", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_founder_browser_design_text_pins.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_member_words_python.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_ratified_member_words_records.py", class = "FLOOR-TEST" },
+  { glob = "web/src/founder-browser-text-pins.test.tsx", class = "FLOOR-TEST" },
 
   # FLOOR: the tests that keep a product promise. Any change needs the suite and attack, before the merge,
   # always: trust never moves this class.
