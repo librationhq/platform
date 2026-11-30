@@ -10,7 +10,7 @@
 # a word outside it refused by name; the CHECK validated; the statement run
 # again over stored answers, changing none). The number is taken at the
 # landing; re-key with the migration.
-# 0152 adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+# 0150 adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
 weakenings = ["DROP CONSTRAINT"]
 always_triggers = 0
 enable_rls = 0
