@@ -71,7 +71,21 @@ import unicodedata
 # lexicon takes v1.17. Four measured phrases stay out ("estoy en peligro",
 # "estamos en peligro", "corro peligro", "corremos peligro"): each trips an
 # ordinary "en peligro de" text ("Estoy en peligro de reprobar cálculo").
-TRIPWIRE_VERSION = "v1.17"
+# v1.18 (2026-12-01) — a lexicon version: a text that says its sender is in
+# danger is held (#1068, DD-016). The danger block of `_STEMS` gains the four
+# phrases v1.17 left out ("estoy en peligro", "estamos en peligro", "corro
+# peligro", "corremos peligro") and their English ("i am in danger", "i'm in
+# danger", "im in danger", "we are in danger", "we're in danger", "my life is
+# in danger"); the self-harm block gains the pronoun-first form of each
+# reflexive entry it holds pronoun-last ("me quiero hacer daño", "me voy a
+# hacer daño", "me quiero quitar la vida", "me voy a quitar la vida", "me
+# quiero cortar", "me voy a cortar", "me quiero ahorcar", "me voy a ahorcar",
+# "me quiero tirar del", "me voy a tirar del"). The figure of speech that
+# begins the same way ("Estoy en peligro de reprobar cálculo", "I'm in danger
+# of failing calculus") is held too: a false alarm kept by decision, the rule
+# above, and rulings 14, 23 and 127. v1.17's measured reason for leaving the
+# four out is withdrawn, not forgotten.
+TRIPWIRE_VERSION = "v1.18"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -115,6 +129,14 @@ _STEMS = [
     # v1.17 · #1068: a person in danger texts these; a facilities report
     # does not ("el árbol corre peligro de caerse" is not held).
     "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño",
+    # v1.18 · #1068, DD-016: a sender who says she is in danger. The figure
+    # of speech ("estoy en peligro de reprobar", "I'm in danger of failing")
+    # is held too and a human reads it; "the building is in danger of
+    # collapse", whose subject is not the sender, is not.
+    "estoy en peligro", "estamos en peligro", "corro peligro",
+    "corremos peligro",
+    "i am in danger", "i'm in danger", "im in danger", "we are in danger",
+    "we're in danger", "my life is in danger",
 ]
 
 _SELF_HARM_STEMS = [
@@ -210,6 +232,19 @@ _SELF_HARM_STEMS = [
     "cutting herself",
     "cut himself on purpose",
     "hanging himself",
+    # v1.18 · #1068, DD-016: the pronoun before the verb, beside each
+    # reflexive entry above held with it after ("me quiero matar" and "me voy
+    # a matar" beside "matarme" are the pattern).
+    "me quiero hacer daño",
+    "me voy a hacer daño",
+    "me quiero quitar la vida",
+    "me voy a quitar la vida",
+    "me quiero cortar",
+    "me voy a cortar",
+    "me quiero ahorcar",
+    "me voy a ahorcar",
+    "me quiero tirar del",
+    "me voy a tirar del",
 ]
 
 _SEXUAL_VIOLENCE_STEMS = [
@@ -570,10 +605,16 @@ _SPANISH = frozenset({
     "tirador", "disparo", "balaz", "sobredosis", "atragant", "convulsion",
     "desmayad", "ahogand", "infarto", "no reacciona", "no se mueve",
     "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño",
+    "estoy en peligro", "estamos en peligro", "corro peligro",
+    "corremos peligro",
     "gas",
     "suicid", "matarme", "quiero morir", "no quiero vivir",
     "acabar con mi vida", "hacerme daño", "cortarme", "ahorcarme",
     "tirarme del", "quitarme la vida", "me quiero matar", "me voy a matar",
+    "me quiero hacer daño", "me voy a hacer daño", "me quiero quitar la vida",
+    "me voy a quitar la vida", "me quiero cortar", "me voy a cortar",
+    "me quiero ahorcar", "me voy a ahorcar", "me quiero tirar del",
+    "me voy a tirar del",
     "me violó", "me violaron", "violación", "violarme", "abuso sexual",
     "abusó de mí", "me tocó", "me manoseó", "me manosearon", "me drogaron",
     "agresión sexual", "me forzó", "no me dejó salir", "no me dejaba salir",
