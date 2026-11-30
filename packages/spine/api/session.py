@@ -148,7 +148,9 @@ tenant_id)` over a row `spine.operators` returned. **The session token never
 carries an IdP subject.** The subject is exchanged for a SEAT once, at the
 callback, and what rides the cookie afterwards is the spine's own
 `operator_id`; so the directory is still re-read on every single request and a
-seat disabled mid-shift stops acting exactly as before.
+seat disabled mid-shift stops acting exactly as before. (Since issue #602 a
+random session id, `sid`, rides beside `op`: it names the session, never the
+person, and the directory stays the authority on who may act.)
 
 **THE DIRECTORY DECIDES, THE IdP ONLY ASSERTS.** A validated token proves who
 a person is; it does not grant anything. The callback looks the subject up in
@@ -210,8 +212,8 @@ router = APIRouter(prefix="/api/console", tags=["console-session"])
 SESSION_COOKIE = "spine_operator_session"
 
 #: A shift. Long enough that an operator is not re-signing-in mid-incident,
-#: short enough that a stateless token (no server-side revocation in T0 — see
-#: `logout`) cannot outlive its usefulness by much.
+#: short enough that a token nobody signed out of cannot outlive its
+#: usefulness by much. A signed-out one ends at once (`logout`, issue #602).
 SESSION_TTL_SECONDS = 12 * 3600
 
 #: THE CROSSING'S OWN COOKIE — the `state` and `nonce` of ONE sign-in attempt,
@@ -273,12 +275,15 @@ def _conn():
 
 
 # ── the signing (stdlib HMAC-SHA256; no dependency) ─────────────────────────
-# A signed bearer token, not a server-side session row. The token IS the
-# proof: it carries the operator id + tenant + expiry, HMAC-signed, so the
-# guard verifies it with the secret alone and reads no session table. The
-# directory is still the authority — the guard re-reads the operator row every
-# request (below), so a disabled seat stops acting the moment `active` flips,
-# token or no token.
+# A signed bearer token. The token IS the proof: it carries the operator id +
+# tenant + expiry + a random session id (`sid`), HMAC-signed, so the guard
+# verifies it with the secret alone. ~~"and reads no session table"~~ —
+# retired 2026-11-26 (issue #602): the guard also reads
+# `spine.operator_session_ends`, where `logout` records a session's end, and
+# refuses a token whose `sid` is there. Only ENDED sessions have a row; a live
+# one is still the token alone. The directory is still the authority — the
+# guard re-reads the operator row every request (below), so a disabled seat
+# stops acting the moment `active` flips, token or no token.
 _EPHEMERAL_SECRET: bytes | None = None
 
 
@@ -317,9 +322,13 @@ def _sign(msg: str) -> str:
 def mint_token(operator_id: str, tenant_id: str, *, now: int | None = None) -> str:
     """A signed session for a witnessed operator. `msg.sig`, where `msg` is the
     base64url payload and `sig` is its HMAC — tamper either half and the guard
-    refuses. Public so the login mints it and a test can drive the seam."""
+    refuses. Public so the login mints it and a test can drive the seam.
+
+    `sid` is a fresh random id for THIS session (issue #602): two sign-ins of
+    one seat are two sessions, and `logout` ends only the one it is handed.
+    It names no person."""
     issued = int(now if now is not None else time.time())
-    payload = {"op": operator_id, "tid": tenant_id,
+    payload = {"op": operator_id, "tid": tenant_id, "sid": str(uuid.uuid4()),
                "iat": issued, "exp": issued + SESSION_TTL_SECONDS}
     msg = _b64e(json.dumps(payload, separators=(",", ":"),
                            sort_keys=True).encode("utf-8"))
@@ -534,6 +543,35 @@ def _resolve_operator(operator_id: str, token_tenant: str) -> WitnessedOperator 
     return None if row is None else _witnessed(row, tenant_id)
 
 
+def _session_id(payload: dict) -> str | None:
+    """The token's session id in its canonical form, or None when `sid` is
+    absent, not a string, or not a UUID. A signed claim is not a well-formed
+    one (the same rule `_resolve_operator` keeps for `op`)."""
+    sid = payload.get("sid")
+    if not isinstance(sid, str):
+        return None
+    try:
+        return str(uuid.UUID(sid))
+    except ValueError:
+        return None
+
+
+def _session_is_open(session_id: str) -> bool:
+    """False once `logout` has recorded this session's end (issue #602).
+
+    The database is the authority, not this process: an end recorded by any
+    worker, or before a restart, refuses the token here. ponytail: a second
+    connection on each guarded request; folding this read into the seat read
+    waits until `_resolve_operator`'s signature is free to change."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn, conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT 1 FROM spine.operator_session_ends "
+                    "WHERE tenant_id = %s AND session_id = %s",
+                    (tenant_id, session_id))
+        return cur.fetchone() is None
+
+
 def require_operator(
     session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> WitnessedOperator:
@@ -553,9 +591,19 @@ def require_operator(
     payload = _verify_token(session)
     if payload is None:
         raise _UNWITNESSED
+    # A token with no well-formed session id cannot be signed out of, so it
+    # is refused before any read: that is every token minted before issue
+    # #602 (everyone signed in at the deploy signs in once more), and a
+    # malformed `sid` is the flat 401 here rather than a 500 at the uuid
+    # column below.
+    session_id = _session_id(payload)
+    if session_id is None:
+        raise _UNWITNESSED
     operator = _resolve_operator(str(payload.get("op", "")),
                                  str(payload.get("tid", "")))
     if operator is None:
+        raise _UNWITNESSED
+    if not _session_is_open(session_id):
         raise _UNWITNESSED
     return operator
 
@@ -866,11 +914,42 @@ def _redirect_uri(request: Request) -> str:
 
 
 @router.post("/session/logout")
-def logout(response: Response) -> dict:
-    """Drop the session cookie. T0 is STATELESS — the token carries its own
-    expiry and there is no server-side session store, so this clears the
-    browser's copy and nothing more; a token already copied elsewhere stays
-    valid until it expires. Server-side revocation (a session store, or a
-    short TTL + refresh) is the T1 seam, named here rather than implied."""
+def logout(
+    response: Response,
+    session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    """End this session on the server, then drop the browser's cookie.
+
+    ~~"T0 is STATELESS … a token already copied elsewhere stays valid until
+    it expires"~~ — retired 2026-11-26 (issue #602, first slice). When the
+    cookie is a session this campus signed and has not expired, its `sid` is
+    recorded in `spine.operator_session_ends` FIRST; only then is the cookie
+    deleted and `signed_out` answered, so a copy of the token taken before
+    sign-out is refused by `require_operator` afterwards.
+
+    It is NOT behind `require_operator`: logout stays one of the four public
+    sign-in doors, so a browser whose session has already lapsed can still
+    clear its cookie. No cookie, or one that is malformed, tampered, expired,
+    signed for another campus or carries no well-formed `sid`, writes
+    nothing and answers as before: nobody ends a session they cannot prove
+    they hold. A second sign-out of the same session records nothing more
+    (`ON CONFLICT DO NOTHING`) and answers the same. If the end cannot be
+    written the error propagates (a bare 500 until the next slice): the
+    cookie is not deleted and nothing says `signed_out`, because the session
+    still works."""
+    payload = _verify_token(session) if session else None
+    session_id = None if payload is None else _session_id(payload)
+    # The campus is read only for a session that verified: a cookieless
+    # sign-out touches neither the environment nor the database.
+    tenant_id = None if session_id is None else os.environ["SPINE_TENANT_ID"]
+    if session_id is not None and payload.get("tid") == tenant_id:
+        with _conn() as conn, conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "INSERT INTO spine.operator_session_ends "
+                "(session_id, tenant_id, valid_until) "
+                "VALUES (%s, %s, to_timestamp(%s)) "
+                "ON CONFLICT (tenant_id, session_id) DO NOTHING",
+                (session_id, tenant_id, payload["exp"]))
     response.delete_cookie(SESSION_COOKIE, path="/")
     return {"signed_out": True}
