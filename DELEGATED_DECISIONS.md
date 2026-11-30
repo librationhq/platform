@@ -312,3 +312,49 @@ quota of texts to her phone.
 **Who it protects.** The member signing in; and the member whose cap shields her from a flood.
 
 **To undo.** Keep the session secret as the door's key, as built.
+
+## DD-016 · A text that says its sender is in danger is held and paged, in English and Spanish — 30 November 2026
+
+**Question.** "Por favor ayuda estoy en peligro" texted to a campus is answered by a machine and no human is told
+(issue 1068's last row). The phrase that would catch it, "estoy en peligro", also begins ordinary sentences
+("estoy en peligro de reprobar cálculo"). English has the same gap: "I'm in danger" is not held either.
+
+**Decision.** The danger lexicon holds the first-person sentences that say the sender is in danger, in Spanish
+("estoy en peligro", "estamos en peligro", "corro peligro", "corremos peligro") and in English ("I am in danger"
+and its contractions, "we are in danger", "my life is in danger"), and pages for each. The false alarms are kept:
+a text that begins one of them as a figure of speech is held and a human reads it. The entries are the
+orchestrator's drafts on fictional campuses; the founder ratifies the stems of a person-danger class (ruling 23),
+and they go to him with the native Spanish review issue 535 owes.
+
+**Reasons.** The lexicon's own law, written after an earlier cure went the wrong way: "on a life-safety floor,
+never trade a false positive away for a false negative; gate the phrase, or keep the noise." No gate in the
+lexicon's form can tell "en peligro de reprobar" from "en peligro de muerte". Ruling 14: "accept the false
+positives; a human reads every hit." Ruling 127: "A false alarm costs a page; a miss costs far more." The first
+charge for this work told its maker to leave out any phrase that tripped a benign text; that instruction was the
+orchestrator's error, and the maker said so.
+
+**Who it protects.** The person who says, in a sentence, that she is in danger. The cost is the on-call's: a page
+for a student in danger of failing calculus.
+
+**To undo.** Remove the entries; those texts are ordinary reports, as on main before the change.
+
+## DD-017 · A roster names only seats someone can answer as — 30 November 2026
+
+**Question.** The on-call roster's door checks the shape of a seat reference and nothing else, so a roster can name
+a seat that no operator of the campus holds (issue 1096). Until acknowledgements were bound to seats (DD-006) that
+harmed nothing: anyone signed in could acknowledge. With DD-006 a page sent to such a seat can be acknowledged in
+the console by nobody; it runs its clocks to the backup and to the manual fallback.
+
+**Decision.** At the door, a seat reference that no active operator of the campus holds is refused, nothing is
+written, and the sentence says why. Afterwards, when an operator named on a roster is deactivated, the roster read
+says so on that seat's row, and a page that would go to that seat takes the next rung at once and a human is told
+why. The first half is built with issue 1078 (identical endpoints) as one concern: the roster door refuses a
+roster that cannot work. The second half is designed against issues 1075 and 953 before it is built.
+
+**Reasons.** The Card's one question: the human who was told must be able to say so, and a backup must not be
+woken for work someone already has. DD-006 stands unchanged; this closes the gap it opened between two issues.
+
+**Who it protects.** The on-call who answers a page and is refused; the backup woken for nothing; behind both, the
+person waiting on the work the page is about.
+
+**To undo.** Remove the refusal; a roster may again name any well-formed reference.
