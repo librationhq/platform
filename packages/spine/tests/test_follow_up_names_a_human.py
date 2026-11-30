@@ -12,17 +12,24 @@ on-call seat as the fallback, and that seat finds it on its own lane.
 Ways it can fail, each named before the code and each witnessed below:
   (1) nobody is named: a routed notice's follow-ups name only the rota;
   (2) a person holds the duty (the card's assignee) and the rota is named;
-  (3) an assignee left stuck on a closed card is named;
+  (3) an assignee left stuck on a closed card is named, or the seat the
+      work was reassigned off, or an acknowledged assignee is passed over;
   (4) issue #560: the harmed resident whose correction her STOP withheld is
-      held by nobody who can act;
+      held by nobody who can act, or by the on-call over her correction's
+      authorizer;
   (5) nobody can be named, and the follow-up is dropped or stays unnamed
-      after a seat can be named, or the clock is extended by the naming;
+      after a seat can be named, or the clock is extended by the naming, or
+      a beat that still finds nobody rewrites the record;
   (6) two beats at once write two holdings or two opening seals;
-  (7) a holder who leaves keeps holding, or the next naming extends the clock,
-      or no seat is named on a beat that finds nobody unreached;
-  (8) a shield seat, or another campus's seat, is named;
-  (9) a more urgent notice gets a longer window;
-  (11) the record is not append-only, or not the campus's own.
+  (7) a holder who leaves (or turns shield) keeps holding, or the next
+      naming extends the clock, or no seat is named on a beat that finds
+      nobody unreached, or the lane lists the follow-up once per holding;
+  (8) a shield seat, another campus's seat, or a backup the current roster
+      does not name is named;
+  (9) a more urgent notice gets a longer window, or the record credits the
+      policy with a window the fallback set;
+  (11) the record is not append-only (its deadline or its predecessor
+       rewritten), or not the campus's own.
 (10, the lane's words, is the web test `Dispatch.follow-up.test.tsx`.)
 
 Public entries: `POST /api/reports`, the worker's beat on the application's
@@ -234,10 +241,14 @@ class _Campus(unittest.TestCase):
                 if e["notice_id"] == notice}
 
     def lane(self, handle):
-        """`{task_id: entry}` of the follow-ups on `handle`'s dispatch lane."""
-        return {f["task_id"]: f
-                for f in self.get("/api/console/dispatch", handle)
-                ["follow_ups"]}
+        """`{task_id: entry}` of the follow-ups on `handle`'s dispatch lane,
+        each listed once: a follow-up is one line on the lane however many
+        holdings it has had."""
+        listed = self.get("/api/console/dispatch", handle)["follow_ups"]
+        tasks = [f["task_id"] for f in listed]
+        self.assertEqual(len(tasks), len(set(tasks)),
+                         "the lane lists one follow-up more than once")
+        return {f["task_id"]: f for f in listed}
 
     def roster(self, by, primary, backup=None):
         body = {"primary_ref": primary, "primary_endpoint": PAGER}
@@ -688,6 +699,62 @@ class AStaleAssigneeIsNotNamed(_Campus):
                          (ONCALL, "on_call_contact"))
 
 
+class TheSeatWorkingTheCardHoldsIt(_Campus):
+
+    def test_the_seat_now_on_the_card_holds_it_reassigned_or_acknowledged(
+            self):
+        """Two cards, an on-call contact on the campus. The first card is
+        assigned to one seat and then reassigned to another (the first seat
+        is off shift); the second is assigned and its assignee acknowledges.
+        Each card's follow-up is held by the seat now on the card: never the
+        seat the work was taken off (sorted first, so an order by handle
+        would pick her), and never the on-call over the acknowledged
+        assignee."""
+        self._seat(ONCALL, "Own On-Call")
+        self.roster(APPROVER, ONCALL)
+        app = self._app("own1041-on-the-card")
+        off, on = sorted((APPROVER, COLLEAGUE))
+        cards = {}
+        for which in ("reassigned", "acknowledged"):
+            node, tag = self.hall()
+            ref, phone = f"own-{tag}-{which}", _phone(80 + self._n)
+            self.member(node, ref, sms=phone)
+            card = self.card()
+            first = off if which == "reassigned" else COLLEAGUE
+            r = self.client(DISPATCHER).post(
+                f"/api/console/cards/{card}/assign",
+                json={"assignee_ref": first, "ack_minutes": 30})
+            self.assertEqual(r.status_code, 200, r.text)
+            assignment = r.json()["assignment_id"]
+            if which == "reassigned":
+                r = self.client(DISPATCHER).post(
+                    f"/api/console/assignments/{assignment}/reassign",
+                    json={"assignee_ref": on, "ack_minutes": 30,
+                          "reason": "the first seat is off shift"})
+                want = on
+            else:
+                r = self.client(COLLEAGUE).post(
+                    f"/api/console/assignments/{assignment}/acknowledge",
+                    json={})
+                want = COLLEAGUE
+            self.assertEqual(r.status_code, 200, r.text)
+            cards[which] = (self.dispatching(
+                node, card, [(ref, "sms", phone, "queued")]), ref, want)
+        states = {s for (s,) in self._q(
+            "SELECT state FROM spine.assignment_states WHERE tenant_id = %s",
+            (T,))}
+        self.assertTrue({"reassigned", "assignee_acknowledged"} <= states,
+                        f"fixture: the assignments are not in the states "
+                        f"this test is about: {states}")
+        self.end_and_sweep(app)
+        for which, (notice, ref, want) in cards.items():
+            with self.subTest(card=which):
+                e = self.owed(notice)[ref]
+                self.assertEqual((e["held_by"], e["holder_basis"]),
+                                 (want, "card_assignee"))
+                self.assertIn(e["task_id"], self.lane(want))
+
+
 # ── (4) issue #560 ─────────────────────────────────────────────────────────
 class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
 
@@ -700,8 +767,14 @@ class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
         confession through the console (the confession's approver, and so
         its owner, is the correction's own human); the beat sends it, her
         text is withheld for her STOP, and her follow-up opens. No card is
-        assigned. The authorizing seat holds it, with the fallback window: a
-        correction's owner is not a graph node."""
+        assigned; the campus's pager roster names an active on-call contact,
+        who ranks after the notice's owner. The authorizing seat holds it,
+        with the fallback window: a correction's owner is not a graph
+        node."""
+        self._seat(ONCALL, "Own On-Call")
+        self.roster(APPROVER, ONCALL)
+        self.assertIn(ONCALL, self.eligible(),
+                      "fixture: the on-call contact could not hold it")
         node, tag = self.hall()
         harmed, phone = f"own-{tag}-harmed", "+12015550197"
         self.member(node, harmed, sms=phone)
@@ -796,6 +869,15 @@ class NobodyCanBeNamedThenSomeoneCan(_Campus):
             self.assertIn(e["task_id"], lane, "an unheld follow-up is not "
                           "listed on the lane")
             self.assertIsNone(lane[e["task_id"]]["held_by"])
+        # a beat while still nobody can be named writes nothing: no end
+        # that says a seat was named, no second `none` row
+        self.beat(app)
+        for e in owed.values():
+            with self.subTest(task=e["task_id"], beat="still nobody"):
+                [only] = self.holdings(e["task_id"])
+                self.assertEqual((only["basis"], only["ended_at"],
+                                  only["ended_reason"]), ("none", None, None),
+                                 "a beat that found nobody rewrote the record")
         self.plant(desk, policy, {"routine": 240})
         self.roster(DISPATCHER, DISPATCHER)
         out = self.beat(app)
@@ -958,6 +1040,9 @@ class AHolderWhoLeavesStopsHolding(_Campus):
             self.assertIsNone(lane[e["task_id"]]["held_by"],
                               "the lane still says a seat that left holds it")
         self.beat(app)
+        # each follow-up is one line on the new holder's lane (`lane` fails
+        # on a second), held by her since her own naming
+        lane = self.lane(BACKUP)
         for member, e in self.owed(notice).items():
             with self.subTest(member=member):
                 self.assertEqual((e["held_by"], e["holder_basis"]),
@@ -969,6 +1054,13 @@ class AHolderWhoLeavesStopsHolding(_Campus):
                 self.assertLessEqual(new["ack_deadline"], old["ack_deadline"])
                 self.assertLessEqual(_at(e["ack_due"]),
                                      _at(before[member]["ack_due"]))
+                self.assertEqual(lane[e["task_id"]]["held_by"], BACKUP)
+                self.assertEqual(lane[e["task_id"]]["holding_id"],
+                                 new["holding_id"])
+                for read in (e, lane[e["task_id"]]):
+                    self.assertEqual(_at(read["held_since"]),
+                                     new["assigned_at"],
+                                     "held since the opening, not the naming")
         task = sorted(e["task_id"] for e in self.owed(notice).values())[0]
         r = self.client(BACKUP).post(
             f"/api/console/escalations/{task}/resolve",
@@ -976,6 +1068,73 @@ class AHolderWhoLeavesStopsHolding(_Campus):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertNotIn(task, self.lane(BACKUP),
                          "a closed follow-up stays on the holder's lane")
+
+
+class AHolderTurnedShieldStopsHolding(_Campus):
+
+    def test_a_holder_granted_a_shield_role_holds_nothing_and_is_replaced(
+            self):
+        """The on-call contact holds the follow-ups; then the campus's
+        shield-backup grant moves to her (an owner write, as a seat leaving
+        is one; ruling 140: a shield seat is outside the dispatch chain). At
+        once neither read names her; the next beat ends her holding
+        `holder_left` and names the roster's backup."""
+        self._seat(ONCALL, "Own On-Call")
+        self._seat(BACKUP, "Own Backup")
+        self.roster(APPROVER, ONCALL, BACKUP)
+        app = self._app("own1041-shield-later")
+        card, notice, people = self.two_people()
+        self.end_and_sweep(app)
+        self.assertEqual({e["held_by"] for e in self.owed(notice).values()},
+                         {ONCALL})
+        moved = self._q("UPDATE spine.operator_roles SET handle = %s WHERE "
+                        "tenant_id = %s AND role = 'shield_backup' "
+                        "RETURNING handle", (ONCALL, T))
+        self.assertEqual(len(moved), 1, "fixture: no shield-backup grant")
+        self.assertNotIn(ONCALL, self.eligible())
+        lane = self.lane(APPROVER)
+        for e in self.owed(notice).values():
+            self.assertEqual((e["held_by"], e["holder_basis"]), (None, None),
+                             "a shield seat still holds the follow-up")
+            self.assertIsNone(lane[e["task_id"]]["held_by"],
+                              "the lane still says a shield seat holds it")
+        self.beat(app)
+        for member, e in self.owed(notice).items():
+            with self.subTest(member=member):
+                self.assertEqual((e["held_by"], e["holder_basis"]),
+                                 (BACKUP, "on_call_backup"))
+                old, new = self.holdings(e["task_id"])
+                self.assertEqual((old["holder_ref"], old["ended_reason"]),
+                                 (ONCALL, "holder_left"))
+                self.assertEqual(new["from_holding"], old["holding_id"])
+
+
+class AnOldRostersBackupIsNotNamed(_Campus):
+
+    def test_a_backup_the_current_roster_does_not_name_is_passed_over(self):
+        """The roster is set with a backup, then set again with none; then
+        the on-call contact leaves. The backup of the older roster is still
+        an active, ordinary seat, but the current roster does not name her:
+        the campus-wide on-call grant holds the follow-ups."""
+        self._seat(ONCALL, "Own On-Call")
+        self._seat(BACKUP, "Own Backup")
+        self.roster(APPROVER, ONCALL, BACKUP)
+        self.roster(APPROVER, ONCALL)
+        self.leave(ONCALL)
+        self.assertIn(BACKUP, self.eligible())
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.oncall_roster WHERE tenant_id = %s "
+            "AND slot = 'backup' AND seat_ref = %s", (T, BACKUP)), [(1,)],
+            "fixture: the older roster's backup row is not kept")
+        app = self._app("own1041-old-roster")
+        card, notice, people = self.two_people()
+        self.end_and_sweep(app)
+        for e in self.owed(notice).values():
+            self.assertNotEqual(e["held_by"], BACKUP,
+                                "a backup the current roster does not name "
+                                "holds the follow-up")
+            self.assertIn(e["held_by"], self.eligible())
+            self.assertEqual(e["holder_basis"], "campus_on_call")
 
 
 # ── (7) continued: naming later runs when nobody is newly unreached ───────
@@ -1160,6 +1319,53 @@ class WindowsOnAPolicyThatNamesEveryClass(_Campus):
                                  (want, "policy", self.POLICY))
 
 
+class AWindowTheFallbackSetIsNotThePolicys(_Campus):
+
+    DESK, POLICY = "seat-zz-own1041-some", "policy-zz-own1041-some"
+
+    def test_the_record_credits_the_policy_only_with_a_number_it_named(
+            self):
+        """A release whose policy names one notice class, with a number
+        below routing's fallback. A class whose least window is the
+        fallback's is recorded `ungoverned`, with no policy; a class whose
+        least window is the policy's own number is recorded as the
+        policy's, with its id."""
+        fallback = int(route_resolve._UNGOVERNED_ACK.total_seconds() // 60)
+        self.assertGreater(fallback, 1, "fixture: no number lies below the "
+                           "fallback")
+        minutes = {"urgent": fallback - 1}
+        app = self._app("own1041-some")
+        notices = {}
+        for urgency in URGENCIES:
+            node, tag = self.hall()
+            ref, phone = f"own-{tag}-{urgency}", _phone(90 + self._n)
+            self.member(node, ref, sms=phone)
+            card = self.card()
+            notices[urgency] = self.dispatching(
+                node, card, [(ref, "sms", phone, "queued")], owner=self.DESK,
+                urgency=urgency)
+        self.plant(self.DESK, self.POLICY, minutes)
+        self.end_and_sweep(app)
+        sources = set()
+        for i, urgency in enumerate(URGENCIES):
+            with self.subTest(urgency=urgency):
+                named = [minutes[u] for u in URGENCIES[:i + 1] if u in minutes]
+                want = min(named + ([fallback] if len(named) <= i else []))
+                source = "policy" if want in named else "ungoverned"
+                sources.add(source)
+                (e,) = self.owed(notices[urgency]).values()
+                [held] = self.holdings(e["task_id"])
+                self.assertEqual((held["ack_window_minutes"],
+                                  held["window_source"],
+                                  held["window_policy"]),
+                                 (want, source, self.POLICY
+                                  if source == "policy" else None))
+                [seal] = self.opened_seals(notices[urgency])[e["task_id"]]
+                self.assertEqual(seal["ack_window_minutes"], want)
+        self.assertEqual(sources, {"policy", "ungoverned"},
+                         "fixture: the classes do not take both sources")
+
+
 # ── (11) the database's guard ──────────────────────────────────────────────
 class TheHoldingIsKept(_Campus):
 
@@ -1203,6 +1409,15 @@ class TheHoldingIsKept(_Campus):
         refused("UPDATE spine.last_inch_holders SET ended_at = now(), "
                 "ended_reason = 'named', ack_deadline = ack_deadline - "
                 "interval '1 minute' WHERE holding_id = %s", (hid,))
+        # …and so is an end that re-points which holding this one replaced
+        # (or the re-pointing alone): the chain of who held it before whom
+        # is written once
+        (other,) = [h for h in self.holdings(second) if h["ended_at"] is None]
+        refused("UPDATE spine.last_inch_holders SET from_holding = %s "
+                "WHERE holding_id = %s", (other["holding_id"], hid))
+        refused("UPDATE spine.last_inch_holders SET ended_at = now(), "
+                "ended_reason = 'named', from_holding = %s "
+                "WHERE holding_id = %s", (other["holding_id"], hid))
         app.execute("UPDATE spine.last_inch_holders SET ended_at = now(), "
                     "ended_reason = 'named' WHERE holding_id = %s", (hid,))
         refused("UPDATE spine.last_inch_holders SET ended_at = now(), "
