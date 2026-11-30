@@ -24,7 +24,8 @@ public API, NOT verified today against the provider.
 
 The fate of a well-formed request is scripted per destination address: `accept` (200 with a `MessageId`),
 `refuse` (400 `MessageRejected`, whose message names the address, as a provider's may), `server_error` (accepted
-for processing, then a 500), `stall` (read, never answered) and `die` (read and recorded, then the process exits).
+for processing, then a 500), `id_is_the_address` (a 200 whose `MessageId` is the address: no id a record may keep),
+`stall` (read, never answered) and `die` (read and recorded, then the process exits).
 
 Run: `python -m packages.spine.tests.email_provider_fake --fd N --ledger PATH --config PATH`. `FakeEmailProvider`
 below is the harness a test uses; like the SMS fake's, it closes its own copy of the listener once the child holds
@@ -224,6 +225,10 @@ class Fake:
         elif fate == "server_error":
             ledger.decided(seq, "accepted", 500)
             conn.sendall(_reply(500, {"message": "Internal Failure"}, "InternalFailure"))
+            ledger.answered(seq)
+        elif fate == "id_is_the_address":
+            ledger.decided(seq, "accepted", 200)
+            conn.sendall(_reply(200, {"MessageId": to}))
             ledger.answered(seq)
         elif fate == "stall":
             ledger.decided(seq, "stalled", None)

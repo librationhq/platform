@@ -12,7 +12,8 @@ product's own `SesShapedEmail` against the same fake process.
 The failures this slice names, each witnessed below:
 
 - E1. A started worker sends no email: `main()` hands it no email seam, so no email row is minted.
-- E2. An accept is recorded as more than `dispatched`, or without the fake's message id.
+- E2. An accept is recorded as more than `dispatched`, or without the fake's message id; an answer whose id is
+  no id (here: the address itself) is kept as one; the record names a provider rather than the fake.
 - E3. A refusal, a stall or a death leaks an address into a row's detail, a seal, or a log line.
 - E4. A stall is recorded as anything but `outcome_ambiguous`. E5. So is the fake's death mid-call.
 - E6. An address outside the fictional domains reaches the wire.
@@ -65,6 +66,7 @@ REFUSED = "refused by the provider: HTTP 400"
 DEADLINE = "no complete answer within the deadline"
 ENDED = "the connection ended without a complete answer"
 NOT_REACHED = "not attempted: the provider could not be reached"
+NO_ID = "an accepting answer without a message id"
 #: Short deadlines for the in-process adapter: a black-holed connect costs half a second, not five.
 FAST = {"connect_seconds": 0.5, "total_seconds": 1.5}
 
@@ -210,50 +212,61 @@ class StartedWorkerEmails(unittest.TestCase):
 
     # ── the witnesses ────────────────────────────────────────────────
     def test_a_a_STARTED_worker_EMAILS_each_resident_and_records_only_what_the_fake_holds(self):
-        """E1-E6, started. Six residents of one urgent notice (its channels fire in parallel): Ada has a number
-        and an address; Bea, Dov and Fay an address only (their only reachable contact is email); Cal's email is
-        refused; Dov's stalls; Eve's address is outside the fictional domains; the fake dies on Fay's.
+        """E1-E6, started. Seven residents of one urgent notice (its channels fire in parallel): Ada has a number
+        and an address; Bea, Dov, Eli and Fay an address only (their only reachable contact is email); Cal's
+        email is refused; Dov's stalls; Eli's accept carries her address where its id should be; Eve's address is
+        outside the fictional domains; the fake dies on Fay's.
 
-        The receiving side: five requests, each with the placeholder credential and the configured sender,
-        Eve's never (and five connections: hers was never opened). The rows: Ada and Bea `dispatched` with the
-        fake's own message id, never more; Cal `failed` in fixed words; Dov and Fay `outcome_ambiguous`; Eve
-        `failed` by the wall. What Ada's inbox received carries her own notice page's link and her opt-out link.
-        Nowhere in the worker's or the API's output, a row's detail or a seal is an address or the credential.
+        The receiving side: six requests, each with the placeholder credential and the configured sender,
+        Eve's never (and six connections: hers was never opened). The rows: Ada and Bea `dispatched` with the
+        fake's own message id, never more; Cal `failed` in fixed words; Dov, Eli and Fay `outcome_ambiguous`;
+        Eve `failed` by the wall; every email move sealed as the fake's. What Ada's inbox received carries her
+        own notice page's link and her opt-out link. Nowhere in the worker's or the API's output, a row's
+        detail, a receipt or a seal is an address or the credential.
 
         First red (main): `([SMS_WIRED], 0, 0)`: the boot says `email (no provider)`, no email row, an empty
         ledger."""
-        ada, bea, cal, dov, eve, fay = (self.letters(n) for n in ("ada", "bea", "cal", "dov", "eve", "fay"))
+        ada, bea, cal, dov, eli, eve, fay = (self.letters(n) for n in ("ada", "bea", "cal", "dov", "eli", "eve",
+                                                                         "fay"))
         outside = _asm(eve, "@resident", ".invalid")
-        mail = {who: wc.email_of(who) for who in (ada, bea, cal, dov, fay)}
+        mail = {who: wc.email_of(who) for who in (ada, bea, cal, dov, eli, fay)}
         notice, phone = self.approved({ada: {"email": mail[ada]}, bea: {"sms": False, "email": mail[bea]},
                                        cal: {"email": mail[cal]}, dov: {"sms": False, "email": mail[dov]},
+                                       eli: {"sms": False, "email": mail[eli]},
                                        eve: {"email": outside}, fay: {"sms": False, "email": mail[fay]}})
         sms = self.sms_fake()
-        inbox = self.mail_fake({mail[cal]: "refuse", mail[dov]: "stall", mail[fay]: "die"})
+        inbox = self.mail_fake({mail[cal]: "refuse", mail[dov]: "stall", mail[eli]: "id_is_the_address",
+                                mail[fay]: "die"})
         said, beats, boot = self.run_worker("emails", {SMS_PORT: sms.port, EMAIL_PORT: inbox.port})
         rows = wc.rows(self.conn, notice, "email")
         ledger = inbox.rows()
-        self.assertEqual((boot, len(rows), len(ledger)), ([BOTH_WIRED], 6, 5), said)
+        self.assertEqual((boot, len(rows), len(ledger)), ([BOTH_WIRED], 7, 6), said)
         self.assertEqual(len(beats), 1, said)
         self.assertEqual(beats[0].get("errors", {}), {}, said)
 
         self.assertEqual(sorted(r["to_address"] for r in ledger), sorted(mail.values()))
-        self.assertEqual(inbox.connections(), 5)
+        self.assertEqual(inbox.connections(), 6)
         self.assertTrue(all(r["credential_ok"] == 1 and r["from_address"] == wc.EMAIL_SENDER for r in ledger))
         held = {r["to_address"]: r for r in ledger}
         self.assertEqual({who: held[mail[who]]["decision"] for who in mail},
-                         {ada: "accepted", bea: "accepted", cal: "refused", dov: "stalled", fay: None})
+                         {ada: "accepted", bea: "accepted", cal: "refused", dov: "stalled", eli: "accepted",
+                          fay: None})
         self.assertEqual(rows[ada][:3], ("dispatched", "", held[mail[ada]]["message_id"]))
         self.assertEqual(rows[bea][:3], ("dispatched", "", held[mail[bea]]["message_id"]))
         self.assertIsNotNone(rows[ada][3])
         self.assertEqual(rows[cal][:2], ("failed", REFUSED))
         self.assertEqual(rows[dov][:2], ("outcome_ambiguous", DEADLINE))
+        self.assertEqual(rows[eli][:3], ("outcome_ambiguous", NO_ID, None))
         self.assertEqual(rows[eve][:2], ("failed", OUTSIDE))
         self.assertEqual(rows[fay][:2], ("outcome_ambiguous", ENDED))
         tokens = self.page_tokens(notice)
         self.assertIn(f"/n/{tokens[ada]}", held[mail[ada]]["body"])
         self.assertIn("/stop-email/", held[mail[ada]]["body"])
         self.assertTrue(held[mail[ada]]["subject"])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT DISTINCT payload->>'wire' FROM spine.event_staging WHERE tenant_id = %s "
+                        "AND literal = 'delivery.state_changed' AND payload->>'channel' = 'email'", (T1,))
+            self.assertEqual(cur.fetchall(), [("fake",)])
         texted = wc.rows(self.conn, notice)
         self.assertEqual({w: texted[w][0] for w in phone}, dict.fromkeys(phone, "dispatched"))
 
