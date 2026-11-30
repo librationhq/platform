@@ -5,7 +5,8 @@ own steps through the slice's harness (road/test_checks.py `MergeGroup.road`), o
 line, and asserts the words a person reads whole, written here and never read from road/decide.py. Fictional data only
 (repository `o/r`, pull requests #7 and #12, logins such as `the-maker`, emails at example.edu); no network, no
 database, no wall clock.     python3 road/test_queue_witnesses_435.py"""
-import json, os, shutil, subprocess, sys, tempfile, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -180,6 +181,164 @@ class NothingIsStored(unittest.TestCase):
             self.assertEqual(listed(), "", argv[0])
         with open(out, encoding="utf-8") as fh:
             self.assertEqual(fh.read(), f"number={g.N}\nhead={head}\nauthor=the-maker\n")
+
+
+# Third round (line B's two findings): the harness runs a step as GitHub runs a step that names no shell, and reads a
+# scalar as YAML reads it, or refuses it.
+GROUP_RUN = ('        run: >\n'
+             '          python3 road/decide.py group --ref "$GROUP_REF" --pull "$RUNNER_TEMP/pull.json"\n'
+             '          --base "$BASE_SHA" --head "$GROUP_SHA"\n')
+GROUP_CMD = 'python3 road/decide.py group --ref "$GROUP_REF" --pull "$RUNNER_TEMP/pull.json" --base "$BASE_SHA" --head "$GROUP_SHA"'
+VERDICT_RUN = "        run: python3 road/decide.py verdict --jobs attack,approval\n"
+VERDICT_CMD = "python3 road/decide.py verdict --jobs attack,approval"
+# Every way a shell can swallow a failing command, as a step's script around it (CMD), with what GitHub's `bash -e {0}`
+# gives when CMD fails. `wait` without an operand returns 0 whatever its jobs gave; it is there so that the background
+# command has finished (and written its outputs) before the step ends.
+SWALLOWS = (("a pipe after it", 'CMD | tee -a "$RUNNER_TEMP/said.txt"', "success"),
+            ("|| with a right side that succeeds", "CMD || true", "success"),
+            ("; and a command that succeeds, at the end", "CMD; true", "failure"),
+            ("a subshell ( ... ) || true", "( CMD ) || true", "success"),
+            ("set +e before it", "set +e\nCMD\necho done", "success"),
+            ("a background &", "CMD &\nwait", "success"),
+            ("exit 0 on a later line", "CMD\nexit 0", "failure"))
+
+
+def edited(text, step_run, script):
+    """road.yml with one step's `run:` replaced by `script` as a literal block (CMD in it stands for the step's command)."""
+    assert text.count(step_run) == 1, step_run
+    cmd = GROUP_CMD if step_run == GROUP_RUN else VERDICT_CMD
+    return text.replace(step_run, "        run: |\n" + "".join(" " * 10 + l + "\n" for l in script.replace("CMD", cmd).split("\n")))
+
+
+def as_github(script):
+    """What GitHub gives a step that names no shell when its command fails: the script (CMD a command that fails)
+    written to a file and run as `bash -e {0}`, here, outside the harness. -> "success" or "failure"."""
+    d = tempfile.mkdtemp()
+    try:
+        path = T.put(d, "step.sh", script.replace("CMD", "false") + "\n")
+        done = subprocess.run(["bash", "-e", path], cwd=d, capture_output=True, env=dict(T.own_env(), RUNNER_TEMP=d))
+        return "success" if done.returncode == 0 else "failure"
+    finally:
+        shutil.rmtree(d, True)
+
+
+def through(text, g, event_name, event):
+    """The harness run on road.yml read as `text`."""
+    read = T.workflow
+    with mock.patch.object(T, "workflow", lambda name: text if name == "road.yml" else read(name)):
+        return g.road(event_name, event)
+
+
+class TheHarnessIsNeverGreenerThanGitHubsShell(unittest.TestCase):
+    def test_each_way_a_shell_swallows_the_bindings_refusal_gives_in_the_harness_what_bash_e_gives(self):
+        """The `group` step of road.yml, edited each way a shell can swallow its command's failure, on a group the
+        binding refuses (built on an entry #6 not landed; documents only, so nothing else is asked for). The tier job's
+        result in the harness is what `bash -e <file>` gives the same script run directly: never greener than GitHub."""
+        text = T.workflow("road.yml")
+        for name, script, github in SWALLOWS:
+            with self.subTest(swallow=name):
+                self.assertEqual(as_github(script), github)                   # GitHub's shell, run here directly
+                g = harness(self)
+                head = g.pull(files={"docs/only.md": "words\n"})
+                g.serve(head)
+                T.git(g.work, "checkout", "-q", "--detach", g.base)
+                ahead = g.squash(g.base, T.commit(g.work, "another change (#6)", **{"docs/b.md": "b\n"}))
+                T.git(g.work, "checkout", "-q", "main")
+                r = through(edited(text, GROUP_RUN, script), g, "merge_group", g.group(ahead, g.squash(ahead, head)))
+                result, outputs, summary, log = r.jobs["tier"]
+                self.assertTrue([l for l in summary.splitlines() if l.startswith("Refused:")], summary + log)  # it refused
+                self.assertEqual(result, github, log)                          # and the harness says what GitHub says
+                self.assertEqual(r.jobs["road"][0], github, r.jobs["road"][3])
+
+    def test_each_way_a_shell_swallows_the_verdicts_failure_gives_in_the_harness_what_bash_e_gives(self):
+        """The `road` job's verdict step, edited the same ways, on a group whose attack is asked for and failed."""
+        text = T.workflow("road.yml")
+        for name, script, github in SWALLOWS:
+            with self.subTest(swallow=name):
+                self.assertEqual(as_github(script), github)
+                g = harness(self)
+                head = g.pull()                                                # a product change: the attack is asked for
+                g.serve(head, statuses={head: []})                             # and none was recorded
+                r = through(edited(text, VERDICT_RUN, script), g, "merge_group", g.group(g.base, g.squash(g.base, head)))
+                self.assertEqual((r.jobs["tier"][0], r.jobs["attack"][0]), ("success", "failure"), r.jobs["attack"][3])
+                self.assertEqual(r.jobs["road"][0], github, r.jobs["road"][3])
+
+    def test_a_shell_named_by_a_step_a_job_or_the_workflow_is_refused_before_anything_runs(self):
+        """The harness runs GitHub's command for a step that names no shell; a shell named anywhere is a key it does not
+        read, refused by `closed` (and so by `MergeGroup.road`) before anything runs."""
+        text = T.workflow("road.yml")
+        for where, old, new in (("a step", "        id: group\n", "        id: group\n        shell: bash\n"),
+                                ("a job", "  tier:\n", "  tier:\n    defaults:\n      run:\n        shell: bash\n"),
+                                ("the workflow", "\njobs:\n", "\ndefaults:\n  run:\n    shell: bash\njobs:\n")):
+            with self.subTest(where=where):
+                self.assertEqual(text.count(old), 1)
+                with self.assertRaises(AssertionError) as caught:
+                    T.closed(text.replace(old, new))
+                self.assertIn("a key the harness does not read", str(caught.exception))
+                self.assertIn("shell" if where == "a step" else "defaults", str(caught.exception))
+
+
+REFUSED = "refused"
+# Every scalar style the two workflow files use, and those the reader takes beside them, with YAML's value written out by
+# hand (YAML 1.2.2; no YAML parser is installed in this project's Pythons). A row whose YAML value differs from what a
+# join of its lines would give, or which YAML refuses, is one the reader must refuse, naming the line.
+SCALARS = (  # (style, text, the value the reader gives, or REFUSED; YAML's own value, or None where YAML refuses)
+    ("plain", "run: echo a#b # said\n", "echo a#b", "echo a#b"),
+    ("plain", "run: git fetch origin +refs/heads/main:refs/remotes/origin/main\n", *["git fetch origin +refs/heads/main:"
+                                                                                     "refs/remotes/origin/main"] * 2),
+    ("plain", "if: github.event_name == 'merge_group'\n", *["github.event_name == 'merge_group'"] * 2),
+    ("plain", "run: echo note: a\n", REFUSED, None),
+    ("plain", "run: @a\n", REFUSED, None),
+    ("flow", "needs: [tier, attack]\n", ["tier", "attack"], ["tier", "attack"]),
+    ("flow", "needs: [tier, ]\n", REFUSED, ["tier"]),
+    ("plain", "steps:\n  - # said\n", REFUSED, [None]),
+    ("'", "run: 'it''s # not said'\n", "it's # not said", "it's # not said"),
+    ('"', 'python-version: "3.12"\n', "3.12", "3.12"),
+    ('"', 'run: "a\\"b\\\\c"\n', 'a"b\\c', 'a"b\\c'),
+    ('"', 'run: "exit 0\\n:"\n', REFUSED, "exit 0\n:"),
+    ('"', 'run: "a\\tb"\n', REFUSED, "a\tb"),
+    ('"', 'run: "\\x41"\n', REFUSED, "A"),
+    ("|", "run: |\n  a\n\n  b\n  # c\nk: v\n", "a\n\nb\n# c\n", "a\n\nb\n# c\n"),
+    ("|", "run: |\n  a\n    b\nk: v\n", "a\n  b\n", "a\n  b\n"),
+    ("|", "run: |\n  a\n  \nk: v\n", "a\n", "a\n"),
+    ("|", "run: |\n    a\n  b\n", REFUSED, None),
+    ("|", "run: |\n  a\n # c\n", REFUSED, "a\n"),
+    ("|", "run: |\n  a\n   \nk: v\n", REFUSED, "a\n \n"),
+    (">", "run: >\n  a  \n  b\n  c\n", "a   b c\n", "a   b c\n"),
+    (">", "run: >\n  a\n    b\n  c\n", REFUSED, "a\n  b\nc\n"),
+    (">", "run: >\n  a\n\n  b\n", REFUSED, "a\nb\n"),
+    (">", "run: >\n    a\n  b\n", REFUSED, None),
+    (">-", "run: >-\n  a\n  b\n", "a b", "a b"),
+    ("|-", "run: |-\n  a\n  b\n", "a\nb", "a\nb"),
+    ("|+", "run: |+\n  a\n\n", REFUSED, "a\n\n"),
+    ("|2", "run: |2\n    a\n", REFUSED, "  a\n"),
+    ("> #", "run: > # said\n  a\n", REFUSED, "a\n"),
+)
+
+
+class TheReaderGivesWhatYamlGives(unittest.TestCase):
+    def test_each_scalar_style_reads_as_yaml_reads_it_or_is_refused_naming_its_line(self):
+        for style, text, reader, yaml in SCALARS:
+            with self.subTest(style=style, text=text):
+                if reader is REFUSED:
+                    with self.assertRaises(AssertionError) as caught:
+                        T.load_workflow(text)
+                    self.assertIn("the workflow reader refuses line ", str(caught.exception))
+                else:
+                    self.assertEqual(reader, yaml)                             # a row that reads gives YAML's value
+                    self.assertEqual(T.load_workflow(text)[text.split(":")[0]], reader)
+
+    def test_every_style_the_two_workflow_files_use_is_a_row_that_reads(self):
+        """A style used in road.yml or checks.yml (a block header, a quote) that no row above reads fails here, until a
+        row says what YAML gives for it."""
+        read = {style for style, _, reader, _ in SCALARS if reader is not REFUSED}
+        for name in ("road.yml", "checks.yml"):
+            for n, line in enumerate(T.workflow(name).split("\n"), 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                for header in re.findall(r":\s+([|>]\S*)\s*(?:#.*)?$", line) + re.findall(r":\s+(['\"])", line):
+                    with self.subTest(file=name, line=n):
+                        self.assertIn(header, read, line)
 
 
 if __name__ == "__main__":
