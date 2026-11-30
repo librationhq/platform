@@ -8,7 +8,9 @@
  *    (L2) "held by you" lands on a row another seat holds;
  *    (L3) a follow-up nobody can hold renders as if it were held;
  *    (L4) a 200 without the follow-up list is rendered as a calm lane;
- *    (L5) the row claims an acknowledgement state no act can yet change.
+ *    (L5) the row claims an acknowledgement state no act can yet change;
+ *    (L6) the lane re-sorts what the read ordered, names a row's holder
+ *         wrongly, or counts only the held rows.
  *  The read is stubbed with the wire's own shape; the clock is fixed.
  */
 import { render, waitFor } from '@testing-library/react'
@@ -150,6 +152,33 @@ describe('the lane lists the follow-ups and who holds each', () => {
     expect(container.textContent)
       .toContain('the dispatch lane could not be read')
     expect(container.querySelector('.esccalm')).toBeNull()
+  })
+
+  it('(L6) keeps the order the lane serves and names each row\'s holder',
+     async () => {
+    // the read's order (high need first, then the longest open), which the
+    // screen cannot recompute: it is neither the task ids' order nor the
+    // holdings' ages, and one row has no holder
+    const hours = (h: number) => new Date(NOW.getTime() - h * 3600000)
+      .toISOString()
+    const served = [
+      followUp(5, { held_by: OTHER, held_since: hours(1) }),
+      followUp(2, { held_by: null, held_since: null }),
+      followUp(7, { held_since: hours(3) }),
+      followUp(1, { held_by: OTHER, held_since: hours(2) }),
+    ]
+    const { container } = await mount(only(served))
+    expect(container.textContent).toContain('4 follow-ups open')
+    const listed = rows(container)
+    expect(listed.map((r) =>
+      r.querySelectorAll('.escmeta .mono')[1]?.textContent))
+      .toEqual(served.map((f) => f.task_id))
+    expect(listed.map((r) => r.querySelector('.esckick')?.textContent))
+      .toEqual(['follow-up', 'follow-up · no seat can be named',
+                'follow-up · held by you', 'follow-up'])
+    expect(listed.map((r) => (r.textContent?.match(/→ (\S+)/) || [])[1]
+                             ?? null))
+      .toEqual([OTHER, null, SEAT.handle, OTHER])
   })
 
   it('(L5) shows no acknowledgement state and no act on a follow-up',

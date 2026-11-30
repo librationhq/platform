@@ -32,6 +32,15 @@ Ways it can fail, each named before the code and each witnessed below:
        rewritten), or not the campus's own.
 (10, the lane's words, is the web test `Dispatch.follow-up.test.tsx`.)
 
+The three families, each one table at the foot of this module (a rung, a
+class or a key added to the code later fails its table):
+  (12) who holds her follow-up: a rung of the ladder is skipped, recorded
+       under another rung's basis, or outranked by a later rung;
+  (13) her clock and her window: a later holding is due later than one she
+       was already owed, or a class (or no class at all) gets a window or a
+       source other than the policy's rule gives it;
+  (14) the lane: a key it orders by is dropped or turned round.
+
 Public entries: `POST /api/reports`, the worker's beat on the application's
 own role (`spine_app`, 0116) with the tree's stand-in carrier and mail wires,
 sign-in at `/api/console/session/login`, the console's assign, roster,
@@ -45,6 +54,7 @@ precedent). Every name, number and address is fictional (`example.edu`,
 import json
 import os
 import pathlib
+import re
 import shutil
 import sys
 import tempfile
@@ -382,11 +392,12 @@ class _Campus(unittest.TestCase):
         self.assertNotIn("last_inch", out["errors"], out["errors"])
         return out
 
-    def plant(self, desk, policy, minutes, ratified="2026-08-05"):
+    def plant(self, desk, policy, minutes, ratified="2026-08-05", n=None):
         """A graph release ratified after the one in force (the release in
         force from then on), in which `desk` is governed by `policy` naming
-        `minutes` (`test_ungoverned_seat_clock_attack_1001`'s planting)."""
-        planted = f"meridian-ridge-graph/v1-{desk}"
+        `minutes` (`test_ungoverned_seat_clock_attack_1001`'s planting).
+        `n` gives each of several releases its own id."""
+        planted = f"meridian-ridge-graph/v1-{desk}" + (f"-{n}" if n else "")
         prov = Jsonb({"source_document": "own1041 fixture"})
         with self.conn.cursor() as cur:
             cur.execute(
@@ -1422,6 +1433,17 @@ class TheHoldingIsKept(_Campus):
                     "ended_reason = 'named' WHERE holding_id = %s", (hid,))
         refused("UPDATE spine.last_inch_holders SET ended_at = now(), "
                 "ended_reason = 'holder_left' WHERE holding_id = %s", (hid,))
+        # an acknowledgement (no product act writes one yet) is admitted
+        # once, by the holder, while the holding is live: never on an ended
+        # holding, never with an end in the same act, never twice
+        ack = ("UPDATE spine.last_inch_holders SET acked_at = now(), "
+               "acked_by = holder_ref")
+        refused(ack + " WHERE holding_id = %s", (hid,))
+        oid = other["holding_id"]
+        refused(ack + ", ended_at = now(), ended_reason = 'named' "
+                "WHERE holding_id = %s", (oid,))
+        app.execute(ack + " WHERE holding_id = %s", (oid,))
+        refused(ack + " WHERE holding_id = %s", (oid,))
         with self.assertRaisesRegex(psycopg.Error,
                                     "last_inch_one_live_holding"):
             app.execute(
@@ -1438,6 +1460,400 @@ class TheHoldingIsKept(_Campus):
         self.assertEqual(elsewhere.execute(
             "SELECT count(*) FROM spine.last_inch_holders").fetchone()[0], 0,
             "another campus's session reads this campus's holdings")
+
+
+# ── (12) who holds her follow-up: the whole ladder, one table ─────────────
+#: The ladder as `owed._HOLDER` orders it: each rung's basis, its step in that
+#: statement, and a seat of this table's own that holds it when that rung
+#: can. The schema's CHECK and the statement are what this table is read
+#: against (the first test below): a rung added later fails it.
+RUNGS = (
+    ("card_assignee", 0, "rung-assignee"),
+    ("notice_owner", 1, "rung-owner"),
+    ("on_call_contact", 2, "rung-contact"),
+    ("on_call_backup", 3, "rung-backup"),
+    ("campus_on_call", 4, "rung-on-call"),
+    ("campus_approver", 4, "rung-approver"),
+)
+LADDER = tuple(basis for basis, _, _ in RUNGS)
+SEAT_OF = {basis: seat for basis, _, seat in RUNGS}
+#: The rows: each rung alone, then nobody at all, then each adjacent pair
+#: (where both could hold, the earlier rung holds).
+LADDER_ROWS = (tuple((basis,) for basis in LADDER) + ((),)
+               + tuple(LADDER[i:i + 2] for i in range(len(LADDER) - 1)))
+
+
+class WhoHoldsItRungByRung(_Campus):
+    """One table over the whole ladder. A row is the set of rungs that CAN
+    hold her follow-up: exactly those rungs' seats are active, every other
+    rung has a seat that is not. The card's assignee (assigned through the
+    assign route) and the notice's owner (a console seat) are set per row;
+    the on-call contact and the backup are the current roster's; the
+    campus-wide on-call and approver grants are this table's own seats',
+    the seeded holders having left. Then a follow-up opens, and the record,
+    its opening seal, the escalations read and the lane each name the
+    row's earliest rung, with that rung's basis; a row with no rung names
+    nobody (`none`). A seat leaving or coming back is an owner write of
+    `active` (0092: disabled, never deleted), and the two grants are owner
+    writes (no console route grants a role)."""
+
+    def test_the_table_is_the_ladder_the_schema_and_the_statement_declare(
+            self):
+        """Every basis the schema admits but `none` is a rung of the table,
+        each appears once in the resolver's statement, in the table's
+        order, and the statement has as many steps as the table has."""
+        from packages.spine.notify import owed
+        (check,) = self._q(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE "
+            "conrelid = 'spine.last_inch_holders'::regclass AND conname = "
+            "'last_inch_basis_is_known'")[0]
+        declared = re.findall(r"'(\w+)'::text", check)
+        self.assertEqual(set(declared) - {"none"}, set(LADDER),
+                         "the schema admits a basis this table has no rung "
+                         "for, or the table names one it does not admit")
+        for basis in LADDER:
+            self.assertEqual(owed._HOLDER.count(f"'{basis}'"), 1,
+                             f"{basis} is not one rung of the statement")
+        self.assertEqual(
+            sorted(LADDER, key=lambda b: owed._HOLDER.index(f"'{b}'")),
+            list(LADDER), "the table's ladder is not the statement's order")
+        self.assertEqual(owed._HOLDER.count("UNION ALL SELECT") + 1,
+                         len({step for _, step, _ in RUNGS}),
+                         "the statement has a step this table has no row for")
+
+    def test_each_rung_alone_holds_it_and_the_earlier_of_two_wins(self):
+        for basis, _, seat in RUNGS:
+            self._seat(seat, f"Rung {basis}")
+        for (h,) in self._q(
+                "SELECT handle FROM spine.operator_roles WHERE tenant_id = %s "
+                "AND zone IS NULL AND role IN ('on_call','approver')", (T,)):
+            self.leave(h)
+        for role, basis in (("on_call", "campus_on_call"),
+                            ("approver", "campus_approver")):
+            self._q("INSERT INTO spine.operator_roles (tenant_id, handle, "
+                    "role, zone, granted_by) VALUES (%s,%s,%s,NULL,"
+                    "'hand:own1041-ladder')", (T, SEAT_OF[basis], role))
+        self.roster(DISPATCHER, SEAT_OF["on_call_contact"],
+                    SEAT_OF["on_call_backup"])
+        rungs = sorted(SEAT_OF.values())
+        app = self._app("own1041-ladder")
+        previous = None
+        for row in LADDER_ROWS:
+            with self.subTest(can_hold=" and ".join(row) or "nobody"):
+                self._q("UPDATE spine.operators SET active = (handle = "
+                        "ANY(%s)) WHERE tenant_id = %s AND handle = ANY(%s)",
+                        ([SEAT_OF[b] for b in row], T, rungs))
+                self.assertEqual(self.eligible() & set(rungs),
+                                 {SEAT_OF[b] for b in row},
+                                 "fixture: the row is not the state it says")
+                node, tag = self.hall()
+                ref, phone = f"own-{tag}-rung", _phone(10 + self._n)
+                self.member(node, ref, sms=phone)
+                card = self.card()
+                if "card_assignee" in row:
+                    r = self.client(DISPATCHER).post(
+                        f"/api/console/cards/{card}/assign",
+                        json={"assignee_ref": SEAT_OF["card_assignee"],
+                              "ack_minutes": 30})
+                    self.assertEqual(r.status_code, 200, r.text)
+                owner = (SEAT_OF["notice_owner"] if "notice_owner" in row
+                         else DUTY)
+                notice = self.dispatching(
+                    node, card, [(ref, "sms", phone, "queued")], owner=owner)
+                self.end_and_sweep(app)
+                want = (SEAT_OF[row[0]], row[0]) if row else (None, "none")
+                e = self.owed(notice, DISPATCHER)[ref]
+                [held] = self.holdings(e["task_id"])
+                self.assertEqual((held["holder_ref"], held["basis"]), want,
+                                 "the record names another seat or basis")
+                [seal] = self.opened_seals(notice)[e["task_id"]]
+                self.assertEqual((seal["holder"], seal["basis"]), want,
+                                 "the opening seal names another")
+                self.assertEqual((e["held_by"], e["holder_basis"]),
+                                 want if row else (None, None),
+                                 "the escalations read names another")
+                self.assertEqual(
+                    self.lane(DISPATCHER)[e["task_id"]]["held_by"], want[0],
+                    "the lane names another")
+                if not row:
+                    # the row before held it by the last rung, whose seat
+                    # is now gone with nobody to follow: her holding is
+                    # ended `holder_left`, and a `none` holding follows it
+                    *_, gone, now = self.holdings(previous)
+                    self.assertEqual(
+                        (gone["holder_ref"], gone["ended_reason"],
+                         now["basis"], now["ended_at"], now["from_holding"]),
+                        (SEAT_OF[LADDER[-1]], "holder_left", "none", None,
+                         gone["holding_id"]),
+                        "a seat that left with nobody to follow still holds")
+                previous = e["task_id"]
+
+
+class AClosedCardsAssigneeNeverHoldsIt(_Campus):
+    """Over every terminal base the state model declares
+    (`statespec.model.TERMINALS`): a card is assigned through the assign
+    route, its notice's dispatch ends, and the card is closed under its
+    assignment (an owner write of the card's base, with the track its
+    CHECKs require), leaving the assignment `assigned`. The assignee is not
+    named; the on-call contact, the next rung, is."""
+
+    #: terminal base → the tracks its CHECKs require with it (0003)
+    CLOSED = {"resolved": {"resolve": "verified_resolved",
+                           "protect": "protect_complete"},
+              "closed_unverified": {"resolve": "closed_unverified"},
+              "closed_not_campus": {}, "merged": {}}
+
+    def test_no_terminal_card_s_assignee_holds_its_follow_up(self):
+        from packages.spine.statespec.model import TERMINALS
+        self.assertEqual(set(self.CLOSED), {b.value for b in TERMINALS},
+                         "the state model declares a terminal base this "
+                         "table has no row for")
+        self._seat(ONCALL, "Own On-Call")
+        self.roster(APPROVER, ONCALL)
+        app = self._app("own1041-closed")
+        for base, tracks in self.CLOSED.items():
+            with self.subTest(base=base):
+                node, tag = self.hall()
+                ref, phone = f"own-{tag}-closed", _phone(50 + self._n)
+                self.member(node, ref, sms=phone)
+                card = self.card()
+                r = self.client(DISPATCHER).post(
+                    f"/api/console/cards/{card}/assign",
+                    json={"assignee_ref": COLLEAGUE, "ack_minutes": 30})
+                self.assertEqual(r.status_code, 200, r.text)
+                notice = self.dispatching(node, card,
+                                          [(ref, "sms", phone, "queued")])
+                ended = worker._expire(app, tenant_id=T)
+                self.assertEqual(ended.get("dispatch_expired"), 1, ended)
+                sets = {"base": base, **tracks}
+                self._q("UPDATE spine.cards SET "
+                        + ", ".join(f"{k} = %s" for k in sets)
+                        + " WHERE tenant_id = %s AND card_id = %s",
+                        (*sets.values(), T, card))
+                self.assertEqual(self._q(
+                    "SELECT state FROM spine.assignment_states WHERE "
+                    "tenant_id = %s AND card_id = %s", (T, card)),
+                    [("assigned",)], "fixture: the assignment is not live")
+                worker._sweep(app, tenant_id=T, now=NOW)
+                e = self.owed(notice)[ref]
+                self.assertEqual((e["held_by"], e["holder_basis"]),
+                                 (ONCALL, "on_call_contact"),
+                                 "a closed card's assignee holds it")
+
+
+# ── (13) her clock and her window: two tables ─────────────────────────────
+FALLBACK = int(route_resolve._UNGOVERNED_ACK.total_seconds() // 60)
+
+
+class HerClockAcrossHoldings(_Campus):
+    """Over the number of holdings: one, two, three. The campus's policy
+    for the notice's owner names a long window, then a short one, then the
+    long one again (each a release ratified after the last), and the holder
+    leaves twice (the on-call contact, then the backup; the campus-wide
+    on-call seat holds third). Each holding records the window in force
+    when it was named, and is due by the earliest deadline she was ever
+    owed: the second's short window binds the third."""
+
+    DESK, POLICY = "seat-zz-own1041-clock", "policy-zz-own1041-clock"
+    #: (the window in force when the holding is named, the minutes from her
+    #: follow-up's opening at which it is due)
+    HOLDINGS = ((240, 240), (10, 10), (240, 10))
+
+    def test_each_holding_is_due_by_the_earliest_deadline_she_was_owed(self):
+        self._seat(ONCALL, "Own On-Call")
+        self._seat(BACKUP, "Own Backup")
+        self.roster(APPROVER, ONCALL, BACKUP)
+        app = self._app("own1041-clock")
+        card, notice, people = self.two_people(owner=self.DESK,
+                                               urgency="routine")
+        for count, leaving in ((1, None), (2, ONCALL), (3, BACKUP)):
+            window = self.HOLDINGS[count - 1][0]
+            self.plant(self.DESK, self.POLICY, {"routine": window},
+                       ratified=f"2026-08-{4 + count:02d}", n=count)
+            if leaving is None:
+                self.end_and_sweep(app)
+            else:
+                self.leave(leaving)
+                self.beat(app)
+            owed = self.owed(notice)
+            self.assertEqual(set(owed), set(people))
+            for member, e in owed.items():
+                with self.subTest(holdings=count, member=member):
+                    opened = _at(e["opened_at"])
+                    held = self.holdings(e["task_id"])
+                    self.assertEqual(
+                        [(h["ack_window_minutes"], h["window_source"],
+                          h["window_policy"]) for h in held],
+                        [(w, "policy", self.POLICY)
+                         for w, _ in self.HOLDINGS[:count]],
+                        "a holding records another window")
+                    self.assertEqual(
+                        [h["ack_deadline"] - opened for h in held],
+                        [timedelta(minutes=due)
+                         for _, due in self.HOLDINGS[:count]],
+                        "a holding is due later than she was owed")
+                    self.assertEqual(
+                        _at(e["ack_due"]) - opened,
+                        timedelta(minutes=self.HOLDINGS[count - 1][1]))
+
+
+class EveryUrgencyAndNoneGetsItsWindow(_Campus):
+    """Over every urgency class the product declares, and no urgency at
+    all (0075 admits an unclassified notice). A policy, ratified after the
+    release in force, names all four classes and is not monotone. Each
+    class's follow-up records the least window of itself and every less
+    urgent class, as the policy's; the unclassified notice's records
+    routing's fallback as `ungoverned`, with no policy, and is held."""
+
+    DESK, POLICY = "seat-zz-own1041-classes", "policy-zz-own1041-classes"
+    NAMED = {"routine": 240, "elevated": 30, "urgent": 60, "critical": 10}
+    #: urgency → (the window, its recorded source)
+    ROWS = {"routine": (240, "policy"), "elevated": (30, "policy"),
+            "urgent": (30, "policy"), "critical": (10, "policy"),
+            None: (FALLBACK, "ungoverned")}
+
+    def test_the_table_is_every_class_the_schema_and_the_code_declare(self):
+        from packages.spine.notify import owed
+        (check,) = self._q(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE "
+            "conrelid = 'spine.notices'::regclass AND conname = "
+            "'notices_urgency_check'")[0]
+        declared = set(re.findall(r"'(\w+)'::text", check))
+        self.assertEqual(declared, set(self.ROWS) - {None},
+                         "the schema admits a class this table has no row "
+                         "for, or the table names one it does not admit")
+        self.assertEqual(set(owed.URGENCY_ORDER), declared)
+        self.assertEqual(set(self.NAMED), declared)
+
+    def test_each_class_and_no_class_record_their_window_and_its_source(
+            self):
+        self._seat(ONCALL, "Own On-Call")
+        self.roster(APPROVER, ONCALL)
+        app = self._app("own1041-classes")
+        notices = {u: self.two_people(("x",), owner=self.DESK,
+                                      urgency=u)[1] for u in self.ROWS}
+        self.plant(self.DESK, self.POLICY, self.NAMED)
+        self.end_and_sweep(app)
+        for urgency, (window, source) in self.ROWS.items():
+            with self.subTest(urgency=urgency or "none"):
+                (e,) = self.owed(notices[urgency]).values()
+                self.assertEqual((e["held_by"], e["holder_basis"]),
+                                 (ONCALL, "on_call_contact"),
+                                 "the follow-up is not held")
+                [held] = self.holdings(e["task_id"])
+                self.assertEqual(
+                    (held["ack_window_minutes"], held["window_source"],
+                     held["window_policy"]),
+                    (window, source,
+                     self.POLICY if source == "policy" else None))
+                self.assertEqual(_at(e["ack_due"]) - _at(e["opened_at"]),
+                                 timedelta(minutes=window))
+                [seal] = self.opened_seals(notices[urgency])[e["task_id"]]
+                self.assertEqual(seal["ack_window_minutes"], window)
+
+
+class EveryUrgencyUnderAPolicyItsNumbersCannotGovern(
+        EveryUrgencyAndNoneGetsItsWindow):
+    """The same table under a policy whose every number is one no window can
+    be (past the schema's bounds of 1 to 1440 minutes, zero, or not a whole
+    number): no class takes it, and each records the fallback, `ungoverned`,
+    and is held."""
+
+    DESK, POLICY = "seat-zz-own1041-unbound", "policy-zz-own1041-unbound"
+    NAMED = {"routine": 1441, "elevated": 0, "urgent": 2000,
+             "critical": 7.5}
+    ROWS = {u: (FALLBACK, "ungoverned")
+            for u in ("routine", "elevated", "urgent", "critical", None)}
+
+
+# ── (14) the lane: one table over its keys ────────────────────────────────
+#: The keys the lane orders by, in `dispatch_read._FOLLOW_UPS`'s order.
+LANE_KEYS = ("t.high_need", "t.opened_at", "t.task_id")
+
+
+class TheLaneOrdersByEveryKey(_Campus):
+    """Over every key the lane orders by, two follow-ups that agree on every
+    key before it and differ in it; every key after it points the other
+    way, so dropping the key or turning it round changes the order. High
+    need is a resident who declared she depends on the hall (sealed in the
+    notice's snapshot). The instants a follow-up opened are owner writes
+    (`restore_reach_tasks` carries no guard), because the opener opens each
+    in its own transaction and two never share one."""
+
+    def test_the_table_is_the_order_the_read_declares(self):
+        from packages.spine.console import dispatch_read
+        order = re.search(r"ORDER BY ([^\n]+)",
+                          dispatch_read._FOLLOW_UPS).group(1)
+        self.assertEqual(tuple(k.split()[0] for k in order.split(",")),
+                         LANE_KEYS, "the lane orders by a key this table "
+                         "has no row for")
+
+    def test_two_follow_ups_that_differ_in_one_key_are_listed_by_it(self):
+        self._seat(ONCALL, "Own On-Call")
+        self.roster(APPROVER, ONCALL)
+        app = self._app("own1041-lane")
+        node, tag = self.hall()
+        plain, dependant = f"own-{tag}-plain", f"own-{tag}-dependant"
+        phones = {plain: _phone(20 + 2 * self._n),
+                  dependant: _phone(21 + 2 * self._n)}
+        self.member(node, plain, sms=phones[plain])
+        self._q("INSERT INTO spine.declared_dependencies (tenant_id, "
+                "member_ref, target_ref, target_kind, relation, placed_at) "
+                "VALUES (%s,%s,%s,'space','depends on it',%s)",
+                (T, dependant, node, NOW - timedelta(days=5)))
+        self._q("INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, opted_out, source, as_of, mirrored_at) "
+                "VALUES (%s,%s,'sms',%s,false,'sis.contacts',%s,%s)",
+                (T, dependant, phones[dependant], NOW - timedelta(hours=1),
+                 NOW))
+        card = self.card()
+        need = self.dispatching(node, card, [
+            (ref, "sms", phones[ref], "queued") for ref in (plain, dependant)])
+        cards = {need: card}
+        others = []
+        for pair in (("b1", "b2"), ("c1", "c2")):
+            card, notice, _ = self.two_people(pair)
+            cards[notice] = card
+            others.append(notice)
+        self.end_and_sweep(app)
+        hn = self.owed(need)
+        self.assertEqual({m: e["high_need"] for m, e in hn.items()},
+                         {plain: False, dependant: True},
+                         "fixture: one high-need and one ordinary follow-up")
+        b, c = ([e for e in self.owed(n).values()] for n in others)
+        for e in b + c:
+            self.assertFalse(e["high_need"], "fixture: a high-need follow-up")
+        b, c = (sorted(e["task_id"] for e in pair) for pair in (b, c))
+        (base,) = self._q("SELECT min(opened_at) FROM "
+                          "spine.restore_reach_tasks WHERE tenant_id = %s",
+                          (T,))[0]
+        rows = {
+            # high need first: she opened after him
+            "t.high_need": ((hn[dependant]["task_id"], 2),
+                            (hn[plain]["task_id"], 1)),
+            # then the longest open: the earlier has the greater task id
+            "t.opened_at": ((b[1], 3), (b[0], 4)),
+            # then the task id: both opened at one instant
+            "t.task_id": ((c[0], 5), (c[1], 5)),
+        }
+        self.assertEqual(tuple(rows), LANE_KEYS)
+        for pair in rows.values():
+            for task, minutes in pair:
+                self._q("UPDATE spine.restore_reach_tasks SET opened_at = %s "
+                        "WHERE tenant_id = %s AND task_id = %s",
+                        (base + timedelta(minutes=minutes), T, task))
+        lane = self.lane(ONCALL)
+        listed = list(lane)
+        for task, f in lane.items():
+            self.assertEqual(f["card_id"], cards[f["notice_id"]],
+                             "the lane names another card")
+        for key, pair in rows.items():
+            with self.subTest(key=key):
+                want = [task for task, _ in pair]
+                self.assertEqual([t for t in listed if t in want], want)
+        self.assertEqual(listed, [task for pair in rows.values()
+                                  for task, _ in pair],
+                         "the whole lane is not in its order")
 
 
 if __name__ == "__main__":
