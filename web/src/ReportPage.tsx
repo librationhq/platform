@@ -58,9 +58,11 @@ type AppealGuidance = {
   reportId: string | null
   renderToken: string | null
 }
-// An appeal whose reply was lost or refused is never dropped: until she
-// sends it again it stays on the page with its own receipt and retry.
-type UnansweredAppeal = { attempt: AppealAttempt; reply: Contest | 'sending' | 'failed' }
+// An appeal's outcome she cannot see in its receipt's status is never
+// dropped: a lost or refused reply stays on the page with its own receipt
+// and retry until she sends it again, and a late reply that was received
+// shows the server's words with its own receipt.
+type AppealNotice = { attempt: AppealAttempt; reply: Contest | 'sending' | 'failed' }
 // One render seal per card; `show` reaches the warning now on screen.
 type Seal = { pending: boolean; confirmed: boolean; show: (state: 'confirmed' | 'failed') => void }
 
@@ -84,7 +86,9 @@ export function ReportPage() {
   const contestAttempt = useRef<AppealAttempt | null>(null)
   const attemptNumber = useRef(0)
   const [appealGuidance, setAppealGuidance] = useState<AppealGuidance[]>([])
-  const [unanswered, setUnanswered] = useState<UnansweredAppeal[]>([])
+  const [notices, setNotices] = useState<AppealNotice[]>([])
+  // The receipt whose status she can see, read when a reply arrives.
+  const shownNow = useRef<string | null>(null)
   // One card, one seal, even when its warning moves on the page.
   const [seals] = useState(() => new Map<string, Seal>())
   const statusRef = useRef<HTMLDivElement>(null)
@@ -195,15 +199,15 @@ export function ReportPage() {
     const attempt = { receipt: result.receipt, number: ++attemptNumber.current, why,
       reportId: result.report_id, renderToken: result.render_token }
     contestAttempt.current = attempt
-    setUnanswered(previous => previous.filter(item => item.attempt.receipt !== attempt.receipt))
+    setNotices(previous => previous.filter(item => item.attempt.receipt !== attempt.receipt))
     await sendAppeal(attempt)
   }
 
   // Her retry for an earlier receipt, from that receipt's own notice.
-  function appealAgain(item: UnansweredAppeal) {
+  function appealAgain(item: AppealNotice) {
     if (!live.current || item.reply !== 'failed') return
     const attempt = { ...item.attempt, number: ++attemptNumber.current }
-    setUnanswered(previous => previous.map(other => other === item
+    setNotices(previous => previous.map(other => other === item
       ? { attempt, reply: 'sending' } : other))
     void sendAppeal(attempt)
   }
@@ -231,13 +235,13 @@ export function ReportPage() {
           renderToken: admitted ? attempt.renderToken : null,
         }])
         // Her warning carries this receipt from here on.
-        setUnanswered(previous => previous.filter(item => item.attempt !== attempt))
+        setNotices(previous => previous.filter(item => item.attempt !== attempt))
       }
       const words = { words: reply.words ?? null, mark: reply.mark ?? null }
       if (current()) setContest(words)
-      else if (reply.emergency_redirect !== true) {
-        setUnanswered(previous => previous.map(item => item.attempt === attempt
-          ? { attempt, reply: words } : item))
+      if (reply.emergency_redirect !== true && shownNow.current !== attempt.receipt) {
+        setNotices(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
+          { attempt, reply: words }])
       }
     } catch {
       if (!live.current) return
@@ -245,7 +249,7 @@ export function ReportPage() {
         contestAttempt.current = null
         setContest('failed')
       }
-      setUnanswered(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
+      setNotices(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
         { attempt, reply: 'failed' }])
     }
   }
@@ -272,12 +276,13 @@ export function ReportPage() {
                 secondary={!currentAppealGuidance || item.attempt !== contestAttempt.current} />
   ))
   // The receipt on screen tells its own outcome in its status; every other
-  // receipt's unanswered appeal is told here, with that receipt's link.
-  const shownReceipt = state === 'done' ? result?.receipt : null
+  // receipt's appeal outcome is told here, with that receipt's link.
+  const shownReceipt = state === 'done' ? result?.receipt ?? null : null
+  shownNow.current = shownReceipt
   const earlierAppeals = (
     <div aria-live="polite">
-      {unanswered.filter(item => item.attempt.receipt !== shownReceipt).map(item => (
-        <UnansweredNotice key={item.attempt.number} item={item}
+      {notices.filter(item => item.attempt.receipt !== shownReceipt).map(item => (
+        <AppealOutcomeNotice key={item.attempt.number} item={item}
                           onRetry={() => { appealAgain(item) }} />
       ))}
     </div>
@@ -436,9 +441,10 @@ export function ReportPage() {
   </>
 }
 
-// An earlier receipt's appeal that was not received: the page's existing
-// words, that receipt's own link, and its own retry (her words as sent).
-function UnansweredNotice({ item, onRetry }: { item: UnansweredAppeal; onRetry: () => void }) {
+// An earlier receipt's appeal outcome: when not received, the page's
+// existing words and that receipt's own retry (her words as sent); when
+// received, the server's own words under the mark; always that receipt's link.
+function AppealOutcomeNotice({ item, onRetry }: { item: AppealNotice; onRetry: () => void }) {
   const told = useId()
   const { reply } = item
   return (

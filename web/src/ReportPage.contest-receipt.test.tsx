@@ -107,7 +107,7 @@ it('keeps A’s delayed appeal out of a pending or failed new report', async () 
   await act(async () => nextReport.reject(Error('fictional report reply lost')))
   expect(screen.getByRole('status').textContent).toContain('We could not confirm')
   expect(screen.getByRole('status').textContent).not.toContain(accepted)
-  expect(screen.queryByRole('link', { name: statusLink })).toBeNull()
+  expect(screen.getAllByRole('link', { name: statusLink }).map(a => a.getAttribute('href'))).toEqual(['/r/' + first])
 })
 
 it('allows B’s independent appeal and retry while A has an outstanding submission', async () => {
