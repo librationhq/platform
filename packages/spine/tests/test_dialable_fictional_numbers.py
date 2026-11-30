@@ -20,8 +20,10 @@ WHAT IS NOT CHECKED, EACH BY STRUCTURE, NEVER BY A LIST OF FILES:
 1. Prose: comments, docstrings, bare string statements; documents are not scanned at all. The law's own text
    (`555-01xx`) is prose.
 2. A number inside words: a literal that holds other text too (a member's message, a displayed line).
-3. Paths whose class needs the founder's approval (`road/tier.classify`, `road/tier.NEEDS`). The check never asks
-   for a change only the keeper may make.
+3. A wall's paths: every class that asks for an approval, the founder's or an approver's (`road/tier.classify`,
+   `road/tier.NEEDS`). The floors' probes, the pins of his words and the checks hold short or malformed fictional
+   numbers on purpose (a spelling a test must refuse, a ratified sentence byte for byte); a change to one is a
+   wall's change, and this check never asks for one.
 4. Migrations numbered at or below `LANDED_THROUGH`, every migration on the tree this check landed with: migrations
    are append-only, so a later one is checked.
 5. The governed emergency handoff's ruled endpoint form, exactly `555-01xx`, in ONE place only: a literal that is a
@@ -321,12 +323,12 @@ UNREADABLE = "<not one JSON document>"
 
 
 def checked(path: str, the_map) -> bool:
-    """Is `path` under the law? (a file kind in `READ`, under `SCANNED`, not a founder path, not a landed
+    """Is `path` under the law? (a file kind in `READ`, under `SCANNED`, not a wall's path, not a landed
     migration.)"""
     if not path.startswith(SCANNED) or not path.endswith(READ):
         return False
     klass, _ = tier.classify(path, the_map)
-    if "founder" in tier.NEEDS.get(klass, ()):
+    if {"founder", "approval"} & set(tier.NEEDS.get(klass, ())):  # a wall: the founder's or an approver's
         return False
     migration = _MIGRATION.match(path)
     return not (migration and int(migration.group(1)) <= LANDED_THROUGH)
@@ -669,11 +671,18 @@ class ThePlantedFiles(unittest.TestCase):
         self.assertSilent({landed: f"INSERT INTO t VALUES ('{SHORT}');\n"})
 
     def test_a_FOUNDER_PATH_is_silent_and_a_test_path_beside_it_is_not(self):
-        founder = "db/apply_harness.py"
+        founder = "packages/spine/notes_DOSSIER.py"  # in the law's scope, and his own by the map: truly a founder's path
         klass, _ = tier.classify(founder, tier.load_map())
-        self.assertIn("founder", tier.NEEDS[klass])
+        self.assertEqual(klass, "WALL-FOUNDER")
         self.assertSilent({founder: f"ENDPOINT = {SHORT!r}\n"})
         self.assertRed({founder: f"ENDPOINT = {SHORT!r}\n", TEST_PATH: f"ENDPOINT = {SHORT!r}\n"}, SHORT)
+
+    def test_an_APPROVERS_WALL_path_is_silent_and_a_test_path_beside_it_is_not(self):
+        wall = "db/apply_harness.py"  # a floor's probe: a wall an approver approves
+        klass, _ = tier.classify(wall, tier.load_map())
+        self.assertEqual(set(tier.NEEDS[klass]) & {"founder", "approval"}, {"approval"})
+        self.assertSilent({wall: f"ENDPOINT = {SHORT!r}\n"})
+        self.assertRed({wall: f"ENDPOINT = {SHORT!r}\n", TEST_PATH: f"ENDPOINT = {SHORT!r}\n"}, SHORT)
 
     def test_the_handoffs_own_form_in_a_HANDOFF_file_is_silent(self):
         self.assertEqual(sorted(IN_CODE), sorted(HANDOFF_MARKS))

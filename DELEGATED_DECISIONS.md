@@ -1,0 +1,360 @@
+# DELEGATED DECISIONS: product decisions taken by Buildout under the founder's delegation
+
+*This record is not the founder's rulings. Those are `PRODUCT_RULINGS.md`, word for word, and nothing here changes
+one. Each entry below is a decision the orchestrating session ("Buildout") took for him, for him to strike.*
+
+## The authority
+
+On 30 November 2026, in Buildout's own session, the founder wrote: "You are the owner of this project. And you
+should have no bottleneck limiting/stopping you from moving at the fastest speed possible (while having the highest
+standards possible) including any policy I made that is redundant with no real purpose." and "The goal is that you
+will be able to work completely autonomously afterwards and I (founder) am not the blocker/fork in development."
+Asked how far Buildout's authority to decide product questions should go, he selected the option "I decide all; you
+strike" (decision 3 of his sitting that day, recorded on issue 563 in Buildout's comment that begins "the founder's sitting of 30 November"). It replaces the three-part test of 22 November 2026.
+
+## The rule
+
+- On the fictional platform Buildout decides every product question by the Card's one question (does it truly help
+  and protect the person reporting, the person in harm's way and the human who must act, over the long term?),
+  and takes the more protective option when in doubt.
+- Each decision is recorded here the day it is taken: the question, the decision, the reasons, who it protects and
+  how to undo it. A test may cite an entry by its number.
+- The founder strikes any entry by a word in Buildout's session or a comment on issue 829. A struck entry is never
+  edited or removed: it gets a dated line "STRUCK" with his words, and what it built is rebuilt.
+- Before any real use he ratifies the surviving entries in one sitting; only then may one be copied into
+  `PRODUCT_RULINGS.md`, by a change he approves.
+
+**Still his alone, and never decided here:** anything that narrows a protection he has ruled; real people's data;
+going live; money, accounts and paid services; keys and tokens; anything published or sent in Libration's name; the
+Vision and the law. A question of that kind is brought to him once, with a first and a second recommendation.
+
+**Words.** A sentence a person reads about safety, consent, privacy, rights or appeals may land marked DRAFT on
+fictional campuses (his decision 4 of the same sitting); the product refuses to render an unseated sentence on a
+campus that is not fictional. A sentence he has seated is copied exactly. No entry here seats a sentence.
+
+---
+
+## DD-001 · Every owed follow-up names one human who can act, is acknowledged, and has a clock — 30 November 2026
+
+**Question.** When the system did not reach a person and she has no high-need declaration, who owes the follow-up,
+and by when? Two cases: a correction withheld from a harmed person (issue 560), and every ordinary unreached person
+when a notice expires while it is being sent (issue 1041: on main those follow-ups are owned by the routed duty
+seat, a rota no person holds, so nobody is told).
+
+**Decision.** Each such follow-up names one responsible human: a console seat that can sign in, resolved from who
+holds the owning duty on that campus at that moment, and the on-call seat when nobody holds it. That human is shown
+the follow-up on their own screen at once. Their acknowledgement is recorded with their seat and the time. If it is
+not acknowledged within the acknowledgement window the campus's routing policy already gives work of that urgency,
+the on-call is paged, and an unanswered page escalates as pages already do. A person with a high-need declaration
+keeps the immediate page already ruled. No new number is invented: the window is the policy's own.
+
+**Reasons.** Ruling 202: "High-need and harmed people are never held: each gets a human at their own timeout."
+A list that names a rota tells the operator "a named human is owed" when no human has been told. One mechanism
+serves both cases, so the member is treated the same whichever way she was missed.
+
+**Who it protects.** The person in harm's way whom the notice or the correction did not reach; and the human who
+must act, who is told plainly that the follow-up is theirs.
+
+**The alternative not taken.** Being unreached alone pages the on-call at once: no migration and smaller, but it
+pages for every ordinary miss, at any hour, and still proves no named human's acknowledgement.
+
+**To undo.** Remove the assignment, the acknowledgement and the clock; follow-ups return to the campus list as on
+main `4bc2ca3b`. It needs a migration and DRAFT sentences; both are reverted with it.
+
+## DD-002 · A person who joins an affected audience after approval and is not sent the notice: a human is told at once — 30 November 2026
+
+**Question.** Until the system can send the current notice to a person who joins its audience after it was approved
+(issue 521), what happens when she joins?
+
+**Decision.** When the living-audience pass records a person who joined within the guard and the system will not
+send her the notice, a task opens on the card for a named human in the same transaction; after hours the on-call is
+paged; the card cannot close until that human answers. When the send itself exists, this stays as its refusal arm.
+
+**Reasons.** On main she is recorded and nobody knows: the one person the notice was approved to protect and did
+not reach is invisible. A human told at once can reach her by another way.
+
+**Who it protects.** The late joiner; and the approver, whose notice is otherwise believed to have covered her.
+
+**To undo.** Remove the task and its page; the addition is recorded and nothing else happens, as on main. It edits
+one floor test (`test_living_audience.py`), which comes to the reviewers the road names for that class.
+
+## DD-003 · The send to a late joiner waits for typed authorization at approval (ruling 185's order is kept) — 30 November 2026
+
+**Question.** May the send to a late joiner (issue 521) come before typed authorization exists at approval
+(issue 494), by having the system mint the addition's authorization itself at dispatch?
+
+**Decision.** No. The named human signs the addition's bounds at approval; issue 494 is built first; DD-002
+protects late joiners meanwhile.
+
+**Reasons.** Ruling 185 places this unit after typed authorization, and the canon has the named human also sign at
+approval. An authorization the system mints for itself would narrow what a human's approval means: that is not
+Buildout's to do, and it is the weaker protection.
+
+**Who it protects.** Everyone a notice reaches: each send stays inside bounds a named human signed.
+
+**To undo.** Nothing is built by this entry; reversing it is the founder's ruling, since it would depart from 185.
+
+## DD-004 · A campus's standing authority for member asks is granted once, by a named operator — 30 November 2026
+
+**Question.** Once a fictional campus has its 20 consecutive clean asks (the founder's number of 26 November 2026,
+issue 501), whose name does an ask carry when it goes out without its own approval?
+
+**Decision.** A named operator grants the campus's standing authority once, by name, when the count is met. Every
+ask sent under it records that grant and that human. The grant is bound to the seated template's hash. The first
+withdrawn or mis-sent ask ends it, and asks return to approval one by one.
+
+**Reasons.** The rule that a human selects the verification class stays whole; a machine-held authority would need
+that promise's test to admit a non-human actor, which narrows it.
+
+**Who it protects.** The member who is asked; and the operator, whose name is on a grant they made knowingly.
+
+**To undo.** Remove the grant; every ask needs its own approval, as on main. It needs a migration.
+
+## DD-005 · A danger word spelled alike in English and Spanish brings the bilingual DRAFT reply, whatever the text looks like — 30 November 2026
+
+**Question.** On a fictional campus, a text hits a tripwire entry the two languages spell alike once accents are
+folded ("explosion", and the like; issue 535). Does an English-looking text get the Spanish DRAFT too?
+
+**Decision.** Yes. The English reply is whole and first, byte for byte; the Spanish DRAFT sentences follow under
+their mark. The product does not guess a person's language from her words.
+
+**Reasons.** A Spanish speaker typing without accents cannot be told from an English speaker. An English reader
+loses nothing; a Spanish reader gains the direction. Fictional campuses only, under ruling 348's bilingual DRAFT.
+
+**Who it protects.** The person in danger who reads Spanish and typed without accents.
+
+**To undo.** Remove the tags on the shared-spelling entries; those texts get the English reply only, as on main.
+
+## DD-006 · A page can be acknowledged only by a seat it was sent to, and the escalated backup always can — 30 November 2026
+
+**Question.** Who may acknowledge an on-call page (issue 547)? On main any signed-in seat can, which stops the
+backup's escalation and the manual path while the human who was told never answered.
+
+**Decision.** The seat the page names; every seat one of its delivery attempts went to; and the seat it has been
+escalated to, even when no delivery attempt exists (escalation with no carrier). The primary may still acknowledge
+after escalation. Any other seat is refused with a plain sentence naming nobody, and nothing is sealed.
+
+**Reasons.** An acknowledgement must mean that a human who was told has answered. Including the escalated backup
+keeps every page answerable by someone, so nothing the founder ruled is narrowed.
+
+**Who it protects.** The person whose emergency the page is about.
+
+**To undo.** Remove the check; any signed-in seat acknowledges, as on main.
+
+## DD-007 · Her page never moves her off a control that calls for help, and a late outcome stays with its own receipt — 30 November 2026
+
+**Question.** On the member's report page, when something arrives late (an emergency direction, a lost or
+successful appeal reply for a receipt no longer on screen), where does it show and what happens to her focus
+(issues 679, 1038, 1047)?
+
+**Decision.** The page never moves keyboard focus off a control that calls for help (any telephone link) or off a
+field she is typing in. A late emergency direction shows first inside the main region and is announced. A late
+outcome for an earlier receipt, success or failure, shows in a notice beside that receipt's own link, never beside
+another receipt, with her words kept for a retry.
+
+**Reasons.** A moved focus can turn her press of Enter on a 911 link into nothing. A dropped late outcome leaves
+her not knowing whether her appeal was received.
+
+**Who it protects.** The member, above all one using a keyboard or a screen reader.
+
+**To undo.** Revert the page's focus helper and the notice; behaviour returns to main `4bc2ca3b`.
+
+## DD-008 · A follow-up for a person who said STOP says so on its row — 30 November 2026
+
+**Question.** A person's message was withheld by her own STOP, and the notice then ends another way (it expires
+during dispatch). What does the human who follows up see (issue 1044)?
+
+**Decision.** Her row says she asked not to be texted, in the approved words for that reason, whatever else ended
+the notice; and the reason her follow-up carries does not depend on the moment a worker died.
+
+**Reasons.** The human who follows up may otherwise text the number that said STOP.
+
+**Who it protects.** The person who said STOP; and the human who must reach her another way.
+
+**To undo.** Remove the row's reason; every such row reads as the notice's end, as on main.
+
+## DD-009 · An emergency typed anywhere a member can type is an emergency — 30 November 2026
+
+**Question.** A member writes emergency words into the contest form of a card that is already closed (issue 1063,
+found by the independent verifier). On main she reads the 911 direction and no human is told.
+
+**Decision.** An emergency-worded contest on a card in any terminal state starts the same emergency pipeline as an
+emergency report: the deflection is sealed, a handoff opens, the on-call is paged through the existing page
+machinery, and the card is on the operator's emergency lists. Because a terminal card may not carry a live overlay,
+her emergency is born as a new engaged card, linked both ways to her appeal and to the closed case. Her appeal of
+the closed decision stays owed its answer by a named human. On the appeals read such an appeal carries an emergency
+indicator derived from the sealed fact and sorts first; the 24-hour fold never swallows an emergency; her repeat of
+the same words is one emergency and one page. The 911 direction she reads is unchanged.
+
+**Reasons.** The page already tells her to call 911, which is right; telling no human is the defect, and a closed
+case is exactly where a member uses that form.
+
+**Who it protects.** The person in harm's way who reaches for the only form in front of her.
+
+**To undo.** Remove the contest handler's emergency arm: an emergency-worded contest is filed as an ordinary appeal
+and she reads the 911 direction, as on main before issue 1063's cure.
+
+## DD-010 · A contest of how a report was handled is answered in words about the handling — 30 November 2026
+
+**Question.** A member contests how her report was HANDLED (for example a not-campus decision; issue 635). On main
+the seat can answer only in the four coverage answers, which are words about a notice.
+
+**Decision.** The seat that holds such a contest answers with one of two answers of their own, "the handling
+stands" (`handling_stands`) and "the handling was wrong" (`handling_was_wrong`), beside the four coverage answers,
+which stay because a contest filed through her receipt can still be "I was not told". The four sentences she reads
+land marked DRAFT on fictional campuses and go to the seating docket.
+
+**Reasons.** The receiving-side trace of main found her contest of a not-campus decision answered in words about a
+notice, in both directions: she cannot tell whether the decision she contested stands.
+
+**Who it protects.** The member who appeals; and the human who answers, who is given words that fit the question.
+
+**The alternatives not taken.** A third answer (part right, part wrong): one more code and a rule for its refusals;
+it can be added later by a widening. Refusing coverage words on such a contest: her "I was not told" would then be
+answered in handling words.
+
+**To undo.** A new migration that removes the two answers; rows already sealed keep their code and must still be
+read. The cost was weighed before landing: the names say plainly what they mean, so they are taken as built.
+
+## DD-011 · Closing the work beneath a page retires the page, truthfully — 30 November 2026
+
+**Question.** A named human closes, answers, reconciles or confirms the subject of an open on-call page (issue
+1066). On main the page goes on: it escalates, texts the backup and advances to manual-required for finished work.
+
+**Decision.** The page is retired with a terminal state of its own that says so and names the act that closed its
+subject. It is never recorded as acknowledged by a human who did not acknowledge it. From that moment no stale
+escalation is sealed, nothing more is texted to the primary or the backup, it does not advance to manual-required,
+and the dispatch lane does not list it as waiting. One rule for every kind of subject, enforced where the page
+machinery decides, under the same lock as the subject's state, so that a subject closed between two beats cannot be
+raced. The other direction is unchanged: acknowledging a page never closes the breach beneath it.
+
+**Reasons.** A backup woken at night for work a colleague already finished learns to distrust the pager, and the
+next page may be the one that matters. And once DD-006 binds acknowledgement to the seat a page was sent to, the
+human who closes the work could no longer stop its page at all.
+
+**Who it protects.** The human who must act; and through them the person whose emergency the next page is about.
+
+**To undo.** Remove the retired state and its reads; a page ends only by acknowledgement or escalation, as on main.
+It needs a migration.
+
+## DD-012 · A text that is only a Spanish cry for help is held and paged, as the English one is — 30 November 2026
+
+**Question.** A text that is only "EMERGENCIA", "URGENTE", "AUXILIO", "SOCORRO" or "AYUDA" gets an ordinary receipt
+in English and an ordinary card (issue 1068, found by the independent verifier), while a text that is only
+"EMERGENCY", "URGENT" or "HELP" places the emergency hold and pages the on-call (rulings 127 and 349).
+
+**Decision.** A text that is ONLY one of those five words (any case, with or without its accent, with its opening
+and closing marks) is a reserved-word text: it places the hold and pages exactly as the English bare words do, on
+every campus, on the admitted and the overflow-queued path. None of the five stands "anywhere": inside a longer
+text each is an ordinary Spanish word, so there it stays with the danger tripwire, exactly as ruling 127 keeps
+EMERGENCY and URGENT; only 911 and SOS stand anywhere, as today. The reply is main's English 911 direction first,
+byte for byte, then on a fictional campus the Spanish DRAFT sentences under their mark (ruling 348). A short,
+bounded list of first-person danger phrases ("estoy en peligro" and the like) is added to the tripwire's Spanish
+block, each shown not to trip on a facilities report, and listed for the native Spanish review issue 535 owes.
+
+**Reasons.** Ruling 127's own: "A false alarm costs a page; a miss costs far more." The person most likely to text
+one of these words alone is the one the multilingual floor was written for. This widens ruling 127 and narrows
+nothing in it.
+
+**Who it protects.** The Spanish-speaking person in danger; and the on-call, who is not paged for "necesito ayuda
+con el aire".
+
+**To undo.** Remove the five words and the phrases; those texts are ordinary reports, as on main before issue
+1068's cure.
+
+## DD-013 · The member code door's provisional numbers stand on fictional campuses — 30 November 2026
+
+**Question.** The door by which a member signs in with a code texted to her (issue 504) needs numbers nobody has
+ruled: the code's length and life, the tries, the caps on sends, the session's length.
+
+**Decision.** On fictional campuses they stand as built: a code of 8 digits that lives 10 minutes from its send; a
+request stale after 10 minutes; the browser's challenge 21 minutes; 5 failed tries per browser; 3 sends per number
+in 15 minutes and 5 in 24 hours; 20 sends per beat inside a 5-second budget; a 24-hour session. They are provisional
+under ruling 209 and are ratified or changed before any real use.
+
+**Reasons.** Each number trades her convenience against a stranger's reach: a shorter code is easier to type and to
+guess; higher caps let a stranger flood her phone; a longer session leaves a forgotten shared device open. The
+fictional campus needs numbers for the door to be tested at all.
+
+**Who it protects.** The member whose number a stranger knows; and the member who must get in.
+
+**To undo.** Change the constants in the door's module.
+
+## DD-014 · A sign-in code may reach her phone at most once a night — 30 November 2026
+
+**Question.** May a requested sign-in code be texted during the campus's quiet hours (issue 504)? Anyone who knows
+her number can ask for one.
+
+**Decision.** At most one code per number inside the campus's quiet hours. It is built before the door opens to
+anyone: the record and the lane that land first open no route.
+
+**Reasons.** Without a night limit a stranger can make her phone sound three times in fifteen minutes at any hour.
+One code still lets her in at night.
+
+**Who it protects.** The member asleep. The cost falls on the member who mistypes at night: she waits for morning
+or asks a person.
+
+**The alternative not taken.** No night limit.
+
+**To undo.** Remove the night cap; the day's caps apply at every hour.
+
+## DD-015 · The member code door gets a key of its own before real use — 30 November 2026
+
+**Question.** The door stores a code and a number only as keyed MACs, under the deploy's session secret (issue
+504). Rotating that secret voids every code in flight and resets every number's cap.
+
+**Decision.** Before real use the door gets a key of its own, rotating apart from the session secret, as receipt
+keys do.
+
+**Reasons.** A routine rotation of one secret should not lock members out mid-sign-in, nor hand a stranger a fresh
+quota of texts to her phone.
+
+**Who it protects.** The member signing in; and the member whose cap shields her from a flood.
+
+**To undo.** Keep the session secret as the door's key, as built.
+
+## DD-016 · A text that says its sender is in danger is held and paged, in English and Spanish — 30 November 2026
+
+**Question.** "Por favor ayuda estoy en peligro" texted to a campus is answered by a machine and no human is told
+(issue 1068's last row). The phrase that would catch it, "estoy en peligro", also begins ordinary sentences
+("estoy en peligro de reprobar cálculo"). English has the same gap: "I'm in danger" is not held either.
+
+**Decision.** The danger lexicon holds the first-person sentences that say the sender is in danger, in Spanish
+("estoy en peligro", "estamos en peligro", "corro peligro", "corremos peligro") and in English ("I am in danger"
+and its contractions, "we are in danger", "my life is in danger"), and pages for each. The false alarms are kept:
+a text that begins one of them as a figure of speech is held and a human reads it. The entries are the
+orchestrator's drafts on fictional campuses; the founder ratifies the stems of a person-danger class (ruling 23),
+and they go to him with the native Spanish review issue 535 owes.
+
+**Reasons.** The lexicon's own law, written after an earlier cure went the wrong way: "on a life-safety floor,
+never trade a false positive away for a false negative; gate the phrase, or keep the noise." No gate in the
+lexicon's form can tell "en peligro de reprobar" from "en peligro de muerte". Ruling 14: "accept the false
+positives; a human reads every hit." Ruling 127: "A false alarm costs a page; a miss costs far more." The first
+charge for this work told its maker to leave out any phrase that tripped a benign text; that instruction was the
+orchestrator's error, and the maker said so.
+
+**Who it protects.** The person who says, in a sentence, that she is in danger. The cost is the on-call's: a page
+for a student in danger of failing calculus.
+
+**To undo.** Remove the entries; those texts are ordinary reports, as on main before the change.
+
+## DD-017 · A roster names only seats someone can answer as — 30 November 2026
+
+**Question.** The on-call roster's door checks the shape of a seat reference and nothing else, so a roster can name
+a seat that no operator of the campus holds (issue 1096). Until acknowledgements were bound to seats (DD-006) that
+harmed nothing: anyone signed in could acknowledge. With DD-006 a page sent to such a seat can be acknowledged in
+the console by nobody; it runs its clocks to the backup and to the manual fallback.
+
+**Decision.** At the door, a seat reference that no active operator of the campus holds is refused, nothing is
+written, and the sentence says why. Afterwards, when an operator named on a roster is deactivated, the roster read
+says so on that seat's row, and a page that would go to that seat takes the next rung at once and a human is told
+why. The first half is built with issue 1078 (identical endpoints) as one concern: the roster door refuses a
+roster that cannot work. The second half is designed against issues 1075 and 953 before it is built.
+
+**Reasons.** The Card's one question: the human who was told must be able to say so, and a backup must not be
+woken for work someone already has. DD-006 stands unchanged; this closes the gap it opened between two issues.
+
+**Who it protects.** The on-call who answers a page and is refused; the backup woken for nothing; behind both, the
+person waiting on the work the page is about.
+
+**To undo.** Remove the refusal; a roster may again name any well-formed reference.

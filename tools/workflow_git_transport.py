@@ -6,7 +6,20 @@ import re
 import subprocess
 
 from tools.workflow_publisher import ReceiptOperation
-from tools.workflow_transfer import ReceiptPending, Transfer, TransferRefused
+from tools.workflow_transfer import BranchUpdateRejected, ReceiptPending, Transfer, TransferRefused
+
+
+def _is_stale_lease_rejection(returncode: int, stdout: bytes, candidate: str, branch: str) -> bool:
+    """Return True only for a complete porcelain output proving a stale-lease rejection."""
+    if returncode != 1 or not stdout.endswith(b"\n") or b"\r" in stdout:
+        return False
+    lines = stdout.splitlines()
+    return (
+        len(lines) == 3
+        and lines[0].startswith(b"To ")
+        and lines[1] == f"!\t{candidate}:{branch}\t[rejected] (stale info)".encode("utf-8")
+        and lines[2] == b"Done"
+    )
 
 
 class GitBranchTransport:
@@ -77,10 +90,9 @@ class GitBranchTransport:
             raise ReceiptPending(unavailable)
 
         observed = head.decode("ascii")
-        if observed not in (self._target.expected_head, self._candidate):
-            raise TransferRefused("destination branch is no longer at the expected head")
-        self._git("update-ref", "--no-deref", branch, observed,
-                  pending="approved Git commit is unavailable in the publisher snapshot")
+        if observed in (self._target.expected_head, self._candidate):
+            self._git("update-ref", "--no-deref", branch, observed,
+                      pending="approved Git commit is unavailable in the publisher snapshot")
         return self._snapshot, observed
 
     def update_branch(self, approval: Transfer, candidate: str) -> None:
@@ -89,6 +101,20 @@ class GitBranchTransport:
             raise TransferRefused("Git update differs from the bound approval or candidate")
 
         branch = approval.destination
-        self._git("push", "--porcelain", "--no-follow-tags", "--no-recurse-submodules",
-                  f"--force-with-lease={branch}:{approval.expected_head}", "--", self._url,
-                  f"{candidate}:{branch}", pending="exact Git branch update could not be confirmed")
+        pending = "exact Git branch update could not be confirmed"
+        command = (
+            "git", "--no-replace-objects", f"--git-dir={self._snapshot}",
+            "--no-lazy-fetch", "-c", "http.followRedirects=false",
+            "push", "--porcelain", "--no-follow-tags", "--no-recurse-submodules",
+            f"--force-with-lease={branch}:{approval.expected_head}", "--", self._url,
+            f"{candidate}:{branch}",
+        )
+        try:
+            result = self._run_git(command)
+        except (OSError, subprocess.SubprocessError):
+            raise ReceiptPending(pending) from None
+        if result.returncode == 0:
+            return
+        if _is_stale_lease_rejection(result.returncode, result.stdout, candidate, branch):
+            raise BranchUpdateRejected(pending)
+        raise ReceiptPending(pending)

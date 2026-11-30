@@ -1,0 +1,54 @@
+# Approving a change
+
+*Read by whoever approves. The founder's words of 25 November 2026: "it's your and 'Consolidation' agent's job to
+approve PRs once they're verified and tested as quick as possible so they don't hold back any work." And: "We want
+to optimize for maximal speed while maintaining utmost standards." This file and the road files that say who must
+approve are his: a change to them needs his approval.*
+
+**Who approves.** A session that neither made, attacked nor orchestrated the change: by default the side-kick of
+the session that orchestrated it, running on the other model family. If it cannot answer inside thirty minutes,
+the other programme's side-kick or orchestrator approves. Nobody approves a change they made, attacked or
+orchestrated. The founder may approve anything himself.
+
+**What the road asks.** `road/tier.py` names `approval` for a change to a check that is neither under `road/`
+nor a workflow (the other files under `.github/`, the eval gates, the web test configuration, the ignore
+files), to the founder's words as implemented, or to a floor's probe. `road` passes only when the head commit carries an `approval` status that
+counts (`road/approval_identity.toml` says whose). The approver sets it with `road/approval_status.py --apply`,
+which refuses a record that is not whole. A new head needs a new approval. The founder's own paths, the law,
+everything under `road/`, every workflow file, the code-owner files, `REVIEW.md`, a harness's settings and the
+files that tell git what bytes to write ask for him, through the code-owner file.
+
+**What the road cannot tell yet.** Until the founder names an approver's own login in
+`road/approval_identity.toml`, any token that may write a status on this repository can set it, by the tool or
+by hand: that the approver is not the maker, the attacker or the orchestrator rests on the record below, and the
+approval job's summary says so each time it judges.
+
+**Before granting, on the exact head (evidence, not assurance):**
+
+1. **The verdict qualifies.** The verdict the tier asks for is PASS on this very commit, by a reviewer who built
+   none of it, and names the model its harness reported.
+2. **The integration that was tested.** Every required check is green on the integration of this head with main's
+   tip: both parents and the whole tree are recomputed, and a job's checkout line is read where its log can be.
+   A green result on an older integration does not count.
+3. **One observation** of the changed behaviour through its actual entry point, with its limits said.
+4. **Rulings.** Each changed behaviour names the founder's ruling, or is recorded for him to strike under his
+   standing delegation. A change that needs a ruling he has not given is refused and goes to him as a question.
+   A change that narrows or withdraws a promise to a person waits for his own word (`3_Engineering.md`, section 9).
+5. **His words.** No sentence of his is seated, removed or reworded without his recorded word; a new one is marked
+   DRAFT.
+6. **No other wall is opened:** real people's data, going live, money and accounts, anything published or sent in
+   Libration's name, keys and tokens, main's history, hold-close material, the Vision.
+7. **A change to a check** says what the check refused before that it accepts now, or that there is nothing; the
+   approver confirms it from the change itself.
+8. **The description** says what changed, why, how it was verified and how to undo it, and states its limits.
+
+**Refuse** when any line fails: say which, and what would cure it. Never approve on a condition. A refusal is
+recorded as a status too. `road` judges again only when the pull request changes: after a refusal that follows a
+grant, add a line that names it to the description. Whoever merges reads the head's newest `approval` status
+itself at the merge; a refusal stops the landing even while an older `road` result still shows green.
+
+**The record.** The approver posts its answers on the pull request, beginning with the lines the tool reads
+(`APPROVAL:`, `Commit approved:`, `Approved by:`, `Made by:`, `Attacked by:`, `Orchestrated by:`, `Integration:`), and adds the change to the
+list on issue #829, where the founder can strike it. When he strikes one, its revert lands before anything else.
+
+**Speed.** Answer inside thirty minutes. Begin while the hosted suite runs. Never wait to be asked twice.

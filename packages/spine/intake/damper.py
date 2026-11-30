@@ -1479,6 +1479,13 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     machine's reason and the ids — never the reporter's contact and never
     their words (§5.7's envelope law: person-data by ref only).
 
+    **AND THE QUARANTINE COPY IS CUT WHEN THE REPORT EXISTS** (ruling 174,
+    #517): on `admitted`, the same transaction that makes her report cuts
+    `staging_row` to `source`, `overflow_id` and the payload's
+    `source_channel`, so her words and contact live only in the report. On
+    `overflowed` no report exists yet and the copy stays whole; cutting it
+    at the drain that lands the report is a later slice.
+
     **THE CAS IS `reconciled_at IS NULL`** — 0002's own column, unwritten by
     anything until this act, and the same predicate `console/
     quarantine_read.py`'s `_OPEN` stands on. A second re-admission therefore
@@ -1618,6 +1625,27 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             content_text=payload.get("content_text"),
             provenance=provenance,
             occurred_at=payload.get("occurred_at"), report_id=reserved)
+        # ── RULING 174 · THE COPY IS CUT ONCE THE REPORT EXISTS (#517) ───
+        # Ruling 160's principle one table over: the row is kept and
+        # marked, and her words and contact leave it in the transaction
+        # that made her report, so they live only in the report's own
+        # home. What stays is an allowlist: `source` and `overflow_id`
+        # (the readers' join) and the payload's `source_channel`.
+        # It runs before the seal, so a failing seal is seen to undo it.
+        # An `overflowed` re-entry made no report, so its copy is the only
+        # recoverable one and stays whole (the cut at the drain is not
+        # this slice).
+        if out.get("disposition") == "admitted":
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.staging_quarantine SET staging_row = "
+                    "jsonb_build_object("
+                    "'source', staging_row->'source', "
+                    "'overflow_id', staging_row->'overflow_id', "
+                    "'payload', jsonb_build_object('source_channel', "
+                    "staging_row->'payload'->'source_channel')) "
+                    "WHERE tenant_id = %s AND quarantine_id = %s",
+                    (tenant_id, quarantine_id))
         # ── C5-7 · THE REVERSAL ENTERS THE CHAIN ─────────────────────────
         # Staged INSIDE the same transaction as the CAS and the re-entry, so
         # the row's reconciliation, the report's arrival and the record of
