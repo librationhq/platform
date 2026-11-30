@@ -172,3 +172,92 @@ the notice; and the reason her follow-up carries does not depend on the moment a
 **Who it protects.** The person who said STOP; and the human who must reach her another way.
 
 **To undo.** Remove the row's reason; every such row reads as the notice's end, as on main.
+
+## DD-009 · An emergency typed anywhere a member can type is an emergency — 30 November 2026
+
+**Question.** A member writes emergency words into the contest form of a card that is already closed (issue 1063,
+found by the independent verifier). On main she reads the 911 direction and no human is told.
+
+**Decision.** An emergency-worded contest on a card in any terminal state starts the same emergency pipeline as an
+emergency report: the deflection is sealed, a handoff opens, the on-call is paged through the existing page
+machinery, and the card is on the operator's emergency lists. Because a terminal card may not carry a live overlay,
+her emergency is born as a new engaged card, linked both ways to her appeal and to the closed case. Her appeal of
+the closed decision stays owed its answer by a named human. On the appeals read such an appeal carries an emergency
+indicator derived from the sealed fact and sorts first; the 24-hour fold never swallows an emergency; her repeat of
+the same words is one emergency and one page. The 911 direction she reads is unchanged.
+
+**Reasons.** The page already tells her to call 911, which is right; telling no human is the defect, and a closed
+case is exactly where a member uses that form.
+
+**Who it protects.** The person in harm's way who reaches for the only form in front of her.
+
+**To undo.** Remove the contest handler's emergency arm: an emergency-worded contest is filed as an ordinary appeal
+and she reads the 911 direction, as on main before issue 1063's cure.
+
+## DD-010 · A contest of how a report was handled is answered in words about the handling — 30 November 2026
+
+**Question.** A member contests how her report was HANDLED (for example a not-campus decision; issue 635). On main
+the seat can answer only in the four coverage answers, which are words about a notice.
+
+**Decision.** The seat that holds such a contest answers with one of two answers of their own, "the handling
+stands" (`handling_stands`) and "the handling was wrong" (`handling_was_wrong`), beside the four coverage answers,
+which stay because a contest filed through her receipt can still be "I was not told". The four sentences she reads
+land marked DRAFT on fictional campuses and go to the seating docket.
+
+**Reasons.** The receiving-side trace of main found her contest of a not-campus decision answered in words about a
+notice, in both directions: she cannot tell whether the decision she contested stands.
+
+**Who it protects.** The member who appeals; and the human who answers, who is given words that fit the question.
+
+**The alternatives not taken.** A third answer (part right, part wrong): one more code and a rule for its refusals;
+it can be added later by a widening. Refusing coverage words on such a contest: her "I was not told" would then be
+answered in handling words.
+
+**To undo.** A new migration that removes the two answers; rows already sealed keep their code and must still be
+read. The cost was weighed before landing: the names say plainly what they mean, so they are taken as built.
+
+## DD-011 · Closing the work beneath a page retires the page, truthfully — 30 November 2026
+
+**Question.** A named human closes, answers, reconciles or confirms the subject of an open on-call page (issue
+1066). On main the page goes on: it escalates, texts the backup and advances to manual-required for finished work.
+
+**Decision.** The page is retired with a terminal state of its own that says so and names the act that closed its
+subject. It is never recorded as acknowledged by a human who did not acknowledge it. From that moment no stale
+escalation is sealed, nothing more is texted to the primary or the backup, it does not advance to manual-required,
+and the dispatch lane does not list it as waiting. One rule for every kind of subject, enforced where the page
+machinery decides, under the same lock as the subject's state, so that a subject closed between two beats cannot be
+raced. The other direction is unchanged: acknowledging a page never closes the breach beneath it.
+
+**Reasons.** A backup woken at night for work a colleague already finished learns to distrust the pager, and the
+next page may be the one that matters. And once DD-006 binds acknowledgement to the seat a page was sent to, the
+human who closes the work could no longer stop its page at all.
+
+**Who it protects.** The human who must act; and through them the person whose emergency the next page is about.
+
+**To undo.** Remove the retired state and its reads; a page ends only by acknowledgement or escalation, as on main.
+It needs a migration.
+
+## DD-012 · A text that is only a Spanish cry for help is held and paged, as the English one is — 30 November 2026
+
+**Question.** A text that is only "EMERGENCIA", "URGENTE", "AUXILIO", "SOCORRO" or "AYUDA" gets an ordinary receipt
+in English and an ordinary card (issue 1068, found by the independent verifier), while a text that is only
+"EMERGENCY", "URGENT" or "HELP" places the emergency hold and pages the on-call (rulings 127 and 349).
+
+**Decision.** A text that is ONLY one of those five words (any case, with or without its accent, with its opening
+and closing marks) is a reserved-word text: it places the hold and pages exactly as the English bare words do, on
+every campus, on the admitted and the overflow-queued path. None of the five stands "anywhere": inside a longer
+text each is an ordinary Spanish word, so there it stays with the danger tripwire, exactly as ruling 127 keeps
+EMERGENCY and URGENT; only 911 and SOS stand anywhere, as today. The reply is main's English 911 direction first,
+byte for byte, then on a fictional campus the Spanish DRAFT sentences under their mark (ruling 348). A short,
+bounded list of first-person danger phrases ("estoy en peligro" and the like) is added to the tripwire's Spanish
+block, each shown not to trip on a facilities report, and listed for the native Spanish review issue 535 owes.
+
+**Reasons.** Ruling 127's own: "A false alarm costs a page; a miss costs far more." The person most likely to text
+one of these words alone is the one the multilingual floor was written for. This widens ruling 127 and narrows
+nothing in it.
+
+**Who it protects.** The Spanish-speaking person in danger; and the on-call, who is not paged for "necesito ayuda
+con el aire".
+
+**To undo.** Remove the five words and the phrases; those texts are ordinary reports, as on main before issue
+1068's cure.
