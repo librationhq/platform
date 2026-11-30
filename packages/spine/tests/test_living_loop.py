@@ -1338,7 +1338,11 @@ class LivingLoop(unittest.TestCase):
              "record_request_clock",
              # organ 8 (2026-08-28): the page lane — it only READS what
              # organ 7 left, and it honours a stop like every sibling.
-             "page"],
+             "page",
+             # the member's code lane (2026-11-26, issue #504 slice 1.1):
+             # last, after every notice and both page passes; it honours a
+             # stop like every sibling.
+             "member_code"],
              # organ 11 (2026-10-25): page delivery also runs after the page
              # lane, because it delivers what organ 8 wrote; it honours a
              # stop like every sibling, and is named above, at its first
