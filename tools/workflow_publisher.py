@@ -27,7 +27,7 @@ from pathlib import Path
 
 from tools.workflow_receipt_reader import GitHubReceiptReader, GitHubReceiptScope
 from tools.workflow_transfer import (
-    OwnerRequest, PathRegistration, PullRequest, ReceiptPending, ReviewGrant,
+    BranchUpdateRejected, OwnerRequest, PathRegistration, PullRequest, ReceiptPending, ReviewGrant,
     Transfer, TransferRefused, record_transfer_receipt, verify_published_transfer, verify_transfer,
 )
 
@@ -76,7 +76,7 @@ def _checkpoint_digest(binding, state):
     return hashlib.sha256(json.dumps([binding, state]).encode("utf-8")).hexdigest()
 
 
-def _advance(store, key, binding, checkpoint, *, reserve_after=None, confirmed=None, adopt=False):
+def _advance(store, key, binding, checkpoint, *, transition=None, reserve_after=None, confirmed=None, adopt=False):
     try:
         with closing(sqlite3.connect(store.absolute().as_uri() + "?mode=rw", uri=True)) as db:
             db.execute("PRAGMA synchronous = FULL")
@@ -86,20 +86,26 @@ def _advance(store, key, binding, checkpoint, *, reserve_after=None, confirmed=N
                 raise ReceiptPending("publisher custody is missing the exact operation")
             _, state = row
             if not isinstance(state, str) or (
-                state not in {"ready", "reserved"} and not re.fullmatch(r"receipt:[1-9][0-9]{0,19}", state)
+                state not in {"ready", "publishing", "published", "reserved"}
+                and not re.fullmatch(r"receipt:[1-9][0-9]{0,19}", state)
             ):
                 raise ReceiptPending("publisher custody state is unknown")
 
             previous = _checkpoint_digest(binding, state)
             next_state = state
-            if reserve_after is not None:
-                if state != "ready":
+            if transition is not None:
+                allowed_from, target_state = transition
+                if state not in allowed_from:
+                    raise ReceiptPending("publisher custody state does not allow this transition")
+                next_state = target_state
+            elif reserve_after is not None:
+                if state not in {"ready", "published"}:
                     raise ReceiptPending("publisher custody has already spent the dispatch reservation")
                 reserve_after()
                 next_state = "reserved"
             elif confirmed is not None:
                 next_state = f"receipt:{confirmed}"
-                if state not in {"reserved", next_state} and not (state == "ready" and adopt):
+                if state not in {"reserved", next_state} and not (state in {"ready", "published"} and adopt):
                     raise ReceiptPending("publisher custody lost the attempt or differs on the receipt ID")
 
             # Checkpoint first. A crash between commits leaves a mismatch and
@@ -119,6 +125,7 @@ def record_publisher_receipt(
     graphql: Callable[[str, dict], object], rest_get: Callable[[str], object],
     post: Callable[[str, int, str], None],
     scan_receipt: Callable[[str, int, str], None] | None = None,
+    branch_confirmed: bool = False,
 ) -> int:
     """Return a confirmed native ID only after the publisher has committed it.
 
@@ -126,9 +133,10 @@ def record_publisher_receipt(
     digest. It must reject a missing key or previous-digest mismatch, including
     when the two digests are equal. A verified conversation read can find a
     receipt without reserving a dispatch. Only the process that commits the
-    `ready` to `reserved` transition at the recorder's posting boundary can
-    invoke the POST. Use scan_receipt for checks that can refuse before dispatch.
-    With that callback, post must only dispatch the exact scanned bytes once.
+    unreserved (`ready` or `published`) to `reserved` transition at the
+    recorder's posting boundary can invoke the POST. Use scan_receipt for
+    checks that can refuse before dispatch. With that callback, post must only
+    dispatch the exact scanned bytes once.
     """
     if checkpoint is None:
         raise ReceiptPending("publisher custody has no independent checkpoint")
@@ -136,7 +144,7 @@ def record_publisher_receipt(
     transfer = operation.transfer_facts()
 
     state = _advance(store, key, binding, checkpoint)
-    ready = state == "ready"
+    can_create = state in {"ready", "published"}
     saved_id = int(state.removeprefix("receipt:")) if state.startswith("receipt:") else None
     reserved_here = False
 
@@ -144,7 +152,7 @@ def record_publisher_receipt(
         nonlocal reserved_here
 
         def check_before_reservation():
-            verify_published_transfer(repo, **transfer)
+            verify_published_transfer(repo, **transfer, branch_confirmed=branch_confirmed)
             if scan_receipt is not None:
                 scan_receipt(repository, pull_request, body)
 
@@ -152,12 +160,13 @@ def record_publisher_receipt(
         reserved_here = True
         post(repository, pull_request, body)
 
-    reader = (_PostingReader(operation.scope, graphql, rest_get, reserve_and_post) if ready
+    reader = (_PostingReader(operation.scope, graphql, rest_get, reserve_and_post) if can_create
               else GitHubReceiptReader(operation.scope, graphql, rest_get))
     receipt_id = record_transfer_receipt(
-        repo, **transfer, transport=reader, create=ready, expected_receipt_id=saved_id,
+        repo, **transfer, transport=reader, create=can_create, expected_receipt_id=saved_id,
+        branch_confirmed=branch_confirmed,
     )
-    _advance(store, key, binding, checkpoint, confirmed=receipt_id, adopt=ready and not reserved_here)
+    _advance(store, key, binding, checkpoint, confirmed=receipt_id, adopt=can_create and not reserved_here)
     return receipt_id
 
 
@@ -186,19 +195,53 @@ def publish_workflow(
         raise TransferRefused("publisher requires both publication scans")
     key, binding = operation.key(), operation.binding()
     candidate = operation.candidate_commit
+    expected_head = operation.request.transfer.expected_head
     transfer = operation.transfer_facts()
     repo, head = read_destination()
-    if head != candidate:
+
+    if head == expected_head:
         verify_transfer(repo, **transfer)
-        if _advance(store, key, binding, checkpoint) != "ready":
+        state = _advance(store, key, binding, checkpoint)
+        if state not in {"ready", "publishing"}:
             raise ReceiptPending("publisher custody has already attempted the receipt")
         scan_branch(repo, operation)
-        update_branch(operation.request.transfer, candidate)
+        was_ready = state == "ready"
+        if was_ready:
+            _advance(store, key, binding, checkpoint, transition=({"ready"}, "publishing"))
+        try:
+            update_branch(operation.request.transfer, candidate)
+        except BranchUpdateRejected:
+            if was_ready:
+                _advance(store, key, binding, checkpoint, transition=({"publishing"}, "ready"))
+            raise
+        post_state = _advance(store, key, binding, checkpoint)
+        if post_state in {"ready", "publishing"}:
+            _advance(store, key, binding, checkpoint, transition=({"ready", "publishing"}, "published"))
         repo, head = read_destination()
-        if head != candidate:
+        if head == expected_head:
             raise TransferRefused("destination readback differs from the exact published commit")
+        return record_publisher_receipt(
+            repo, operation, store=store, checkpoint=checkpoint, graphql=graphql, rest_get=rest_get,
+            post=post, scan_receipt=scan_receipt, branch_confirmed=(head != candidate),
+        )
 
+    if head == candidate:
+        verify_published_transfer(repo, **transfer, branch_confirmed=False)
+        state = _advance(store, key, binding, checkpoint)
+        if state in {"ready", "publishing"}:
+            _advance(store, key, binding, checkpoint, transition=({"ready", "publishing"}, "published"))
+        return record_publisher_receipt(
+            repo, operation, store=store, checkpoint=checkpoint, graphql=graphql, rest_get=rest_get,
+            post=post, scan_receipt=scan_receipt, branch_confirmed=False,
+        )
+
+    verify_published_transfer(repo, **transfer, branch_confirmed=True)
+    state = _advance(store, key, binding, checkpoint)
+    if state == "ready":
+        raise TransferRefused("destination branch is no longer at the expected head")
+    if state == "publishing":
+        raise ReceiptPending("destination branch moved while branch publication outcome was unconfirmed")
     return record_publisher_receipt(
         repo, operation, store=store, checkpoint=checkpoint, graphql=graphql, rest_get=rest_get,
-        post=post, scan_receipt=scan_receipt,
+        post=post, scan_receipt=scan_receipt, branch_confirmed=True,
     )

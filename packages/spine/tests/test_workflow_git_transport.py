@@ -1,5 +1,6 @@
 """The holder publishes through the ordinary entry using real disposable Git."""
 
+from dataclasses import replace
 from functools import partial
 import json
 import os
@@ -54,9 +55,35 @@ class WorkflowGitTransportTest(unittest.TestCase):
         self.main = "refs/heads/main"
         self.neighbor = "refs/heads/codex/fictional-neighbor"
 
-    def publish(self, *, advance=None, lose_result=False):
+    def advance_destination_on(self, parent, label="Fictional follow-up commit"):
         trial = self.trial
-        url = f"https://github.com/{self.operation.scope.repository}.git"
+        remote = trial.destination
+        note = trial.git(remote, "hash-object", "-w", "--stdin", stdin=f"{label} on {parent}.\n")
+        tree = trial.git(remote, "mktree",
+                         stdin=trial.git(remote, "ls-tree", parent) + f"\n100644 blob {note}\tfollow-up.txt\n")
+        commit = trial.git(remote, "commit-tree", tree, "-p", parent, "-m", label)
+        trial.git(remote, "update-ref", trial.branch, commit, parent)
+        return commit, note, tree
+
+    def custody_state(self):
+        state = fixture._read_custody_state(self.root / "custody" / "receipt.db")
+        digest = fixture._checkpoint_digest(self.operation.binding(), state)
+        fixture._compare_checkpoint(self.root / "witness" / "checkpoint.db", self.operation.key(), digest, digest)
+        return state
+
+    def assert_oids_outside_snapshot(self, *oids):
+        for oid in oids:
+            result = subprocess.run(
+                ["git", "--no-lazy-fetch", f"--git-dir={self.trial.publisher}", "cat-file", "-e", oid],
+                env=self.trial.env, capture_output=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+
+    def publish(self, *, advance=None, after_push=None, lose_result=False, visible=True,
+                operation=None, push_result_override=None, expected_branch_on_scan=None):
+        trial = self.trial
+        active_operation = self.operation if operation is None else operation
+        url = f"https://github.com/{active_operation.scope.repository}.git"
 
         def run_git(command):
             self.assertIn("--no-lazy-fetch", command)
@@ -76,27 +103,34 @@ class WorkflowGitTransportTest(unittest.TestCase):
                 [str(trial.destination) if arg == url else arg for arg in command],
                 env=trial.env, capture_output=True, timeout=10,
             )
+            if pushing and push_result_override is not None:
+                return push_result_override(command, result)
+            if pushing and after_push is not None:
+                self.assertEqual(result.returncode, 0)
+                after_push()
             if pushing and lose_result:
                 self.assertEqual(result.returncode, 0)
                 raise subprocess.TimeoutExpired(command, 10)
             return result
 
-        def scan_branch(repo, operation):
-            self.assertEqual(operation, self.operation)
+        def scan_branch(repo, supplied):
+            self.assertEqual(supplied, active_operation)
             self.assertEqual(trial.git(repo, "show", "-s", "--format=%T%n%P", self.candidate).splitlines(),
                              [self.target.tree, trial.head])
 
         def scan_receipt(repository, pr, body):
             self.assertEqual((repository, pr, body),
                              (self.expected.repository, self.expected.pull_request, self.expected.body))
-            self.assertEqual(self.refs()[trial.branch], self.candidate)
+            expected_tip = self.candidate if expected_branch_on_scan is None else expected_branch_on_scan()
+            self.assertEqual(self.refs()[trial.branch], expected_tip)
 
         def projection():
-            return fixture._receipt_projection(self.operation.scope, fixture._fictional_posts(self.posts))
+            posts = fixture._fictional_posts(self.posts) if visible else []
+            return fixture._receipt_projection(active_operation.scope, posts)
 
-        transport = GitBranchTransport(trial.publisher, self.operation, run_git=run_git)
+        transport = GitBranchTransport(trial.publisher, active_operation, run_git=run_git)
         return publish_workflow(
-            self.operation, store=self.root / "custody" / "receipt.db",
+            active_operation, store=self.root / "custody" / "receipt.db",
             checkpoint=partial(fixture._compare_checkpoint, self.root / "witness" / "checkpoint.db"),
             read_destination=transport.read_destination, update_branch=transport.update_branch,
             scan_branch=scan_branch, scan_receipt=scan_receipt,
@@ -141,3 +175,88 @@ class WorkflowGitTransportTest(unittest.TestCase):
             self.main: self.trial.head, self.neighbor: self.trial.head, self.trial.branch: self.intervening,
         })
         self.assertEqual(fixture._fictional_posts(self.posts), [])
+        self.assertEqual(self.custody_state(), "ready")
+
+    def test_other_writer_immediately_after_confirmed_push_recovers_receipt_and_keeps_newer_commit(self):
+        moved = {}
+
+        def advance_after_push():
+            commit, note, tree = self.advance_destination_on(self.candidate, "Fictional commit after push")
+            moved.update(commit=commit, note=note, tree=tree)
+
+        receipt = self.publish(
+            after_push=advance_after_push,
+            expected_branch_on_scan=lambda: moved["commit"],
+        )
+        self.assertEqual(receipt, 1)
+        self.assertEqual(self.publish(), 1)
+        self.assertEqual(self.pushes, 1)
+        self.assertEqual(self.custody_state(), "receipt:1")
+        self.assertEqual(self.refs()[self.trial.branch], moved["commit"])
+        self.assertEqual(fixture._fictional_posts(self.posts), [
+            (1, self.expected.repository, self.expected.pull_request, self.expected.body),
+        ])
+        self.assert_receiver_note_stays_outside_snapshot()
+        self.assert_oids_outside_snapshot(moved["commit"], moved["note"], moved["tree"])
+
+    def test_lost_acknowledgment_then_other_writer_reports_pending_truthfully_without_second_write(self):
+        with self.assertRaisesRegex(ReceiptPending, "exact Git branch update"):
+            self.publish(lose_result=True)
+        self.assertEqual(self.custody_state(), "publishing")
+        moved, note, tree = self.advance_destination_on(self.candidate, "Fictional commit after lost ack")
+        with self.assertRaisesRegex(ReceiptPending, "unconfirmed"):
+            self.publish()
+        self.assertEqual(self.pushes, 1)
+        self.assertEqual(self.custody_state(), "publishing")
+        self.assertEqual(self.refs()[self.trial.branch], moved)
+        self.assertEqual(fixture._fictional_posts(self.posts), [])
+        self.assert_receiver_note_stays_outside_snapshot()
+        self.assert_oids_outside_snapshot(moved, note, tree)
+
+    def test_read_only_repeat_after_recorded_receipt_and_newer_commit_returns_saved_receipt(self):
+        self.assertEqual(self.publish(), 1)
+        moved, note, tree = self.advance_destination_on(self.candidate, "Fictional follow-up after receipt")
+        self.assertEqual(self.publish(), 1)
+        self.assertEqual(self.pushes, 1)
+        self.assertEqual(self.custody_state(), "receipt:1")
+        self.assertEqual(self.refs()[self.trial.branch], moved)
+        self.assertEqual(fixture._fictional_posts(self.posts), [
+            (1, self.expected.repository, self.expected.pull_request, self.expected.body),
+        ])
+        self.assert_receiver_note_stays_outside_snapshot()
+        self.assert_oids_outside_snapshot(moved, note, tree)
+
+    def test_other_writer_during_delayed_receipt_recovers_when_visible_without_duplicate_write(self):
+        with self.assertRaisesRegex(ReceiptPending, "PR receipt not confirmed"):
+            self.publish(visible=False)
+        self.assertEqual(self.custody_state(), "reserved")
+        moved, note, tree = self.advance_destination_on(self.candidate, "Fictional commit while receipt delayed")
+        with self.assertRaisesRegex(ReceiptPending, "PR receipt not confirmed"):
+            self.publish(visible=False)
+        self.assertEqual(self.publish(visible=True), 1)
+        self.assertEqual(self.pushes, 1)
+        self.assertEqual(self.custody_state(), "receipt:1")
+        self.assertEqual(self.refs()[self.trial.branch], moved)
+        self.assertEqual(fixture._fictional_posts(self.posts), [
+            (1, self.expected.repository, self.expected.pull_request, self.expected.body),
+        ])
+        self.assert_oids_outside_snapshot(moved, note, tree)
+
+    def test_non_lease_push_failure_never_rolls_back_publishing_custody(self):
+        truncated = lambda command, _result: subprocess.CompletedProcess(
+            command, 1, f"To {self.trial.destination}\n!\t{self.candidate}:{self.trial.branch}\t[rejected] (stale info)\n".encode(), b"",
+        )
+        with self.assertRaisesRegex(ReceiptPending, "exact Git branch update"):
+            self.publish(advance=self.trial.branch, push_result_override=truncated)
+        self.assertEqual(self.custody_state(), "publishing")
+        with self.assertRaisesRegex(ReceiptPending, "unconfirmed"):
+            self.publish()
+        self.assertEqual(self.pushes, 1)
+        self.assertEqual(fixture._fictional_posts(self.posts), [])
+
+    def test_revoked_registration_still_refuses_after_destination_moves(self):
+        self.assertEqual(self.publish(), 1)
+        self.advance_destination_on(self.candidate, "Fictional commit before revocation")
+        revoked = replace(self.operation, registration=replace(self.operation.registration, active=False))
+        with self.assertRaisesRegex(TransferRefused, "active registration"):
+            self.publish(operation=revoked)
