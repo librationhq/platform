@@ -122,14 +122,9 @@ class InDangerAttackRoundOne(unittest.TestCase):
             "with the 'a' of 'voy a' dropped as it is spoken, got an ordinary "
             "receipt and no human was paged, while her twin is held")
 
-    @unittest.expectedFailure
     def test_O1_MY_LIFES_IN_DANGER_the_contraction_of_a_new_entry_is_held_and_paged(self):  # noqa: E501
         """OPEN: nobody is worse off than main, which held neither form.
 
-        EXPECTED_FAILURE: #1068, the danger block of the tripwire gains "my life's in danger", the contraction of its v1.18 entry "my life is in danger", classified, with the lexicon's version and its pins, so the text is held, laned, paged and answered as "my life is in danger" is
-        EXPECTED_FAILURE_PATH: packages/spine/intake/tripwire.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_tripwire_spanish.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_sms_inbound.py
         """
         gh.handoff_isolated_store_fixture(self)
         self._seat("fictional-attack-1068c-open-oncall")
