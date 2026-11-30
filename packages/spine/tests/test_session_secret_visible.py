@@ -72,8 +72,9 @@ BLANKS = (" ", "\t", "\n", "​", "﻿", " ",
 VISIBLE = ("fictional-visible-secret", "  fictional padded secret\n",
            "fictional​secret", "​x", "fictional-café")
 WRONG = b"fictional-wrong-key"
-#: The forged cookie's expiry: 2100-01-01 UTC, a constant, not a clock.
-FAR = 4102444800
+#: The forged cookie's expiry: 2100-01-01 UTC (47,482 days after the epoch),
+#: a constant, not a clock.
+FAR = 47482 * 86400
 
 #: The one line, whole, pinned here as text (importing it would pin nothing).
 BLANK_LINE = (
