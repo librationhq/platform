@@ -76,7 +76,18 @@ def _checkpoint_digest(binding, state):
     return hashlib.sha256(json.dumps([binding, state]).encode("utf-8")).hexdigest()
 
 
-def _advance(store, key, binding, checkpoint, *, transition=None, reserve_after=None, confirmed=None, adopt=False):
+def _is_publishing_state(state: str) -> bool:
+    return (
+        state == "publishing"
+        or re.fullmatch(r"publishing:(?:[2-9]|[1-9][0-9]{1,19})", state) is not None
+    )
+
+
+def _advance(
+    store, key, binding, checkpoint, *,
+    transition=None, start_publish=False, mark_published=False,
+    reserve_after=None, confirmed=None, adopt=False,
+):
     try:
         with closing(sqlite3.connect(store.absolute().as_uri() + "?mode=rw", uri=True)) as db:
             db.execute("PRAGMA synchronous = FULL")
@@ -86,7 +97,8 @@ def _advance(store, key, binding, checkpoint, *, transition=None, reserve_after=
                 raise ReceiptPending("publisher custody is missing the exact operation")
             _, state = row
             if not isinstance(state, str) or (
-                state not in {"ready", "publishing", "published", "reserved"}
+                state not in {"ready", "published", "reserved"}
+                and not _is_publishing_state(state)
                 and not re.fullmatch(r"receipt:[1-9][0-9]{0,19}", state)
             ):
                 raise ReceiptPending("publisher custody state is unknown")
@@ -98,6 +110,19 @@ def _advance(store, key, binding, checkpoint, *, transition=None, reserve_after=
                 if state not in allowed_from:
                     raise ReceiptPending("publisher custody state does not allow this transition")
                 next_state = target_state
+            elif start_publish:
+                if state == "ready":
+                    next_state = "publishing"
+                elif _is_publishing_state(state):
+                    attempt = 1 if state == "publishing" else int(state.removeprefix("publishing:"))
+                    next_state = f"publishing:{attempt + 1}"
+                    if not _is_publishing_state(next_state):
+                        raise ReceiptPending("publisher custody attempt counter overflowed")
+                else:
+                    raise ReceiptPending("publisher custody has already attempted the receipt")
+            elif mark_published:
+                if state == "ready" or _is_publishing_state(state):
+                    next_state = "published"
             elif reserve_after is not None:
                 if state not in {"ready", "published"}:
                     raise ReceiptPending("publisher custody has already spent the dispatch reservation")
@@ -202,21 +227,22 @@ def publish_workflow(
     if head == expected_head:
         verify_transfer(repo, **transfer)
         state = _advance(store, key, binding, checkpoint)
-        if state not in {"ready", "publishing"}:
+        if state != "ready" and not _is_publishing_state(state):
             raise ReceiptPending("publisher custody has already attempted the receipt")
         scan_branch(repo, operation)
-        was_ready = state == "ready"
-        if was_ready:
-            _advance(store, key, binding, checkpoint, transition=({"ready"}, "publishing"))
+        previous_state = _advance(store, key, binding, checkpoint, start_publish=True)
         try:
             update_branch(operation.request.transfer, candidate)
         except BranchUpdateRejected:
-            if was_ready:
-                _advance(store, key, binding, checkpoint, transition=({"publishing"}, "ready"))
+            if previous_state == "ready":
+                try:
+                    _advance(store, key, binding, checkpoint, transition=({"publishing"}, "ready"))
+                except ReceiptPending:
+                    raise ReceiptPending(
+                        "publisher custody advanced while this branch update was rejected"
+                    ) from None
             raise
-        post_state = _advance(store, key, binding, checkpoint)
-        if post_state in {"ready", "publishing"}:
-            _advance(store, key, binding, checkpoint, transition=({"ready", "publishing"}, "published"))
+        _advance(store, key, binding, checkpoint, mark_published=True)
         repo, head = read_destination()
         if head == expected_head:
             raise TransferRefused("destination readback differs from the exact published commit")
@@ -227,9 +253,7 @@ def publish_workflow(
 
     if head == candidate:
         verify_published_transfer(repo, **transfer, branch_confirmed=False)
-        state = _advance(store, key, binding, checkpoint)
-        if state in {"ready", "publishing"}:
-            _advance(store, key, binding, checkpoint, transition=({"ready", "publishing"}, "published"))
+        _advance(store, key, binding, checkpoint, mark_published=True)
         return record_publisher_receipt(
             repo, operation, store=store, checkpoint=checkpoint, graphql=graphql, rest_get=rest_get,
             post=post, scan_receipt=scan_receipt, branch_confirmed=False,
@@ -239,7 +263,7 @@ def publish_workflow(
     state = _advance(store, key, binding, checkpoint)
     if state == "ready":
         raise TransferRefused("destination branch is no longer at the expected head")
-    if state == "publishing":
+    if _is_publishing_state(state):
         raise ReceiptPending("destination branch moved while branch publication outcome was unconfirmed")
     return record_publisher_receipt(
         repo, operation, store=store, checkpoint=checkpoint, graphql=graphql, rest_get=rest_get,
