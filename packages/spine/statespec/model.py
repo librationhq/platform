@@ -275,6 +275,19 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
                        protect=Protect.IMPACT_ASSESSING),
     ))
     add(Action(
+        # Issue #546: the desk is not an axis of this tuple, so moving it
+        # moves nothing here; the guard is the whole of what the model
+        # says. Acknowledged work is refused by it (resolve past
+        # owner_assigned) and, where the manual route opened the track
+        # above an acknowledgment, by the store's assignment read
+        # (`route/apply.py::reroute`).
+        "reroute",
+        "§5.2 (issue #546): active · owner_assigned → itself — a named "
+        "operator moves unacknowledged work to another desk; no axis moves",
+        lambda s: s.base is Base.ACTIVE and s.resolve is Resolve.OWNER_ASSIGNED,
+        lambda s: _set(s),
+    ))
+    add(Action(
         "early_not_campus",
         "§5.9: received/understanding/triage_review/triaged → closed_not_campus "
         "(operator-ratified; reachable from triage too, cures B-10; terminal gate holds)",
@@ -841,6 +854,7 @@ REFINEMENT: dict[str, tuple[str, ...]] = {
     "routing_success": ("route.resolved",),
     "routing_exception": ("route.exception",),
     "manual_route": ("route.resolved",),
+    "reroute": ("route.resolved",),   # issue #546: an operator's desk change
     "early_not_campus": ("report.dispositioned",),
     "late_not_campus": ("report.dispositioned",),
     "merge": ("card.merged",),
