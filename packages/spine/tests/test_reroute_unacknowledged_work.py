@@ -1,0 +1,450 @@
+"""Issue #546: a named operator moves unacknowledged work to the right desk.
+
+A report the worker routed confidently to the wrong desk sat there until
+the stale sweep found it: `POST /cards/{id}/route` answers 409 on any card
+outside `routing_exception`, and the person-level `/assign` moves a seat,
+not the desk on record. This module drives the desk change through the
+console's own route, `POST /api/console/cards/{id}/reroute`, on cards the
+worker's beat really routed, and reads the outcome back through the
+console's reads and the sealed chain.
+
+THE WAYS IT CAN FAIL, named before the code (each has a test below):
+
+  F1  the act does not exist: the card stays on the wrong desk;
+  F2  the record does not name the operator, the reason and the new desk;
+  F3  the new seal drops the sealed `ack_deadline`: the stale arm falls back
+      to the card's birth age and an overdue card leaves the stale list;
+  F4  the new seal drops `reached` / `unknown_entities` / `graph_release`:
+      the work-order packet composed after it loses its locations;
+  F5  the unsent notice keeps the old desk;
+  F6  a signed notice is moved, changing a page people may have received;
+  F7  work a person acknowledged is moved (ruling 245 keeps that refusal),
+      including the card a manual route opened above an acknowledgment;
+  F8  a triaged, a routing-exception or a closed card is moved;
+  F9  a refusal writes something (a seal without a move, a notice without
+      a seal): every table's digest must be the same after it;
+  F10 the new desk is not checked: a name no release holds, the same desk,
+      another campus's desk, a conjectured seat or a place is accepted;
+  F11 a reason with nothing visible in it is accepted;
+  F12 a live person assignment of the old desk is left under the new desk
+      (decided here: refused; the person-level reassign is that act).
+
+The routes run as the application's `spine_app` role; the worker beats and
+the witnesses' reads use the test database's owner. Fictional data only.
+"""
+import os
+import pathlib
+import sys
+import unittest
+import uuid
+from datetime import timedelta
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+from psycopg import sql  # noqa: E402
+from psycopg.conninfo import make_conninfo  # noqa: E402
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+# A module, not its classes: a TestCase imported here would be run here too.
+from packages.spine.tests import test_living_loop as loop  # noqa: E402
+from packages.spine.understand.health_store import (  # noqa: E402
+    DbProviderHealth)
+from packages.spine.workorder.store import (  # noqa: E402
+    compose_packet, packet_sha256)
+
+T1, NOW, RELEASE = loop.T1, loop.NOW, loop.RELEASE
+HALL, DESK = loop.HALL, loop.DESK
+PW = loop.PW
+#: The seats (0092 seeds them): the dispatcher who moves the card, and the
+#: duty seat a card's work is handed to.
+DISPATCHER, ASSIGNEE = loop.SEAT, "r-okafor"
+#: The right desk: a duty seat of the release in force.
+DESK_B = "seat-loop-grounds"
+#: A conjectured seat: a node of the same release the routing views never
+#: show (`epistemic_class = hypothesis`, 0031's class gate).
+CONJECTURED = "seat-loop-conjectured"
+#: Another campus, holding a desk in a release of the SAME id.
+T2 = "00000000-0000-4000-8000-000000000546"
+ELSEWHERE = "seat-elsewhere-desk"
+REASON = "The grounds desk owns the outdoor lighting on this side of the hall."
+APP_DSN = make_conninfo(db_util.DSN, options="-c role=spine_app")
+
+
+class RerouteUnacknowledgedWork(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = APP_DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.app, cls.TestClient = app, TestClient
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (C2-1)',"
+                "'2026-08-13','the living-loop campus')", (RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s,'reroute-elsewhere',"
+                "'Elsewhere College',true)", (T2,))
+            for tenant in (T1, T2):
+                cur.execute(
+                    "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                    "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                    (tenant, RELEASE, ontology,
+                     '{"source":"synthetic fixture","ingestion_run":"r546"}'))
+            for tenant, node, kind, label, klass in (
+                    (T1, HALL, "space", "Loop Hall", "asserted_fact"),
+                    (T1, loop.ANNEX, "space", "Loop Annex", "asserted_fact"),
+                    (T1, DESK, "duty_seat", "Loop Facilities",
+                     "asserted_fact"),
+                    (T1, DESK_B, "duty_seat", "Loop Grounds",
+                     "asserted_fact"),
+                    (T1, CONJECTURED, "duty_seat", "Loop Conjecture",
+                     "hypothesis"),
+                    (T2, ELSEWHERE, "duty_seat", "Elsewhere Desk",
+                     "asserted_fact")):
+                # an inference carries its method, confidence and expiry
+                # (0036's and 0037's CHECKs)
+                fact = klass == "asserted_fact"
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance, method_model, confidence, "
+                    "expiry) VALUES (%s,%s,%s,%s,%s,%s,%s,"
+                    "'{\"source_document\":\"plan.pdf\"}',%s,%s,%s)",
+                    (tenant, RELEASE, ontology, node, kind, label, klass,
+                     None if fact else "stub-model",
+                     None if fact else 0.4,
+                     None if fact else NOW + timedelta(days=365)))
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) VALUES "
+                "(%s,%s,%s,'route_to',%s,%s,'asserted_fact',"
+                "'{\"source_document\":\"plan.pdf\"}',"
+                "'{\"issue_class\":\"utility.electric_power\"}')",
+                (T1, RELEASE, ontology, HALL, DESK))
+            for ref, endpoint in loop.EP.items():
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                    "entity_ref, relation, valid_from, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
+                    "'sis.housing',%s,%s)",
+                    (T1, ref, HALL, NOW - timedelta(days=30),
+                     NOW - timedelta(hours=1), NOW))
+                cur.execute(
+                    "INSERT INTO spine.member_contacts (tenant_id, "
+                    "member_ref, channel, endpoint, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
+                    "%s,%s)",
+                    (T1, ref, endpoint, NOW - timedelta(hours=1), NOW))
+            cur.execute("UPDATE spine.tenants SET timezone = %s "
+                        "WHERE tenant_id = %s", (loop.CAMPUS_TZ, T1))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    # ── the worker, the seats, and the reads a witness may use ──────────
+    def _beat(self, confident=False):
+        """ONE beat of the real worker at the story's past `NOW`: the
+        routing it does seals an `ack_deadline` already behind the
+        database's clock, so the stale arm is live from the first beat."""
+        mind = confident and worker.Understanding(
+            call=lambda step, prompt, on_progress: loop._confident(step),
+            prompts_for=loop._scripted_prompt,
+            model_for=lambda step: ("stub-model", "v0"),
+            taxonomy_release="issue-taxonomy/v0",
+            window_at=lambda now: "business_hours",
+            health=DbProviderHealth(
+                lambda: psycopg.connect(db_util.DSN, autocommit=True)))
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind or None,
+                          now=NOW)
+        self.assertEqual(out["errors"], {}, out)
+        return out
+
+    def _client(self, handle=DISPATCHER):
+        c = self.TestClient(self.app)
+        r = c.post("/api/console/session/login",
+                   json={"handle": handle, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+        return c
+
+    def _routed_card(self, text, reporter):
+        """A fictional report, admitted at the door and routed confidently
+        to `DESK` by the worker's own beat."""
+        r = self.TestClient(self.app).post(
+            "/api/reports", json={"reporter_ref": reporter,
+                                  "content_text": text})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["disposition"], "admitted", r.text)
+        card = r.json()["card_id"]
+        self._beat(confident=True)
+        self.assertEqual(self._tuple(card), ("active", "owner_assigned"))
+        self.assertEqual(self._route_seals(card)[-1]["owner_ref"], DESK)
+        return card
+
+    def _tuple(self, card):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, resolve FROM spine.cards WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            return cur.fetchone()
+
+    def _route_seals(self, card):
+        """The card's `route.resolved` payloads as staged, oldest first."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = "
+                        "'route.resolved' ORDER BY created_at, staging_seq",
+                        (T1, card))
+            return [p for (p,) in cur.fetchall()]
+
+    def _notices(self, client, card):
+        r = client.get(f"/api/console/cards/{card}/notices")
+        self.assertEqual(r.status_code, 200, r.text)
+        return {n["notice_id"]: (n["state"], n["owner_ref"])
+                for n in r.json()["notices"]}
+
+    def _open_stale(self, client, card):
+        r = client.get("/api/console/stale")
+        self.assertEqual(r.status_code, 200, r.text)
+        return [t["task_id"] for t in r.json()["tasks"]
+                if t["card_id"] == card
+                and t["kind"] == "card_waiting_owner_assigned"]
+
+    def _digest(self):
+        """Every table of the `spine` schema, each as one digest of all its
+        rows, read past row-level security."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT c.relname FROM pg_class c JOIN pg_namespace "
+                        "n ON n.oid = c.relnamespace WHERE n.nspname = "
+                        "'spine' AND c.relkind IN ('r','p') ORDER BY 1")
+            out = {}
+            for (name,) in cur.fetchall():
+                cur.execute(sql.SQL(
+                    "SELECT count(*), md5(coalesce(string_agg(x::text, '|' "
+                    "ORDER BY x::text), '')) FROM spine.{} x").format(
+                        sql.Identifier(name)))
+                out[name] = cur.fetchone()
+            return out
+
+    def _refused_whole(self, client, card, owner_ref, status=409):
+        before = self._digest()
+        r = client.post(f"/api/console/cards/{card}/reroute",
+                        json={"owner_ref": owner_ref, "reason": REASON})
+        self.assertEqual(r.status_code, status, r.text)
+        after = self._digest()
+        moved = sorted(t for t in before if before[t] != after.get(t))
+        self.assertEqual(moved, [], f"a refused desk change wrote to {moved}")
+        return r
+
+    # ── F1-F5: the desk moves, the record says who, the clock and the packet
+    #    stay the routing's ──────────────────────────────────────────────
+    def test_a_DISPATCHER_moves_UNACKNOWLEDGED_work_and_the_record_and_clock_follow(
+            self):
+        card = self._routed_card(
+            "The path lights behind Loop Hall are out along the north lawn.",
+            "loop-reporter-1@example.edu")
+        routed = self._route_seals(card)[-1]
+        d = self._client()
+        [draft] = [n for n, (state, owner) in self._notices(d, card).items()
+                   if state == "draft"]
+        self.assertEqual(self._notices(d, card)[draft], ("draft", DESK))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT packet_sha256 FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            [(drafted_sha,)] = cur.fetchall()
+        packet = compose_packet(self.conn, tenant_id=T1, card_id=card)
+        self.assertEqual(packet.locations, (HALL,))
+
+        # The card is already overdue: its sealed deadline is the story's
+        # past, so the first beat opened its stale task. A named human
+        # answers it, so only a NEW task can put the card back on the list.
+        [task] = self._open_stale(d, card)
+        r = d.post(f"/api/console/stale/{task}/resolve",
+                   json={"reason": "the desk is wrong; moving it now"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._open_stale(d, card), [])
+
+        r = d.post(f"/api/console/cards/{card}/reroute",
+                   json={"owner_ref": DESK_B, "reason": REASON})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._tuple(card), ("active", "owner_assigned"))
+
+        # F5: the unsent notice names the new desk.
+        self.assertEqual(self._notices(d, card)[draft], ("draft", DESK_B))
+
+        # F3: the next beat still lists the overdue card as stale.
+        self._beat()
+        self.assertEqual(len(self._open_stale(d, card)), 1,
+                         "the overdue card left the stale list after its "
+                         "desk changed: its sealed deadline was dropped")
+
+        # F2: the ledger shows one new route seal, a seat's, by name.
+        r = d.get(f"/api/console/cards/{card}/ledger")
+        self.assertEqual(r.status_code, 200, r.text)
+        seals = [e for e in r.json()["entries"]
+                 if e["literal"] == "route.resolved"]
+        self.assertEqual(len(seals), 2, seals)
+        self.assertEqual(
+            (seals[-1]["actor_type"], seals[-1]["actor_kind"],
+             seals[-1]["actor_ref"]), ("human", "seat", DISPATCHER))
+        self.assertLessEqual(
+            {"owner_ref", "override_reason", "rerouted_from", "ack_deadline",
+             "reached", "unknown_entities", "graph_release"},
+            set(seals[-1]["payload_keys"]))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.events WHERE event_id = "
+                        "%s", (seals[-1]["event_id"],))
+            sealed = cur.fetchone()[0]
+        self.assertEqual(
+            (sealed["owner_ref"], sealed["override_reason"],
+             sealed["rerouted_from"], sealed["ack_deadline"]),
+            (DESK_B, REASON, DESK, routed["ack_deadline"]))
+        self.assertNotIn("issue_class", sealed,
+                         "an operator naming a desk named a class")
+
+        # F4: the packet composed after the move is the one the work order
+        # was drafted with.
+        after = compose_packet(self.conn, tenant_id=T1, card_id=card)
+        self.assertEqual(after, packet)
+        self.assertEqual(packet_sha256(after), drafted_sha)
+        self.assertEqual(
+            {k: sealed[k] for k in ("reached", "unknown_entities",
+                                    "graph_release")},
+            {k: routed[k] for k in ("reached", "unknown_entities",
+                                    "graph_release")})
+
+    def test_a_SIGNED_notice_keeps_its_desk_while_the_card_moves(self):
+        """F6: only an unsent draft moves; a notice a named human signed
+        keeps the desk it was signed under."""
+        card = self._routed_card(
+            "Loop Hall's basement corridor has no power at the laundry.",
+            "loop-reporter-2@example.edu")
+        d = self._client()
+        [notice] = list(self._notices(d, card))
+        r = d.post(f"/api/console/notices/{notice}/approve",
+                   json={"reason": "the residents need to know"})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = d.post(f"/api/console/cards/{card}/reroute",
+                   json={"owner_ref": DESK_B, "reason": REASON})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._notices(d, card)[notice], ("approved", DESK))
+        self.assertEqual(self._route_seals(card)[-1]["owner_ref"], DESK_B)
+
+    # ── F7, F8, F9, F12: refused, and nothing written ──────────────────
+    def test_ACKNOWLEDGED_work_is_refused_and_nothing_is_written(self):
+        d = self._client()
+        card = self._routed_card(
+            "The stair lights in Loop Hall's east wing are dark.",
+            "loop-reporter-3@example.edu")
+        r = d.post(f"/api/console/cards/{card}/assign",
+                   json={"assignee_ref": ASSIGNEE, "ack_minutes": 30})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self._client(ASSIGNEE).post(
+            f"/api/console/assignments/{r.json()['assignment_id']}"
+            "/acknowledge", json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._tuple(card), ("active", "acknowledged"))
+        self._refused_whole(d, card, DESK_B)
+
+    def test_the_card_a_MANUAL_ROUTE_opened_above_an_acknowledgment_is_refused(
+            self):
+        """The #931 path: assigned and acknowledged while it waited in its
+        routing exception, then routed by hand, the card stands at
+        `(active, owner_assigned)` above an acknowledged assignment. The
+        tuple alone would admit it; the assignment refuses it."""
+        d = self._client()
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'routing_exception') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        r = d.post(f"/api/console/cards/{card}/assign",
+                   json={"assignee_ref": ASSIGNEE, "ack_minutes": 30})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self._client(ASSIGNEE).post(
+            f"/api/console/assignments/{r.json()['assignment_id']}"
+            "/acknowledge", json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = d.post(f"/api/console/cards/{card}/route",
+                   json={"owner_ref": DESK, "reason": "placed by hand"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._tuple(card), ("active", "owner_assigned"))
+        self._refused_whole(d, card, DESK_B)
+
+    def test_a_LIVE_person_assignment_of_the_old_desk_is_refused(self):
+        """F12, decided: a seat of the old desk was handed the work and has
+        not answered. Moving the desk under that person would leave them
+        assigned to another desk's card; the person-level reassign is the
+        act for them, so this one refuses."""
+        d = self._client()
+        card = self._routed_card(
+            "The bike shelter lights at Loop Hall flicker and go out.",
+            "loop-reporter-4@example.edu")
+        r = d.post(f"/api/console/cards/{card}/assign",
+                   json={"assignee_ref": ASSIGNEE, "ack_minutes": 30})
+        self.assertEqual(r.status_code, 200, r.text)
+        self._refused_whole(d, card, DESK_B)
+
+    def test_a_TRIAGED_an_EXCEPTED_and_a_CLOSED_card_are_refused(self):
+        d = self._client()
+        for base in ("triaged", "routing_exception", "closed_not_campus"):
+            with self.subTest(base=base):
+                with self.conn.cursor() as cur:
+                    cur.execute("INSERT INTO spine.cards (tenant_id, base) "
+                                "VALUES (%s,%s) RETURNING card_id",
+                                (T1, base))
+                    card = str(cur.fetchone()[0])
+                self._refused_whole(d, card, DESK_B)
+
+    # ── F10, F11: the desk and the reason are checked ──────────────────
+    def test_the_NEW_DESK_is_checked_against_the_release_in_force(self):
+        d = self._client()
+        card = self._routed_card(
+            "The entrance lamp at Loop Hall's south door is out.",
+            "loop-reporter-5@example.edu")
+        for name, desk in (("no release holds it", "seat-loop-nobody"),
+                           ("the same desk", DESK),
+                           ("another campus's desk", ELSEWHERE),
+                           ("a conjectured seat", CONJECTURED),
+                           ("a place, not a desk", HALL)):
+            with self.subTest(name):
+                self._refused_whole(d, card, desk)
+        # The control: the same card takes a desk the release holds.
+        r = d.post(f"/api/console/cards/{card}/reroute",
+                   json={"owner_ref": DESK_B, "reason": REASON})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_the_REASON_must_be_visible_and_the_SEAT_witnessed(self):
+        d = self._client()
+        card = self._routed_card(
+            "Loop Hall's loading dock floodlight is dead.",
+            "loop-reporter-6@example.edu")
+        for reason in ("​", "﻿‍", "   "):
+            with self.subTest(reason=repr(reason)):
+                before = self._digest()
+                r = d.post(f"/api/console/cards/{card}/reroute",
+                           json={"owner_ref": DESK_B, "reason": reason})
+                self.assertEqual(r.status_code, 422, r.text)
+                self.assertEqual(self._digest(), before)
+        r = self.TestClient(self.app).post(
+            f"/api/console/cards/{card}/reroute",
+            json={"owner_ref": DESK_B, "reason": REASON})
+        self.assertEqual(r.status_code, 401, r.text)
+        self._refused_whole(d, str(uuid.uuid4()), DESK_B, status=404)
+
+
+if __name__ == "__main__":
+    unittest.main()
