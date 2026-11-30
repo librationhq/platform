@@ -87,12 +87,9 @@ class TheHarnessRunsAStepAsGitHubRunsIt(unittest.TestCase):
                          "without pipefail: there the `group` step's refusal is lost in the pipe, the tier job goes on "
                          "unbound, and a group built on an entry not yet landed passes `road`")
 
-    @unittest.expectedFailure
     def test_a_pipe_after_the_verdict_is_run_as_githubs_unnamed_shell_runs_it(self):
         """The same reading, at the `road` job: piping `decide.py verdict` through `tee` makes `road` pass on GitHub with
         the attack it needs failed (on a pull request and on a group alike), while the harness says it fails.
-        EXPECTED_FAILURE: the harness of road.yml runs each `run:` step as GitHub runs a step that names no shell (`bash -e {0}`), or refuses a pipeline in a step
-        EXPECTED_FAILURE_PATH: road/test_checks.py
         """
         text = T.workflow("road.yml")
         self.assertEqual(text.count(VERDICT), 1)
