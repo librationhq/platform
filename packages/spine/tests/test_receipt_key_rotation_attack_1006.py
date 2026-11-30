@@ -89,7 +89,6 @@ class AKeyThatIsNotUtf8(unittest.TestCase):
         self.enterContext(mock.patch.dict(
             damper.BURST, {"window_seconds": 3600}))
 
-    @unittest.expectedFailure
     def test_O1_an_ACCEPTED_key_that_is_not_UTF8_never_closes_her_CURRENT_receipt(self):  # noqa: E501
         """OPEN. She files under {session S2, receipt key K2}, nothing
         accepted, and her page opens. Then `SPINE_RECEIPT_KEY_ACCEPTED`
@@ -106,8 +105,6 @@ class AKeyThatIsNotUtf8(unittest.TestCase):
         description's "every non-blank value is still used byte for
         byte" does not hold for it. PROPERTY: a receipt signed under the
         current key opens whatever the accepted variable holds.
-        EXPECTED_FAILURE: A receipt variable whose value is not UTF-8 is used byte for byte or counted as no key, so her receipt signed under the current key still opens (the condition: a byte that is not UTF-8 in the process environment, which nobody has said we support).
-        EXPECTED_FAILURE_PATH: packages/spine/api/receipt_door.py
         """
         tag = "o1-fictional-hall"
         filed = self.her.post("/api/reports", json={
