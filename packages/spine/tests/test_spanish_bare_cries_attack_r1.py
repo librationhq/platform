@@ -84,7 +84,6 @@ class SpanishCriesAttackRoundOne(unittest.TestCase):
             "AND card_id = %s AND literal = 'report.received'",
             (db_util.TENANT, card)).fetchone()[0]
 
-    @unittest.expectedFailure
     def test_F1_a_held_Spanish_cry_seals_its_verdict_under_a_label_whose_rule_held_it(self):  # noqa: E501
         """OPEN (nothing is deployed, so no sealed record outside a test
         carries the label yet; the condition is a campus that seals a
@@ -97,9 +96,6 @@ class SpanishCriesAttackRoundOne(unittest.TestCase):
         rule held a text it did not hold. The charge's decision 6 and the
         issue's cure both ask for the bump; the change declares it owed
         (`tripwire.py`, the DD-012 note above `RESERVED_WORD_VERSION`).
-        EXPECTED_FAILURE: #1068, the reserved-word label moves past v1.15 with its pin in test_sms_inbound (the bare-HELP witness), so a held Spanish cry seals a label whose rule held it
-        EXPECTED_FAILURE_PATH: packages/spine/intake/tripwire.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_sms_inbound.py
         """
         gh.handoff_isolated_store_fixture(self)
         numbers = ("+12015550193", "+12015550194", "+12015550195",
