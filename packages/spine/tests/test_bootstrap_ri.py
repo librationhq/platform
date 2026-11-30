@@ -544,15 +544,19 @@ class BootstrapBoundary(unittest.TestCase):
         for the held backend to leave, at a moment the test controls, the
         server's own record must show that backend running the hold
         (`_confirm_hold`); a run where it did not proves nothing and fails.
-        Then, as on main before #991, a read made BY THE WAIT ITSELF
-        (`_clients_on`) must see that backend present: a wait that does not
-        read the server, and only sleeps past the hold, fails.
+        Then only the reads made BY THE WAIT for that backend count (its
+        `_clients_on`; a later wait's reads do not): one of them must have
+        seen the backend present, and the last of them, the read the wait
+        returned on, must have seen it gone. A wait that does not read the
+        server and only sleeps past the hold fails, and so does a wait that
+        reads it present once and then sleeps past the hold. For the relay,
+        the hold's write must have run under HOLD_WRITE_BOUND_S.
         `sent_query` replaces the hold's text on the wire, only for the
         self-check's own witness. Returns the confirmation."""
         query = f'SELECT pg_catalog.pg_sleep({self.HOLD_S})'
         payload = sent_query or query
         wire = b'Q' + (len(payload) + 5).to_bytes(4, 'big') + payload.encode() + b'\0'
-        held = {'tried': False, 'sent': False, 'at': None, 'error': None}
+        held = {'tried': False, 'sent': False, 'at': None, 'error': None, 'bound': None}
         confirmed, looked = [], []
         # #991: the relay's upstream is shut by two threads (the relay's own
         # end and the fixture's exit). The hold used to be marked sent before
@@ -575,6 +579,8 @@ class BootstrapBoundary(unittest.TestCase):
                         except OSError as exc:  # close_all swallows it: keep its cause
                             held['error'] = repr(exc)
                             raise
+                        # the bound the write just ran under, read from the socket itself
+                        held['bound'] = socket.socket.gettimeout(self)
                         held['sent'] = True
                     socket.socket.shutdown(self, how)
 
@@ -601,19 +607,24 @@ class BootstrapBoundary(unittest.TestCase):
         module = sys.modules[__name__]
         real_wait = module._await_sole_client
         real_read = module._clients_on
-        present = []
+        present, waiting = [], []
 
         def observed_read(*args, **kwargs):
             clients = real_read(*args, **kwargs)
-            if confirmed:
+            if waiting:  # a read by the wait for the confirmed backend
                 present.append(bool(set(confirmed) & set(clients)))
             return clients
 
         def confirmed_wait(pids, what, executor=None):
-            if held['sent'] and not looked:  # one confirmation, at the first wait after the hold
-                looked.append(sorted(pids))
-                confirmed.extend(self._confirm_hold(pids, query, held['at'], which))
-            return real_wait(pids, what, executor)
+            if not (held['sent'] and not looked):
+                return real_wait(pids, what, executor)
+            looked.append(sorted(pids))  # one confirmation, at the first wait after the hold
+            confirmed.extend(self._confirm_hold(pids, query, held['at'], which))
+            waiting.append(True)
+            try:
+                return real_wait(pids, what, executor)
+            finally:
+                waiting.clear()
         with mock.patch.object(socket, 'create_connection', create_connection), \
                 mock.patch.object(psycopg.Connection, 'close', close), \
                 mock.patch.object(module, '_await_sole_client', confirmed_wait), \
@@ -624,12 +635,20 @@ class BootstrapBoundary(unittest.TestCase):
                 self.fail(f'a bridge ran while the held {which} backend was still connected '
                           f'(the server showed it holding: {confirmed}): {exc}')
         self.assertTrue(held['sent'], f'the {which} hold was never put on the wire: {held["error"]}')
+        if which == 'relay':
+            self.assertEqual(held['bound'], HOLD_WRITE_BOUND_S,
+                             'the relay hold was written under a socket timeout of '
+                             f'{held["bound"]!r}, not HOLD_WRITE_BOUND_S: a peer that stops '
+                             'reading would block the write with no end')
         self.assertTrue(confirmed,
                         f'the server never showed the held {which} backend running the hold '
                         'before the wait for it to leave: the hold proved nothing')
         self.assertTrue(any(present),
                         f'the wait never read the held {which} backend {confirmed} present after the '
                         'server showed it holding: it did not wait for that backend to leave')
+        self.assertFalse(present[-1],
+                         f'the wait returned on a read that still showed the held {which} backend '
+                         f'{confirmed} present: it did not wait for that backend to leave')
         return confirmed
 
     def _confirm_hold(self, pids, query, sent_at, which):
@@ -725,3 +744,111 @@ class HoldWrite(unittest.TestCase):
         writer.join(5)
         self.assertFalse(writer.is_alive(), 'the bounded write did not end within 5 s')
         self.assertEqual(outcome[0][0], 'timeout', outcome)
+
+    def test_the_hold_write_bound_is_a_finite_number_of_seconds_inside_the_wait_bound(self):
+        """#991: the bound itself. The relay witness compares the socket's
+        timeout during the hold's write to HOLD_WRITE_BOUND_S, so a bound of
+        None would pass it. It must be a finite number of seconds above zero,
+        and below BACKEND_EXIT_BOUND_S, the time the confirmation has from
+        the moment taken just before the write."""
+        self.assertIn(type(HOLD_WRITE_BOUND_S), (int, float), repr(HOLD_WRITE_BOUND_S))
+        self.assertTrue(0 < HOLD_WRITE_BOUND_S < BACKEND_EXIT_BOUND_S, repr(HOLD_WRITE_BOUND_S))
+
+
+# #991: the waits the relay witness must refuse. Each reads the database only
+# while the relay witness it is given to runs, on the database that witness's
+# own setUp builds (`start_db`), never on one another class left.
+
+def _until_gone(pids, what):
+    """A read the witness does not observe: poll the server's own record
+    until `pids` have left the test's database."""
+    datname = db_util.DSN.rsplit('/', 1)[1]
+    deadline = time.monotonic() + BACKEND_EXIT_BOUND_S
+    with db_util._admin() as watch:
+        while watch.execute(
+                "SELECT count(*) FROM pg_catalog.pg_stat_activity "
+                "WHERE datname = %s AND pid = ANY(%s)",
+                (datname, list(pids))).fetchone()[0]:
+            if time.monotonic() >= deadline:
+                raise RunnerTooSlow(
+                    f'RunnerTooSlow: {what} (backend {sorted(pids)}) was still '
+                    f'connected after {BACKEND_EXIT_BOUND_S}s')
+
+
+def _a_wait_the_witness_does_not_see(real_wait):
+    """Waits for `pids` to leave through `_until_gone`, then returns through
+    the real wait, whose reads see them gone."""
+    def wait(pids, what, executor=None):
+        _until_gone(pids, what)
+        return real_wait(pids, what, executor)
+    return wait
+
+
+def _a_wait_that_saw_another_client(real_wait, saw):
+    """Lets `pids` leave unseen, then reads through `_clients_on` while a
+    client of its own is connected (recording in `saw` whether the read
+    showed it), lets that client leave unseen, and returns through the real
+    wait."""
+    datname = db_util.DSN.rsplit('/', 1)[1]
+
+    def wait(pids, what, executor=None):
+        _until_gone(pids, what)
+        other = psycopg.connect(db_util.DSN, autocommit=True)
+        try:
+            with db_util._admin() as watch:
+                saw.append(other.info.backend_pid in _clients_on(watch, datname))
+        finally:
+            other_pid = other.info.backend_pid
+            other.close()
+        _until_gone([other_pid], 'the wait\'s own other client')
+        return real_wait(pids, what, executor)
+    return wait
+
+
+class TheRelayWitnessFails(unittest.TestCase):
+    """#991: witnesses of the held relay witness, each run with one part
+    of it made to do what the witness exists to refuse."""
+
+    def _run_relay_witness(self, **patches):
+        result = unittest.TestResult()
+        with mock.patch.multiple(sys.modules[__name__], **patches):
+            unittest.TestSuite([BootstrapBoundary(
+                'test_the_retry_waits_for_the_relay_backend_the_server_holds')]).run(result)
+        self.assertEqual(result.errors, [])
+        self.assertEqual(len(result.failures), 1, result.failures)
+        return result.failures[0][1]
+
+    def test_a_hold_written_with_no_bound(self):
+        """The hold's write made with no timeout on the socket, as a call
+        site put back to a blocking `sendall` would make it: the relay
+        witness must fail it, naming the bound."""
+        def a_write_with_no_bound(sock, data, timeout):
+            socket.socket.settimeout(sock, None)
+            socket.socket.sendall(sock, data)
+        self.assertIn('not HOLD_WRITE_BOUND_S',
+                      self._run_relay_witness(_write_bounded=a_write_with_no_bound))
+
+    def test_a_wait_whose_reads_never_saw_the_held_backend(self):
+        """This wait waits for the held backend to leave through a read of
+        its own, which the witness does not observe, and only then makes the
+        reads the witness observes (the real wait's, which see the backend
+        gone). The relay witness must fail it for that reason: none of the
+        reads the wait made through `_clients_on` saw the held backend
+        present. Weakening that assertion to "the wait made a read" would
+        pass this wait. Its unseen read ends on the server's own record,
+        never on a sleep, so it ends when the backend has left, at any speed
+        of the runner inside BACKEND_EXIT_BOUND_S."""
+        wait = _a_wait_the_witness_does_not_see(sys.modules[__name__]._await_sole_client)
+        self.assertIn('the wait never read the held relay backend',
+                      self._run_relay_witness(_await_sole_client=wait))
+
+    def test_a_wait_that_read_another_client_present_not_the_held_backend(self):
+        """Present means the held backend, never any client: a wait whose
+        only read that showed a client showed one of its own, after the held
+        backend had left. The relay witness must fail it: no read of the
+        wait saw the held backend."""
+        saw = []
+        wait = _a_wait_that_saw_another_client(sys.modules[__name__]._await_sole_client, saw)
+        self.assertIn('the wait never read the held relay backend',
+                      self._run_relay_witness(_await_sole_client=wait))
+        self.assertTrue(saw and all(saw), f'the read never saw the other client: {saw}')
