@@ -385,6 +385,28 @@ class RouteDeadlineOneClock(_Campus):
             with self.conn.cursor() as cur:
                 cur.execute("RESET TIME ZONE")
 
+    def test_a_clock_in_the_SECOND_repeated_hour_is_past_a_deadline_in_the_FIRST(self):
+        """F8 across the repeated hour itself (round three): the deadline is
+        01:30 in the hour's first pass (-07:00) and the beat's clock is 01:10
+        in its second (-08:00), forty minutes later as instants. Compared as
+        the session zone's local readings, 01:10 is before 01:30 and the card
+        would wait; compared as instants, its window has passed."""
+        summer = timezone(timedelta(hours=-7))
+        winter = timezone(timedelta(hours=-8))
+        t0 = datetime(2025, 11, 2, 1, 10, tzinfo=summer)
+        later = datetime(2025, 11, 2, 1, 10, tzinfo=winter)
+        with self.conn.cursor() as cur:
+            cur.execute("SET TIME ZONE 'America/Los_Angeles'")
+        try:
+            card, b0, deadline = self._route_on(t0)
+            self.assertGreater(later, deadline)
+            self._assert_quiet(card, b0, "the routing beat")
+            self._assert_overdue_once(card, self._beat(now=later), deadline,
+                                      "01:10 in the second pass of the hour")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("RESET TIME ZONE")
+
     # -- F5: the started worker, which passes no clock ----------------------
 
     def test_a_STARTED_beat_that_passes_no_clock_pages_a_card_whose_window_has_passed(self):
