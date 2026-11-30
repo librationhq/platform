@@ -399,21 +399,30 @@ class RerouteUnacknowledgedWork(unittest.TestCase):
         self._refused_whole(d, card, DESK_B)
 
     def test_a_TRIAGED_an_EXCEPTED_and_a_CLOSED_card_are_refused(self):
-        """F8, and the tuple's own half of F7: an `(active, acknowledged)`
-        card is refused by the statespec's guard even with no assignment
-        row for the store's read to find."""
         d = self._client()
-        for base, resolve in (("triaged", "none"),
-                              ("routing_exception", "none"),
-                              ("closed_not_campus", "none"),
-                              ("active", "acknowledged")):
-            with self.subTest(base=base, resolve=resolve):
+        for base in ("triaged", "routing_exception", "closed_not_campus"):
+            with self.subTest(base=base):
                 with self.conn.cursor() as cur:
-                    cur.execute("INSERT INTO spine.cards (tenant_id, base, "
-                                "resolve) VALUES (%s,%s,%s) "
-                                "RETURNING card_id", (T1, base, resolve))
+                    cur.execute("INSERT INTO spine.cards (tenant_id, base) "
+                                "VALUES (%s,%s) RETURNING card_id",
+                                (T1, base))
                     card = str(cur.fetchone()[0])
                 self._refused_whole(d, card, DESK_B)
+
+    def test_the_TUPLE_refuses_a_track_past_owner_assigned_by_itself(self):
+        """The tuple's own half of F7. Production reaches
+        `(active, acknowledged)` only beside an acknowledged assignment, so
+        the store's assignment read would refuse it too; here the routed
+        card's track is moved with no assignment row at all, so the only
+        refusal left is the statespec's guard and the engine's CAS."""
+        d = self._client()
+        card = self._routed_card(
+            "The lamp over Loop Hall's west bench path is out.",
+            "loop-reporter-7@example.edu")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET resolve = 'acknowledged' "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, card))
+        self._refused_whole(d, card, DESK_B)
 
     # ── F10, F11: the desk and the reason are checked ──────────────────
     def test_the_NEW_DESK_is_checked_against_the_release_in_force(self):
