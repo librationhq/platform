@@ -2,8 +2,8 @@
 
 Four processes and nothing in-process between them: the API (`uvicorn` on a listener this test hands over), the SMS
 provider fake (`sms_provider_fake.py`), the email provider fake (`email_provider_fake.py`, its own ledger), and the
-worker, started the supported way (`python -m packages.spine.worker --once`) with nothing but the two fakes' PORTS in
-its environment. A signed-in seat approves the notice (and throws the freeze) over HTTP to the started API. What
+worker, started the supported way (`python -m packages.spine.worker --once`) with the two fakes' PORTS in its
+environment and the session secret the API holds (a deploy hands both runtimes the same one; E17 starts it without). A signed-in seat approves the notice (and throws the freeze) over HTTP to the started API. What
 happened is read where a stranger would read it: each fake's ledger, the database's rows and seals, and the worker's
 own output. Where the point is one organ's rule rather than the process (the address wall, the campus enclosure, a
 provider nothing answers for, a worker's successor), the witness drives `worker.beat` in this process with the
@@ -24,6 +24,18 @@ The failures this slice names, each witnessed below:
 - E11. With only the SMS port set, the boot line changes or an email row is minted.
 - E12. An email port that is not a port, or an email port without the SMS port, boots silently.
 - E13. A worker killed mid-email leaves her to be emailed twice by its successor.
+- E14. A provider answering 5xx or 429 is taken as a refusal, a 307 as anything but one, or an address that is not
+  one address (a comma pair) passes the wall.
+
+Round two (the attacker's R1 to R5, each driven here WITH the deploy's session secret, so the email wire starts):
+
+- E15. An email wire that is down keeps a text from a working SMS wire (R1), or an SMS wire that is down keeps an
+  email from a working email wire (R4).
+- E16. A stalling email provider spends the beat's budget before the texts (R2).
+- E17. An emailed opt-out link is one the started API does not honour (R3), or, with no session secret, the email
+  wire starts anyway.
+- E18. A resident whose only leg is an email no pass can drive (the email wire taken away) is held without a human
+  (R5).
 
 **NO WAIT HERE MUST OUTLAST ANYTHING.** Each process is waited for by its exit or for a STATE (the API's health
 answer, a fake's "ready" line, a row in a fake's ledger). The successor's clock is passed in.
@@ -35,6 +47,7 @@ domain, outside the register), area code 415 and `555 01xx` numbers, a placehold
 import json
 import os
 import pathlib
+import re
 import signal
 import socket
 import subprocess
@@ -67,6 +80,12 @@ DEADLINE = "no complete answer within the deadline"
 ENDED = "the connection ended without a complete answer"
 NOT_REACHED = "not attempted: the provider could not be reached"
 NO_ID = "an accepting answer without a message id"
+NO_SEAM = "not attempted: no wire for this channel was held for longer than the bound"
+SESSION_SECRET = "SPINE_SESSION_SECRET"
+KEY = "fictional-started-session-secret"
+KEYLESS = ("worker: wires — sms (the loopback provider fake), email (not started: SPINE_SESSION_SECRET is unset, so "
+           "the API could not honour the opt-out link each email carries)")
+STOP_LINK = re.compile(r"/stop-email/([A-Za-z0-9_-]+)")
 #: Short deadlines for the in-process adapter: a black-holed connect costs half a second, not five.
 FAST = {"connect_seconds": 0.5, "total_seconds": 1.5}
 
@@ -74,6 +93,15 @@ FAST = {"connect_seconds": 0.5, "total_seconds": 1.5}
 def _asm(*parts):
     """A shape assembled at run time, so the tree's fictional-data scans never see it whole."""
     return "".join(parts)
+
+
+def _dead_port() -> int:
+    """A loopback port that was free a moment ago and that nothing listens on: a wire that is down."""
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    return port
 
 
 class Recording:
@@ -110,7 +138,7 @@ class StartedWorkerEmails(unittest.TestCase):
         try:
             cls.api = cls._spawn("api", [sys.executable, "-m", "uvicorn", "packages.spine.api.app:app", "--fd",
                                          str(listener.fileno()), "--no-access-log"],
-                                 env={**cls.env, "SPINE_SESSION_SECRET": "fictional-started-session-secret"},
+                                 env={**cls.env, SESSION_SECRET: KEY},
                                  pass_fds=(listener.fileno(),))
             cls.client = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10, trust_env=False)
             cls.addClassCleanup(cls.client.close)
@@ -171,12 +199,14 @@ class StartedWorkerEmails(unittest.TestCase):
         from packages.spine.notify.ses_shape import SesShapedEmail
         return SesShapedEmail(port=port, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.EMAIL_SENDER, **FAST)
 
-    def start_worker(self, name, ports):
-        env = {**self.env, **{k: str(v) for k, v in ports.items()}}
+    def start_worker(self, name, ports, *, key=True):
+        """The worker with the fakes' ports and, as a deploy hands it to both runtimes, the API's session secret
+        (`key=False`: without it)."""
+        env = {**self.env, **({SESSION_SECRET: KEY} if key else {}), **{k: str(v) for k, v in ports.items()}}
         return self._spawn(name, [sys.executable, "-m", "packages.spine.worker", "--once"], env=env)
 
-    def run_worker(self, name, ports, *, status=0):
-        child = self.start_worker(name, ports)
+    def run_worker(self, name, ports, *, status=0, key=True):
+        child = self.start_worker(name, ports, key=key)
         self.assertEqual(child.wait(timeout=180), status, self._said(name))
         said = self._said(name)
         beats = [json.loads(line.split("beat: ", 1)[1]) for line in said.splitlines()
@@ -261,8 +291,13 @@ class StartedWorkerEmails(unittest.TestCase):
         self.assertEqual(rows[fay][:2], ("outcome_ambiguous", ENDED))
         tokens = self.page_tokens(notice)
         self.assertIn(f"/n/{tokens[ada]}", held[mail[ada]]["body"])
-        self.assertIn("/stop-email/", held[mail[ada]]["body"])
         self.assertTrue(held[mail[ada]]["subject"])
+        # E17: every emailed opt-out link is one the started API honours (its confirm page), and Ada's stops.
+        links = {r["to_address"]: STOP_LINK.findall(r["body"] or "") for r in ledger}
+        self.assertEqual({len(found) for found in links.values()}, {1}, "an email without exactly one opt-out link")
+        self.assertEqual({a: self.client.get(f"/stop-email/{found[0]}").status_code for a, found in links.items()},
+                         dict.fromkeys(links, 200))
+        self.assertEqual(self.client.post(f"/stop-email/{links[mail[ada]][0]}").status_code, 200)
         with self.conn.cursor() as cur:
             cur.execute("SELECT DISTINCT payload->>'wire' FROM spine.event_staging WHERE tenant_id = %s "
                         "AND literal = 'delivery.state_changed' AND payload->>'channel' = 'email'", (T1,))
@@ -323,7 +358,7 @@ class StartedWorkerEmails(unittest.TestCase):
         from packages.spine.notify import budget, ses_shape, wires
         from packages.spine.notify.send import SEND_UNKNOWN_SECONDS
         self.assertLess(budget.SEND_BUDGET_SECONDS + ses_shape.EMAIL_TOTAL_SECONDS, SEND_UNKNOWN_SECONDS)
-        env = {SMS_PORT: "47123", EMAIL_PORT: "47124"}
+        env = {SMS_PORT: "47123", EMAIL_PORT: "47124", SESSION_SECRET: KEY}
         sms, email, line = wires.assemble(env)
         self.assertIsInstance(email, ses_shape.SesShapedEmail)
         with mock.patch.object(ses_shape, "EMAIL_TOTAL_SECONDS", 30.0), self.assertRaises(SystemExit) as no:
@@ -371,6 +406,29 @@ class StartedWorkerEmails(unittest.TestCase):
         self.beat(self.adapter(held.getsockname()[1]))
         self.assertEqual(wc.rows(self.conn, notice, "email")[jo][:2], ("queued", NOT_REACHED))
 
+    def test_d_d_a_5xx_or_429_is_AMBIGUOUS_a_307_is_REFUSED_and_a_comma_pair_never_reaches_the_wire(self):
+        """E14, at the beat. Mo's provider answers 500 after taking the request, Ned's 429, Oz's 307: a 500 and a
+        429 may follow processing, so each is `outcome_ambiguous` (resent once after the window, never failed);
+        a 307 is a refusal. Pia's contact is two fictional addresses joined by a comma: not ONE address, so the
+        wall refuses it before a byte and the fake never sees it."""
+        mo, ned, oz, pia = (self.letters(n) for n in ("mo", "ned", "oz", "pia"))
+        pair = _asm(pia, "@example.edu,", pia, "@example.org")
+        notice, _ = self.approved({mo: {"sms": False, "email": wc.email_of(mo)},
+                                   ned: {"sms": False, "email": wc.email_of(ned)},
+                                   oz: {"sms": False, "email": wc.email_of(oz)}, pia: {"sms": False, "email": pair}})
+        inbox = self.mail_fake({wc.email_of(mo): "server_error", wc.email_of(ned): "throttle",
+                                wc.email_of(oz): "redirect"})
+        self.beat(self.adapter(inbox.port))
+        rows = wc.rows(self.conn, notice, "email")
+        self.assertEqual({who: rows[who][:2] for who in (mo, ned, oz, pia)},
+                         {mo: ("outcome_ambiguous", "provider error after the request: HTTP 500"),
+                          ned: ("outcome_ambiguous", "throttled by the provider, outcome not certain: HTTP 429"),
+                          oz: ("failed", "refused by the provider: HTTP 307"), pia: ("failed", OUTSIDE)})
+        received = [r["to_address"] or "" for r in inbox.rows()]
+        self.assertEqual(sorted(a for a in received if a in (wc.email_of(mo), wc.email_of(ned), wc.email_of(oz))),
+                         sorted((wc.email_of(mo), wc.email_of(ned), wc.email_of(oz))))
+        self.assertFalse(any(pia in a for a in received), "the comma pair reached the wire")
+
     def test_e_a_worker_KILLED_mid_email_leaves_her_sending_and_its_successor_never_emails_her_twice(self):
         """E13. The fake holds her request unanswered; once its ledger shows it (a state, not a sleep), the
         started worker is killed. Her row is `sending`. A successor beat whose send clock is past the 60 s sweep
@@ -410,6 +468,75 @@ class StartedWorkerEmails(unittest.TestCase):
         self.assertIn("FREEZE", json.dumps(beats[0]["dispatch"]["refused"]), said)
         self.assertEqual(wc.rows(self.conn, notice, "email"), {})
         self.assertEqual((inbox.connections(), sms.connections()), (0, 0))
+
+    # ── round two: the attacker's R1 to R5, with the session secret a deploy hands both runtimes ──
+    def test_g_WITHOUT_the_session_secret_no_email_wire_starts_and_every_text_still_goes(self):
+        """E17 (R3). The email port is set and the session secret is not: any opt-out link this worker signed
+        would stop nothing, so it starts no email wire and its boot line names the variable. It still boots, and
+        Gil is texted: a missing secret costs the email channel, never the texts. No email row is minted and the
+        listening email fake took no connection."""
+        gil = self.letters("gil")
+        notice, _ = self.approved({gil: {"email": wc.email_of(gil)}})
+        sms, inbox = self.sms_fake(), self.mail_fake()
+        said, beats, boot = self.run_worker("keyless", {SMS_PORT: sms.port, EMAIL_PORT: inbox.port}, key=False)
+        self.assertEqual(boot, [KEYLESS], said)
+        self.assertEqual(wc.rows(self.conn, notice)[gil][0], "dispatched")
+        self.assertEqual(wc.rows(self.conn, notice, "email"), {})
+        self.assertEqual((inbox.rows(), inbox.connections()), ([], 0))
+
+    def test_h_a_wire_that_is_DOWN_never_holds_back_the_OTHER_channel(self):
+        """E15 (R1, R4). First the email wire is down (a port nothing listens on): Amy (a number and an address)
+        and Ben (a number) are both texted on the beat, and only Amy's email waits, `queued`, saying its own wire
+        could not be reached. Then the SMS wire is down: Bea, whose only contact is an address, is emailed on the
+        beat, and only Cy's text waits."""
+        amy, ben, bea, cy = (self.letters(n) for n in ("amy", "ben", "bea", "cy"))
+        notice, phones = self.approved({amy: {"email": wc.email_of(amy)}, ben: {}})
+        sms = self.sms_fake()
+        said, beats, boot = self.run_worker("email-down", {SMS_PORT: sms.port, EMAIL_PORT: _dead_port()})
+        self.assertEqual(boot, [BOTH_WIRED], said)
+        self.assertEqual(sorted(set(phones.values()) - {r["to_number"] for r in sms.rows()}), [])
+        self.assertEqual(wc.rows(self.conn, notice, "email")[amy][:2], ("queued", NOT_REACHED))
+
+        notice, _ = self.approved({cy: {}, bea: {"sms": False, "email": wc.email_of(bea)}})
+        inbox = self.mail_fake()
+        said, beats, boot = self.run_worker("sms-down", {SMS_PORT: _dead_port(), EMAIL_PORT: inbox.port})
+        self.assertEqual(boot, [BOTH_WIRED], said)
+        self.assertIn(wc.email_of(bea), [r["to_address"] for r in inbox.rows()])
+        self.assertEqual(wc.rows(self.conn, notice, "email")[bea][0], "dispatched")
+        self.assertEqual(wc.rows(self.conn, notice)[cy][:2], ("queued", NOT_REACHED))
+
+    def test_i_a_STALLING_email_provider_never_keeps_a_text_out_of_the_beat(self):
+        """E16 (R2). Amy, Ben and Cal each hold a number and an address; the email fake reads every request and
+        never answers. Every text goes on this one beat: the pass hands every text to the wire before any email,
+        so the stalled emails spend only what is left of the budget."""
+        people = {who: {"email": wc.email_of(who)} for who in (self.letters(n) for n in ("amy", "ben", "cal"))}
+        notice, phones = self.approved(people)
+        sms = self.sms_fake()
+        inbox = self.mail_fake({wc.email_of(who): "stall" for who in people})
+        said, beats, boot = self.run_worker("email-stalls", {SMS_PORT: sms.port, EMAIL_PORT: inbox.port})
+        self.assertEqual(boot, [BOTH_WIRED], said)
+        self.assertEqual(sorted(set(phones.values()) - {r["to_number"] for r in sms.rows()}), [])
+
+    def test_j_an_email_NO_pass_can_drive_fails_at_the_bound_and_her_human_is_asked(self):
+        """E18 (R5). Eva's only contact is an address. A started worker with the email wire down mints her email
+        row and leaves it `queued`. The email wire is then taken away (a worker with no email seam: here
+        `worker.beat`, its clocks passed in, counted from her row). Five minutes on, her row is still owed; past
+        the ten-minute bound it is failed in fixed words, no wire named, and her follow-up is open."""
+        eva = self.letters("eva")
+        notice, _ = self.approved({eva: {"sms": False, "email": wc.email_of(eva)}})
+        sms = self.sms_fake()
+        said, beats, boot = self.run_worker("email-owed", {SMS_PORT: sms.port, EMAIL_PORT: _dead_port()})
+        self.assertEqual(boot, [BOTH_WIRED], said)
+        born = wc.rows(self.conn, notice, "email")[eva][4]
+        for minutes, expected in ((5, ("queued", NOT_REACHED)), (120, ("failed", NO_SEAM))):
+            later = born + timedelta(minutes=minutes)
+            out = worker.beat(self.conn, tenant_id=T1, adapter=Recording(), email_adapter=None, now=later,
+                              send_clock=later)
+            for organ in ("lifecycle", "dispatch", "last_inch"):
+                self.assertNotIn(organ, out["errors"], out["errors"])
+            self.assertEqual(wc.rows(self.conn, notice, "email")[eva][:2], expected, minutes)
+        self.assertTrue(any(is_open for _, is_open in wc.tasks(self.conn, notice).get(eva, [])),
+                        "past the bound she has no email and no open follow-up")
 
 
 if __name__ == "__main__":
