@@ -37,7 +37,11 @@ Failure modes, each with its witness below:
 (7) a web report naming the danger is left unheld although the tripwire
     serves the web, or is treated otherwise than a web fire report (test 8);
 (8) the reserved-word rule, not the lexicon, holds the sentence, or the
-    lexicon's verdict is sealed under another label (tests 1 to 3).
+    lexicon's verdict is sealed under another label (tests 1 to 3);
+(9) a sentence is filed as an exact word (its tail closed, so "PELIGROOO"
+    is missed) or in a class list (self-harm, sexual violence) whose own
+    screens are owed (R218) and would one day answer a person harmed by
+    someone else as a person harming herself (test 9).
 
 Through the public entries only: `POST /webhooks/sms/inbound`,
 `POST /api/reports`, the console's queue, the intake worker's drain and the
@@ -492,6 +496,12 @@ class SpanishDangerSentenceRule(unittest.TestCase):
                     (intake_module.engages(text, "member_sms"),
                      intake_module.engages(text, "member_web")),
                     (False, False))
+        # failure mode (9): the sentences sit in the danger block, not in a
+        # class list whose own-screen resources are owed (R218)
+        self.assertTrue(set(_SENTENCES) <= set(tripwire._STEMS))
+        for name in ("_EXACT", "_SELF_HARM_STEMS", "_SEXUAL_VIOLENCE_STEMS"):
+            self.assertEqual(set(_SENTENCES) & set(getattr(tripwire, name)),
+                             set(), name)
 
 
 if __name__ == "__main__":
