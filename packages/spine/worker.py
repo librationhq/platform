@@ -277,7 +277,7 @@ from packages.spine.escalation import (AppealClockPartial,
                                        sweep_appeal_clocks, sweep_stale)
 from packages.spine.paging import sweep_pages
 from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget
-from packages.spine.notify.wires import assemble_wires
+from packages.spine.notify.wires import assemble
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale, verify_hold_epoch
 from packages.spine.notify.draft import assess_and_draft
@@ -2854,7 +2854,7 @@ def main(argv=None) -> int:  # pragma: no cover
     # THE WIRES, FIRST (#502 slice 2): a port and nothing else, checked
     # before anything is read or connected, so a configuration that is not a
     # port refuses the boot naming its variable, and touches no database.
-    sms, wires_line = assemble_wires(os.environ)
+    sms, email, wires_line = assemble(os.environ)
     _install_signal_handlers()
     dsn = os.environ["SPINE_DATABASE_URL"]
     tenant_id = os.environ["SPINE_TENANT_ID"]
@@ -2915,7 +2915,8 @@ def main(argv=None) -> int:  # pragma: no cover
     # `run_forever` gets neither and the line is the one it always was; with
     # the loopback fake's port, the SMS seam is the loopback adapter, which
     # every SMS consumer uses (page delivery, the notice drive, the
-    # ride-back), and email stays unconfigured.
+    # ride-back); with the email fake's port beside it (#502, the email
+    # slice), the notice drive mints and sends email rows too.
     print(wires_line, flush=True)
     conn = _connect(dsn, tenant_id)
     try:
@@ -2925,7 +2926,7 @@ def main(argv=None) -> int:  # pragma: no cover
     run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
                 once=args.once, understanding=understanding,
                 window_at=window_at, sign=sign, trusted_ca_pem=trusted_ca_pem,
-                adapter=sms)
+                adapter=sms, email_adapter=email)
     return 0
 
 

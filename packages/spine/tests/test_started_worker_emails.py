@@ -254,8 +254,8 @@ class StartedWorkerEmails(unittest.TestCase):
         self.assertIn(f"/n/{tokens[ada]}", held[mail[ada]]["body"])
         self.assertIn("/stop-email/", held[mail[ada]]["body"])
         self.assertTrue(held[mail[ada]]["subject"])
-        self.assertEqual({w: r[0] for w, r in wc.rows(self.conn, notice).items()},
-                         dict.fromkeys(phone, "dispatched"))
+        texted = wc.rows(self.conn, notice)
+        self.assertEqual({w: texted[w][0] for w in phone}, dict.fromkeys(phone, "dispatched"))
 
         # THE SEARCH, and its failure names the place, never the value.
         texts = {"worker": said, "api": self._said("api"), "details": wc.details_text(self.conn),
@@ -367,7 +367,7 @@ class StartedWorkerEmails(unittest.TestCase):
         sms, inbox = self.sms_fake(), self.mail_fake({wc.email_of(kim): "stall"})
         child = self.start_worker("killed", {SMS_PORT: sms.port, EMAIL_PORT: inbox.port})
         deadline = time.monotonic() + 120
-        while not inbox.rows():
+        while wc.email_of(kim) not in [r["to_address"] for r in inbox.rows()]:
             self.assertIsNone(child.poll(), self._said("killed"))
             self.assertLess(time.monotonic(), deadline, "her request never reached the fake")
             time.sleep(0.05)
@@ -378,7 +378,7 @@ class StartedWorkerEmails(unittest.TestCase):
         out = self.beat(self.adapter(inbox.port), send_clock=stamp + timedelta(seconds=61))
         self.assertEqual(out["dispatch"].get("swept"), 1, out)
         self.assertEqual(wc.rows(self.conn, notice, "email")[kim][0], "outcome_ambiguous")
-        self.assertEqual([r["to_address"] for r in inbox.rows()], [wc.email_of(kim)])
+        self.assertEqual([r["to_address"] for r in inbox.rows()].count(wc.email_of(kim)), 1)
 
     def test_f_under_a_standing_FREEZE_the_worker_makes_NO_connection_to_the_email_fake(self):
         """E9. A seat throws the campus freeze over HTTP with an email-only resident's notice approved. The
