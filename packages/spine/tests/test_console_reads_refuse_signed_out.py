@@ -10,15 +10,19 @@ This module closes that gap by derivation. It takes every GET row the census
 reads as gated (`console_routes()`, the floor file's own walk of the app's
 served route table), fills each path parameter with a random UUID, and sends
 it through the real application with no cookie. Each must answer the session
-seam's 401 with its exact sentence, and nothing else in the body. This
+seam's 401 with its exact sentence, and nothing else in the body. What is
+judged is the read's own answer: a redirect is never followed, so a read
+that answers 307 is named with its 307, not with the last hop's. This
 module opens no database and sets no environment variable: `require_operator`
 refuses a missing cookie before any connection, so it runs with no worker.
 
 The witness is a test-local plant, removed in `finally`. The census can read a
 route as gated while HTTP serves it open: a route whose gate is a dependency
 that reaches `require_operator`, swapped through `app.dependency_overrides`.
-Swapped open, to a 401 in other words, to the seam's words under 403, and to
-a failure past the gate, the sweep must name that route and only it, with the
+Swapped open, to a 401 in other words, to a 401 that is not JSON, to the
+seam's words under 403, to a redirect onto a gated read, and to a failure
+past the gate, the sweep must
+name that route and only it, with the
 status it answered. A second plant, truly gated, must be swept without its
 name being typed anywhere, and a client that carries a cookie must have every
 request named, since what this sweeps is a caller with none.
@@ -32,6 +36,7 @@ import uuid
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from fastapi import Depends, HTTPException  # noqa: E402
+from fastapi.responses import HTMLResponse  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from packages.spine.api.app import app  # noqa: E402
@@ -62,11 +67,13 @@ def _body(res) -> object:
 
 def sweep(client: TestClient) -> tuple[list[str], list[tuple]]:
     """`(the rows requested, (row, status, body) for each that answered
-    anything but the seam's refusal, or was sent carrying a cookie)`."""
+    anything but the seam's refusal, or was sent carrying a cookie)`.
+    Each read's own answer, whatever the client's default: a redirect is
+    never followed, since its last hop is another route's answer."""
     requested, wrong = [], []
     for key in gated_reads():
         path = _PARAM.sub(lambda _m: str(uuid.uuid4()), key.split(" ", 1)[1])
-        res = client.get(path)
+        res = client.get(path, follow_redirects=False)
         requested.append(key)
         if ("cookie" in res.request.headers or res.status_code != 401
                 or _body(res) != REFUSED):
@@ -107,7 +114,10 @@ class ConsoleReadsRefuseSignedOut(unittest.TestCase):
         def _gate(operator=Depends(require_operator)):
             return operator
 
-        def _swapped_read(planted_id: str, _seat=Depends(_gate)) -> dict:
+        def _swapped_read(planted_id: str, _seat=Depends(_gate)):
+            if _seat == "html":  # past the gate, a 401 that is not JSON
+                return HTMLResponse("<p>Planted College (fictional)</p>",
+                                    status_code=401)
             return {"campus": "Planted College (fictional)", "id": planted_id}
 
         def _gated_read(planted_id: uuid.UUID,
@@ -124,8 +134,15 @@ class ConsoleReadsRefuseSignedOut(unittest.TestCase):
             "served open, with the campus's words": (200, lambda: None),
             "a 401 in other words": (401, _raising(HTTPException(
                 401, detail="planted: not the seam's sentence"))),
+            "a 401 that is not JSON, with the campus's words": (
+                401, lambda: "html"),
             "the seam's words under 403": (403, _raising(HTTPException(
                 403, detail=_UNWITNESSED.detail))),
+            # Onto a gated read, whose own answer is the seam's 401.
+            "a redirect with the campus's words": (307, _raising(
+                HTTPException(307, detail={
+                    "campus": "Planted College (fictional)"},
+                    headers={"Location": ANCHOR.split(" ", 1)[1]}))),
             "a read past the gate that fails": (500, _raising(
                 RuntimeError("planted: past the gate"))),
         }
