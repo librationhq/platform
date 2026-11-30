@@ -210,7 +210,7 @@ _EN_ACCEPTED_FALSE_ALARMS = (
     "I'm in danger of failing calculus, are there tutors?",
     "We are in danger of missing the deadline for the room booking",
     "I am in danger of losing my parking spot if the permit is late",
-    "Im in danger of oversleeping, can the fire drill be later?",
+    "Im in danger of oversleeping, can the 8am lab move to 9?",
     "We're in danger of running out of printer paper in the lab",
     "My life is in danger of becoming all homework, lol",
     "I’m in danger of being late to the shuttle again",
@@ -221,6 +221,19 @@ _EN_ACCEPTED_FALSE_ALARMS = (
     # because the tail is open as every neighbour's is ("DANGERRRR" must
     # hold); the lexicon's law keeps the noise rather than the miss.
     "The film I am in Danger Zone club for meets Tuesdays",
+)
+
+
+#: Ordinary Spanish texts that a pronoun-first self-harm entry now holds,
+#: as main already holds their pronoun-last twins ("voy a cortarme el
+#: pelo" trips "cortarme" on main): HELD, by decision; a human reads each.
+_ES_SELF_HARM_ACCEPTED_FALSE_ALARMS = (
+    "Me voy a cortar el pelo el sábado, ¿abre la peluquería del campus?",
+    "Me quiero cortar el fleco antes de la foto de la credencial",
+    "Me voy a tirar del trampolín en la clase de natación",
+    "Me quiero tirar del tobogán del parque acuático este verano",
+    "Me voy a hacer daño en la rodilla si sigo corriendo en esa pista",
+    "Me voy a ahorcar con esta corbata en la ceremonia, jaja",
 )
 
 
@@ -648,7 +661,9 @@ class InDangerIsHeldAndPaged(unittest.TestCase):
                                         "tripwire_lexicon")
 
     def test_13_a_FIGURE_OF_SPEECH_in_the_first_person_is_HELD_and_PAGED_by_decision_and_a_human_reads_it(self):
-        held = [(w, _MAIN_ADMITTED) for w in _EN_ACCEPTED_FALSE_ALARMS]
+        held = ([(w, _MAIN_ADMITTED) for w in _EN_ACCEPTED_FALSE_ALARMS]
+                + [(w, _BILINGUAL_ADMITTED)
+                   for w in _ES_SELF_HARM_ACCEPTED_FALSE_ALARMS])
         self._one_pass(held, 40, "accepted")
 
 
@@ -694,6 +709,24 @@ class InDangerRule(unittest.TestCase):
                     (intake_module.engages(text, "member_sms"),
                      intake_module.engages(text, "member_web"),
                      tripwire.spanish_entry_hit(text)), (True, True, False))
+        for text in _ES_SELF_HARM_ACCEPTED_FALSE_ALARMS:
+            with self.subTest(text=text):
+                self.assertEqual(
+                    (intake_module.engages(text, "member_sms"),
+                     intake_module.engages(text, "member_web"),
+                     tripwire.spanish_entry_hit(text)), (True, True, True))
+        # each accepted false alarm is held by a v1.18 entry and by no
+        # other: the lexicon without the new entries lets every one go
+        new = new_danger | set(_PRONOUN_FIRST_ENTRIES)
+        without = re.compile(tripwire._alternation(
+            tripwire._EXACT,
+            [t for t in tripwire._STEMS + tripwire._SELF_HARM_STEMS
+             + tripwire._SEXUAL_VIOLENCE_STEMS if t not in new]))
+        for text in (_EN_ACCEPTED_FALSE_ALARMS
+                     + _ES_SELF_HARM_ACCEPTED_FALSE_ALARMS):
+            with self.subTest(fixture=text):
+                self.assertIsNone(without.search(tripwire._fold(text)),
+                                  "FIXTURE: held by an older entry")
         for text in _EN_AIMED_NOT_HELD:
             with self.subTest(text=text):
                 self.assertEqual(
