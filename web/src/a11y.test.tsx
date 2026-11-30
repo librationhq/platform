@@ -30,11 +30,9 @@
 //      network profile are unreachable here — proved below rather than
 //      asserted in prose.
 //
-// **AND THIS SUITE IS NOT GATED.** `web/` sits outside every gate: CI
-// runs `python evals/run_evals.py`, whose GATES are three python
-// commands. `npm test` is a command a human must remember. Wiring it is
-// anchor-branch and belongs to the founder (Q-15); saying so here is the
-// alternative to letting a green run be quoted as a floor.
+// Both existing CI web jobs run Vitest. This jsdom suite keeps the existing
+// default axe rules. The Chromium fixtures separately exercise tagged WCAG
+// 2.2 A/AA rules and real layout on the documented browser states.
 /// <reference types="vite/client" />
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { RouterContextProvider, RouterProvider, createMemoryHistory,
@@ -43,6 +41,7 @@ import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import served from '../index.html?raw'
+import { CONSOLE_READS, declaredRoutes } from './a11y.fixtures'
 import { router } from './router'
 
 const CAMPUS_SAFETY = '555-0199'
@@ -92,32 +91,8 @@ async function at(path: string) {
  *  honest about which reads exist; here the witness is structural, and it
  *  is asserted rather than assumed: `expectsARealSurface` below fails if a
  *  panel fell back to its admission. */
-const CONSOLE_READS: Record<string, unknown> = {
-  '/api/console/session/whoami': {
-    operator_id: 'op-1', handle: 'dean-rivera', display_name: 'Dean Rivera',
-    tenant_id: 't-1', seat: 'dean',
-  },
-  '/api/console/send-posture': {
-    sends_open: true, frozen_for_campus: false, thrown_by: null,
-    reason: null, at: null, last_beat_at: null,
-  },
-  '/api/console/queue': {
-    rows: [], total: 0, assist_banner: null,
-    backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null,
-               waiting_deferred: 0 },
-  },
-  '/api/console/escalations': { escalations: [] },
-  '/api/console/quarantine': { quarantined: [] },
-  '/api/console/dispatch': { pages: [], assignments: [] },
-  // issue 528: the shield seats' record requests (an empty list)
-  '/api/console/record-requests': {
-    requests: [], floods: [], second_seat: true,
-    reference_is: 'a reference for finding the request, never proof of identity',
-  },
-}
-
 function mockConsoleReads() {
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input
       : input instanceof URL ? input.toString() : (input as Request).url
     const key = Object.keys(CONSOLE_READS).find((k) => url.startsWith(k))
@@ -258,26 +233,8 @@ describe("AC-7's two NAMED failures", () => {
  * happened to agree is what §IX.10 forbids and what `router.tsx`'s own
  * header says this file exists to avoid.
  */
-function declaredRoutes(r: {
-  routesById: Record<string, { fullPath?: string }>
-} = router): string[] {
-  // ~~`router.routeTree.children`~~ — RETIRED 2026-08-30, ONE LEVEL DEEP.
-  // A door added a `/console/notice` GRANDCHILD carrying five real
-  // violations and this loop passed 12/12: `children` is the root's
-  // immediate children only, so a nested route is outside the census the
-  // day it is nested — and nesting is the ordinary way this router grows.
-  // `routesById` is the router's OWN flat index of every route it can
-  // match, at any depth. The root (`__root__`) and the pathless entries
-  // are dropped because they are not paths a person can visit.
-  const byId = r.routesById as Record<string, { fullPath?: string }>
-  return [...new Set(Object.values(byId)
-    .map((r) => r.fullPath)
-    .filter((p): p is string => typeof p === 'string' && p.startsWith('/')))]
-    .sort()
-}
-
 describe('axe — the necessary layer, never the sufficient one', () => {
-  const paths = declaredRoutes()
+  const paths = declaredRoutes(router)
 
   it('scans EVERY route the router declares — the census, not a list',
      () => {
@@ -327,14 +284,18 @@ describe('axe — the necessary layer, never the sufficient one', () => {
       // exercising its conservative guidance in this axe scan too.
       mockConsoleReads()
       const { container } = await at(path)
+      expect(router.state.matches.some((match) =>
+        match.routeId !== '__root__' && router.routesById[match.routeId].fullPath === path
+        && match.status === 'success',
+      )).toBe(true)
       if (path.startsWith('/console')) await expectsARealSurface(container)
       const result = await axe.run(container, {
         resultTypes: ['violations', 'incomplete'],
       })
       // INCOMPLETE IS NOT A PASS. Under jsdom, colour-contrast and every
       // layout-dependent rule return `incomplete` because there is
-      // nothing to measure. Printing them keeps a green run from being
-      // quoted as more than it is.
+      // nothing to measure. The real-browser check asserts both result
+      // groups are empty. This structural scan reports its own limits.
       if (result.incomplete.length) {
         console.log(`axe ${path}: ${result.incomplete.length} rule(s) `
           + `INCOMPLETE (not passes): `
@@ -361,6 +322,52 @@ describe('axe — the necessary layer, never the sufficient one', () => {
     const result = await axe.run(container, { resultTypes: ['violations'] })
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })
+})
+
+it('WCAG 2.2 3.3.8: the local sign-in accepts standard credential input', async () => {
+  let signedIn = false
+  const credentials = { handle: 'dean-rivera', password: 'fictional accessibility fixture' }
+  const fetch = mockConsoleReads()
+  const answerRead = fetch.getMockImplementation()!
+  fetch.mockImplementation(async (input, init) => {
+    if (input === '/api/console/session/whoami' && !signedIn) {
+      return Response.json({}, { status: 401 })
+    }
+    if (input === '/api/console/session/login') {
+      signedIn = init?.method === 'POST' && String(init.body) === JSON.stringify(credentials)
+      return Response.json({}, { status: signedIn ? 200 : 401 })
+    }
+    return answerRead(input, init)
+  })
+  await at('/console')
+  const signIn = within(await screen.findByRole('region', { name: 'Operator sign-in' }))
+  const handle = signIn.getByLabelText<HTMLInputElement>('Operator handle')
+  const password = signIn.getByLabelText<HTMLInputElement>('Password')
+  expect(handle.autocomplete).toBe('username')
+  expect(password.autocomplete).toBe('current-password')
+  expect(password.type).toBe('password')
+
+  for (const [field, value] of [[handle, credentials.handle], [password, credentials.password]] as const) {
+    field.focus()
+    expect(document.activeElement).toBe(field)
+    expect(field.readOnly).toBe(false)
+    for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
+      const shortcut = new KeyboardEvent('keydown', { ...modifier, key: 'v', bubbles: true, cancelable: true })
+      expect(fireEvent(field, shortcut), 'the form must allow keyboard paste shortcuts').toBe(true)
+    }
+    const paste = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(paste, 'clipboardData', { value: { getData: () => value } })
+    expect(fireEvent(field, paste), 'the form must allow paste').toBe(true)
+    // jsdom has no native clipboard insertion. Exercise the resulting input
+    // event separately so a form that merely ignores the field cannot pass.
+    fireEvent.input(field, { target: { value }, inputType: 'insertFromPaste' })
+  }
+
+  const submit = signIn.getByRole('button', { name: 'Sign in' })
+  expect((submit as HTMLButtonElement).disabled).toBe(false)
+  fireEvent.click(submit)
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull())
+  expect(signedIn).toBe(true)
 })
 
 describe('the FAILURE paths — never rendered by any test until now', () => {
