@@ -108,7 +108,7 @@ const CONSOLE_READS: Record<string, unknown> = {
   },
   '/api/console/escalations': { escalations: [] },
   '/api/console/quarantine': { quarantined: [] },
-  '/api/console/dispatch': { pages: [], assignments: [] },
+  '/api/console/dispatch': { pages: [], assignments: [], follow_ups: [] },
   // issue 528: the shield seats' record requests (an empty list)
   '/api/console/record-requests': {
     requests: [], floods: [], second_seat: true,
