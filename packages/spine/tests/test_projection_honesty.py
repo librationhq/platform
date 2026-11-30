@@ -9,7 +9,11 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+import shutil
+import sys
+import tempfile
 import unittest
+from unittest import mock
 
 from packages.spine.console.notice_read import DeliveryRung, _classify
 from packages.spine.tests import test_console_lexicon as lexicon
@@ -124,13 +128,43 @@ class ProjectionHonesty(unittest.TestCase):
         allowed = DeliveryRung.model_json_schema()["properties"]["honesty"]["enum"]
         self.assertEqual(set(allowed), {kind for kind, _ in CLASSIFICATION.values()})
 
-    def test_delivery_honesty_has_one_console_reader(self):
-        # Keep the production TSX reader inventory explicit so the separate
-        # rendering check can account for every reader of this wire field.
+    @staticmethod
+    def _console_claims_read_readers(src_root: Path) -> list[str]:
+        suffixes = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
         readers = []
-        for path in (CONSOLE.parent).rglob("*.tsx"):
-            if path.name.endswith(".test.tsx"):
+        for path in src_root.rglob("*"):
+            if not path.is_file() or path.suffix not in suffixes:
                 continue
-            if re.search(r"\bclaims_read\b", path.read_text()):
-                readers.append(path.relative_to(CONSOLE.parent).as_posix())
-        self.assertEqual(sorted(readers), ["console/CaseRoom.tsx"])
+            if re.search(r"\.test\.[^.]+$", path.name) or path.name.endswith((".d.ts", ".d.mts", ".d.cts")):
+                continue
+            if re.search(r"\bclaims_read\b", path.read_text(encoding="utf-8")):
+                readers.append(path.relative_to(src_root).as_posix())
+        return sorted(readers)
+
+    def test_delivery_honesty_has_one_console_reader(self):
+        # Keep the production JS/TS reader inventory explicit so the separate
+        # rendering check can account for every reader of this wire field.
+        self.assertEqual(self._console_claims_read_readers(CONSOLE.parent),
+                         ["console/CaseRoom.tsx"])
+
+    def test_console_reader_inventory_sees_non_tsx_production_modules(self):
+        snippet = "export const readLabel = (d: { claims_read: boolean }) => d.claims_read;\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "web" / "src"
+            shutil.copytree(CONSOLE.parent, src)
+            (src / "console" / "fictionalHelper.test.ts").write_text(snippet, encoding="utf-8")
+            (src / "console" / "fictionalTypes.d.ts").write_text(snippet, encoding="utf-8")
+            with mock.patch.object(sys.modules[__name__], "CONSOLE", src / "console"):
+                self.test_delivery_honesty_has_one_console_reader()
+                for filename in ("fictionalReader.ts", "fictionalReader.js"):
+                    planted = src / "console" / filename
+                    planted.write_text(snippet, encoding="utf-8")
+                    try:
+                        self.assertIn(
+                            f"console/{filename}",
+                            self._console_claims_read_readers(src),
+                        )
+                        with self.assertRaises(AssertionError):
+                            self.test_delivery_honesty_has_one_console_reader()
+                    finally:
+                        planted.unlink()
