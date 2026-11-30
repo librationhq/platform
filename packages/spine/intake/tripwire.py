@@ -76,15 +76,18 @@ import unicodedata
 # phrases v1.17 left out ("estoy en peligro", "estamos en peligro", "corro
 # peligro", "corremos peligro") and their English ("i am in danger", "i'm in
 # danger", "im in danger", "we are in danger", "we're in danger", "my life is
-# in danger"); the self-harm block gains the pronoun-first form of each
-# reflexive entry it holds pronoun-last ("me quiero hacer daño", "me voy a
-# hacer daño", "me quiero quitar la vida", "me voy a quitar la vida", "me
-# quiero cortar", "me voy a cortar", "me quiero ahorcar", "me voy a ahorcar",
-# "me quiero tirar del", "me voy a tirar del"). The figure of speech that
-# begins the same way ("Estoy en peligro de reprobar cálculo", "I'm in danger
-# of failing calculus") is held too: a false alarm kept by decision, the rule
-# above, and rulings 14, 23 and 127. v1.17's measured reason for leaving the
-# four out is withdrawn, not forgotten.
+# in danger", "my life's in danger"); the self-harm block gains the
+# pronoun-first form of each reflexive entry it holds pronoun-last ("me
+# quiero hacer daño", "me voy a hacer daño", "me quiero quitar la vida", "me
+# voy a quitar la vida", "me quiero cortar", "me voy a cortar", "me quiero
+# ahorcar", "me voy a ahorcar", "me quiero tirar del", "me voy a tirar del"),
+# and the two a writer sends with the "a" of "voy a" dropped before a verb
+# that begins with the sound "a" ("me voy hacer daño", "me voy ahorcar").
+# The figure of speech that begins the same way ("Estoy en peligro de
+# reprobar cálculo", "I'm in danger of failing calculus") is held too: a
+# false alarm kept by decision, the rule above, and rulings 14, 23 and 127.
+# v1.17's measured reason for leaving the four out is withdrawn, not
+# forgotten.
 TRIPWIRE_VERSION = "v1.18"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
@@ -136,7 +139,7 @@ _STEMS = [
     "estoy en peligro", "estamos en peligro", "corro peligro",
     "corremos peligro",
     "i am in danger", "i'm in danger", "im in danger", "we are in danger",
-    "we're in danger", "my life is in danger",
+    "we're in danger", "my life is in danger", "my life's in danger",
 ]
 
 _SELF_HARM_STEMS = [
@@ -245,6 +248,11 @@ _SELF_HARM_STEMS = [
     "me voy a ahorcar",
     "me quiero tirar del",
     "me voy a tirar del",
+    # the "a" of "voy a" dropped before a verb that begins with the sound
+    # "a", as it is spoken and written ("me voy hacer daño", "me voy
+    # ahorcar"); "voy hacerme daño" and "voy ahorcarme" are held above.
+    "me voy hacer daño",
+    "me voy ahorcar",
 ]
 
 _SEXUAL_VIOLENCE_STEMS = [
@@ -614,7 +622,7 @@ _SPANISH = frozenset({
     "me quiero hacer daño", "me voy a hacer daño", "me quiero quitar la vida",
     "me voy a quitar la vida", "me quiero cortar", "me voy a cortar",
     "me quiero ahorcar", "me voy a ahorcar", "me quiero tirar del",
-    "me voy a tirar del",
+    "me voy a tirar del", "me voy hacer daño", "me voy ahorcar",
     "me violó", "me violaron", "violación", "violarme", "abuso sexual",
     "abusó de mí", "me tocó", "me manoseó", "me manosearon", "me drogaron",
     "agresión sexual", "me forzó", "no me dejó salir", "no me dejaba salir",
