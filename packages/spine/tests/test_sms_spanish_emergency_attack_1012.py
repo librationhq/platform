@@ -61,7 +61,6 @@ class SpanishWordHeldThroughAnEnglishBlockEntry(unittest.TestCase):
                         "FIXTURE: main's English leads the reply")
         return answer
 
-    @unittest.expectedFailure
     def test_OPEN_a_SPANISH_EXPLOSION_is_held_and_answered_in_English_only(self):
         """OPEN (attack on #1012, round one). "Hubo una explosión en el
         laboratorio de Loop Hall" trips `explosion`, an entry of `_STEMS`'s
@@ -70,9 +69,6 @@ class SpanishWordHeldThroughAnEnglishBlockEntry(unittest.TestCase):
         in Spanish is told what to do in English only, while "hay humo"
         from her neighbour brings the Spanish. The same holds for
         "explosiones". Not worse than main, which answers both in English.
-        EXPECTED_FAILURE: #535, a Spanish word held through an English-block entry spelled the same in Spanish (explosion) brings ruling 348's bilingual DRAFT on the fictional campus, or the founder rules that it stays English only
-        EXPECTED_FAILURE_PATH: packages/spine/intake/tripwire.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_tripwire_spanish.py
         """
         answer = self._answer(
             "+12015550190", "Hubo una explosión en el laboratorio de Loop Hall")
@@ -80,7 +76,6 @@ class SpanishWordHeldThroughAnEnglishBlockEntry(unittest.TestCase):
                          "a Spanish danger text held by the tripwire is told "
                          "what to do in English only")
 
-    @unittest.expectedFailure
     def test_OPEN_a_SPANISH_CARDIAC_ARREST_is_held_and_answered_in_English_only(self):
         """OPEN (attack on #1012, round one). "Mi compañero tiene un paro
         cardíaco en Loop Hall" trips the English stem `cardiac` (cardíaco
@@ -88,9 +83,6 @@ class SpanishWordHeldThroughAnEnglishBlockEntry(unittest.TestCase):
         (`intake/tripwire.py`) does not tag it, so she is answered in
         English only. The same class holds "overdosis" (`overdos`) and the
         misspelt "sucidio" (`sucid`). Not worse than main.
-        EXPECTED_FAILURE: #535, a Spanish word held through an English-block stem it shares (cardiac in cardíaco) brings ruling 348's bilingual DRAFT on the fictional campus, or the founder rules that it stays English only
-        EXPECTED_FAILURE_PATH: packages/spine/intake/tripwire.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_tripwire_spanish.py
         """
         answer = self._answer(
             "+12015550191", "Mi compañero tiene un paro cardíaco en Loop Hall")
