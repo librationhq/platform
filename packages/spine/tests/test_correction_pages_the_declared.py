@@ -24,9 +24,9 @@ The residents, each with a `residence` membership on the hall:
 
 Every human act is a route and every machine act a worker beat. The fixture
 writes are the institution's mirror (graph, memberships, contacts,
-declarations, quiet hours, and one declaration on another fictional campus),
-the two declaration changes no member route exists for yet, and the elapse of
-the control email's stagger. Acts run once in `setUpClass`; each failure is
+declarations, quiet hours, the on-call seat's directory row, and one
+declaration on another fictional campus), the two declaration changes no
+member route exists for yet, and the elapse of the control email's stagger. Acts run once in `setUpClass`; each failure is
 asserted in its own test, so a reviewer can pass what holds.
 """
 import json
@@ -51,7 +51,10 @@ T1, NOW, HALL = loop.T1, loop.NOW, loop.HALL
 LIFT = "asset-loop-hall-lift"      # inside the first notice's reach
 FAR = "space-loop-far-annex"       # outside it, by construction
 NOOK = "space-loop-hall-nook"      # only at the doubt margin: outside it too
-ONCALL, EP_ONCALL = "r-okafor", "+12015550164"
+#: The roster's own seat: a handle no other source names on call (not the
+#: registry's `on_call` holder, not the walk's two signed-in seats), so F6
+#: fails if a page goes anywhere but the seat the roster route was given.
+ONCALL, EP_ONCALL = "dp560-oncall", "+12015550164"
 IVY, TESS, LEA, REY, JUN = ("dp560-ivy", "dp560-tess", "dp560-lea",
                             "dp560-rey", "dp560-jun")
 FIVE = (IVY, TESS, LEA, REY, JUN)
@@ -192,6 +195,12 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
                       "start": (local + timedelta(hours=3)).strftime("%H:%M"),
                       "end": (local + timedelta(hours=4)).strftime("%H:%M")}),))
 
+        # The roster's seat gets a directory row (as `test_page_delivery`'s
+        # `_operator` writes one), so F9 can sign in as the seat it was sent.
+        self._sql("INSERT INTO spine.operators (tenant_id, handle, "
+                  "display_name, password_hash) VALUES (%s, %s, %s, "
+                  "crypt(%s, gen_salt('bf')))",
+                  (T1, ONCALL, f"Seat {ONCALL}", loop.PW))
         # ① the roster, ② report 1 and its signature, ③ N1 sent
         self._sign_in()
         r = self.client.put("/api/console/oncall/roster",
