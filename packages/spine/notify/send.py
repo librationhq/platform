@@ -642,6 +642,11 @@ NOT_ATTEMPTED_BOUND = timedelta(minutes=10)
 #: The fixed words such a row is failed with. No value is ever in them.
 NOT_ATTEMPTED_PAST_BOUND = ("not attempted: the provider could not be reached "
                             "for longer than the bound")
+#: The fixed words a due row is failed with when no pass held a seam for its
+#: channel for longer than the same bound (#502 round two). No value is ever
+#: in them.
+NO_SEAM_PAST_BOUND = ("not attempted: no wire for this channel was held for "
+                      "longer than the bound")
 
 
 #: THE REFUSAL A ROW'S TURN EARNS when its notice has ended, or its own expiry
@@ -1254,7 +1259,11 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     row whose channel has no adapter is SKIPPED AND COUNTED
     (`unroutable`) — visible, still queued, driven by the next properly
     equipped pass. Skipping silently would be a strand; raising would let
-    one misconfigured pass kill every other channel's sends.
+    one misconfigured pass kill every other channel's sends. Once it has
+    been due for `NOT_ATTEMPTED_BOUND` it is no longer skipped (#502 round
+    two): consent is asked of it as of any row, and then it is failed with
+    `NO_SEAM_PAST_BOUND`, so a person whose only leg no pass can drive is
+    not held without a human.
 
     **CONSENT IS ASKED AGAIN HERE, OF THE NOTICE ROW'S CLASS (D-24 /
     F-22).** Before a due row is handed to its seam, `_consent_why` — the
@@ -1270,7 +1279,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     on a resume; a harm_correction's does not, and survives into the
     last-inch queue. A row whose channel has no seam on this pass is read
     with the others but never withheld — it is not driven, and the pass
-    that drives it decides.
+    that drives it decides — until it is past the bound, when this pass
+    is the one that decides it (#502 round two).
 
     **AND THE WITHDRAWAL IS ASKED AGAIN TOO (arc 5b — arc 5's door,
     F-1).** `_consent_why` has taken a `withdrawn` set since arc 5 and
@@ -1324,13 +1334,19 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # "Due" is measured on the caller's send clock.
         # #502: and the moment the row became due, which the not-attempted
         # bound (below) measures from: its hold's end, or its birth.
+        # #502 round two (the attacker's R2): EVERY TEXT OF THE PASS BEFORE
+        # ANY EMAIL. The budget is asked before each row, and an email
+        # provider that stalls spends a whole call's deadline per row; with
+        # each person's email ordered before her text, a stalling email wire
+        # kept the texts behind it out of the beat. SMS rows first, each
+        # channel in recipient order.
         cur.execute("SELECT delivery_id, recipient_ref, endpoint, "
                     "page_token, channel, "
                     "COALESCE(deferred_until, created_at) FROM "
                     "spine.delivery_projections WHERE tenant_id = %s AND "
                     "notice_id = %s AND state = 'queued' AND "
                     "(deferred_until IS NULL OR deferred_until <= %s) "
-                    "ORDER BY recipient_ref, channel",
+                    "ORDER BY channel <> 'sms', recipient_ref, channel",
                     (tenant_id, notice_id, send_clock))
         queued = cur.fetchall()
         # arc 5b: the WITHDRAWN set, re-derived from the sealed traces the
@@ -1363,14 +1379,17 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     # shorter one HERE would be the machine authoring member-facing
     # prose, the one thing this architecture refuses.)
     subject = rendered
-    # #502: once the wire could not be reached on this pass, the rows after
-    # it are not tried again (each try may wait out a connect deadline); each
-    # still meets the bound below.
-    unreachable = None
+    # #502: once a channel's wire could not be reached on this pass, that
+    # channel's later rows are not tried again (each try may wait out a
+    # connect deadline); each still meets the bound below. ONE MARKER PER
+    # CHANNEL (round two, the attacker's R1 and R4): a wire that is down never
+    # keeps a row from another channel's wire, and a row's detail names only
+    # its own wire's failure.
+    unreachable: dict[str, str] = {}
     for (delivery_id, recipient_ref, endpoint, page_token, channel,
          due_since) in queued:
         seam = adapters.get(channel)
-        if seam is None:
+        if seam is None and due_since + NOT_ATTEMPTED_BOUND > send_clock:
             counts["unroutable"] += 1
             continue
         _, why = consent[(recipient_ref, channel)]
@@ -1402,6 +1421,24 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                        "member_ref": recipient_ref, "channel": channel,
                        "why": why})
             counts["withheld"] += 1
+            continue
+        if seam is None:
+            # **NO SEAM FOR ITS CHANNEL, PAST THE BOUND (#502 round two, the
+            # attacker's R5).** A queued row holds an ordinary person's
+            # follow-up open (restore_reach.py), so a row no pass can drive
+            # (its channel's wire was taken out of service, or this worker
+            # was started without it) is failed at the same bound as a wire
+            # that cannot be reached, by the same edges, and her human is
+            # asked. Nothing was handed to a wire, so no wire is sealed.
+            _turn_is_open(conn, tenant_id=tenant_id, notice_id=notice_id)
+            counts["failed"] += 1
+            _move(conn, tenant_id=tenant_id, card_id=card_id,
+                  delivery_id=delivery_id, expect="queued", to="sending",
+                  notice_id=notice_id, send_clock=send_clock)
+            _move(conn, tenant_id=tenant_id, card_id=card_id,
+                  delivery_id=delivery_id, expect="sending", to="failed",
+                  detail=NO_SEAM_PAST_BOUND, notice_id=notice_id,
+                  send_clock=send_clock)
             continue
         body = f"{rendered}\n{base}/n/{page_token}"
         if channel == "email":
@@ -1440,13 +1477,13 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   "client_ref": str(delivery_id),
                   **({"subject": subject} if channel == "email" else {})}
         wire_open, refused = None, None
-        if unreachable is None:
+        if channel not in unreachable:
             try:
                 wire_open = opened(seam, **kwargs)
             except SendRefused as exc:
                 refused = str(exc)
             except SendNotAttempted as exc:
-                unreachable = str(exc)
+                unreachable[channel] = str(exc)
         if wire_open is None and refused is None:
             if due_since + NOT_ATTEMPTED_BOUND <= send_clock:
                 # PAST THE BOUND: a queued row holds an ordinary person's
@@ -1470,7 +1507,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                     "UPDATE spine.delivery_projections SET detail = %s "
                     "WHERE tenant_id = %s AND delivery_id = %s "
                     "AND state = 'queued'",
-                    (unreachable, tenant_id, delivery_id))
+                    (unreachable[channel], tenant_id, delivery_id))
             counts["not_attempted"] = counts.get("not_attempted", 0) + 1
             continue
         try:
@@ -1823,8 +1860,20 @@ def _stop_key() -> bytes:
     # and the member has no working stop until the next email. A dedicated
     # link key with a keyring (current + previous) is the upgrade the day
     # either bites.
-    env = os.environ.get("SPINE_SESSION_SECRET")
+    env = os.environ.get(STOP_KEY_VARIABLE)
     return env.encode("utf-8") if env else _EPHEMERAL_STOP_KEY
+
+
+#: The variable that holds the deploy's one HMAC secret (`_stop_key`).
+STOP_KEY_VARIABLE = "SPINE_SESSION_SECRET"
+
+
+def stop_key_is_shared(env) -> bool:
+    """Does `env` hand this process the deploy's key, so that an opt-out link
+    it signs can be honoured by another process (the API) that holds the same
+    key? `_stop_key`'s own test, asked of a process's environment before it
+    boots an email wire (`wires.assemble`, #502 round two)."""
+    return bool(env.get(STOP_KEY_VARIABLE))
 
 
 def _stop_mac(ids: bytes) -> bytes:

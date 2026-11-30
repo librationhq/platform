@@ -14,6 +14,13 @@ credential, and the budget's inequality for its own total. The dispatch organ is
 (`worker.beat`), so an email port without the SMS port would send nothing: that refuses the boot. With only the SMS
 port set, nothing here changes, the boot line included.
 
+**AN EMAIL WIRE ONLY WITH THE KEY ITS OPT-OUT LINKS ARE SIGNED WITH (#502 round two, the attacker's R3).** Every
+email carries its own opt-out link (ruling 116), signed with the deploy's one secret, `SPINE_SESSION_SECRET`, which
+the API holds too (`send._stop_key`). Unset, the worker would sign with a key of its own that no other process can
+check, and every link it emailed would stop nothing. So with the email port set and that secret unset, no email
+wire is started and the boot line says why, naming the variable; the SMS wire starts as it would alone. The boot
+is not refused: a missing secret costs the email channel, never the texts.
+
 **THE CONFIGURATION IS A PORT, SO NO HOST CAN BE SMUGGLED IN.** The value must be one to five plain ASCII decimal
 digits naming a port from 1 to 65535, with nothing around them; anything else (a URL, a host and port, a port with
 something after it, a sign, a blank, digits of another script, an empty value) refuses the boot, naming the
@@ -38,7 +45,7 @@ from __future__ import annotations
 
 from packages.spine.notify import budget as _budget
 from packages.spine.notify import ses_shape, twilio_shape
-from packages.spine.notify.send import SEND_UNKNOWN_SECONDS
+from packages.spine.notify.send import SEND_UNKNOWN_SECONDS, STOP_KEY_VARIABLE, stop_key_is_shared
 
 #: The one variable this module reads. Engineering's name, not the activation sheet's.
 PORT_VARIABLE = "SPINE_SMS_FAKE_PORT"
@@ -62,6 +69,9 @@ EMAIL_NOT_A_PORT = (f"worker: {EMAIL_PORT_VARIABLE} is set but is not a port: it
                     "refusing to boot")
 EMAIL_WITHOUT_SMS = (f"worker: {EMAIL_PORT_VARIABLE} is set without {PORT_VARIABLE}: the dispatch organ runs on the "
                      "SMS seam, so an email wire alone would send nothing; refusing to boot")
+EMAIL_WITHOUT_KEY = ("worker: wires — sms (the loopback provider fake), email (not started: "
+                     f"{STOP_KEY_VARIABLE} is unset, so the API could not honour the opt-out link each email "
+                     "carries)")
 EMAIL_TOO_SLOW = ("worker: the email wire's total deadline plus the beat's send budget is not under "
                   "SEND_UNKNOWN_SECONDS, so another worker's sweep could call a live send unknown; refusing to boot")
 
@@ -94,7 +104,8 @@ def assemble(env) -> tuple[object | None, object | None, str]:
     """`(sms adapter or None, email adapter or None, the boot line that says which)`. The SMS half first
     (`assemble_wires`); then, when `EMAIL_PORT_VARIABLE` is set, the email wire. Raises `SystemExit` naming the
     variable when it is not a port, naming both when the SMS port is missing, and when the email wire's total
-    would break the budget's inequality."""
+    would break the budget's inequality. With `send.STOP_KEY_VARIABLE` unset, no email wire, and a boot line that
+    names it."""
     sms, line = assemble_wires(env)
     if EMAIL_PORT_VARIABLE not in env:
         return sms, None, line
@@ -106,6 +117,8 @@ def assemble(env) -> tuple[object | None, object | None, str]:
     total = ses_shape.EMAIL_TOTAL_SECONDS
     if not _budget.SEND_BUDGET_SECONDS + total < SEND_UNKNOWN_SECONDS:
         raise SystemExit(EMAIL_TOO_SLOW)
+    if not stop_key_is_shared(env):
+        return sms, None, EMAIL_WITHOUT_KEY
     email = ses_shape.SesShapedEmail(port=port, account=FAKE_ACCOUNT, secret=FAKE_CREDENTIAL,
                                      sender=FAKE_EMAIL_SENDER, connect_seconds=ses_shape.EMAIL_CONNECT_SECONDS,
                                      total_seconds=total)
