@@ -729,7 +729,9 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         the fake's first statement, and a named pipe there makes that open
         wait (inside the worker's fence, holding its locks). Cases, at each
         of the three: a named pipe with no writer, a directory, a symlink
-        to /dev/zero, a symlink to a named pipe. Expected for each: `lookup`
+        to /dev/zero, a symlink to a named pipe, a symlink to a regular
+        file (the -journal is taken only as a regular file of its own, never
+        through a link). Expected for each: `lookup`
         and `accept` answer `unavailable` without waiting, each with the
         warning "fixture file is not the enrolled store"; the sibling still
         there; the store's rows unchanged. Each call is given 5 s; a cured
@@ -746,9 +748,10 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         pipes = fresh_folder(self, "fictional-pipes-")
         seen, expected = {}, {}
         for suffix in SIBLINGS:
-            for kind in ("a named pipe", "a directory", "a link to /dev/zero", "a link to a named pipe"):
+            for kind in ("a named pipe", "a directory", "a link to /dev/zero", "a link to a named pipe",
+                         "a link to a regular file"):
                 sibling = Path(f"{self.path}{suffix}")
-                target = pipes / f"pipe{suffix}"
+                target = pipes / f"target{suffix}"
                 if kind == "a named pipe":
                     os.mkfifo(sibling)
                 elif kind == "a directory":
@@ -756,7 +759,10 @@ class GovernedFakeReceiptTest(unittest.TestCase):
                 elif kind == "a link to /dev/zero":
                     os.symlink("/dev/zero", sibling)
                 else:
-                    os.mkfifo(target)
+                    if kind == "a link to a named pipe":
+                        os.mkfifo(target)
+                    else:
+                        target.write_bytes(b"\0" * 512)
                     os.symlink(target, sibling)
                 try:
                     del kept[:]
