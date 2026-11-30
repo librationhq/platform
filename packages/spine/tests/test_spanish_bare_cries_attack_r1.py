@@ -115,7 +115,6 @@ class SpanishCriesAttackRoundOne(unittest.TestCase):
             {}, "a held cry seals a verdict under a label whose rule gives "
                 "the opposite verdict for the same words")
 
-    @unittest.expectedFailure
     def test_F2_the_issues_last_row_texted_is_held_laned_answered_and_paged(self):  # noqa: E501
         """OPEN (on main before this change, which declares it as a limit and
         lists phrases for the seating docket without building them). A person
@@ -124,10 +123,6 @@ class SpanishCriesAttackRoundOne(unittest.TestCase):
         danger tripwire, which does not catch it: an ordinary English
         receipt, an ordinary card, no page to the human on call. The charge's
         decision 4 asks for the first-person danger phrases that would.
-        EXPECTED_FAILURE: #1068 (DD-012 decision 4), the Spanish block of the danger tripwire gains first-person danger phrases such as "estoy en peligro", with the lexicon's version and its pins, so this text is held and paged
-        EXPECTED_FAILURE_PATH: packages/spine/intake/tripwire.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_tripwire_spanish.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_sms_inbound.py
         """
         gh.handoff_isolated_store_fixture(self)
         self.sign, _ca, _ca_path = self._authority()
