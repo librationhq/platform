@@ -29,6 +29,7 @@ import os
 import secrets
 
 from packages.spine.notify.freeze import send_frozen
+from packages.spine.reasons import has_visible_character
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
 from packages.spine.record_requests import fictional
@@ -54,10 +55,12 @@ _CODE = b"libration.member_code\x00"
 
 
 def secret() -> bytes | None:
-    """`SPINE_SESSION_SECRET`, read every call; unset or empty is unconfigured (never `session._secret`'s
-    per-process fallback, which would forget every code at a restart)."""
+    """`SPINE_SESSION_SECRET`, read every call; unset, empty, or with no visible character (white space or
+    zero-width characters only, a key anyone would guess) is unconfigured, by the product's one reader of
+    "blank" (`reasons.has_visible_character`). Never `session._secret`'s per-process fallback, which would forget
+    every code at a restart."""
     value = os.environ.get("SPINE_SESSION_SECRET")
-    return value.encode("utf-8") if value else None
+    return value.encode("utf-8") if has_visible_character(value) else None
 
 
 def handle_mac(key: bytes, tenant_id: str, handle: str) -> bytes:
@@ -84,7 +87,7 @@ _REQUEST = (
 def request(conn, *, tenant_id: str, challenge_hash: bytes, endpoint: str) -> None:
     key = secret()
     if key is None:
-        raise ValueError("SPINE_SESSION_SECRET is unset")
+        raise ValueError("SPINE_SESSION_SECRET is unset or has no visible character")
     with conn.cursor() as cur:
         cur.execute(_REQUEST, {"t": tenant_id, "c": challenge_hash, "e": endpoint,
                                "h": handle_mac(key, tenant_id, endpoint)})
