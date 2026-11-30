@@ -2464,7 +2464,10 @@ def load_workflow(text):
     flow sequences of scalars; the empty flow mapping `{}`; comments. Refused, naming the line: a tab in indentation,
     a duplicated key at any level (a quoted key is the same key), an anchor, an alias, a tag, a merge key (`<<`), a
     flow mapping that is not empty, nested flow, a document marker, a carriage return, any line the subset does not
-    read. The triggers pin and the harness read this one parse."""
+    read, and what YAML reads otherwise than this reader would: an escape other than `\\"` and `\\\\`, a line of a block
+    indented less than its first, a more-indented line of a `>` block, a line of spaces past a block's indentation, a
+    plain scalar that is empty (YAML's null: an empty flow item, a bare `- `), has `: ` in it or an indicator first.
+    The triggers pin and the harness read this one parse."""
     lines = text.split("\n")
 
     def fail(i, why):
@@ -2485,6 +2488,8 @@ def load_workflow(text):
         q, out, k = v[0], [], 1
         while k < len(v):
             if q == '"' and v[k] == "\\" and k + 1 < len(v):
+                if v[k + 1] not in '"\\':
+                    fail(i, "an escape other than \\\" and \\\\ in a double-quoted scalar")
                 out.append(v[k + 1]); k += 2
             elif v[k] == q and q == "'" and v[k + 1:k + 2] == "'":
                 out.append("'"); k += 2
@@ -2503,7 +2508,7 @@ def load_workflow(text):
             if rest.strip() and not rest.strip().startswith("#"):
                 fail(i, "text after a quoted scalar")
             return value
-        v = re.split(r"\s#", v, 1)[0].strip()
+        v = re.split(r"(?:^|\s)#", v, 1)[0].strip()
         if v.startswith("{"):
             if v != "{}":
                 fail(i, "a flow mapping that is not empty")
@@ -2512,6 +2517,8 @@ def load_workflow(text):
             if not v.endswith("]") or re.search(r"[\[\]{}&*!]", v[1:-1]):
                 fail(i, "a flow sequence the subset does not read")
             return [scalar(i, x) for x in v[1:-1].split(",")] if v[1:-1].strip() else []
+        if re.search(r":(\s|$)", v) or re.match(r"$|[@`%|>,\]}]|[-?:](\s|$)", v):
+            fail(i, "a plain scalar YAML does not read as written (empty, a `: ` in it, or an indicator first)")
         return v
 
     def key_of(i, content):
@@ -2533,11 +2540,16 @@ def load_workflow(text):
             j, body = i + 1, []
             while j < len(lines) and (not lines[j].strip() or indent(j) > ind):
                 body.append(lines[j]); j += 1
-            while body and not body[-1].strip():
-                body.pop()
-            if not body:
+            if not any(b.strip() for b in body):
                 fail(i, "an empty block scalar")
-            k = min(len(b) - len(b.lstrip(" ")) for b in body if b.strip())
+            k = next(len(b) - len(b.lstrip(" ")) for b in body if b.strip())  # YAML's: its first line's indentation
+            for n, b in enumerate(body):  # what YAML reads otherwise than one join of the lines at k: refused
+                at = len(b) - len(b.lstrip(" "))
+                if at > k if not b.strip() else at < k or style[0] == ">" and at > k:
+                    fail(i + 1 + n, "a line of a block scalar indented less than its first line, a more-indented line "
+                                    "of a `>` block, or a line of spaces past the block's indentation")
+            while not body[-1].strip():
+                body.pop()
             if style[0] == ">" and any(not b.strip() for b in body):
                 fail(i, "a blank line in a folded block")
             text = (" " if style[0] == ">" else "\n").join(b[k:] for b in body)
@@ -3265,7 +3277,8 @@ class MergeGroup(Tmp):
                          for k, v in (f.get("env") or {}).items()}
                 env = {**own_env(), **given, "PATH": self.bin + os.pathsep + os.environ["PATH"], "RUNNER_TEMP": temp,
                        "GITHUB_OUTPUT": out, "GITHUB_STEP_SUMMARY": summary, "FAKE_GH_DIR": self.served, "FAKE_GH_LOG": log}
-                done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", f["run"]], cwd=here, env=env,
+                # as GitHub runs a step that names no shell (`closed` refuses `shell` and `defaults`): `bash -e {0}`
+                done = subprocess.run(["bash", "-e", put(temp, "step.sh", f["run"])], cwd=here, env=env,
                                       capture_output=True, text=True)
                 with open(out, encoding="utf-8") as fh:
                     ctx["steps"][f.get("id", "")] = {"outputs": dict(l.split("=", 1) for l in fh.read().splitlines() if "=" in l)}
