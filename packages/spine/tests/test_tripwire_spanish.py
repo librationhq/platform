@@ -1,12 +1,18 @@
-"""Issue 535, slice 1: which tripwire entries are Spanish (no database).
+"""Issue 535, slices 1 and 2: which tripwire entries bring the Spanish
+(no database).
 
-The complete classification is the two literals below, not the product
-module (`tripwire._SPANISH` holds the Spanish half). Failure modes:
+The complete classification is the literals below, not the product
+module (`tripwire._SPANISH` holds the Spanish half,
+`tripwire._SPANISH_SPELLED_ALIKE` the English entries a Spanish speaker
+types the same). Failure modes:
 P1, a Spanish entry is left out of the tag set, or a new entry (#451) is
 never classified; P2, the Spanish pattern loses an entry's boundary class
 ("gasket" is not Spanish, "xgas" is: ruling 14) or is built from the whole
 lexicon; P3, the shared expression changes the danger pattern, and with
-it who is treated as in danger.
+it who is treated as in danger; P4 (slice 2), a Spanish word held through
+an English-block entry spelled the same once accents are folded, or
+through a stem the two languages share, brings no Spanish, or a tag names
+no entry and tags nothing.
 """
 import pathlib
 import re
@@ -85,6 +91,28 @@ _REVIEWED_NOT_SPANISH = frozenset({
     'wont let me leave', "wouldn't let me leave", 'wouldnt let me leave',
 })
 
+#: Slice 2: the entries of the ENGLISH block (all five are among the 167
+#: above) that a Spanish speaker types identically once accents are folded,
+#: or through a stem the two languages share. Each with one Spanish and one
+#: English text that it alone brings the Spanish to (P4 checks "alone").
+SPELLED_ALIKE_EXAMPLES = {
+    "explosion": ("Hubo una explosión en el laboratorio de Loop Hall",
+                  "There was an explosion in the Loop Hall lab"),
+    "cardiac": ("Mi compañero tiene un paro cardíaco en Loop Hall",
+                "My roommate is in cardiac arrest in Loop Hall"),
+    "overdos": ("Mi amiga tuvo una overdosis en Loop Hall",
+                "My friend took an overdose in Loop Hall"),
+    "sucid": ("Estoy pensando en el sucidio, estoy en Loop Hall",
+              "I keep thinking about sucide, I am in Loop Hall"),
+    "su1cid": ("Pienso en el su1cidio esta noche en Loop Hall",
+               "Thinking about su1cide tonight in Loop Hall"),
+}
+_REVIEWED_SPELLED_ALIKE = frozenset(SPELLED_ALIKE_EXAMPLES)
+
+#: Untagged English entries whose own words hold a tagged entry, so they
+#: bring the Spanish through it ("overdose" holds "overdos").
+_HOLDS_A_TAGGED_ENTRY = frozenset({"overdose"})
+
 #: Probes beyond the entries themselves (ruling 14's boundary class).
 _PROBES = ("gasket", "xgas", "gas", "Hay olor a gas", "humor", "sangria",
            "There is smoke in the hall", "Huele a humo en el pasillo",
@@ -109,6 +137,15 @@ class SpanishEntriesAreClassified(unittest.TestCase):
         self.assertEqual(getattr(tripwire, "_SPANISH", frozenset()),
                          _REVIEWED_SPANISH,
                          "the product's tag set is not the reviewed Spanish")
+        self.assertEqual(len(_REVIEWED_SPELLED_ALIKE), 5, "FIXTURE: the literal")
+        self.assertLessEqual(_REVIEWED_SPELLED_ALIKE, _REVIEWED_NOT_SPANISH,
+                             "FIXTURE: a spelled-alike entry is not of the "
+                             "English block")
+        self.assertEqual(
+            getattr(tripwire, "_SPANISH_SPELLED_ALIKE", frozenset()),
+            _REVIEWED_SPELLED_ALIKE,
+            "the English entries a Spanish speaker types the same are not "
+            "the reviewed ones")
 
     def test_P2_the_Spanish_pattern_keeps_each_entrys_boundary_and_only_the_Spanish(self):
         self.assertTrue(hasattr(tripwire, "spanish_entry_hit"),
@@ -118,10 +155,16 @@ class SpanishEntriesAreClassified(unittest.TestCase):
                 self.assertTrue(tripwire.tripwire_hit(e))
                 self.assertTrue(tripwire.spanish_entry_hit(e),
                                 "a Spanish entry does not bring the Spanish")
-        for e in sorted(_REVIEWED_NOT_SPANISH):
+        brings = _REVIEWED_SPELLED_ALIKE | _HOLDS_A_TAGGED_ENTRY
+        for e in sorted(_REVIEWED_NOT_SPANISH - brings):
             with self.subTest(entry=e):
                 self.assertFalse(tripwire.spanish_entry_hit(e),
                                  "an entry that is not Spanish brings it")
+        for e in sorted(brings):
+            with self.subTest(entry=e):
+                self.assertTrue(tripwire.spanish_entry_hit(e),
+                                "a spelled-alike entry does not bring the "
+                                "Spanish")
         self.assertFalse(tripwire.spanish_entry_hit("gasket"))
         self.assertTrue(tripwire.spanish_entry_hit("xgas"))
         for t in _lexicon() + list(_PROBES):
@@ -147,6 +190,25 @@ class SpanishEntriesAreClassified(unittest.TestCase):
                     tripwire.tripwire_hit(t),
                     again.search(tripwire._fold(t)) is not None,
                     "who is held changed")
+
+    def test_P4_a_word_spelled_alike_in_Spanish_brings_the_Spanish_through_its_own_tag(self):
+        lexicon = _lexicon()
+        for entry, texts in sorted(SPELLED_ALIKE_EXAMPLES.items()):
+            # Without this entry's tag, nothing else brings these texts the
+            # Spanish: the tag is what the witness witnesses.
+            others = _REVIEWED_SPANISH | (_REVIEWED_SPELLED_ALIKE - {entry})
+            without = re.compile(tripwire._alternation(
+                [t for t in tripwire._EXACT if t in others],
+                [t for t in lexicon if t in others and t not in tripwire._EXACT]))
+            for text in texts:
+                with self.subTest(entry=entry, text=text):
+                    self.assertTrue(tripwire.tripwire_hit(text),
+                                    "FIXTURE: the text is not held")
+                    self.assertIsNone(without.search(tripwire._fold(text)),
+                                      "FIXTURE: another tag brings it")
+                    self.assertTrue(tripwire.spanish_entry_hit(text),
+                                    "a Spanish word spelled like an English "
+                                    "entry is held and told in English only")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,12 @@ a campus that is not fictional; (3) the queued reply is half translated;
 or drops a half; (6) the reply tells a member's number from a stranger's;
 (7) the hold is weakened; (8) a fault reading the campus flag loses the
 reply or the report; (9) the tag set disagrees with the ratified record.
+Slice 2: (10) a Spanish word held through an English-block entry spelled
+the same (explosión, paro cardíaco, overdosis, sucidio, su1cidio) is told
+what to do in English only, or (11) its Spanish reaches a campus that is
+not fictional; (12) a second error class on the flag read, or (13) a fault
+that ends the connection inside that read, loses the reply or the report;
+(14) a log line on any logger, at any level, names her words or number.
 """
 import importlib
 import logging
@@ -29,6 +35,8 @@ import psycopg  # noqa: E402
 from packages.spine.intake import damper  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_governed_handoff as gh  # noqa: E402
+from packages.spine.tests.test_tripwire_spanish import (  # noqa: E402
+    SPELLED_ALIKE_EXAMPLES)
 
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 
@@ -273,6 +281,159 @@ class SpanishDangerTextIsAnsweredInSpanishToo(unittest.TestCase):
         # The kill table's K21: a log line that names her words or number.
         said = [m for m in kept if _HUMO in m or "+12015550185" in m]
         self.assertEqual(said, [], "a log line names her words or number")
+
+    # Slice 2 ---------------------------------------------------------------
+
+    _ALIKE_NUMBERS = ("+12015550140", "+12015550141", "+12015550142",
+                      "+12015550143", "+12015550144", "+12015550145",
+                      "+12015550146", "+12015550147", "+12015550148",
+                      "+12015550149")
+
+    def _alike_texts(self):
+        return [(entry, words)
+                for entry, pair in sorted(SPELLED_ALIKE_EXAMPLES.items())
+                for words in pair]
+
+    def test_10_a_word_SPELLED_ALIKE_in_Spanish_gets_the_English_911_reply_THEN_the_Spanish_DRAFT(self):
+        gh.handoff_isolated_store_fixture(self)
+        for number, (entry, words) in zip(self._ALIKE_NUMBERS,
+                                          self._alike_texts(), strict=True):
+            with self.subTest(entry=entry, words=words):
+                answer = self._sms(number, words)
+                self.assertTrue(answer["reply"].startswith(_MAIN_ADMITTED)
+                                and len(answer["reply"]) > len(_MAIN_ADMITTED),
+                                "a Spanish word spelled like an English entry "
+                                "is told what to do in English only: "
+                                + answer["reply"])
+                self._admitted(answer, words)
+                self._new_words()
+                self.assertEqual(answer, {"reply": _BILINGUAL_ADMITTED,
+                                          "disposition": "admitted",
+                                          "emergency_redirect": True})
+                self.assertEqual(self._hold(words),
+                                 ("engaged", "tripwire_lexicon"))
+
+    def test_11_a_word_SPELLED_ALIKE_on_a_campus_that_is_NOT_FICTIONAL_gets_mains_reply(self):
+        gh.handoff_isolated_store_fixture(self)
+        flip = ("UPDATE spine.tenants SET synthetic = %s WHERE tenant_id = %s "
+                "RETURNING tenant_id")
+        self.assertIsNotNone(self.conn.execute(
+            flip, (False, db_util.TENANT)).fetchone(), "FIXTURE: no campus")
+        self.addCleanup(self.conn.execute, flip, (True, db_util.TENANT))
+        for number, (entry, words) in zip(self._ALIKE_NUMBERS,
+                                          self._alike_texts(), strict=True):
+            with self.subTest(entry=entry, words=words):
+                answer = self._sms(number, words)
+                self._admitted(answer, words)
+                self.assertEqual(answer, {"reply": _MAIN_ADMITTED,
+                                          "disposition": "admitted",
+                                          "emergency_redirect": True},
+                                 "unseated words reached a campus that is "
+                                 "not fictional")
+
+    def _strict(self):
+        """A client on which an unhandled error surfaces, never a 500."""
+        from fastapi.testclient import TestClient
+        strict = TestClient(self.api.app)
+        self.addCleanup(strict.close)
+        return strict
+
+    def _every_log_line(self):
+        """Every record ANY logger makes, at EVERY level, formatted with its
+        logger, level and traceback: no handler's or level's filter decides
+        what this sees."""
+        lines, handle = [], logging.Logger.handle
+        shape = logging.Formatter("%(name)s %(levelname)s %(message)s")
+
+        def keep(logger, record):
+            lines.append(shape.format(record))
+            return handle(logger, record)
+        for patcher in (mock.patch.object(logging.Logger, "isEnabledFor",
+                                          lambda logger, level: True),
+                        mock.patch.object(logging.Logger, "handle", keep)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return lines
+
+    def _says_nothing_of_her(self, lines, words, number):
+        label = words.rsplit(" ", 1)[-1]
+        said = [line for line in lines
+                if words in line or label in line or number in line
+                or number[-7:] in line]
+        self.assertEqual(said, [], "a log line names her words or number")
+
+    def _faulted(self, number, fault):
+        """Post a Spanish danger text whose campus-flag read fails with
+        `fault` (an exception, or a function standing in for the read)."""
+        strict, lines = self._strict(), self._every_log_line()
+        words = _HUMO + " " + _label()
+        with mock.patch("packages.spine.ride_back._fictional",
+                        side_effect=fault) as read:
+            response = self._post(number, words, client=strict)
+        self.assertEqual(read.call_count, 1, "FIXTURE: the flag was not read")
+        self.assertEqual((response.status_code, response.json()),
+                         (200, {"reply": _MAIN_ADMITTED,
+                                "disposition": "admitted",
+                                "emergency_redirect": True}),
+                         "a failed flag read lost main's English reply")
+        self.assertEqual(self._reports(words), 1, "the report was lost")
+        self.assertEqual(self._hold(words), ("engaged", "tripwire_lexicon"))
+        self.assertTrue(any(line.startswith(self.api.__name__ + " WARNING "
+                                            "sms: the campus flag could not "
+                                            "be read") for line in lines),
+                        "FIXTURE: the capture did not see the app's own line")
+        self._says_nothing_of_her(lines, words, number)
+
+    def test_12_a_SECOND_ERROR_CLASS_on_the_flag_read_keeps_the_English_reply_and_the_report(self):
+        gh.handoff_isolated_store_fixture(self)
+        faults = (psycopg.InterfaceError("fictional fault"),
+                  psycopg.errors.InsufficientPrivilege("fictional fault"),
+                  psycopg.DataError("fictional fault"),
+                  psycopg.InternalError("fictional fault"))
+        numbers = ("+12015550186", "+12015550187", "+12015550188",
+                   "+12015550189")
+        for number, fault in zip(numbers, faults, strict=True):
+            with self.subTest(fault=type(fault).__name__):
+                self.assertNotIsInstance(fault, psycopg.OperationalError,
+                                         "FIXTURE: test 8's class")
+                self._faulted(number, fault)
+
+    def test_13_a_fault_that_ENDS_THE_CONNECTION_inside_the_flag_read_keeps_the_English_reply_and_the_report(self):
+        gh.handoff_isolated_store_fixture(self)
+        from packages.spine import ride_back
+        real, ended = ride_back._fictional, []
+
+        def ends_it(cur, tenant_id, **kw):
+            """The server ends this very connection, then the real read runs
+            on it."""
+            pid = cur.connection.info.backend_pid
+            self.assertTrue(self.conn.execute(
+                "SELECT pg_terminate_backend(%s, 10000)", (pid,)).fetchone()[0],
+                "FIXTURE: the connection was not ended")
+            try:
+                return real(cur, tenant_id, **kw)
+            except BaseException as exc:
+                ended.append((exc, cur.connection.closed))
+                raise
+        self._faulted("+12015550186", ends_it)
+        self.assertEqual([(isinstance(e, psycopg.Error), closed)
+                          for e, closed in ended], [(True, True)],
+                         "FIXTURE: the read did not fail on an ended "
+                         "connection")
+
+    def test_14_NO_LOG_LINE_on_any_logger_or_level_names_her_words_or_number(self):
+        gh.handoff_isolated_store_fixture(self)
+        lines = self._every_log_line()
+        words, number = _HUMO + " " + _label(), "+12015550186"
+        answer = self._sms(number, words)
+        self._admitted(answer, words)
+        self.assertEqual(answer["reply"], _BILINGUAL_ADMITTED,
+                         "FIXTURE: the Spanish was not added")
+        self.assertTrue(lines, "FIXTURE: the capture saw no record at all")
+        self._says_nothing_of_her(lines, words, number)
+        # and on test 8's fault, now on every logger and level
+        self._faulted("+12015550187",
+                      psycopg.OperationalError("fictional fault"))
 
 
 class SpanishTagsAgreeWithTheRatifiedRecord(unittest.TestCase):
