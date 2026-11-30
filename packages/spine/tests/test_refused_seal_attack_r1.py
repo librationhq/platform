@@ -215,6 +215,15 @@ class TheConsoleReadRaisesADatabaseError(_Campus):
 class TheAlarmOnceItsEpochIsStale(_Campus):
     def test_a_refused_notice_PAST_ITS_OWN_EXPIRY_is_still_named_in_the_alarm(  # noqa: E501
             self):
+        """(#483 composed, EX1's maker: past its own expiry a dispatching
+        notice is ENDED `dispatch_expired` by the lifecycle organ before the
+        dispatch organ meets it, so it is in neither loop and the alarm,
+        which names a notice that cannot be sent and is still trying, no
+        longer names it. What must survive is that the wire refused it:
+        the case room's rungs keep the kind on the rows its end withdrew,
+        and its people are the clock's end's follow-ups
+        (`test_dispatch_expiry_refused`). ~~still named in the alarm~~: the
+        name is kept so the reviewer of #898 finds the test.)"""
         card, notice = self._drafted("alarm-expired")
         self._hand_mint(card, notice, rs._legacy)
         s0 = rs._campus_at(12, 0, days=1)
@@ -226,9 +235,12 @@ class TheAlarmOnceItsEpochIsStale(_Campus):
             self.assertEqual(cur.rowcount, 1)
         out = self._beat_at(s0 + timedelta(
             seconds=send.SEND_UNKNOWN_SECONDS + 1), j3.Phones())
-        self.assertIn(("queued", "did_not_go", "legacy"),
+        # ~~("queued", "did_not_go", "legacy")~~ and ~~self._alarm(out,
+        # [("legacy", notice)])~~: the notice is ended and its rows withdrawn
+        self.assertIn(("endpoint_suppressed", "did_not_go", "legacy"),
                       self._rungs(card, notice))
-        self._alarm(out, [("legacy", notice)])
+        self.assertNotIn(notice, out["errors"].get("dispatch", ""),
+                         "the alarm names a notice its clock has ended")
 
 
 class ThePageLogsAMalformedSeal(_Campus):

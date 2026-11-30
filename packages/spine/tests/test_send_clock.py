@@ -21,7 +21,10 @@ Failure modes, enumerated before the code:
 What stays off the send clock, by design, and why:
   (a) the fence (`notify/dispatch.py`'s lease and expiry legs) reads the
       database's clock by its own documented rule; a skew between the two
-      wall clocks only decides which one refuses first;
+      wall clocks only decides which one refuses first. Since EX1 (#483)
+      the walked paths' own expiry legs (the handoff, the activation, the
+      resend) are spelled there too, `dispatch.NOTICE_IN_FORCE` and
+      `NOTICE_UNEXPIRED`, and imported, for the same reason;
   (b) the chain's record clock (`spine.event_staging.created_at`, a
       column default under `_seal`): the fold orders transactions by it,
       so a per-beat instant there could place a later move before an act
@@ -29,8 +32,9 @@ What stays off the send clock, by design, and why:
       clock) and its seal's `created_at` (chain clock) may now differ;
   (c) writers off the walked paths: `record_dlr`, the endpoint
       suppression record, `notify/lifecycle.py`, `ride_back.send_due`;
-  (d) the lifecycle sweeper (the process clock, as `worker._expire`
-      documents) and `_mark_beat` (the database's clock).
+  (d) the lifecycle sweeper (the process clock for an active notice, and
+      since EX1, #483, the database's clock for a dispatching one, as
+      `worker._expire` documents) and `_mark_beat` (the database's clock).
 
 The invariant parses `send.py` and `worker.py` with `ast` and never
 imports them for it. Fixtures are fictional (555-01xx, example.edu).

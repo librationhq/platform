@@ -320,9 +320,10 @@ describe('§5.3 — the kicker speaks his sentence for the state (R8)', () => {
   })
 
   // `A35-RAT 2026-08-14` — the other EIGHT notice states, ratified as
-  // drafted. Every state this room can be handed now speaks his sentence, so
-  // there is no longer a notice state that renders as the column's word: the
-  // pair `notice_resolved`/`expired` carries his own ledger discrimination
+  // drafted. At that sitting, every state this room could be handed spoke
+  // his sentence. EX1 (issue 483, 0148) later adds an unseated dispatch ending,
+  // rendered raw.
+  // The earlier pair `notice_resolved`/`expired` carries his discrimination
   // onto the kicker (a named human's act vs the clock's), and the kicker is
   // where an operator meets that distinction FIRST.
   const RATIFIED: [string, string][] = [
@@ -353,6 +354,26 @@ describe('§5.3 — the kicker speaks his sentence for the state (R8)', () => {
     // column's word does not render as itself, and it proves it in the one
     // form a substring cannot fake.
     expect(k.textContent).toBe(said)
+  })
+
+  it('shows the unseated dispatch ending as its wire term, with no live act',
+     async () => {
+    const n = approved()
+    n.state = 'dispatch_expired'
+    n.urgency = null
+    n.deliveries = [] // the signed audience may have zero attempts
+    const { container } = await withNotices(notices([n]))
+    const kicker = await waitFor(() => {
+      const el = container.querySelector('.casenote > .notekick')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(kicker.textContent).toBe('dispatch_expired')
+    expect(kicker.textContent).not.toContain('live')
+    expect(kicker.textContent).not.toContain('going out now')
+    expect(kicker.textContent).not.toContain('ended on its clock')
+    expect(container.querySelector('.theact')).toBeNull()
+    expect(container.querySelector('.refuseact')).toBeNull()
   })
 
   it('keeps the URGENCY raw — the axis he ruled, not a gap', async () => {

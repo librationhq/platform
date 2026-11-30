@@ -2677,9 +2677,9 @@ class TestMigrationCorpus(unittest.TestCase):
                     f"{p.name}: L2 — {name} has no policy")
 
     def test_tuple_checks_match_the_model(self):
-        """H-5's own law at the schema boundary: 0003's CHECK lists must equal
-        the statespec enums byte-for-byte — the model is the source of truth,
-        and schema drift from it is refused here, not discovered in prod."""
+        """H-5's law at the schema boundary: the effective CHECK lists must
+        equal the statespec enums byte-for-byte. A later migration may
+        restate a named CHECK; the latest restatement is the effective law."""
         from packages.spine.statespec.model import (
             REOPENABLE, Aud, Base, Notice, Overlay, Protect, Resolve)
         sql = next(p for p in MIGRATIONS if p.name.startswith("0003")).read_text()
@@ -2697,7 +2697,19 @@ class TestMigrationCorpus(unittest.TestCase):
         self.assertEqual(check_list("prior_terminal"),
                          {b.value for b in REOPENABLE})
         self.assertEqual(check_list("status"), {a.value for a in Aud})
-        self.assertEqual(check_list("state"), {n.value for n in Notice})
+        # 0148 (EX1) widens the named notices CHECK. Resolve its latest complete
+        # restatement rather than comparing the current model to 0003's
+        # superseded definition or merely unioning the new word in a test.
+        state_check = check_list("state")
+        restatement = re.compile(
+            r"ALTER\s+TABLE\s+spine\.notices\s+ADD\s+CONSTRAINT\s+"
+            r"notices_state_check\s+CHECK\s*\(\s*state\s+IN\s*\("
+            r"\s*([^)]+)\)\s*\)", re.IGNORECASE | re.DOTALL)
+        for migration in MIGRATIONS:
+            match = restatement.search(strip_comments(migration.read_text()))
+            if match:
+                state_check = set(re.findall(r"'([a-z_]+)'", match.group(1)))
+        self.assertEqual(state_check, {n.value for n in Notice})
 
         # G5S3-5: the invariant expressions' embedded sets must also track
         # the model (TERMINALS in I2's base list; OVERLAY_LIVE in its overlay

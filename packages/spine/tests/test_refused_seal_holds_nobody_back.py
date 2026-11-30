@@ -111,6 +111,19 @@ class _Refused(npc._Witness):
                                 sign=self.sign, now=loop.NOW,
                                 send_clock=send_clock)
 
+    def _frozen(self):
+        """An epoch made stale while the notice stays in flight: §5.8's
+        freeze, thrown through the console's own route (#483 composed:
+        a notice past its own expiry is no longer that case, because the
+        lifecycle organ ENDS a dispatching one before either loop meets
+        it)."""
+        self._sign_in()
+        r = self.client.post(
+            "/api/console/send-posture/freeze",
+            json={"reason": "a burst main in the west quad: stop every "
+                            "send until the crews report"})
+        self.assertEqual(r.status_code, 200, r.text)
+
     def _record(self, notice):
         """What the refused notice's rows and the record say: the distinct
         `detail` of its queued rows, and how many `release_refused` seals
@@ -333,8 +346,10 @@ class StrandedResumeBesideARefusal(_Refused, unittest.TestCase):
 class EpochFirstInBothLoops(_Refused, unittest.TestCase):
     """Its own campus database. A GUARD, green before the cure: the release
     and the stranded resume both ask the hold's epoch before the seal, so a
-    refused notice that is ALSO epoch-stale (here, past its own expiry,
-    which nothing ends while it stays `dispatching`) is met by the epoch's
+    refused notice that is ALSO epoch-stale (here, by a freeze; ~~past its
+    own expiry, which nothing ends while it stays `dispatching`~~: since
+    #483 the lifecycle organ ends such a notice `dispatch_expired`, so it is
+    in neither loop) is met by the epoch's
     refusal in both, and this change writes nothing for it. Under a resume
     that asks the seal first (the design sketch the attack measured, P2)
     the two organs overwrite each other's detail on every beat; this goes
@@ -361,11 +376,11 @@ class EpochFirstInBothLoops(_Refused, unittest.TestCase):
         s0 = _campus_at(12, 0)
         self._beat_at(s0, j3.Phones())
         with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.notices SET expiry = now() - interval "
-                        "'1 day' WHERE tenant_id = %s AND notice_id = %s "
-                        "AND state = 'dispatching'", (T1, notice))
-            self.assertEqual(cur.rowcount, 1, "precondition: the refused "
-                             "notice is in flight")
+            cur.execute("SELECT state FROM spine.notices WHERE tenant_id = "
+                        "%s AND notice_id = %s", (T1, notice))
+            self.assertEqual(cur.fetchone()[0], "dispatching",
+                             "precondition: the refused notice is in flight")
+        self._frozen()
         wraps = getattr(send, "record_unsendable", None)
         step = timedelta(seconds=send.SEND_UNKNOWN_SECONDS + 1)
         details = []
@@ -510,13 +525,6 @@ class _OwnCampus(_Refused):
     def setUp(self):
         self.sign, _, _ = self._authority()
 
-    def _expired(self, notice, state):
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.notices SET expiry = now() - interval "
-                        "'1 day' WHERE tenant_id = %s AND notice_id = %s "
-                        "AND state = %s", (T1, notice, state))
-            self.assertEqual(cur.rowcount, 1, f"precondition: the notice "
-                             f"is {state}")
 
 
 class TheResumeNamesAHeldRefusalWhoseEpochIsStale(_OwnCampus,
@@ -526,9 +534,10 @@ class TheResumeNamesAHeldRefusalWhoseEpochIsStale(_OwnCampus,
         """#898 round one, finding 1, the resume's half. A routine notice
         whose seal does not hold is minted at night: its rows are held, so
         the release does not meet it; only the stranded resume does, and it
-        asks the epoch first. Past the notice's own expiry the epoch refuses
-        it there, and the words question must still be asked (writing
-        nothing) so the alarm names it by its kind."""
+        asks the epoch first. ~~Past the notice's own expiry~~ Under a
+        freeze (#483: past its own expiry the notice is ended, in neither
+        loop) the epoch refuses it there, and the words question must still
+        be asked (writing nothing) so the alarm names it by its kind."""
         card, notice = self._drafted_at("held-refused-stale", "routine")
         self._hand_mint(card, notice, _legacy)
         night = _campus_at(23, 30)
@@ -536,7 +545,7 @@ class TheResumeNamesAHeldRefusalWhoseEpochIsStale(_OwnCampus,
         rows = self._tokens(notice)
         self.assertEqual(rows[OKAFOR][2], "queued",
                          "precondition: the rows were minted and held")
-        self._expired(notice, "dispatching")
+        self._frozen()
         out = self._beat_at(night + timedelta(
             seconds=send.SEND_UNKNOWN_SECONDS + 1), j3.Phones())
         self.assertEqual(out.get("dispatch", {}).get("resumed"),
@@ -586,9 +595,11 @@ class AnEpochStaleNoticeWhoseWordsHoldRaisesNoAlarm(_OwnCampus,
 class TheWordsQuestionRaisesADatabaseError(_OwnCampus, unittest.TestCase):
     def test_a_DATABASE_ERROR_in_the_epoch_stale_words_question_is_the_organs_error(  # noqa: E501
             self):
-        """The new injection point. A refused notice past its expiry is
-        refused by its epoch in both loops, so the only approval read on
-        the next beat is the words question asked of it. INJECTED, that read
+        """The new injection point. A refused notice ~~past its expiry~~
+        under a freeze (#483: past its own expiry it is ended, in neither
+        loop) is refused by its epoch in both loops, so the only approval
+        read on the next beat is the words question asked of it. INJECTED,
+        that read
         fails as a database fails: the dispatch organ's error is the
         database's own, never swallowed, never read as "sendable", and the
         refusal's recorder is not called."""
@@ -596,7 +607,7 @@ class TheWordsQuestionRaisesADatabaseError(_OwnCampus, unittest.TestCase):
         self._hand_mint(card, notice, _legacy)
         s0 = _campus_at(12, 0)
         self._beat_at(s0, j3.Phones())
-        self._expired(notice, "dispatching")
+        self._frozen()
         real = psycopg.Cursor.execute
 
         def failing(cur, query, *a, **k):

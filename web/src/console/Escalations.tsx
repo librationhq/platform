@@ -337,7 +337,9 @@ function EscRow(
           reached — but the candidate never DREW it (§11-A26), so its two
           sentences were the only BUILD-AUTHORED entries in the lexicon —
           **and the founder RATIFIED both at the sitting of 2026-08-14
-          (`A35-RAT`), so nothing here is build-authored any more.** **The
+          (`A35-RAT`), so nothing here is build-authored any more.** The
+          fifth reason (0148, EX1) carries the sentence issue 483 approves
+          verbatim, and the lexicon cites `issue 483`. **The
           third reason was bare and this arc is what found it:** 0094 widened
           0091's CHECK with `channel_failed` and nothing ever gave it words,
           so a
