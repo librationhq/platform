@@ -515,7 +515,10 @@ class ApproveRoute(unittest.TestCase):
         self.assertEqual(self._sign_in().status_code, 200)
         for body in ({}, {"reviewed_digest": None},
                      {"reviewed_digest": "abc"},
-                     {"reviewed_digest": "G" * 64}):
+                     {"reviewed_digest": "G" * 64},
+                     # the read serves lower-case hex; any other spelling
+                     # is a body the route never served
+                     {"reviewed_digest": "A" * 64}):
             with self.subTest(body=body):
                 r = self._approve(notice, reason="no digest", **body)
                 self.assertEqual(r.status_code, 422, r.text)
@@ -557,6 +560,45 @@ class ApproveRoute(unittest.TestCase):
                          "the approval sealed an artifact derived before the "
                          "line it waited behind")
         self.assertEqual(self._instruction(notice), LINE)
+
+    def test_the_approval_SEALS_WHAT_IT_COMPARED_under_its_locks(self):
+        """**THE SEAL IS THE COMPARED ARTIFACT, NOT AN EARLIER ONE.** She
+        reads the draft (D0). A line is typed; her approval (D0) starts,
+        reads the notice with the line, and waits for the card's lock that
+        the test holds; meanwhile the line is cleared. Under the locks the
+        notice is again what she read, so the approval signs, and what it
+        seals is that artifact (rendering_hash D0, no line): never the one
+        derived before the locks, which held a line she never read."""
+        card, notice, _ = self._drafted()
+        self.assertEqual(self._sign_in().status_code, 200)
+        d0 = self._reviewed(card, notice)
+        signer, typist = self._client(), self._client()
+        typed = typist.post(f"/api/console/notices/{notice}/instruction",
+                            json={"line": LINE})
+        self.assertEqual(typed.status_code, 200, typed.text)
+        holder = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(holder.close)
+        holder.execute("SET statement_timeout = '20s'")
+        out = {}
+        with holder.transaction():
+            holder.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s AND "
+                           "card_id = %s FOR NO KEY UPDATE", (T1, card))
+            t = self._in_thread(out, lambda: signer.post(
+                f"/api/console/notices/{notice}/approve",
+                json={"reason": "as I read it", "reviewed_digest": d0}))
+            self._until_waiting(1, out)
+            cleared = typist.post(f"/api/console/notices/{notice}/instruction",
+                                  json={"line": None})
+            self.assertEqual(cleared.status_code, 200, cleared.text)
+        t.join(30)
+        self.assertFalse(t.is_alive(), "the approval did not finish")
+        self.assertEqual(out["value"].status_code, 200, out["value"].text)
+        [(rendering_hash, artifact)] = self._sealed(card)
+        self.assertEqual(rendering_hash, d0,
+                         "the approval sealed an artifact other than the one "
+                         "it compared with her digest")
+        self.assertIsNone(artifact["instruction"],
+                          "a line she never read was sealed under her name")
 
     def test_an_approval_QUEUED_FIRST_commits_and_the_line_after_it_is_refused(
             self):

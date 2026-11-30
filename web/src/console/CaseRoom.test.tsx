@@ -8,7 +8,7 @@
 // reaches the SCREEN as three signals, that a gateway_accepted rung never
 // wears the confirmed style, that the named human is always shown, and that a
 // refusal is quiet rather than alarming.
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -784,20 +784,26 @@ describe('#493 — she signs the notice she is shown, or nothing', () => {
     const calls: Array<{ url: string; init?: RequestInit }> = []
     let approves = 0
     const detail = 'This notice changed after you read it'
+    // THE RE-READ TAKES TIME, as a read over a network does: the test opens
+    // the gate, so the room is seen while the re-read is still out.
+    let open = () => {}
+    const gate = new Promise<void>((resolve) => { open = resolve })
     vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
                                                        init?: RequestInit) => {
       calls.push({ url: String(url), init })
       const approve = String(url).includes('/approve')
       if (approve) approves += 1
+      const nth = calls.filter((c) => !c.url.includes('/approve')).length
       const [b, status] = approve
         ? (approves === 1 ? [{ detail }, 409]
           : [{ approval_id: 'ap-1', state: 'approved',
                approved_by: SEAT.handle }, 200])
-        : [reads[Math.min(calls.filter((c) => !c.url.includes('/approve'))
-                                .length, reads.length) - 1], 200]
-      return Promise.resolve(new Response(JSON.stringify(b), {
+        : [reads[Math.min(nth, reads.length) - 1], 200]
+      const answer = () => new Response(JSON.stringify(b), {
         status: status as number,
-        headers: { 'Content-Type': 'application/json' } }))
+        headers: { 'Content-Type': 'application/json' } })
+      return !approve && nth === 2 ? gate.then(answer)
+        : Promise.resolve(answer())
     }) as typeof fetch)
     const { container } = render(
       <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
@@ -808,9 +814,16 @@ describe('#493 — she signs the notice she is shown, or nothing', () => {
     await waitFor(() =>
       expect(container.querySelector('.theact .refused')).toBeTruthy(),
                   { timeout: HOLD_MS * 3 })
-    // the server's own sentence, kept on screen through the re-read
-    expect(container.querySelector('.theact .refused')!.textContent)
-      .toContain(detail)
+    // the server's own sentence, kept on screen through the re-read: while
+    // the re-read is out, the room (and her sentence in it) stays
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.endsWith('/notices'))).toHaveLength(2))
+    await act(async () => {})   // every render the re-read scheduled
+    const kept = container.querySelector('.theact .refused')
+    expect(kept, 'the room was emptied while the re-read was out, and '
+                 + 'the server\'s sentence with it').not.toBeNull()
+    expect(kept!.textContent).toContain(detail)
+    open()
     await waitFor(() => expect(container.textContent).toContain(LINE))
     expect(calls.filter((c) => c.url.endsWith('/notices'))).toHaveLength(2)
     expect(container.querySelector('.theact .refused')!.textContent)
