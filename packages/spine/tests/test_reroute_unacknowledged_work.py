@@ -363,11 +363,16 @@ class RerouteUnacknowledgedWork(unittest.TestCase):
         r = d.post(f"/api/console/notices/{notice}/approve",
                    json={"reason": "the residents need to know"})
         self.assertEqual(r.status_code, 200, r.text)
+        # The card is overdue, so the routing beat opened its stale task.
+        stale = self._open_stale(d, card)
+        self.assertEqual(len(stale), 1, stale)
         r = d.post(f"/api/console/cards/{card}/reroute",
                    json={"owner_ref": DESK_B, "reason": REASON})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self._notices(d, card)[notice], ("approved", DESK))
         self.assertEqual(self._route_seals(card)[-1]["owner_ref"], DESK_B)
+        # The move answers no stale task in the operator's name.
+        self.assertEqual(self._open_stale(d, card), stale)
 
     def test_a_notice_SENT_BACK_for_a_fresh_signature_moves_with_the_card(
             self):
@@ -435,6 +440,30 @@ class RerouteUnacknowledgedWork(unittest.TestCase):
             self.assertIn(f"Owner: {DESK}.", text)
             self.assertNotIn(DESK_B, text)
         self.assertEqual(self._route_seals(card)[-1]["owner_ref"], DESK_B)
+
+    def test_a_card_routed_BY_HAND_moves_and_gains_no_clock(self):
+        """A card the manual route placed carries a route seal with no
+        `ack_deadline` and no `reached` (`override` seals neither). It is
+        unacknowledged work like any other, so it moves; its new seal
+        carries neither key, so no clock and no place is invented for it."""
+        d = self._client()
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'routing_exception') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        r = d.post(f"/api/console/cards/{card}/route",
+                   json={"owner_ref": DESK, "reason": "placed by hand"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._tuple(card), ("active", "owner_assigned"))
+        self.assertFalse({"ack_deadline", "reached"}
+                         & set(self._route_seals(card)[-1]))
+        r = d.post(f"/api/console/cards/{card}/reroute",
+                   json={"owner_ref": DESK_B, "reason": REASON})
+        self.assertEqual(r.status_code, 200, r.text)
+        sealed = self._route_seals(card)[-1]
+        self.assertEqual((sealed["owner_ref"], sealed["rerouted_from"]),
+                         (DESK_B, DESK))
+        self.assertFalse({"ack_deadline", "reached"} & set(sealed))
 
     # ── F13: the move reads and writes this card only ──────────────────
     def test_ONE_card_moves_and_no_other_card_is_read_or_written(self):
