@@ -1,4 +1,4 @@
-"""Read attribution for model refusals and client deadlines.
+"""Read attribution for model refusals, client deadlines, and transport failures.
 
 The runner seals a known client abort as `Abstained(cause=...)`, and the
 Anthropic adapter returns a typed refusal for a native refusal stop reason.
@@ -9,6 +9,12 @@ contradicts these causes (`False`), even when `detail` is missing. Any
 missing field or non-null `detail` reads as not established (`None`),
 removing the fragile exception-name deny-list. Only explicit
 `failure_kind=None` and `detail=None` establish consistency (`True`).
+
+By contrast, every shipped `transport_error` seal in `pipeline.py` records
+a non-empty string `detail` (`unmodelled:...`, `provider:...`, truncation,
+or the exception's class name). An omitted `detail` (compact or sealed
+envelope) reads as not established (`None`), while an explicit null or
+empty `detail` contradicts the pipeline (`False`).
 """
 from collections.abc import Mapping
 
@@ -26,6 +32,20 @@ def abort_attribution(recorded: Mapping) -> bool | None:
     if {"failure_kind", "detail"} - recorded.keys():
         return None
     return True if recorded["detail"] is None else None
+
+
+def transport_attribution(recorded: Mapping) -> bool | None:
+    """Read the evidence for a recorded transport failure.
+
+    An omitted `detail` (such as a compact or sealed envelope) reads as not
+    established (`None`); an explicit null or empty `detail` contradicts
+    the pipeline (`False`); a non-empty string `detail` establishes
+    consistency (`True`).
+    """
+    if "detail" not in recorded:
+        return None
+    detail = recorded["detail"]
+    return True if isinstance(detail, str) and bool(detail) else False
 
 
 def refusal_attribution(recorded: Mapping) -> bool | None:

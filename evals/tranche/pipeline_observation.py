@@ -6,7 +6,7 @@ from typing import Literal, get_args
 from uuid import UUID
 
 from evals.tranche.receipt_capture import ReceiptEvidence, capture_receipt
-from evals.tranche.refusal_attribution import abort_attribution
+from evals.tranche.refusal_attribution import abort_attribution, transport_attribution
 from evals.tranche.whole_pass import interpret
 from packages.spine.understand.client import ABORT_CAUSES
 from packages.spine.understand.contracts import Abstained, CLAIM_TYPES
@@ -96,8 +96,13 @@ def reconcile_observation(record: Mapping) -> ReconciledObservation:
         {step: evidence.observed_fields for step, evidence in receipts.items()},
         run_steps, degraded_set, cause_set, route,
     )
-    attribution = {abort_attribution(evidence.as_record()) for evidence in receipts.values()
-                   if isinstance(claim := evidence.claim, Abstained) and claim.cause in ABORT_CAUSES}
+    attribution = {
+        abort_attribution(evidence.as_record()) if claim.cause in ABORT_CAUSES
+        else transport_attribution(evidence.as_record())
+        for evidence in receipts.values()
+        if isinstance(claim := evidence.claim, Abstained)
+        and (claim.cause in ABORT_CAUSES or claim.cause == "transport_error")
+    }
     compatible = compatible and False not in attribution
     fields_missing = fields_missing or None in attribution
     expected_steps = {"u1"} if path == "u1_gated" else _STEPS

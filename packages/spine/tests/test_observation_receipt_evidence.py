@@ -116,6 +116,20 @@ class ObservationReceiptEvidenceTest(unittest.TestCase):
             self.assertIs(read(transport), True)
             self.assertIs(read(transport.model_dump()), True)
 
+        for missing_transport in (
+            Abstained(cause="transport_error"),
+            {"cause": "transport_error"},
+            {"cause": "transport_error", "failure_kind": "overloaded_error"},
+        ):
+            with self.subTest(omitted_transport_detail=missing_transport):
+                self.assertIs(read(missing_transport), None)
+
+        for empty_detail in (None, ""):
+            with self.subTest(contradictory_transport_detail=empty_detail):
+                bad_transport = Abstained(cause="transport_error", failure_kind=None, detail=empty_detail)
+                self.assertIs(read(bad_transport), False)
+                self.assertIs(read(bad_transport.model_dump()), False)
+
         for cause in ("refusal", "first_progress", "hard_timeout"):
             complete = {"cause": cause, "failure_kind": None, "detail": None}
             self.assertIs(read(Abstained(**complete)), True)
