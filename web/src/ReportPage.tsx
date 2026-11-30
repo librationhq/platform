@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { SafetyLine } from './SafetyLine'
 
 // The member report surface — §6 step 1's daylight half. Laws carried
@@ -41,7 +41,14 @@ type Result = {
 type Contest = {
   words: string | null
   mark: string | null
-  emergency_redirect: boolean
+}
+
+type AppealAttempt = { receipt: string; number: number }
+type AppealGuidance = {
+  attempt: AppealAttempt
+  queued: boolean
+  reportId: string | null
+  renderToken: string | null
 }
 
 export function ReportPage() {
@@ -51,9 +58,14 @@ export function ReportPage() {
   )
   const [result, setResult] = useState<Result | null>(null)
   const [why, setWhy] = useState('')
-  const [contest, setContest] = useState<Contest | 'sending' | 'failed' | null>(
+  const [contestState, setContest] = useState<Contest | 'sending' | 'failed' | null>(
     null,
   )
+  // Only the displayed receipt may show its ordinary appeal outcome.
+  const contest = state === 'done' ? contestState : null
+  const contestAttempt = useRef<AppealAttempt | null>(null)
+  const attemptNumber = useRef(0)
+  const [appealGuidance, setAppealGuidance] = useState<AppealGuidance[]>([])
   const statusRef = useRef<HTMLDivElement>(null)
   const [completion, setCompletion] = useState(0)
   const responseLatch = useRef(false)
@@ -132,6 +144,11 @@ export function ReportPage() {
         responseLatch.current = true
         setResponseElevated(true)
       }
+      if (received.receipt !== result?.receipt) {
+        contestAttempt.current = null
+        setContest(null)
+        setWhy('')
+      }
       setResult(received)
       setState('done')
       setCompletion((value) => value + 1)
@@ -151,65 +168,76 @@ export function ReportPage() {
   // named body).
   async function contestIt(e: React.FormEvent) {
     e.preventDefault()
+    if (!live.current || contestAttempt.current) return
     if (!result?.receipt) return
     setContest('sending')
+    const attempt = { receipt: result.receipt, number: ++attemptNumber.current }
+    contestAttempt.current = attempt
+    const current = () => live.current && contestAttempt.current === attempt
     try {
       const r = await fetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           content_text: why,
-          appeal: { receipt: result.receipt },
+          appeal: { receipt: attempt.receipt },
         }),
       })
       if (!r.ok) throw new Error(r.statusText)
       const reply = await r.json()
-      setContest({ words: reply.words ?? null, mark: reply.mark ?? null,
-                   emergency_redirect: reply.emergency_redirect === true })
+      if (!live.current) return
+      if (reply.emergency_redirect === true) {
+        const queued = reply.disposition === 'queued'
+        const admitted = reply.disposition === 'appealed' && reply.report_id === result.report_id
+        setAppealGuidance(previous => [...previous, {
+          attempt, queued,
+          reportId: admitted ? result.report_id : null,
+          renderToken: admitted ? result.render_token : null,
+        }])
+      }
+      if (current()) setContest({ words: reply.words ?? null, mark: reply.mark ?? null })
     } catch {
+      if (!current()) return
+      contestAttempt.current = null
       setContest('failed')
     }
   }
 
   useEffect(() => {
     if (completion > 0 && (state === 'done' || state === 'failed')) {
-      statusRef.current?.focus()
+      const status = statusRef.current
+      // A member may already be using another receipt's emergency guidance.
+      if (status && !status.ownerDocument.activeElement?.closest('.deflection')) {
+        status.focus()
+      }
     }
   }, [completion, state])
 
-  // ruling 252 (doors 5063 and 5064, B2): a contest that names an emergency
-  // gets the §5.8 deflection exactly as a report does, and its render seals
-  // against her report — so her engaged card reaches contact_attempted and
-  // the governed handoff's pass 1, as a report's would.
-  // Corrected 2026-10-12 (door 5063's A1, door 5064's A2): that holds for
-  // an ADMITTED contest only. A contest queued in a flood has engaged
-  // nothing yet, so this render's seal is refused (409, door 5063's drive);
-  // the drain engages the card and no sweep on main takes it, as a queued
-  // emergency report's (ruling 246's lane; J6's unlanded pass 1c would
-  // take it, by reading). ponytail: this branch passes queued={false}, so a
-  // queued contest reads "continues on the normal path", not "waiting in
-  // line"; the upgrade keeps the reply's disposition in `Contest` and
-  // passes it as `queued`.
-  if (state === 'done' && result?.report_id && contest
-      && typeof contest === 'object' && contest.emergency_redirect) {
-    return <Deflection reportId={result.report_id} queued={false}
-                       receipt={result.receipt} renderToken={result.render_token} />
-  }
+  // An emergency appeal still needs its own guidance when a newer receipt
+  // is on screen. Only a render for the admitted original can confirm it.
+  const currentAppealGuidance = state === 'done' && !result?.emergency_redirect
+    && appealGuidance.some(item => item.attempt === contestAttempt.current)
+  const warnings = appealGuidance.map(item => (
+    <Deflection key={item.attempt.number} reportId={item.reportId} queued={item.queued}
+                receipt={item.attempt.receipt} renderToken={item.renderToken} appeal
+                secondary={!currentAppealGuidance || item.attempt !== contestAttempt.current} />
+  ))
 
-  if (state === 'done' && result?.emergency_redirect) {
+  if (currentAppealGuidance || (state === 'done' && result?.emergency_redirect)) {
     // A queued submission has no report_id yet — the deflection still
     // renders (guidance to a person never waits on a queue), but its
     // seal needs a report to attach to, so it seals only when there is
     // one. Claiming a seal for a record that does not exist would be
     // the false event the whole seal-at-render rule exists to prevent.
-    return (
-      <Deflection
+    return <>
+      {result?.emergency_redirect && <Deflection
         reportId={result.report_id}
         queued={result.disposition === 'queued'}
         receipt={result.receipt}
         renderToken={result.render_token}
-      />
-    )
+      />}
+      {warnings}
+    </>
   }
 
   const showGuidance = elevateSafetyLine || responseElevated || guidanceFocused
@@ -231,7 +259,7 @@ export function ReportPage() {
     </section>
   )
 
-  return (
+  return <>
     <main>
       <h1>Report a campus issue</h1>
       {showGuidance && !completedGuidance && guidance}
@@ -339,7 +367,8 @@ export function ReportPage() {
       <p><a href="/ask">Ask a person at the campus</a>{' '}
         <small>DRAFT — not seated</small></p>
     </main>
-  )
+    {warnings}
+  </>
 }
 
 // MB-1 (ruling 144): her receipt's link to that one report's status. The
@@ -366,11 +395,15 @@ function Deflection({
   queued,
   receipt,
   renderToken,
+  appeal = false,
+  secondary = false,
 }: {
   reportId: string | null
   queued: boolean
   receipt: string | null
   renderToken: string | null
+  appeal?: boolean
+  secondary?: boolean
 }) {
   // §5.8: the deflection RENDERED — confirm that render. The seal
   // fires from the render effect, never from the submit path: a seal for
@@ -385,14 +418,17 @@ function Deflection({
     reportId: string | null
     state: 'pending' | 'retrying' | 'failed' | 'confirmed'
   }>({ reportId, state: 'pending' })
+  const headingId = useId()
+  const Surface = secondary ? 'section' : 'main'
+  const Heading = secondary ? 'h2' : 'h1'
   const headingRef = useRef<HTMLHeadingElement>(null)
   const focused = useRef(false)
   useEffect(() => {
-    if (!focused.current && headingRef.current) {
+    if (!secondary && !focused.current && headingRef.current) {
       focused.current = true
       headingRef.current.focus()
     }
-  }, [])
+  }, [secondary])
 
   async function confirmRender(retry = false) {
     if (reportId === null || typeof renderToken !== 'string' || !renderToken) return
@@ -447,14 +483,19 @@ function Deflection({
     ? confirmation.state : 'pending'
 
   return (
-    <main className="deflection">
-      <h1 ref={headingRef} tabIndex={-1}>If someone may be in danger, call <a href="tel:911">911</a> now</h1>
+    <Surface className="deflection" aria-labelledby={secondary ? headingId : undefined}>
+      <Heading id={headingId} ref={headingRef} tabIndex={-1} aria-live={secondary ? 'assertive' : undefined}>
+        If someone may be in danger, call <a href="tel:911">911</a> now
+      </Heading>
       <p>
         Your words suggest this could be an emergency. <strong>Call <a href="tel:911">911</a></strong>,
         or Campus Safety at <strong><a href="tel:555-0199">555-0199 (demo)</a></strong> — a person
         answers, immediately.
       </p>
-      {queued ? (
+      {queued && appeal ? (
+        <p>We saved what you said, but it is still waiting in line. Do not wait for it.{' '}
+          <small>DRAFT — not seated</small></p>
+      ) : queued ? (
         <p>
           Your report is <strong>saved but still waiting in line</strong> —
           campus is receiving an unusual number of reports right now, so
@@ -495,6 +536,6 @@ function Deflection({
         cheap; a missed emergency is not.
       </p>
       {receipt && <ReceiptLink receipt={receipt} />}
-    </main>
+    </Surface>
   )
 }
