@@ -101,7 +101,7 @@ export type CardNotice = {
   deliveries: DeliveryRung[]
   confession: Confession | null
   words: NoticeWords
-  /** #493: the digest of the artifact an approval would seal now, served on
+  /** issue 493: the digest of the artifact an approval would seal now, served on
    *  a notice an approval may move (`null` elsewhere). The sign panel sends
    *  back the one it was shown, so a notice that changed after it was read
    *  is refused rather than signed. Never shown. */
@@ -464,12 +464,12 @@ function SignPanel(
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // THE BODY CARRIES A REASON AND THE DIGEST OF WHAT SHE IS SHOWN
-        // (#493), nothing else. There is no approver field here and the
+        // (issue 493), nothing else. There is no approver field here and the
         // server FORBIDS one (`ApproveIn`, extra=forbid) — the name comes
         // from the session or the request is refused.
         body: JSON.stringify({ reason, reviewed_digest: n.reviewed_digest }),
       }))
-      // #493: a 409 means the notice is not what she was shown (it changed,
+      // issue 493: a 409 means the notice is not what she was shown (it changed,
       // or it moved on); the room re-reads it under the server's sentence,
       // so what she reads next is what a signature would seal.
       if (r.status === 409) onStale()
@@ -908,7 +908,7 @@ export function CaseRoom(
   // you" from its own memory would be showing a claim rather than the seal.
   const [signed, setSigned] = useState(0)
   const reload = useCallback(() => setSigned((n) => n + 1), [])
-  // #493: the re-read after a refused signature KEEPS the room on screen,
+  // issue 493: the re-read after a refused signature KEEPS the room on screen,
   // so the sign panel stays mounted with the server's sentence in it.
   const keep = useRef(false)
   const reread = useCallback(() => {

@@ -536,7 +536,7 @@ describe('§7.3 — a refusal is quiet, and it carries its reason', () => {
 // already in flight is never offered a second ceremony.
 const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
 
-/** #493: the digest the read serves for what an approval would seal now. */
+/** issue 493: the digest the read serves for what an approval would seal now. */
 const DIGEST = 'a'.repeat(64)
 
 function draft(over: Partial<CardNotice> = {}): CardNotice {
@@ -751,7 +751,7 @@ describe('§7.5 — the hold IS the ceremony', () => {
   })
 })
 
-describe('#493 — she signs the notice she is shown, or nothing', () => {
+describe('issue 493 — she signs the notice she is shown, or nothing', () => {
   async function hold(container: HTMLElement, reason: string) {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: reason } })
