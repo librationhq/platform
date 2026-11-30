@@ -101,7 +101,8 @@ class ConsoleReadsRefuseSignedOut(unittest.TestCase):
     def test_the_sweep_names_a_gated_route_whose_gate_is_swapped(self):
         prefix = sorted(CONSOLE_PREFIXES)[0]
         swapped = f"{prefix}/planted-swapped-read/{{planted_id}}"
-        gated = f"{prefix}/planted-gated-read/{{planted_id}}"
+        # A typed path parameter: it matches only a filled UUID.
+        gated = f"{prefix}/planted-gated-read/{{planted_id:uuid}}"
 
         def _gate(operator=Depends(require_operator)):
             return operator
@@ -109,9 +110,10 @@ class ConsoleReadsRefuseSignedOut(unittest.TestCase):
         def _swapped_read(planted_id: str, _seat=Depends(_gate)) -> dict:
             return {"campus": "Planted College (fictional)", "id": planted_id}
 
-        def _gated_read(planted_id: str,
+        def _gated_read(planted_id: uuid.UUID,
                         _seat=Depends(require_operator)) -> dict:
-            return {"campus": "Planted College (fictional)", "id": planted_id}
+            return {"campus": "Planted College (fictional)",
+                    "id": str(planted_id)}
 
         def _raising(exc):
             def _swap():
@@ -152,6 +154,9 @@ class ConsoleReadsRefuseSignedOut(unittest.TestCase):
             self.assertEqual(requested, [k for k, _s, _b in wrong],
                              "a request that carried a cookie was not "
                              "named: the sweep's premise is unchecked")
+            self.assertEqual([(401, REFUSED)] * len(wrong),
+                             [(s, b) for _k, s, b in wrong],
+                             "a row was named for more than its cookie")
         finally:
             app.dependency_overrides.clear()
             app.dependency_overrides.update(before)
