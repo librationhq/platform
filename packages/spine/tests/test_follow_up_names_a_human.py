@@ -18,7 +18,8 @@ Ways it can fail, each named before the code and each witnessed below:
   (5) nobody can be named, and the follow-up is dropped or stays unnamed
       after a seat can be named, or the clock is extended by the naming;
   (6) two beats at once write two holdings or two opening seals;
-  (7) a holder who leaves keeps holding, or the next naming extends the clock;
+  (7) a holder who leaves keeps holding, or the next naming extends the clock,
+      or no seat is named on a beat that finds nobody unreached;
   (8) a shield seat, or another campus's seat, is named;
   (9) a more urgent notice gets a longer window;
   (11) the record is not append-only, or not the campus's own.
@@ -54,6 +55,7 @@ from psycopg.types.json import Jsonb  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify import restore_reach  # noqa: E402
 from packages.spine.route import resolve as route_resolve  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -75,6 +77,13 @@ DUTY = "seat-access-coordinator"
 PAGER, BACKUP_PAGER = "+12015550191", "+12015550192"
 URGENCIES = ("routine", "elevated", "urgent", "critical")
 BOUND = 60
+
+
+def _daytime(moment):
+    """The campus window seam (`window.assemble_window`'s shape) held at
+    business hours, so no send waits on the hour the test runs
+    (`test_sms_accept_is_dispatched`'s `_DAYTIME`)."""
+    return "business_hours"
 
 
 def _at(value):
@@ -955,6 +964,71 @@ class AHolderWhoLeavesStopsHolding(_Campus):
                          "a closed follow-up stays on the holder's lane")
 
 
+# ── (7) continued: naming later runs when nobody is newly unreached ───────
+class NamingRunsWhenNobodyIsUnreached(_Campus):
+
+    def test_a_beat_that_finds_nobody_unreached_still_names_the_next_seat(
+            self):
+        """A follow-up stays open after its person is reached (a human
+        closes it; the machine never does), so a beat can find nobody
+        unreached on the whole campus while a follow-up still needs a seat
+        because its holder left. That beat still names the next seat: the
+        naming runs before the opener returns early (statement 7). The road
+        is the no-phone one (`test_no_phone_paged_at_the_send_attack_r1`,
+        F10): a high-need resident with a mail address and no phone; the
+        beat sends her mail and, her missing phone being the lapse, opens
+        her follow-up; her mail server then reports the notice delivered
+        through the provider's webhook."""
+        self._seat(ONCALL, "Own On-Call")
+        self._seat(BACKUP, "Own Backup")
+        self.roster(APPROVER, ONCALL, BACKUP)
+        app = self._app("own1041-reached")
+        node, tag = self.hall()
+        her = f"own-{tag}-dependant"
+        self._q("INSERT INTO spine.declared_dependencies (tenant_id, "
+                "member_ref, target_ref, target_kind, relation, placed_at) "
+                "VALUES (%s,%s,%s,'space','depends on it',%s)",
+                (T, her, node, NOW - timedelta(days=5)))
+        self._q("INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, opted_out, source, as_of, mirrored_at) "
+                "VALUES (%s,%s,'email',%s,false,'sis.contacts',%s,%s)",
+                (T, her, f"{her}@example.edu", NOW - timedelta(hours=1), NOW))
+        card = self.card()
+        notice = str(assess_and_draft(
+            self.conn, tenant_id=T, card_id=card, entities=[node],
+            owner_ref=DUTY, now=NOW, urgency="elevated")["notice_id"])
+        r = self.client(APPROVER).post(
+            f"/api/console/notices/{notice}/approve",
+            json={"reason": "the outage affects the hall"})
+        self.assertEqual(r.status_code, 200, r.text)
+        out = worker.beat(app, tenant_id=T, adapter=_Wire(),
+                          email_adapter=_Wire(), now=NOW,
+                          send_clock=self._q("SELECT now()")[0][0],
+                          window_at=_daytime)
+        self.assertNotIn("last_inch", out["errors"], out["errors"])
+        (e,) = self.owed(notice).values()
+        self.assertEqual((e["member_ref"], e["held_by"]), (her, ONCALL))
+        (receipt,) = self._q(
+            "SELECT receipt_ref FROM spine.delivery_projections WHERE "
+            "tenant_id = %s AND notice_id = %s AND recipient_ref = %s AND "
+            "channel = 'email'", (T, notice, her))[0]
+        wire = self.TestClient(self.app)
+        self.addCleanup(wire.close)
+        r = wire.post("/webhooks/email/events",
+                      json={"provider_ref": receipt, "event": "Delivery"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(restore_reach.derive_unreached(app, tenant_id=T), [],
+                         "fixture: somebody is still unreached, so the beat "
+                         "would not reach the opener's early return")
+        self.leave(ONCALL)
+        out = self.beat(app)
+        self.assertEqual(out["last_inch"]["opened"], 0, out)
+        (e,) = self.owed(notice).values()
+        self.assertEqual((e["held_by"], e["holder_basis"]),
+                         (BACKUP, "on_call_backup"),
+                         "a beat with nobody unreached named no seat")
+
+
 # ── (8) a shield seat, another campus's seat ──────────────────────────────
 class NoShieldSeatAndNoOtherCampusSeatIsNamed(_Campus):
 
@@ -1104,6 +1178,11 @@ class TheHoldingIsKept(_Campus):
                 "holding_id = %s", (APPROVER, hid))
         refused("UPDATE spine.last_inch_holders SET ack_deadline = "
                 "ack_deadline + interval '1 minute' WHERE holding_id = %s",
+                (hid,))
+        # an earlier deadline passes the window's CHECK; only the guard
+        # refuses it
+        refused("UPDATE spine.last_inch_holders SET ack_deadline = "
+                "ack_deadline - interval '1 minute' WHERE holding_id = %s",
                 (hid,))
         app.execute("UPDATE spine.last_inch_holders SET ended_at = now(), "
                     "ended_reason = 'named' WHERE holding_id = %s", (hid,))
