@@ -251,9 +251,17 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 92,
+            len(self.surfaces), 93,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (91→92 on 2026-11-25, measured "
+            "view entered or left the system. (92→93 on 2026-11-30, measured "
+            "on base 16bb818c for issues #1041/#560's "
+            "a_follow_up_names_the_seat_that_holds_it: "
+            "spine.last_inch_holders, which seat holds a last-inch "
+            "follow-up, tenant-scoped, RLS-ENABLED and RLS-FORCED, no grant "
+            "to any matrix role: the migration writes no GRANT, and "
+            "spine_app's reach rides 0116's DEFAULT PRIVILEGES. Staff seats "
+            "and ids only, never a member or a contact. Before: 91→92 on "
+            "2026-11-25, measured "
             "for issue #528's anyone_can_ask_a_named_human: "
             "spine.record_requests, a question asked at /ask, tenant-scoped, "
             "RLS-ENABLED and RLS-FORCED, no grant to any matrix role: the "

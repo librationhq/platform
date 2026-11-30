@@ -53,7 +53,6 @@ from psycopg.types.json import Jsonb  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
-from packages.spine.notify import owed as owed_module  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.route import resolve as route_resolve  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
@@ -710,7 +709,7 @@ class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
         r = self.client(self.AUTHORIZER).post(
             f"/api/console/cards/{card}/confessions",
             json={"correction_event_id": issued,
-                  "expiry": (datetime.now(timezone.utc)
+                  "expiry": (self._q("SELECT now()")[0][0]
                              + timedelta(days=2)).isoformat()})
         self.assertEqual(r.status_code, 200, r.text)
         app = self._app("own1041-560")
@@ -802,8 +801,10 @@ class NamingThatFailsStillOpensTheFollowUp(_Campus):
         self.roster(APPROVER, ONCALL)
         app = self._app("own1041-fails")
         card, notice, people = self.two_people()
-        with mock.patch.object(owed_module, "_HOLDER",
-                               "SELECT handle, basis FROM spine.no_such_seat"), \
+        # the resolver is named by its path, so the module's other tests
+        # still import and run on a tree that has no resolver at all
+        with mock.patch("packages.spine.notify.owed._HOLDER",
+                        "SELECT handle, basis FROM spine.no_such_seat"), \
                 self.assertLogs("packages.spine.notify.restore_reach",
                                 "WARNING") as logged:
             self.end_and_sweep(app)
