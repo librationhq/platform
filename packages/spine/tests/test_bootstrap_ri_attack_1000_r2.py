@@ -41,26 +41,20 @@ class TheHeldWitnessesNeedTheWaitToReturnOnTheBackendGone(unittest.TestCase):
             unittest.TestSuite([ri.BootstrapBoundary(name)]).run(result)
         return result
 
-    @unittest.expectedFailure
     def test_OPEN_the_retry_witness_fails_when_the_wait_reads_once_and_sleeps_past_the_hold(self):
         """OPEN (attack on #1000, confirm round): there before the change, on
         main's file as well; no wait of this shape exists today.
-        EXPECTED_FAILURE: the held witness requires that the last read made by the wait it confirmed saw the held backend gone, so a wait that reads it present once and sleeps past the hold fails.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_bootstrap_ri.py
         """
         result = self._run_held_witness('test_the_retry_waits_for_the_relay_backend_the_server_holds')
         self.assertFalse(result.wasSuccessful(),
                          'the relay witness passed with a wait that read the held backend present '
                          'once, ignored it and slept past the hold')
 
-    @unittest.expectedFailure
     def test_OPEN_the_first_session_witness_fails_when_the_wait_reads_once_and_sleeps_past_the_hold(self):
         """OPEN (attack on #1000, confirm round): there before the change, on
         main's file as well; no wait of this shape exists today. The relay's
         later wait also reads; only the reads of the wait that was confirmed
         may count.
-        EXPECTED_FAILURE: the held witness requires that the last read made by the wait it confirmed saw the held backend gone, so a wait that reads it present once and sleeps past the hold fails.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_bootstrap_ri.py
         """
         result = self._run_held_witness('test_the_relay_bridge_waits_for_the_first_session_the_server_holds')
         self.assertFalse(result.wasSuccessful(),
