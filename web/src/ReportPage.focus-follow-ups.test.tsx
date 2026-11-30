@@ -208,3 +208,38 @@ it('issue 1047: an answer that lands while her next report is out is not shown, 
   await act(async () => held[1].resolve(answers.received()))
   expect(document.activeElement).toBe(askLink())
 })
+
+// The attack's round one: her next report's send takes away her status, and
+// with it the 911 of a "waiting in line" banner. A link she left on purpose
+// before the send is not given back to her, and the send moves nobody else.
+it('she Tabbed from the "waiting in line" banner’s 911 to "Ask a person", then sent her next report by a pointer press: she stays on "Ask a person"', async () => {
+  const held = await openPage(false)
+  sendReport('The fictional ramp needs repair.')
+  await act(async () => held[0].resolve(queuedReport()))
+  within(status()).getByRole('link', { name: '911' }).focus()
+  askLink().focus()
+  sendReport('The fictional sink needs repair.')
+  expect(screen.getByRole('button', { name: 'Sending…' })).toBeTruthy()
+  expect(document.activeElement).toBe(askLink())
+})
+
+// Her retry in an earlier receipt's notice takes her to that notice by the
+// page's rule: pressed by a pointer while her keyboard stays on 911, she stays.
+it('her retry of A’s appeal in A’s notice, pressed by a pointer while her keyboard stays on 911, leaves her on 911 while it is out and when it lands', async () => {
+  const held = await openPage(false)
+  sendReport('The fictional ramp needs repair.')
+  await act(async () => held[0].resolve(admitted(A)))
+  fireEvent.change(screen.getByLabelText(question), { target: { value: 'The fictional ramp is still closed.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
+  sendReport('The fictional sink needs repair.')
+  await act(async () => held[1].reject(Error('fictional reply lost')))
+  await act(async () => held[2].resolve(admitted(B)))
+  const call = within(standingLine()).getByRole('link', { name: '911' })
+  call.focus()
+  const noticeForA = [...document.querySelectorAll<HTMLElement>('main .banner')]
+    .find(el => !el.closest('[id="report-status"]') && el.querySelector(`a[href="/r/${A}"]`))!
+  fireEvent.click(within(noticeForA).getByRole('button', { name: 'Say this is wrong' }))
+  expect(document.activeElement).toBe(call)
+  await act(async () => held[3].resolve(answers.received()))
+  expect(document.activeElement).toBe(call)
+})

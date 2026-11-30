@@ -120,14 +120,16 @@ function sameCall(doc: Document, last: LastCall) {
 }
 // Focus the target unless she is held where she is. If the page took away
 // the telephone link she was on, she is put on the same number instead.
-function placeFocus(target: HTMLElement, last: LastCall | null, sentFrom: Element | null = null) {
-  const doc = target.ownerDocument
+// With no target, only that: she is put back on her number, or left alone.
+function placeFocus(target: HTMLElement | null, last: LastCall | null, sentFrom: Element | null = null) {
+  const doc = target?.ownerDocument ?? document
   if (holdsHer(doc.activeElement, sentFrom)) return false
   const same = last && !last.el.isConnected ? sameCall(doc, last) : undefined
   if (same) {
     same.focus()
     return false
   }
+  if (!target) return false
   target.focus()
   return true
 }
@@ -156,6 +158,8 @@ export function ReportPage() {
   // The telephone link she last moved to, kept so that a link the page
   // draws anew under her can be found again.
   const lastCall = useRef<LastCall | null>(null)
+  // The retry she sent from an earlier receipt's notice, until that notice takes her place.
+  const retried = useRef<number | null>(null)
   useEffect(() => {
     const noted = (event: FocusEvent) => {
       const link = event.target instanceof Element ? event.target.closest('a[href^="tel:"]') : null
@@ -301,6 +305,7 @@ export function ReportPage() {
   function appealAgain(item: AppealNotice) {
     if (!live.current || item.reply !== 'failed') return
     const attempt = { ...item.attempt, number: ++attemptNumber.current }
+    retried.current = attempt.number
     setNotices(previous => previous.map(other => other === item
       ? { attempt, reply: 'sending' } : other))
     void sendAppeal(attempt)
@@ -352,6 +357,11 @@ export function ReportPage() {
     }
   }
 
+  // Her next report's send takes away her status's outcome, and any
+  // telephone link in it: if she was on one, she is put on the same number.
+  useEffect(() => {
+    if (state === 'sending') placeFocus(null, lastCall.current)
+  }, [state])
   useEffect(() => {
     if (completion > 0 && (state === 'done' || state === 'failed')) {
       const status = statusRef.current
@@ -382,10 +392,17 @@ export function ReportPage() {
   // receipt's appeal outcome is told here, with that receipt's link.
   const shownReceipt = state === 'done' ? result?.receipt ?? null : null
   shownNow.current = shownReceipt
+  // Her retry's button leaves with its "Not received." while the retry is
+  // out; its notice stays, and tells the answer, so it takes her place once.
+  const takeRetry = (target: HTMLElement) => {
+    retried.current = null
+    return place(target)
+  }
   const earlierAppeals = (
     <div aria-live="polite">
       {notices.filter(item => item.attempt.receipt !== shownReceipt).map(item => (
         <AppealOutcomeNotice key={item.attempt.number} item={item}
+                          place={retried.current === item.attempt.number ? takeRetry : undefined}
                           onRetry={() => { appealAgain(item) }} />
       ))}
     </div>
@@ -548,11 +565,16 @@ export function ReportPage() {
 // An earlier receipt's appeal outcome: when not received, the page's
 // existing words and that receipt's own retry (her words as sent); when
 // received, the server's own words under the mark; always that receipt's link.
-function AppealOutcomeNotice({ item, onRetry }: { item: AppealNotice; onRetry: () => void }) {
+function AppealOutcomeNotice({ item, onRetry, place }: { item: AppealNotice; onRetry: () => void;
+  place?: (target: HTMLElement) => boolean }) {
   const told = useId()
   const { reply } = item
+  const notice = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (place && notice.current) place(notice.current)
+  }, [])
   return (
-    <div className={reply === 'failed' ? 'banner banner--pending'
+    <div ref={notice} tabIndex={-1} className={reply === 'failed' ? 'banner banner--pending'
       : reply === 'sending' ? 'banner' : 'banner banner--ok'}>
       {reply === 'failed' && <p>
         <span id={told}><strong>Not received.</strong> Please try again.</span>{' '}
