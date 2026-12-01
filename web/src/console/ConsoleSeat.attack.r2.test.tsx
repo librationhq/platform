@@ -47,7 +47,7 @@ function texted(overlay: string): CardHolds {
 function seated(url: string): Response {
   if (url.endsWith('/escalations')) return json({ escalations: [] })
   if (url.endsWith('/quarantine')) return json({ quarantined: [] })
-  if (url.endsWith('/dispatch')) return json({ pages: [], assignments: [] })
+  if (url.endsWith('/dispatch')) return json({ pages: [], assignments: [], retired: [] })
   if (url.endsWith('/queue')) {
     return json({ rows: [], total: 0, assist_banner: null,
                   backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null,

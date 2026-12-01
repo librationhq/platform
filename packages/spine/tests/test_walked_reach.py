@@ -20,7 +20,7 @@ from unittest import mock
 
 import psycopg
 
-from packages.spine import worker
+from packages.spine import paging, worker
 from packages.spine.notify import restore_reach
 from packages.spine.notify.compose import record_approval
 from packages.spine.notify.draft import assess_and_draft
@@ -79,11 +79,19 @@ class WalkedReach(unittest.TestCase):
             json={"reason": "walked to the resident and explained the outage"})
         self.assertEqual(result.status_code, 200, result.text)
 
-    def _outstanding_page_subjects(self):
+    def _outstanding_page_subjects(self, listed="pages"):
         result = self.client.get("/api/console/dispatch")
         self.assertEqual(result.status_code, 200, result.text)
         return {p["page_id"]: (p["subject_kind"], p["subject_id"])
-                for p in result.json()["pages"]}
+                for p in result.json()[listed]}
+
+    def _retired(self, page_id):
+        """(issue #1066, DD-011) the page row's retirement: act and seat."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT retired_act, retired_by, acked_at FROM "
+                        "spine.pages WHERE tenant_id=%s AND page_id=%s",
+                        (T1, page_id))
+            return cur.fetchone()
 
     def _history(self, notice, person=WREN):
         with self.conn.cursor() as cur:
@@ -136,8 +144,14 @@ class WalkedReach(unittest.TestCase):
         [page_id] = [page for page, target in self._outstanding_page_subjects().items()
                      if target == subject]
         self._resolve(task)
-        self.assertEqual(self._outstanding_page_subjects().get(page_id), subject,
-                         "resolving the task took its unanswered page off dispatch")
+        # (issue #1066, DD-011: reversed) the resolve retires the page in the
+        # resolver's name; it waits for nobody. Never delivered (this campus
+        # sets no roster), it is not on the `retired` list either.
+        self.assertNotIn(page_id, self._outstanding_page_subjects(),
+                         "the resolved follow-up's page still waits on dispatch")
+        self.assertNotIn(page_id, self._outstanding_page_subjects("retired"))
+        self.assertEqual(self._retired(page_id),
+                         ("restore_reach.resolved", loop.SEAT, None))
         before = self._history(notice)
         self.assertEqual(len(before[0]), 1)
         self.assertEqual(before[0][0][2:4], (True, loop.SEAT))
@@ -152,13 +166,22 @@ class WalkedReach(unittest.TestCase):
                              {NADIA}, "a walked person reappeared on the queue")
             self.assertEqual(self._history(notice), before,
                              "the original task, events or page changed")
-            self.assertEqual(self._outstanding_page_subjects().get(page_id), subject,
-                             "a later beat lost the original unanswered page")
+            self.assertNotIn(page_id, self._outstanding_page_subjects(),
+                             "a later beat put the retired page back")
+            self.assertEqual(self._retired(page_id),
+                             ("restore_reach.resolved", loop.SEAT, None))
+        # (issue #1066, DD-020: reversed) the page's own addressee is refused:
+        # a retired page answers nobody, and nothing is staged.
         acknowledged = self.client.post(f"/api/console/pages/{page_id}/acknowledge", json={})
-        self.assertEqual(acknowledged.status_code, 200, acknowledged.text)
-        self.assertEqual(acknowledged.json()["page_id"], page_id)
+        self.assertEqual((acknowledged.status_code, acknowledged.json()["detail"]),
+                         (409, paging.PAGE_RETIRED), acknowledged.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id=%s AND literal='page.acknowledged' AND "
+                        "payload->>'page_id'=%s", (T1, page_id))
+            self.assertEqual(cur.fetchone()[0], 0)
         self.assertNotIn(page_id, self._outstanding_page_subjects(),
-                         "the acknowledged page is still on dispatch")
+                         "the retired page is back on dispatch")
         self.assertEqual(self._rows(notice)[WREN][0], "failed",
                          "a human claim must not invent a transport receipt")
         self.assertIn(WREN, {r["member_ref"] for r in

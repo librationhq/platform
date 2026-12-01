@@ -18,8 +18,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Dispatch, HOLD_MS } from './Dispatch'
 import { SessionEnds } from './session'
-import type { DispatchAssignment, DispatchPage, OpenDispatch, Seat }
-  from './Dispatch'
+import type {
+  DispatchAssignment, DispatchPage, DispatchRetired, OpenDispatch, Seat,
+} from './Dispatch'
 
 const PAGE = 'cccccccc-0000-4000-8000-000000000001'
 const ASSIGNMENT = 'dddddddd-0000-4000-8000-000000000001'
@@ -56,7 +57,7 @@ function assignment(
 }
 
 function lane(over: Partial<OpenDispatch> = {}): OpenDispatch {
-  return { pages: [page()], assignments: [assignment()], ...over }
+  return { pages: [page()], assignments: [assignment()], retired: [], ...over }
 }
 
 async function withDispatch(body: unknown, status = 200,
@@ -161,7 +162,7 @@ describe('§7.3 — a FAILED read is an amber admission, NEVER the calm', () => 
     const incomplete = page()
     delete (incomplete as Partial<DispatchPage>).manual_required_at
     const { container } = await withDispatch(
-      { pages: [incomplete], assignments: [] })
+      { pages: [incomplete], assignments: [], retired: [] })
     await waitFor(() =>
       expect(container.textContent).toContain('answered with no record'))
     expect(container.querySelector('.esccard')).toBeNull()
@@ -190,7 +191,7 @@ describe('§7.3 — a FAILED read is an amber admission, NEVER the calm', () => 
 describe('§7.1 — the calm speaks only on a wholly empty success', () => {
   it('renders the calm sentence when BOTH lists are empty', async () => {
     const { container } = await withDispatch(
-      lane({ pages: [], assignments: [] }))
+      lane({ pages: [], assignments: [], retired: [] }))
     await waitFor(() =>
       expect(container.querySelector('.esccalm')).toBeTruthy())
     expect(container.textContent).toContain('Nothing waits on this lane')
@@ -653,5 +654,109 @@ describe('an act answered 401 asks the session seam', () => {
     expect(container.querySelector('.escact .refused')).toBeTruthy()
     expect(container.textContent).toContain('escalation_task')
     expect(posts(calls)).toHaveLength(1)
+  })
+})
+
+// ── issue #1066 (DD-011, DD-020): a page retired because a named human
+// closed the item beneath it waits for nobody ─────────────────────────────
+describe('a retired page is told as retired, and waits for nobody', () => {
+  const RETIRED_SENTENCE = 'This page was retired because a named human '
+    + 'closed the item beneath it. Nothing was written.'
+  const CALM = 'Nothing waits on this lane — no page waits for an answer, '
+    + 'and no assignment waits for an acknowledgement.'
+  const NOTE = 'Texts already sent stay on the record; nobody was texted to '
+    + 'stand down. A closed item is a named human\'s claim, not proof that '
+    + 'the person was reached.'
+  function retired(): DispatchRetired {
+    return {
+      page_id: PAGE,
+      subject_kind: 'restore_reach_high_need',
+      subject_id: 'ffffffff-0000-4000-8000-000000000001',
+      card_id: CARD,
+      retired_act: 'restore_reach.resolved',
+      retired_by: 'ops-lead',
+      retired_at: new Date(Date.now() - 5 * 60000).toISOString(),
+    }
+  }
+  const words = (el: Element | null) =>
+    (el?.textContent ?? '').replace(/\s+/g, ' ').trim()
+
+  it('(a) the calm speaks beside retired rows, in words true of them',
+     async () => {
+    const { container } = await withDispatch(
+      lane({ pages: [], assignments: [], retired: [retired()] }))
+    await waitFor(() =>
+      expect(container.querySelector('.esccalm')).toBeTruthy())
+    expect(words(container.querySelector('.esccalm'))).toBe(CALM)
+    expect(container.textContent).not.toContain('every page answered')
+    const group = container.querySelector('.esccard')!
+    expect(words(group.querySelector('.escwhat')))
+      .toBe('1 retired · a named human closed the item beneath')
+    expect(words(group.querySelector('.wnote'))).toBe(NOTE)
+    expect(words(group.querySelector('.esc .esckick')))
+      .toBe('retired · its item was closed by ops-lead')
+    expect(words(group.querySelector('.esc .escmeta')))
+      .toBe('restore_reach_high_need · restore_reach.resolved · 5m ago')
+    // a retired row carries no act
+    expect(group.querySelector('.signhold')).toBeNull()
+  })
+
+  it('(b) a hold refused because the page retired re-reads the lane, and '
+     + 'the row moves to the retired rows with no hold', async () => {
+    const reads: OpenDispatch[] = [
+      lane({ assignments: [] }),
+      lane({ pages: [], assignments: [], retired: [retired()] }),
+    ]
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    const json = (b: unknown, s: number) => new Response(JSON.stringify(b), {
+      status: s, headers: { 'Content-Type': 'application/json' } })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                       init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      if (init && init.method === 'POST') {
+        return Promise.resolve(json({ detail: RETIRED_SENTENCE }, 409))
+      }
+      return Promise.resolve(json(reads.shift() ?? lane(), 200))
+    }) as typeof fetch)
+    const { container } = render(
+      <main className="console"><Dispatch seat={SEAT} /></main>)
+    await waitFor(() =>
+      expect(container.querySelector('.esccard')).toBeTruthy())
+    const btn = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('acknowledge the page'))!
+    fireEvent.pointerDown(btn)
+    await waitFor(() => expect(words(container.querySelector('.esckick')))
+      .toBe('retired · its item was closed by ops-lead'),
+                  { timeout: HOLD_MS * 4 })
+    expect(container.textContent).not.toContain('Hold to acknowledge the page')
+    expect(container.textContent).not.toContain('unanswered')
+    expect(posts(calls)).toHaveLength(1)
+    expect(calls.filter((c) => !c.init || c.init.method !== 'POST'))
+      .toHaveLength(2)
+  })
+
+  it('(b2) a refusal whose page still waits keeps its sentence after the '
+     + 're-read', async () => {
+    const said = 'This page was not sent to this seat; nothing was written.'
+    const { container, calls } = await withActs(SEAT, [{ detail: said }, 403],
+      lane({ assignments: [] }))
+    const btn = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('acknowledge the page'))!
+    fireEvent.pointerDown(btn)
+    await waitFor(() =>
+      expect(calls.filter((c) => !c.init || c.init.method !== 'POST'))
+        .toHaveLength(2), { timeout: HOLD_MS * 4 })
+    await waitFor(() => expect(words(
+      container.querySelector('.escact .refused'))).toBe(said))
+    expect(container.textContent).toContain('Hold to acknowledge the page')
+  })
+
+  it('(c) a 200 with no retired array answered with no record', async () => {
+    const { container } = await withDispatch(
+      { pages: [], assignments: [] })
+    await waitFor(() =>
+      expect(container.textContent).toContain(
+        'the read answered with no record'))
+    expect(container.querySelector('.esccalm')).toBeNull()
   })
 })

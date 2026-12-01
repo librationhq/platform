@@ -957,7 +957,7 @@ const siblingReads = [
 function siblingBody(name: string) {
   if (name === 'escalations') return { escalations: [] }
   if (name === 'quarantine') return { quarantined: [] }
-  if (name === 'dispatch') return { pages: [], assignments: [] }
+  if (name === 'dispatch') return { pages: [], assignments: [], retired: [] }
   if (name === 'holds') return { card_id: READ_CARD, overlay: 'none',
     live_overlays: [], unserved: [], in_flight: [], open_tasks: [],
     correction_holds: [], rest_holds: [] }
