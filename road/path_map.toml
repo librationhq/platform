@@ -223,8 +223,9 @@ rules = [
   { glob = "Dockerfile", class = "PRODUCT" },
   { glob = ".dockerignore", class = "PRODUCT" },
 
-  # TOOL: a script off the check path (the product's examination, the leave-and-rebuild rehearsal, the map drawer).
-  { glob = "crucible/boot.sh", class = "TOOL" },
+  # TOOL: scripts off the check path. The old examination scripts are retired under #477.
+  { glob = "crucible/boot.sh", class = "TOOL", retired = true },
+  { glob = "crucible/check_census.py", class = "TOOL", retired = true },
   { glob = "crucible/check_*.py", class = "TOOL" },
   { glob = "tools/**", class = "TOOL" },
   { glob = "scripts/**", class = "TOOL" },

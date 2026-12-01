@@ -42,6 +42,8 @@ a database container. Measure again on a new machine and replace these two numbe
 ## What reaches the founder
 
 - A wall (the law, section 2): one framed decision, your recommendation first.
+- Examination readiness: bring the functionally complete candidate and its evidence to the founder's
+  dedicated GitHub issue. His decision there starts the separate examination in section 8 of the law.
 - A change that three rounds did not settle, or a reviewer's finding still disputed after one answer: the same.
 - The weekly page: what merged, what was reverted, which landings still wait for their attack, how often he
   was asked, runner minutes. You add at most five lines, the open issues marked `wall` first. Bring it to him at
