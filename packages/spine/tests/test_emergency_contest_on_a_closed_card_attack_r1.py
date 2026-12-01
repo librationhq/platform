@@ -311,11 +311,8 @@ class EmergencyContestAttackR1(unittest.TestCase):
                          "the fake carrier did not carry her page once")
 
     # ── A-1 ──────────────────────────────────────────────────────────────
-    @unittest.expectedFailure
     def test_A1_the_report_pages_own_contest_form_pages_at_the_next_beats(self):
-        """EXPECTED_FAILURE: An emergency typed into the web report page's own contest form (POST /api/reports with her receipt) on a closed card is born held but never sealed: the reply names nothing that confirms the emergency card (no emergency_report), so her page confirms the render on her closed report (refused 409) and the on-call is paged only after pass 1c's unrendered clock (triage/release.py UNRENDERED_MINUTES), never at the next beats. Waits for the JSON contest door's reply to name the born emergency (emergency_report: exactly its report id and a render token for that report), which her page confirms through POST /api/reports/{id}/deflection-rendered (ruling 160: never sealed on the server's own answer).
-        EXPECTED_FAILURE_PATH: packages/spine/api/app.py
-        EXPECTED_FAILURE_PATH: web/src/ReportPage.tsx
+        """
 
         OPEN (A-1): nobody is worse off than before pull request 1088, when
         nobody was paged at all; the receipt page's form (`POST /r/{receipt}`)
@@ -366,10 +363,8 @@ class EmergencyContestAttackR1(unittest.TestCase):
         self._paged_once(born)
 
     # ── A-2 ──────────────────────────────────────────────────────────────
-    @unittest.expectedFailure
     def test_A2_a_seal_fault_names_the_card_whose_seal_failed(self):
-        """EXPECTED_FAILURE: When the seal's own database fails on the emergency card her contest of a closed card was born on, the receipt door's warning names her closed card (st.card_id), not the emergency card whose seal failed. Waits for that warning to name the card the seal was asked of.
-        EXPECTED_FAILURE_PATH: packages/spine/api/app.py
+        """
 
         OPEN (A-2): the line is the one main wrote for this state, and the
         unsealed emergency card is still paged by pass 1c.
