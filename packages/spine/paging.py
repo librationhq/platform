@@ -340,21 +340,23 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 
     # The observer's deadline applies at any hour. Serialize with its
     # mark so a concurrent look or clean exit cannot stale an old snapshot.
-    with conn.transaction():
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT observer_run_id, observer_look_again_by FROM spine.tenants "
-                "WHERE tenant_id = %s AND synthetic AND observer_run_id IS NOT NULL "
-                "AND observer_look_again_by < now() FOR UPDATE", (tenant_id,))
-            silent = cur.fetchone()
-        if silent is not None:
-            run_id, look_again_by = silent
-            n = _page(conn, tenant_id=tenant_id, subject_kind="observer_silent",
-                      subject_id=str(run_id), card_id=None, contact_ref=contact_ref,
-                      channel=channel, ack_minutes=ack_minutes,
-                      extra={"look_again_by": look_again_by.isoformat()})
-            if n:
-                out["observer_silent_pages"] = n
+    def _observer_silent_arm():
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT observer_run_id, observer_look_again_by FROM spine.tenants "
+                    "WHERE tenant_id = %s AND synthetic AND observer_run_id IS NOT NULL "
+                    "AND observer_look_again_by < now() FOR UPDATE", (tenant_id,))
+                silent = cur.fetchone()
+            if silent is not None:
+                run_id, look_again_by = silent
+                n = _page(conn, tenant_id=tenant_id, subject_kind="observer_silent",
+                          subject_id=str(run_id), card_id=None, contact_ref=contact_ref,
+                          channel=channel, ack_minutes=ack_minutes,
+                          extra={"look_again_by": look_again_by.isoformat()})
+                if n:
+                    out["observer_silent_pages"] = n
+    _guarded('observer silent', _observer_silent_arm)
 
     # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 above is
     # ANY-HOUR by his ruling) ─────────────────────────────────────────

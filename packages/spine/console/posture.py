@@ -72,6 +72,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine.tenancy import assert_session_tenant
+
 #: The fence's own two defaults, as one expression. Kept as a single string so
 #: the drift witness has one thing to compare against.
 _FENCE = (
@@ -301,7 +303,7 @@ def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
 
 
 class BeatAlarm(BaseModel):
-    """The stopped-beat alarm, as the rail may say it (0143). FACTS ONLY,
+    """The stopped-beat alarm, as the rail may say it (0153). FACTS ONLY,
     read from what the observer and the page lane wrote: when a `stopped_beat`
     page was raised (an unanswered one first, then the newest, so an answered
     page never hides one still standing), how far its delivery got, who
@@ -340,6 +342,7 @@ def read_beat_alarm(conn, *, tenant_id: str) -> BeatAlarm:
     """The standing stopped-beat page, its newest attempt, and the observer's
     last look. Read-only; opens no transaction."""
     with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT observer_looked_at FROM spine.tenants "
                     "WHERE tenant_id = %(t)s", {"t": tenant_id})
         row = cur.fetchone()

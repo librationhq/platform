@@ -62,6 +62,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine import paging  # noqa: E402
+from packages.spine.console.posture import read_beat_alarm  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.stopped_beat_alarm_fixture import (  # noqa: E402
     DB_DOWN_STATUS, EP, FakeWire, ONCALL, STOPPED_OVER_A_MARK, StoppedBeatAlarmEndToEndFixture,
@@ -195,7 +197,7 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.save_evidence("alarm-road", observer=artifact, receiver=self.receiver_read())
 
     def test_W_schema_admits_the_two_subjects_and_the_mark(self):
-        """F11. 0143: both new subjects admitted, a kind outside the list
+        """F11. 0153: both new subjects admitted, a kind outside the list
         refused, the mark columns present."""
         self.campus(tenant_id(13))
         with self.conn.cursor() as cur:
@@ -210,6 +212,61 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
             cur.execute("SELECT observer_run_id, observer_looked_at, observer_look_again_by "
                         "FROM spine.tenants WHERE tenant_id = %s", (self.tenant,))
             self.assertEqual(cur.fetchone(), (None, None, None))
+
+    def test_read_beat_alarm_refuses_unset_or_mismatched_session_tenant(self):
+        """read_beat_alarm asserts session tenant before reading, rather than
+        failing open with an all-None BeatAlarm when app.tenant_id is unset or
+        set to another tenant."""
+        self.campus(tenant_id(0x60))
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, contact_ref, "
+                        "channel, ack_deadline) VALUES (%s, 'stopped_beat', gen_random_uuid(), 'x', "
+                        "'seam', now()) RETURNING page_id::text", (self.tenant,))
+            [page_id] = cur.fetchone()
+        with psycopg.connect(db_util.DSN, autocommit=True) as fresh:
+            with self.assertRaises(ValueError):
+                read_beat_alarm(fresh, tenant_id=self.tenant)
+            fresh.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id(0x61),))
+            with self.assertRaises(ValueError):
+                read_beat_alarm(fresh, tenant_id=self.tenant)
+            fresh.execute("SELECT set_config('app.tenant_id', %s, false)", (self.tenant,))
+            alarm = read_beat_alarm(fresh, tenant_id=self.tenant)
+            self.assertEqual(alarm.page_id, page_id)
+
+    def test_observer_silent_arm_failure_does_not_abort_sibling_sweep_arms(self):
+        """A fault inside sweep_pages' observer_silent arm is caught by
+        _guarded and does not prevent sibling arms from paging in the same
+        sweep."""
+        self.campus(tenant_id(0x62))
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.tenants SET observer_run_id = gen_random_uuid(), "
+                "observer_looked_at = now() - interval '5 minutes', "
+                "observer_look_again_by = now() - interval '1 minute' "
+                "WHERE tenant_id = %s", (self.tenant,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') "
+                        "RETURNING card_id", (self.tenant,))
+            [card_id] = cur.fetchone()
+            cur.execute("INSERT INTO spine.escalation_tasks (tenant_id, card_id, kind) "
+                        "VALUES (%s, %s, 'card_waiting_owner_assigned')", (self.tenant, card_id))
+        conn = self.session()
+        real_page = paging._page
+
+        def flaky_page(*args, **kwargs):
+            if kwargs.get("subject_kind") == "observer_silent":
+                raise RuntimeError("injected observer_silent fault")
+            return real_page(*args, **kwargs)
+
+        with mock.patch.object(paging, "_page", side_effect=flaky_page):
+            with self.assertRaises(paging.PageLanePartial) as cm:
+                paging.sweep_pages(conn, tenant_id=self.tenant,
+                                   window_at=lambda _m: "after_hours")
+        self.assertIn("observer silent", str(cm.exception))
+        self.assertIn("injected observer_silent fault", str(cm.exception))
+        self.assertEqual(cm.exception.report["pages_sent"], 1, cm.exception.report)
+        self.assertNotIn("observer_silent_pages", cm.exception.report)
+        self.assertEqual(len(self.pages("escalation_task")), 1)
+        self.assertEqual(self.pages("observer_silent"), [])
 
 
 class StoppedBeatAlarmEndToEnd(StoppedBeatAlarmEndToEndFixture, unittest.TestCase):

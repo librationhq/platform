@@ -622,9 +622,9 @@ def probe_0137_operator_roles():
 
 
 def probe_stopped_beat_pages():
-    """0143's re-witness: `pages_subject_kind_check`, restated whole from
-    0142, admits exactly the two new subjects (`stopped_beat`,
-    `observer_silent`) beside the five incumbents and still refuses a kind
+    """0153's re-witness: `pages_subject_kind_check`, restated whole from
+    0147, admits exactly the two new subjects (`stopped_beat`,
+    `observer_silent`) beside the seven incumbents and still refuses a kind
     outside the list; and the observer's mark columns exist on
     spine.tenants, NULL until an observer looks. Positives run as the app
     role in a transaction rolled back. An `emergency_handoff` row is not one
@@ -651,7 +651,7 @@ def probe_stopped_beat_pages():
                    f"'{TENANT}' AND subject_kind = '{kind}' AND subject_id = "
                    "'00000000-0000-4000-8000-00000000b136'; ROLLBACK;",
                    tenant=TENANT)
-        assert got == "1", f"0143: subject kind {kind!r} not admitted ({got!r})"
+        assert got == "1", f"0153: subject kind {kind!r} not admitted ({got!r})"
     check = psql("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE "
                  "conrelid = 'spine.pages'::regclass AND conname = 'pages_subject_kind_check';")
     kinds = ("appeal_unanswered", "emergency_handoff", "escalation_task", "fold_quarantine",
@@ -665,9 +665,9 @@ def probe_stopped_beat_pages():
                 "AND column_name LIKE 'observer%';")
     assert cols == ("observer_look_again_by:timestamp with time zone,"
                     "observer_looked_at:timestamp with time zone,"
-                    "observer_run_id:uuid"), f"0143: mark columns {cols!r}"
-    print("• 0143: pages_subject_kind_check admits stopped_beat and "
-          "observer_silent beside the five incumbents and refuses a kind "
+                    "observer_run_id:uuid"), f"0153: mark columns {cols!r}"
+    print("• 0153: pages_subject_kind_check admits stopped_beat and "
+          "observer_silent beside the seven incumbents and refuses a kind "
           "outside the list; the observer's mark columns exist on "
           "spine.tenants; the complete-row positives are "
           "test_stopped_beat_alarm.")
