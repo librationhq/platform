@@ -398,6 +398,11 @@ class AThreatRule(unittest.TestCase):
                                     if e not in before)
         self.assertEqual({e: k for e, k in added.items() if k != 1}, {},
                          "an entry is entered twice")
+        everywhere = collections.Counter(e for n in _LISTS for e in lists[n])
+        self.assertEqual(
+            {e: everywhere[e] for e in ts.V119_ES_HELD_BEFORE},
+            {e: 1 for e in ts.V119_ES_HELD_BEFORE},
+            "an entry an earlier version holds is entered again")
         self.assertEqual(set(added) - (es | en), set(),
                          "the product holds an entry the decision does not")
         self.assertEqual((es | en) - set(added), set(),
@@ -461,8 +466,29 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
         db_util.start_db()
         cls.api = importlib.import_module("packages.spine.api.app")
 
+    def _no_part_of_her_words(self, held):
+        """Kind (d): not even a part of her words, four letters of a word as
+        the fold writes it, reaches her sealed record or any page (the
+        third change's pass looks for whole words; a part that is only hex
+        letters is left out, since a hash may spell it)."""
+        cards = [self._card(words) for words, _r in held]
+        pages = " ".join(dz._values(b) for b in gh.cutc_pages(self)
+                         + self._page_sent(cards))
+        leaked = {}
+        for (words, _r), card in zip(held, cards):
+            sealed = dz._values(self._received(card))
+            parts = {w[:4] for w in dz._words_of(words)
+                     if not set(w[:4]) <= set("abcdef")}
+            found = ({("record", p) for p in parts if p in sealed}
+                     | {("page", p) for p in parts if p in pages})
+            if found:
+                leaked[words] = found
+        self.assertEqual(leaked, {}, "a part of her words reached the sealed "
+                                     "record or a page")
+
     def _cover(self, k):
-        self._one_pass(_chunks(_COVER)[k], 0, "threat-%d" % k)
+        self._one_pass(_chunks(_COVER)[k], 0, "v119-cover-%d" % k)
+        self._no_part_of_her_words(_chunks(_COVER)[k])
 
     def test_2a_the_COVERING_SET_first_pass_is_held_laned_answered_and_paged(self):  # noqa: E501
         self._cover(0)
@@ -647,7 +673,8 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
                          "fire report")
 
     def _accepted(self, k):
-        self._one_pass(_chunks(_ACCEPTED)[k], 0, "threat-accepted-%d" % k)
+        self._one_pass(_chunks(_ACCEPTED)[k], 0, "v119-cost-%d" % k)
+        self._no_part_of_her_words(_chunks(_ACCEPTED)[k])
 
     def test_8a_an_ACCEPTED_FALSE_ALARM_is_HELD_and_PAGED_by_decision_first_pass(self):  # noqa: E501
         self._accepted(0)
