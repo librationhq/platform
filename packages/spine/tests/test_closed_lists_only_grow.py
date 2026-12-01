@@ -1,8 +1,8 @@
 """THE CLOSED LISTS ONLY GROW (#923): a law over the migrations, anchored to the database they build.
 
 Four closed lists live in CHECKs a migration restates WHOLE (page subject kinds, typed send-policy keys, card-free
-event literals, each page kind's retiring act), so two changes written against one main each restate a list without the other's new entry, and the
-second to land removes the first's in silence. Each restatement, in file order, keeps every entry of the one before
+event literals, each page kind's retiring act), so two changes written against one main each restate a list without
+the other's new entry, and the second to land removes the first's in silence. Each restatement, in file order, keeps every entry of the one before
 (a literal; for send_policy a key) and, comments and white space set aside, every send_policy arm (a top-level OR
 disjunct) unchanged, unless the migration declares the change on a line of its own:
     -- CLOSED-LIST CHANGE: <constraint>: '<entry>': <reason>
