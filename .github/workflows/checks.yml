@@ -2,7 +2,9 @@
 #
 # WHY A CHANGE CANNOT ALTER THE CHECK THAT JUDGES IT, with the checks in two files:
 # 1. road.yml is read from main (`pull_request_target`) and runs no code of the change: it classes it by main's road/tier.py.
-# 2. A change that touches a check path (.github/**, road/**, ...) is thereby WALL-CHECKS: the code-owner file asks the founder.
+# 2. A change that touches a check path (.github/**, road/**, ...) is thereby a wall. The code-owner file asks the founder
+#    for every workflow file, all of road/ and the other files that say who must approve; each is attacked first, but the
+#    two identity files under road/ (his alone). For the other checks, `road` asks for an approver's status (APPROVAL.md).
 # 3. Every other change leaves those paths alone, so the merge commit its `pull_request` run is built from holds main's own
 #    checks.yml and road/: the code that runs the tests is main's.
 #

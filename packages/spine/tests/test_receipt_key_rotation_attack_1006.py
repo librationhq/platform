@@ -33,18 +33,94 @@ bound here does not reach the fresh interpreters of T1 and T1b, so the leg
 that cures a finding reads her receipt in the test's own process. An error
 in that run (a database that did not start) is never counted as a kill.
 Each finding is cured by a leg in `test_receipt_key_rotation.py`; this
-module then passes unchanged.
+module then passes unchanged. (Round two, 2026-11-27: T8b, T10c and T5b
+cure W1, W2 and W3; this module passes on that head unchanged.)
+
+ROUND TWO, the confirm round, adds one OPEN finding:
+
+  O1  a receipt variable holding a byte that is not UTF-8 (a raw key, as
+      `openssl rand 32` prints one) is neither used byte for byte nor
+      ignored: `_env_key` encodes it with "utf-8" and raises, so with such a
+      value only ACCEPTED, her receipt signed under the CURRENT key answers
+      a bare 500 at her page. OPEN: a byte that is not UTF-8 in the process
+      environment is not a supported way of running (the deploy's secret
+      store holds strings), and `SPINE_SESSION_SECRET` fails the same way on
+      main (`session._secret`).
 
 Every campus, key and identity is fictional; no key here is a real one.
 """
+import os
 import unittest
 from unittest import mock
 
 from packages.spine.api import receipt_door as door
+from packages.spine.intake import damper
+from packages.spine.tests import db_util
 # The change's own witness module, run whole under each break. Imported as a
 # module (never its class, which the loader would collect twice), so the
 # road's static scan sees that this module reaches the test database.
 from packages.spine.tests import test_receipt_key_rotation as witness
+
+
+class AKeyThatIsNotUtf8(unittest.TestCase):
+    """O1 (OPEN), through her page: a malformed ACCEPTED value."""
+
+    @classmethod
+    def setUpClass(cls):
+        env = mock.patch.dict(os.environ, {
+            "SPINE_DATABASE_URL": db_util.DSN,
+            "SPINE_TENANT_ID": db_util.TENANT,
+            "SPINE_SESSION_SECRET": witness.S2,
+            witness.CURRENT: witness.K2})
+        env.start()
+        cls.addClassCleanup(env.stop)
+        os.environ.pop(witness.ACCEPTED, None)
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api import app as api
+        cls.her = TestClient(api.app, raise_server_exceptions=False)
+        cls.addClassCleanup(cls.her.close)
+
+    def setUp(self):
+        self.enterContext(mock.patch.dict(
+            damper.ADMISSION, {"unverified_per_window": 500}))
+        self.enterContext(mock.patch.dict(
+            damper.BURST, {"window_seconds": 3600}))
+
+    def test_O1_an_ACCEPTED_key_that_is_not_UTF8_never_closes_her_CURRENT_receipt(self):  # noqa: E501
+        """OPEN. She files under {session S2, receipt key K2}, nothing
+        accepted, and her page opens. Then `SPINE_RECEIPT_KEY_ACCEPTED`
+        holds a fictional key with one byte that is not UTF-8 (in the
+        environment as raw bytes; Python reads it through
+        `surrogateescape`). `_env_key` (`api/receipt_door.py`, the line
+        `return value.encode("utf-8")`) raises `UnicodeEncodeError`, so
+        `_verifying_keys` raises inside `read`: her page answers a bare
+        500 "Internal Server Error" with no safety line, her page's
+        contest 500, and the JSON contest 422 "Invalid report input"
+        (the error is a `ValueError`), though her receipt is signed under
+        the current key the change keeps; with such a value as the
+        current key, a report is saved and no receipt is handed out. The
+        description's "every non-blank value is still used byte for
+        byte" does not hold for it. PROPERTY: a receipt signed under the
+        current key opens whatever the accepted variable holds.
+        """
+        tag = "o1-fictional-hall"
+        filed = self.her.post("/api/reports", json={
+            "reporter_ref": f"{tag}@example.edu",
+            "content_text": f"The fictional {tag} light is out."})
+        self.assertEqual(filed.status_code, 200, filed.text[-300:])
+        receipt = filed.json()["receipt"]
+        self.assertEqual(self.her.get(f"/r/{receipt}").status_code, 200,
+                         "fixture: her receipt does not open before")
+        with mock.patch.dict(os.environ, {
+                witness.ACCEPTED: "fictional-accepted-\udcff-key"}):
+            page = self.her.get(f"/r/{receipt}")
+        self.assertEqual(page.status_code, 200,
+                         "her receipt, signed under the current key, does "
+                         "not open while the accepted variable holds a byte "
+                         f"that is not UTF-8 (status {page.status_code})")
 
 
 class WitnessOfTheRotation(unittest.TestCase):

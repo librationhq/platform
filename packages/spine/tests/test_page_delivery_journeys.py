@@ -8,7 +8,8 @@ the real sweep, the real fold and the published CLI in its own process:
 
   * J2 LEG (after hours): a fictional campus sets its roster through
     `PUT /api/console/oncall/roster`; a routed card nobody picks up opens a
-    task, organ 8 pages it, and organ 11 delivers it to the primary's fake
+    task once the story's clock has passed the deadline routing sealed,
+    organ 8 pages it, and organ 11 delivers it to the primary's fake
     endpoint on the same beat; the dispatch list shows the page; a named
     seat acknowledges it; later beats deliver nothing; the export verifies
     GREEN with `page.sent` before `page.delivery_attempted`, and a copy
@@ -72,6 +73,15 @@ class _Journey(unittest.TestCase):
                            json={"primary_ref": ONCALL,
                                  "primary_endpoint": EP_ONCALL})
         assert r.status_code == 200, r.text
+        # The roster's seats can sign in and answer the pages sent to
+        # them (#547: a page answers only to a seat it addressed).
+        with cls.conn.cursor() as cur:
+            for handle in (ONCALL, BACKUP):
+                cur.execute(
+                    "INSERT INTO spine.operators (tenant_id, handle, "
+                    "display_name, password_hash) VALUES (%s, %s, %s, "
+                    "crypt(%s, gen_salt('bf')))",
+                    (T1, handle, f"Seat {handle}", loop.PW))
 
     @classmethod
     def tearDownClass(cls):
@@ -118,6 +128,26 @@ class _Journey(unittest.TestCase):
         events = sorted(bundle["events"], key=lambda e: e["seq"])
         return r.returncode, r.stdout + r.stderr, served.text, events
 
+    def _answers_only_the_addressed(self, page, seat):
+        """The dispatcher, signed in and never paged, is refused and
+        writes nothing; then `seat`, which the page was sent to, answers
+        (#547). The dispatcher is signed in again after."""
+        self._sign_in()
+        refused = self.client.post(f"/api/console/pages/{page}/acknowledge",
+                                   json={})
+        self.assertEqual(refused.status_code, 403, refused.text)
+        self.assertNotIn(seat, refused.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT acked_at FROM spine.pages WHERE "
+                        "tenant_id = %s AND page_id = %s", (T1, page))
+            self.assertEqual(cur.fetchall(), [(None,)], "a refusal wrote")
+        self._sign_in(seat)
+        acked = self.client.post(f"/api/console/pages/{page}/acknowledge",
+                                 json={})
+        self.assertEqual(acked.json(), {"page_id": page,
+                                        "acknowledged_by": seat})
+        self._sign_in()
+
     def _assert_chain(self, events, page, export_text):
         sent = [e["seq"] for e in events if e["literal"] == "page.sent"
                 and e["payload"].get("page_id") == page]
@@ -145,10 +175,11 @@ class DeliveredAfterHours(_Journey):
         db_util.start_db()
         cls._open()
 
-    def _beat(self, answers=None, wire=None):
+    def _beat(self, answers=None, wire=None, now=NOW):
         """ONE beat of the real worker (journey 2's `_beat`): the stub
         model when there is a card to understand, the fake wire, the local
-        authority, and the campus's REAL window."""
+        authority, and the campus's REAL window, on the story's clock `now`
+        (`NOW` until the story moves it past the deadline routing sealed)."""
         mind = answers and worker.Understanding(
             call=lambda step, prompt, on_progress: answers(step),
             prompts_for=loop._scripted_prompt,
@@ -158,9 +189,28 @@ class DeliveredAfterHours(_Journey):
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
         out = worker.beat(self.conn, tenant_id=T1,
                           adapter=wire or pd.FakeWire(), understanding=mind,
-                          sign=self.sign, window_at=self.window, now=NOW)
+                          sign=self.sign, window_at=self.window, now=now)
         self.assertEqual(out["errors"], {}, out)
         return out
+
+    def _opened_once(self, b1, past):
+        """Of routing's beat and the beat past the deadline it sealed,
+        the ONE that opened the routed clock's task, paged it once and
+        delivered it once; the other opened, paged and delivered nothing.
+        Which one depends on the clock the sweep compares the sealed
+        deadline with: routing's own beat on the database's `now()`, the
+        beat past it on the beat's clock (issue 1055)."""
+        self.assertEqual(
+            sorted(b["stale"]["routed_tasks"] for b in (b1, past)), [0, 1],
+            f"the routed clock was not opened ONCE, by routing's beat or by "
+            f"the beat past the sealed deadline: {b1['stale']} "
+            f"{past['stale']}")
+        [opened] = [b for b in (b1, past) if b["stale"]["routed_tasks"]]
+        [other] = [b for b in (b1, past) if b is not opened]
+        self.assertEqual((other["page"]["pages_sent"], other["page_delivery"]),
+                         (0, NOTHING), f"the beat that opened no task paged "
+                                       f"or delivered: {other}")
+        return opened
 
     def test_J2_a_routed_card_nobody_takes_PAGES_and_REACHES_the_on_call(
             self):
@@ -173,10 +223,15 @@ class DeliveredAfterHours(_Journey):
                             "the exit signs are dark.")
         wire = pd.FakeWire()
         b1 = self._beat(loop._confident, wire)
-        self.assertEqual(b1["stale"]["routed_tasks"], 1, b1["stale"])
-        self.assertEqual(b1["page"]["pages_sent"], 1, b1["page"])
-        self.assertEqual(b1["page_delivery"],
-                         {**NOTHING, "sent": 1, "accepted": 1}, b1)
+        # The story's clock passes the deadline routing sealed (read from
+        # the seal) and stays past it for every later beat; the same wire
+        # carries both beats, so one delivery means one.
+        later = loop.past_the_sealed_ack_deadline(self.conn, card)
+        opened = self._opened_once(b1, self._beat(wire=wire, now=later))
+        self.assertEqual(opened["stale"]["routed_tasks"], 1, opened["stale"])
+        self.assertEqual(opened["page"]["pages_sent"], 1, opened["page"])
+        self.assertEqual(opened["page_delivery"],
+                         {**NOTHING, "sent": 1, "accepted": 1}, opened)
         [page] = self._page_of(card)
         [(attempt, state)] = self._attempt_of(page)
         self.assertEqual(state, "accepted")
@@ -187,14 +242,11 @@ class DeliveredAfterHours(_Journey):
         lane = self.client.get("/api/console/dispatch")
         self.assertEqual(lane.status_code, 200, lane.text)
         self.assertIn(page, [p["page_id"] for p in lane.json()["pages"]])
-        acked = self.client.post(f"/api/console/pages/{page}/acknowledge",
-                                 json={})
-        self.assertEqual(acked.json(), {"page_id": page,
-                                        "acknowledged_by": loop.SEAT})
+        self._answers_only_the_addressed(page, ONCALL)
         for _ in range(2):
             quiet = pd.FakeWire()
-            self.assertEqual(self._beat(wire=quiet)["page_delivery"],
-                             NOTHING)
+            self.assertEqual(self._beat(wire=quiet, now=later)
+                             ["page_delivery"], NOTHING)
             self.assertEqual([s for s in quiet.sent if s[0] == EP_ONCALL],
                              [])
 
@@ -274,6 +326,7 @@ def _page_chain(events, page):
 
 class EscalatedAfterHours(_Journey):
     _beat = DeliveredAfterHours._beat
+    _opened_once = DeliveredAfterHours._opened_once
 
     @classmethod
     def setUpClass(cls):
@@ -296,10 +349,14 @@ class EscalatedAfterHours(_Journey):
                             "the exit signs are dark.")
         wire = pd.FakeWire()
         b1 = self._beat(loop._confident, wire)
-        self.assertEqual(b1["stale"]["routed_tasks"], 1, b1["stale"])
-        self.assertEqual(b1["page"]["pages_sent"], 1, b1["page"])
-        self.assertEqual(b1["page_delivery"],
-                         {**NOTHING, "sent": 1, "accepted": 1}, b1)
+        # The story's clock passes the deadline routing sealed (read from
+        # the seal) and stays past it for every later beat.
+        later = loop.past_the_sealed_ack_deadline(self.conn, card)
+        opened = self._opened_once(b1, self._beat(wire=wire, now=later))
+        self.assertEqual(opened["stale"]["routed_tasks"], 1, opened["stale"])
+        self.assertEqual(opened["page"]["pages_sent"], 1, opened["page"])
+        self.assertEqual(opened["page_delivery"],
+                         {**NOTHING, "sent": 1, "accepted": 1}, opened)
         [page] = self._page_of(card)
         # Nobody answers: the primary's deadline moved as the owner.
         with self.conn.cursor() as cur:
@@ -307,7 +364,7 @@ class EscalatedAfterHours(_Journey):
                         "interval '1 minute' WHERE tenant_id = %s "
                         "AND page_id = %s", (T1, page))
         backup = pd.FakeWire()
-        b2 = self._beat(wire=backup)
+        b2 = self._beat(wire=backup, now=later)
         self.assertEqual(b2["page"]["stale_pages"], 1, b2["page"])
         self.assertEqual(b2["page_delivery"], {**NOTHING, "sent": 1,
                                                "accepted": 1,
@@ -316,15 +373,11 @@ class EscalatedAfterHours(_Journey):
         self.assertEqual(body, page_delivery.BACKUP_BODY.format(page_id=page))
         self.assertEqual([s for s in backup.sent if s[0] == EP_ONCALL], [])
 
-        self._sign_in()
-        acked = self.client.post(f"/api/console/pages/{page}/acknowledge",
-                                 json={})
-        self.assertEqual(acked.json(), {"page_id": page,
-                                        "acknowledged_by": loop.SEAT})
+        self._answers_only_the_addressed(page, BACKUP)
         for _ in range(2):
             quiet = pd.FakeWire()
-            self.assertEqual(self._beat(wire=quiet)["page_delivery"],
-                             NOTHING)
+            self.assertEqual(self._beat(wire=quiet, now=later)
+                             ["page_delivery"], NOTHING)
             self.assertEqual([s for s in quiet.sent
                               if s[0] in (EP_ONCALL, EP_BACKUP)], [])
 
@@ -343,6 +396,8 @@ class EscalatedAfterHours(_Journey):
         self.assertEqual((chain[3]["payload"]["seat_ref"],
                           chain[3]["payload"]["outcome"]),
                          (BACKUP, "accepted"))
+        self.assertEqual((chain[4]["actor_type"], chain[4]["actor_ref"]),
+                         ("human", BACKUP))
         for endpoint in (EP_ONCALL, EP_BACKUP):
             self.assertNotIn(endpoint, text)
 

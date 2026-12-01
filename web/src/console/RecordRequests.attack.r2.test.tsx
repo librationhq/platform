@@ -50,7 +50,11 @@ describe('record requests: a seat who cannot hold', () => {
       { target: { value: 'not_proved' } })
     vi.useFakeTimers()
     const before = new Set(screen.getAllByRole('button'))
-    fireEvent.click(within(article).getByRole('button', { name: /^Hold to record this answer/ }))
+    // Issue 1090 names the hold by its request's reference first, then its
+    // label whole: anchored on both, this is her request's answer hold, never
+    // another request's and never this request's pass or Confirm.
+    fireEvent.click(within(article).getByRole('button',
+      { name: new RegExp(`^${REQUEST.reference} Hold to record this answer`) }))
     await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS * 2) })
     for (const next of screen.getAllByRole('button').filter(b => !before.has(b))) {
       fireEvent.click(next)

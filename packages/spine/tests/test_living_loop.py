@@ -148,6 +148,29 @@ def _quiet_window_covering(instant, tz=CAMPUS_TZ):
             "end": (local + timedelta(hours=2)).strftime("%H:%M")}
 
 
+def past_the_sealed_ack_deadline(conn, card_id, tenant_id=T1):
+    """One microsecond past the acknowledgement deadline routing SEALED for
+    `card_id`: the newest staged `route.resolved` payload's `ack_deadline`,
+    the row the stale organ's routed arm reads (`escalation.sweep_stale`).
+    Read from the product, never retyped as a number of minutes, so a window
+    the policy changes later moves this clock with it.
+
+    A story that routes a card nobody assigns, on its own passed clock, and
+    then expects the routed clock's task, its page or the seals that task
+    brings, runs its next beat on this clock first (issue 1055): routing
+    seals the deadline on the beat's clock, so a story must let ITS clock
+    pass the deadline before it expects the breach."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT payload->>'ack_deadline' FROM spine.event_staging "
+                    "WHERE tenant_id = %s AND card_id = %s AND literal = "
+                    "'route.resolved' ORDER BY created_at DESC, "
+                    "staging_seq DESC LIMIT 1", (tenant_id, card_id))
+        row = cur.fetchone()
+    if row is None or row[0] is None:
+        raise AssertionError(f"no sealed ack_deadline for the card: {row}")
+    return datetime.fromisoformat(row[0]) + timedelta(microseconds=1)
+
+
 class _Rolled(Exception):
     """The sentinel that ABANDONS a positive-control transaction. A schema
     sabotage is only lawful in a witness if the schema comes back byte for
@@ -574,14 +597,15 @@ class LivingLoop(unittest.TestCase):
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
 
     def _beat(self, *, wire=None, mail=None, understanding=True, sign=None,
-              urgency="elevated"):
+              urgency="elevated", now=NOW):
         """ONE beat of the real worker, on a real autocommit connection —
-        the same shape `run_forever` gives it."""
+        the same shape `run_forever` gives it. `now` is the story's clock:
+        `NOW` until a story moves it past a deadline it sealed."""
         return worker.beat(
             self.conn, tenant_id=T1, adapter=wire, email_adapter=mail,
             understanding=(self._understanding(urgency) if understanding
                            else None),
-            sign=sign, now=NOW)
+            sign=sign, now=now)
 
     # ── reads a witness is allowed (no organ is driven by any of these) ──
     def _card_state(self, card_id):
@@ -769,18 +793,28 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(self._staged(card, "workorder."),
                          ["workorder.drafted", "workorder.pushed",
                           "workorder.linked"])
-        # ORGAN 7's FOURTH ARM, WITNESSED ON PURPOSE (door 4426's A1): the
-        # SAME beat tells a named human that nobody has assigned the card
-        # it just routed. This witness's clock is MIXED, and the arm is
-        # right on the facts it is given: `route_card` seals `ack_deadline`
-        # from the BEAT's `now` — `NOW`, fixed in the real past for 0051
-        # (its comment above) — while `sweep_stale` measures by the
-        # DATABASE's `now()` (its own docstring). The sealed deadline is
-        # still ahead of the story's clock and weeks behind the database's,
-        # which is the only clock the sweep reads. (In production the
-        # beat's `now` is the wall clock — `run_forever` passes none — not
-        # a fixed past.)
-        self.assertEqual(b1["stale"]["routed_tasks"], 1, b1["stale"])
+        # ORGAN 7's FOURTH ARM, WITNESSED ON PURPOSE (door 4426's A1): a
+        # beat tells a named human that nobody has assigned the card beat 1
+        # routed. `route_card` seals `ack_deadline` from the BEAT's `now` —
+        # `NOW`, fixed in the real past for 0051 (its comment above) — so
+        # the story lets ITS OWN clock pass that sealed deadline (read from
+        # the seal, never retyped) and runs the next beat there, and every
+        # beat after it stays on that later clock (issue 1055). Which of the
+        # two beats opens the task depends on the clock the sweep compares
+        # the deadline with: on the database's `now()`, weeks past the
+        # story's, routing's own beat already does; on the beat's clock, the
+        # beat past the deadline does. Either way the task is opened ONCE,
+        # by a beat, and by no hand. (In production the beat's `now` is the
+        # wall clock — `run_forever` passes none — not a fixed past.)
+        later = past_the_sealed_ack_deadline(self.conn, card)
+        past = self._beat(wire=FakeWire(), now=later)
+        self.assertEqual(past["errors"], {}, f"the beat past the deadline "
+                                             f"reported errors: {past}")
+        self.assertEqual(
+            sorted(b["stale"]["routed_tasks"] for b in (b1, past)), [0, 1],
+            f"the routed clock was not opened ONCE, by routing's beat or by "
+            f"the beat past the sealed deadline: {b1['stale']} "
+            f"{past['stale']}")
         self.assertEqual(self._routed_tasks(card), [True])
         # FOLDED (ruling 99's deletion batch) from
         # `test_stale_clock.StaleClock.test_the_beat_carries_the_clock`: the
@@ -791,7 +825,7 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(state, "draft",
                          "THE MACHINE APPROVED ITS OWN DRAFT — the one "
                          "invariant the whole product turns on")
-        again = self._beat(wire=FakeWire())
+        again = self._beat(wire=FakeWire(), now=later)
         self.assertEqual(
             again["understanding"]["understood"], 0,
             "the second beat re-understood a card that had already moved — "
@@ -810,9 +844,10 @@ class LivingLoop(unittest.TestCase):
         # and ONE `report.stale_escalated` is sealed (the unpacking below).
         self.assertEqual(self._routed_tasks(card), [True],
                          "a second sweep duplicated the routed task")
-        # Beat 1 staged the arm's seal AFTER its own fold (organ 7 runs
-        # after the chain organ); beat 2 folded it, so it is read from the
-        # sealed chain, like every payload this file reads.
+        # The beat that opened the task staged the arm's seal AFTER its own
+        # fold (organ 7 runs after the chain organ); a later beat folded it
+        # (at the latest the one just above), so it is read from the sealed
+        # chain, like every payload this file reads.
         [routed] = self._payloads(card, "route.resolved")
         [escalated] = self._payloads(card, "report.stale_escalated")
         self.assertEqual(
@@ -824,8 +859,9 @@ class LivingLoop(unittest.TestCase):
                          "the arm clocked the card by something other than "
                          "the deadline its routing sealed")
         self.assertTrue(NOW < deadline < datetime.now(timezone.utc),
-                        f"the mixed clock named above is not the one that "
-                        f"ran: story {NOW}, sealed {deadline}")
+                        f"the sealed deadline is not after the story's "
+                        f"routing clock and before the wall clock: story "
+                        f"{NOW}, sealed {deadline}")
 
         # ── ③ SIGN — the witnessed human, through hold-to-sign's own route.
         # #493: the body is whole (the digest her seat's read serves), so
@@ -850,7 +886,7 @@ class LivingLoop(unittest.TestCase):
         # rail, sweeps the last inch and folds the chain. Four people, three
         # outcomes, and NOBODY IS SILENTLY DROPPED.
         wire = FakeWire(refuse={EP[WREN]})
-        b2 = self._beat(wire=wire)
+        b2 = self._beat(wire=wire, now=later)
         self.assertEqual(b2["errors"], {}, f"beat 2 reported errors: {b2}")
         self.assertEqual(b2["dispatch"]["armed"], 1,
                          "the beat armed nothing for an APPROVED notice — "
@@ -917,7 +953,7 @@ class LivingLoop(unittest.TestCase):
         # worker something to carry into the frozen campus.
         second = self._report("The hall is dark again and the lifts are "
                               "out on the east side.")
-        b3 = self._beat(wire=FakeWire())
+        b3 = self._beat(wire=FakeWire(), now=later)
         self.assertEqual(b3["understanding"]["drafted"], 1)
         followup, _ = self._notice_of(second)
         self._sign_in()
@@ -935,7 +971,7 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(thrown.status_code, 200, thrown.text)
         self.assertFalse(thrown.json()["sends_open"])
         frozen_wire = FakeWire()
-        b4 = self._beat(wire=frozen_wire)
+        b4 = self._beat(wire=frozen_wire, now=later)
         self.assertEqual(b4["errors"], {},
                          "a FROZEN campus killed the beat — a refusal is not "
                          "an error, and the chain must keep folding while "
@@ -959,7 +995,7 @@ class LivingLoop(unittest.TestCase):
             json={"reason": "the main is capped and the crews are clear"})
         self.assertEqual(lifted.status_code, 200, lifted.text)
         thawed, mail = FakeWire(), FakeMail()
-        b5 = self._beat(wire=thawed, mail=mail)
+        b5 = self._beat(wire=thawed, mail=mail, now=later)
         self.assertEqual(b5["dispatch"]["armed"], 0,
                          "the beat armed a SECOND item for a notice already "
                          "on the rail — the refused item must survive the "
@@ -1022,7 +1058,8 @@ class LivingLoop(unittest.TestCase):
                 "notice_id=%s AND channel='email' AND state='queued'",
                 (T1, followup))
             self.assertEqual(cur.rowcount, 3, "no held email leg per person")
-        self.assertEqual(self._beat(wire=FakeWire(), mail=mail)["errors"], {})
+        self.assertEqual(self._beat(wire=FakeWire(), mail=mail,
+                                    now=later)["errors"], {})
         self.assertEqual(sorted(mail.sent),
                          sorted(MAIL[m] for m in (OKAFOR, WREN, TAM)))
         for channel, rung in (("sms", "dispatched"),
@@ -1119,7 +1156,7 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(premature.status_code, 404,
                          "the console confessed against a notice.approved "
                          "event as though it were a correction")
-        b6 = self._beat(wire=FakeWire())
+        b6 = self._beat(wire=FakeWire(), now=later)
         self.assertGreater(b6["chain"]["sealed"], 0)
         correction_event = [
             e["event_id"] for e in
@@ -1194,7 +1231,7 @@ class LivingLoop(unittest.TestCase):
         # binds its own power where it feels most righteous.
         confession, _ = self._notice_of(card, harm=True)
         c_wire = FakeWire()
-        b7 = self._beat(wire=c_wire)
+        b7 = self._beat(wire=c_wire, now=later)
         self.assertEqual(b7["errors"], {}, f"beat 7 reported errors: {b7}")
         self.assertEqual(b7["dispatch"]["armed"], 0,
                          "the beat armed a SECOND rail item for a confession "
@@ -1226,12 +1263,14 @@ class LivingLoop(unittest.TestCase):
         # RFC-3161 token is `test_proof_verify.py`'s subject.)
         signed_cards = []
         b8 = self._beat(wire=FakeWire(),
-                        sign=lambda q: signed_cards.append(q) or b"fake-token")
+                        sign=lambda q: signed_cards.append(q) or b"fake-token",
+                        now=later)
         self.assertEqual(b8["chain"]["anchoring"], "on")
         self.assertEqual(b8["chain"]["anchored"], 2,
                          "the beat did not anchor exactly the two cards "
                          "carrying unanchored folded events")
-        b9 = self._beat(wire=FakeWire(), sign=lambda q: b"fake-token")
+        b9 = self._beat(wire=FakeWire(), sign=lambda q: b"fake-token",
+                        now=later)
         self.assertEqual(b9["chain"]["anchored"], 0,
                          "the beat re-anchored a card with nothing new — a "
                          "cadence that re-signs an unchanged card burns a "
@@ -1287,7 +1326,7 @@ class LivingLoop(unittest.TestCase):
         try:
             worker.open_restore_reach_tasks = _boom
             self._report("A third report, so the beat has work to fold.")
-            hurt = self._beat(wire=FakeWire())
+            hurt = self._beat(wire=FakeWire(), now=later)
         finally:
             worker.open_restore_reach_tasks = real_sweep
         self.assertIn("last_inch", hurt["errors"],
@@ -1306,7 +1345,7 @@ class LivingLoop(unittest.TestCase):
         # nothing new is started.
         worker._STOPPING = True
         try:
-            stopped = self._beat(wire=FakeWire())
+            stopped = self._beat(wire=FakeWire(), now=later)
         finally:
             worker._STOPPING = False
         self.assertEqual(
@@ -1347,15 +1386,20 @@ class LivingLoop(unittest.TestCase):
              "record_request_clock",
              # organ 8 (2026-08-28): the page lane — it only READS what
              # organ 7 left, and it honours a stop like every sibling.
-             "page"],
+             "page",
+             # the member's code lane (2026-11-26, issue #504 slice 1.1):
+             # last, after every notice and both page passes; it honours a
+             # stop like every sibling.
+             "member_code"],
              # organ 11 (2026-10-25): page delivery also runs after the page
              # lane, because it delivers what organ 8 wrote; it honours a
              # stop like every sibling, and is named above, at its first
              # pass (#502 slice 2).
             "a stopping worker started organs anyway")
         self.assertEqual(stopped["errors"], {})
-        # …and no beat since beat 1 told it twice: ONE task of the kind was
-        # ever opened, and it is still open (0115's one-open-per-kind index,
+        # …and no beat since the one that opened it told it twice: ONE task
+        # of the kind was ever opened, and it is still open (0115's
+        # one-open-per-kind index,
         # through `_open`, which seals only when it opens a task), and the
         # chain carries ONE seal of it.
         self.assertEqual(self._routed_tasks(card), [True])
@@ -3019,8 +3063,8 @@ class QuietWindowHoldsAtEveryCampusMinute(unittest.TestCase):
     """No database: the window the quiet-hours leg writes holds a routine
     notice, asked of the product's own planner.
 
-    The leg writes `_quiet_window_covering(now)` and `run_send` then plans on
-    its own wall clock, a beat later. `MARGIN` stands for that gap, and it
+    The leg writes `_quiet_window_covering(now)`. On the next beat, dispatch
+    passes the send clock to `run_send`. `MARGIN` stands for that gap, and it
     stays under 30 seconds: from 30 on, 23:59:30 plus it falls on the next
     day, which a fixed window holds, and this test could no longer tell the
     two windows apart. The instants are the ones a fixed window gets wrong

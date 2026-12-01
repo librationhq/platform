@@ -1324,8 +1324,8 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         staged = [self._received(card) for card in cards]
         self.assertEqual(
             [(s.get("reserved_word"), s["tripwire"]["hit"]) for s in staged],
-            [({"version": "v1.15", "hit": True}, False)] * 3
-            + [({"version": "v1.15", "hit": False}, False)])
+            [({"version": "v1.16", "hit": True}, False)] * 3
+            + [({"version": "v1.16", "hit": False}, False)])
         self.assertEqual([s["provenance"].get("sms_keyword") for s in staged],
                          ["HELP", "HELP", None, None])
         # 4. the operator's queue: the emergency lane three times, then normal
@@ -1514,7 +1514,7 @@ class GravePhrasesAreHeldAndPaged(unittest.TestCase):
         for key, card in cards.items():
             staged = self._received(card)
             self.assertEqual(staged["tripwire"],
-                             {"version": "v1.7", "hit": key in held}, key)
+                             {"version": "v1.18", "hit": key in held}, key)
             sealed = json.dumps(staged)
             for word in ("self_harm", "self-harm", "sexual", "suicid"):
                 self.assertNotIn(word, sealed, f"{key}: the seal names the class")
@@ -1571,7 +1571,7 @@ class GravePhrasesAreHeldAndPaged(unittest.TestCase):
         self.assertEqual(
             {key: chain[0]["payload"]["tripwire"]
              for key, chain in chains.items()},
-            {key: {"version": "v1.7", "hit": key in held} for key in cards})
+            {key: {"version": "v1.18", "hit": key in held} for key in cards})
 
 
 if __name__ == "__main__":

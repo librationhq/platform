@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { SafetyLine } from './SafetyLine'
 
 // The member report surface — §6 step 1's daylight half. Laws carried
@@ -41,7 +41,106 @@ type Result = {
 type Contest = {
   words: string | null
   mark: string | null
-  emergency_redirect: boolean
+}
+
+// An appeal carries what it needs to be sent again for its own receipt
+// after a newer receipt has replaced that one on screen.
+type AppealAttempt = {
+  receipt: string
+  number: number
+  why: string
+  reportId: string | null
+  renderToken: string | null
+}
+type AppealGuidance = {
+  attempt: AppealAttempt
+  queued: boolean
+  reportId: string | null
+  renderToken: string | null
+}
+// Issue 1063 (DD-009): the contest reply's `emergency_report`, when her
+// emergency was born on (or folded into) a new card: that card's report and
+// a render capability for it, or none when the server could mint none.
+function bornEmergency(value: unknown): { reportId: string; renderToken: string | null } | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)
+      || !('report_id' in value) || typeof value.report_id !== 'string' || !value.report_id) return null
+  const token = 'render_token' in value ? value.render_token : null
+  return { reportId: value.report_id, renderToken: typeof token === 'string' && token ? token : null }
+}
+// An appeal's outcome she cannot see in its receipt's status is never
+// dropped: a lost or refused reply stays on the page with its own receipt
+// and retry until she sends it again, and a late reply that was received
+// shows the server's words with its own receipt.
+type AppealNotice = { attempt: AppealAttempt; reply: Contest | 'sending' | 'failed' }
+// One render seal per card; `show` reaches the warning now on screen.
+type Seal = { pending: boolean; confirmed: boolean; show: (state: 'confirmed' | 'failed') => void }
+
+// The page never moves focus off a control that calls for help (any
+// telephone link, and anything in a warning or the standing line), nor off
+// a field she is typing in. Every focus the page moves goes through
+// placeFocus, which applies that rule.
+// `sentFrom` is the field a report was just sent from: it was disabled
+// while the report was out, so she was not typing in it.
+function holdsHer(el: Element | null, sentFrom: Element | null) {
+  if (!el || el === el.ownerDocument.body) return false
+  if (el.closest('a[href^="tel:"], .deflection, .safety-line')) return true
+  const field = el.closest<HTMLElement>('textarea, input, select, [contenteditable]')
+  return field !== null && field !== sentFrom && !field.matches(':disabled')
+}
+// Where a telephone link belongs, so that the same link can be found again
+// when the page draws its surface anew: a warning (by its receipt), or her
+// report's status. Other links are never drawn anew by this page.
+function callScope(el: Element) {
+  const warning = el.closest('.deflection')
+  if (warning) return 'warning ' + (warning.querySelector('a[href^="/r/"]')?.getAttribute('href') ?? '')
+  return el.closest('[id="report-status"]') ? 'status' : null
+}
+// Where the link was: it and each of its ancestors, with the elements before
+// each, nearest first, so that her place can be found once the link is gone.
+type Step = { el: Element; before: Element[] }
+type LastCall = { el: Element; href: string; scope: string | null; trail: Step[] }
+function trailOf(link: Element) {
+  const trail: Step[] = []
+  for (let el: Element | null = link; el; el = el.parentElement) {
+    const before: Element[] = []
+    for (let s = el.previousElementSibling; s; s = s.previousElementSibling) before.push(s)
+    trail.push({ el, before })
+  }
+  return trail
+}
+// The page took away the telephone link she was on: the same link where the
+// page drew its surface anew; else the link with the same number nearest in
+// reading order to where she was (the next one on, else the last one before).
+function sameCall(doc: Document, last: LastCall) {
+  const links = [...doc.querySelectorAll<HTMLElement>('a[href^="tel:"]')]
+    .filter(link => link.getAttribute('href') === last.href)
+  const scoped = last.scope ? links.find(link => callScope(link) === last.scope) : undefined
+  if (scoped) return scoped
+  const kept = last.trail.findIndex(step => step.el.isConnected)
+  if (kept < 1) return undefined
+  const parent = last.trail[kept].el
+  const mark = last.trail[kept - 1].before.find(el => el.isConnected && el.parentElement === parent)
+  const after = (link: Element) => {
+    const position = (mark ?? parent).compareDocumentPosition(link)
+    return (position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      && (!mark || (position & Node.DOCUMENT_POSITION_CONTAINED_BY) === 0)
+  }
+  return links.find(after) ?? links.filter(link => !after(link)).at(-1)
+}
+// Focus the target unless she is held where she is. If the page took away
+// the telephone link she was on, she is put on the same number instead.
+// With no target, only that: she is put back on her number, or left alone.
+function placeFocus(target: HTMLElement | null, last: LastCall | null, sentFrom: Element | null = null) {
+  const doc = target?.ownerDocument ?? document
+  if (holdsHer(doc.activeElement, sentFrom)) return false
+  const same = last && !last.el.isConnected ? sameCall(doc, last) : undefined
+  if (same) {
+    same.focus()
+    return false
+  }
+  if (!target) return false
+  target.focus()
+  return true
 }
 
 export function ReportPage() {
@@ -51,11 +150,50 @@ export function ReportPage() {
   )
   const [result, setResult] = useState<Result | null>(null)
   const [why, setWhy] = useState('')
-  const [contest, setContest] = useState<Contest | 'sending' | 'failed' | null>(
+  const [contestState, setContest] = useState<Contest | 'sending' | 'failed' | null>(
     null,
   )
+  // Only the displayed receipt may show its ordinary appeal outcome.
+  const contest = state === 'done' ? contestState : null
+  const contestAttempt = useRef<AppealAttempt | null>(null)
+  const attemptNumber = useRef(0)
+  const [appealGuidance, setAppealGuidance] = useState<AppealGuidance[]>([])
+  const [notices, setNotices] = useState<AppealNotice[]>([])
+  // The receipt whose status she can see, read when a reply arrives.
+  const shownNow = useRef<string | null>(null)
+  // One card, one seal, even when its warning moves on the page.
+  const [seals] = useState(() => new Map<string, Seal>())
   const statusRef = useRef<HTMLDivElement>(null)
+  // The telephone link she last moved to, kept so that a link the page
+  // draws anew under her can be found again.
+  const lastCall = useRef<LastCall | null>(null)
+  // The retry she sent from an earlier receipt's notice, until that notice takes her place.
+  const retried = useRef<number | null>(null)
+  useEffect(() => {
+    const noted = (event: FocusEvent) => {
+      const link = event.target instanceof Element ? event.target.closest('a[href^="tel:"]') : null
+      lastCall.current = link
+        ? { el: link, href: link.getAttribute('href') ?? '', scope: callScope(link), trail: trailOf(link) } : null
+    }
+    // She left the link herself (it is still on the page): forget it. A link
+    // the page drew away is no longer connected, and is kept.
+    const left = (event: FocusEvent) => {
+      const link = event.target
+      queueMicrotask(() => {
+        if (lastCall.current?.el === link && link instanceof Element && link.isConnected) lastCall.current = null
+      })
+    }
+    document.addEventListener('focusin', noted)
+    document.addEventListener('focusout', left)
+    return () => {
+      document.removeEventListener('focusin', noted)
+      document.removeEventListener('focusout', left)
+    }
+  }, [])
+  const place = (target: HTMLElement) => placeFocus(target, lastCall.current)
+  const reportField = useRef<HTMLTextAreaElement>(null)
   const [completion, setCompletion] = useState(0)
+  const [contestAnswered, setContestAnswered] = useState(0)
   const responseLatch = useRef(false)
   const [responseElevated, setResponseElevated] = useState(false)
   const live = useRef(false)
@@ -132,6 +270,11 @@ export function ReportPage() {
         responseLatch.current = true
         setResponseElevated(true)
       }
+      if (received.receipt !== result?.receipt) {
+        contestAttempt.current = null
+        setContest(null)
+        setWhy('')
+      }
       setResult(received)
       setState('done')
       setCompletion((value) => value + 1)
@@ -151,65 +294,150 @@ export function ReportPage() {
   // named body).
   async function contestIt(e: React.FormEvent) {
     e.preventDefault()
+    if (!live.current || contestAttempt.current) return
     if (!result?.receipt) return
+    // Her form leaves the page while the contest is out. Her status stays,
+    // and her answer is told there, so she waits on it, not on the page's
+    // body. The field she wrote in leaves with the form, so it does not hold her.
+    if (statusRef.current) {
+      placeFocus(statusRef.current, lastCall.current, e.currentTarget.querySelector('textarea'))
+    }
     setContest('sending')
+    const attempt = { receipt: result.receipt, number: ++attemptNumber.current, why,
+      reportId: result.report_id, renderToken: result.render_token }
+    contestAttempt.current = attempt
+    setNotices(previous => previous.filter(item => item.attempt.receipt !== attempt.receipt))
+    await sendAppeal(attempt)
+  }
+
+  // Her retry for an earlier receipt, from that receipt's own notice.
+  function appealAgain(item: AppealNotice) {
+    if (!live.current || item.reply !== 'failed') return
+    const attempt = { ...item.attempt, number: ++attemptNumber.current }
+    retried.current = attempt.number
+    setNotices(previous => previous.map(other => other === item
+      ? { attempt, reply: 'sending' } : other))
+    void sendAppeal(attempt)
+  }
+
+  async function sendAppeal(attempt: AppealAttempt) {
+    const current = () => live.current && contestAttempt.current === attempt
     try {
       const r = await fetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          content_text: why,
-          appeal: { receipt: result.receipt },
+          content_text: attempt.why,
+          appeal: { receipt: attempt.receipt },
         }),
       })
       if (!r.ok) throw new Error(r.statusText)
       const reply = await r.json()
-      setContest({ words: reply.words ?? null, mark: reply.mark ?? null,
-                   emergency_redirect: reply.emergency_redirect === true })
+      if (!live.current) return
+      if (reply.emergency_redirect === true) {
+        const queued = reply.disposition === 'queued'
+        const admitted = reply.disposition === 'appealed' && reply.report_id === attempt.reportId
+        // Issue 1063: where her own card could not be held, her emergency
+        // was born on a new card, and its render is confirmed there, never
+        // on her own report.
+        const born = admitted ? bornEmergency(reply.emergency_report) : null
+        setAppealGuidance(previous => [...previous, {
+          attempt, queued,
+          reportId: born ? born.reportId : admitted ? attempt.reportId : null,
+          renderToken: born ? born.renderToken : admitted ? attempt.renderToken : null,
+        }])
+        // Her warning carries this receipt from here on.
+        setNotices(previous => previous.filter(item => item.attempt !== attempt))
+      }
+      const words = { words: reply.words ?? null, mark: reply.mark ?? null }
+      if (current()) {
+        setContest(words)
+        setContestAnswered(value => value + 1)
+      }
+      if (reply.emergency_redirect !== true && shownNow.current !== attempt.receipt) {
+        setNotices(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
+          { attempt, reply: words }])
+      }
     } catch {
-      setContest('failed')
+      if (!live.current) return
+      if (current()) {
+        contestAttempt.current = null
+        setContest('failed')
+        setContestAnswered(value => value + 1)
+      }
+      setNotices(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
+        { attempt, reply: 'failed' }])
     }
   }
 
+  // Her next report's send takes away her status's outcome, and any
+  // telephone link in it: if she was on one, she is put on the same number.
+  useEffect(() => {
+    if (state === 'sending') placeFocus(null, lastCall.current)
+  }, [state])
   useEffect(() => {
     if (completion > 0 && (state === 'done' || state === 'failed')) {
-      statusRef.current?.focus()
+      const status = statusRef.current
+      if (status) placeFocus(status, lastCall.current, reportField.current)
     }
   }, [completion, state])
+  // Her contest's answer is told in her status, as her report's is, and
+  // takes her there by the same rule. While her next report is out the
+  // answer is not shown, and she is not moved. A place she chose inside her
+  // status (her receipt link) is already beside the answer, and she keeps it.
+  useEffect(() => {
+    const status = statusRef.current
+    if (contestAnswered > 0 && state === 'done' && status
+        && !status.contains(status.ownerDocument.activeElement)) placeFocus(status, lastCall.current)
+  }, [contestAnswered])
 
-  // ruling 252 (doors 5063 and 5064, B2): a contest that names an emergency
-  // gets the §5.8 deflection exactly as a report does, and its render seals
-  // against her report — so her engaged card reaches contact_attempted and
-  // the governed handoff's pass 1, as a report's would.
-  // Corrected 2026-10-12 (door 5063's A1, door 5064's A2): that holds for
-  // an ADMITTED contest only. A contest queued in a flood has engaged
-  // nothing yet, so this render's seal is refused (409, door 5063's drive);
-  // the drain engages the card and no sweep on main takes it, as a queued
-  // emergency report's (ruling 246's lane; J6's unlanded pass 1c would
-  // take it, by reading). ponytail: this branch passes queued={false}, so a
-  // queued contest reads "continues on the normal path", not "waiting in
-  // line"; the upgrade keeps the reply's disposition in `Contest` and
-  // passes it as `queued`.
-  if (state === 'done' && result?.report_id && contest
-      && typeof contest === 'object' && contest.emergency_redirect) {
-    return <Deflection reportId={result.report_id} queued={false}
-                       receipt={result.receipt} renderToken={result.render_token} />
+  // An emergency appeal still needs its own guidance when a newer receipt
+  // is on screen. Only a render for the admitted original can confirm it.
+  const currentAppealGuidance = state === 'done' && !result?.emergency_redirect
+    && appealGuidance.some(item => item.attempt === contestAttempt.current)
+  const warnings = appealGuidance.map(item => (
+    <Deflection key={item.attempt.number} reportId={item.reportId} queued={item.queued}
+                receipt={item.attempt.receipt} renderToken={item.renderToken} appeal
+                seals={seals} place={place}
+                secondary={!currentAppealGuidance || item.attempt !== contestAttempt.current} />
+  ))
+  // The receipt on screen tells its own outcome in its status; every other
+  // receipt's appeal outcome is told here, with that receipt's link.
+  const shownReceipt = state === 'done' ? result?.receipt ?? null : null
+  shownNow.current = shownReceipt
+  // Her retry's button leaves with its "Not received." while the retry is
+  // out; its notice stays, and tells the answer, so it takes her place once.
+  const takeRetry = (target: HTMLElement) => {
+    retried.current = null
+    return place(target)
   }
+  const earlierAppeals = (
+    <div aria-live="polite">
+      {notices.filter(item => item.attempt.receipt !== shownReceipt).map(item => (
+        <AppealOutcomeNotice key={item.attempt.number} item={item}
+                          place={retried.current === item.attempt.number ? takeRetry : undefined}
+                          onRetry={() => { appealAgain(item) }} />
+      ))}
+    </div>
+  )
 
-  if (state === 'done' && result?.emergency_redirect) {
+  if (currentAppealGuidance || (state === 'done' && result?.emergency_redirect)) {
     // A queued submission has no report_id yet — the deflection still
     // renders (guidance to a person never waits on a queue), but its
     // seal needs a report to attach to, so it seals only when there is
     // one. Claiming a seal for a record that does not exist would be
     // the false event the whole seal-at-render rule exists to prevent.
-    return (
-      <Deflection
+    return <>
+      {result?.emergency_redirect && <Deflection
         reportId={result.report_id}
         queued={result.disposition === 'queued'}
         receipt={result.receipt}
         renderToken={result.render_token}
-      />
-    )
+        seals={seals} place={place}
+      />}
+      {warnings}
+      {earlierAppeals}
+    </>
   }
 
   const showGuidance = elevateSafetyLine || responseElevated || guidanceFocused
@@ -231,14 +459,19 @@ export function ReportPage() {
     </section>
   )
 
-  return (
+  return <>
     <main>
       <h1>Report a campus issue</h1>
+      {/* ARCHITECTURE.md 5.8: an earlier receipt's emergency direction is
+          read before any other response on the page. */}
+      {warnings}
+      {earlierAppeals}
       {showGuidance && !completedGuidance && guidance}
       <form onSubmit={submit} aria-describedby="report-status">
         <label htmlFor="content">What is happening, and where?</label>
         <textarea
           id="content"
+          ref={reportField}
           required
           rows={5}
           maxLength={20000}
@@ -339,6 +572,32 @@ export function ReportPage() {
       <p><a href="/ask">Ask a person at the campus</a>{' '}
         <small>DRAFT — not seated</small></p>
     </main>
+  </>
+}
+
+// An earlier receipt's appeal outcome: when not received, the page's
+// existing words and that receipt's own retry (her words as sent); when
+// received, the server's own words under the mark; always that receipt's link.
+function AppealOutcomeNotice({ item, onRetry, place }: { item: AppealNotice; onRetry: () => void;
+  place?: (target: HTMLElement) => boolean }) {
+  const told = useId()
+  const { reply } = item
+  const notice = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (place && notice.current) place(notice.current)
+  }, [])
+  return (
+    <div ref={notice} tabIndex={-1} className={reply === 'failed' ? 'banner banner--pending'
+      : reply === 'sending' ? 'banner' : 'banner banner--ok'}>
+      {reply === 'failed' && <p>
+        <span id={told}><strong>Not received.</strong> Please try again.</span>{' '}
+        <button type="button" onClick={onRetry} aria-describedby={told}>
+          Say this is wrong
+        </button>
+      </p>}
+      {typeof reply === 'object' && <p>{reply.words} <small>DRAFT — not seated</small></p>}
+      <ReceiptLink receipt={item.attempt.receipt} />
+    </div>
   )
 }
 
@@ -366,40 +625,58 @@ function Deflection({
   queued,
   receipt,
   renderToken,
+  appeal = false,
+  secondary = false,
+  seals,
+  place,
 }: {
   reportId: string | null
   queued: boolean
   receipt: string | null
   renderToken: string | null
+  appeal?: boolean
+  secondary?: boolean
+  seals: Map<string, Seal>
+  place: (target: HTMLElement) => boolean
 }) {
   // §5.8: the deflection RENDERED — confirm that render. The seal
   // fires from the render effect, never from the submit path: a seal for
   // an unshown surface would be a false event.
   // The callback deduplicates per card, including a lost reply followed by
-  // a retry. An attempted request is not a confirmed seal or a human ack.
+  // a retry, and including a warning that mounts again because it moved on
+  // the page (the page holds the seals). An attempted request is not a
+  // confirmed seal or a human ack.
   const activeReport = useRef<string | null>(null)
-  const request = useRef<{
-    reportId: string; pending: boolean; confirmed: boolean
-  } | null>(null)
   const [confirmation, setConfirmation] = useState<{
     reportId: string | null
     state: 'pending' | 'retrying' | 'failed' | 'confirmed'
-  }>({ reportId, state: 'pending' })
+  }>(() => ({ reportId,
+    state: reportId !== null && seals.get(reportId)?.confirmed ? 'confirmed' : 'pending' }))
+  const headingId = useId()
+  const Surface = secondary ? 'section' : 'main'
+  const Heading = secondary ? 'h2' : 'h1'
   const headingRef = useRef<HTMLHeadingElement>(null)
   const focused = useRef(false)
   useEffect(() => {
-    if (!focused.current && headingRef.current) {
-      focused.current = true
-      headingRef.current.focus()
-    }
-  }, [])
+    const heading = headingRef.current
+    if (focused.current || !heading) return
+    // A direction is read first; it takes her place only by the page's rule.
+    if (place(heading)) focused.current = true
+  }, [secondary])
 
   async function confirmRender(retry = false) {
     if (reportId === null || typeof renderToken !== 'string' || !renderToken) return
-    if (request.current?.reportId === reportId
-        && (request.current.pending || request.current.confirmed)) return
-    const attempt = { reportId, pending: true, confirmed: false }
-    request.current = attempt // synchronous guard against repeated clicks
+    const show = (state: 'confirmed' | 'failed') => {
+      if (activeReport.current === reportId) setConfirmation({ reportId, state })
+    }
+    const earlier = seals.get(reportId)
+    if (earlier && (earlier.pending || earlier.confirmed)) {
+      earlier.show = show
+      if (earlier.confirmed) show('confirmed')
+      return
+    }
+    const attempt: Seal = { pending: true, confirmed: false, show }
+    seals.set(reportId, attempt) // synchronous guard against repeated clicks
     setConfirmation({ reportId, state: retry ? 'retrying' : 'pending' })
     // Each attempt is bounded, headers and body; the abort lands in the catch.
     const controller = new AbortController()
@@ -419,13 +696,9 @@ function Deflection({
         throw new Error('Render confirmation missing')
       }
       attempt.confirmed = true
-      if (activeReport.current === reportId && request.current === attempt) {
-        setConfirmation({ reportId, state: 'confirmed' })
-      }
+      if (seals.get(reportId) === attempt) attempt.show('confirmed')
     } catch {
-      if (activeReport.current === reportId && request.current === attempt) {
-        setConfirmation({ reportId, state: 'failed' })
-      }
+      if (seals.get(reportId) === attempt) attempt.show('failed')
     } finally {
       clearTimeout(bound)
       attempt.pending = false
@@ -447,14 +720,19 @@ function Deflection({
     ? confirmation.state : 'pending'
 
   return (
-    <main className="deflection">
-      <h1 ref={headingRef} tabIndex={-1}>If someone may be in danger, call <a href="tel:911">911</a> now</h1>
+    <Surface className="deflection" aria-labelledby={secondary ? headingId : undefined}>
+      <Heading id={headingId} ref={headingRef} tabIndex={-1} aria-live={secondary ? 'assertive' : undefined}>
+        If someone may be in danger, call <a href="tel:911">911</a> now
+      </Heading>
       <p>
         Your words suggest this could be an emergency. <strong>Call <a href="tel:911">911</a></strong>,
         or Campus Safety at <strong><a href="tel:555-0199">555-0199 (demo)</a></strong> — a person
         answers, immediately.
       </p>
-      {queued ? (
+      {queued && appeal ? (
+        <p>We saved what you said, but it is still waiting in line. Do not wait for it.{' '}
+          <small>DRAFT — not seated</small></p>
+      ) : queued ? (
         <p>
           Your report is <strong>saved but still waiting in line</strong> —
           campus is receiving an unusual number of reports right now, so
@@ -495,6 +773,6 @@ function Deflection({
         cheap; a missed emergency is not.
       </p>
       {receipt && <ReceiptLink receipt={receipt} />}
-    </main>
+    </Surface>
   )
 }

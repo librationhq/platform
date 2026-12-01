@@ -182,11 +182,23 @@ function useSeat(): {
  *  own retirement sentence (`_PASSWORD_RETIRED`). */
 const OIDC_START = '/api/console/session/oidc/start'
 
+/** A SENTENCE THAT SHOWS (issue 1111, round two): at least one character
+ *  outside every Unicode class that puts nothing on the page by itself — the
+ *  controls, formats, unassigned, private-use and surrogate code points (C),
+ *  the separators (Z), the combining marks, which need a base (M), and every
+ *  code point Unicode names Default_Ignorable (the Hangul fillers are letters
+ *  by category and still render as nothing). NOT `reason.ts::
+ *  hasVisibleCharacter`: that one mirrors the SERVER's rule for a reason she
+ *  types, and its parity with the server is deliberate. */
+const SHOWS =
+  /[^\p{Cc}\p{Cf}\p{Cn}\p{Co}\p{Cs}\p{Zs}\p{Zl}\p{Zp}\p{Mn}\p{Mc}\p{Me}\p{Default_Ignorable_Code_Point}]/u
+
 // THE LOGIN SEAM — minimal, and the SHAPE of auth real even though the seats
 // are fictional. An operator signs in against the seeded directory; the server
 // mints the signed session (session.py). The whoami surface above does not
 // change when the campus crosses to its IdP — and neither does this form's
-// job: it either signs a seat in, or it says the door it fronts has retired.
+// job: ~~it either signs a seat in, or it says the door it fronts has
+// retired.~~ (issue 1111: it also says the server's own refusal, below.)
 //
 // **THE 410 BRANCH IS THE ONLY THING ARC-η ADDED HERE, AND IT EXISTS BECAUSE
 // THE ALTERNATIVE WAS A LIE.** When `SPINE_OIDC_*` is configured the server
@@ -195,6 +207,33 @@ const OIDC_START = '/api/console/session/oidc/start'
 // again." forever — a dead end, and an instruction to retry a door that is
 // closed for good. The server's own sentence is rendered VERBATIM (it names
 // the ruling and the door that replaced this one) beside a link to it.
+//
+// **ISSUE 1111: THE SAME LIE HAD A SECOND DOOR, THE LATCH'S 503.** A campus
+// that declared single sign-on required (`SPINE_OIDC_REQUIRED`) and then lost
+// one provider setting is refused every password sign-in, on purpose, with a
+// 503 and one sentence (`session.py::_OIDC_MISCONFIGURED`): sign-in is
+// unavailable until an administrator completes the configuration. That answer
+// fell into `!r.ok` too, and she was told to try again. Now any refusal that is
+// not a 401 or a 410 and carries a sentence (a string `detail` that SHOWS,
+// above) is said VERBATIM, as text; no words of the console's own stand in
+// for it. On the 503 the form is WITHDRAWN and NO crossing link is offered:
+// under the latch `oidc/start` answers the same 503, so either one would be a
+// door the server has closed. Focus moves to the sentence, unless she had
+// already moved it out of this card (to the safety line's telephone link, say)
+// while the answer came: there it stays (the shell's own guard below is the
+// precedent). Any other status that carries a sentence (a 429, say) keeps the
+// form, because she may try again. A refusal with no sentence (a body that is
+// not JSON, a validation 422's LIST, `null`, a detail of nothing that shows)
+// and a fetch that never reached the server keep main's generic failure.
+//
+// **THE CLOSED DOOR IS ASKED AGAIN WHEN SHE COMES BACK TO THE TAB** (round
+// two). The latch's sentence says "until an administrator completes it", and
+// the server reads its configuration on every request: so when she returns to
+// this tab (the window's `focus`, or the document becoming visible: the events
+// the shell already listens to for a seated session), a card the 503 closed
+// goes back to its form, the sentence no longer stands, and her next press asks
+// the door again. Coming back sends nothing by itself. Focus goes to the
+// handle field only if it was in this card or nowhere; anywhere else, it stays.
 function SignIn(
   { onSignedIn, ended = false }: { onSignedIn: () => void; ended?: boolean },
 ) {
@@ -216,12 +255,64 @@ function SignIn(
   const [handle, setHandle] = useState('')
   const [password, setPassword] = useState('')
   const [retired, setRetired] = useState('')
+  // The server's own sentence for a refusal that is neither a 401 nor a 410
+  // (issue 1111): `told` keeps the form, `closed` (the latch's 503) withdraws
+  // it.
+  const [refusal, setRefusal] = useState('')
   const [state, setState] = useState<
-    'idle' | 'sending' | 'refused' | 'failed' | 'retired'
+    'idle' | 'sending' | 'refused' | 'failed' | 'retired' | 'told' | 'closed'
   >('idle')
+  const closed = state === 'closed'
+  const telling = closed || state === 'told'
+  const cardRef = useRef<HTMLElement | null>(null)
+  const refusalRef = useRef<HTMLParagraphElement | null>(null)
+  useEffect(() => {
+    if (!closed) return
+    // Where SHE put her focus while the answer came is hers to keep: only a
+    // focus still in this card, or lost with the withdrawn form (the page
+    // then answers `body`), moves.
+    const at = document.activeElement
+    if (at && at !== document.body && !cardRef.current?.contains(at)) return
+    refusalRef.current?.focus()
+  }, [closed])
+  // Back to the tab: a closed card reopens (above). Listening only while it is
+  // closed, so no other answer is touched, and nothing stays registered.
+  const handleRef = useRef<HTMLInputElement | null>(null)
+  const reopenedHere = useRef(false)
+  useEffect(() => {
+    if (!closed) return
+    const back = () => {
+      if (document.visibilityState === 'hidden') return
+      const at = document.activeElement
+      reopenedHere.current = !at || at === document.body
+        || Boolean(cardRef.current?.contains(at))
+      setState('idle')
+    }
+    window.addEventListener('focus', back)
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      window.removeEventListener('focus', back)
+      document.removeEventListener('visibilitychange', back)
+    }
+  }, [closed])
+  useEffect(() => {
+    if (state !== 'idle' || !reopenedHere.current) return
+    reopenedHere.current = false
+    handleRef.current?.focus()
+  }, [state])
+  const campusLink = useRef<HTMLAnchorElement>(null)
+  const continueFocus = useRef(false)
+  useEffect(() => {
+    const active = document.activeElement
+    if (state === 'retired' && continueFocus.current && (!active || active === document.body || !active.isConnected)) {
+      campusLink.current?.focus()
+    }
+  }, [state])
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget
+    const startedWithFocus = form.contains(document.activeElement)
     setState('sending')
     try {
       const r = await fetch('/api/console/session/login', {
@@ -236,6 +327,9 @@ function SignIn(
       }
       if (r.status === 410) {
         const body = (await r.json().catch(() => ({}))) as { detail?: unknown }
+        const active = document.activeElement
+        // Disabled controls can lose focus while the request is pending.
+        continueFocus.current = startedWithFocus && (form.contains(active) || active === document.body)
         setRetired(
           typeof body.detail === 'string'
             ? body.detail
@@ -244,7 +338,14 @@ function SignIn(
         setState('retired')
         return
       }
-      if (!r.ok) throw new Error(r.statusText)
+      if (!r.ok) {
+        const body = ((await r.json().catch(() => ({}))) || {}) as { detail?: unknown }
+        const spoken = typeof body.detail === 'string' ? body.detail : ''
+        if (!SHOWS.test(spoken)) throw new Error(r.statusText)
+        setRefusal(spoken)
+        setState(r.status === 503 ? 'closed' : 'told')
+        return
+      }
       onSignedIn()
     } catch {
       setState('failed')
@@ -252,7 +353,7 @@ function SignIn(
   }
 
   return (
-    <section className="card signin" aria-label="Operator sign-in">
+    <section className="card signin" aria-label="Operator sign-in" ref={cardRef}>
       <h3>Sign in to the console</h3>
       {ended && (
         <p className="refused" role="alert" tabIndex={-1} ref={endedRef}>
@@ -269,6 +370,11 @@ function SignIn(
           The sign-in could not be sent. Please try again.
         </p>
       )}
+      {telling && (
+        <p className="refused" role="status" tabIndex={-1} ref={refusalRef}>
+          {refusal}
+        </p>
+      )}
       {state === 'retired' ? (
         <>
           <p className="refused" role="status">
@@ -279,15 +385,18 @@ function SignIn(
               the founder's — DESIGN.md §11-A41. The drawn candidate has no SSO
               affordance, so this invents no visual language: it is the drawn
               `.fill` slab, laid out as an anchor. */}
-          <a className="fill" href={OIDC_START}>
+          <a className="fill" href={OIDC_START} ref={campusLink}>
             Sign in with your campus account
           </a>
         </>
       ) : (
+        <>
+        {!closed && (
         <form onSubmit={submit}>
           <label htmlFor="op-handle">Operator handle</label>
           <input
             id="op-handle"
+            ref={handleRef}
             autoComplete="username"
             value={handle}
             onChange={(e) => setHandle(e.target.value)}
@@ -310,6 +419,8 @@ function SignIn(
             {state === 'sending' ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+        )}
+        </>
       )}
     </section>
   )

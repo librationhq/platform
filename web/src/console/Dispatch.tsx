@@ -76,6 +76,18 @@ import {
 // fallbacks, and the section's aria label (counts grown by the 4AM
 // council's two acts, 2026-08-29 — the sheet's register grew with them).
 // Chrome, not wire words; none claims a person was told anything.
+//
+// **⚑ THE FOLLOW-UP ROWS' WORDS (issues 1041 and 560, DD-001's first
+// slice), build-authored and listed for the lane's sheet:** the three
+// kickers ("follow-up · held by you", "follow-up", "follow-up · nobody
+// holds it now"), the meta words (notice · task · → · held {age}), "listed
+// here until a seat holds it", "closed from the escalations list", the group
+// header "{n} follow-up(s) open", and the section's aria label, now
+// "Dispatch — pages, assignments and follow-ups". None says a seat was told,
+// paged or has acknowledged anything (ruling 302): a row names who holds it.
+// "Nobody holds it now" is true of every state the read serves `held_by:
+// null` for: no seat could be named, the seat named has left or is a shield
+// seat, or no holding is written yet (the next beat names one).
 
 /** The wire contract, mirroring `console/dispatch_read.py`'s models — typed
  *  so a field the read renames breaks this file rather than blanking the
@@ -99,9 +111,52 @@ export type DispatchAssignment = {
   assigned_at: string
   ack_deadline: string
 }
+/** One open last-inch follow-up and the seat that holds it
+ *  (`DispatchFollowUp`; issues 1041 and 560, DD-001). Ids, a STAFF seat and
+ *  two instants: never a person. */
+export type DispatchFollowUp = {
+  task_id: string
+  notice_id: string
+  card_id: string | null
+  holding_id: string | null
+  held_by: string | null
+  held_since: string | null
+  ack_due: string | null
+}
 export type OpenDispatch = {
   pages: DispatchPage[]
   assignments: DispatchAssignment[]
+  follow_ups: DispatchFollowUp[]
+}
+
+/** THE STATES A FOLLOW-UP ROW IS SERVED IN — the read's contract
+ *  (`dispatch_read.py`, `_FOLLOW_UPS`), declared once, here, for the rows
+ *  and their tests:
+ *    `held`      a live holding whose seat holds it now (`holding_id` and
+ *                `held_by` both set);
+ *    `unheld`    a live holding whose seat does not hold it now: none could
+ *                be named, or the seat named has left or is a shield seat
+ *                (`holding_id` set, `held_by` null);
+ *    `unwritten` no holding written yet (both null).
+ *  A row in none of them (a newer read's shape this screen does not know)
+ *  is never guessed at: the gate below refuses the read whole. */
+export const FOLLOW_UP_STATES = ['held', 'unheld', 'unwritten'] as const
+export type FollowUpState = (typeof FOLLOW_UP_STATES)[number]
+
+const isText = (v: unknown): v is string => typeof v === 'string'
+const isTextOrNull = (v: unknown) => v === null || typeof v === 'string'
+
+/** Which declared state a served row is in, or null for none. Reads only
+ *  the declared fields, so a field a newer read adds changes nothing. */
+export function followUpState(f: DispatchFollowUp): FollowUpState | null {
+  if (typeof f !== 'object' || f === null) return null
+  if (!isText(f.task_id) || !isText(f.notice_id) ||
+      !isTextOrNull(f.card_id) || !isTextOrNull(f.held_since) ||
+      !isTextOrNull(f.ack_due)) return null
+  if (isText(f.holding_id) && isText(f.held_by)) return 'held'
+  if (isText(f.holding_id) && f.held_by === null) return 'unheld'
+  if (f.holding_id === null && f.held_by === null) return 'unwritten'
+  return null
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -144,6 +199,33 @@ function ackState(deadline: string): string {
  *  time, not decoration. */
 export const HOLD_MS = 900
 
+/** WHICH ROW AN ACT LANDS ON, in the accessibility tree (issue 1090). A
+ *  screen-reader user moving by control hears its name and its description,
+ *  never the row above it, so with two rows every box and hold read alike.
+ *  Each control in a row is NAMED by what the row already shows as its
+ *  identity (`name`: the ids of those elements), then its own label, and
+ *  DESCRIBED by the row's meta line (`description`), then the weight-note it
+ *  already named. `act` is a hold's own id, so its label stays whole after the
+ *  row's. Ids only, keyed by the act's own identity: no new words. */
+type Named = { act: string; name: string; description: string }
+
+/** A page row's ids: its breach class and its subject (the name), and its
+ *  meta line (the description). */
+const pageIds = (id: string) => ({
+  who: `page-who-${id}`, subject: `page-subject-${id}`, meta: `page-meta-${id}`,
+})
+const pageNamed = (id: string, act: string): Named => ({
+  act, name: `${pageIds(id).who} ${pageIds(id).subject}`, description: pageIds(id).meta,
+})
+/** An assignment row's ids: its card (the name) and its own meta line (the
+ *  description; never the on-behalf lead clause, which wears the same class). */
+const assignmentIds = (id: string) => ({
+  who: `assignment-who-${id}`, meta: `assignment-meta-${id}`,
+})
+const assignmentNamed = (id: string, act: string): Named => ({
+  act, name: assignmentIds(id).who, description: assignmentIds(id).meta,
+})
+
 /** THE CEREMONY, SHARED BY THIS LANE'S THREE ACTS — §7.5 exactly, the
  *  `SignPanel`/`ResolveAct` precedent: pointer-hold or Space-hold and NEVER
  *  Enter, an early release committing nothing, the 900ms ink ring on the
@@ -151,9 +233,9 @@ export const HOLD_MS = 900
  *  weight-note beside it. One local component so a second dialect of the
  *  hold is impossible on this surface by construction. */
 function HoldToSign(
-  { ready, label, small, weightId, onCommit, children }:
+  { ready, label, small, weightId, named, onCommit, children }:
   { ready: boolean; label: string; small: string; weightId: string
-    onCommit: () => void; children: React.ReactNode },
+    named?: Named; onCommit: () => void; children: React.ReactNode },
 ) {
   const [holding, setHolding] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -176,9 +258,13 @@ function HoldToSign(
     <div className="actrow">
       <button
         type="button"
+        // a row's hold names its row first (issue 1090); the assign form,
+        // which is no row, passes no `named` and stays as it was
+        id={named && named.act}
         className={`fill signhold${holding ? ' holding' : ''}`}
         disabled={!ready}
-        aria-describedby={weightId}
+        aria-labelledby={named && `${named.name} ${named.act}`}
+        aria-describedby={named ? `${named.description} ${weightId}` : weightId}
         // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
         // an act on the record must not land on a keypress that happens to
         // be where the focus was. Enter is swallowed.
@@ -284,6 +370,7 @@ function AckPageAct(
         label="Hold to acknowledge the page"
         small={`acknowledged by ${seat.display_name} · sealed`}
         weightId={`weight-p-${p.page_id}`}
+        named={pageNamed(p.page_id, `ack-page-${p.page_id}`)}
         onCommit={commit}
       >
         <p className="wnote" id={`weight-p-${p.page_id}`}>
@@ -326,6 +413,8 @@ function ManualFallbackAct(
   const [refused, setRefused] = useState<string | null>(null)
   const ready = outcome !== '' && !sending &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
+  // issue 1090: each box and the hold are named by this page's row
+  const row = pageNamed(p.page_id, `manual-hold-${p.page_id}`)
 
   const commit = () => once(record)
   async function record() {
@@ -355,12 +444,15 @@ function ManualFallbackAct(
       </p>
       {seat && (
         <>
-          <label className="reasonlabel" htmlFor={`manual-outcome-${p.page_id}`}>
+          <label className="reasonlabel" htmlFor={`manual-outcome-${p.page_id}`}
+                 id={`manual-outcome-label-${p.page_id}`}>
             Outcome of manual path
           </label>
           <select
             className="reasonin"
             id={`manual-outcome-${p.page_id}`}
+            aria-labelledby={`${row.name} manual-outcome-label-${p.page_id}`}
+            aria-describedby={row.description}
             value={outcome}
             disabled={sending}
             onChange={(ev) => {
@@ -375,12 +467,15 @@ function ManualFallbackAct(
           </select>
           {outcome === 'reached' && (
             <>
-              <label className="reasonlabel" htmlFor={`manual-reached-${p.page_id}`}>
+              <label className="reasonlabel" htmlFor={`manual-reached-${p.page_id}`}
+                     id={`manual-reached-label-${p.page_id}`}>
                 Reached reference
               </label>
               <input
                 className="reasonin"
                 id={`manual-reached-${p.page_id}`}
+                aria-labelledby={`${row.name} manual-reached-label-${p.page_id}`}
+                aria-describedby={row.description}
                 type="text"
                 maxLength={64}
                 autoComplete="off"
@@ -396,6 +491,7 @@ function ManualFallbackAct(
             label="Hold to record manual path"
             small={`Record as ${seat.display_name}`}
             weightId={`manual-weight-${p.page_id}`}
+            named={row}
             onCommit={commit}
           >
             {refused && <p className="refused" role="status">{refused}</p>}
@@ -426,6 +522,8 @@ function OnBehalfAct(
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useState<string | null>(null)
   const ready = hasVisibleCharacter(reason) && !sending
+  // issue 1090: the box and the hold are named by this assignment's row
+  const row = assignmentNamed(a.assignment_id, `behalf-hold-${a.assignment_id}`)
   const commit = () => once(close)
   async function close() {
     setRefused(null)
@@ -449,12 +547,15 @@ function OnBehalfAct(
       </p>
       {/* ⚑ the reason well's question, the A43 ask-class shape. */}
       <label className="reasonlabel"
-             htmlFor={`behalf-${a.assignment_id}`}>
+             htmlFor={`behalf-${a.assignment_id}`}
+             id={`behalf-label-${a.assignment_id}`}>
         Why you are closing this for {a.assignee_ref}, in your words
       </label>
       <input
         id={`behalf-${a.assignment_id}`}
         className="reasonin"
+        aria-labelledby={`${row.name} behalf-label-${a.assignment_id}`}
+        aria-describedby={row.description}
         value={reason}
         disabled={sending}
         onChange={(ev) => setReason(ev.target.value)}
@@ -465,6 +566,7 @@ function OnBehalfAct(
         small={`closed on behalf by ${seat.display_name} · reason `
           + 'required · sealed'}
         weightId={`weight-b-${a.assignment_id}`}
+        named={row}
         onCommit={commit}
       >
         <p className="wnote" id={`weight-b-${a.assignment_id}`}>
@@ -508,6 +610,8 @@ function ReassignAct(
   const ready = hasVisibleCharacter(reason)
     && hasVisibleCharacter(assignee)
     && Number.isInteger(mins) && mins > 0 && !sending
+  // issue 1090: the three boxes and the hold are named by this assignment's row
+  const row = assignmentNamed(a.assignment_id, `reassign-hold-${a.assignment_id}`)
   const commit = () => once(reassign)
   async function reassign() {
     setRefused(null)
@@ -526,34 +630,43 @@ function ReassignAct(
   return (
     <div className="escact">
       {/* ⚑ the three wells' labels. */}
-      <label className="reasonlabel" htmlFor={`reseat-${a.assignment_id}`}>
+      <label className="reasonlabel" htmlFor={`reseat-${a.assignment_id}`}
+             id={`reseat-label-${a.assignment_id}`}>
         The seat that takes it now
       </label>
       <input
         id={`reseat-${a.assignment_id}`}
         className="reasonin"
+        aria-labelledby={`${row.name} reseat-label-${a.assignment_id}`}
+        aria-describedby={row.description}
         value={assignee}
         disabled={sending}
         onChange={(ev) => setAssignee(ev.target.value)}
       />
-      <label className="reasonlabel" htmlFor={`remins-${a.assignment_id}`}>
+      <label className="reasonlabel" htmlFor={`remins-${a.assignment_id}`}
+             id={`remins-label-${a.assignment_id}`}>
         Minutes allowed to acknowledge
       </label>
       <input
         id={`remins-${a.assignment_id}`}
         className="reasonin"
+        aria-labelledby={`${row.name} remins-label-${a.assignment_id}`}
+        aria-describedby={row.description}
         type="number"
         min={1}
         value={minutes}
         disabled={sending}
         onChange={(ev) => setMinutes(ev.target.value)}
       />
-      <label className="reasonlabel" htmlFor={`rewhy-${a.assignment_id}`}>
+      <label className="reasonlabel" htmlFor={`rewhy-${a.assignment_id}`}
+             id={`rewhy-label-${a.assignment_id}`}>
         Why this passes to another seat, in your words
       </label>
       <input
         id={`rewhy-${a.assignment_id}`}
         className="reasonin"
+        aria-labelledby={`${row.name} rewhy-label-${a.assignment_id}`}
+        aria-describedby={row.description}
         value={reason}
         disabled={sending}
         onChange={(ev) => setReason(ev.target.value)}
@@ -564,6 +677,7 @@ function ReassignAct(
         small={`reassigned by ${seat.display_name} · reason required `
           + '· sealed'}
         weightId={`weight-r-${a.assignment_id}`}
+        named={row}
         onCommit={commit}
       >
         <p className="wnote" id={`weight-r-${a.assignment_id}`}>
@@ -620,6 +734,7 @@ function AckAssignmentAct(
         label="Hold to acknowledge the assignment"
         small={`acknowledged by ${seat.display_name} · sealed`}
         weightId={`weight-a-${a.assignment_id}`}
+        named={assignmentNamed(a.assignment_id, `ack-assignment-${a.assignment_id}`)}
         onCommit={commit}
       >
         <p className="wnote" id={`weight-a-${a.assignment_id}`}>
@@ -768,9 +883,9 @@ function PageRow(
       </div>
       {/* the breach class — the machine's own word, raw in the mono voice
           (no lexicon registry sweeps it; the header carries the check). */}
-      <div className="escwho">{p.subject_kind}</div>
-      <div className="escmeta">
-        <span className="mono">{p.subject_id}</span>
+      <div className="escwho" id={pageIds(p.page_id).who}>{p.subject_kind}</div>
+      <div className="escmeta" id={pageIds(p.page_id).meta}>
+        <span className="mono" id={pageIds(p.page_id).subject}>{p.subject_id}</span>
         {p.card_id && (
           <> {'·'} card <span className="mono">{p.card_id}</span></>
         )}
@@ -799,8 +914,8 @@ function AssignmentRow(
     <div className="esc">
       {/* ⚑ */}
       <div className="esckick">assigned · unacknowledged</div>
-      <div className="escwho">{a.card_id}</div>
-      <div className="escmeta">
+      <div className="escwho" id={assignmentIds(a.assignment_id).who}>{a.card_id}</div>
+      <div className="escmeta" id={assignmentIds(a.assignment_id).meta}>
         {'→ '}
         <span className="mono">{a.assignee_ref}</span>
         {' · assigned '}
@@ -817,6 +932,64 @@ function AssignmentRow(
       {seat && <ReassignAct a={a} seat={seat} onActed={onActed} />}
     </div>
   )
+}
+
+/** One open follow-up on the lane (DD-001's first slice): the seat that
+ *  holds it, marked when it is this seat (a label only: the server's record
+ *  names the holder, never this prop; handles are exact, so another letter
+ *  case is another seat), or said plainly when nobody holds it now. It
+ *  shows no acknowledgement state and offers no act: the
+ *  follow-up is closed from the escalations list, and the acknowledgement
+ *  arrives with its own act in a later slice. Nothing here says a seat was
+ *  told; a row names who holds it. */
+function FollowUpRow(
+  { f, state, seat }:
+  { f: DispatchFollowUp; state: FollowUpState; seat: Seat | null },
+) {
+  const mine = seat !== null && f.held_by !== null && f.held_by === seat.handle
+  return (
+    <div className="esc">
+      {/* ⚑ the three kickers. */}
+      <div className="esckick">{followUpKicker(state, mine)}</div>
+      <div className="escwho">{f.card_id !== null && f.card_id}</div>
+      <div className="escmeta">
+        {/* ⚑ the meta words: notice · task · → · held {age}. */}
+        {'notice '}
+        <span className="mono">{f.notice_id}</span>
+        {' · task '}
+        <span className="mono">{f.task_id}</span>
+        {f.held_by !== null ? (
+          <>
+            {' → '}
+            <span className="mono">{f.held_by}</span>
+            {f.held_since !== null && (
+              <>
+                {' · held '}
+                <span className="mono">{age(f.held_since)}</span>
+              </>
+            )}
+          </>
+        ) : (
+          // ⚑ the no-holder meta: true of `unheld` and `unwritten` alike.
+          ' · listed here until a seat holds it'
+        )}
+        {/* ⚑ the pointer to where it is closed. */}
+        {' · closed from the escalations list'}
+      </div>
+    </div>
+  )
+}
+
+/** The kicker for each declared state: a state added to `FOLLOW_UP_STATES`
+ *  does not compile here until its words are decided. */
+function followUpKicker(state: FollowUpState, mine: boolean): string {
+  switch (state) {
+    case 'held':
+      return mine ? 'follow-up · held by you' : 'follow-up'
+    case 'unheld':
+    case 'unwritten':
+      return 'follow-up · nobody holds it now'
+  }
 }
 
 export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
@@ -854,9 +1027,11 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
         // ⚑ the read-fail fallback — the server's own `detail` first.
         throw new Error(detail || `the read failed (${r.status})`)
       })
-      // A 200 must carry the WHOLE contract — both arrays. A body that
-      // parses but is not that shape answered nothing in the contract;
-      // admit it rather than crash or blank (the siblings' falsy-200 law).
+      // A 200 must carry the WHOLE contract — all three arrays, and each
+      // follow-up in a state this screen declares. A body that parses but
+      // is not that shape answered nothing in the contract; admit it rather
+      // than crash, blank, or guess who holds a follow-up (the siblings'
+      // falsy-200 law).
       .then((got) => {
         if (!live) return
         const o = got as OpenDispatch
@@ -864,7 +1039,9 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
           o.pages.every((p) => p &&
             (p.manual_required_at === null ||
              typeof p.manual_required_at === 'string'))
-        if (pagesCarryManualState && Array.isArray(o.assignments)) {
+        if (pagesCarryManualState && Array.isArray(o.assignments) &&
+            Array.isArray(o.follow_ups) &&
+            o.follow_ups.every((f) => followUpState(f) !== null)) {
           setData(o)
         } else {
           // ⚑
@@ -881,7 +1058,8 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
 
   return (
     // ⚑ the section's name to a screen-reader user.
-    <section className="dispatch" aria-label="Dispatch — pages and assignments">
+    <section className="dispatch"
+             aria-label="Dispatch — pages, assignments and follow-ups">
       {refused && (
         // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
         // calm: an unreadable lane reported as answered would be the false
@@ -892,10 +1070,11 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
         </p>
       )}
 
-      {data && data.pages.length === 0 && data.assignments.length === 0 && (
+      {data && data.pages.length === 0 && data.assignments.length === 0 &&
+        data.follow_ups.length === 0 && (
         // §7.1 — THE BEST STATE, only ever on a read that ANSWERED with
-        // both lists empty: every page answered, every assignment
-        // acknowledged. ⚑
+        // all three lists empty: every page answered, every assignment
+        // acknowledged, no follow-up open. ⚑
         <p className="esccalm">
           Nothing waits on this lane — every page answered, every
           assignment acknowledged.
@@ -925,6 +1104,23 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
             <AssignmentRow key={a.assignment_id} a={a} seat={seat}
                            onActed={onActed} />
           ))}
+        </div>
+      )}
+
+      {data && data.follow_ups.length > 0 && (
+        <div className="card esccard">
+          {/* ⚑ */}
+          <div className="escwhat">
+            {`${data.follow_ups.length} follow-up`
+              + `${data.follow_ups.length === 1 ? '' : 's'} open`}
+          </div>
+          {data.follow_ups.map((f) => {
+            const state = followUpState(f)
+            // the gate admitted only declared states; never guess one
+            return state === null ? null : (
+              <FollowUpRow key={f.task_id} f={f} state={state} seat={seat} />
+            )
+          })}
         </div>
       )}
 

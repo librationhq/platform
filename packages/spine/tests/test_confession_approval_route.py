@@ -39,8 +39,10 @@ class ConfessionApprovalRoute(unittest.TestCase):
         self.authorize = self.enterContext(
             patch.object(console_api, "authorize_confession_send", return_value=NOTICE))
         self.verify_token = self.enterContext(patch.object(
-            session, "_verify_token", return_value={"op": SELECTOR["operator_id"], "tid": TENANT},
+            session, "_verify_token", return_value={"op": SELECTOR["operator_id"], "tid": TENANT,
+                                                    "sid": "00000000-0000-4000-8000-000000000008"},
         ))
+        self.enterContext(patch.object(session, "_session_is_open", return_value=True))
         self.resolve_operator = self.enterContext(patch.object(
             session, "_resolve_operator",
             return_value=session.WitnessedOperator(

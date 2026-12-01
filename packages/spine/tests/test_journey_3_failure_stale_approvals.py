@@ -6,8 +6,8 @@ the unguarded confession route, the stranger's chain.
 "a witness that refuses both" of door 4551's sabotages
 (`evidence/doors/m4-j3-2026-09-25/DOOR-4551.md:137-138`): D1, the approve
 route sealing a constant approver; D2, the confession route without its
-session guard. This module is that witness. It moves no ledger row: a state
-changes only by a landing whose door cites the witness.
+session guard. This module is that witness. The change reaches main through the road
+in 3_Engineering.md, sections 3 and 4.
 
 **WHY JOURNEY 3 MISSED D1.** The living loop signs in as `SEAT`
 (`test_living_loop.py:109`), and D1's constant was that same string, so a

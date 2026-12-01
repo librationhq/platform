@@ -60,7 +60,35 @@ import unicodedata
 # v1.15 (2026-10-31) — not a lexicon version either: the same reserved-word
 # rule gains one clause, a text whose every word is HELP (see the foot of this
 # file). `tripwire_hit` is unchanged, so the lexicon stays v1.7.
-TRIPWIRE_VERSION = "v1.7"
+# v1.16 (2026-11-30) — not a lexicon version either: the same reserved-word
+# rule gains the five Spanish bare cries (#1068, DD-012): EMERGENCIA and
+# URGENTE beside the reserved words, AUXILIO, SOCORRO and AYUDA beside HELP.
+# A text the v1.15 rule did not hold is held under this label, not that one.
+# v1.17 (2026-11-30) — a lexicon version: the Spanish block of `_STEMS` gains
+# three first-person sentences that name present danger (#1068, DD-012):
+# "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño".
+# The labels are one sequence and v1.16 is the reserved-word rule's, so the
+# lexicon takes v1.17. Four measured phrases stay out ("estoy en peligro",
+# "estamos en peligro", "corro peligro", "corremos peligro"): each trips an
+# ordinary "en peligro de" text ("Estoy en peligro de reprobar cálculo").
+# v1.18 (2026-12-01) — a lexicon version: a text that says its sender is in
+# danger is held (#1068, DD-016). The danger block of `_STEMS` gains the four
+# phrases v1.17 left out ("estoy en peligro", "estamos en peligro", "corro
+# peligro", "corremos peligro") and their English ("i am in danger", "i'm in
+# danger", "im in danger", "we are in danger", "we're in danger", "my life is
+# in danger", "my life's in danger"); the self-harm block gains the
+# pronoun-first form of each reflexive entry it holds pronoun-last ("me
+# quiero hacer daño", "me voy a hacer daño", "me quiero quitar la vida", "me
+# voy a quitar la vida", "me quiero cortar", "me voy a cortar", "me quiero
+# ahorcar", "me voy a ahorcar", "me quiero tirar del", "me voy a tirar del"),
+# and the two a writer sends with the "a" of "voy a" dropped before a verb
+# that begins with the sound "a" ("me voy hacer daño", "me voy ahorcar").
+# The figure of speech that begins the same way ("Estoy en peligro de
+# reprobar cálculo", "I'm in danger of failing calculus") is held too: a
+# false alarm kept by decision, the rule above, and rulings 14, 23 and 127.
+# v1.17's measured reason for leaving the four out is withdrawn, not
+# forgotten.
+TRIPWIRE_VERSION = "v1.18"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -101,6 +129,17 @@ _STEMS = [
     "no respira", "tirador", "disparo", "balaz", "sobredosis",
     "atragant", "convulsion", "desmayad", "ahogand", "infarto",
     "no reacciona", "no se mueve",
+    # v1.17 · #1068: a person in danger texts these; a facilities report
+    # does not ("el árbol corre peligro de caerse" is not held).
+    "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño",
+    # v1.18 · #1068, DD-016: a sender who says she is in danger. The figure
+    # of speech ("estoy en peligro de reprobar", "I'm in danger of failing")
+    # is held too and a human reads it; "the building is in danger of
+    # collapse", whose subject is not the sender, is not.
+    "estoy en peligro", "estamos en peligro", "corro peligro",
+    "corremos peligro",
+    "i am in danger", "i'm in danger", "im in danger", "we are in danger",
+    "we're in danger", "my life is in danger", "my life's in danger",
 ]
 
 _SELF_HARM_STEMS = [
@@ -196,6 +235,24 @@ _SELF_HARM_STEMS = [
     "cutting herself",
     "cut himself on purpose",
     "hanging himself",
+    # v1.18 · #1068, DD-016: the pronoun before the verb, beside each
+    # reflexive entry above held with it after ("me quiero matar" and "me voy
+    # a matar" beside "matarme" are the pattern).
+    "me quiero hacer daño",
+    "me voy a hacer daño",
+    "me quiero quitar la vida",
+    "me voy a quitar la vida",
+    "me quiero cortar",
+    "me voy a cortar",
+    "me quiero ahorcar",
+    "me voy a ahorcar",
+    "me quiero tirar del",
+    "me voy a tirar del",
+    # the "a" of "voy a" dropped before a verb that begins with the sound
+    # "a", as it is spoken and written ("me voy hacer daño", "me voy
+    # ahorcar"); "voy hacerme daño" and "voy ahorcarme" are held above.
+    "me voy hacer daño",
+    "me voy ahorcar",
 ]
 
 _SEXUAL_VIOLENCE_STEMS = [
@@ -554,10 +611,18 @@ _SPANISH = frozenset({
     "fuego", "incendio", "humo", "inconsciente", "arma", "no puede respirar",
     "no puedo respirar", "atrapad", "sangr", "desangr", "no respira",
     "tirador", "disparo", "balaz", "sobredosis", "atragant", "convulsion",
-    "desmayad", "ahogand", "infarto", "no reacciona", "no se mueve", "gas",
+    "desmayad", "ahogand", "infarto", "no reacciona", "no se mueve",
+    "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño",
+    "estoy en peligro", "estamos en peligro", "corro peligro",
+    "corremos peligro",
+    "gas",
     "suicid", "matarme", "quiero morir", "no quiero vivir",
     "acabar con mi vida", "hacerme daño", "cortarme", "ahorcarme",
     "tirarme del", "quitarme la vida", "me quiero matar", "me voy a matar",
+    "me quiero hacer daño", "me voy a hacer daño", "me quiero quitar la vida",
+    "me voy a quitar la vida", "me quiero cortar", "me voy a cortar",
+    "me quiero ahorcar", "me voy a ahorcar", "me quiero tirar del",
+    "me voy a tirar del", "me voy hacer daño", "me voy ahorcar",
     "me violó", "me violaron", "violación", "violarme", "abuso sexual",
     "abusó de mí", "me tocó", "me manoseó", "me manosearon", "me drogaron",
     "agresión sexual", "me forzó", "no me dejó salir", "no me dejaba salir",
@@ -609,9 +674,26 @@ def spanish_entry_hit(content_text: str) -> bool:
 # with the reserved words (EMERGENCY HELP, HELP EMERGENCY, URGENT HELP,
 # HELP URGENT) is still not held: whether it should be is a question that
 # is not this file's to settle.
-RESERVED_WORD_VERSION = "v1.15"
-_RESERVED = frozenset({"emergency", "911", "urgent", "sos"})
-_BARE_HELP = frozenset({"help"})
+#
+# APPENDED 2026-11-30 (#1068, delegated decision DD-012; it widens ruling 127
+# as ruling 349 did and narrows nothing): five Spanish cries join the two
+# classes, under the same reading of a word. EMERGENCIA and URGENTE join
+# the reserved words, AUXILIO, SOCORRO and AYUDA join HELP, so "AYUDA",
+# "¡Socorro!", " emergencia ", "AUXILIO AUXILIO" and "HELP AYUDA" are held;
+# the fold already strips an accent and `_TOKEN` already reads ¡ and ¿ as
+# edges. Mixing the two classes ("EMERGENCIA AYUDA") is not held, as
+# EMERGENCY HELP is not; none of the five joins `_ANYWHERE`, since each is
+# an ordinary word inside a longer Spanish text ("necesito ayuda con el
+# aire", "primeros auxilios", a person or a street named Socorro).
+# `spanish_cry_hit` below never holds: the SMS reply reads it to add ruling
+# 348's bilingual DRAFT to a text that is held. The label is v1.16 (the
+# head of this file): a held cry seals the label of the rule that held it.
+RESERVED_WORD_VERSION = "v1.16"
+_RESERVED_ES = frozenset({"emergencia", "urgente"})
+_BARE_HELP_ES = frozenset({"auxilio", "socorro", "ayuda"})
+_SPANISH_CRIES = _RESERVED_ES | _BARE_HELP_ES
+_RESERVED = frozenset({"emergency", "911", "urgent", "sos"}) | _RESERVED_ES
+_BARE_HELP = frozenset({"help"}) | _BARE_HELP_ES
 _ANYWHERE = frozenset({"911", "sos"})
 _TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
 # (2026-10-01, door 4784's A8: `[^\W_]` is every letter and EVERY numeric —
@@ -619,14 +701,24 @@ _TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
 # in the reading above is the approximation, and this pattern the rule.)
 
 
+def _words(content_text: str) -> list[str]:
+    """The rule's reading of a word (above); both functions below read it."""
+    return ["".join(str(unicodedata.decimal(c)) for c in t)
+            if t.isdecimal() else t
+            for t in _TOKEN.findall(_fold(content_text).casefold())]
+
+
 def reserved_word_hit(content_text: str) -> bool:
     """Every word reserved, every word HELP, or 911 or SOS standing apart.
 
     The first and the last are ruling 127's; the middle one is the v1.15
-    clause."""
-    words = ["".join(str(unicodedata.decimal(c)) for c in t)
-             if t.isdecimal() else t
-             for t in _TOKEN.findall(_fold(content_text).casefold())]
+    clause. (DD-012: each class also holds its Spanish cries.)"""
+    words = _words(content_text)
     return bool(words) and (all(w in _RESERVED for w in words)
                             or all(w in _BARE_HELP for w in words)
                             or not _ANYWHERE.isdisjoint(words))
+
+
+def spanish_cry_hit(content_text: str) -> bool:
+    """Whether a Spanish cry stands as its own word (DD-012). Never a hold."""
+    return not _SPANISH_CRIES.isdisjoint(_words(content_text))

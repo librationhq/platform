@@ -17,7 +17,9 @@ WHOSE status counts is road/attack_identity.toml's: when `creator` names a login
 created counts; when it is empty, any creator's counts if `unbound_allowed = true` and NONE counts otherwise (the
 default, and what a missing or unreadable file means). The status that decides is always the NEWEST one that
 counts on that very commit: a later failure or pending overrides an earlier success, and a failure is answered
-only by a PASS recorded later on the same commit.
+only by a PASS recorded later on the same commit. A status a workflow's own token set (`github-actions[bot]`)
+never counts: code of a change can run under that token. The same counting decides road/approval_status.py's
+`approval` status (#959): `counting` takes the context.
 
 It PRINTS the exact call (`gh api ...`) and does nothing more: no call is made, GitHub is neither read nor
 written, unless `--apply` is given. Exit 0; 2 when the file, the commit or the repository name cannot be read as
@@ -26,6 +28,7 @@ import argparse, os, re, shlex, subprocess, sys, tomllib
 
 CONTEXT = "attack"
 CANNOT = "cannot judge: "
+WORKFLOW_TOKEN = "github-actions[bot]"  # the login of a status a workflow run's own token set
 VERDICTS = ("PASS", "BLOCK", "CANNOT JUDGE")
 _FINDING = re.compile(r"^FINDING\b", re.M)
 
@@ -56,7 +59,7 @@ def decide(verdict, count, reason):
 def identity(path=None):
     """-> (creator, unbound_allowed): the login a status must come from ("" when none is named) and whether,
     with none named, any creator's status counts. A file that is missing or cannot be read as exactly these two
-    keys gives ("", False): nothing counts."""
+    keys gives ("", False): nothing counts. `path`: another identity file of this form (road/approval_status.py's)."""
     try:
         with open(path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "attack_identity.toml"), "rb") as fh:
             raw = tomllib.load(fh)
@@ -68,22 +71,24 @@ def identity(path=None):
         return "", False
 
 
-def counting(statuses, who, commit):
+def counting(statuses, who, commit, context=CONTEXT):
     """The statuses that count, newest first. statuses: GitHub's list for a commit, newest first; who: what
-    `identity()` gave. One counts when it has our context, was set on `commit` itself (forty hex digits, and
-    its url ends with them) and its creator is the named login, or, with none named, when the unbound mode is
-    allowed."""
+    `identity()` gave. One counts when it has the context (`attack`, or road/approval_status.py's `approval`), was
+    set on `commit` itself (forty hex digits, and its url ends with them), was not set by a workflow's own token,
+    and its creator is the named login, or, with none named, when the unbound mode is allowed."""
     creator, unbound_allowed = who
     if (not creator and not unbound_allowed) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         return []
-    return [s for s in statuses if isinstance(s, dict) and s.get("context") == CONTEXT
+    login = lambda s: str((s.get("creator") or {}).get("login") or "")  # noqa: E731
+    return [s for s in statuses if isinstance(s, dict) and s.get("context") == context
             and str(s.get("url", "")).endswith("/" + commit)
-            and (not creator or (s.get("creator") or {}).get("login") == creator)]
+            and login(s).casefold() != WORKFLOW_TOKEN
+            and (not creator or login(s) == creator)]
 
 
-def newest(statuses, who, commit):
+def newest(statuses, who, commit, context=CONTEXT):
     """The newest status that counts, or None."""
-    return next(iter(counting(statuses, who, commit)), None)
+    return next(iter(counting(statuses, who, commit, context)), None)
 
 
 def write_call(repo, commit, state, words):

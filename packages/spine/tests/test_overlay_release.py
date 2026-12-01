@@ -367,9 +367,9 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
         gh.handoff_fixture(self)
         seed = db_util.TENANT
         self.sign, _ca, ca_path = self._authority()
-        # 1. the on-call row
+        # 1. the on-call row: the seat that answers the page (#547)
         self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
-                          "VALUES(%s,%s)", (seed, "fictional-sms-oncall"))
+                          "VALUES(%s,%s)", (seed, "dean-rivera"))
         # 2. a fictional person texts a danger word
         number, label = "+12015550147", _label()
         words = "There is smoke in the fictional stairwell " + label

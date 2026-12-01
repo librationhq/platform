@@ -357,7 +357,8 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
 
 
 def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
-                 harm_correction, withdrawn=frozenset()) -> dict:
+                 harm_correction, withdrawn=frozenset(),
+                 at_drive=False) -> dict:
     """THE CONSENT DECISION — one rule, asked at the mint and asked again
     at the drive (D-24 / F-22: the blind investigation's door, 2026-09-01).
 
@@ -382,6 +383,17 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     before any address or class is consulted. `withdrawn` is the set
     `_signed_audience` derives from the sealed traces, at the mint and at
     the drive alike.
+
+    **THE ROSTER'S WORD WINS AT THE DRIVE (#488; ruling 7 of 2026-09-02).**
+    `at_drive` is True from `_drive_queued` alone (the release, the resume
+    and the resend after an ambiguous outcome all reach the wire through
+    it); the mint passes None endpoints and the ride-back's consent term
+    passes the reporter's number, and neither sets it. At the drive the
+    live contact is re-resolved: a member with none left on that channel
+    (the roster withdrew it while the row was held) answers `no_endpoint`,
+    as at the mint, so the row's old address is never handed to a wire and
+    the last inch is owed. A STOP on the row's own address still answers
+    `opted_out` while a live contact remains (the roster-moved corner).
 
     **WHY THE DRIVE ASKS AGAIN.** `_drive_queued` used to hand every due
     row to the seam with no consent read of its own — the mint's answer,
@@ -460,6 +472,8 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     resolved = {}
     for m, ch, endpoint in legs:
         live_endpoint, opted_out = contacts.get((m, ch), (None, None))
+        if at_drive and live_endpoint is None:
+            endpoint = None   # #488: no live contact left → `no_endpoint`
         resolved[(m, ch)] = (endpoint if endpoint is not None
                              else live_endpoint, opted_out)
     # Q-37: the endpoint's OWN opt-out, keyed by endpoint not member.
@@ -1344,7 +1358,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             cur, tenant_id=tenant_id,
             legs=[(m, ch, e) for _, m, e, _, ch, _ in queued],
             urgency=urgency, safety_adjacent=safety_adjacent,
-            harm_correction=harm_correction, withdrawn=set(withdrawn))
+            harm_correction=harm_correction, withdrawn=set(withdrawn),
+            at_drive=True)
     counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0,
               "withheld": 0}
     # F-A45-7 FORK (a), the ruled composition: the SIGNED body is
@@ -1400,7 +1415,10 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                       "delivery.endpoint_suppressed",
                       {"notice_id": str(notice_id),
                        "member_ref": recipient_ref, "channel": channel,
-                       "why": why})
+                       "why": why,
+                       # #488: the withheld row itself, beside the mint's
+                       # four keys (which already are its unique key).
+                       "delivery_id": str(delivery_id)})
             counts["withheld"] += 1
             continue
         body = f"{rendered}\n{base}/n/{page_token}"

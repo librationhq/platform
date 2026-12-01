@@ -1,0 +1,10 @@
+# Issue #602, first slice (a_signed_out_session_stays_ended): an operator's
+# sign-out ends that session on the server. One new table,
+# spine.operator_session_ends, keyed (tenant_id, session_id), tenant-scoped
+# with ROW LEVEL SECURITY enabled and forced: one ENABLE ROW LEVEL SECURITY.
+# Its guard refuses UPDATE and DELETE (a row trigger) and TRUNCATE (a
+# statement trigger), each ENABLE ALWAYS so replica mode does not turn it
+# off: two ENABLE ALWAYS TRIGGER. It drops, replaces and widens nothing.
+weakenings = []
+always_triggers = 2
+enable_rls = 1

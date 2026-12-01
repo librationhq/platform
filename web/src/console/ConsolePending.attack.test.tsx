@@ -104,7 +104,9 @@ function lane(): OpenDispatch {
     assignment_id: ASSIGNMENT, card_id: CARD, assignee_ref: 'facilities-day',
     assigned_at: '2026-08-11T12:00:00.000Z', ack_deadline: '2026-08-11T12:30:00.000Z',
   }
-  return { pages: [page], assignments: [theirs] } as OpenDispatch
+  return {
+    pages: [page], assignments: [theirs], follow_ups: [],
+  } as OpenDispatch
 }
 function draftNotice(): CardNotice {
   return {
@@ -277,7 +279,7 @@ describe('issue 941 slice 0, attack round one: the shell is not the page', () =>
   // the server refuses a second acknowledgment of one page
   // (`paging.py::acknowledge_page`, `acked_at IS NULL`), so the second request
   // is refused, not sealed. Its description names a reload, and not this.
-  // EXPECTED_FAILURE: #TBD-console-pending-act-outlives-the-shell (an act in flight, and her words, survive the console's shell unmounting and mounting again inside the same page)
+  // EXPECTED_FAILURE: issue 941, console pending act outlives the shell (an act in flight, and her words, survive the console's shell unmounting and mounting again inside the same page)
   // EXPECTED_FAILURE_PATH: web/src/console/session.ts
   // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
   it.fails('her page acknowledgment held and in flight, she opens the emergency guidance '
@@ -297,7 +299,7 @@ describe('issue 941 slice 0, attack round one: the shell is not the page', () =>
   // console her words are gone while the act they were typed for is still on
   // the wire. Retyped, they stand armed beside an act whose answer will never
   // reach this shell. Main loses them the same way.
-  // EXPECTED_FAILURE: #TBD-console-pending-act-outlives-the-shell (an act in flight, and her words, survive the console's shell unmounting and mounting again inside the same page)
+  // EXPECTED_FAILURE: issue 941, console pending act outlives the shell (an act in flight, and her words, survive the console's shell unmounting and mounting again inside the same page)
   // EXPECTED_FAILURE_PATH: web/src/console/session.ts
   // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
   it.fails('her attempt to reach held and in flight, she opens the emergency guidance '
@@ -616,7 +618,7 @@ describe('issue 941 slice 0b-1, attack round five: one mount, the throw\'s side'
   // open period that followed. As on main; the mirror of P11's lift case,
   // and its cure the same: an act that names its episode, refused by the
   // server when another stands, which narrows the ruled freeze act.
-  // EXPECTED_FAILURE: #TBD-console-freeze-throw-names-its-episode (a throw carries the campus episode its reason was typed in, and the server refuses it when another open period stands: a narrowing of R2's throw, for the founder)
+  // EXPECTED_FAILURE: issue 1180, console freeze throw names its episode (a throw carries the campus episode its reason was typed in, and the server refuses it when another open period stands: a narrowing of R2's throw, for the founder)
   // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
   // EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
   it.fails('on one mount, a throw reason typed in one open period is not sent once a '
