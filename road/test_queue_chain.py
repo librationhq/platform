@@ -362,6 +362,14 @@ class TheBinding(Chain):
         a1 = self.ahead(m, {"road/path_map.toml": drop_road_rules(self.map_text), "road/notes.md": NOTES + "x\n"}, 6)
         cand = self.squash(a1, head)
         self.refused(self.bind(a1, cand, self.record(head)), "ahead", c=a1, paths="`road/notes.md`, `road/path_map.toml`")
+        # round three (line A's gap A5): an entry ahead whose own map weighs road/** as PROSE, a class that asks nothing
+        self.assertEqual(self.map_text.count("\nrules = [\n"), 1)
+        prose = drop_road_rules(self.map_text).replace("\nrules = [\n", '\nrules = [\n  { glob = "road/**", class = "PROSE" },\n')
+        weighed = T.tier.load_map(T.put(self.dir, "prose-map.toml", prose))
+        self.assertEqual(T.tier.classify("road/notes.md", weighed)[0], "PROSE")  # under its own map, road/ asks nothing
+        a1 = self.ahead(m, {"road/path_map.toml": prose, "road/notes.md": NOTES + "y\n"}, 6)
+        cand = self.squash(a1, head)
+        self.refused(self.bind(a1, cand, self.record(head)), "ahead", c=a1, paths="`road/notes.md`, `road/path_map.toml`")
         control = self.ahead(m, {"docs/b.md": "b\n"}, 6)                       # the control: a document ahead passes
         cand = self.squash(control, head)
         self.passes(self.bind(control, cand, self.record(head)), head, control, cand, (control,))

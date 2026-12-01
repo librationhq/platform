@@ -3836,6 +3836,9 @@ class TheReader(Tmp):
                                                      "steps.number.outputs.head || github.event.pull_request.head.sha",
                                                      "steps.number.outputs.head || github.event.merge_group.head_sha",
                                                      "github.event.pull_request.head.sha || steps.group.outputs.head")], ["h", "p", "", "p"])
+        # round three (line B's gap K1): the text "false" is not empty, so `||` gives it, as GitHub's truthy string does
+        ctx = {"steps": {"group": {"outputs": {"head": "false"}}}, "github": {"event": {"pull_request": {"head": {"sha": "p"}}}}}
+        self.assertEqual(evaluate("steps.group.outputs.head || github.event.pull_request.head.sha", ctx), "false")
 
     def test_W50_the_table_is_exactly_todays_keys_one_key_more_or_less_fails(self):
         text = workflow("road.yml")
@@ -4619,6 +4622,48 @@ class MergeGroup(RoadRun):
                 self.assertEqual(self.results(r), ["failure", "skipped", "skipped", "failure"])
                 self.assertIn(line, r.jobs["tier"][3])
                 self.assertEqual((r.jobs["tier"][1]["head"], r.calls), ("", [["api", f"repos/o/r/pulls/{self.N}"]]))
+
+    def test_a_candidates_road_yml_is_read_whole_and_held_to_the_harness_as_the_copy_is(self):
+        """Round three (line B's gaps K15 and K5): the text a candidate holds goes through `closed` and the event check,
+        as the copy does: without the merge_group trigger the harness runs nothing (GitHub would not run it on a group),
+        and a key outside the table stops it before anything runs."""
+        text = workflow("road.yml")
+        trigger = "  merge_group:\n"
+        self.assertEqual(text.count(trigger), 1)
+        for row, edited_text, said in (("no merge_group trigger", text.replace(trigger, ""), "'merge_group' is not one of"),
+                                       ("a key outside the table", text.replace("        id: plan\n", "        id: plan\n        shell: bash\n"),
+                                        "a key the harness does not read: ['shell']")):
+            with self.subTest(row):
+                self.assertNotEqual(edited_text, text)
+                head, base, cand, ref = self.group(text=edited_text)
+                self.recorded(head)
+                with self.assertRaises(AssertionError) as caught:
+                    self.road("merge_group", self.event(base, cand, ref))
+                self.assertIn(said, str(caught.exception))
+
+    def test_a_tier_that_fails_after_its_plan_skips_the_attack_and_the_approval_on_a_group(self):
+        """Round three (line B's gap K4): a job's `if:` holds GitHub's implicit success(). On a group whose tier wrote
+        run_attack=true and then failed (a last step that fails), the attack and the approval are skipped and `road`
+        fails; the control, the same group without that step, runs both."""
+        head, base, cand, ref = self.group(text=with_step(workflow("road.yml"), "tier", "A last step that fails", "false"))
+        self.recorded(head)
+        r = self.road("merge_group", self.event(base, cand, ref))
+        self.assertEqual((r.jobs["tier"][1]["run_attack"], r.jobs["tier"][1]["run_approval"]), ("true", "true"))  # it asks
+        self.assertEqual(self.results(r), ["failure", "skipped", "skipped", "failure"], r.jobs["tier"][3])
+        head, base, cand, ref = self.group(text=workflow("road.yml"))
+        self.recorded(head)
+        self.assertEqual(self.results(self.road("merge_group", self.event(base, cand, ref))), ["success"] * 4)
+
+    def test_on_a_group_the_attack_and_the_approval_say_the_pull_request_has_left_the_queue(self):
+        """Round three (line C's gap C6): through road.yml, a group whose head has nothing recorded: the attack's and the
+        approval's words are a merge group's (`--event merge_group`), never a pull request's."""
+        head, base, cand, ref = self.group()
+        self.serve(head, statuses={head: []})
+        r = self.road("merge_group", self.event(base, cand, ref))
+        self.assertEqual(self.results(r), ["success", "failure", "failure", "failure"])
+        for job in ("attack", "approval"):
+            self.assertIn(decide.LEFT, r.jobs[job][2], r.jobs[job][3])
+            self.assertIn(decide.AGAIN, r.jobs[job][2])
 
     def test_F14_each_way_a_shell_swallows_a_failure_on_a_group_gives_what_bash_e_gives(self):
         """The group step and the verdict step, each edited the seven ways of SWALLOWS, on a merge group whose binding
