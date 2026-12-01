@@ -42,7 +42,7 @@ def alive(pid):
 class ChromiumStartupNonObjectFrame(unittest.TestCase):
     @unittest.expectedFailure
     def test_a_frame_that_parses_to_null_is_reported_and_the_browser_is_stopped(self):
-        """EXPECTED_FAILURE: Waits for the probe to treat a DevTools frame that parses to a non-object (JSON null) like an unreadable reply, print its record, stop the browser and remove its profile; Chromium sends only objects, so no supported browser reaches this today.
+        """EXPECTED_FAILURE: #1278, Waits for the probe to treat a DevTools frame that parses to a non-object (JSON null) like an unreadable reply, print its record, stop the browser and remove its profile; Chromium sends only objects, so no supported browser reaches this today.
         EXPECTED_FAILURE_PATH: web/src/chromium.target.mjs
         """
         node = shutil.which("node")
