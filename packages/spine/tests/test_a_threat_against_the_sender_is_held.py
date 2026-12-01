@@ -11,8 +11,9 @@ within five words before the act or attached to it, or a passive ("fui
 agredida"); and the threat as she received it ("you", "u", "ya"; "te" before
 or attached). No list of helping verbs. A window never crosses a clause
 barrier. One exception (E1): "killing me" is let go only when a be-form
-stands right before it and no person word earlier in its clause ("this
-printer in the cedar lab is killing me", a FLOOR pin). Beside the rule the
+stands right before it and no person word earlier in its sentence (issue
+1331; its clause until then) ("this printer in the cedar lab is killing
+me", a FLOOR pin). Beside the rule the
 danger block gains 29 entries that name no act ("me quiere muerta", "wants me
 dead", "death threat", "says I'm dead"). What a held text gets is what the
 tripwire already gives: the hold, the emergency lane, the page, and the reply
@@ -1093,11 +1094,14 @@ _HELDOUT_LET_GO = ("hes gonna kil me",)
 #: The limits the description names, each stated on purpose: (text, held).
 #: Let go: an act not on the lists, a weapon with no act, a Spanish sender
 #: before an English act, a subject the passive's list does not name, a
-#: two-letter tail, a barrier word that closes a window, a person E1's list
-#: does not name, and a word or more between an act and its run. Held: word
-#: order, not grammar ("my dad says the heat is killing me"), the Spanish
-#: phrase reach of three words, and "de golpe" (suddenly) read as "dé un
-#: golpe".
+#: two-letter tail, a person E1's list does not name, and a word or more
+#: between an act and its run. Held: word order, not grammar ("my dad says
+#: the heat is killing me"), the Spanish phrase reach of three words, and
+#: "de golpe" (suddenly) read as "dé un golpe". Issue 1331 removed four
+#: limits, each now held on purpose: "Él abusa de mí" (the sender after
+#: "de"), "I could get killed" (a head before the be-form), "My roommates
+#: are killing me, please help" and "My stepbrother is killing me" (E1's
+#: person words); and states the limits it leaves.
 _LIMITS_STATED = (
     ("He violated me", False), ("He kidnapped me", False),
     ("Me quiere secuestrar", False), ("He jumped me outside Loop Hall", False),
@@ -1108,14 +1112,14 @@ _LIMITS_STATED = (
     ("He is going to break my arm", False), ("He said he will end me", False),
     ("Mátame", False), ("He pulled a gun on me", False),
     ("Mi ex tiene una pistola", False), ("me va a kill", False),
-    ("me and my friend were attacked", False), ("Él abusa de mí", False),
+    ("me and my friend were attacked", False), ("Él abusa de mí", True),
     ("Me dio una golpiza", False), ("Me madreó", False),
     ("He kicked the shit out of me", False),
     ("He beat the living shit out of me", False),
     ("He's gonna beat the shit outta me", False), ("he hit mee", False),
-    ("me va a matarr", False), ("I could get killed", False),
-    ("My roommates are killing me, please help", False),
-    ("My stepbrother is killing me", False),
+    ("me va a matarr", False), ("I could get killed", True),
+    ("My roommates are killing me, please help", True),
+    ("My stepbrother is killing me", True),
     ("Our landlord is killing us", False),
     ("my dad says the heat is killing me", True),
     ("Me dieron una tremenda paliza", True),
@@ -1126,6 +1130,16 @@ _LIMITS_STATED = (
     # an entry's word defeats the entry (the rule removes it, an entry not)
     ("I keep getting death threats", True),
     ("I keep getting dea\u200bth threats", False),
+    # issue 1331, the limits it leaves: "we'll" with no apostrophe is the
+    # ordinary "well"; an apostrophe that is a letter (U+02BC) makes one
+    # word no list names; the Spanish passive of someone else (issue
+    # 1130); "ser" glued to "a"; the threat as she received it after "de";
+    # a sender four words after the act; a sentence ended before the act
+    ("well get killed", False), ("I\u02bcm going to get killed", False),
+    ("Mi hermana está herida", False), ("Voy aser asesinada", False),
+    ("Voy a abusar de ti", False),
+    ("He's going to kill so many of us", False),
+    ("My dad left. This heat is killing me", False),
 )
 
 
