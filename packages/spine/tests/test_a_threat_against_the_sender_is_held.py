@@ -527,6 +527,12 @@ def _en_cover():
     return [_en_phone_forms(s)[i % 13] for i, s in enumerate(sentences)]
 
 
+def _spread(items, n):
+    """At most `n` of `items`, spread evenly from the first, so that a pass
+    stays the size it was however the covering set grows."""
+    return items[::-(-len(items) // n)]
+
+
 def _chunks(items):
     """Passes of at most the cap, one place kept for the ordinary control."""
     size = damper.ADMISSION["unverified_per_window"] - 1
@@ -764,8 +770,8 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
         self._to_cap("+12015550180")
         ordinary = "The fictional bench by Cedar Hall is wobbly"
         es, en = _es_cover(), _en_cover()
-        sent = ([(t, dz._BILINGUAL_QUEUED) for t in es[::12]]
-                + [(t, dz._MAIN_QUEUED) for t in en[::9]])
+        sent = ([(t, dz._BILINGUAL_QUEUED) for t in _spread(es, 6)]
+                + [(t, dz._MAIN_QUEUED) for t in _spread(en, 6)])
         sent.insert(3, (ordinary, None))
         texts = list(zip(dz._numbers(10), sent))
         answers = [self._sms(n, w) for n, (w, _r) in texts]
@@ -810,7 +816,7 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
         self.assertIsNotNone(self.conn.execute(
             flip, (False, db_util.TENANT)).fetchone(), "FIXTURE: no campus")
         self.addCleanup(self.conn.execute, flip, (True, db_util.TENANT))
-        words = _es_cover()[::17] + _en_cover()[::15]
+        words = _spread(_es_cover(), 4) + _spread(_en_cover(), 4)
         answers = [self._sms(n, w) for n, w in zip(dz._numbers(30), words)]
         self.assertEqual(
             list(zip(words, answers)),
@@ -836,9 +842,9 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
         control = "There is a fire in the library of Loop Hall"
         benign = "Me va a llamar mi mamá a las ocho"
         texts = ([control] + ["Por favor ayuda, " + t + ", en Loop Hall"
-                              for t in _es_cover()[::13]]
+                              for t in _spread(_es_cover(), 5)]
                  + ["Please help, " + t + ", Loop Hall"
-                    for t in _en_cover()[::11]] + [benign])
+                    for t in _spread(_en_cover(), 5)] + [benign])
         filed = {}
         for text in texts:
             response = self.client.post("/api/reports",
