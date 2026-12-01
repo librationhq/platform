@@ -18,7 +18,7 @@ from packages.spine.operations.alert_port import BOUNDARY, canonical, read_line
 def accept(conn, message, receiver_id, refuse_first):
     required = ('message_id', 'episode_id', 'kind', 'boundary')
     if (not isinstance(message, dict) or any(k not in message for k in required)
-            or message['kind'] not in ('opening', 'recovery') or message['boundary'] != BOUNDARY):
+            or message['kind'] not in ('opening', 'recovery', 'page') or message['boundary'] != BOUNDARY):
         return dict(outcome='refused', reason='invalid_message')
     body = canonical(message)
     conn.execute('BEGIN IMMEDIATE')
@@ -64,14 +64,25 @@ def serve(args):
         sock.listen(4)
         deadline = time.monotonic() + args.budget
         while time.monotonic() < deadline:
-            sock.settimeout(min(0.2, max(0.001, deadline - time.monotonic())))
+            draining = args.finish_file is not None and args.finish_file.exists()
+            if draining:
+                # All producers have exited. Drain any connections they already queued.
+                sock.setblocking(False)
+            else:
+                sock.settimeout(min(0.2, max(0.001, deadline - time.monotonic())))
             try:
                 client, _ = sock.accept()
+            except BlockingIOError:
+                if draining:
+                    break  # the accept queue is empty
+                raise
             except TimeoutError:
                 continue
             with client:
                 try:
                     message = read_line(client, min(deadline, time.monotonic() + 1))
+                    if args.page_delay and isinstance(message, dict) and message.get('kind') == 'page':
+                        time.sleep(args.page_delay)  # a send in flight, for the resume race
                     response = accept(conn, message, args.receiver_id, args.refuse_first)
                     client.settimeout(1)
                     client.sendall((canonical(response) + '\n').encode())
@@ -93,7 +104,9 @@ def main():
     parser.add_argument('--socket')
     parser.add_argument('--receiver-id')
     parser.add_argument('--budget', type=float)
+    parser.add_argument('--finish-file', type=Path)
     parser.add_argument('--refuse-first', type=int, default=0)
+    parser.add_argument('--page-delay', type=float, default=0)
     args = parser.parse_args()
     if args.command == 'serve':
         if args.budget is None or not 0 < args.budget <= 60 or not args.socket or not args.receiver_id:
