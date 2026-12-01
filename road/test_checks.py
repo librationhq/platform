@@ -1974,6 +1974,159 @@ class ApprovedAgentObjects(Tmp):
         self.assertIn("check-fast: FAIL", output)
         self.assertNotIn("agent-object-approval.json", output)
 
+    def test_fast_sweeps_distinct_relative_bare_history_even_when_tree_is_a_git_repo(self):
+        bare = self.root / "bare-history.git"
+        subprocess.run(["git", "clone", "--quiet", "--bare", str(self.source), str(bare)], check=True)
+        ordinary_tree = self.root / "ordinary-tree"
+        ordinary_tree.mkdir()
+        git(ordinary_tree, "init", "--quiet", "--template=", "-b", "main")
+        commit(ordinary_tree, "ordinary checkout", **{"guide.txt": "published guide\n"})
+
+        # Relative bare repo detection must work with cwd != repo parent/self.
+        saved_cwd = os.getcwd()
+        self.addCleanup(os.chdir, saved_cwd)
+        os.chdir(self.root)
+        self.assertTrue(fast._is_git_repo("bare-history.git"))
+        self.assertFalse(fast._is_git_repo(str(self.root / "missing-folder")))
+
+        # Configure a clean approved store on bare-history.git while ordinary-tree is unconfigured.
+        clean_pin = self.record_approval()
+        shutil.copyfile(self.record, bare / "agent-object-approval.json")
+        git(bare, "config", "agentObjects.approvalSHA256", clean_pin)
+        verdict, words = fast.check_objects(str(ordinary_tree), "bare-history.git")
+        self.assertEqual(verdict, "ok", words)
+        self.assertIn("0 restricted objects", words)
+
+        # Contaminate bare-history.git's restricted inventory: check-fast MUST sweep --history
+        # even though --tree is also a Git repo, and stop before change().
+        self.manifest["restricted"] = [self.base]
+        self.manifest["objects"].remove(self.base)
+        bad_pin = self.record_approval()
+        shutil.copyfile(self.record, bare / "agent-object-approval.json")
+        git(bare, "config", "agentObjects.approvalSHA256", bad_pin)
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after bare history failure")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(ordinary_tree), "--history", "bare-history.git"]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("1 restricted object", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn(self.base, output)
+
+        # A broken .git pointer inside --tree fails closed and redacts through refusal().
+        broken = self.root / "broken-tree"
+        broken.mkdir()
+        (broken / ".git").write_text("gitdir: /nonexistent/secret-path\n", encoding="utf-8")
+        verdict, words = fast.check_objects(str(broken))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("object wall refused the operation:", words)
+        self.assertNotIn("secret-path", words)
+
+    def test_alternates_missing_pin_env_isolation_and_manifest_invariants_fail_closed(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. objects/info/alternates is refused.
+        alt = self.destination / ".git" / "objects" / "info" / "alternates"
+        alt.parent.mkdir(parents=True, exist_ok=True)
+        alt.write_text(str(self.source / ".git" / "objects") + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+            agent_objects.inventory(self.destination)
+        self.assertEqual(fast.check_objects(str(self.destination))[0], "FAIL")
+        alt.unlink()
+
+        # 2. sweep() fails closed when agent-object-approval.json exists without agentObjects.approvalSHA256.
+        git(self.destination, "config", "--local", "--unset", "agentObjects.approvalSHA256")
+        with self.assertRaisesRegex(ValueError, "missing local object approval pin"):
+            agent_objects.sweep(self.destination)
+        verdict, words = fast.check_objects(str(self.destination))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("missing local object approval pin", words)
+        git(self.destination, "config", "--local", "agentObjects.approvalSHA256", pin)
+
+        # 3. GIT_* env stripping, --no-replace-objects, and GIT_ALLOW_PROTOCOL="".
+        fake_blob = subprocess.run(
+            ["git", "-C", str(self.destination), "hash-object", "-w", "--stdin"],
+            input=b"replacement content\n", capture_output=True, check=True,
+        ).stdout.decode("ascii").strip()
+        real_blob = git(self.destination, "rev-parse", "main:guide.txt")
+        git(self.destination, "replace", real_blob, fake_blob)
+        self.assertEqual(
+            agent_objects.git(self.destination, "cat-file", "-p", real_blob).stdout,
+            b"published guide\n",
+        )
+        hostile_cfg = self.root / "hostile.gitconfig"
+        hostile_cfg.write_text("[protocol]\n\tallow = always\n", encoding="utf-8")
+        hostile_env = {
+            "GIT_OBJECT_DIRECTORY": str(self.source / ".git" / "objects"),
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(self.source / ".git" / "objects"),
+            "GIT_CONFIG_GLOBAL": str(hostile_cfg),
+            "GIT_ALLOW_PROTOCOL": "file:http:https",
+        }
+        with patch.dict(os.environ, hostile_env):
+            # Local transport remains blocked despite hostile env/config.
+            self.assertNotEqual(
+                agent_objects.git(self.destination, "ls-remote", str(self.source), check=False).returncode,
+                0,
+            )
+            # Inventory reads only the destination's own store (contains fake_blob, ignores hostile GIT_OBJECT_DIRECTORY).
+            self.assertIn(fake_blob, agent_objects.inventory(self.destination))
+
+        # 4. Overlapping objects & restricted inventories are refused.
+        overlap_dest = self.root / "overlap-clone"
+        self.destination = overlap_dest
+        self.manifest["restricted"] = [self.main]
+        overlap = self.provision(self.record_approval())
+        self.assertNotEqual(overlap.returncode, 0)
+        self.assertIn("approved and restricted inventories overlap", overlap.stdout)
+        self.assertFalse(overlap_dest.exists())
+
+        # 5. Non-commit revision in refs is refused.
+        self.manifest["restricted"] = ["a" * 40]
+        self.manifest["refs"]["candidate"] = real_blob
+        non_commit = self.provision(self.record_approval())
+        self.assertNotEqual(non_commit.returncode, 0)
+        self.assertIn("a required revision is not a commit", non_commit.stdout)
+        self.assertFalse(overlap_dest.exists())
+
+        # 6. fsck --connectivity-only failure aborts provisioning before publishing destination.
+        self.manifest["refs"]["candidate"] = self.candidate
+        valid_pin = self.record_approval()
+        real_git = agent_objects.git
+
+        def fail_on_fsck(repo, *args, **kwargs):
+            if "fsck" in args and "--connectivity-only" in args:
+                raise ValueError("local Git operation refused or incomplete")
+            return real_git(repo, *args, **kwargs)
+
+        with patch.object(agent_objects, "git", side_effect=fail_on_fsck):
+            with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                agent_objects.provision(self.bundle, self.record, valid_pin, overlap_dest)
+        self.assertFalse(overlap_dest.exists())
+
+    def test_clone_for_agents_approved_blocks_option_injection_and_help_exit_zero(self):
+        pin = self.record_approval()
+        for bad_args in (
+            ["--help", str(self.record), pin, str(self.destination)],
+            [str(self.bundle), "--help", pin, str(self.destination)],
+            ["-secret-bundle-name", str(self.record), pin, str(self.destination)],
+            [str(self.bundle), str(self.record), "-h", str(self.destination)],
+        ):
+            with self.subTest(bad_args=bad_args):
+                done = subprocess.run(
+                    ["sh", os.path.join(HERE, "clone-for-agents"), "--approved", *bad_args],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("object wall refused the operation:", done.stdout)
+                self.assertEqual(done.stderr, "")
+                self.assertNotIn("-secret-bundle-name", done.stdout + done.stderr)
+                self.assertFalse(self.destination.exists())
+
 
 class Fast(Tmp):
     def repo(self):

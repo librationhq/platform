@@ -349,19 +349,39 @@ def tests(tree, modules, workers):
 def _is_git_repo(path):
     if not path:
         return False
+    path = os.path.abspath(path)
+    if not os.path.isdir(path):
+        return False
     if os.path.lexists(os.path.join(path, ".git")):
         return True
-    return agent_objects.git(path, "rev-parse", "--resolve-git-dir", path, check=False).returncode == 0
+    return agent_objects.git(path, "rev-parse", "--resolve-git-dir", ".", check=False).returncode == 0
 
 
 def check_objects(tree, history=None):
-    repo = tree if _is_git_repo(tree) else (os.path.abspath(history) if _is_git_repo(history) else None)
-    if repo is None:
-        return "note", "no local Git object store; object inventory unavailable"
     try:
-        return agent_objects.sweep(repo)
+        repos = []
+        seen_stores = set()
+        for candidate in (tree, history):
+            if not _is_git_repo(candidate):
+                continue
+            resolved = os.path.abspath(candidate)
+            common = agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-common-dir")
+            store = os.path.realpath(os.fsdecode(common.stdout.rstrip(b"\n")))
+            if store not in seen_stores:
+                seen_stores.add(store)
+                repos.append(resolved)
+        if not repos:
+            return "note", "no local Git object store; object inventory unavailable"
+        results = [agent_objects.sweep(repo) for repo in repos]
     except (OSError, ValueError, TypeError) as exc:
         return "FAIL", agent_objects.refusal(exc)
+    failures = [words for status, words in results if status == "FAIL"]
+    if failures:
+        return "FAIL", "; ".join(failures)
+    oks = [words for status, words in results if status == "ok"]
+    if oks:
+        return "ok", "; ".join(oks)
+    return "note", results[0][1]
 
 
 def main(argv=None):

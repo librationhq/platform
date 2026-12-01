@@ -34,7 +34,7 @@ case "${1:-}" in
   --approved)
     [ $# -eq 5 ] || refuse "--approved needs a bundle, approval manifest, its independent SHA-256 and a new folder"
     shift
-    exec python3 -I "$(dirname "$0")/agent_objects.py" clone "$@"
+    exec python3 -I "$(dirname "$0")/agent_objects.py" clone -- "$@"
     ;;
   --here) [ $# -eq 1 ] || refuse "--here takes nothing after it" ;;
   ""|-*) refuse "usage: road/clone-for-agents <new folder>   or, inside a clone made with --no-checkout: sh clone-for-agents --here" ;;
