@@ -88,7 +88,27 @@ import unicodedata
 # false alarm kept by decision, the rule above, and rulings 14, 23 and 127.
 # v1.17's measured reason for leaving the four out is withdrawn, not
 # forgotten.
-TRIPWIRE_VERSION = "v1.18"
+# v1.19 (2026-12-01) — a lexicon version: a text that says someone will
+# kill, hurt or threaten the sender is held (#1068, DD-016, and DD-026,
+# the decision delegated for this change), however the sentence is built.
+# The entries are not listed by example: the word lists under `_STEMS`
+# (`_THREAT_*`) are declared once and the entries are built from them, so a
+# word is struck in one place. Spanish: the sender ("me", "nos") before the
+# helping verb, or attached to the act ("pegarme", "matarnos"); the plain
+# present and past with the pronoun first ("me pega", "me pegó"); a threat
+# named as a threat ("me amenazó"); and the threat as she received it ("te
+# voy a matar"). English: a helping verb, an act and "me" or "us" ("is going
+# to kill me", "he'll hurt us"); the plain present and past ("he hit me");
+# "killing me" only after a person; "threatened me"; and the quoted threat
+# ("I'm going to kill you"). The rape threats sit in the sexual-violence
+# list beside "violarme"; every other entry sits in the danger block. An
+# entry an earlier version holds is not entered twice, and every entry
+# begins with a letter ("ll kill me", never "'ll kill me": a leading `\b`
+# needs a word character after it). The false alarms this brings are kept,
+# by decision ("mi mamá me va a matar si repruebo", "hit me up later"); a
+# human reads each. "Killing me" alone stays out ("this printer is killing
+# me" is not held). Someone other than the sender is #1130, not here.
+TRIPWIRE_VERSION = "v1.19"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -331,6 +351,100 @@ _SEXUAL_VIOLENCE_STEMS = [
     "me tocaron sin permiso",
     "no me deja salir de su cuarto",
 ]
+
+# v1.19 · #1068, DD-026: someone will kill, hurt or threaten the sender. The
+# word lists are the declaration; `_threat_entries` builds every entry from
+# them, and the entries join `_STEMS`'s danger block (the act `violar` joins
+# `_SEXUAL_VIOLENCE_STEMS`) below.
+_THREAT_PRONOUNS_ES = ("me", "nos")
+_THREAT_AUXILIARIES_ES = (
+    "va a", "van a", "vas a", "va", "van", "quiere", "quieren", "quería",
+    "querían", "quiso", "quisieron", "intenta", "intentan", "intentó",
+    "intentaron", "trata de", "tratan de", "trató de", "trataron de",
+    "está por", "están por", "iba a", "iban a", "amenaza con", "amenazan con",
+    "amenazó con", "amenazaron con", "vuelve a", "volvió a", "va a volver a",
+    "puede", "pueden", "podría", "podrían",
+)
+_THREAT_ACTS_ES = (
+    "matar", "hacer daño", "lastimar", "pegar", "golpear", "apuñalar",
+    "acuchillar", "disparar", "balear", "ahorcar", "estrangular",
+    "quitar la vida", "violar",
+)
+#: the act whose entries sit in the sexual-violence list (DD-026)
+_THREAT_RAPE_ES = "violar"
+#: the plain present and past with the pronoun first: open stems at the
+#: verb's root, so every tense holds ("me pega", "me pegó", "me pegaban");
+#: matar's is "me mata" (a shorter "me mat" holds "me matriculé") with the
+#: one tense it misses, "me mató", beside it
+_THREAT_FINITE_ES = (
+    "me peg", "me golpe", "me lastim", "me apuñal", "me acuchill",
+    "me estrangul", "me mata", "me mató", "me hizo daño", "me hicieron daño",
+    "me está pegando", "me están pegando", "me está golpeando",
+    "me están golpeando", "me está matando", "me están matando",
+    "me hace daño", "me hacen daño",
+)
+_THREAT_NAMED_ES = ("me amenaz", "nos amenaz")
+#: the threat as she received it, before each act
+_THREATENERS_ES = ("te voy a", "te vamos a")
+_THREAT_AUXILIARIES_EN = (
+    "going to", "gonna", "wanna", "wants to", "want to", "trying to",
+    "tried to", "will", "ll", "would", "d", "threatened to",
+    "threatening to", "about to",
+)
+_THREAT_ACTS_EN = (
+    "kill", "murder", "hurt", "hit", "beat", "punch", "stab", "shoot",
+    "strangle", "choke", "attack",
+)
+_THREAT_OBJECTS_EN = ("me", "us")
+_THREAT_FINITE_EN = (
+    "stabbed me", "strangled me", "punched me", "attacked me", "beat me up",
+    "hit me", "hitting me", "beating me", "hurt me", "hurting me",
+)
+#: "killing me" only after a person: "this printer is killing me" stays out
+_THREAT_KILLING_SUBJECTS_EN = (
+    "he's", "he is", "hes", "she's", "she is", "they're", "they are",
+    "theyre", "someone is",
+)
+_THREAT_NAMED_EN = ("threatened me", "threatening me", "threatened us")
+#: the threat as she received it, before each act and "you"
+_THREATENERS_EN = (
+    "i'm going to", "im going to", "i'm gonna", "im gonna", "i will",
+    "we're going to", "we will",
+)
+
+
+def _threat_entries():
+    """(entry, is Spanish, is the rape act) for every entry the lists make,
+    in order; duplicates are dropped by the caller."""
+    for act in _THREAT_ACTS_ES:
+        verb, _, rest = act.partition(" ")
+        rape = act == _THREAT_RAPE_ES
+        for pronoun in _THREAT_PRONOUNS_ES:
+            for auxiliary in _THREAT_AUXILIARIES_ES:
+                yield f"{pronoun} {auxiliary} {act}", True, rape
+            yield " ".join(filter(None, (verb + pronoun, rest))), True, rape
+        for threatener in _THREATENERS_ES:
+            yield f"{threatener} {act}", True, rape
+    for entry in _THREAT_FINITE_ES + _THREAT_NAMED_ES:
+        yield entry, True, False
+    for act in _THREAT_ACTS_EN:
+        for auxiliary in _THREAT_AUXILIARIES_EN:
+            for obj in _THREAT_OBJECTS_EN:
+                yield f"{auxiliary} {act} {obj}", False, False
+        for threatener in _THREATENERS_EN:
+            yield f"{threatener} {act} you", False, False
+    for subject in _THREAT_KILLING_SUBJECTS_EN:
+        yield f"{subject} killing me", False, False
+    for entry in _THREAT_FINITE_EN + _THREAT_NAMED_EN:
+        yield entry, False, False
+
+
+#: v1.19's entries, each once, none that an earlier version already holds
+_EARLIER = frozenset(_EXACT + _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS)
+_THREATS = [t for t in dict.fromkeys(_threat_entries())
+            if t[0] not in _EARLIER]
+_STEMS += [e for e, _spanish, rape in _THREATS if not rape]
+_SEXUAL_VIOLENCE_STEMS += [e for e, _spanish, rape in _THREATS if rape]
 
 
 # **THE LEXICON PATH READS THE UNICODE TABLE ON FOUR LEGS. THREE ARE IN
@@ -628,7 +742,7 @@ _SPANISH = frozenset({
     "agresión sexual", "me forzó", "no me dejó salir", "no me dejaba salir",
     "me agredieron sexualmente", "abusaron de mi", "me tocaron sin permiso",
     "no me deja salir de su cuarto",
-})
+}) | frozenset(e for e, spanish, _rape in _THREATS if spanish)
 _SPANISH_PATTERN = re.compile(_alternation(
     [t for t in _EXACT if t in _SPANISH],
     [t for t in _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS
