@@ -293,12 +293,22 @@ def refused() -> HTMLResponse:
     return _page(ASK_DRAFTS["N-5"], _heading(), _d("N-12"), status=404)
 
 
+def _composed(guidance: tuple[str, ...], *parts: str,
+              status: int = 200) -> HTMLResponse:
+    """A page of the door that takes the guidance (issue 1113): its title
+    and its lead are judged here, once. On a hit the guidance leads, under
+    its own heading; otherwise N-5's heading with its NOT_SEATED note. Every
+    such page has one `<h1>` right after the safety line, and it names the
+    page as its title does (`test_ask_door_headings` holds the census)."""
+    return _page(_title(guidance), *(guidance or (_heading(),)), *parts,
+                 status=status)
+
+
 def _unavailable(guidance: tuple[str, ...], words: str | None) -> HTMLResponse:
-    parts = [*(guidance or (_heading(),)), _p(receipt_door.UNAVAILABLE),
-             receipt_door._drafted(ROW_14)]
+    parts = [_p(receipt_door.UNAVAILABLE), receipt_door._drafted(ROW_14)]
     if guidance and words:
         parts.append(_control(words))
-    return _page(_title(guidance), *parts, status=503)
+    return _composed(guidance, *parts, status=503)
 
 
 def _tenant() -> str:
@@ -388,9 +398,8 @@ def _file(words: str, base: str) -> HTMLResponse:
             if not record_requests.fictional(conn, tenant_id):
                 return not_here()
             if not _valid(words):
-                return _page(_title(guidance), *(guidance or (_heading(),)),
-                             _p(_why(words)), _d("N-6"),
-                             _form(_keepable(words)), status=422)
+                return _composed(guidance, _p(_why(words)), _d("N-6"),
+                                 _form(_keepable(words)), status=422)
             token, request_id = record_requests.file_request(
                 conn, tenant_id=tenant_id, words=words, tripwire=hit)
     except psycopg.Error as exc:
@@ -399,15 +408,12 @@ def _file(words: str, base: str) -> HTMLResponse:
                     type(exc).__name__)
         return _unavailable(guidance, words if _valid(words) else None)
     link = f"/ask/{token}"
-    parts = [*guidance]
-    if not hit:
-        parts.append(_heading())
-    parts += [_reference(record_requests.ref(request_id)),
-              f"<p><a href=\"{html.escape(link)}\">"
-              f"{html.escape(base + link)}</a></p>", _d("N-9")]
+    parts = [_reference(record_requests.ref(request_id)),
+             f"<p><a href=\"{html.escape(link)}\">"
+             f"{html.escape(base + link)}</a></p>", _d("N-9")]
     if hit:
         parts.append(_control(words))
-    return _page(_title(guidance), *parts)
+    return _composed(guidance, *parts)
 
 
 @router.get("/ask/{token}", response_class=HTMLResponse,
@@ -459,6 +465,10 @@ def _report(words: str) -> HTMLResponse:
         body = door.ReportIn(content_text=words)
     except ValueError:
         body = None
+    if body is not None and not has_visible_character(body.content_text):
+        # (issue 1113) the rule `submit_report` refuses by, asked here first:
+        # words with nothing visible are refused, never filed into a 500
+        body = None
     try:
         with _conn(tenant_id) as conn:
             if not record_requests.fictional(conn, tenant_id):
@@ -466,12 +476,11 @@ def _report(words: str) -> HTMLResponse:
             if body is None:
                 # nothing filed, and no form here: a form on this page would
                 # post to the report door under the question's label (E4)
-                return _page(_title(guidance), *(guidance or (_heading(),)),
-                             _p(REPORT_REFUSED),
-                             f"<p><a href=\"/ask\">"
-                             f"{html.escape(ASK_DRAFTS['N-5'])}</a> "
-                             f"<small>{receipt_door.NOT_SEATED}</small></p>",
-                             status=422)
+                return _composed(guidance, _p(REPORT_REFUSED),
+                                 f"<p><a href=\"/ask\">"
+                                 f"{html.escape(ASK_DRAFTS['N-5'])}</a> "
+                                 f"<small>{receipt_door.NOT_SEATED}</small>"
+                                 "</p>", status=422)
             out = door.submit_report(
                 conn, tenant_id=tenant_id,
                 source_channel=door.MEMBER_WEB_CHANNEL, reporter_ref=None,
@@ -490,8 +499,7 @@ def _report(words: str) -> HTMLResponse:
                     type(exc).__name__)
         return _unavailable(guidance, None)
     if out["disposition"] == "overflowed":
-        return _page(_title(guidance), *guidance,
-                     receipt_door._drafted(REPORT_QUEUED))
+        return _composed(guidance, receipt_door._drafted(REPORT_QUEUED))
     if engaged:
         # the receipt page's emergency contest seals its render the same way:
         # the seal records that the deflection was SENT, not that she saw it
@@ -503,8 +511,7 @@ def _report(words: str) -> HTMLResponse:
             log.warning("ask door: the seal failed (%s) on card %s",
                         type(exc).__name__, out["card_id"])
     receipt = receipt_door.token(tenant_id, out["report_id"])
-    return _page(_title(guidance), *(guidance or (_heading(),)),
-                 receipt_door._drafted(REPORT_SENT),
-                 receipt_door._drafted(RECEIPT_SAID),
-                 f"<p><a href=\"/r/{html.escape(receipt)}\">"
-                 f"{html.escape(RECEIPT_LABEL)}</a></p>")
+    return _composed(guidance, receipt_door._drafted(REPORT_SENT),
+                     receipt_door._drafted(RECEIPT_SAID),
+                     f"<p><a href=\"/r/{html.escape(receipt)}\">"
+                     f"{html.escape(RECEIPT_LABEL)}</a></p>")
