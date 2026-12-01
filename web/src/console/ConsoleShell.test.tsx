@@ -1661,6 +1661,23 @@ describe('issue 1111 — the sign-in says what the server said', () => {
     expect(focusIs()).toBe('the telephone link tel:555-0199')
   })
 
+  it('focus she left INSIDE the card (on the ended alert) moves to the latch\'s sentence',
+     async () => {
+    const held = deferredRead()
+    const world = signInWorld([() => held.promise], { ends: true })
+    const view = await at('/console')
+    await expectSessionEnded(view.container)
+    await signIn()
+    screen.getByRole('alert').focus()
+    expect(focusIs()).toBe('the ended alert')
+    await act(async () => held.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503)))
+    await answered(world, 1)
+    expect(refusals()).toEqual([
+      ['alert', 'no operator signed in', 0], ['status', LATCH_REFUSAL, 0]])
+    expect(signInControls()).toEqual([])
+    expect(focusIs()).toBe(sentence(LATCH_REFUSAL))
+  })
+
   it.each([
     ['the latch\'s 503', LATCH_REFUSAL, 503, [], sentence(LATCH_REFUSAL)],
     ['a 429', SLOWED, 429, FORM, 'the button'],
