@@ -80,8 +80,9 @@ orchestrated the change, chooses on the pull request within thirty minutes betwe
 redesign; until a seat has chosen (`APPROVAL.md` names who answers when it cannot), the change waits, and its
 orchestrator never chooses. A fourth round is allowed only when every remaining blocking finding has one named
 cure, and it is a full fresh attack on the head composed with main, by a reviewer who judged no earlier round. A
-block in it ends the change: split or redesign; a part or a redesign that carries what any blocking
-finding's test drives is the same change while that test, carried into it, still fails. Never a fifth round.
+block in it ends the change: split or redesign; a part or a redesign names the ended change in its description
+and carries, unmarked, every blocking finding's test that drives what it carries: while one of them fails, it is
+the same change. Never a fifth round.
 
 ## The sweeper
 
@@ -104,7 +105,7 @@ what narrows trust.
 | a migration | does it apply on a database that holds the previous one's rows; is it reversible or expand-contract? | schema defects found at landing |
 | a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? | never weaken a check to pass |
 | a guard, a scan or a parser is changed | can the input itself cause a pass, a skip or a default that admits? reach the behaviour from outside the guard | two readers once cleared a complete bypass of the checker they were reading |
-| a path named in an expected-failure mark, or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder, unless the change neither claims nor newly reaches that condition and the law's section 4 lets the mark stand: say whether the mark is life-safety (in doubt, it is) and, if it is, whether the change does nothing but cure another such mark (in doubt, it does not), run the marked test on the exact head, quote on the pull request the command and the assertion it still fails on and say whether it is the mark's own, and probe its condition through every door that reaches what the change adds or alters, with the probe in the change or on the pull request; a probe that reaches the defect by a new road blocks; search the web marks yourself: the fast checks do not name them; at a third or later touch (the lines on the mark's issue count them), name the cure's open pull request: a cure with none is not in flight | a deferred defect must not outlive its reason |
+| a path named in an expected-failure mark (search the web marks yourself: the fast checks do not name them), or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder, unless the change neither claims nor newly reaches that condition and the law's section 4 lets the mark stand: say whether the mark is life-safety (in doubt, it is) and, if it is, whether the change does nothing but cure another such mark (in doubt, it does not), run the marked test on the exact head of every round, quote on the pull request the command and the assertion it still fails on and say whether it is the mark's own, and probe its condition through every door that reaches what the change adds or alters, with the probe in the change or on the pull request; a probe that reaches the defect by a new road blocks; at a third or later touch (the lines on the mark's issue and the open pull requests whose description names the mark count them), name the cure's open pull request: a cure with none is not in flight | a deferred defect must not outlive its reason |
 | the change claims "every", "all" or "never" | count it over the whole population | claims true of the sample and false of the rest |
 | words about safety, consent, rights or a promise that a member reads | is it the founder's ratified wording, unchanged? | his words are his |
 

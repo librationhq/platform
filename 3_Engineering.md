@@ -288,7 +288,7 @@ this list (OWED: the deploy workflow checks it):
 - A promise to a person changes only by the founder's own word and is never presumed. Where a substitute he
   names stands in for him (no agent is one), a change that only widens a protection becomes final after seven
   silent days; one that narrows or withdraws a promise waits for his own word. Under his standing delegation the
-  orchestrator decides a change that keeps every protection a ruling gives and adds to it only after an
+  role that holds it decides a change that keeps every protection a ruling gives and adds to it only after an
   independent reader's certificate in its entry (`DELEGATED_DECISIONS.md`), for him to strike until he ratifies
   it and never final by silence; a narrowing, a change to a sentence he seated, a trade between protected
   people, a change the reader cannot certify, and anything in doubt are his. OWED: the path-map row that makes
