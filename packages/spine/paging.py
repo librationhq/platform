@@ -177,8 +177,8 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
             cur.execute(
                 "SELECT page_id, subject_kind, subject_id, card_id, "
                 "       ack_deadline "
-                "FROM spine.pages p WHERE tenant_id = %s "
-                "  AND " + open_page("p") + " AND stale_sealed_at IS NULL "
+                "FROM spine.pages WHERE tenant_id = %s "
+                "  AND " + open_page("pages") + " AND stale_sealed_at IS NULL "
                 "  AND ack_deadline < now()",
                 (tenant_id,))
             overdue = cur.fetchall()
@@ -186,10 +186,10 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
             with conn.transaction():
                 with conn.cursor() as cur:
                     cur.execute(
-                        "UPDATE spine.pages p SET stale_sealed_at = now() "
+                        "UPDATE spine.pages SET stale_sealed_at = now() "
                         "WHERE tenant_id = %s AND page_id = %s "
                         "  AND stale_sealed_at IS NULL AND "
-                        + open_page("p") + " RETURNING page_id",
+                        + open_page("pages") + " RETURNING page_id",
                         (tenant_id, page_id))
                     if cur.fetchone() is None:
                         continue
@@ -588,9 +588,9 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
-                "UPDATE spine.pages p SET acked_at = now(), acked_by = %s "
+                "UPDATE spine.pages SET acked_at = now(), acked_by = %s "
                 "WHERE tenant_id = %s AND page_id = %s AND "
-                + open_page("p") + " "
+                + open_page("pages") + " "
                 "RETURNING subject_kind, subject_id, card_id",
                 (actor_ref, tenant_id, page_id))
             row = cur.fetchone()

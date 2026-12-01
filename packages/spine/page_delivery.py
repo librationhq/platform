@@ -256,10 +256,15 @@ def _lock_page(cur, tenant_id, page_id):
     """The page-first, per-page admission lock; released before any wire call.
     Returns (acked_at, stale_sealed_at, retired_at)."""
     cur.execute(
-        "SELECT acked_at, stale_sealed_at, retired_at FROM spine.pages "
+        "SELECT acked_at, stale_sealed_at FROM spine.pages "
         "WHERE tenant_id = %s AND page_id = %s FOR UPDATE",
         (tenant_id, page_id))
-    return cur.fetchone()
+    row = cur.fetchone()
+    if row is None:
+        return None
+    cur.execute("SELECT retired_at FROM spine.pages WHERE tenant_id = %s "
+                "AND page_id = %s", (tenant_id, page_id))   # under the lock
+    return (*row, cur.fetchone()[0])
 
 
 def _backup_clock(cur):
