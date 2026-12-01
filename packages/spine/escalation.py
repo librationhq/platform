@@ -590,7 +590,7 @@ def _open(conn, *, tenant_id, card_id, kind, literal, recheck) -> int:
     written, this transaction holds the card's row lock its UPDATE took, and
     every act that ends a wait takes that lock first. `recheck(cur, task_id)`
     re-runs the arm's own statement for this card alone; if it no longer
-    returns this card under this kind, the wait ended since the arm read it,
+    returns a row of this kind, the wait ended since the arm read it,
     and the transaction is rolled back: nothing written, nothing counted.
     The seal is written only after it, from the re-checked row."""
     with conn.transaction():
@@ -599,8 +599,9 @@ def _open(conn, *, tenant_id, card_id, kind, literal, recheck) -> int:
                                 kind=kind)
             if task_id is None:
                 return 0
-            payload = next((p for c, k, _lit, p in recheck(cur, task_id)
-                            if c == card_id and k == kind), None)
+            # the statement names the card; the kind names the waiting base
+            payload = next((p for _card, k, _lit, p in recheck(cur, task_id)
+                            if k == kind), None)
             if payload is None:
                 raise psycopg.Rollback  # the wait ended since the read
             cur.execute(
