@@ -59,7 +59,7 @@ class TheFirstMeasuredFile(T.Tmp):
 
     @unittest.expectedFailure
     def test_a_first_measured_file_from_before_the_timer_it_needs_is_refused(self):
-        """EXPECTED_FAILURE: The weights line of road/check-fast refuses a written weights file whose measured commit is older than the last change to road/suite.py (the timer that printed its seconds), also while main's file names no measured commit.
+        """EXPECTED_FAILURE: #1280, the weights line of road/check-fast refuses a written weights file whose measured commit is older than the last change to road/suite.py (the timer that printed its seconds), also while main's file names no measured commit.
         EXPECTED_FAILURE_PATH: road/check-fast
         """
         twenty, old, _timer, _tip = self.main_with_a_new_timer()
