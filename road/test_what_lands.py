@@ -364,8 +364,9 @@ class WhatLands(Lands):
         tip = self.main_at(cut, {"docs/e.md": "e\n"}, "the same change landed (#5)")
         r = self.judge(head)
         self.holds(r, tip, T.git(self.work, "rev-parse", f"{tip}^{{tree}}"))
-        self.assertEqual(r.jobs["tier"][1], dict.fromkeys(("suite", "attack", "founder", "approval", "attack_after_merge",
-                                                           "run_attack", "run_approval"), "false"))
+        self.assertEqual(r.jobs["tier"][1], {**dict.fromkeys(("suite", "attack", "founder", "approval", "attack_after_merge",
+                                                              "run_attack", "run_approval"), "false"),
+                                             "head": head, "author": "the-maker"})  # #435, part two: the tier names the head
 
     def test_W21_main_adding_a_file_beside_the_branchs_holds(self):
         cut = self.tip()
@@ -417,6 +418,14 @@ class WhatLands(Lands):
 
 BEFORE = os.path.join(HERE, "before_1114", "decide.py.txt")  # main's road/decide.py before this change, byte for byte
 BEFORE_BLOB = "f727c3a4d321e38b618f4c6b6deb8880ae423482"
+
+
+def before_text():
+    """road.yml as the founder pastes it, less the two options main's program before #1114 has no word for (D16)."""
+    text = T.workflow("road.yml")
+    plan, event = ' --for road --base HEAD', ' --author "$AUTHOR" --event "$EVENT"\n'
+    assert (text.count(plan), text.count(event)) == (1, 2), "D16 follows road.yml: the options it removes are not where it says"
+    return text.replace(plan, " --base HEAD").replace(event, ' --author "$AUTHOR"\n')
 # Line C's pull-request cases (13), each a change cut where the fixture cuts it (before main changed a file it does not
 # touch), with the records it is served: (name, its files, the login that opened it, its head's statuses by kind).
 CASES = (("a product change, nothing recorded", None, "the-maker", ()),
@@ -440,7 +449,8 @@ CASES = (("a product change, nothing recorded", None, "the-maker", ()),
 class TheDifferential(Lands):
     """W30: every pull-request run that rule 1 lets hold is today's run with one more summary line. Main's program before
     this change (road/before_1114/decide.py.txt) and this one, each through the harness on the same origin and the same
-    event, give the same raw $GITHUB_OUTPUT bytes, the same summary bytes but the one landing line, the same job results,
+    event (#435, part two, D16: this one on road.yml as the founder pastes it, the first on that text less the two
+    options it has no word for: `both`), give the same raw $GITHUB_OUTPUT bytes, the same summary bytes but the one landing line, the same job results,
     the same `gh` calls, and the same `git for-each-ref` and `git ls-files -s` in each checkout after its job. CI runs it
     on Linux, a case-sensitive file system; the twin and the name outside portable Unicode are built by plumbing."""
 
@@ -453,15 +463,24 @@ class TheDifferential(Lands):
         return [made[k] for k in reversed(kinds)]                              # newest first, as GitHub lists them
 
     def both(self, head, login="the-maker", kinds=(), mode="named"):
-        """-> (before's run, this program's run) on one state."""
+        """-> (before's run, this program's run) on one state. D16 (#435, part two): this program runs road.yml as the
+        founder pastes it (`T.workflow`, the one reader); main's program before #1114 runs that same text less the two
+        options it has no word for, `--for road` on the plan and `--event "$EVENT"` on the attack and the approval
+        (BEFORE_TEXT). So what part two adds to the pull-request path (those options, the binding's steps under their
+        `if:`, the checkouts' `ref:`, the head and the author through the tier) is held to change nothing a pull request
+        is judged by. Main's own road.yml before the paste is not in the tree after it: that comparison is the diff he
+        reads, not a run."""
         self.serve(head, login=login, statuses={head: self.statuses(head, kinds)})
         attack, approval = T.IDENTITIES[mode]
         runs = []
-        for program in (BEFORE, DECIDE):
+        for program, text in ((BEFORE, before_text()), (DECIDE, None)):
             with open(program, encoding="utf-8") as fh:
                 self.overlay = {"road/decide.py": fh.read(), "road/attack_identity.toml": attack, "road/approval_identity.toml": approval}
-            runs.append(self.road("pull_request_target", self.pr(head, login)))
+            event = self.pr(head, login)
+            runs.append(T.through(text, self, "pull_request_target", event) if text else self.road("pull_request_target", event))
         self.overlay = {}
+        tier = runs[1].jobs["tier"][1]
+        self.assertEqual((tier["head"], tier["author"]), (head, login))          # D16: the event's head and login
         return runs
 
     def same_but_the_landing_line(self, before, now):
