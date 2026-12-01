@@ -735,17 +735,38 @@ describe('a retired page is told as retired, and waits for nobody', () => {
       .toHaveLength(2)
   })
 
-  it('(b2) a refusal whose page still waits keeps its sentence after the '
-     + 're-read', async () => {
+  it('(b2) a refusal whose page still waits keeps its sentence while the '
+     + 're-read is in flight, and after it', async () => {
     const said = 'This page was not sent to this seat; nothing was written.'
-    const { container, calls } = await withActs(SEAT, [{ detail: said }, 403],
-      lane({ assignments: [] }))
+    const json = (b: unknown, s: number) => new Response(JSON.stringify(b), {
+      status: s, headers: { 'Content-Type': 'application/json' } })
+    let release: (r: Response) => void = () => {}
+    const reads: Array<Promise<Response>> = [
+      Promise.resolve(json(lane({ assignments: [] }), 200)),
+      new Promise<Response>((done) => { release = done }),
+    ]
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                       init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      if (init && init.method === 'POST') {
+        return Promise.resolve(json({ detail: said }, 403))
+      }
+      return reads.shift() ?? Promise.resolve(json(lane(), 200))
+    }) as typeof fetch)
+    const { container } = render(
+      <main className="console"><Dispatch seat={SEAT} /></main>)
+    await waitFor(() =>
+      expect(container.querySelector('.esccard')).toBeTruthy())
     const btn = [...container.querySelectorAll('.signhold')].find(
       (el) => el.textContent!.includes('acknowledge the page'))!
     fireEvent.pointerDown(btn)
     await waitFor(() =>
       expect(calls.filter((c) => !c.init || c.init.method !== 'POST'))
         .toHaveLength(2), { timeout: HOLD_MS * 4 })
+    // the re-read is in flight: the row and its refusal stay on screen
+    expect(words(container.querySelector('.escact .refused'))).toBe(said)
+    release(json(lane({ assignments: [] }), 200))
     await waitFor(() => expect(words(
       container.querySelector('.escact .refused'))).toBe(said))
     expect(container.textContent).toContain('Hold to acknowledge the page')
