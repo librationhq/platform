@@ -67,6 +67,9 @@ def inventory(repo):
 
 
 def provision(bundle, record, pin, dest):
+    bundle = Path(os.path.abspath(bundle))
+    record = Path(os.path.abspath(record))
+    dest = Path(os.path.abspath(dest))
     raw, spec = approval(record, pin)
     if not set(spec["refs"].values()) <= spec["objects"]:
         raise ValueError("a required revision is absent from the positive inventory")
@@ -99,6 +102,13 @@ def provision(bundle, record, pin, dest):
         git(clone, "update-ref", "refs/remotes/origin/main", spec["refs"]["main"])
         git(clone, "fsck", "--connectivity-only", "--no-reflogs")
         git(clone, "checkout", "--quiet", "main")
+        exclude = clone / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        existing = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+        if ".venv/" not in existing.splitlines():
+            prefix = "\n" if existing and not existing.endswith("\n") else ""
+            with exclude.open("a", encoding="utf-8") as out:
+                out.write(prefix + ".venv/\n")
         (clone / ".git" / RECORD).write_bytes(raw)
         git(clone, "config", "--local", SETTING, pin)
         dest.mkdir(mode=0o700)  # claim the new name without replacing a concurrent creator
@@ -108,6 +118,11 @@ def provision(bundle, record, pin, dest):
             dest.rmdir()
             raise
     return "approved offline clone ready; main, qualified/base and qualified/candidate are local"
+
+
+def refusal(exc):
+    # Approved filenames and inventory IDs stay out of diagnostics.
+    return "object wall refused the operation: " + (str(exc) if type(exc) is ValueError else "unreadable input")
 
 
 def sweep(repo, record=None, pin=None):
@@ -149,8 +164,7 @@ def main():
         print(words)
         return 0 if status == "ok" else 1
     except (OSError, ValueError, TypeError) as exc:
-        # Approved filenames and inventory IDs stay out of diagnostics.
-        print("object wall refused the operation: " + (str(exc) if type(exc) is ValueError else "unreadable input"))
+        print(refusal(exc))
         return 2
 
 

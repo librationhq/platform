@@ -1703,7 +1703,6 @@ class PortablePathAdoption(Tmp):
         scan.assert_not_called()
 
     def test_unavailable_inventory_stops_test_source_discovery(self):
-        git(self.dir, "init", "-q", "-b", "main")
         stdout = io.StringIO()
         with patch.object(fast, "change", side_effect=RuntimeError("Git could not list the changed tracked files")), \
                 patch.object(fast.suite, "oracle_rows", side_effect=AssertionError("read test inputs")) as read, \
@@ -1713,7 +1712,6 @@ class PortablePathAdoption(Tmp):
         read.assert_not_called()
 
     def test_blocking_inventory_stops_before_candidate_reads(self):
-        git(self.dir, "init", "-q", "-b", "main")
         changes = [("M", "notes/first.md"), ("A", "notes/second.md")]
         finding = [[path for _status, path in changes]]
         stdout = io.StringIO()
@@ -1737,7 +1735,6 @@ class PortablePathAdoption(Tmp):
             self.assertNotIn(path, output)
 
     def test_unsupported_tree_metadata_stops_test_source_discovery(self):
-        git(self.dir, "init", "-q", "-b", "main")
         name = "notes/reserved-\u0378.md"
         stdout = io.StringIO()
         with patch.object(fast, "change", return_value=("fictional-tree", [], [])), \
@@ -1751,7 +1748,6 @@ class PortablePathAdoption(Tmp):
 
     def test_a_path_over_the_bound_stops_before_test_discovery(self):
         """#747: refused at the inventory, by position, before any test input is read."""
-        git(self.dir, "init", "-q", "-b", "main")
         long = a_path_of(513)
         for label, changes, tree in (("a changed path", [("A", long)], {long}), ("the proposed tree", [], {"notes/x.md", long})):
             stdout = io.StringIO()
@@ -1874,10 +1870,30 @@ class ApprovedAgentObjects(Tmp):
         self.assertEqual(git(self.destination, "show", "HEAD:local.txt"), "public work")
         self.assertEqual(git(self.destination, "show", "HEAD:candidate.txt"), "fictional addition")
         self.assertEqual(git(self.destination, "config", "--get", "protocol.allow"), "never")
+        self.assertIn(".venv/", (self.destination / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines())
         sweep = subprocess.run([sys.executable, os.path.join(HERE, "agent_objects.py"), "sweep", str(self.destination)],
                                capture_output=True, text=True)
         self.assertEqual(sweep.returncode, 0, sweep.stderr)
         self.assertIn("0 restricted objects", sweep.stdout)
+
+    def test_relative_destination_provisions_and_excludes_local_venv(self):
+        pin = self.record_approval()
+        (self.root / "nested").mkdir()
+        for rel_dest in ("rel-clone", os.path.join("nested", "agent-clone")):
+            with self.subTest(dest=rel_dest):
+                done = subprocess.run(
+                    ["sh", os.path.join(HERE, "clone-for-agents"), "--approved",
+                     "approved.bundle", "approval.json", pin, rel_dest],
+                    cwd=str(self.root), capture_output=True, text=True,
+                )
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                clone = self.root / rel_dest
+                self.assertEqual(git(clone, "rev-parse", "origin/main"), self.main)
+                self.assertEqual(git(clone, "show", "qualified/candidate:candidate.txt"), "fictional addition")
+                exclude = (clone / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines()
+                self.assertIn(".venv/", exclude)
+                put(str(clone), ".venv/pyvenv.cfg", "home = /usr/bin\n")
+                self.assertEqual(git(clone, "status", "--porcelain"), "")
 
     def test_incomplete_or_unpinned_approval_refuses_before_publishing(self):
         pin = self.record_approval()
@@ -1915,10 +1931,48 @@ class ApprovedAgentObjects(Tmp):
         pin = self.record_approval()
         shutil.copyfile(self.record, self.source / ".git" / "agent-object-approval.json")
         git(self.source, "config", "agentObjects.approvalSHA256", pin)
-        with contextlib.redirect_stdout(io.StringIO()) as said:
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after sweep failure")) as read, \
+                contextlib.redirect_stdout(stdout):
             self.assertEqual(fast.main(["--tree", str(self.source)]), 1)
-        self.assertIn("1 restricted object", said.getvalue())
-        self.assertNotIn(self.base, said.getvalue())
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("1 restricted object", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn(self.base, output)
+
+    def test_fast_sweeps_history_for_non_git_tree_and_redacts_unreadable_approval(self):
+        exported = self.root / "exported-tree"
+        exported.mkdir()
+        put(str(exported), "guide.txt", "published guide\n")
+        # Non-git --tree with an unconfigured --history repo reports a note, not a failure.
+        self.assertEqual(fast.check_objects(str(exported), str(self.source))[0], "note")
+        # Non-git --tree with a configured --history repo sweeps --history and stops on restricted objects.
+        self.manifest["restricted"] = [self.base]
+        self.manifest["objects"].remove(self.base)
+        pin = self.record_approval()
+        shutil.copyfile(self.record, self.source / ".git" / "agent-object-approval.json")
+        git(self.source, "config", "agentObjects.approvalSHA256", pin)
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after history sweep")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(exported), "--history", str(self.source)]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("1 restricted object", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn(self.base, output)
+        # Missing or unreadable approval manifest is redacted in check-fast diagnostics.
+        (self.source / ".git" / "agent-object-approval.json").unlink()
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after unreadable approval")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(self.source)]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("object wall refused the operation: unreadable input", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn("agent-object-approval.json", output)
 
 
 class Fast(Tmp):

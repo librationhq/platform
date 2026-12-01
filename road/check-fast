@@ -346,6 +346,24 @@ def tests(tree, modules, workers):
     return "ok", said
 
 
+def _is_git_repo(path):
+    if not path:
+        return False
+    if os.path.lexists(os.path.join(path, ".git")):
+        return True
+    return agent_objects.git(path, "rev-parse", "--resolve-git-dir", path, check=False).returncode == 0
+
+
+def check_objects(tree, history=None):
+    repo = tree if _is_git_repo(tree) else (os.path.abspath(history) if _is_git_repo(history) else None)
+    if repo is None:
+        return "note", "no local Git object store; object inventory unavailable"
+    try:
+        return agent_objects.sweep(repo)
+    except (OSError, ValueError, TypeError) as exc:
+        return "FAIL", agent_objects.refusal(exc)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--tree", default=os.path.dirname(HERE)); ap.add_argument("--base", default="origin/main")
@@ -364,8 +382,9 @@ def main(argv=None):
         failed += verdict == "FAIL"
         print(f"{verdict:<4} {time.monotonic() - started:6.1f}s  {name}: {printable(words)}", flush=True)
 
-    line("object inventory", lambda: agent_objects.sweep(tree))
+    line("object inventory", lambda: check_objects(tree, a.history))
     if failed:
+        print(f"check-fast: FAIL in {time.monotonic() - began:.0f} s ({failed} failed)")
         return 1
 
     try:
