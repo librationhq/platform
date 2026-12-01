@@ -26,7 +26,7 @@ GREEN = "import unittest\n\n\nclass Green(unittest.TestCase):\n    def test_one(
 class ShadowComparisonReadsTheHostedLog(unittest.TestCase):
     @unittest.expectedFailure
     def test_the_shadow_reader_reads_a_suite_job_log_made_with_the_receipt(self):
-        """EXPECTED_FAILURE: tools/runner_shadow.py reads a hosted suite job's log made with checks.yml's --receipt-dir (the #657 shadow comparison of a hosted run after the checks batch).
+        """EXPECTED_FAILURE: #1245, tools/runner_shadow.py reads a hosted suite job's log made with checks.yml's --receipt-dir (the #657 shadow comparison of a hosted run after the checks batch).
         EXPECTED_FAILURE_PATH: tools/runner_shadow.py
         EXPECTED_FAILURE_PATH: road/suite.py
         EXPECTED_FAILURE_PATH: road/unittest_receipt.py

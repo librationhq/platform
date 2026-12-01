@@ -61,7 +61,7 @@ class LoadTestsHookUnderAReceipt(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_with_a_receipt_both_modules_run_green(self):
-        """EXPECTED_FAILURE: the receipt runner's group hook answers only unittest.main's own loadTestsFromNames call, so a module's load_tests hook loads what it names (a test module with such a hook; none has one today).
+        """EXPECTED_FAILURE: #1244, the receipt runner's group hook answers only unittest.main's own loadTestsFromNames call, so a module's load_tests hook loads what it names (a test module with such a hook; none has one today).
         EXPECTED_FAILURE_PATH: road/unittest_receipt.py
         EXPECTED_FAILURE_PATH: road/suite.py
         """
