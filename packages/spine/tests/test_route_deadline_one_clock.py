@@ -116,6 +116,10 @@ class _Campus(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
+        cls._connect()
+
+    @classmethod
+    def _connect(cls):
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -547,6 +551,13 @@ class EveryArmReadsItsClockAtItsOwnStatement(_Campus):
     same started beat, as on main."""
 
     WINDOW_MINUTES = 1
+
+    @classmethod
+    def setUpClass(cls):
+        # its own database, built in its own body (`test_suite_integrity`:
+        # every class that reads the database builds it)
+        db_util.start_db()
+        cls._connect()
 
     # -- the fixtures each row builds (the database's own tables) ------------
 
