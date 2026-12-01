@@ -600,11 +600,14 @@ already has for a follow-up the machine opened; no literal is minted (minting on
 refused notice on the same card is named on the same follow-up; more people refused on a notice already answered
 opens a new one. A card a human closed before the sweep refused its notice keeps its close and still gets the
 follow-up. No person, reason word or high-need mark is written for a refused person (ruling 273 stands).
-Three things are NOT in this decision's first change and are owed, each as an issue of its own: a page at any hour
-(the first change pages after hours only, as an open follow-up is paged today; in business hours it is on the
-operator's screen and holds the card, and nobody is paged); a full holding under DD-001, acknowledged and re-named
-when the seat changes; and words of its own on the panel (until drafted words land, the panel's existing words,
-which are a clock's, stand over it with the raw kind, ids, word and count beside them).
+Four things are NOT in this decision's first change and are owed, each as an issue of its own: a page at any hour
+(issue 1152: the first change pages after hours only, as an open follow-up is paged today; in business hours it is
+on the operator's screen and holds the card, and nobody is paged); a recorded holding of one seat, as a last-inch
+follow-up has under DD-001, named again when that seat leaves (issue 1153: the first change names the seat in its
+seal and on the holds read and writes no holding); words of its own on the panel (issue 1154: until drafted words
+land, the panel's existing words, which are a clock's, stand over it with the raw kind, ids, word and count beside
+them); and the one refusal of the sweep that still stops a whole campus's sweep, a delivery on a channel no ruling
+covers (issue 1151).
 
 **Reasons.** The Card's one question: everyone on such a notice is owed a human's check, and any one of them may be
 high-need; the machine's refusal to guess protects them only if a human is then asked. The follow-up the product
