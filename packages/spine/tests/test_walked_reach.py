@@ -20,7 +20,7 @@ from unittest import mock
 
 import psycopg
 
-from packages.spine import paging, worker
+from packages.spine import worker
 from packages.spine.notify import restore_reach
 from packages.spine.notify.compose import record_approval
 from packages.spine.notify.draft import assess_and_draft
@@ -174,7 +174,8 @@ class WalkedReach(unittest.TestCase):
         # a retired page answers nobody, and nothing is staged.
         acknowledged = self.client.post(f"/api/console/pages/{page_id}/acknowledge", json={})
         self.assertEqual((acknowledged.status_code, acknowledged.json()["detail"]),
-                         (409, paging.PAGE_RETIRED), acknowledged.text)
+                         (409, "This page was retired because a named human closed "
+                          "the item beneath it. Nothing was written."), acknowledged.text)
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
                         "tenant_id=%s AND literal='page.acknowledged' AND "

@@ -31,7 +31,6 @@ functions on their own sessions and hold one order each by a lock the test
 holds, naming the statement each party waits in. Deadlines are aged earlier
 only, as the database owner, on the database clock; nothing sleeps.
 """
-import os
 import pathlib
 import shutil
 import sys
@@ -49,12 +48,11 @@ from packages.spine import page_delivery, page_retirement, paging, worker  # noq
 from packages.spine.api.console_api import (  # noqa: E402
     PAGE_NOT_ADDRESSED_TO_THIS_SEAT)
 from packages.spine.api.oncall_roster import (  # noqa: E402
-    MANUAL_FALLBACK_NOT_WAITING, MANUAL_FALLBACK_RETIRED)
+    MANUAL_FALLBACK_NOT_WAITING)
 from packages.spine.console import dispatch_read  # noqa: E402
 from packages.spine.notify import restore_reach  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
-from packages.spine.notify.provider import SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 # Modules, not classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
@@ -76,6 +74,12 @@ NO_BACKUP = {"primary_ref": ONCALL, "primary_endpoint": EP_ONCALL}
 REASON = {"reason": "walked to the resident and explained the outage"}
 BUSINESS = lambda now: "business_hours"  # noqa: E731
 GUARD = "a_page_retires_only_on_closed_work"
+#: The two refusals a retired page gives a seat, whole (DRAFT (A6) words).
+RETIRED_SENTENCE = ("This page was retired because a named human closed the "
+                    "item beneath it. Nothing was written.")
+MANUAL_RETIRED_SENTENCE = ("This page was retired because a named human "
+                           "closed the item beneath it before a manual path "
+                           "was owed. Nothing was written.")
 #: The guard's and the belt's refusals, whole (the migration's own words).
 BORN_OPEN = "a page is born open: it carries no retirement (issue #1066)"
 STAYS = ("a retired page stays as it was retired: its retirement, "
@@ -431,7 +435,7 @@ class TheGap(_Campus):
         for seat in (ONCALL, BACKUP):
             r = self._ack(page, seat)
             self.assertEqual((r.status_code, r.json()["detail"]),
-                             (409, paging.PAGE_RETIRED), seat)
+                             (409, RETIRED_SENTENCE), seat)
         # (c) a seat it was never sent to is told so, first.
         r = self._ack(page, loop.SEAT)
         self.assertEqual((r.status_code, r.json()["detail"]),
@@ -587,7 +591,7 @@ class TheGap(_Campus):
             r = self.client.post(f"/api/console/pages/{p}/manual-fallback",
                                  json={"outcome": "attempted"})
             self.assertEqual((r.status_code, r.json()["detail"]),
-                             (409, MANUAL_FALLBACK_RETIRED), p)
+                             (409, MANUAL_RETIRED_SENTENCE), p)
             self.assertEqual(
                 self._staged(p, "page.manual_fallback_recorded"), 0)
 
@@ -1135,7 +1139,7 @@ class TheTables(_Campus):
                     self.conn, tenant_id=T1, page_id=page, seat=seat))
                 r = self._ack(page, seat)
                 self.assertEqual((r.status_code, r.json()["detail"]),
-                                 (409, paging.PAGE_RETIRED))
+                                 (409, RETIRED_SENTENCE))
         r = self._ack(page, loop.SEAT)
         self.assertEqual((r.status_code, r.json()["detail"]),
                          (403, PAGE_NOT_ADDRESSED_TO_THIS_SEAT))
@@ -1192,7 +1196,7 @@ class TheTables(_Campus):
                 with self.assertRaises(paging.PageRetired) as said:
                     paging.acknowledge_page(self.conn, tenant_id=T1,
                                             page_id=page, actor_ref=seat)
-                self.assertEqual(str(said.exception), paging.PAGE_RETIRED)
+                self.assertEqual(str(said.exception), RETIRED_SENTENCE)
         self.assertEqual(self._staged(page, "page.acknowledged"), 0)
 
 
