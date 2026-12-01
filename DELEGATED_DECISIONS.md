@@ -450,3 +450,98 @@ system's own status.
 
 **To undo.** Return the read to its four words and remove `runtime_reason`; it then says `valid` again in the
 states above.
+
+## DD-022 · A held notice never goes to an address the roster has replaced — 1 December 2026
+
+**Question.** A notice that waits (held for quiet hours, under a hold, or awaiting a resend after an unclear
+outcome) keeps the address frozen when it was minted. If the campus's roster replaces that member's phone or e-mail
+while it waits, the drive still sends it, with her live page link, to the old address, which may now be a
+stranger's; her new address gets nothing, and no human is asked to reach her because the row reads as sent (issue
+1086, found by Buildout Side-Kick on main with fictional data). The founder's ruling 7 already withholds a waiting
+row, in every class, when the roster left her no contact. What of a contact that was replaced, and of an
+emergency-band notice, which overrides an opt-out?
+
+**Decision.** A replaced address is the roster's withdrawal of the old one. The row goes to no wire, in any class,
+the emergency band included. It is withheld under the word main already gives that row where main already withholds
+it, and otherwise as "no endpoint"; the existing follow-up by a named human opens, and a high-need person is paged
+for at the send, as today. Addresses are compared byte for byte, as everywhere else in the product. Delivering the
+notice to her NEW address is not built by this decision: it would reopen the founder's words that the row's frozen
+address is the record of what was minted, so it is put to him with the recommendation to redirect, the emergency
+band first.
+
+**Reasons.** Ruling 7 was chosen for "no message to a number the institution says is no longer the person's (a
+reassigned number is a stranger)". The override of an opt-out answers another question: whether she may silence an
+evacuation, not whether a stranger should receive hers. A link in a stranger's hand opens her page.
+
+**Who it protects.** The member, whose notice and page link do not go to a stranger and who is reached by a human
+instead of being counted as told; the stranger, who is not sent another person's emergency.
+
+**To undo.** Let the drive send a waiting row to its frozen address whenever her roster holds any contact for that
+channel.
+
+## DD-023 · A lowered cap stops a send that is under way — 1 December 2026
+
+**Question.** An operator lowers a notice's blast-radius cap to stop a send reaching too many people. The last
+check before the wire does not read the cap, so when the change lands just before or just after that check every
+message still goes out (issue 1100, found by Buildout Side-Kick). Does a cap lowered after that check stop the rows
+not yet handed to a wire?
+
+**Decision.** Yes. The cap binds at the last check and at each hand-over of a row to a wire. A cap lowered in the
+middle of a send stops the next row; the remaining rows stay queued exactly as a freeze leaves them, and a resume
+is refused until the cap admits the send again. Nothing is refused at the final step, where a refusal could never
+be lifted. The issue's second half is NOT decided here: a notice whose approver's clock passes inside the same
+window. Ending it without the dispatch would take from those people the human follow-up the founder's design gives
+them on main today, so that question is put to him.
+
+**Reasons.** The product already treats a lowered cap as a stop order for sends that wait ("the operator's stop
+order stops held sends too"). A waiting row and a row being sent now, of one notice, must not get different answers
+to the same order.
+
+**Who it protects.** The people beyond the cap, who must not be messaged; the operator, whose stop order stops.
+
+**To undo.** Read the cap only where main reads it today.
+
+## DD-024 · No console act seals a real person's contact details — 1 December 2026
+
+**Question.** The console's contact-attempt act refuses text that holds non-fictional person-data. About
+twenty-five other console acts that seal operator-typed text do not, the handoff confirmation first: an operator who
+writes how the handoff was confirmed and includes a number has it sealed for good into the append-only record, and
+every export hands it out (issue 1116, found by Buildout Side-Kick). What do those acts do?
+
+**Decision.** Every operator-typed text a console act seals passes the same guard before anything is written:
+reasons, notes and evidence, and the references too (a reference can hold an e-mail and is sealed just the same),
+and every text of the governed handoff's own requests. A value the guard catches is refused, never redacted by the
+machine. The refusal is the contact attempt's existing sentence with only its subject changed, so the operator
+knows which field to retype. The check lives in one helper at the console's doors; repeating it inside every sealing
+function is its own later change.
+
+**Reasons.** What is sealed cannot be unsealed, so a missed value is permanent while a wrong refusal costs one
+retyping. A machine that rewrites a human's statement makes the record say something nobody wrote.
+
+**Who it protects.** The person whose number or address would otherwise travel in every export; the operator, who
+is told what to change before the record is written.
+
+**To undo.** Remove the guard from every act but the contact attempt.
+
+## DD-025 · After a flood is closed, the next flood is counted from the close — 1 December 2026
+
+**Question.** When many record requests arrive in an hour the campus is in a "flood": new requests are marked, and
+one act can answer the marked ones together. When a seat closes a flood, the hour's count stays as it was, so the
+first genuine person to ask afterwards is marked as the opener of a new flood: she gets no escalation page of her
+own, one click can answer her question "not a record request" along with the junk, and the on-call is woken for one
+real question, again after every close (issue 1098, found by Buildout Side-Kick). Where does the next flood's count
+start?
+
+**Decision.** At the later of one hour before her filing and the campus's latest close. A close resets the count
+fully, even while the surge it closed is still arriving. A filing that began before the close and waited behind it
+is decided unmarked and is not counted toward the next flood. Her own answer clock is exactly as on main. The
+paging rules are not changed.
+
+**Reasons.** The person who asks comes first: her page and her answer are never lost to a flood she did not make.
+The cost falls on the on-call: after a close, up to the flood's own threshold of junk requests may pass unmarked
+before the next flood opens; that exposure is bounded, follows a seat's own choice to close, and is already a named
+limit.
+
+**Who it protects.** The genuine asker after a flood; the on-call, who is not woken by a false one.
+
+**To undo.** Count the whole last hour again, whatever was closed inside it.
