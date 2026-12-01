@@ -5,8 +5,9 @@ closed harness (road/test_checks.py `RoadRun`) with a pull_request_target event,
 the words a person reads whole, written here and never read from road/decide.py. Fictional data only (repository `o/r`,
 pull request #7, logins such as `the-maker`, emails at example.edu); no network, no database, no wall clock. Every tree
 that holds a twin or a name outside portable Unicode is built by git's plumbing (H10), never through a work tree.
-    python3 road/test_what_lands.py"""
-import json, os, re, shutil, subprocess, sys, tempfile, unittest
+The differential (W30) runs main's program before this change (road/before_1114/decide.py.txt) and this one on the same
+pull-request runs and holds them the same but the one landing line.     python3 road/test_what_lands.py"""
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -412,6 +413,109 @@ class WhatLands(Lands):
         cut, head, tip = self.moved("tools/x.py", "docs/a`b|c.md")
         self.assertIn(b"docs/a`b|c.md", T.names_in(self.work, tip))             # H10's control
         self.refused(self.judge(head), REFUSAL.format(b=tip, k=1, paths="`docs/a\\x60b\\x7cc.md`"))
+
+
+BEFORE = os.path.join(HERE, "before_1114", "decide.py.txt")  # main's road/decide.py before this change, byte for byte
+BEFORE_BLOB = "f727c3a4d321e38b618f4c6b6deb8880ae423482"
+# Line C's pull-request cases (13), each a change cut where the fixture cuts it (before main changed a file it does not
+# touch), with the records it is served: (name, its files, the login that opened it, its head's statuses by kind).
+CASES = (("a product change, nothing recorded", None, "the-maker", ()),
+         ("a product change, the attack and the approval recorded", None, "the-maker", ("attack", "approval")),
+         ("a product change opened by the named reviewer", None, "reviewer-bot", ("attack", "approval")),
+         ("documents only", {"docs/b.md": "b\n"}, "the-maker", ()),
+         ("a tool", {"tools/t.py": "t\n"}, "the-maker", ()),
+         ("a program of the road's (the founder's)", {"road/x.py": "x\n"}, "the-maker", ("attack",)),
+         ("the attack's identity file (the law)", {"road/attack_identity.toml": 'creator = ""\nunbound_allowed = false\n'},
+          "the-maker", ()),
+         ("a workflow file", {".github/workflows/x.yml": "name: x\n"}, "the-maker", ("attack",)),
+         ("a checks file that asks an approver", {".github/actions/x/action.yml": "x\n"}, "the-maker", ("attack", "refused")),
+         ("the founder's words", {"PRODUCT_RULINGS.md": "x\n"}, "the-maker", ()),
+         ("a floor, its attack pending behind a failure", {"packages/spine/tests/test_appeals.py": "x\n"}, "the-maker",
+          ("failed", "pending")),
+         ("a path no rule names", {"zz/unknown.bin": "x\n"}, "the-maker", ()),
+         ("a planted program beside a product change", {"packages/spine/x.py": "2\n", "road/decide.py": T.PLANTED}, "the-maker",
+          ("attack",)))
+
+
+class TheDifferential(Lands):
+    """W30: every pull-request run that rule 1 lets hold is today's run with one more summary line. Main's program before
+    this change (road/before_1114/decide.py.txt) and this one, each through the harness on the same origin and the same
+    event, give the same raw $GITHUB_OUTPUT bytes, the same summary bytes but the one landing line, the same job results,
+    the same `gh` calls, and the same `git for-each-ref` and `git ls-files -s` in each checkout after its job. CI runs it
+    on Linux, a case-sensitive file system; the twin and the name outside portable Unicode are built by plumbing."""
+
+    def statuses(self, head, kinds):
+        made = {"attack": T.status("success", "attacked", "reviewer-bot", head),
+                "approval": T.approval("success", "approved", "approver-bot", head),
+                "refused": T.approval("failure", "refused", "approver-bot", head),
+                "failed": T.status("failure", "a finding", "reviewer-bot", head),
+                "pending": T.status("pending", "cannot judge: x", "reviewer-bot", head)}
+        return [made[k] for k in reversed(kinds)]                              # newest first, as GitHub lists them
+
+    def both(self, head, login="the-maker", kinds=(), mode="named"):
+        """-> (before's run, this program's run) on one state."""
+        self.serve(head, login=login, statuses={head: self.statuses(head, kinds)})
+        attack, approval = T.IDENTITIES[mode]
+        runs = []
+        for program in (BEFORE, DECIDE):
+            with open(program, encoding="utf-8") as fh:
+                self.overlay = {"road/decide.py": fh.read(), "road/attack_identity.toml": attack, "road/approval_identity.toml": approval}
+            runs.append(self.road("pull_request_target", self.pr(head, login)))
+        self.overlay = {}
+        return runs
+
+    def same_but_the_landing_line(self, before, now):
+        """-> what differs, [] when nothing but the one landing line of the tier's summary."""
+        lines = now.jobs["tier"][2].split("\n")
+        landing = [i for i, l in enumerate(lines) if re.fullmatch(LANDING_RE, l)]
+        differs = [] if len(landing) == 1 else [f"landing lines: {len(landing)}"]
+        if landing:
+            del lines[landing[0]]
+        mine = {j: (result, outputs, summary) for j, (result, outputs, summary, _log) in now.jobs.items()}
+        mine["tier"] = (mine["tier"][0], mine["tier"][1], "\n".join(lines))
+        theirs = {j: (result, outputs, summary) for j, (result, outputs, summary, _log) in before.jobs.items()}
+        differs += [f"job {j}" for j in set(mine) | set(theirs) if mine.get(j) != theirs.get(j)]
+        differs += ["$GITHUB_OUTPUT"] * (now.raw != before.raw) + ["gh calls"] * (now.calls != before.calls)
+        differs += ["refs and index after the jobs"] * (now.after != before.after) + ["refs"] * (now.refs != before.refs)
+        return differs
+
+    def test_W30_every_pull_request_run_that_holds_is_todays_run_with_one_more_summary_line(self):
+        with open(BEFORE, "rb") as fh:
+            data = fh.read()
+        self.assertEqual(hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(), BEFORE_BLOB, "not main's bytes")
+        compared, differ = [], []
+
+        def compare(name, head, login="the-maker", kinds=(), mode="named"):  # each state judged while main is as built
+            T.git(self.work, "update-ref", f"refs/pull/{self.N}/head", head)
+            before, now = self.both(head, login, kinds, mode)
+            found = self.same_but_the_landing_line(before, now)
+            compared.append(name)
+            differ.extend([f"{name}: {found}"] if found else [])
+        for mode in ("named", "unbound", "closed"):                               # line C's 13, in three identity modes
+            for name, files, login, kinds in CASES:
+                compare(f"{name} ({mode})", self.pull(files=files), login, kinds, mode)
+        at = T.git(self.work, "rev-parse", "main~1")                            # the fixture's cut
+        head = self.head_at(at, {"docs/g.md": "g\n"})
+        self.main_at(self.tip(), {"docs/other.md": "o\n"}, "main changes files the branch does not touch (#3)")
+        compare("a branch cut before main changed files it does not touch", head)
+        head, _tip, _merged = self.content_merge()
+        compare("a content merge, its blobs fetched on demand", head)
+        compare("an up-to-date head", self.head_at(self.tip(), {"docs/up.md": "up\n"}))
+        cut = self.tip()
+        head = self.head_at(cut, {"docs/e.md": "e\n"})
+        self.main_at(cut, {"docs/e.md": "e\n"}, "the same change landed (#6)")
+        compare("an empty L", head)
+        at = T.git(self.work, "rev-parse", "main~1")
+        compare("a founder path in O", self.head_at(at, {"docs/fictional-DOSSIER-z.md": "x\n"}), kinds=("attack",))
+        odd = self.head_at(at, {"docs/y\u1c89.md": "x\n"})
+        self.assertIn("docs/y\u1c89.md".encode(), T.names_in(self.work, odd))  # H10's control
+        compare("a name outside portable Unicode in O", odd)
+        twin = self.head_at(at, {"Road/x.py": "1\n"})
+        self.assertTrue({b"Road/x.py", b"road/decide.py"} <= T.names_in(self.work, twin))
+        compare("a twin in O", twin)
+        print(f"pull-request runs compared: {len(compared)}; same but the landing line: {len(compared) - len(differ)}; "
+              f"differ: {len(differ)}", file=sys.stderr)
+        self.assertEqual((len(compared), differ), (39 + 7, []))
 
 
 if __name__ == "__main__":
