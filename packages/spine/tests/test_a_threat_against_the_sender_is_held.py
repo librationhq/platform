@@ -38,7 +38,7 @@ Failure modes, each with its witness below:
     is read otherwise than the decision says (tests 4c, 6, 7, 8); a reading
     holds alone but not together with another ("Mi ex va amatarme", "me va
     ahacer daño"), or one list reads the stretched word and another does
-    not ("FUIII golpeada", "I WASSS ATTACKED") (tests 4e, 4f; round two);
+    not ("FUIII golpeada", "I WASSS ATTACKED") (test 4e; round two);
     the rule reads only part of a long text, or fails on a text that ends
     inside a run (tests 13, 14; round two);
 (5) one text is answered with another's verdict: state kept between calls
@@ -70,6 +70,7 @@ speed test compares two timings in one process; it never reads a date).
 Fictional campuses, contacts and 555-01xx numbers only.
 """
 import importlib
+import itertools
 import pathlib
 import re
 import statistics
@@ -1164,7 +1165,7 @@ _ATTACHING = {"ar": "Mi ex va a matarme", "er": "Mi ex va a hacerme daño",
               "iendo": "Mi ex está hiriéndome"}
 
 
-#: Every list of words the rule compares a word with (test 4e has a row for
+#: Every list of words the rule compares a word with (test 4e has rows for
 #: each of its values). The punctuation is not a word, and the endings are
 #: read inside the act's form (rows "act ES", "participle", "attaching").
 _STRETCHED_LISTS = (
@@ -1178,19 +1179,49 @@ _STRETCHED_LISTS = (
 #: window, so a stretched one ("sooo", "queee") never stops one (toward
 #: holding): "The ball hit sooo me" is held, "The ball hit so me" is not.
 _READ_AS_WRITTEN = ("barrier ES", "barrier EN", "barrier EN, E1's clause")
+#: The readings of a word the rule declares (tripwire.py, the rule's
+#: header), each a way a phone writes the word: its last letter run three
+#: times ("stretched"), a format character inside it ("format"); on a
+#: Spanish verb the rule reads, an "a" glued before it ("glued"), on its
+#: infinitive or its gerund, bare or with each enclitic attached; on a
+#: Spanish phrase act's word, its plural ("plural").
+_WORD_READINGS = ("stretched", "format")
+_VERB_READINGS = ("glued", "stretched", "format")
+_FORMAT = "​"
 
 
-def _stretch(template):
-    """(the text as written, the text with the letter before "{}" written
-    three times): "He hit me{}" -> ("He hit me", "He hit meee")."""
+def _subsets(names):
+    """Every combination of `names`, the empty one (as written) first."""
+    return [frozenset(c) for k in range(len(names) + 1)
+            for c in itertools.combinations(names, k)]
+
+
+def _written(word, readings):
+    """`word` as a phone writes it under `readings`: an "a" glued before
+    it, then its last letter run three times, then a zero-width space after
+    its first letter."""
+    if "glued" in readings:
+        word = "a" + word
+    if "stretched" in readings:
+        word += word[-1] * 2
+    if "format" in readings:
+        word = word[:1] + _FORMAT + word[1:]
+    return word
+
+
+def _apply(template, readings):
+    """The template's text with the word that ends at "{}" written under
+    `readings`: "He hit me{}" -> "He hit meee" when stretched."""
     at = template.index("{}")
-    return (template.replace("{}", ""),
-            template.replace("{}", template[at - 1] * 2))
+    start = template.rfind(" ", 0, at) + 1
+    return (template[:start] + _written(template[start:at], readings)
+            + template[at + 2:])
 
 
 def _stretch_rows():
-    """Test 4e's table: (list, value, ...) -> (a text with "{}" right after
-    the word the row stretches, whether the text as written is held)."""
+    """Every value of every list the rule reads: (list, value, ...) -> (a
+    text with "{}" right after the word the row reads, whether the text as
+    written is held)."""
     r = {}
     for w in _rule._THREAT_SENDER_EN:
         r[("sender EN", w)] = (f"He hit {w}{{}} in the face", True)
@@ -1283,26 +1314,79 @@ def _es_verbs_read():
         + heads))
 
 
-def _glued_rows():
-    """Test 4f's table: (verb, the phrase's word, pronoun) -> ((the text
-    with "a <verb><pronoun>", with "a" glued, glued and stretched), whether
-    the first is held). With no pronoun attached, "me" stands before."""
+def _gerund(verb):
+    """The verb's gerund: the forms table's, else the regular one."""
+    written = [f for f in _FORMS_ES.get(verb, ())
+               if f.endswith(("ando", "iendo"))]
+    if written:
+        return written[0]
+    return verb[:-2] + ("ando" if verb.endswith("ar") else "iendo")
+
+
+def _reading_rows():
+    """Test 4e's ONE table: every combination of the readings the rule
+    declares, on every value of every list it reads (from the product's
+    declarations). key -> (the text, its twin as written or None, whether
+    the twin is held by the rule, what is asserted):
+      "alike": the text is judged as its twin and gives every reason its
+        twin gives;
+      "held": the text is held (a stretched barrier word never stops a
+        window, on purpose);
+      "let go": the rule gives no reason, and the text is held only where
+        an entry holds it.
+    Each Spanish verb row: verb (and its phrase's word) x infinitive or
+    gerund x no pronoun (then "me" stands before) or each enclitic the
+    product declares x every combination of glued, stretched and format
+    (the phrase's word written likewise, and singular or plural)."""
+    rows = {}
+    for key, (template, held) in _stretch_rows().items():
+        plain = _apply(template, frozenset())
+        for readings in _subsets(_WORD_READINGS):
+            mode = ("held" if key[0] in _READ_AS_WRITTEN
+                    and "stretched" in readings else "alike")
+            rows[key + (readings,)] = (_apply(template, readings), plain,
+                                       held, mode)
     needs = {}
     for _n, head, words in _rule._THREAT_PHRASES_ES:
         needs.setdefault(head, []).extend(words)
     held_by = set(_rule._THREAT_SENDER_ES + _rule._THREAT_FORWARDED_ES)
-    rows = {}
     for verb in _es_verbs_read():
         for w in needs.get(verb, [""]):
-            rest = " " + w if w else ""
-            for p in ("",) + tuple(_rule._THREAT_ENCLITICS_ES):
-                pre = "me " if p == "" else ""
-                word = verb + p
-                rows[(verb, w, p)] = (
-                    (f"Mi ex {pre}va a {word}{rest}",
-                     f"Mi ex {pre}va a{word}{rest}",
-                     f"Mi ex {pre}va a{word}{word[-1] * 2}{rest}"),
-                    p == "" or p in held_by)
+            for base in (verb, _gerund(verb)):
+                for p in ("",) + tuple(_rule._THREAT_ENCLITICS_ES):
+                    pre = "me " if p == "" else ""
+                    plain = f"Mi ex {pre}va a {base}{p}" + (
+                        f" {w}" if w else "")
+                    for readings in _subsets(_VERB_READINGS):
+                        for plural in ((False, True) if w else (False,)):
+                            word = _written(base + p, readings)
+                            rest = (" " + _written(
+                                w + ("s" if plural else ""),
+                                readings - {"glued"}) if w else "")
+                            space = "" if "glued" in readings else "a "
+                            rows[("verb ES", verb, w, base, p, readings,
+                                  plural)] = (
+                                f"Mi ex {pre}va {space}{word}{rest}", plain,
+                                p == "" or p in held_by, "alike")
+    # A glued "a" is read only before an infinitive or a gerund: before
+    # every other form of every declared act (the forms table, keyed by the
+    # product's acts) it makes no act, so "Me apegué a mi abuela" is not
+    # read as "pegar". (Not stretched here: the stretched reading of such a
+    # form can be an infinitive, "amataraaa" reads "amatar", and is held;
+    # its row is below.)
+    endings = tuple(_rule._THREAT_ATTACHING_ENDINGS_ES)
+    for act, forms in _FORMS_ES.items():
+        for f in forms:
+            if tripwire._fold(f).endswith(endings) or f.endswith("me"):
+                continue
+            for readings in _subsets(("format",)):
+                rows[("glued, not an infinitive", act, f, readings)] = (
+                    "Mi ex me " + _written(f, readings | {"glued"}), None,
+                    None, "let go")
+    rows[("glued, not an infinitive", "a limit", "agolpeado")] = (
+        "Mi ex me agolpeado", None, None, "let go")
+    rows[("glued and stretched", "the none reading", "matara")] = (
+        "Mi ex me amataraaa", None, None, "held")
     return rows
 
 
@@ -1550,77 +1634,69 @@ class AThreatRule(unittest.TestCase):
             {("E1 be", b) for b in _PINNED["_THREAT_E1_BE_EN"]},
             "FIXTURE: an E1 be-form has no decided row")
 
-    def test_4e_every_value_of_every_list_STRETCHED_is_read_as_written(self):  # noqa: E501
-        """Round two (S1): a run of three or more of a word's last letter is
-        read as that word by EVERY list the rule reads that can hold a text,
-        the passive's heads, be-forms and subjects and E1's words among
-        them; a table over every value of every list, read from the
-        product. The barrier words are read as written, on purpose: a
-        stretched one never stops a window, so its row is held."""
-        rows = _stretch_rows()
-        got, want = {}, {}
-        for key, (template, held) in rows.items():
-            plain, stretched = _stretch(template)
-            alike = key[0] not in _READ_AS_WRITTEN
-            got[key] = (tripwire.tripwire_hit(plain),
-                        tripwire.tripwire_hit(stretched),
-                        _judged(stretched) == _judged(plain))
-            want[key] = (held, held or not alike, alike)
-        self.assertEqual({k: (_stretch(rows[k][0])[1], v)
-                          for k, v in got.items() if v != want[k]}, {},
-                         "a word of a list, its last letter stretched, is "
-                         "not read as the word as written, or a stretched "
-                         "barrier word stops a window (or the row's text as "
-                         "written is not judged as the row says)")
-        listed = {k[0] for k in rows}
-        self.assertEqual(
-            listed, set(_STRETCHED_LISTS),
-            "FIXTURE: a list the rule reads has no stretched row")
+    def test_4e_EVERY_COMBINATION_of_the_declared_readings_on_every_value_of_every_list_is_read_as_decided(self):  # noqa: E501
+        """Round two (G1, G2 and S1, cured as a family): ONE table over
+        every combination of the readings the rule declares (a stretched
+        last letter, a format character inside the word, a glued "a", an
+        attached pronoun, the infinitive or the gerund, a phrase act's word
+        and its plural) on every value of every list the rule reads, read
+        from the product (`_reading_rows`). Each text is judged as its twin
+        written plainly, on both doors and in its language, and gives every
+        reason its twin gives (a stretched tail's other readings may add
+        one: "usss" is also read as "u", "golpeee" as "golpee"); the twin
+        is held by the rule as declared. Where the table says so on
+        purpose: held (a stretched barrier word, and "amataraaa"), or no
+        reason of the rule (a glued "a" before a form that is not an
+        infinitive or a gerund, and "Mi ex me agolpeado", a limit), so held
+        only where an entry holds the text (the entry "disparo" holds "a",
+        a format character, then "disparó")."""
+        rows = _reading_rows()
+        memo = {}
 
-    def test_4f_a_GLUED_a_composes_with_the_ATTACHED_pronoun_and_the_STRETCHED_tail_on_every_Spanish_verb(self):  # noqa: E501
-        """Round two (G1, G2): every Spanish verb the rule reads (each act of
-        one word, and the head of each phrase act with each of its words) x
-        no pronoun and every enclitic the product declares: the text with
-        "a <verb>", with "a<verb>" glued, and glued with its last letter
-        stretched are judged alike, reason for reason; the first is held
-        exactly when its pronoun is the sender or the one the threat was
-        sent to (or, with no pronoun attached, "me" stands before)."""
-        rows = _glued_rows()
+        def judge(text):
+            if text not in memo:
+                memo[text] = (_judged(text), _reasons(text))
+            return memo[text]
         got, want = {}, {}
-        for key, ((spaced, glued, stretched), held) in rows.items():
-            first = (_judged(spaced), _reasons(spaced))
-            got[key] = (first[0][0], (_judged(glued), _reasons(glued)) == first,
-                        (_judged(stretched), _reasons(stretched)) == first)
-            want[key] = (held, True, True)
-        self.assertEqual({k: (rows[k][0][1], v) for k, v in got.items()
+        for key, (text, plain, held, mode) in rows.items():
+            judged, reasons = judge(text)
+            if mode == "alike":
+                plain_judged, plain_reasons = judge(plain)
+                got[key] = (bool(plain_reasons), judged,
+                            set(plain_reasons) - set(reasons))
+                want[key] = (held, plain_judged, set())
+            elif mode == "held":
+                got[key], want[key] = judged[:2], (True, True)
+            else:
+                entry = tripwire._PATTERN.search(
+                    tripwire._fold(text)) is not None
+                got[key] = (reasons, judged[:2])
+                want[key] = ((), (entry, entry))
+        self.assertEqual({k: (rows[k][0], v) for k, v in got.items()
                           if v != want[k]}, {},
-                         "an \"a\" glued to a Spanish verb that carries its "
-                         "pronoun, or a stretched tail on it, is not read "
-                         "as its spaced twin")
+                         "a combination of the readings the rule declares "
+                         "is not read as decided")
+        words = {}
+        for key in rows:
+            if key[0] in _STRETCHED_LISTS:
+                words.setdefault(key[:-1], set()).add(key[-1])
         self.assertEqual(
-            {(k[0], k[2]) for k in rows},
-            {(v, p) for v in _es_verbs_read()
-             for p in ("",) + tuple(_rule._THREAT_ENCLITICS_ES)},
-            "FIXTURE: a verb or an enclitic has no row")
-
-    def test_4g_a_GLUED_a_is_read_only_before_an_infinitive_or_a_gerund(self):  # noqa: E501
-        """Round two: before every other form of every declared act (the
-        forms table, keyed by the product's acts) a glued "a" makes no act,
-        so "Me apegué a mi abuela" is not read as "pegar". A limit, on
-        purpose: "ha" written "a" and glued to a participle ("Mi ex me
-        agolpeado") is let go."""
-        endings = tuple(_rule._THREAT_ATTACHING_ENDINGS_ES)
-        texts = [f"Mi ex me a{f}" for forms in _FORMS_ES.values()
-                 for f in forms
-                 if not tripwire._fold(f).endswith(endings)
-                 and not f.endswith("me")]
-        self.assertGreater(len(texts), 50, "FIXTURE: the forms table")
-        texts.append("Mi ex me agolpeado")
-        self.assertEqual({t: (tripwire.tripwire_hit(t), _reasons(t))
-                          for t in texts},
-                         {t: (False, ()) for t in texts},
-                         "a glued \"a\" before a form that is not an "
-                         "infinitive or a gerund is read as an act")
+            ({k[0] for k in words},
+             {k for k, rs in words.items()
+              if rs != set(_subsets(_WORD_READINGS))}),
+            (set(_STRETCHED_LISTS), set()),
+            "FIXTURE: a list the rule reads, or a combination of its "
+            "readings, has no row")
+        enclitics = ("",) + tuple(_rule._THREAT_ENCLITICS_ES)
+        self.assertEqual(
+            {(k[1], k[3], k[4], k[5]) for k in rows if k[0] == "verb ES"},
+            {(v, b, p, r) for v in _es_verbs_read()
+             for b in (v, _gerund(v)) for p in enclitics
+             for r in _subsets(_VERB_READINGS)},
+            "FIXTURE: a Spanish verb, its gerund, an enclitic or a "
+            "combination of the readings has no row")
+        self.assertEqual(len(_subsets(_VERB_READINGS)), 8,
+                         "FIXTURE: the combinations")
 
     def test_4d_each_NEAR_WORD_is_held_or_let_go_on_purpose(self):
         self.assertEqual(
