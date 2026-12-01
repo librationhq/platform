@@ -177,6 +177,12 @@ class _Campus(unittest.TestCase):
         self.assertEqual(out["page_delivery"].get("failed", {}), {}, out)
         return out
 
+    def _deliver(self, wire):
+        """One pass of the page lane's delivery organ, refusing nothing."""
+        out = page_delivery.beat(self.conn, tenant_id=T1, wire=wire)
+        self.assertEqual(out.get("failed", {}), {}, out)
+        return out
+
     def _high_need(self, wire):
         """A report, a beat, an approval through the route, then a beat with
         `wire`: WREN's send is refused, her follow-up opens and its page goes
@@ -613,7 +619,7 @@ class TheGap(_Campus):
         _, quiet_task, quiet = self._quiet_page()
         self._resolve(quiet_task)
         opens = Opens()
-        page_delivery.beat(self.conn, tenant_id=T1, wire=opens)
+        self._deliver(opens)
         self.assertEqual(_opened(opens, quiet), [], "a first try was opened")
         self.assertIsNotNone(self._page_row(quiet)[2])
         lane = self._lane()
@@ -740,7 +746,7 @@ class TheRaces(_Campus):
         later = Wire()
         for _ in range(2):
             self._sweep(self.conn)
-            page_delivery.beat(self.conn, tenant_id=T1, wire=later)
+            self._deliver(later)
         self.assertEqual([s for s in later.sent if page in s[1]], [])
         self.assertEqual(self._staged(page, "page.stale_escalated"), 0)
         self.assertIsNone(self._delivery(page))
@@ -764,7 +770,7 @@ class TheRaces(_Campus):
         resolve.join()
         sweep.join()
         wire = Wire()
-        page_delivery.beat(self.conn, tenant_id=T1, wire=wire)
+        self._deliver(wire)
         self.assertEqual(self._staged(page, "page.stale_escalated"), 0)
         self.assertEqual([s for s in wire.sent if page in s[1]], [])
         self.assertIsNone(self._delivery(page))
@@ -788,7 +794,7 @@ class TheRaces(_Campus):
         resolve.join()
         self.assertEqual(self._staged(page, "page.stale_escalated"), 1)
         wire = Wire()
-        page_delivery.beat(self.conn, tenant_id=T1, wire=wire)
+        self._deliver(wire)
         self.assertIsNone(self._delivery(page))
         self.assertEqual([s for s in wire.sent if page in s[1]], [])
         row = self._page_row(page)
@@ -829,7 +835,7 @@ class TheRaces(_Campus):
         sweep.join()
         self.assertEqual(self._task_and_page(notice), (task, None))
         wire = Wire()
-        page_delivery.beat(self.conn, tenant_id=T1, wire=wire)
+        self._deliver(wire)
         self.assertEqual(wire.sent, [])
         self.assertIn("SET resolved_at", first or "", "the resolve never waited")
         self.assertIn("FOR SHARE", second or "", "the high-need arm never waited")
@@ -850,7 +856,7 @@ class TheRaces(_Campus):
         self.assertNotIn(page, [p["page_id"] for p in self._lane()["pages"]])
         self.assertEqual(self._page_row(page)[3:5], (RESOLVER, ACT))
         wire = Wire()
-        page_delivery.beat(self.conn, tenant_id=T1, wire=wire)
+        self._deliver(wire)
         self.assertEqual([s for s in wire.sent if page in s[1]], [])
         self.assertIn("FOR SHARE", first or "", "the high-need arm never waited")
         self.assertIn("SET resolved_at", second or "", "the resolve never waited")
@@ -868,8 +874,8 @@ class TheRaces(_Campus):
                         "= now() - interval '1 minute' WHERE tenant_id = %s "
                         "AND page_id = %s", (T1, page))
         wire = Opens()
-        page_delivery.beat(self.conn, tenant_id=T1, wire=wire)
-        page_delivery.beat(self.conn, tenant_id=T1, wire=wire)
+        self._deliver(wire)
+        self._deliver(wire)
         self.assertEqual(_opened(wire, page), [], "a try 2 was opened")
         self.assertEqual([r[:3] for r in self._attempts(page)],
                          [("primary", 1, "unknown")])
@@ -966,10 +972,10 @@ class TheTables(_Campus):
         self._roster(WITH_BACKUP)
         card, task, page = self._quiet_page()
         wire = Wire()
-        page_delivery.beat(self.conn, tenant_id=T1, wire=wire)
+        self._deliver(wire)
         self._age(page)
         paging.sweep_pages(self.conn, tenant_id=T1, window_at=BUSINESS)
-        page_delivery.beat(self.conn, tenant_id=T1, wire=None)
+        self._deliver(None)
         self.assertEqual(self._delivery(page), ("backup",))
         self._resolve(task)
         return card, task, page
@@ -1120,16 +1126,16 @@ class TheTables(_Campus):
         _, task, page = self._quiet_page()           # contact_ref: ONCALL
         self._roster({"primary_ref": THIRD, "primary_endpoint": EP_THIRD,
                       "backup_ref": BACKUP, "backup_endpoint": EP_BACKUP})
-        page_delivery.beat(self.conn, tenant_id=T1, wire=Wire())  # THIRD
+        self._deliver(Wire())  # THIRD
         self._age(page)
         paging.sweep_pages(self.conn, tenant_id=T1, window_at=BUSINESS)
-        page_delivery.beat(self.conn, tenant_id=T1, wire=None)    # BACKUP
+        self._deliver(None)    # BACKUP
         self.assertEqual(self._delivery(page), ("backup",))
         self.assertEqual([r[:2] for r in self._attempts(page)],
                          [("primary", 1)])
         self._resolve(task)
         opens = Opens()
-        page_delivery.beat(self.conn, tenant_id=T1, wire=opens)
+        self._deliver(opens)
         self.assertEqual(_opened(opens, page), [], "a backup try was opened")
         table = {ONCALL: "the page's row", THIRD: "an attempt's seat",
                  BACKUP: "the escalation's bound backup"}
