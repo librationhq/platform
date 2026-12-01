@@ -598,16 +598,17 @@ refusal's machine word, the count of people refused where they can be counted, a
 names. A named human answers it through the existing answer. It is recorded with the sealed literal the product
 already has for a follow-up the machine opened; no literal is minted (minting one is the founder's). A second
 refused notice on the same card is named on the same follow-up; more people refused on a notice already answered
-opens a new one. A card a human closed before the sweep refused its notice keeps its close and still gets the
-follow-up. No person, reason word or high-need mark is written for a refused person (ruling 273 stands).
-Four things are NOT in this decision's first change and are owed, each as an issue of its own: a page at any hour
-(issue 1152: the first change pages after hours only, as an open follow-up is paged today; in business hours it is
-on the operator's screen and holds the card, and nobody is paged); a recorded holding of one seat, as a last-inch
-follow-up has under DD-001, named again when that seat leaves (issue 1153: the first change names the seat in its
-seal and on the holds read and writes no holding); words of its own on the panel (issue 1154: until drafted words
-land, the panel's existing words, which are a clock's, stand over it with the raw kind, ids, word and count beside
-them); and the one refusal of the sweep that still stops a whole campus's sweep, a delivery on a channel no ruling
-covers (issue 1151).
+opens a new one. One answer answers every notice named on the follow-up, so a notice the sweep adds after the
+operator read the holds and before she answered is answered unseen: a limit of the first change, named here and not
+cured. A card a human closed before the sweep refused its notice keeps its close and still gets the follow-up. No
+person, reason word or high-need mark is written for a refused person (ruling 273 stands). Four things are NOT in
+this decision's first change and are owed, each as an issue of its own: a page at any hour (issue 1152: the first
+change pages after hours only, as an open follow-up is paged today; in business hours it is on the operator's screen
+and holds the card, and nobody is paged); a recorded holding of one seat, as a last-inch follow-up has under DD-001,
+named again when that seat leaves (issue 1153: the first change names the seat in its seal and on the holds read and
+writes no holding); words of its own on the panel (issue 1154: until drafted words land, the panel's existing words,
+which are a clock's, stand over it with the raw kind, ids, word and count beside them); and the one refusal of the
+sweep that still stops a whole campus's sweep, a delivery on a channel no ruling covers (issue 1151).
 
 **Reasons.** The Card's one question: everyone on such a notice is owed a human's check, and any one of them may be
 high-need; the machine's refusal to guess protects them only if a human is then asked. The follow-up the product
@@ -648,3 +649,296 @@ on-call, who is paged when the seal did not land; whoever later has to read what
 
 **To undo.** Restore the ask door's own reading of the card's state and its silent handling of a refusal; the
 receipt door keeps issue 1063's cure.
+
+## DD-029 · A harmed person reached through her own declaration is told the confession, and only a person with no evidence refuses it — 1 December 2026
+
+**Question.** A correction names the people a notice's wrong guidance harmed, and the confession (the apology) is
+built from real evidence of each of them. On main a named person resolves only through a current membership in the
+campus. A person the notice reached only because of her own live declaration on a place it covered (a commuter, a
+visitor or a student from another campus who relies on a lift) cannot be resolved, and naming her refuses the
+confession for everyone named with her (issue 1107, found by an independent session). Who resolves, and what does a
+refusal do?
+
+**Decision.** A named person resolves if she holds a current membership in the campus, as on main, or if she holds a
+live, unrevoked declaration on a place the corrected notice's sealed seeds reach under that notice's own release,
+ontology and depth. The declaration is judged by the step that already builds the confession's declared recipients,
+run before the refusal, so one judgment serves both and no second query is written. Every reason sealed for her is
+that step's own evidence: her declaration, the path that reached the place, and her high-need mark as the release
+rules it; nobody unnamed enters. A declaration that is revoked, on another campus, off the reach, joined only by a
+doubt-margin edge, or whose target or member reference differs from the named one only by letter case resolves no
+one; a declaration placed after the harmful notice, on a place that notice reached, does resolve. A named person
+with neither kind of evidence still refuses the whole act, which seals and writes nothing for anyone; the refusal
+counts only the people who did not resolve and names none of them. The operator's refusal keeps its counted opening
+and gains one clause, fixed word for word in the charge, saying that such a person cannot be resolved to a
+membership or to her own live declaration on a place the corrected notice reached; the charge classes it as an error
+inside approved behaviour, and no other sentence for a person or an operator changes. Owed and not in this change
+(issue 1157): a named person whose evidence is gone or never existed still refuses the act for everyone named with
+her (a membership superseded with no live declaration on the reach; a declaration revoked before the act, off the
+reach or only at the doubt margin, which includes a declaration-only person harmed by omission, whom a membership
+holder in the same place would not be refused for; a correction of a confession); and a declaration-only harmed
+person who revokes her declaration after the seal is held under `no_last_inch` with no task opened and no act that
+clears it, a state this change is the first to make reachable for a confession.
+
+**Reasons.** The ordinary notice texts her because the product treats her declaration as a reason to reach her and
+marks her among the people most at risk; when its guidance was wrong, the apology must reach her by the same
+evidence, and must not be refused for everyone named with her because of her. One judgment used twice keeps the
+confession and the notice from disagreeing about who was reached. A person with no real evidence is still refused
+rather than sealed as a guess into a row that can never change.
+
+**Who it protects.** The harmed person who relies on a place she declared and holds no membership on the campus; and
+everyone named with her, whose apology is no longer refused because of her.
+
+**To undo.** Resolve named people through memberships only and restore main's refusal clause: a declaration-only
+person again refuses the whole act, as on main before issue 1107's cure.
+
+## DD-030 · A Spanish text that says she will hurt herself is held whichever side of the verb the pronoun stands — 30 November 2026
+
+**Question.** Issue 1068's third change holds Spanish and English texts that say the sender is in danger (DD-016).
+The second change's reviewer found one more gap, on main before any of this work: the self-harm block holds "quiero
+hacerme daño" and "quitarme la vida", with the pronoun after the verb, but not "me quiero hacer daño", "me voy a
+hacer daño" or "me quiero quitar la vida", with the pronoun before it. Are the pronoun-first forms held? (Recorded
+here on 1 December 2026, a day after it was taken.)
+
+**Decision.** Yes: "me quiero hacer daño", "me voy a hacer daño" and "me quiero quitar la vida" enter the self-harm
+block in the form its neighbours have, as "me quiero matar" and "me voy a matar" already did. Every other reflexive
+entry of that block whose pronoun-last form is held gains its pronoun-first form too (for example "me quiero
+cortar", "me voy a ahorcar"), each one listed with the change. A pronoun-first form gets exactly what main gives its
+pronoun-last twin, the self-harm class's own routing included: the hold, the lane, the page, and main's English 911
+direction first, then on a fictional campus the Spanish DRAFT under its mark; no new sentence is written. Every
+entry goes on the seating docket with the false alarms measured for it, for the founder's ratification of the stems
+(ruling 23) and for the native Spanish review issue 535 owes.
+
+**Reasons.** Spanish puts the pronoun before the helping verb or attaches it to the verb; holding one form and not
+the other misses a person by her word order. The lexicon's own law keeps the noise rather than the miss ("on a
+life-safety floor, NEVER trade a false positive away for a false negative"), and ruling 14 accepts the false
+positives because a human reads every hit. DD-012's condition that each phrase be shown not to trip on a facilities
+report was withdrawn by DD-016, which keeps the false alarms; it does not bind these entries.
+
+**Who it protects.** The person who texts, in Spanish, that she wants to hurt herself or take her life; and the
+on-call, who is paged for her.
+
+**To undo.** Remove the pronoun-first self-harm entries; those texts are ordinary reports, as on main before issue
+1068's third change. Any single entry can be struck alone.
+
+## DD-031 · A retired page stays on the lane for the human it woke, and a manual path it already owed can still be recorded — 30 November 2026
+
+**Question.** DD-011 decides that closing the work beneath an on-call page retires the page, and DD-020 how a
+retired page meets DD-006. The first change that builds it (issue 1066) retires the page of a high-need follow-up
+when a named human resolves that follow-up. Four questions are left: which pages are retired now; what the human the
+page woke sees when she opens the lane, as its text told her to; whether an operator may still record a manual path
+the page already owed; and what the woken backup is told. (Recorded here on 1 December 2026, a day after it was
+taken.)
+
+**Decision.** This change retires one kind of page, a high-need follow-up's, in the name of the human who resolved
+the follow-up and in the same transaction; the other kinds keep main's behaviour, so their pages still escalate and
+reach the manual path for finished work until changes of their own retire them. The dispatch lane lists a retired
+page that had any delivery attempt or escalation record apart from the pages that wait, naming the act and the seat
+that closed its item; it stays listed until the campus's page-acknowledgement and backup-acknowledgement windows
+have run past the later of its retirement and its newest attempt, and with either window missing it stays listed
+without end; no new number is added. A manual-path record on a retired page is admitted when the page already owed
+the manual path at the moment of retirement, and is then recorded and sealed without moving the page's phase;
+otherwise it is refused. A page sealed stale or escalated before its item closed keeps its seal and its attempts,
+and stops moving from the moment of retirement. Nobody is texted to stand down. Three sentences an operator reads
+land marked DRAFT for the founder's strike, as ruling 129 asks for drafted words when a page is marked resolved: the
+refusal of an acknowledgement on a retired page, the refusal of a manual record on one, and the retired row's note,
+which says that texts already sent stay on the record, that nobody was texted to stand down, and that a closed item
+is a named human's claim, not proof that the person was reached; they use the record's word "closed" and never say
+the person was handled, reached or resolved.
+
+**Reasons.** The primary was texted and told to open the lane; she must find there what happened to the page and who
+closed the item. A manual path already owed when the item closed may be under way, and its record is the truth of
+what was done. Ruling 302: a database row does not establish that a human was told, so the note says a closed item
+is a claim and not proof.
+
+**Who it protects.** The human woken by the page, who is told what became of it; the operator running a manual path
+already owed; and the person whose follow-up the page was about, through a pager that stays believable.
+
+**To undo.** Remove the retired list and the manual record's admission on a retired page: a retired page then leaves
+the lane at once, and any manual record on it is refused. The DRAFT sentences are reverted with them.
+
+## DD-032 · A follow-up's holder is named in a fixed order, its clock never lengthens, and the lane never says the holder was told — 30 November 2026
+
+**Question.** DD-001 decides that every owed follow-up for a person the system did not reach names one human who can
+act, resolved from who holds the owning duty, with the on-call seat as the fallback, under the window the routing
+policy gives work of that urgency. Its first change (issues 1041 and 560) names a seat and lists the follow-up, and
+pages nobody. It needs the order in which seats are tried, the window when the policy names some urgency classes and
+not others, what happens when nobody can be named or the holder leaves, and what the dispatch lane may say about the
+holder. (Recorded here on 1 December 2026: the holder's order and the window were decided on 30 November, the lane's
+labels on 1 December.)
+
+**Decision.** The holder is the first of: the card's live assignee on a card that is not closed; the notice's owner
+when it is itself a console seat (for a correction, the seat that authorized it); the on-call contact; the roster's
+backup; then the campus-wide on-call and approver seats; each must be an active operator of the task's campus and
+not a shield seat. A high-need follow-up gets a holder too, and is paged only through the existing high-need arm. A
+follow-up is never refused for want of a holder: when no seat resolves it is recorded as held by nobody and its
+clock runs from its opening, a later beat names a seat once one resolves, and a holder who is no longer active or is
+now a shield seat stops holding it at once and the next seat is named. The window for a notice of a given urgency is
+the shortest of the windows the policy names for that class and for every less urgent class, each taken as the
+ungoverned fallback where the policy names none, so a more urgent notice never gets a longer window and no number is
+invented; on the fictional graph that is 5 minutes for every class, where DD-001's words alone would give urgent
+work the policy's own 15: the shorter window stands, and this entry says so because it departs from DD-001's
+wording. The deadline runs from the follow-up's opening, and naming a later holder never extends it. What the
+windows should be for routine and elevated work is not decided here: it is the orchestrator's next decision, with
+issue 1055. Owed and not in this first change: the holder's acknowledgement, the clock's page and paging the named
+holder; until they land, a holder who is signed out is told nothing. The dispatch lane shows who holds each
+follow-up and marks the signed-in seat's own; where the read serves no holder its labels are "follow-up · nobody
+holds it now" and " · listed here until a seat holds it", true whether no seat could be named, the seat named has
+left, or it is a shield seat. The lane's calm line is never shown while a follow-up is open, and no word on the lane
+says or implies that the holder was told, paged or can answer the page.
+
+**Reasons.** On main a routed notice's follow-up names a duty seat nobody can sign in as, while the screen says a
+named human is owed (DD-001). Read literally, a policy that names only the urgent window would give an urgent notice
+a longer window than a routine one. A clock that a later naming could extend would let a follow-up wait without end.
+Ruling 302: "A database row does not establish that a human was told"; the lane must not say it either, because the
+seat that holds a follow-up may not be the seat its page was sent to.
+
+**Who it protects.** The person the system did not reach, including the harmed person whose STOP withheld her
+correction (issue 560); the human who must act, who sees which follow-ups are theirs; and the operator, whose read
+named a rota.
+
+**To undo.** Remove the holding record and the lane's follow-up rows; follow-ups again show only the notice's owner,
+as on main before issue 1041's first change. It needs a migration.
+
+## DD-033 · An approval signs only the notice its approver was shown — 30 November 2026
+
+**Question.** On main a dispatcher's line typed after the approver read a draft notice is signed and sent under her
+name: the people in harm's way get words no named human reviewed, and she is misled about what she signed (issue
+493). What does an approval bind to? (Recorded here on 1 December 2026, a day after it was taken.)
+
+**Decision.** An approval binds to the exact artifact the approver reviewed. The case room serves, for a draft
+notice, the digest of what an approval would sign at that moment, and the approval must carry the digest of the
+notice she was shown. The approval recomputes the artifact under the same locks as its write and refuses a mismatch
+with one plain routine sentence; nothing is written and the notice stays a draft. An approval that carries no digest
+is refused the same way, so that a stale review cannot be signed by leaving the digest out. On a refusal her sign
+panel shows the server's sentence and re-reads the notice, so that she then reads what would be signed. The sealed
+approval's rendering hash equals the digest she sent.
+
+**Reasons.** An approval is a named human's word that these words go to these people; words she never read must not
+travel under her name. Refusing a missing digest the same way closes the gap instead of moving it to a client that
+omits the field, and the re-read keeps a refused approver from a dead end.
+
+**Who it protects.** The people the notice reaches, who get only words a named human reviewed; and the approver,
+whose signature means what she read.
+
+**To undo.** Stop requiring and comparing the digest: an approval signs the artifact as recomputed at approval, as
+on main before issue 493's cure.
+
+## DD-034 · A named dispatcher may move unacknowledged work to the right desk, and the clock already running keeps running — 30 November 2026
+
+**Question.** A report routed confidently to the wrong desk sits there unacknowledged. The operator who knows the
+right owner is refused by the routing override, which acts only on a routing exception, and the card's notice goes
+on naming the wrong desk (issue 546). May an operator move it, and what moves with it? (Recorded here on 1 December
+2026, a day after it was taken.)
+
+**Decision.** A signed-in operator with the dispatcher's seat may move a confidently routed card that nobody has
+acknowledged to another desk, with a typed reason that holds a visible character; the record names the operator, the
+reason and the new desk. The acknowledgement deadline already sealed is kept, so a card already overdue stays
+overdue and stays on the stale list. An acknowledged card, a triaged card, a card in a routing exception and a
+closed card are each refused under the card's lock, with nothing written. The new desk is checked against the graph
+release in force: an unknown desk, the same desk or another campus's desk is refused and nothing is written. The
+card's unsent draft notice names the new desk; a notice already signed or sent does not move. A work order composed
+after the move keeps the same locations as before it. Not in this change: a console button for the act, and any
+change to what an acknowledged card refuses. The change that builds this has not landed: its third review found that
+the move's seal is dated at the start of its transaction, and what follows is with the founder.
+
+**Reasons.** The people waiting on the repair should reach its owner, not wait for the stale sweep. Keeping the
+sealed deadline stays inside ruling 74's reading, and refusing acknowledged work keeps ruling 245. A notice people
+have already received under an approval is not rewritten.
+
+**Who it protects.** The person waiting on the repair; the human who must act; and the people a notice has already
+reached.
+
+**To undo.** Remove the act: a confidently routed card can then be given to another seat only by assignment, as on
+main.
+
+## DD-035 · A report re-admitted into a full window keeps its words in the quarantine's copy until the owed scrub is built — 30 November 2026
+
+**Question.** Ruling 174: when an operator re-admits a destroyed report, the quarantine row's copy of her words and
+contact is removed in the same transaction that makes her report. The first change for it (issue 517) builds that
+for a re-admission into a window with room. What of a re-admission into a window that is full, where her report
+waits in the overflow queue? (Recorded here on 1 December 2026, a day after it was taken.)
+
+**Decision.** Not in this change and owed: the scrub at the drain for the overflowed path. Until it is built, a
+re-admission that overflows leaves the quarantine row's copy of her words and contact intact, and a test pins that
+limit. Issue 517 stays open for it.
+
+**Reasons.** The change is kept to one concern so that its atomicity can be proved by a forced failure; the limit is
+pinned by a test so that it is not forgotten.
+
+**Who it protects.** The reporter whose destroyed report is re-admitted into a full window, by naming that her words
+still sit in a row her report's shred does not reach.
+
+**To undo.** Nothing is built by this entry; building the scrub at the drain ends it.
+
+## DD-036 · A page opened by a link that is its own key is never framed, indexed or scripted — 1 December 2026
+
+**Question.** Three kinds of page open by a link that is itself the key, with no sign-in: the reporter's "did the
+fix hold?" ask, her receipt (whose link can file a contest in her name, ruling 261) and the email opt-out (ruling
+116). On main whoever holds such a link can show her genuine page inside a page of their own beside forged
+instructions, a link posted in public can be indexed, and nothing on these pages forbids a script or an outside load
+(issue 1112, found by an independent session); the notice page and the ask door already refuse all three. What do
+these pages send?
+
+**Decision.** Every HTML answer of these doors carries the ask door's six protective headers: the ride-back page and
+its thanks page, her receipt's page and an un-anchored appeal's own page, the contest's answers, the receipt's
+refusal and outage pages, the refusal of an appeal whose receipt is not hers, and both opt-out pages. Their forms
+may post only to their own origin, and the notice page keeps exactly the six headers it has, its stricter form rule
+included. No page loads a script, stylesheet, image or frame, every form still posts to its own path so her buttons
+still work, and no body, sentence, status or route changes. Within each door every refusal stays identical to every
+other, headers included. Not in this change: the console's shell (issue 1061), including the shell served at her
+link's path plus a slash or a deeper segment; the JSON refusals and the answers the framework makes itself, which
+stay as on main; and one path-wide policy over every capability door, which is a later change of its own.
+
+**Reasons.** A link that is its own key travels: framing lets a stranger borrow the page's authority, and indexing
+puts her report's status, her words and the buttons that act in her name in front of strangers. One policy, copied
+from the ask door, cannot drift between doors.
+
+**Who it protects.** The reporter and the member whose link is forwarded or leaks; and every person who receives a
+campus email with its opt-out link.
+
+**To undo.** Return these pages to the three headers they send on main.
+
+## DD-037 · A press with no visible words gets the refusal page with the safety line, and every page of the ask door has one heading — 1 December 2026
+
+**Question.** At the ask door, a press of "send this as a report" whose words hold only spaces or invisible
+characters passes the form's check and then fails inside the intake, so she gets a plain-text error with no safety
+line and no heading; and a queued report's page has no heading, though a person using a screen reader moves to the
+heading first (issue 1113, found by an independent session). What does she get?
+
+**Decision.** Such a press is refused before filing, with the door's existing refusal page and its existing
+sentence, judged by the same rule the intake applies, and never reaches a crash. Every page of the door that carries
+guidance gets its title and its lead from one composer, so that the element right after the safety line is the
+page's only heading and says what its title says. No sentence changes: a page without guidance takes the existing
+DRAFT heading with its mark, and nothing is added that could turn a page without its heading into an error. The
+door's page for a campus that is not fictional keeps the safety line alone, as on main. Not in this change: the
+ride-back pages, and the parts of the door issue 1077 is changing; the words of the press's pages (issue 1127).
+
+**Reasons.** The page she needs must always render, with the safety line first. Ruling 347 raises the accessibility
+floor to WCAG 2.2 AA; a rule copied by hand at each branch was forgotten once, and one composer cannot be.
+
+**Who it protects.** The person whose press carries nothing visible or is made outside the door's button; and the
+person using a screen reader.
+
+**To undo.** Let such a press reach the intake and rebuild each page by hand, as on main.
+
+## DD-038 · Every act on a console row is named by its row, except where the console cannot yet tell rows apart — 1 December 2026
+
+**Question.** On five console screens every row's controls carry the same names, so an operator who uses a screen
+reader hears the act but not the page, request or notice it lands on, and each act is sealed in her name and cannot
+be taken back (issue 1090, found by an independent session; issue 1043 cured the last-inch screen alone). How are
+the controls named, and what waits?
+
+**Decision.** Every control inside a row is named by its row's own shown identity first, with its existing label
+kept whole after it, and described by its row's own description, by reference to text the row already renders. No
+word is added, changed or made visible, and her typed words never become a control's name. Single controls stay as
+they are, and which seat is offered which act stays as on main (DD-006). Not in this change: the case room's sign
+and refuse controls, which wait for issue 493 and are not named by their notice until then; and rows that render
+identically, which stay as they are (issue 1128).
+
+**Reasons.** An act done on the wrong row stops a page while its person is unanswered, gives one person's record
+request another's answer, or signs, refuses or ends a notice to many people in error. Ruling 347 raises the
+accessibility floor to WCAG 2.2 AA; telling identical rows apart would need words that do not exist yet.
+
+**Who it protects.** The operator who uses a screen reader; and the people her acts land on.
+
+**To undo.** Remove the references; the controls return to their shared names, as on main.
