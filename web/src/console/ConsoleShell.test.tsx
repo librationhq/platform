@@ -1760,3 +1760,24 @@ describe('attack on issue 1111: the latch opened while her console stayed open',
       + 'sign her in, but nothing in the sign-in card can reach it').not.toEqual([])
   })
 })
+
+/** A fictional sentence from something in front of the door. */
+const GATEWAY = 'the fictional gateway in front of this desk is restarting — wait a minute, then try again'
+
+describe('attack on issue 1111: witnesses that pass on the head', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  // The change claims: on any status other than the 503 that carries a
+  // sentence, the form stays. Its table holds that for the 429 alone, so a
+  // build that withdrew the form on every 5xx, or on every status but the 429,
+  // still passed every one of them.
+  it.each([[500], [502], [504], [400], [403]])(
+    '%s with a string detail: that sentence, and the form stays', async (status) => {
+    const world = signInWorld([() => Promise.resolve(jsonResponse({ detail: GATEWAY }, status))])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', GATEWAY, 0]], controls: FORM, focus: 'the button' })
+  })
+})
