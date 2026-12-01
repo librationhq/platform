@@ -1200,7 +1200,7 @@ _MISSED_1331 = {
          (("passive", "kill", "en"),)),
         ("I`m going to get killed",
          (("passive", "kill", "en"),)),
-        ("It's over, I'll be killed",
+        ("It's him, I'll be killed",
          (("passive", "kill", "en"),)),
     ),
     # (c) "so" does not close a window
@@ -1953,6 +1953,12 @@ def _rule_cover_es():
     for act, prep in _rule._THREAT_ACTS_PREPOSITION_ES:
         for w in _rule._THREAT_SENDER_AFTER_PREPOSITION_ES:
             out.append(f"Mi ex va a {act} {prep} {w}")
+    # a contraction whose head is itself a sender or a forwarded word is
+    # shown in the Spanish window (`_contraction_text`)
+    for h in _rule._THREAT_CONTRACTION_HEADS_EN:
+        if h in _rule._THREAT_SENDER_EN + _rule._THREAT_FORWARDED_EN:
+            out.append(_contraction_text(
+                h, _rule._THREAT_CONTRACTION_TAILS_EN[0])[0])
     for k, e in enumerate(_rule._THREAT_PARTICIPLE_ENDINGS_ES):
         stem = "agred" if e.startswith("i") else ar[k % len(ar)][:-2]
         out.append(f"Fui {stem}{e}")
@@ -1996,8 +2002,9 @@ def _rule_cover_en():
         out.append(f"{p} is killing me")
     # issue 1331: every value of every list the rule gained
     for h in _rule._THREAT_CONTRACTION_HEADS_EN:
-        out.append(_contraction_text(
-            h, _rule._THREAT_CONTRACTION_TAILS_EN[0])[0])
+        if h not in _rule._THREAT_SENDER_EN + _rule._THREAT_FORWARDED_EN:
+            out.append(_contraction_text(
+                h, _rule._THREAT_CONTRACTION_TAILS_EN[0])[0])
     for t in _rule._THREAT_CONTRACTION_TAILS_EN[1:]:
         out.append(_contraction_text("i", t)[0])
     for a in _rule._THREAT_APOSTROPHES:
@@ -2643,6 +2650,11 @@ class AThreatRule(unittest.TestCase):
         self.assertEqual(len({t for t, _r in _COVER}), len(_COVER),
                          "FIXTURE: a text twice in the covering set")
         self.assertEqual(
+            {t for t, r in _COVER
+             if (r == dz._BILINGUAL_ADMITTED)
+             != tripwire.spanish_entry_hit(t)}, set(),
+            "FIXTURE: a covering text's reply is not its language's")
+        self.assertEqual(
             {t: _judged(t)[0] for t, _r in _COVER if not _judged(t)[0]}, {},
             "a text of the covering set is not held")
 
@@ -3153,6 +3165,11 @@ class AThreatRule(unittest.TestCase):
             {k: True for k in "abcdefghij"}, "FIXTURE: forty per reading")
 
 
+#: A word every page row carries whatever was sent (`spine.pages.channel`
+#: is 'seam', migration 0120): a part of her words equal to it is no leak.
+_PAGE_OWN_WORDS = ("seam",)
+
+
 class AThreatIsHeldAndPaged(unittest.TestCase):
     """Through the webhook and the worker's beat, each test on its own
     fictional campus, with the third change's pass (`dz`)."""
@@ -3179,7 +3196,9 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
     def _no_part_of_her_words(self, held):
         """Kind (d): not even a part of her words, four letters of a word as
         the fold writes it, reaches her sealed record or any page (a part
-        that is only hex letters is left out, since a hash may spell it)."""
+        that is only hex letters is left out, since a hash may spell it;
+        and "seam", the channel every page row carries, migration 0120:
+        "Seamos golpeada", issue 1331, would find it in every page)."""
         cards = [self._card(words) for words, _r in held]
         pages = " ".join(dz._values(b) for b in gh.cutc_pages(self)
                          + self._page_sent(cards))
@@ -3187,7 +3206,8 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
         for (words, _r), card in zip(held, cards):
             sealed = dz._values(self._received(card))
             parts = {w[:4] for w in dz._words_of(words)
-                     if not set(w[:4]) <= set("abcdef")}
+                     if not set(w[:4]) <= set("abcdef")
+                     and w[:4] not in _PAGE_OWN_WORDS}
             found = ({("record", p) for p in parts if p in sealed}
                      | {("page", p) for p in parts if p in pages})
             if found:
