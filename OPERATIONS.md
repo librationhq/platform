@@ -56,8 +56,8 @@ a database container. Measure again on a new machine and replace these two numbe
 ## What reaches the founder
 
 - A wall (the law, section 2), or what its section 9 keeps his: one framed decision, your recommendation first.
-- A reviewer's finding still disputed after one answer, or a mark the law's section 4 does not let stand: the
-  same. (After three rounds the approver seat chooses, on your proposal: `REVIEW.md`, Rounds.)
+- A change that three rounds did not settle, a reviewer's finding still disputed after one answer, or a mark the
+  law's section 4 does not let stand: the same.
 - A change that would loosen a rule: one weekly docket, giving for each what the rule caught, its measured cost,
   how to undo the change, and a first and second recommendation (his answer 19 of 1 December 2026). No rule is
   ever changed through a brief or a tool.

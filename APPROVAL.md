@@ -49,9 +49,6 @@ approval job's summary says so each time it judges.
    refuse it; it waits for his weekly docket (`OPERATIONS.md`; his answer 19 of 1 December 2026).
 8. **The description** says what changed, why, how it was verified and how to undo it, and states its limits.
 
-**After round three** (`REVIEW.md`, Rounds) you choose between a fourth round, a split and a redesign; a fourth
-round only when the reviewer's account names one cure for every remaining blocking finding.
-
 **Refuse** when any line fails: say which, and what would cure it. Never approve on a condition. A refusal is
 recorded as a status too. `road` judges again only when the pull request changes: after a refusal that follows a
 grant, add a line that names it to the description. Whoever merges reads the head's newest `approval` status

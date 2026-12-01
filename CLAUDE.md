@@ -50,13 +50,9 @@ Unsure whether a wall applies: it applies.
 6. When the checks are green, merge (through the merge queue where the repository has one). Ask for CI's answer
    with your tool's own wait; never a busy loop.
 7. A finding from the attacker arrives as a failing test, on your change or on a branch of its own. Make it pass,
-   or send it back once with your reason. After three rounds, stop: the orchestrator proposes, and the approver
-   seat chooses within thirty minutes a split, a redesign or, only when every remaining blocking finding has one
-   named cure, a fourth round by a reviewer who judged no earlier round (`REVIEW.md`, Rounds; never a fifth
-   round). A part, a split, a redesign or a successor of a change with a blocking finding, however named, names
-   that change in its description and carries, unmarked and with no assertion changed, every blocking finding's
-   test that drives what it carries. When the verdict is posted, add a line that names it to the pull request's
-   description: that edit makes the `road` check judge again.
+   or send it back once with your reason. After three rounds, stop and split the change, or bring the founder one
+   framed decision with your recommendation first. When the verdict is posted, add a line that names it to the
+   pull request's description: that edit makes the `road` check judge again.
 
 Fictional data only (`example.edu`, `555-01xx`). Never print a key, and never a person's data: a finding about it names
 its class and its cure, never the value. Write evidence, not assurances: the command
