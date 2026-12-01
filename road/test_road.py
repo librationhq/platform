@@ -27,8 +27,7 @@ WALLS = {
                   "road/scan.py", "road/trust.py",  # what the rule programs import: closed under import (below)
                   ".claude/**", "**/.claude/**", "**/.mcp.json", "**/.codex/**",  # a harness's settings (#959)
                   "**/.agents/**", "**/GEMINI.md", "**/.gemini/**", "**/.cursorrules", "**/.vscode/mcp.json",
-                  ".github/copilot-instructions.md", ".github/instructions/**", ".github/agents/**",
-                  ".github/prompts/**", ".github/skills/**",
+                  "PLATFORM_UPDATE_FORMAT.md", "exchange/FLOOR-ENUMERATIONS.md",  # keeper-owned (#480/#672, #476/#676)
                   "road/runner/**",  # the protected runner's folder, named on its own line: his
                   "road/**",  # and everything else under road/: his, all of it (the second attack, A2.1 and C4)
                   ".github/workflows/**"],  # every workflow file (line B, B-1): until the organisation rule requires
@@ -49,9 +48,8 @@ WALLS = {
                    T + "test_prompts.py",
                    T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py"],
     "FLOOR-TEST": ["db/apply_harness.py", "web/src/review_response_words.json", "web/src/founder-browser-text-pins.test.tsx",
-                   "README.md", "PLATFORM_UPDATE_FORMAT.md",
-                   "exchange/DERIVED-FLOORS-PACKET-r2.md", "exchange/AC-14-DERIVED-SPECIFICATION-r3.md",
-                   "exchange/FLOOR-ENUMERATIONS.md"] + [
+                   "README.md",
+                   "exchange/DERIVED-FLOORS-PACKET-r2.md", "exchange/AC-14-DERIVED-SPECIFICATION-r3.md"] + [
         T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
                         "test_policy_floors.py", "test_schema_immutability.py",
                         "test_review_response_words.py",
@@ -190,8 +188,6 @@ HANDED_OVER = (".github/**", "evals/run_evals.py", "evals/check_pins.py", "evals
                "db/apply_harness.py", T + "test_appeal_permanence.py", T + "test_fictional_register.py",
                T + "test_policy_floors.py", T + "test_schema_immutability.py")
 NOT_HANDED_OVER = (".github/workflows/**", ".github/workflows", ".github/CODEOWNERS",
-                   ".github/copilot-instructions.md", ".github/instructions/**", ".github/agents/**",
-                   ".github/prompts/**", ".github/skills/**",
                    "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md",
                    "**/.claude/**", "**/.mcp.json", "**/.codex/**",
                    "**/.agents/**", "**/GEMINI.md", "**/.gemini/**", "**/.cursorrules", "**/.vscode/mcp.json",
@@ -271,7 +267,7 @@ class TheMap(unittest.TestCase):
                 self.assertTrue({"founder", "approval"} & set(tier.NEEDS[klass]), klass)
         self.assertEqual(set(WALLS), {k for k, v in tier.NEEDS.items() if "founder" in v or "approval" in v})
         self.assertEqual(sorted(r["glob"] for r in M["rules"] if r["class"] == "FLOOR"), sorted(FLOOR))
-        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 18))
+        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 16))
         self.assertFalse([r["glob"] for r in M["rules"] if r["retired"] and (r["class"] in WALLS or r["class"] == "FLOOR")])
 
     def test_the_files_that_say_who_must_approve_are_closed_under_import(self):
@@ -436,7 +432,7 @@ class OnePath(unittest.TestCase):
         (".github/.codex/config.toml", SAF, "WALL-RULE"),
         ("road/x/.claude/settings.json", SAF, "WALL-RULE"),
         ("docs/mcp.json", SA, "UNKNOWN"),  # a file that only looks like it: not a wall; unknown, so the full weight
-        # #567 (#993) harness settings and GitHub Copilot instruction/agent/prompt/skill paths stay founder-owned
+        # #567 (#993) harness settings stay founder-owned
         (".agents/skills/run.md", SAF, "WALL-RULE"),
         ("packages/spine/.agents/config.toml", SAF, "WALL-RULE"),
         ("GEMINI.md", SAF, "WALL-RULE"),
@@ -447,11 +443,6 @@ class OnePath(unittest.TestCase):
         ("packages/spine/.cursorrules", SAF, "WALL-RULE"),
         (".vscode/mcp.json", SAF, "WALL-RULE"),
         ("web/.vscode/mcp.json", SAF, "WALL-RULE"),
-        (".github/copilot-instructions.md", SAF, "WALL-RULE"),
-        (".github/instructions/python.instructions.md", SAF, "WALL-RULE"),
-        (".github/agents/reviewer.agent.md", SAF, "WALL-RULE"),
-        (".github/prompts/triage.prompt.md", SAF, "WALL-RULE"),
-        (".github/skills/audit/SKILL.md", SAF, "WALL-RULE"),
         ("evals/run_evals.py", SAP, "WALL-CHECKS"),
         ("3_Engineering.md", F, "WALL-LAW"),
         ("GOAL.md", F, "WALL-LAW"),
@@ -461,9 +452,9 @@ class OnePath(unittest.TestCase):
         ("PRODUCT_RULINGS.md", SP, "WALL-WORDS"),  # the founder's product rulings, word for word
         ("product_rulings.md", SP, "WALL-WORDS"),
         ("docs/PRODUCT_RULINGS.md", (), "PROSE"),
-        ("PLATFORM_UPDATE_FORMAT.md", SAP, "FLOOR-TEST"),
-        ("PLATFORM_UPDATE_FORMAT.MD", SAP, "FLOOR-TEST"),
-        ("platform_update_format.MD", SAP, "FLOOR-TEST"),
+        ("PLATFORM_UPDATE_FORMAT.md", SAF, "WALL-RULE"),
+        ("PLATFORM_UPDATE_FORMAT.MD", SAF, "WALL-RULE"),
+        ("platform_update_format.MD", SAF, "WALL-RULE"),
         ("README.md", SAP, "FLOOR-TEST"),
         ("readme.md", SAP, "FLOOR-TEST"),
         ("README.MD", SAP, "FLOOR-TEST"),
@@ -474,8 +465,8 @@ class OnePath(unittest.TestCase):
         ("exchange/DERIVED-FLOORS-PACKET-r2.MD", SAP, "FLOOR-TEST"),
         ("exchange/AC-14-DERIVED-SPECIFICATION-r3.md", SAP, "FLOOR-TEST"),
         ("exchange/AC-14-DERIVED-SPECIFICATION-r3.MD", SAP, "FLOOR-TEST"),
-        ("exchange/FLOOR-ENUMERATIONS.md", SAP, "FLOOR-TEST"),
-        ("exchange/FLOOR-ENUMERATIONS.MD", SAP, "FLOOR-TEST"),
+        ("exchange/FLOOR-ENUMERATIONS.md", SAF, "WALL-RULE"),
+        ("exchange/FLOOR-ENUMERATIONS.MD", SAF, "WALL-RULE"),
         ("web/src/review_response_words.json", SAP, "FLOOR-TEST"),
         ("web/src/founder-browser-text-pins.test.tsx", SAP, "FLOOR-TEST"),
         (T + "test_review_response_words.py", SAP, "FLOOR-TEST"),
