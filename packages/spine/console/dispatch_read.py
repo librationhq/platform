@@ -6,8 +6,9 @@ name on every act (acknowledge page · assign · acknowledge assignment);
 locked in the same breath."** This module is the READ half of that lane —
 the two ledgers a named human answers, surfaced together:
 
-  * every OPEN `spine.pages` row (0120/0121; unacknowledged and not retired,
-    issue #1066) — a page the lane sent and nobody has answered yet, stale-marked ones FIRST because a page whose
+  * every OPEN `spine.pages` row (0120/0121; not acknowledged nor retired,
+    #1066) — a page the lane sent and nobody has answered yet, stale-marked
+    ones FIRST because a page whose
     own ack clock ran out is the debt daylight does not forgive
     (`paging.py`'s window-blind stale arm), then the longest-waiting;
   * every `spine.assignment_states` row still in `assigned` (0007 + 0049)
