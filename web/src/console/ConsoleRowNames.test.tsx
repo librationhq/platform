@@ -178,6 +178,7 @@ function lane(): OpenDispatch {
                   assignment(THEIRS_1, CARD_3, 'facilities-day'),
                   assignment(THEIRS_2, CARD_4, 'facilities-day')],
     follow_ups: [followUp(ESC_1, DRAFT_1), followUp(ESC_2, DRAFT_1)],
+    retired: [],
   }
 }
 type Request = Record<string, unknown> & { request_id: string; reference: string }
@@ -715,7 +716,8 @@ describe('issue 1090: every control in a row is named by the row it acts on', ()
     w.reads = { ...r,
       escalations: r.escalations.slice(1), quarantined: r.quarantined.slice(1),
       dispatch: { pages: r.dispatch.pages.slice(1), follow_ups: r.dispatch.follow_ups.slice(1),
-                  assignments: r.dispatch.assignments.filter((a) => !firsts.has(a)) },
+                  assignments: r.dispatch.assignments.filter((a) => !firsts.has(a)),
+                  retired: r.dispatch.retired },
       requests: { ...r.requests, requests: r.requests.requests.slice(1),
                   floods: r.requests.floods.slice(1) },
       holds: { ...r.holds, unserved: r.holds.unserved.slice(1),
