@@ -64,6 +64,20 @@ const WEIGHT = {
   bulk: 'Gives every marked request with no answer yet, except those you passed on, the class not a record request, sealed once in your name.',
 }
 
+/** WHICH REQUEST OR FLOOD AN ACT LANDS ON, in the accessibility tree (issue
+ *  1090). A seat moving by control hears its name and its description, never
+ *  the request above it, so with two requests every choice, hold and confirm
+ *  step read alike, and one person's request could carry another's answer.
+ *  Each control is NAMED by what its row already shows as its identity
+ *  (`name`: a request's reference, a flood's line), then its own label, and
+ *  DESCRIBED by the request's reference line (`description`; a flood has
+ *  none), then the weight-note it already named. `act` is the hold's own id;
+ *  its confirm step and Confirm are named over Confirm's own text. Ids only,
+ *  keyed by the request or the flood: no new words, and never her words, the
+ *  tripwire line or the flood line. */
+type Named = { act: string; name: string; description?: string }
+const requestIds = (id: string) => ({ ref: `request-ref-${id}`, line: `request-line-${id}` })
+
 /** THE CEREMONY, SHARED BY THIS PANEL'S FOUR ACTS: the `Holds.tsx` shape,
  *  one local component so a second dialect is impossible on this surface,
  *  with the second route of issue 961 beside the hold. The hold behaves as
@@ -80,9 +94,9 @@ const WEIGHT = {
  *  again. The step names what it will record (`records`, the panel's own
  *  label for the chosen class), above Confirm. */
 function HoldToSign(
-  { ready, label, small, weight, records, onCommit }:
+  { ready, label, small, weight, records, named, onCommit }:
   { ready: boolean; label: string; small: string; weight: string
-    records?: string; onCommit: () => Promise<unknown> | void },
+    records?: string; named: Named; onCommit: () => Promise<unknown> | void },
 ) {
   const weightId = useId()
   const [holding, setHolding] = useState(false)
@@ -140,10 +154,12 @@ function HoldToSign(
       close(true)
     }
   }
+  const confirmId = `${named.act}-confirm`
   return <div className="actrow">
-    <button type="button" ref={control}
+    <button type="button" ref={control} id={named.act}
       className={`fill signhold${holding ? ' holding' : ''}`}
-      disabled={!ready} aria-describedby={weightId}
+      disabled={!ready} aria-labelledby={`${named.name} ${named.act}`}
+      aria-describedby={named.description ? `${named.description} ${weightId}` : weightId}
       onPointerDown={start} onPointerUp={stop} onPointerLeave={stop}
       onPointerCancel={stop}
       onClick={() => {
@@ -164,7 +180,8 @@ function HoldToSign(
       <span className="holdring" data-safety-motion aria-hidden="true" />
     </button>
     <span className="wnote" id={weightId}>{weight}</span>
-    {confirming && <div role="group" aria-label={CONFIRM(label)} tabIndex={-1}
+    {confirming && <div role="group" aria-labelledby={`${named.name} ${confirmId}`}
+      aria-describedby={named.description} tabIndex={-1}
       ref={stepRef} className="confirmstep"
       onKeyDown={(ev) => {
         if (ev.key === 'Escape') { ev.preventDefault(); close(true) }
@@ -175,7 +192,9 @@ function HoldToSign(
       }}>
       <small>{small}</small>{' '}
       {records && <p className="wnote">{records}</p>}
-      <button type="button" disabled={sending} onClick={() => { void confirm() }}>
+      <button type="button" id={confirmId} aria-labelledby={`${named.name} ${confirmId}`}
+        aria-describedby={named.description} disabled={sending}
+        onClick={() => { void confirm() }}>
         {CONFIRM(label)}</button>{' '}
       <button type="button" onClick={() => { close(true) }}>{CANCEL}</button>
     </div>}
@@ -221,15 +240,20 @@ function valid(v: unknown): v is Listing {
 function AnswerAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
   const [choice, setChoice] = useDraft(`record-answer:${r.request_id}`)
   const answer = useAct(setChoice)
+  const ids = requestIds(r.request_id)
+  // the label's own word is its own element, so the choice box is never in
+  // its own name (the box sits inside the label)
   return <>
-    <label>Answer{' '}
-      <select value={choice} onChange={e => { setChoice(e.target.value) }}>
+    <label><span id={`answer-label-${r.request_id}`}>Answer</span>{' '}
+      <select value={choice} aria-labelledby={`${ids.ref} answer-label-${r.request_id}`}
+        aria-describedby={ids.line} onChange={e => { setChoice(e.target.value) }}>
         <option value="">Choose an answer</option>
         {CLASSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
     <HoldToSign ready={!!choice} label="Hold to record this answer" weight={WEIGHT.answer}
       records={CLASSES.find(([v]) => v === choice)?.[1]}
       small={`answered by ${by(seat)} · sealed`}
+      named={{ act: `answer-${r.request_id}`, name: ids.ref, description: ids.line }}
       onCommit={() => act(
         `/api/console/record-requests/${r.request_id}/answer`,
         { answer_class: choice }, `Answer recorded for ${r.reference}.`, answer)} />
@@ -244,14 +268,17 @@ function PassAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
   // invisible characters. Here the reason is a closed choice, so the
   // predicate is true exactly when one is chosen.
   const ready = hasVisibleCharacter(reason)
+  const ids = requestIds(r.request_id)
   return <div>
-    <label>Reason to pass{' '}
-      <select value={reason} onChange={e => { setReason(e.target.value) }}>
+    <label><span id={`pass-label-${r.request_id}`}>Reason to pass</span>{' '}
+      <select value={reason} aria-labelledby={`${ids.ref} pass-label-${r.request_id}`}
+        aria-describedby={ids.line} onChange={e => { setReason(e.target.value) }}>
         <option value="">Choose a reason</option>
         {REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
     <HoldToSign ready={ready} label="Hold to pass to the backup" weight={WEIGHT.pass}
       small={`passed by ${by(seat)} · reason required · sealed`}
+      named={{ act: `pass-${r.request_id}`, name: ids.ref, description: ids.line }}
       onCommit={() => act(
         `/api/console/record-requests/${r.request_id}/pass`,
         { reason }, `Request ${r.reference} passed to the backup.`, answer)} /></div>
@@ -260,15 +287,17 @@ function PassAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
 function FloodActs({ f, act, seat }: { f: Flood; act: Act; seat: Seat }) {
   const answer = useAct()
   return <div className="card esccard">
-    <p>Flood {f.reference}: {f.marked} requests marked, {f.unanswered} with no answer yet.</p>
+    <p id={`flood-line-${f.flood_id}`}>Flood {f.reference}: {f.marked} requests marked, {f.unanswered} with no answer yet.</p>
     <HoldToSign ready label="Hold to close the flood" weight={WEIGHT.close}
       small={`closed by ${by(seat)}`}
+      named={{ act: `flood-close-${f.flood_id}`, name: `flood-line-${f.flood_id}` }}
       onCommit={() => act(
         `/api/console/record-requests/floods/${f.flood_id}/end`,
         { answer_all_not_a_record_request: false }, `Flood ${f.reference} closed`, answer)} />{' '}
     <HoldToSign ready weight={WEIGHT.bulk}
       label="Hold to close the flood and answer every marked request with no answer yet: not a record request"
       small={`answered by ${by(seat)} · sealed`}
+      named={{ act: `flood-bulk-${f.flood_id}`, name: `flood-line-${f.flood_id}` }}
       onCommit={() => act(
         `/api/console/record-requests/floods/${f.flood_id}/end`,
         { answer_all_not_a_record_request: true }, `Flood ${f.reference} closed`, answer)} />
@@ -278,8 +307,9 @@ function FloodActs({ f, act, seat }: { f: Flood; act: Act; seat: Seat }) {
 function Item({ r, act, canPass, seat }:
   { r: Request; act: Act; canPass: boolean; seat: Seat }) {
   const members = Array.isArray(r.folded) ? r.folded : []
+  const ids = requestIds(r.request_id)
   return <article className="card esccard" aria-label={`Request ${r.reference}`}>
-    <p>Reference <span className="mono">{r.reference}</span>
+    <p id={ids.line}>Reference <span className="mono" id={ids.ref}>{r.reference}</span>
       {r.state !== undefined && <> · {STATES[r.state] || r.state}</>}
       {r.age_minutes !== undefined && <> · asked {r.age_minutes} minutes ago</>}</p>
     {r.tripwire && <p>Her words tripped the emergency wire. No report was filed from them.</p>}
