@@ -22,7 +22,7 @@ from fastapi.datastructures import DefaultPlaceholder
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
 from fastapi.testclient import TestClient
-from starlette.routing import Mount, Route, get_route_path
+from starlette.routing import Host, Mount, Route, get_route_path
 
 from packages.spine import record_requests, ride_back
 from packages.spine.api import app as api
@@ -152,8 +152,8 @@ def _collect_html_routes(
             methods = {m for m in (route.methods or ("GET",)) if m != "HEAD"} or {"GET"}
             for method in methods:
                 routes.add((method, full_path))
-        elif isinstance(orig, Mount):
-            mount_path = _join_route_path(prefix, route.path or "")
+        elif isinstance(orig, (Mount, Host)):
+            mount_path = _join_route_path(prefix, route.path or "") if isinstance(orig, Mount) else prefix
             sub_app = getattr(orig, "app", None)
             sub_routes = getattr(orig, "routes", None)
             if sub_routes:

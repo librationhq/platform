@@ -294,10 +294,10 @@ async function loadAuditPage(session, file, html, width, dark) {
     features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }],
   })
   const url = pathToFileURL(file).href
-  const { errorText, frameId } = await session('Page.navigate', { url })
+  const { errorText, frameId, loaderId } = await session('Page.navigate', { url })
   if (errorText) throw new Error(errorText)
   await pollPage(session, `location.href === ${JSON.stringify(url)} && document.readyState === "complete"`)
-  return frameId
+  return { frameId, loaderId }
 }
 
 async function pollPage(session, expression) {
@@ -376,9 +376,22 @@ async function auditServer(pages, reportRules) {
       for (const width of [1280, 320]) {
         try {
           const file = join(directory, `page-${rows.length}.html`)
-          const frameId = await loadAuditPage(session, file, html, width, false)
-          const resource = await session('Page.getResourceContent', { frameId, url: pathToFileURL(file).href })
-          const bytes = Buffer.from(resource.content, resource.base64Encoded ? 'base64' : 'utf8')
+          const { frameId, loaderId } = await loadAuditPage(session, file, html, width, false)
+          let bytes
+          if (loaderId) {
+            try {
+              const response = await session('Network.getResponseBody', { requestId: loaderId })
+              if (typeof response?.body === 'string') {
+                bytes = Buffer.from(response.body, response.base64Encoded ? 'base64' : 'utf8')
+              }
+            } catch {
+              // Fall back to Page.getResourceContent when Network does not retain the body.
+            }
+          }
+          if (!bytes) {
+            const resource = await session('Page.getResourceContent', { frameId, url: pathToFileURL(file).href })
+            bytes = Buffer.from(resource.content, resource.base64Encoded ? 'base64' : 'utf8')
+          }
           const sha256 = createHash('sha256').update(bytes).digest('hex')
           const { executionContextId } = await session('Page.createIsolatedWorld', { frameId, worldName })
           const { result, exceptionDetails } = await session('Runtime.evaluate', {
