@@ -479,6 +479,27 @@ instead of being counted as told; the stranger, who is not sent another person's
 **To undo.** Let the drive send a waiting row to its frozen address whenever her roster holds any contact for that
 channel.
 
+**Corrected, 1 December 2026, by Buildout. This is not a strike by the founder: it is Buildout's correction of its
+own entry.** This entry misread the founder's ruling 7 of 2 September 2026, which reads (`PRODUCT_RULINGS.md` line
+682): "the roster's word wins at the drive: re-resolve the live contact; none → withhold `no_endpoint` with the
+mint's own seal; the last-inch task opens." The ruling does not keep a waiting row's frozen address as the record of
+what was minted; it re-resolves her live contact at the drive. Buildout's question 15 to him on the morning of
+1 December repeated the misreading. Told so and asked again, he selected "Ruling 7, plus a check (Recommended)" (his answer 26, which
+replaces answer 15; Buildout's record of his answers on issue 563, not yet in `PRODUCT_RULINGS.md`), whose option
+text reads: "Every held notice, in every band, goes to her current contact on the roster at the moment of sending,
+as you ruled on 2 September; nothing goes to the replaced number. Added beside it: for an emergency notice the named
+human's follow-up still opens so that someone confirms she was reached (what you selected this morning), and the
+record says the address changed while the notice waited. Cost: a roster mistake sends her notice and its link to a
+wrong number, which is the same exposure every notice written after the change already has." What this entry decided
+about the replaced address, that nothing is sent to it in any band, the emergency band included, stands, as part of
+his ruling and no longer as a decision of Buildout's. Its sentence that delivering the notice to her new address
+"would reopen the founder's words that the row's frozen address is the record of what was minted" is WITHDRAWN: no
+such words of his exist. With it falls the withholding of such a row as "no endpoint": under ruling 7 a replaced
+address is re-resolved to her current contact, and "no endpoint" is for a roster that holds none. The words this
+entry's reasons give as ruling 7's purpose ("no message to a number the institution says is no longer the person's")
+are not found in `PRODUCT_RULINGS.md`. The change that built this entry (pull request 1146) is rebuilt under issue
+1086 as ruling 7 and his answer 26 say.
+
 ## DD-023 · A lowered cap stops a send that is under way — 1 December 2026
 
 **Question.** An operator lowers a notice's blast-radius cap to stop a send reaching too many people. The last
@@ -500,6 +521,29 @@ to the same order.
 **Who it protects.** The people beyond the cap, who must not be messaged; the operator, whose stop order stops.
 
 **To undo.** Read the cap only where main reads it today.
+
+**Corrected, 1 December 2026, by Buildout. This is not a strike by the founder: it is Buildout's correction of its
+own entry.** This entry's premise about the approver's clock was wrong. Read on main `78fac82c` (by reading the
+code, no test run): only an apology, the message to people the product's guidance harmed, carries a clock while it
+waits to be sent, and the seat that posts it chooses that clock; an ordinary approval takes no clock, and an
+ordinary notice is given one only at the move that starts its sending. Main already refuses an approved notice whose
+clock has passed, at the claim and again at the check before the wire, and no row is handed to a provider after the
+clock today, in the race or otherwise. The second half of issue 1100 is therefore not put to the founder: his
+rulings already settle it. Ruling 130 of 30 September 2026 (`PRODUCT_RULINGS.md` line 733): "A stale approval can
+never fly late." Ruling 154 of 30 September 2026 (line 1100): "The law as it stands refuses re-confessing the same
+correction, so a new apology needs a new correction. The page tells the named human on call plainly that a new
+correction is needed, and ruling 131's last-inch task sends a human to the harmed person. One mechanism for
+apologies; no apology ever goes out on a stale approval." Ruling 183 of 1 October 2026 (line 1110): "a last-inch
+task for every harmed person the machine could not reach, whatever the record says, with the reason named." It is
+built as ruled, with the ending those rulings name: an apology whose clock passes before any of it was sent ends on
+its own clock and is recorded as never sent, not as dispatched; the on-call is paged that a new correction is
+needed; each harmed person not reached gets a named human's follow-up under a true reason; and the same correction
+is not apologised for again. No fix of the clock alone (a clock check in the wire authorization or in the dispatch
+move) is briefed without that ending, because either alone leaves the harmed people of a raced apology with no
+follow-up. Where the build goes beyond those rulings' words (the re-ask read ruling 183's "whatever the record says"
+as reaching an apology whose clock passed before the beat, and flagged that reading as its own), it is recorded here
+as a delegated decision with an independent reader's certificate before it lands. What this entry decided about the
+lowered cap stands.
 
 ## DD-024 · No console act seals a real person's contact details — 1 December 2026
 
@@ -982,3 +1026,564 @@ any word in between; the on-call, who is paged while it can still matter.
 
 **To undo.** Remove the rule; main's entries remain as they were before it. Any single act or word can be struck
 alone.
+
+## DD-040 · A person nobody follows up when a notice ends is followed up under a true word — 1 December 2026
+
+**Question.** When a notice ends (resolved by a staff member, or past its time), or when the window of a person's
+last live channel runs out, some ordinary people whose delivery nobody can confirm are followed up by nobody today:
+a person whose text's outcome is unknown, a person with only a phone, a person whose unknown text sits beside an
+email whose hour ran out or that failed (issue 872). Are they owed a named human's follow-up?
+
+**Decision.** Yes. Ordinary people whom nobody follows up today get a follow-up under a true word when the notice
+ends, or when the window of their last live channel runs out: the unknown-outcome word beside an email whose hour
+ran out, the failed-channel word beside an email that failed. The one predicate only adds closed or stopped legs on
+a notice outside `dispatching` and `notice_active`. Nobody followed up today loses it or gets it later; nobody
+reached on any channel, and nobody for whom nothing was attempted, is newly tasked. This entry is the ordinary half
+of the widening only. NOT decided here, and his: the on-call's pages for the high-need people newly followed up, and
+the word for the suppression shapes (the docket's questions "Page at end" and "Word on row"); and what "ended" means
+is not recorded by this entry.
+
+**The ruling it extends.** Ruling 131 of 30 September 2026 (`PRODUCT_RULINGS.md` lines 745-746). Asked "A
+recipient's only delivery record reads 'unknown' — nobody can say whether the guidance reached them. What are they
+owed?", he selected "A human reaches them, under a true word (Recommended)": "A last-inch task opens so a human
+reaches the person, with its own reason word for an unknown outcome ..." Not selected: "Nobody is tasked yet" (line
+747).
+
+**The independent reader's certificate, word for word.** "Independent reader, 1 December 2026, main 78fac82c, by
+reading only (no test run). Ruling 131 (PRODUCT_RULINGS.md 745-747), as he was shown it, asks about 'A recipient's
+only delivery record reads "unknown"' and selects 'A human reaches them, under a true word' over 'Nobody is tasked
+yet', and nothing in it confines the answer to a notice in force or to a confession. In `derive_unreached` I checked
+that the one predicate only adds closed or stopped legs on a notice outside dispatching and notice_active. For an
+ordinary person, therefore, no follow-up on main is lost, delayed or reworded except the shapes put to him under
+decision 1, and nobody reached on any channel or never attempted is newly tasked. On main only the page lane's
+high-need arm reads these tasks, and a named holder 'is listed, not told', so no page, recipient, audience, data
+flow or refusal of a send is created. This certificate does not cover the on-call's pages for high-need people
+(decision 3, part i) or the word for the suppression shapes (decision 1), which are his."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The ordinary person on a notice that ended whom nobody could confirm reaching; the operator,
+who now sees her on the signed follow-up list instead of nowhere.
+
+**To undo.** Confine the predicate to notices in force, as on main; the follow-ups already opened are answered as
+any other.
+
+**Built under** issue 872.
+
+## DD-041 · Only a seat's sealed answer marks a contest answered, whatever role writes the row — 1 December 2026
+
+**Question.** The schema refuses an appeal row marked answered without the named seat's sealed answer act (issue
+696). Whom does that refusal bind?
+
+**Decision.** Every role, the owner and replica mode included, with no exemption. The floor leg in the policy-floors
+test (its fixture and two-sided leg) and the walk's break 4b change with it; the floor leg's replacement takes
+nothing from floor 3 and waits for an approver's status under `APPROVAL.md` or the founder's word.
+
+**The ruling it extends.** Ruling 252 of 11 October 2026 (`PRODUCT_RULINGS.md` line 1135): "A person who received a
+disposition can say 'this is wrong' through the same door they reported through; it lands as a sealed event on the
+card, re-opens it to a named human, and the receipt shows the contest and who holds it." The Card's gate 1, which is
+the law and not a ruling (`3_Engineering.md` line 24): "only a named human may *grant, bound, or revoke that
+authority — and answer every appeal*"; and floor 3 (line 225): "No unbounded verdict; the human appeal cannot be
+removed (floor 3)".
+
+**The independent reader's certificate, word for word.** "Independent reader's certificate (1 December 2026, main
+78fac82c). The Card, gate 1 ("only a named human may grant, bound, or revoke that authority — and answer every
+appeal"), ruling 252 ("it lands as a sealed event on the card, re-opens it to a named human, and the receipt shows
+the contest and who holds it") and floor 3 ("the human appeal cannot be removed") are kept and extended. I checked
+three facts: answer_appeal is the only product writer of an answered appeal, and it stages the matching
+appeal.answered in the same transaction (appeal.py 1653-1711); every appeal the product opens has a card (appeal.py
+1037-1042); so binding every role, the owner and replica mode refuses no answer the console gives. For the person
+contesting, third parties, the seats and the on-call, nothing they are sent, asked, shown or owed becomes rarer,
+later or narrower or goes to someone new, and no new recipient, audience, data flow or refusal of a send is created.
+After a refused bare write she is listed, escalated and paged only as the existing rule already requires. The
+floor-leg replacement this needs takes nothing from floor 3, and it waits for an approver's status under APPROVAL.md
+or his word."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The person contesting how her report was handled, or that she was not told: no write of a row
+alone can close her contest, and she stays listed, on the clock and paged for until a named seat answers.
+
+**To undo.** Exempt the owner and replica mode from the refusal, as on main.
+
+**Built under** issue 696.
+
+## DD-042 · An answer and its sealed act commit together, in both directions — 1 December 2026
+
+**Question.** Is "in the same transaction" enforced in both directions for a contest's answer (issue 696)?
+
+**Decision.** Yes, deferred to commit: an answered row commits only with exactly one `appeal.answered` naming it and
+matching it; an `appeal.answered` commits only if its appeal, read under its row lock, is answered to match at
+commit and has no other act. Two test fixtures that are not floors change (K6 and tooth one).
+
+**The ruling it extends.** Ruling 252 of 11 October 2026 (`PRODUCT_RULINGS.md` line 1135): "A person who received a
+disposition can say 'this is wrong' through the same door they reported through; it lands as a sealed event on the
+card, re-opens it to a named human, and the receipt shows the contest and who holds it." Ruling 263 of 13 October
+2026 (`PRODUCT_RULINGS.md` line 1154): "Her page answers 'why not' in your words: one seated sentence per outcome
+class (record expired, should have been, held, answered), locked weekly like every member sentence. The seat's typed
+reason stays sealed on the record and on the seat's own read."
+
+**The independent reader's certificate, word for word.** "Independent reader's certificate (1 December 2026, main
+78fac82c). Ruling 252 and ruling 263 ("one seated sentence per outcome class ... The seat's typed reason stays
+sealed on the record") are kept and extended. I checked that answer_appeal stages exactly one appeal.answered with
+its row in one transaction and refuses a second answer under the row lock (appeal.py 1553-1554, 1701-1711), and that
+her page reads the first act staged (appeal.py 1817-1822). Requiring both directions therefore refuses only an act
+no seat gave through the console. Nothing anyone is sent, asked, shown or owed becomes rarer, later or narrower or
+goes to someone new, and no recipient, audience, data flow or refusal of a send is created."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The person contesting: an answer act no seat gave cannot become the answer her page shows, nor
+block her holder's real answer.
+
+**To undo.** Enforce the one direction main enforces.
+
+**Built under** issue 696.
+
+## DD-043 · Her page for an answer that cannot be read waits for a later change, and then says only that she contested — 1 December 2026
+
+**Question.** An answered contest whose answer cannot be read breaks her receipt page with a server error on main.
+Is that handled in this change, and in which words (issue 696)?
+
+**Decision.** Not in this change, which leaves her page's code untouched and makes that state rarer. A separate
+later change in `appeal.py`, after the cures of issues 678 and 690, shows the existing DRAFT sentence UNHELD ("You
+said this was wrong.") alone, never an outcome no human sealed, and raises the fault where an operator sees it;
+where is decided in that change's charge, which needs its own reader. No sentence is seated here.
+
+**The ruling it extends.** Ruling 252 of 11 October 2026 (`PRODUCT_RULINGS.md` line 1135): "A person who received a
+disposition can say 'this is wrong' through the same door they reported through; it lands as a sealed event on the
+card, re-opens it to a named human, and the receipt shows the contest and who holds it." Ruling 263 of 13 October
+2026 (`PRODUCT_RULINGS.md` line 1154): "Her page answers 'why not' in your words: one seated sentence per outcome
+class (record expired, should have been, held, answered), locked weekly like every member sentence. The seat's typed
+reason stays sealed on the record and on the seat's own read."
+
+**The independent reader's certificate, word for word.** "Independent reader's certificate (1 December 2026, main
+78fac82c). Ruling 252 ("the receipt shows the contest and who holds it") and ruling 263 ("one seated sentence per
+outcome class") are kept. This change leaves her page's code untouched, and the one state that breaks it (an
+answered row with no readable answer, a server error at appeal.py 1855 on main) becomes rarer, so nothing she is
+shown is rarer, later or narrower than on main. The later change's UNHELD ("You said this was wrong.") is an
+existing unseated DRAFT sentence, not among ruling 325's 25; it is true in that state and claims no answer. The
+later change, including where an operator is told, needs its own reader when it is charged."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The person contesting, who is never shown an answer no human gave; the operator, who will be
+told of the fault.
+
+**To undo.** Handle the state in this change, or leave it to main's server error.
+
+**Built under** issue 696; its page change is a later change of its own.
+
+## DD-044 · An answer to a contest names a real seat of her campus, active or not — 1 December 2026
+
+**Question.** What makes the answer act's actor "a named human" (issue 696)? The checker's form required the
+answering seat to be active at commit, which in one race refuses an answer main saves; the reader called that form
+the founder's and certified another.
+
+**Decision.** The reader's certified form: the act's actor is exactly {type, ref}, of type human, with ref equal to
+the answer's `answered_by`; a policy is present exactly when the outcome is "record expired"; and `answered_by` must
+name a seat of her campus in `spine.operators`, active or not. The "active" check stays with the holder check under
+the lock, where main reads it. The checker's form is not taken, so the docket's question "Answer guard" is
+withdrawn.
+
+**The ruling it extends.** The Card's gate 1, which is the law and not a ruling (`3_Engineering.md` line 24): "only
+a named human may *grant, bound, or revoke that authority — and answer every appeal*"; and floor 3 (line 225): "No
+unbounded verdict; the human appeal cannot be removed (floor 3)". Ruling 252 of 11 October 2026
+(`PRODUCT_RULINGS.md` line 1135): "re-opens it to a named human"
+
+**The independent reader's certificate, word for word.** "Independent reader's certificate (1 December 2026, main
+78fac82c). The Card, gate 1 ("only a named human may ... answer every appeal"), is kept and extended. I checked that
+answer_appeal stages _actor exactly {type: human, ref: by} with answered_by = by, a policy only for record-expired,
+on the row's own card, and that the route passes the appeal id as a parsed UUID (appeal.py 1648-1651 and 1701-1711;
+console_api.py 3032 and 3073). A guard that requires that shape, and that answered_by name a seat of her campus in
+spine.operators (active or not; "active" stays with the holder check under the lock), therefore admits every answer
+main admits. Nobody is sent, asked, shown or owed anything rarer, later or narrower, and no recipient, audience,
+data flow or refusal of a send is created."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The person contesting, whose page never shows an answer the sealed history lacks; the seat that
+answers, whose answer is admitted as on main.
+
+**To undo.** Drop the guard on the act's shape and seat; main's checks remain.
+
+**Built under** issue 696.
+
+## DD-045 · The cure for a held routine notice leaves the no-phone road of 24 November whole — 1 December 2026
+
+**Question.** Issue 904's cure changes who is followed up when a staff member ends a routine notice held for quiet
+hours. What does it do to the founder's no-phone road of 24 November 2026 (a high-need person with no phone, on a
+notice that overrides quiet hours, is followed up and paged at the send)?
+
+**Decision.** It keeps the road whole. The cure's class is a notice held for quiet hours: not a confession, not
+safety-related, with an urgency that is not elevated, urgent or critical; the road's class is a notice that is
+safety-related, or elevated, urgent or critical. The two cannot both hold for one notice. This entry matters only if
+the founder selects the first option of the docket's question "Held notice", and holds only under the recommended
+class (the cure's decision 7); a wider class is his.
+
+**The ruling it extends.** The founder's no-phone road of 24 November 2026 is not in `PRODUCT_RULINGS.md` (the code
+records his label "At once, at the send (Recommended)"), so it is not quoted here as a ruling; the certificate says
+it was not verified for that reason.
+
+**The independent reader's certificate, word for word.** "Independent reader, cure for issue 904, decision 5. The
+founder's no-phone road of 24 November 2026 is kept whole. Its words are recorded in the code as his label 'At once,
+at the send (Recommended)' but are not yet in the rulings record, so they were not verified here. I checked that the
+cure's class and the road's class cannot both hold for one notice. The cure's class is a notice held for quiet
+hours: not a confession, not safety-related, with an urgency set that is not elevated, urgent or critical. The
+road's class is a notice that is safety-related, or elevated, urgent or critical. So every task and page the road
+gives today is still given, to every class of person, and no new recipient, audience, data flow or refusal is
+created. This holds only under decision 7's recommended class; a wider class is the founder's."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The high-need person with no phone on a notice that overrides quiet hours, who is tasked and
+paged exactly as on main.
+
+**To undo.** Nothing to undo in the product; a cure that widened its class to meet the road would be his.
+
+**Built under** issue 904.
+
+## DD-046 · Journey one proves her contest's answer as the holder gave it — 1 December 2026
+
+**Question.** In journey one, her contest of the close is now answered "the handling was wrong" (issue 635). Must
+the journey prove that the holder's "the handling stands" is refused on her corrected card, and that the export a
+stranger verifies carries the one answer?
+
+**Decision.** Yes. The journey's appeal leg is re-pinned and two witnesses are added: "the handling stands" is
+refused on her corrected card (409, nothing written, her page unmoved), and the stranger's verified export carries
+exactly one answer, by the holder, with that outcome. Tests only: no product code, migration or sentence changes.
+The journey test is a promise test; this entry does not open that wall: the edit lands as the founder answers the
+docket's question "Promise test".
+
+**The ruling it extends.** Ruling 252 of 11 October 2026 (`PRODUCT_RULINGS.md` line 1135): "A person who received a
+disposition can say 'this is wrong' through the same door they reported through; it lands as a sealed event on the
+card, re-opens it to a named human, and the receipt shows the contest and who holds it." Ruling 263 of 13 October
+2026 (`PRODUCT_RULINGS.md` line 1154): "Her page answers 'why not' in your words: one seated sentence per outcome
+class (record expired, should have been, held, answered), locked weekly like every member sentence. The seat's typed
+reason stays sealed on the record and on the seat's own read." Ruling 117 of 25 September 2026 (line 567): "the
+reporter is never left with silence"; and ruling 261 of 13 October 2026 (line 1146), his selection "Yes to both
+(Recommended)": "the appeals re-cut stands as built".
+
+**The independent reader's certificate, word for word.** "Independent reader's certificate (cure for issue 635,
+journey 1's appeal leg and decision 6). The record of his rulings names journey 1's test under rulings 117, 252
+('the receipt shows the contest and who holds it ... wording under the DRAFT mark'), 261 and 263 ('Seated sentences
+per outcome, never free text'). This change edits tests only, keeps every assertion by which the journey keeps those
+four rulings, and adds two witnesses: 'the handling stands' is refused on her corrected card with nothing written,
+and the export carries the one answer the holder gave. I checked on main 78fac82c that the product already refuses
+that answer in that state (the staged verdict error survives the fold) and already exports the outcome. No product
+code, migration or sentence changes, so for the person reporting, the person in harm's way, third parties and the
+seat that answers, nothing they are sent, asked, shown or owed becomes rarer, later or narrower or goes to someone
+new, and no recipient, audience, data flow or refusal of a send is created."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The person contesting, whose page and export are proven to carry the answer the holder gave;
+the stranger who verifies the export.
+
+**To undo.** Restore the journey's appeal leg as on main.
+
+**Built under** issue 635.
+
+## DD-047 · A text whose reconcile the schema refuses goes down the window road to a human — 1 December 2026
+
+**Question.** The provider's message list says it holds an ambiguous text, but the schema refuses the reconcile's
+accept move. Today that person is never resent and never put before a human (issue 891). What happens to her?
+
+**Decision.** In the same pass her row goes down the existing window road: she waits inside the 15-minute window, is
+resent once through the unchanged drive, and if her outcome stays unknown she gets ruling 131's unknown-outcome
+follow-up (and a high-need person the same page as on main). Nothing is written onto a rung from the provider's
+list. Two lines of the forged-receipt witness in the crash-recovery promise test move; they land as the founder
+answers the docket's question "Promise test". Where the resend goes is not decided here: it inherits the drive's
+address, which ruling 7 and the founder's answer 26 settle (her current contact, nothing to a replaced number), so
+this cure lands after the drive keeps answer 26 (issue 1086).
+
+**The ruling it extends.** Ruling 131 of 30 September 2026 (`PRODUCT_RULINGS.md` lines 745-746). Asked "A
+recipient's only delivery record reads 'unknown' — nobody can say whether the guidance reached them. What are they
+owed?", he selected "A human reaches them, under a true word (Recommended)": "A last-inch task opens so a human
+reaches the person, with its own reason word for an unknown outcome ..." Ruling 161 of 30 September 2026 (line 759),
+his selection "Code follows your table (Recommended)": "A provider's accept becomes "dispatched"; only the carrier's
+delivery report earns "gateway-accepted" and counts as reached."
+
+**The independent reader's certificate, word for word.** "Ruling 131, as he was shown it: asked "A recipient's only
+delivery record reads 'unknown' — nobody can say whether the guidance reached them. What are they owed?", he
+selected "A human reaches them, under a true word (Recommended)". Ruling 161 ("A provider's accept becomes
+"dispatched"; only the carrier's delivery report earns "gateway-accepted"") is kept, because nothing is written onto
+a rung from the provider's list. The independent reader checked on main 78fac82c that today a person whose reconcile
+the schema refuses is never resent and never put before a human. Under this decision she waits the same 15-minute
+window, is resent once through the unchanged drive to the address her first text went to, and, if her outcome stays
+unknown, gets the same task (and the same page for a high-need person) that main already gives a person whose
+provider never answers. No word, sentence, recipient, audience, channel, data flow or refusal of a send is added,
+and no order, bound or rule changes for anyone else. Two things the resend inherits from the drive, and does not
+create, are named here: it shares each beat's 30-second sending allowance in the existing oldest-first order, and
+until the drive keeps his answer 26 it goes to her first text's address even if the roster has since replaced it."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The person whose text's outcome nobody can confirm, who is resent once and then reached by a
+human instead of being left stuck.
+
+**To undo.** Let a refused reconcile leave the row as main does.
+
+**Built under** issue 891.
+
+## DD-048 · Under load, the ten-minute bound for a declared high-need person stays as on main in this change — 1 December 2026
+
+**Question.** Is the human follow-up for a declared high-need person whose text was not tried within ten minutes
+under load built in this change (issue 945)?
+
+**Decision.** No. The order puts her first; the ten-minute bound stays as main has it in this change, and the
+delegated decision of 26 November 2026 on issue 502 ("a named human at once and her text stays queued") is
+charged as the next change, after issue 844. The send order itself is the founder's (the docket's question "Send
+order").
+
+**The ruling it extends.** Ruling 202 of 1 October 2026 (`PRODUCT_RULINGS.md` line 832), his selection "Hold
+ordinary; never high-need (Recommended)": "High-need and harmed people are never held: each gets a human at their
+own timeout."
+
+**The independent reader's certificate, word for word.** "Checked against ruling 202 as he was shown it ("High-need
+and harmed people are never held: each gets a human at their own timeout") and the 26 November delegated decision
+("a named human at once and her text stays queued"). On main, a declared high-need person whose text is never tried
+under load gets no human either: the sending budget is checked before the ten-minute bound, and an untried text
+holds her follow-up open. Leaving the bound as main has it makes nothing anyone is sent, asked, shown or owed rarer,
+later or narrower, and creates no recipient, data flow or refusal. The need-first order (part of every option before
+him) makes her earlier, and the delegated decision stays owed as the next change."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The declared high-need person under load, who is put first and is owed the follow-up next, as
+on main and no later.
+
+**To undo.** Build the 26 November decision inside this change instead of next.
+
+**Built under** issue 945.
+
+## DD-049 · A send race lost to another worker records no refusal — 1 December 2026
+
+**Question.** When another worker or the reconcile moved a row first, main writes "release refused" on the notice's
+rows, seals a refusal nobody made and skips the notice's remaining rows for the beat. Does that stay (issue 945)?
+
+**Decision.** No. A lost race writes, seals and counts nothing and costs only that row; every true refusal keeps
+main's record.
+
+**The ruling it extends.** Ruling 130 of 30 September 2026 (`PRODUCT_RULINGS.md` line 733), his selection "End it
+visibly and page (Recommended)", with the hand's reading told to him with the question (line 735): "refusals at a
+freeze or a cap write nothing and are not counted, so a freeze ends no send." The sealed refusal the code attributes
+to Q-34 is not found in `PRODUCT_RULINGS.md` and is not quoted.
+
+**The independent reader's certificate, word for word.** "Checked against ruling 130 as he was shown it ("refusals
+at a freeze or a cap write nothing and are not counted, so a freeze ends no send") and against the sealed refusal
+the code attributes to Q-34, which is not yet in the record of his rulings. On main, a row lost to another worker
+raises the same error as a refusal, so the release writes "release refused" on that notice's rows, seals a refusal
+nobody made and skips the notice's remaining rows for the beat. Under the change every true refusal keeps main's
+record, while a lost race writes nothing and costs only that row. No person is texted later or twice, the operator
+is no longer shown a refusal that did not happen, and no recipient, data flow or refusal of a send is created."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The people on the notice, whose remaining rows are no longer skipped for a beat; the operator,
+who is no longer shown a refusal that did not happen.
+
+**To undo.** Record a lost race as a refusal, as on main.
+
+**Built under** issue 945.
+
+## DD-050 · A failure of the replay record never costs a texter her report, her STOP or her page — 1 December 2026
+
+**Question.** The cure records each carrier delivery so that a carrier's retry is answered from the record. When
+that record cannot be read or written, does the delivery fail with it (issue 486)?
+
+**Decision.** No. The record is read and written under its own savepoint, and a lookup or write of it that fails for
+any reason other than a concurrent duplicate's wait is taken as a delivery with no id, exactly as on main. This
+amends the charge's binding decision 3.
+
+**The ruling it extends.** Ruling 322 of 29 October 2026, its Q-001 (`PRODUCT_RULINGS.md` line 297): "danger is
+paged at once, at any hour"; and ruling 127 of 30 September 2026 (line 71): "A text that is ONLY a reserved word, or
+that contains 911 or SOS as its own word, is held and paged."
+
+**The independent reader's certificate, word for word.** "Independent reader, 1 December 2026, for the amendment to
+binding decision 3 of the #486 charge: the record is read and written under its own savepoint, and a lookup or write
+of it that fails for any reason other than a concurrent duplicate's wait is taken as an id-less delivery, exactly as
+on main. No failure of the new table can then cost a texter her report, her STOP or her page, so ruling 322's Q-001
+("danger is paged at once, at any hour") and ruling 127 ("is held and paged") are kept. Checked against the webhook
+on main 78fac82c, where the report commits on its own and no such table exists; the only cost is that in that
+failure a carrier retry may be filed twice, as on main today."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The texter, whose report, STOP or emergency is taken whatever happens to the new table; the
+on-call, who is paged for her.
+
+**To undo.** Commit the record and the effect in one transaction, as the charge first bound.
+
+**Built under** issue 486.
+
+## DD-051 · Only the six triage acts read a command id, and the stop never does — 1 December 2026
+
+**Question.** Which console routes read a command id, and what does every other route do when a request carries one
+(issue 619)?
+
+**Decision.** Only the six declared triage acts read it. Every other route, the freeze's stop first, ignores the
+header exactly as on main, so no act gains a refusal. This holds only if the census over the app's route table
+(exactly the six read the header) and the no-header keep-rows are built as the charge binds them.
+
+**The ruling it extends.** Ruling 312 of 16 October 2026 (`PRODUCT_RULINGS.md` line 1496), his selection "Authorize
+narrow own-action recovery (Recommended)": "A signed-in operator may discover and recover only their own
+unacknowledged triage actions on cards they are still entitled to see ..." His answer 21 of 1 December 2026 ("Refuse
+the lift, never the stop") is his ruling but is not yet in `PRODUCT_RULINGS.md`, so it is not quoted here as a
+ruling; the certificate quotes it as he was shown it.
+
+**The independent reader's certificate, word for word.** "Independent reader's certificate, issue 619, decision 1.
+The founder's answer 21 of 1 December, as he was shown it, says "A stop is never refused ... The stop keeps working
+under every condition", and ruling 312 (PRODUCT_RULINGS.md:1496) grants an operator recovery of "their own
+unacknowledged triage actions". I checked on main 78fac82c that no route reads a command id today. Under the
+recommended option every console route outside the six declared acts (POST /send-posture/freeze first) answers byte
+for byte as on main with or without the header, and the six answer as on main without it. So no person reporting,
+person in harm's way, third party, operator, on-call or approver is sent, asked, shown or owed anything rarer, later
+or narrower, and this decision creates no new recipient, audience, data flow or refusal of a send. The certificate
+holds only if the census over the app's route table (exactly the six read the header) and the no-header keep-rows
+are built as the charge binds them."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** Everyone a stop protects, since the stop answers as on main; the operator, who recovers her own
+acts.
+
+**To undo.** Remove the command id's reading from the six acts.
+
+**Built under** issue 619.
+
+## DD-052 · A refused first press is answered again to the same id — 1 December 2026
+
+**Question.** When the writer refuses a first press that carries a command id, is that refusal stored and answered
+again to the same id, even if the act has since become lawful (issue 619)?
+
+**Decision.** Yes. The writer's 409 is committed with the claim before it is raised and replayed byte for byte; a
+new attempt takes a new id. Nothing is stored for a 401, a 422, the flat 404, any 5xx or an abort at commit, and a
+409 the house raises for its own fault (the tenancy-context check) is stored nowhere, like a 5xx. The change that
+first makes a screen send ids is read again, and must give a new id to any press she makes after she has read an
+answer.
+
+**The ruling it extends.** Ruling 312 of 16 October 2026 (`PRODUCT_RULINGS.md` line 1496): "an honest status such as
+prepared, committed or refused".
+
+**The independent reader's certificate, word for word.** "Independent reader's certificate, issue 619, decision 2.
+Ruling 312 (PRODUCT_RULINGS.md:1496), as he was shown it, names "an honest status such as prepared, committed or
+refused" as what an operator recovers of her own action. Storing the writer's refusal answers that status, and never
+applies a named human's act later in a state she did not see. I checked on main 78fac82c that no console screen
+sends a command id or resends an act, and that without an id each of the six answers as on main. So in this change
+no class of person is sent, asked, shown or owed anything rarer, later or narrower, and no refusal of a send is
+created. Two conditions: a 409 the house raises for its own fault (the tenancy-context check) is stored nowhere,
+like a 5xx; and the change that first makes a screen send ids is read again, because only then does a replayed
+refusal meet a real press. That change must give a new id to any press she makes after she has read an answer."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The operator, whose act is never applied later in a state she did not see; the people that act
+lands on.
+
+**To undo.** Stop storing refusals; a replayed id then reaches the writer again.
+
+**Built under** issue 619.
+
+## DD-053 · Four refusals on the command id path, which no screen meets yet — 1 December 2026
+
+**Question.** On the six acts, a request that carries a command id can be malformed, reused for another request,
+past its window, or sent twice at the same moment. What happens (issue 619)?
+
+**Decision.** Each is refused and nothing is written: a malformed id (422); the same id with another route, target
+or body; the same id past its window (also never applied again); and a second request under one id at the same
+moment. Each refusal has a routine sentence that names nobody and echoes nothing. None of the six is a send and the
+stop is not among them. The change that first makes a screen send ids must be read again.
+
+**The ruling it extends.** Ruling 312 of 16 October 2026 (`PRODUCT_RULINGS.md` line 1496): "Retention must be
+bounded and registered; expired or revoked access remains unavailable."
+
+**The independent reader's certificate, word for word.** "Independent reader's certificate, issue 619, the refusals
+on the id path. Buildout's stricter form of answer 5 forbids a new "refusal of a send", and ruling 312
+(PRODUCT_RULINGS.md:1496) says "expired or revoked access remains unavailable". The four refusals (a malformed id,
+an id reused for another request, an id past its window, and a second request under one id at the same moment) reach
+only a request carrying the new header, which no console screen sends on main 78fac82c. None of the six acts is a
+send and the stop is not among them; each refusal writes nothing, its routine sentence names nobody and echoes
+nothing, and every request sent today is answered byte for byte as on main. The change that first makes a screen
+send ids must be read again: from then on, a broken or late id would hold a release act until a fresh press, and an
+unanswered clock can page the on-call again."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** The operator, whose stale or mistaken id is never applied as a fresh act; the people her acts
+land on.
+
+**To undo.** Remove the refusals with the command id's reading.
+
+**Built under** issue 619.
+
+## DD-054 · The lift's refusal lands first; the stop's record and her confirm-or-replace step stay owed — 1 December 2026
+
+**Question.** The founder's answer 21 orders two things for the freeze: a lift that names its freeze, refused when
+another freeze now stands, and a stop that always freezes, with the record and her screen saying so when the
+situation changed. Does one change build both (issue 1180)?
+
+**Decision.** Two changes, the lift's refusal first. This change keeps the throw's path, body and refusals as they
+are and adds only the refusal his answer orders. The record's mark and her confirm-or-replace step stay owed under
+issue 1180. This holds only while the throw's marked test is rewritten to his whole ruled outcome and left standing
+until they land, never retired. The two freeze tests that must now name the freeze they lift are promise tests: they
+land as he answers the docket's question "Promise test".
+
+**The ruling it extends.** His answer 21 of 1 December 2026 ("Refuse the lift, never the stop") is his ruling but is
+not yet in `PRODUCT_RULINGS.md`, so it is not quoted here as a ruling; the certificate quotes it as he was shown it.
+No ruling in `PRODUCT_RULINGS.md` on the freeze's lift was found.
+
+**The independent reader's certificate, word for word.** "Independent reader, 1 December 2026, charge freeze1180,
+decision 1 (two changes, the lift's refusal first). The founder's answer 21, as he was shown it: 'A stop is never
+refused: it always freezes at once, and when the situation changed since her reason was typed, the record says so
+and her screen asks her to confirm or replace the reason afterwards.' I checked on main 78fac82c that the console
+refuses a throw today only when the campus is already frozen or a racing write lands first, so a stale stop already
+freezes at once. This change keeps the throw's path, body and refusals as they are and adds only the refusal his
+answer orders ('only the dangerous direction gains a refusal'). So nobody is sent, asked, shown or owed anything
+rarer, later or narrower than today, and no new recipient, audience, data flow or refusal of a send is created. The
+record's mark and her confirm-or-replace step stay owed under issue 1180. This holds only while the throw's marked
+test is rewritten to that whole ruled outcome and left standing until they land, and is not retired."
+
+Certified by an independent reader that neither made nor decided this change, 1 December 2026.
+
+**Who it protects.** Everyone a colleague's stop protects, whose stop can no longer be lifted by mistake; the
+operator who stops, whose stop is never refused.
+
+**To undo.** Let a lift name no freeze, as on main.
+
+**Built under** issue 1180.
+
+## DD-055 · Her repeated alarm on a live emergency card folds without the card's lock; a card whose handoff is confirmed keeps it — 1 December 2026
+
+**Question.** A member whose report is already held as an emergency sends the same alarm again. On main her repeat
+first asks for her card's row lock, which the handoff sweep holds across its call to the provider that pages the
+on-call, with no limit, while she holds her campus's appeal and web-door locks and every other member at that door
+waits behind her (issue 690, mark 39). On 22 November 2026 Buildout decided, on issue 690: "the lock is taken
+wherever the card's overlay is none, bounded at 250 ms, and nowhere else". On which overlays does the cure skip the
+lock?
+
+**Decision.** This amends Buildout's own decision of 22 November 2026; no ruling of the founder's is involved, so
+none is quoted and no certificate is needed. The set of overlays that skip the lock is derived from the state
+specification (`statespec/model.py`) and never typed as a list: the fold attempt takes no lock on the card only on
+an overlay from which no action of the specification sets the overlay to `engaged`. Today that is `engaged` and
+`contact_attempted`, the live hold, where her identical repeat folds into her first alarm either way. The card's
+lock is KEPT on `none` and on `handoff_confirmed`, with today's locked read and everything after it unchanged. Not
+in this change: a bound on the waits that remain (the 22 November decision's 250 ms); each is named as still owed in
+the pull request, and issue 690 stays open for them.
+
+**Reasons.** On a card whose handoff is confirmed the lock still decides something: the specification's
+`overlay_reengage` action re-opens the overlay to `engaged` after a confirmed handoff on a card not in a terminal
+state ("a SECOND tripwire/U1/danger-dependency hit on the same card re-opens the overlay after a confirmed
+handoff"), and since issue 1063 a new alarm on a released card is born as an emergency that reaches a human. On
+such a card the locked read decides whether her alarm engages it again; skipping the lock there, as the 22 November
+words would, lets that decision be taken on a card another act is changing. One judgment taken from the
+specification also means an overlay added later fails a test until someone decides its row.
+
+**Who it protects.** The member repeating her alarm on a live emergency card, whose 911 line no longer waits on the
+provider call; every other member reporting or contesting at her campus, who no longer waits behind her; and the
+member whose alarm on a released card must engage it again, whose alarm is not raced past the release.
+
+**To undo.** Take the card's lock on every overlay again, as on main; or, to return to the 22 November words, skip
+it on `handoff_confirmed` too.
+
+**Built under** issue 690 (mark 39).
