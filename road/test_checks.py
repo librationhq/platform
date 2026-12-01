@@ -3776,6 +3776,174 @@ class TheHarness(RoadRun):
         self.assertEqual({k for k in vars(r)} >= {"jobs", "refs", "calls"}, True)
         self.assertTrue(all(len(v) == 4 for v in r.jobs.values()))
 
+    # #1114, the cure round (line C's finding): everything a step can read or reach, what GitHub gives it, what the harness
+    # gives it, and the probe that witnesses each place they could differ. A row with no probe is one the harness cannot
+    # make match GitHub; the description's limits name it. GitHub's side is UNVERIFIED-HERE (GitHub docs, "Using jobs":
+    # each job runs in a fresh runner; "Variables": GITHUB_WORKSPACE, RUNNER_TEMP, the default variables; "Workflow
+    # commands": GITHUB_ENV).
+    FAMILY = (  # (the thing, what GitHub gives, what the harness gives, verdict, probe)
+        ("the working folder before a job's checkout", "the job's workspace, empty", "an empty folder of the run",
+         "witnessed", "probe_the_folder_before_the_checkout"),
+        ("a job with no checkout", "an empty workspace: `python3 road/decide.py` finds no program", "an empty folder of the run",
+         "witnessed", "probe_a_job_with_no_checkout"),
+        ("a git command before the checkout (the remote)", "no repository: it fails, reaching no remote",
+         "no repository: it fails, reaching no remote", "witnessed", "probe_git_before_the_checkout"),
+        ("the next job's folder", "a fresh runner: nothing of another job's workspace", "a folder of its own: nothing of another's",
+         "witnessed (an absolute or `..` path into the run's folder reaches the others: not modelled)", "probe_the_next_jobs_folder"),
+        ("a variable an earlier step exported", "not inherited (only GITHUB_ENV carries one)", "not inherited",
+         "witnessed", "probe_an_earlier_steps_variable"),
+        ("a variable of the test process", "none of the test's", "none (STEP_ENV and the step's own env)",
+         "witnessed", "probe_the_tests_own_variable"),
+        ("HOME and what is in it", "the runner's HOME, shared by the job's steps, holding the image's files",
+         "a fresh, empty folder for each step: stricter, never another job's", "witnessed (the image's HOME: not modelled)",
+         "probe_home"),
+        ("the temporary folder", "RUNNER_TEMP emptied for each job; the runner's own /tmp", "RUNNER_TEMP fresh for each job; no TMPDIR",
+         "witnessed (/tmp is the test machine's, shared by the harness's jobs: not modelled)", "probe_the_temporary_folder"),
+        ("PATH", "the runner image's PATH, GitHub's own `gh`", "the harness's `gh`, then the folders of the test's python3, git, bash",
+         "witnessed (a program in those folders that the image lacks: not modelled)", "probe_path"),
+        ("a skipped job's result and outputs", "`skipped`, no outputs", "`skipped`, no outputs", "witnessed", "probe_a_skipped_job"),
+        ("a failed job's result and outputs", "`failure`, the outputs its steps wrote; the jobs that need it skipped",
+         "the same", "witnessed", "probe_a_failed_job"),
+        ("GitHub's default variables (GITHUB_WORKSPACE, GITHUB_SHA, GITHUB_ENV, GITHUB_PATH, CI)", "given",
+         "not given: a step reads them empty, and a write to GITHUB_ENV fails", "not modelled (stricter for a write)",
+         "probe_githubs_default_variables"),
+        ("the network", "the runner's internet", "whatever the test machine allows", "not modelled", None),
+    )
+
+    def served_head(self, files=None):
+        head = self.pull(files=files)
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head),
+                                          approval("success", "approved", "approver-bot", head)]})
+        return head
+
+    def probe(self, text, job, script, before=False, env=None):
+        """road.yml with a step running `script` (a literal block) added to `job`: first in it, before its checkout, or
+        last in it (in the road job, just before its verdict). A probe writes lines `PROBE key=value` to its summary."""
+        step = (f"      - name: A probe of #1114's family\n" + ("        env:\n" + "".join(f"          {k}: {v}\n" for k, v in env.items())
+                                                                 if env else "")
+                + "        run: |\n" + "".join(" " * 10 + l + "\n" for l in script.split("\n")))
+        if before:
+            at = text.index("    steps:\n", text.index(f"\n  {job}:\n")) + len("    steps:\n")
+            return text[:at] + step + text[at:]
+        at = "      - name: Did every needed job pass?\n" if job == "road" else NEXT_JOB[job]
+        assert text.count(at) == 1, at
+        return text.replace(at, (step + at) if job == "road" else ("\n" + step.rstrip("\n") + at))
+
+    def probed(self, r, job):
+        return dict(l[len("PROBE "):].split("=", 1) for l in r.jobs[job][2].splitlines() if l.startswith("PROBE "))
+
+    def probe_the_folder_before_the_checkout(self):
+        text = self.probe(workflow("road.yml"), "road", 'echo "PROBE cwd=$(pwd -P)" >> "$GITHUB_STEP_SUMMARY"\n'
+                          'python3 -c "import os; print(\'PROBE entries=%d\' % len(os.listdir(\'.\')))" >> "$GITHUB_STEP_SUMMARY"', before=True)
+        seen = self.probed(through(text, self, "pull_request_target", self.pr(self.served_head())), "road")
+        self.assertTrue(seen["cwd"].startswith(self.dir + os.sep), f"a step before its checkout ran in {seen['cwd']}, outside the run")
+        self.assertEqual(seen["entries"], "0", "the folder a job starts in is not empty")
+
+    def probe_a_job_with_no_checkout(self):
+        text = workflow("road.yml")
+        checkout = ("      - name: Main's programs\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0\n"
+                    "        with:\n          sparse-checkout: road\n          persist-credentials: false\n")
+        at = text.index("    steps:\n", text.index("\n  road:\n")) + len("    steps:\n")
+        self.assertEqual(text[at:at + len(checkout)], checkout)
+        r = through(text[:at] + text[at + len(checkout):], self, "pull_request_target", self.pr(self.served_head()))
+        self.assertEqual([r.jobs[j][0] for j in ("tier", "attack", "approval")], ["success"] * 3)   # the control
+        self.assertEqual(r.jobs["road"][0], "failure", r.jobs["road"][2])
+        self.assertIn("road/decide.py", r.jobs["road"][3])                     # python3 found no program to run
+
+    def probe_git_before_the_checkout(self):
+        """Never reaches a remote, whatever the harness: where a repository is found, the probe says so and stops."""
+        text = self.probe(workflow("road.yml"), "tier", 'if git rev-parse --git-dir > /dev/null 2>&1; then\n'
+                          '  echo "PROBE repository=here" >> "$GITHUB_STEP_SUMMARY"\n  exit 0\nfi\ngit fetch origin main', before=True)
+        r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        self.assertNotIn("repository", self.probed(r, "tier"), "a step before the tier's checkout found a repository")
+        self.assertEqual(r.jobs["tier"][0], "failure")
+        self.assertIn("not a git repository", r.jobs["tier"][3])
+
+    def probe_the_next_jobs_folder(self):
+        text = self.probe(workflow("road.yml"), "tier", 'echo left > left-by-the-tier\necho "PROBE cwd=$(pwd -P)" >> "$GITHUB_STEP_SUMMARY"')
+        text = self.probe(text, "road", 'echo "PROBE cwd=$(pwd -P)" >> "$GITHUB_STEP_SUMMARY"\n'
+                          'if test -e left-by-the-tier; then echo "PROBE left=seen" >> "$GITHUB_STEP_SUMMARY"; fi')
+        r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        tier, road = self.probed(r, "tier"), self.probed(r, "road")
+        self.assertNotEqual(tier["cwd"], road["cwd"])
+        self.assertNotIn("left", road, "the road job's folder holds a file the tier job left")
+
+    def probe_an_earlier_steps_variable(self):
+        text = self.probe(workflow("road.yml"), "tier", "export LEFT_BY_A_STEP=yes")
+        text = self.probe(text, "tier", 'echo "PROBE left=${LEFT_BY_A_STEP:-}" >> "$GITHUB_STEP_SUMMARY"')
+        r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        self.assertEqual(self.probed(r, "tier"), {"left": ""})
+
+    def probe_the_tests_own_variable(self):
+        with patch.dict(os.environ, {"ROAD_SENTINEL_OF_THE_TEST": "the test's"}):
+            text = self.probe(workflow("road.yml"), "road", 'echo "PROBE sentinel=${ROAD_SENTINEL_OF_THE_TEST:-}" >> "$GITHUB_STEP_SUMMARY"')
+            r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        self.assertEqual(self.probed(r, "road"), {"sentinel": ""})
+
+    def probe_home(self):
+        count = 'python3 -c "import os; print(\'PROBE entries=%d\' % len(os.listdir(os.environ[\'HOME\'])))" >> "$GITHUB_STEP_SUMMARY"'
+        text = self.probe(workflow("road.yml"), "tier", 'echo left > "$HOME/left-by-the-tier"\necho "PROBE home=$HOME" >> "$GITHUB_STEP_SUMMARY"')
+        text = self.probe(text, "road", 'echo "PROBE home=$HOME" >> "$GITHUB_STEP_SUMMARY"\n' + count)
+        r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        tier, road = self.probed(r, "tier"), self.probed(r, "road")
+        self.assertNotEqual(tier["home"], road["home"])
+        self.assertEqual(road["entries"], "0", "the road job's HOME holds what another wrote")
+        for home in (tier["home"], road["home"]):
+            self.assertTrue(home.startswith(self.dir + os.sep) and home != os.environ.get("HOME"), home)
+
+    def probe_the_temporary_folder(self):
+        text = self.probe(workflow("road.yml"), "tier", 'echo left > "$RUNNER_TEMP/left-by-the-tier"\necho "PROBE temp=$RUNNER_TEMP" >> "$GITHUB_STEP_SUMMARY"')
+        text = self.probe(text, "road", 'echo "PROBE temp=$RUNNER_TEMP" >> "$GITHUB_STEP_SUMMARY"\necho "PROBE tmpdir=${TMPDIR:-}" >> "$GITHUB_STEP_SUMMARY"\n'
+                          'if test -e "$RUNNER_TEMP/left-by-the-tier"; then echo "PROBE left=seen" >> "$GITHUB_STEP_SUMMARY"; fi')
+        r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        tier, road = self.probed(r, "tier"), self.probed(r, "road")
+        self.assertNotEqual(tier["temp"], road["temp"])
+        self.assertEqual({k: road[k] for k in road if k != "temp"}, {"tmpdir": ""}, "the road job's temporary folder holds the tier's file")
+
+    def probe_path(self):
+        elsewhere = os.path.join(self.dir, "elsewhere")
+        put(elsewhere, "road-sentinel", "#!/bin/sh\necho reached\n"); os.chmod(os.path.join(elsewhere, "road-sentinel"), 0o755)
+        with patch.dict(os.environ, {"PATH": elsewhere + os.pathsep + os.environ["PATH"]}):
+            text = self.probe(workflow("road.yml"), "road", 'echo "PROBE gh=$(command -v gh)" >> "$GITHUB_STEP_SUMMARY"\n'
+                              'if command -v road-sentinel > /dev/null; then echo "PROBE sentinel=found" >> "$GITHUB_STEP_SUMMARY"; fi')
+            r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        self.assertEqual(self.probed(r, "road"), {"gh": os.path.join(self.bin, "gh")})
+
+    def probe_a_skipped_job(self):
+        head = self.served_head(files={"docs/b.md": "b\n"})                         # documents only: attack and approval not asked
+        text = self.probe(workflow("road.yml"), "road", 'echo "PROBE needs=$NEEDS" >> "$GITHUB_STEP_SUMMARY"', env={"NEEDS": NEEDS_JSON})
+        r = through(text, self, "pull_request_target", self.pr(head))
+        needs = json.loads(self.probed(r, "road")["needs"])
+        self.assertEqual((needs["tier"]["result"], needs["attack"], needs["approval"]),
+                         ("success", {"result": "skipped", "outputs": {}}, {"result": "skipped", "outputs": {}}))
+        self.assertEqual(list(r.jobs), ["tier", "road"])
+
+    def probe_a_failed_job(self):
+        head = self.twin()                                                      # the twin guard fails the tier
+        text = self.probe(workflow("road.yml"), "road", 'echo "PROBE needs=$NEEDS" >> "$GITHUB_STEP_SUMMARY"', env={"NEEDS": NEEDS_JSON})
+        r = through(text, self, "pull_request_target", self.pr(head))
+        needs = json.loads(self.probed(r, "road")["needs"])
+        self.assertEqual(needs["tier"], {"result": "failure", "outputs": r.jobs["tier"][1]})
+        self.assertEqual(needs["tier"]["outputs"]["run_attack"], "true")        # it asks for the attack ...
+        self.assertEqual((needs["attack"]["result"], needs["approval"]["result"], list(r.jobs)), ("skipped", "skipped", ["tier", "road"]))
+
+    def probe_githubs_default_variables(self):
+        text = self.probe(workflow("road.yml"), "road", 'echo "PROBE given=${GITHUB_WORKSPACE:-}${GITHUB_SHA:-}${GITHUB_ENV:-}${GITHUB_PATH:-}${CI:-}" '
+                          '>> "$GITHUB_STEP_SUMMARY"')
+        self.assertEqual(self.probed(through(text, self, "pull_request_target", self.pr(self.served_head())), "road"), {"given": ""})
+
+    def test_W53_everything_a_step_can_read_or_reach_is_what_github_gives_it_or_a_named_limit(self):
+        """#1114's cure round: one row for each thing a step can read or reach; each row with a probe is witnessed on its
+        own run of the harness, from a fresh fixture."""
+        self.assertEqual(len(self.FAMILY), 13)
+        for thing, _github, _harness, verdict, probe in self.FAMILY:
+            if probe is None:
+                self.assertTrue(verdict.startswith("not modelled"), thing)
+                continue
+            with self.subTest(thing=thing):
+                self.setUp()                                                    # a fresh fixture for each row
+                getattr(self, probe)()
+
 
 class Weekly(unittest.TestCase):
     """The page counts deferred tests from merged source and still replays saved input offline."""
