@@ -1,0 +1,215 @@
+# road.yml: one of the TWO checks GitHub requires on the road to main: `road` (this file) and `checks` (checks.yml).
+#
+# WHY A CHANGE CANNOT ALTER THE CHECK THAT JUDGES IT, with the checks in two files:
+# 1. On a pull request this file is read from main (`pull_request_target`) and runs no code of the change: it classes it by
+#    main's road/tier.py. On a merge group GitHub reads this file from the candidate, which is main's own text unless the
+#    change, or an entry ahead of it in the queue, edits this file. Every checkout here names the group's base: at a queue
+#    concurrency of 1 that is main's tip, so the programs that judge are main's. Above a build concurrency of 1 the base
+#    may be the candidate of an entry ahead that has not landed; the binding refuses the group unless no commit between
+#    main's tip and that base changes a path of the road as main's map, read at main's tip, classes it, so road/ at the
+#    base is main's own road/, unless an entry ahead edits this file. A change that edits this file is WALL-RULE: the
+#    founder approves it before it can enter the queue.
+# 2. A change that touches a check path (.github/**, road/**, ...) is thereby a wall. The code-owner file asks the founder
+#    for every workflow file, all of road/ and the other files that say who must approve; each is attacked first, but the
+#    two identity files under road/ (his alone). For the other checks, `road` asks for an approver's status (APPROVAL.md).
+# 3. Every other change leaves those paths alone, so the merge commit its `pull_request` run is built from holds main's own
+#    checks.yml and road/: the code that runs the tests is main's.
+#
+# NO CODE OF THE CHANGE RUNS HERE, unless the change, or an entry ahead of it in the queue, edits this file (point 1:
+# WALL-RULE, approved by the founder before it enters the queue). Nothing of the pull request's head is checked out,
+# installed or executed. Its commits are fetched as objects only; the tier compares two trees by status and path name
+# and reads no file. Git's merge of the pull request's head onto main's tip (on a merge group, onto the group's base)
+# reads the contents of the files both sides changed, and of the candidates for a rename, as data fetched by id with
+# this job's read-only token, with git's own configuration isolated, and runs none of them.
+# No cache is restored or saved. This file names no secret; every job's token is read-only. Actions are named by commit id.
+#
+#   tier      what the change needs, by main's road/tier.py: suite, attack, founder, approval, attack_after_merge; in the
+#             summary. On a merge group it first binds the candidate to one pull request's head (road/decide.py `group`):
+#             the head below is that pull request's, never the group's commit. On a pull request and on a merge group
+#             alike it refuses a landing that changes a path the pull request's own files do not name (#1114)
+#   attack    the head commit's newest `attack` status that counts must be success (road/attack_identity.toml: whose
+#             counts; never the pull request's own author's when a reviewer is named)
+#   approval  the head commit's newest `approval` status that counts must be success (road/approval_identity.toml:
+#             whose counts; APPROVAL.md: who approves and what they check)
+#   road      passes when the tier was computed and every job that was needed, of attack and approval, passed
+# Every decision is road/decide.py's, so the same decisions run without GitHub.
+#
+# There is NO path filter and there must never be one: a required workflow that a filter skips stays pending and
+# blocks. What a change does not need is decided inside, by the tier.
+
+name: road
+
+# `edited`: an edit of the pull request's title or description starts this workflow again (and no other), so that
+# the maker can make `road` judge again once the reviewer's verdict is recorded: the agents may not re-run a job.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+    branches: [ main ]
+  # The merge queue's candidate: `road` must report on it or nothing merges. One pull request a group.
+  merge_group:
+
+permissions: {}
+
+jobs:
+  tier:
+    name: tier
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      suite: ${{ steps.plan.outputs.suite }}
+      attack: ${{ steps.plan.outputs.attack }}
+      founder: ${{ steps.plan.outputs.founder }}
+      approval: ${{ steps.plan.outputs.approval }}
+      attack_after_merge: ${{ steps.plan.outputs.attack_after_merge }}
+      run_attack: ${{ steps.plan.outputs.run_attack }}
+      run_approval: ${{ steps.plan.outputs.run_approval }}
+      head: ${{ steps.group.outputs.head || github.event.pull_request.head.sha }}
+      author: ${{ steps.group.outputs.author || github.event.pull_request.user.login }}
+    steps:
+      # A pull request: the ref is empty, which under this trigger is main at its tip. A merge group: its base, never
+      # the candidate (a merge group's own checkout IS the candidate). Trust is read from main's history, so the
+      # history is fetched whole (a shallow one would read as "attack on every change"), and without file contents.
+      - name: Main's programs and main's history, names only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          ref: ${{ github.event.merge_group.base_sha }}
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: road
+      - name: The change's commits and main's tip, as objects (nothing of them is checked out)
+        env:
+          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: git fetch --no-tags --filter=blob:none origin "$CHANGE_SHA" +refs/heads/main:refs/remotes/origin/main
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+      - name: The merge group's pull request, from the queue's branch name
+        id: number
+        if: github.event_name == 'merge_group'
+        env:
+          GROUP_REF: ${{ github.event.merge_group.head_ref }}
+        run: python3 road/decide.py number --ref "$GROUP_REF"
+      # A read that fails leaves no file, and the next step says that nothing was judged.
+      - name: That pull request, as GitHub has it now
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ steps.number.outputs.number }}
+        run: gh api "repos/$REPO/pulls/$NUMBER" > "$RUNNER_TEMP/pull.json" || rm -f "$RUNNER_TEMP/pull.json"
+      - name: Is the candidate that pull request's head, squashed onto main's tip?
+        id: group
+        if: github.event_name == 'merge_group'
+        env:
+          GROUP_REF: ${{ github.event.merge_group.head_ref }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          GROUP_SHA: ${{ github.event.merge_group.head_sha }}
+        run: >
+          python3 road/decide.py group --ref "$GROUP_REF" --pull "$RUNNER_TEMP/pull.json"
+          --base "$BASE_SHA" --head "$GROUP_SHA"
+      # The base is HEAD, the checkout itself: main's tip as GitHub gave it to this run (a merge group: its base). The
+      # change is read from where it leaves main; trust is read at the tip, so a change cut from an old commit of
+      # main does not carry that old commit's trust.
+      - name: What this change needs
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA"
+
+  attack:
+    name: attack
+    needs: tier
+    if: needs.tier.outputs.run_attack == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: read
+    steps:
+      - name: Main's programs
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          ref: ${{ github.event.merge_group.base_sha }}
+          sparse-checkout: road
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+      - name: Read the head commit's statuses
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ needs.tier.outputs.head }}
+        run: gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" > "$RUNNER_TEMP/statuses.json"
+      - name: Has the attack passed?
+        env:
+          ATTACK: ${{ needs.tier.outputs.attack }}
+          AFTER: ${{ needs.tier.outputs.attack_after_merge }}
+          HEAD_SHA: ${{ needs.tier.outputs.head }}
+          AUTHOR: ${{ needs.tier.outputs.author }}
+          EVENT: ${{ github.event_name }}
+        run: >
+          python3 road/decide.py attack --attack "$ATTACK" --after "$AFTER"
+          --statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR" --event "$EVENT"
+
+  approval:
+    name: approval
+    needs: tier
+    if: needs.tier.outputs.run_approval == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: read
+    steps:
+      - name: Main's programs
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          ref: ${{ github.event.merge_group.base_sha }}
+          sparse-checkout: road
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+      - name: Read the head commit's statuses
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ needs.tier.outputs.head }}
+        run: gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" > "$RUNNER_TEMP/statuses.json"
+      - name: Has an approver approved this very commit?
+        env:
+          APPROVAL: ${{ needs.tier.outputs.approval }}
+          HEAD_SHA: ${{ needs.tier.outputs.head }}
+          AUTHOR: ${{ needs.tier.outputs.author }}
+          EVENT: ${{ github.event_name }}
+        run: >
+          python3 road/decide.py approval --approval "$APPROVAL"
+          --statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR" --event "$EVENT"
+
+  road:
+    name: road
+    needs: [tier, attack, approval]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Main's programs
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          ref: ${{ github.event.merge_group.base_sha }}
+          sparse-checkout: road
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+      - name: Did every needed job pass?
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 road/decide.py verdict --jobs attack,approval
