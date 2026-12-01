@@ -45,7 +45,8 @@ approval job's summary says so each time it judges.
 6. **No other wall is opened:** real people's data, going live, money and accounts, anything published or sent in
    Libration's name, keys and tokens, main's history, hold-close material, the Vision.
 7. **A change to a check** says what the check refused before that it accepts now, or that there is nothing; the
-   approver confirms it from the change itself.
+   approver confirms it from the change itself. One that accepts anything the check refused before loosens a rule:
+   refuse it; it waits for his weekly docket (`OPERATIONS.md`; his answer 19 of 1 December 2026).
 8. **The description** says what changed, why, how it was verified and how to undo it, and states its limits.
 
 **After round three** (`REVIEW.md`, Rounds) you choose between a fourth round, a split and a redesign; a fourth

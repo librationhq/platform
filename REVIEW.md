@@ -73,13 +73,15 @@ edit is what makes `road` judge again. For a BLOCK do it yourself, at once; for 
 ## Rounds
 
 The same reviewer returns for the cure: round two reads only what changed since round one and runs your own tests
-again; say of each earlier defect whether it is cured. After round three, stop: write what remains, what you did
-not run, and why the change does not converge. The orchestrator proposes; the approver seat (`APPROVAL.md`), which
-neither made, attacked nor orchestrated the change, chooses on the pull request within thirty minutes between a
-fourth round, a split and a redesign; until a seat has chosen (`APPROVAL.md` names who answers when it cannot),
-the change waits, and its orchestrator never chooses. A fourth round is allowed only when every remaining blocking
-finding has one named cure, and it is a full fresh attack on the head composed with main, by a reviewer who judged
-no earlier round. A block in it ends the change: split or redesign. Never a fifth round.
+again; say of each earlier defect whether it is cured. After round three, stop: write what remains (for each
+remaining blocking finding, its one cure where it has one), what you did not run, and why the change does not
+converge. The orchestrator proposes; the approver seat (`APPROVAL.md`), which neither made, attacked nor
+orchestrated the change, chooses on the pull request within thirty minutes between a fourth round, a split and a
+redesign; until a seat has chosen (`APPROVAL.md` names who answers when it cannot), the change waits, and its
+orchestrator never chooses. A fourth round is allowed only when every remaining blocking finding has one named
+cure, and it is a full fresh attack on the head composed with main, by a reviewer who judged no earlier round. A
+block in it ends the change: split or redesign; a part or a redesign that leaves unchanged the code a remaining
+blocking finding names is the same change. Never a fifth round.
 
 ## The sweeper
 
@@ -102,7 +104,7 @@ what narrows trust.
 | a migration | does it apply on a database that holds the previous one's rows; is it reversible or expand-contract? | schema defects found at landing |
 | a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? | never weaken a check to pass |
 | a guard, a scan or a parser is changed | can the input itself cause a pass, a skip or a default that admits? reach the behaviour from outside the guard | two readers once cleared a complete bypass of the checker they were reading |
-| a path named in an expected-failure mark, or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder, unless the change only touches the mark's paths and the law's section 4 lets the mark stand: run the marked test on the exact head, quote the assertion it still fails on and say whether it is the mark's own, and probe its condition through every door that reaches what the change adds or alters; a probe that reaches the defect by a new road blocks; search the web marks yourself: the fast checks do not name them | a deferred defect must not outlive its reason |
+| a path named in an expected-failure mark, or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder, unless the change neither claims nor newly reaches that condition and the law's section 4 lets the mark stand: say whether the mark is life-safety (in doubt, it is), run the marked test on the exact head, quote the assertion it still fails on and say whether it is the mark's own, and probe its condition through every door that reaches what the change adds or alters; a probe that reaches the defect by a new road blocks; search the web marks yourself: the fast checks do not name them | a deferred defect must not outlive its reason |
 | the change claims "every", "all" or "never" | count it over the whole population | claims true of the sample and false of the rest |
 | words about safety, consent, rights or a promise that a member reads | is it the founder's ratified wording, unchanged? | his words are his |
 

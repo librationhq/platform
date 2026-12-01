@@ -55,7 +55,7 @@ a database container. Measure again on a new machine and replace these two numbe
 
 ## What reaches the founder
 
-- A wall (the law, section 2): one framed decision, your recommendation first.
+- A wall (the law, section 2), or what its section 9 keeps his: one framed decision, your recommendation first.
 - A reviewer's finding still disputed after one answer, or a mark the law's section 4 does not let stand: the
   same. (After three rounds the approver seat chooses, on your proposal: `REVIEW.md`, Rounds.)
 - A change that would loosen a rule: one weekly docket, giving for each what the rule caught, its measured cost,

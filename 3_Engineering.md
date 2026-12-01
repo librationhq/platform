@@ -163,19 +163,20 @@ it hands back, its rounds, the sweeper. This section holds what binds everyone e
   charge names them). The maker's cure is to make it pass.
 - **A defect that does not block stays in the tree** as a test marked an expected failure. The mark names what it
   waits for, the paths likely to bring it about and a real open issue (a `#TBD` tag is none; a mark without one
-  cannot stand under the decision below). A change that touches those paths makes the test pass, or lands with the
-  mark standing under the founder's standing decision of 1 December 2026, or brings him the decision; one that
-  claims that condition, or makes it reachable by any road, makes the test pass or brings him the decision. It
-  lands under that decision only when all of these hold: its independent reviewer ran the marked test on the exact
-  head and quotes the assertion it still fails on, which is the mark's own; the reviewer added and ran a probe
-  that drove the mark's condition through every door that reaches what the change adds or alters (a probe that
-  reaches the defect by a new road blocks); the description names the mark, and the mark's issue gets a line. No
-  change lands that way past a life-safety mark: its cure is the change itself or lands first. At a mark's second
-  touch its cure is charged as the next change in that file, and a third change touching it waits until that cure
-  is in flight. Marks on the two critical journeys are cured first. The daily digest carries the count of standing
-  marks and a date for zero, before real use. A search for the mark lists them all; a test that starts passing
-  must lose its mark. The fast checks name the Python marks a change touches, as a note. OWED: the web marks,
-  which they do not read (#1165), and the mark readers' refusal of a mark with no real issue.
+  cannot stand under the decision below). A change that claims that condition, or makes it reachable by any road,
+  makes the test pass or brings the founder the decision; any other change that touches those paths may also land
+  with the mark standing under his standing decision of 1 December 2026. It lands under that decision only when
+  its independent reviewer ran the marked test on the exact head and quotes the assertion it still fails on, which
+  is the mark's own; the reviewer added and ran a probe that drove the mark's condition through every door that
+  reaches what the change adds or alters (a probe that reaches the defect by a new road blocks); the description
+  names the mark, and the mark's issue gets a line. No change lands that way past a life-safety mark: its cure is
+  the change itself or lands first, unless the change itself cures another and an independent reviewer's probe
+  shows it opens no new road to the standing mark's defect, with the reason on the pull request. At a mark's
+  second touch its cure is charged as the next change in that file, and a third change touching it waits until
+  that cure is in flight. Marks on the two critical journeys are cured first. The daily digest carries the count
+  of standing marks and a date for zero, before real use. A search for the mark lists them all; a test that starts
+  passing must lose its mark. The fast checks name the Python marks a change touches, as a note. OWED: the web
+  marks, which they do not read (#1165), and the mark readers' refusal of a mark with no real issue.
 - **The verdict is the reviewer's**, and a limit the change declares is never a shield. It is a status on the
   exact commit, posted by the reviewer's identity (`road/attack_identity.toml`): closed until the founder names
   it. If he allows any agent's token to post it, keeping maker and reviewer apart rests on the orchestrator,
@@ -214,9 +215,8 @@ and so are the tests that keep a promise of section 7.
   settings a session cannot change. OWED: the path map making every file a harness reads a wall path (#567), and a
   check that the agents' machine carries no hook, skill or instruction that makes a tool necessary.
 - **A rule comes up for removal** when it has caught nothing for 200 landings or two quarters, whichever is
-  longer: the pull request that removes it stands unless someone says in one line what it guards. A wall, a
-  promise and a product test are not rules in this sense and do not expire. OWED: the program that lists what
-  is due.
+  longer: its removal goes to the founder's weekly docket (`OPERATIONS.md`). A wall, a promise and a product test
+  are not rules in this sense and do not expire. OWED: the program that lists what is due.
 
 ## 7. The product's promises, and what keeps each
 
@@ -285,14 +285,14 @@ this list (OWED: the deploy workflow checks it):
   request that changes them. The Card changes only when the Vision does.
 - Everything else here changes by an ordinary pull request under section 3; this file is a wall path, so the
   founder approves it.
-- A promise to a person changes only by the founder's own word and is never presumed. Where a substitute stands
-  in for him, a change that only widens a protection becomes final after seven silent days; one that narrows or
-  withdraws a promise waits for his own word. Under his standing delegation the orchestrator decides a change
-  that keeps every protection a ruling gives and adds to it only after an independent reader's certificate in
-  its entry (`DELEGATED_DECISIONS.md`), for him to strike until he ratifies it and never final by silence; a
-  narrowing, a change to a sentence he seated, a trade between protected people, a change the reader cannot
-  certify, and anything in doubt are his. OWED: the path-map row that makes `PRODUCT_RULINGS.md` his alone (his
-  answer 20 of 1 December 2026).
+- A promise to a person changes only by the founder's own word and is never presumed. Where a substitute he
+  names stands in for him (no agent is one), a change that only widens a protection becomes final after seven
+  silent days; one that narrows or withdraws a promise waits for his own word. Under his standing delegation the
+  orchestrator decides a change that keeps every protection a ruling gives and adds to it only after an
+  independent reader's certificate in its entry (`DELEGATED_DECISIONS.md`), for him to strike until he ratifies
+  it and never final by silence; a narrowing, a change to a sentence he seated, a trade between protected
+  people, a change the reader cannot certify, and anything in doubt are his. OWED: the path-map row that makes
+  `PRODUCT_RULINGS.md` his alone (his answer 20 of 1 December 2026).
 - This file has one home, this repository. Nothing is embedded in it, sealed to it or copied from it.
 - Once a month, and after any change to a wall path, an agent of another lineage attacks the walls'
   mechanisms and nothing else. Its findings are issues marked `wall`; the orchestrator puts the open ones at the
