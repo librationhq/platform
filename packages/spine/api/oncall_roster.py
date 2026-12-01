@@ -64,7 +64,9 @@ from packages.spine.api.console_api import _FLAT_MISS_PAGE
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
 from packages.spine.page_delivery import (
-    ManualFallbackRefused, record_manual_fallback as record)
+    ManualFallbackRefused, ManualFallbackRetired,
+    record_manual_fallback as record)
+from packages.spine.page_retirement import open_page
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number
 from packages.spine.pii import ALLOWED_PHONE, addresses_a_person
 from packages.spine.reasons import has_visible_character
@@ -226,6 +228,11 @@ MANUAL_FALLBACK_NOT_WAITING = ("This page is not waiting for a manual-path "
                                "record: it is still with a pager, already "
                                "acknowledged, or already recorded. Nothing "
                                "was written.")
+# DRAFT (A6): operator words, unseated (issue #1066: a retired page that was
+# never owed the manual path).
+MANUAL_FALLBACK_RETIRED = ("This page was retired because a named human "
+                           "closed the item beneath it before a manual path "
+                           "was owed. Nothing was written.")
 
 
 class ManualFallbackIn(BaseModel):
@@ -267,7 +274,8 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
             "  AND (d.phase = 'manual_required' OR "
             "       (d.phase = 'backup' "
             "        AND d.backup_deadline <= clock_timestamp())) "
-            "  AND p.acked_at IS NULL "
+            # (issue #1066) only an OPEN page: a retired one is not waiting.
+            "  AND " + open_page("p") + " "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
             "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
             "ORDER BY COALESCE(d.manual_required_at, d.backup_deadline), "
@@ -298,6 +306,9 @@ def record_manual_fallback(
             record(conn, tenant_id=tenant_id, page_id=str(page_id),
                    actor_ref=operator.handle, outcome=body.outcome,
                    reached_ref=body.reached_ref)
+        except ManualFallbackRetired:
+            raise HTTPException(409, detail=MANUAL_FALLBACK_RETIRED) \
+                from None
         except ManualFallbackRefused:
             raise HTTPException(409, detail=MANUAL_FALLBACK_NOT_WAITING) \
                 from None

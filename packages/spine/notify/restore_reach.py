@@ -210,6 +210,7 @@ from psycopg.pq import TransactionStatus
 
 from packages.spine.notify.cascade import OVERRIDES_QUIET
 from packages.spine.notify.send import RESENDS_ON_AMBIGUITY
+from packages.spine.page_retirement import retire_for_subject
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -1429,6 +1430,13 @@ def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
                     # `system_job` and not a string a client supplied.
                     "_actor": {"type": "human", "ref": resolver_ref.strip()},
                 })))
+            # (#1066, DD-011) its open page retires with it, in this human's
+            # name; locks: notice, task, then page (nothing takes the reverse).
+            retire_for_subject(
+                cur, tenant_id=tenant_id,
+                subject_kind="restore_reach_high_need",
+                subject_ids=[str(task_id)], act="restore_reach.resolved",
+                by=resolver_ref.strip())
     return {"task_id": str(task_id), "notice_id": str(notice_id),
             "member_ref": member_ref, "reason": opened_reason,
             "high_need": high_need, "resolved_by": resolver_ref.strip(),

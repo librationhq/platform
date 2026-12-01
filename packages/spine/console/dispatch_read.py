@@ -6,8 +6,8 @@ name on every act (acknowledge page · assign · acknowledge assignment);
 locked in the same breath."** This module is the READ half of that lane —
 the two ledgers a named human answers, surfaced together:
 
-  * every UNACKED `spine.pages` row (0120/0121) — a page the lane sent and
-    nobody has answered yet, stale-marked ones FIRST because a page whose
+  * every OPEN `spine.pages` row (0120/0121; unacknowledged and not retired,
+    issue #1066) — a page the lane sent and nobody has answered yet, stale-marked ones FIRST because a page whose
     own ack clock ran out is the debt daylight does not forgive
     (`paging.py`'s window-blind stale arm), then the longest-waiting;
   * every `spine.assignment_states` row still in `assigned` (0007 + 0049)
@@ -54,6 +54,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine.page_retirement import open_page
 from packages.spine.tenancy import assert_session_tenant
 
 # THE OPEN PAGES, STALE FIRST. DRAFT fixed clock: a backup past its stored
@@ -76,7 +77,7 @@ LEFT JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id
   AND d.page_id = p.page_id
 LEFT JOIN spine.page_manual_fallbacks f ON f.tenant_id = p.tenant_id
   AND f.page_id = p.page_id
-WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL
+WHERE p.tenant_id = %(t)s AND """ + open_page("p") + """
 ORDER BY p.stale_sealed_at IS NULL, p.sent_at ASC, p.page_id
 """
 
@@ -129,6 +130,31 @@ JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id
 WHERE a.tenant_id = %(t)s AND r.tenant_id = %(t)s
   AND a.page_id = ANY(%(pages)s::uuid[])
 ORDER BY a.created_at, a.attempt_id
+"""
+
+
+# THE RETIRED PAGES A WOKEN HUMAN MAY LOOK FOR (#1066): with an attempt or an
+# escalation row, until both ack clocks (newest policy rows) have run from the
+# later of retirement and newest attempt; no end if a clock row is missing.
+_RETIRED = """
+SELECT p.page_id, p.subject_kind, p.subject_id, p.card_id, p.retired_act,
+       p.retired_by, p.retired_at
+FROM spine.pages p
+WHERE p.tenant_id = %(t)s AND p.retired_at IS NOT NULL
+  AND (EXISTS (SELECT 1 FROM spine.page_delivery_attempts a
+               WHERE a.tenant_id = p.tenant_id AND a.page_id = p.page_id)
+       OR EXISTS (SELECT 1 FROM spine.page_deliveries d
+                  WHERE d.tenant_id = p.tenant_id AND d.page_id = p.page_id))
+  AND COALESCE(clock_timestamp() < greatest(p.retired_at,
+        (SELECT max(a.created_at) FROM spine.page_delivery_attempts a
+         WHERE a.tenant_id = p.tenant_id AND a.page_id = p.page_id))
+      + ((SELECT (s.value->>'minutes')::numeric FROM spine.send_policy s
+          WHERE s.policy_key = 'oncall_page_ack'
+          ORDER BY s.version DESC LIMIT 1)
+         + (SELECT (s.value->>'minutes')::numeric FROM spine.send_policy s
+            WHERE s.policy_key = 'oncall_backup_ack'
+            ORDER BY s.version DESC LIMIT 1)) * interval '1 minute', true)
+ORDER BY p.retired_at DESC, p.page_id
 """
 
 
@@ -220,9 +246,25 @@ class DispatchAssignment(BaseModel):
     ack_deadline: datetime
 
 
+class DispatchRetired(BaseModel):
+    """A page retired because a named human closed the item beneath it
+    (#1066): it waits for nobody; never acknowledged."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_id: str
+    subject_kind: str
+    subject_id: str
+    card_id: str | None
+    #: The closing act (`page_retirement.ACTS`) and its STAFF seat.
+    retired_act: str
+    retired_by: str
+    retired_at: datetime
+
+
 class OpenDispatch(BaseModel):
     """Both organs of the one lane. BOTH lists empty is §7.1's best state —
-    every page answered, every assignment acknowledged — and the surface
+    no page waiting, every assignment acknowledged — and the surface
     alone keeps empty-because-empty distinct from empty-because-the-read-
     failed (it never shows the calm sentence on a failed read)."""
 
@@ -230,6 +272,7 @@ class OpenDispatch(BaseModel):
 
     pages: list[DispatchPage]
     assignments: list[DispatchAssignment]
+    retired: list[DispatchRetired]
 
 
 def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
@@ -257,7 +300,18 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                     created_at=created_at, observed_at=observed_at))
         cur.execute(_ASSIGNMENTS, {"t": tenant_id})
         assignment_rows = cur.fetchall()
+        cur.execute(_RETIRED, {"t": tenant_id})
+        retired_rows = cur.fetchall()
     return OpenDispatch(
+        retired=[
+            DispatchRetired(
+                page_id=str(page_id), subject_kind=subject_kind,
+                subject_id=str(subject_id),
+                card_id=None if card_id is None else str(card_id),
+                retired_act=retired_act, retired_by=retired_by,
+                retired_at=retired_at)
+            for (page_id, subject_kind, subject_id, card_id, retired_act,
+                 retired_by, retired_at) in retired_rows],
         pages=[
             DispatchPage(
                 page_id=str(page_id), subject_kind=subject_kind,

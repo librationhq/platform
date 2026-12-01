@@ -1,0 +1,7 @@
+# Issue #1066, first slice: three columns and three CHECKs on spine.pages,
+# a guard on spine.pages and a belt on spine.page_delivery_attempts and
+# spine.page_deliveries, each trigger ENABLE ALWAYS. No table, RLS, GRANT or
+# literal; nothing dropped, replaced or widened.
+weakenings = []
+always_triggers = 3
+enable_rls = 0
