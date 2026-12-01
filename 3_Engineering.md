@@ -170,13 +170,13 @@ it hands back, its rounds, the sweeper. This section holds what binds everyone e
   is the mark's own; the reviewer added and ran a probe that drove the mark's condition through every door that
   reaches what the change adds or alters (a probe that reaches the defect by a new road blocks); the description
   names the mark, and the mark's issue gets a line. No change lands that way past a life-safety mark: its cure is
-  the change itself or lands first, unless the change itself cures another and an independent reviewer's probe
-  shows it opens no new road to the standing mark's defect, with the reason on the pull request. At a mark's
-  second touch its cure is charged as the next change in that file, and a third change touching it waits until
-  that cure is in flight. Marks on the two critical journeys are cured first. The daily digest carries the count
-  of standing marks and a date for zero, before real use. A search for the mark lists them all; a test that starts
-  passing must lose its mark. The fast checks name the Python marks a change touches, as a note. OWED: the web
-  marks, which they do not read (#1165), and the mark readers' refusal of a mark with no real issue.
+  the change itself or lands first, unless the change does nothing but cure another such mark and an independent
+  reviewer's probe shows it opens no new road to the standing mark's defect, with the reason on the pull request.
+  At a mark's second touch its cure is charged as the next change in that file, and a third change touching it
+  waits until that cure is in flight. Marks on the two critical journeys are cured first. The daily digest carries
+  the count of standing marks and a date for zero, before real use. A search for the mark lists them all; a test
+  that starts passing must lose its mark. The fast checks name the Python marks a change touches, as a note. OWED:
+  the web marks, which they do not read (#1165), and the mark readers' refusal of a mark with no real issue.
 - **The verdict is the reviewer's**, and a limit the change declares is never a shield. It is a status on the
   exact commit, posted by the reviewer's identity (`road/attack_identity.toml`): closed until the founder names
   it. If he allows any agent's token to post it, keeping maker and reviewer apart rests on the orchestrator,
