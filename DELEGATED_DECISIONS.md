@@ -942,3 +942,43 @@ accessibility floor to WCAG 2.2 AA; telling identical rows apart would need word
 **Who it protects.** The operator who uses a screen reader; and the people her acts land on.
 
 **To undo.** Remove the references; the controls return to their shared names, as on main.
+
+## DD-039 · A threat against the sender is held by what it says, not by which sentence it is — 1 December 2026
+
+**Question.** DD-026 decided that every sentence saying that someone will do, is doing or has done violence to the
+sender is held and paged, entered as a generated set. The change that built it generated 2,958 alternatives where
+main has 248 and took about eleven times main's time on the longest text, and two independent reviews each found
+five more families it let go ("he wanted to kill me", "fui agredida por mi pareja", "I'm going to fucking kill you",
+"voy a matarte", "he has beaten me"). Four changes in a row had each cured the last review's sentences and missed
+the next. How is the class held?
+
+**Decision.** By a rule, and not by a list of sentences. A text is held when an act of violence, in any form of its
+verb, has the sender as the one it is done to: in English "me" or "us" within three words after the act, or a
+passive with "I" or "we"; in Spanish "me" or "nos" within five words before the act or attached to it, or a passive;
+and the threat she received and forwards, the same way with "you" or "te". No list of helping verbs remains, and a
+window does not cross the end of a clause. Kept beside the rule: every entry main holds, and the entries that
+contain no act ("he wants me dead"). The acts are DD-026's with those the reviews named, and by this decision, for
+the founder's strike, four more: to slap, to shove, to push and to drag, with their Spanish twins, a few phrases
+("partir la cara", "dar una cachetada", to grab by the neck, throat or hair, to beat the hell out of), and as
+entries "threatened my life", "death threat", "amenaza de muerte" and "says I'm dead". One exception is made:
+"killing me" is held only after a person word, because a floor test of the founder's keeps "this printer is killing
+me" unheld. No other exception is made, because each one measured would let a real threat go ("he shot me the other
+night"; "he kicked me out of the car on the highway at night"). The fourth change's generated set does not land.
+Every word is declared in one place and is a draft for his strike and for the native review issue 535 owes.
+Accepted, and named with the change: the idioms the rule holds ("shoot me an email", "the wifi keeps kicking me
+off", "te pego la foto"); and that an act not on the list is still let go. A text about someone other than the
+sender remains issue 1130, built next on the same rule.
+
+**Reasons.** Measured before deciding, on every text the earlier changes' tests and both reviews hold: the rule held
+all of them (14,599 sentences), all 35 sentences of the second review's five families, and 34 of 48 further
+sentences of the class that the generated set missed. It newly held none of 179 corpus reports. Of 255 benign
+sentences written to provoke it, it held 28 more than the generated set, which already held 123. It took about a
+ninth of the generated set's time. The lexicon's law keeps the noise rather than the miss, and a human reads every
+hold. Those numbers come from fictional texts written for the purpose and never from a campus's traffic; that limit
+is stated with the change.
+
+**Who it protects.** The person who is threatened or being hurt and says so in her own words, in any tense and with
+any word in between; the on-call, who is paged while it can still matter.
+
+**To undo.** Remove the rule; main's entries remain as they were before it. Any single act or word can be struck
+alone.
