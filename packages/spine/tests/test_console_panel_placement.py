@@ -184,6 +184,153 @@ class PanelPlacement(unittest.TestCase):
             ledger.write('\nexport const Example = () => <p>the read answered with no record</p>\n')
         self.check_panel("repeats wording ruled for another surface")
 
+    def test_a_ruled_sentence_before_a_clause_mark_or_detail_is_refused(self):
+        cases = {
+            "template ending em-dash detail": (
+                "fixtures/Example.tsx",
+                "export function Example({ detail }: { detail: string }) {\n"
+                "  return <p>{`the read answered with no record — ${detail}`}</p>\n}\n",
+            ),
+            "template ending colon detail": (
+                "fixtures/Example.tsx",
+                "export function Example({ who }: { who: string }) {\n"
+                "  return <label>{`Why this notice, in your words: ${who}`}</label>\n}\n",
+            ),
+            "jsx text with em-dash": (
+                "fixtures/Example.tsx",
+                "export const Example = () => <p>the read answered with no record — retry later</p>\n",
+            ),
+            "jsx text with en-dash": (
+                "fixtures/Example.tsx",
+                "export const Example = () => <p>Why this notice, in your words – required</p>\n",
+            ),
+            "jsx text with semicolon": (
+                "fixtures/Example.tsx",
+                "export const Example = () => <p>Hold to stop every send; confirm first</p>\n",
+            ),
+            "between two clause marks": (
+                "fixtures/Example.tsx",
+                "export const Example = () => <p>Note: Why this notice, in your words — required</p>\n",
+            ),
+            "parenthetical detail": (
+                "fixtures/Example.tsx",
+                "export const Example = () => <p>Why this notice, in your words (optional)</p>\n",
+            ),
+            "template parenthetical detail": (
+                "fixtures/Example.tsx",
+                "export function Example({ code }: { code: number }) {\n"
+                "  return <p>{`the read answered with no record (${code})`}</p>\n}\n",
+            ),
+            "inside parentheses": (
+                "fixtures/Example.tsx",
+                "export const Example = () => <p>Warning (Hold to stop every send)</p>\n",
+            ),
+        }
+        for label, (name, body) in cases.items():
+            with self.subTest(case=label):
+                screen = self.tree / CONSOLE / name
+                self.new_screen(name, body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+    def test_a_second_read_warning_with_dash_detail_on_Ledger_is_refused(self):
+        ledger = self.tree / CONSOLE / "Ledger.tsx"
+        original = ledger.read_text()
+        cases = {
+            "jsx template": (
+                original + "\nexport function Example({ d }: { d: string }) {\n"
+                "  return <p>{`the read answered with no record — ${d}`}</p>\n}\n"
+            ),
+            "setRefused template": (
+                original + "\nexport function Example({ d }: { d: string }) {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <button onClick={() => setRefused(`the read answered with no record — ${d}`)}>Retry</button>\n}\n"
+            ),
+        }
+        for label, source in cases.items():
+            with self.subTest(form=label):
+                ledger.write_text(source)
+                self.check_panel("repeats wording ruled for another surface")
+        ledger.write_text(original)
+        self.check_panel()
+
+    def test_branch_and_fallback_operands_join_adjacent_text(self):
+        cases = {
+            "ternary false branch": (
+                "export function Example({ fast }: { fast: boolean }) {\n"
+                "  return <p>the read answered with {fast ? 'nothing' : 'no record'}</p>\n}\n"
+            ),
+            "ternary true branch with suffix": (
+                "export function Example({ fast }: { fast: boolean }) {\n"
+                "  return <p>{fast ? 'the read answered with ' : 'ordinary '}no record</p>\n}\n"
+            ),
+            "ternary false inline element": (
+                "export function Example({ fast }: { fast: boolean }) {\n"
+                "  return <p>the read answered with {fast ? <strong>nothing</strong> : <strong>no record</strong>}</p>\n}\n"
+            ),
+            "|| right operand": (
+                "export function Example({ detail }: { detail: string }) {\n"
+                "  return <p>the read answered with {detail || 'no record'}</p>\n}\n"
+            ),
+            "?? right operand": (
+                "export function Example({ detail }: { detail: string | null }) {\n"
+                "  return <p>the read answered with {detail ?? 'no record'}</p>\n}\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(case=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+        self.new_screen(
+            "fixtures/Example.tsx",
+            "export function Example({ fast }: { fast: boolean }) {\n"
+            "  return <p>the read answered with {fast ? 'nothing' : 'a summary'}</p>\n}\n",
+            dated=False,
+        )
+        self.check_panel()
+
+    def test_conditional_and_fallback_refusals_errors_and_attributes_are_refused(self):
+        cases = {
+            "setRefused ternary": (
+                "export function Example({ x }: { x: boolean }) {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <button onClick={() => setRefused(x ? 'the read answered with no record' : null)}>Retry</button>\n}\n"
+            ),
+            "setRefused &&": (
+                "export function Example({ show }: { show: boolean }) {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <button onClick={() => setRefused(show && 'Why this notice, in your words')}>Ask</button>\n}\n"
+            ),
+            "setRefused template ternary": (
+                "export function Example({ fast }: { fast: boolean }) {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <button onClick={() => setRefused(`the read answered with ${fast ? 'nothing' : 'no record'}`)}>Retry</button>\n}\n"
+            ),
+            "new Error ||": (
+                "export function Example({ detail }: { detail: string }) {\n"
+                "  function fail() { throw new Error(detail || 'the read answered with no record') }\n"
+                "  return <button onClick={fail}>Retry</button>\n}\n"
+            ),
+            "new Error ??": (
+                "export function Example({ detail }: { detail: string | null }) {\n"
+                "  function fail() { throw new Error(detail ?? 'Hold to stop every send') }\n"
+                "  return <button onClick={fail}>Stop</button>\n}\n"
+            ),
+            "attribute ternary": (
+                "export function Example({ flag }: { flag: boolean }) {\n"
+                "  return <section title={flag ? 'Queue overview' : 'the read answered with no record'}>Queue overview</section>\n}\n"
+            ),
+            "attribute ||": (
+                "export function Example({ note }: { note: string }) {\n"
+                "  return <input placeholder={note || 'Why this notice, in your words'} />\n}\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(case=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
 
 if __name__ == "__main__":
     unittest.main()

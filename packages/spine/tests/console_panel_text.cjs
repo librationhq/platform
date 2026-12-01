@@ -35,18 +35,82 @@ function literal(node) {
   }
 }
 
-function stringChunks(node, onExpr) {
-  const value = literal(node)
-  if (value !== undefined) return [value]
-  if (ts.isTemplateExpression(node)) {
-    const chunks = []
-    if (node.head.text) chunks.push(node.head.text)
-    for (const span of node.templateSpans) {
-      if (onExpr) onExpr(span.expression)
-      chunks.push(null)
-      if (span.literal.text) chunks.push(span.literal.text)
+const MAX_BRANCHES = 64
+
+function concatBranches(left, right) {
+  const out = []
+  for (const a of left) {
+    for (const b of right) {
+      out.push([...a, ...b])
+      if (out.length >= MAX_BRANCHES) return out
     }
-    return chunks.length ? chunks : [null]
+  }
+  return out
+}
+
+function stringBranches(expression, onExpr) {
+  const node = ts.skipOuterExpressions(expression)
+  const value = literal(node)
+  if (value !== undefined) return [[value]]
+  if (ts.isTemplateExpression(node)) {
+    let branches = node.head.text ? [[node.head.text]] : [[]]
+    for (const span of node.templateSpans) {
+      const inner = stringBranches(span.expression, onExpr)
+      if (inner !== undefined) {
+        branches = concatBranches(branches, inner)
+      } else {
+        if (onExpr) onExpr(span.expression)
+        branches = concatBranches(branches, [[null]])
+      }
+      if (span.literal.text) {
+        branches = concatBranches(branches, [[span.literal.text]])
+      }
+    }
+    return branches.some((branch) => branch.length) ? branches : [[null]]
+  }
+  if (ts.isConditionalExpression(node)) {
+    const whenTrue = stringBranches(node.whenTrue, onExpr)
+    const whenFalse = stringBranches(node.whenFalse, onExpr)
+    if (whenTrue === undefined && whenFalse === undefined) return undefined
+    if (onExpr) onExpr(node.condition)
+    const out = []
+    if (whenTrue !== undefined) out.push(...whenTrue)
+    else {
+      if (onExpr) onExpr(node.whenTrue)
+      out.push([null])
+    }
+    if (whenFalse !== undefined) out.push(...whenFalse)
+    else {
+      if (onExpr) onExpr(node.whenFalse)
+      out.push([null])
+    }
+    return out.slice(0, MAX_BRANCHES)
+  }
+  if (ts.isBinaryExpression(node)) {
+    const op = node.operatorToken.kind
+    if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+      const right = stringBranches(node.right, onExpr)
+      if (right === undefined) return undefined
+      if (onExpr) onExpr(node.left)
+      return right
+    }
+    if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
+      const left = stringBranches(node.left, onExpr)
+      const right = stringBranches(node.right, onExpr)
+      if (left === undefined && right === undefined) return undefined
+      const out = []
+      if (left !== undefined) out.push(...left)
+      else {
+        if (onExpr) onExpr(node.left)
+        out.push([null])
+      }
+      if (right !== undefined) out.push(...right)
+      else {
+        if (onExpr) onExpr(node.right)
+        out.push([null])
+      }
+      return out.slice(0, MAX_BRANCHES)
+    }
   }
 }
 
@@ -66,7 +130,7 @@ function scan(file, text) {
   const source = ts.createSourceFile(file + '.js', outputText, ts.ScriptTarget.Latest, true)
   const counts = new Map()
 
-  function recordRun(run) {
+  function countRun(run) {
     let text = ''
     const ends = []
     for (const chunk of run) {
@@ -91,23 +155,48 @@ function scan(file, text) {
       }
     })
     for (const { index, segment } of sentences.segment(text)) {
-      compare(index, index + segment.length)
-      for (const match of segment.matchAll(/[:;—–]\s+/g)) {
-        compare(index + match.index + match[0].length, index + segment.length)
+      const starts = [0]
+      const stops = [segment.length]
+      for (const match of segment.matchAll(/[:;](?:\s+|$)|[—–]\s*|\(\s*|\s*\)/g)) {
+        stops.push(match.index)
+        starts.push(match.index + match[0].length)
+      }
+      for (const start of starts) {
+        for (const stop of stops) {
+          if (stop > start) compare(index + start, index + stop)
+        }
       }
     }
-    for (const wording of found.values()) counts.set(wording, (counts.get(wording) ?? 0) + 1)
+    const runCounts = new Map()
+    for (const wording of found.values()) {
+      runCounts.set(wording, (runCounts.get(wording) ?? 0) + 1)
+    }
+    return runCounts
   }
 
-  function record(chunks) {
-    let group = []
-    for (const chunk of [...chunks, null]) {
-      if (chunk === null) {
-        if (group.length) recordRun(group)
-        group = []
-      } else {
-        group.push(chunk)
+  function recordBranches(branches) {
+    const merged = new Map()
+    for (const chunks of branches) {
+      const branchCounts = new Map()
+      let group = []
+      for (const chunk of [...chunks, null]) {
+        if (chunk === null) {
+          if (group.length) {
+            for (const [wording, n] of countRun(group)) {
+              branchCounts.set(wording, (branchCounts.get(wording) ?? 0) + n)
+            }
+          }
+          group = []
+        } else {
+          group.push(chunk)
+        }
       }
+      for (const [wording, n] of branchCounts) {
+        if (n > (merged.get(wording) ?? 0)) merged.set(wording, n)
+      }
+    }
+    for (const [wording, n] of merged) {
+      counts.set(wording, (counts.get(wording) ?? 0) + n)
     }
   }
 
@@ -116,7 +205,7 @@ function scan(file, text) {
     if (isElement(child)) return collectElement(child)
     if (ts.isConditionalExpression(child)) {
       visit(child.condition)
-      return [...collectChild(child.whenTrue), null, ...collectChild(child.whenFalse)]
+      return [...collectChild(child.whenTrue), ...collectChild(child.whenFalse)].slice(0, MAX_BRANCHES)
     }
     if (ts.isBinaryExpression(child)) {
       const op = child.operatorToken.kind
@@ -126,38 +215,41 @@ function scan(file, text) {
         return collectChild(child.right)
       }
       if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
-        return [...collectChild(child.left), null, ...collectChild(child.right)]
+        return [...collectChild(child.left), ...collectChild(child.right)].slice(0, MAX_BRANCHES)
       }
     }
-    const chunks = stringChunks(child, visit)
-    if (chunks !== undefined) return chunks
+    const branches = stringBranches(child, visit)
+    if (branches !== undefined) return branches
     visit(child)
-    return [null]
+    return [[null]]
   }
 
   function collectElement(node) {
     const [tag, props, ...children] = node.arguments
     const display = ts.isStringLiteral(tag) ? displayOf(tag.text) : undefined
-    if (display === 'none') return [null]
+    if (display === 'none') return [[null]]
     if (ts.isObjectLiteralExpression(props)) {
       for (const prop of props.properties) {
         if (ts.isPropertyAssignment(prop) && textAttributes.has(prop.name.text)) {
-          const chunks = stringChunks(ts.skipOuterExpressions(prop.initializer), visit)
-          if (chunks !== undefined) record(chunks)
+          const branches = stringBranches(prop.initializer)
+          if (branches !== undefined) recordBranches(branches)
         }
       }
     }
     // An inline event handler can supply the same refusal as a named one.
     visit(props)
-    const chunks = children.flatMap(collectChild)
-    if (display === 'inline' || (ts.isIdentifier(tag) && tag.text === fragment)) return chunks
-    record(chunks)
-    return [null]
+    let branches = [[]]
+    for (const child of children) {
+      branches = concatBranches(branches, collectChild(child))
+    }
+    if (display === 'inline' || (ts.isIdentifier(tag) && tag.text === fragment)) return branches
+    recordBranches(branches)
+    return [[null]]
   }
 
   function visit(node) {
     if (isElement(node)) {
-      record(collectElement(node))
+      recordBranches(collectElement(node))
       return
     }
     if (ts.isNewExpression(node) || ts.isCallExpression(node)) {
@@ -166,8 +258,8 @@ function scan(file, text) {
       if (ts.isIdentifier(name) &&
           ((ts.isNewExpression(node) && name.text === 'Error') ||
            (ts.isCallExpression(node) && name.text === 'setRefused')) && node.arguments?.length) {
-        const chunks = stringChunks(ts.skipOuterExpressions(node.arguments[0]), visit)
-        if (chunks !== undefined) record(chunks)
+        const branches = stringBranches(node.arguments[0])
+        if (branches !== undefined) recordBranches(branches)
       }
     }
     ts.forEachChild(node, visit)
