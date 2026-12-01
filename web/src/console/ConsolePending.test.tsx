@@ -228,9 +228,7 @@ function lane(): OpenDispatch {
     assignment_id: MINE, card_id: CARD, assignee_ref: DEAN.handle,
     assigned_at: '2026-08-11T12:00:00.000Z', ack_deadline: '2026-08-11T12:30:00.000Z',
   }
-  return {
-    pages: [page], assignments: [theirs, mine], follow_ups: [],
-  } as OpenDispatch
+  return { pages: [page], assignments: [theirs, mine] } as OpenDispatch
 }
 /** A notice awaiting its signature: both the sign and the refuse are offered. */
 function draftNotice(notice_id = NOTICE): CardNotice {

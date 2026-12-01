@@ -104,9 +104,7 @@ function lane(): OpenDispatch {
     assignment_id: ASSIGNMENT, card_id: CARD, assignee_ref: 'facilities-day',
     assigned_at: '2026-08-11T12:00:00.000Z', ack_deadline: '2026-08-11T12:30:00.000Z',
   }
-  return {
-    pages: [page], assignments: [theirs], follow_ups: [],
-  } as OpenDispatch
+  return { pages: [page], assignments: [theirs] } as OpenDispatch
 }
 function draftNotice(): CardNotice {
   return {

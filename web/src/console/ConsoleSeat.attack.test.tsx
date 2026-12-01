@@ -44,7 +44,7 @@ function json(body: unknown, status = 200) {
 function seated(url: string): Response {
   if (url.endsWith('/escalations')) return json({ escalations: [] })
   if (url.endsWith('/quarantine')) return json({ quarantined: [] })
-  if (url.endsWith('/dispatch')) return json({ pages: [], assignments: [], follow_ups: [] })
+  if (url.endsWith('/dispatch')) return json({ pages: [], assignments: [] })
   if (url.endsWith('/queue')) {
     return json({
       rows: [{ card_id: '11111111-2222-4333-8444-555555555555', content_text: WORDS,
