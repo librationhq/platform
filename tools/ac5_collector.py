@@ -19,6 +19,7 @@ from typing import Callable, Iterable
 
 from fastapi.testclient import TestClient
 
+from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.ratify import _RATIFY_BASES
 from packages.spine.understand.client import CallResult, ProviderHTTPError
 from packages.spine.understand.contracts import Abstained
@@ -30,6 +31,8 @@ from tools.ac5_qualification import (CircuitEvidence, Fixture, Observation, Prov
 
 QUEUE = "/api/console/queue"
 INTAKE = "/api/reports"
+QUEUE_PAGE_CAP = 200
+_RETIRE_REASON = "AC-5 fictional rehearsal cleanup."
 MODEL = ("fictional-ac5", "v1")
 REFUSAL = [
     '{"type":"message_start","message":{"content":[],"usage":{"input_tokens":0}}}',
@@ -132,28 +135,34 @@ class ObservedHealth(ProviderHealth):
         opened = group in {"breaker_blocked", "failed_probe"}
         for _ in range(max(1, BREAKER["window"])):
             super().record(ok=not opened)
-        self.initial_opened_at = self.opened_at
-        self.healthy_start = self.opened_at is None and all(ok for ok, _ in self.outcomes)
-        self.records = []
-        if group == "failed_probe":
-            self.offset = BREAKER["open_seconds"]
+        with self._lock:
+            self.initial_opened_at = self.opened_at
+            self.healthy_start = self.opened_at is None and all(ok for ok, _ in self.outcomes)
+            self.records = []
+            if group == "failed_probe":
+                # Keep a full 1s margin past open_seconds so float64 binade
+                # rounding at large monotonic uptimes cannot pin the probe shut.
+                self.offset = BREAKER["open_seconds"] + 1.0
 
     def record(self, ok, latency_ms=None):
         super().record(ok, latency_ms)
-        self.records.append(ok)
+        with self._lock:
+            self.records.append(ok)
 
     def admit(self):
         decision = super().admit()
-        self.decisions.append(decision)
+        with self._lock:
+            self.decisions.append(decision)
         return decision
 
     def evidence(self):
-        admissions = tuple("half_open" if probe else "closed" if allowed else "open"
-                           for allowed, probe in self.decisions)
-        reopened = ("half_open" in admissions and self.opened_at is not None
-                    and self.initial_opened_at is not None and self.opened_at > self.initial_opened_at
-                    and not self.probing)
-        return CircuitEvidence(admissions, tuple(self.records), self.healthy_start, reopened)
+        with self._lock:
+            admissions = tuple("half_open" if probe else "closed" if allowed else "open"
+                               for allowed, probe in self.decisions)
+            reopened = ("half_open" in admissions and self.opened_at is not None
+                        and self.initial_opened_at is not None and self.opened_at > self.initial_opened_at
+                        and not self.probing)
+            return CircuitEvidence(admissions, tuple(self.records), self.healthy_start, reopened)
 
 
 def _operator_landing(client, receipt, deadline, poll_seconds):
@@ -190,6 +199,7 @@ def collect_run(
     observation_seconds: float = 6.0,
     poll_seconds: float = 0.05,
     pace_seconds: float = 0.0,
+    after_observation: Callable[[Receipt, dict, dict], None] | None = None,
 ) -> Run:
     """Capture one run. `drive(receipt, call, health)` returns pipeline facts.
 
@@ -233,10 +243,64 @@ def collect_run(
                     breaker, disposition, outcome, http,
                     provider_activity=activity, pipeline_causes=causes, circuit=circuit, native_refusals=native,
                 ))
+                if after_observation is not None:
+                    after_observation(receipt, data, row)
             # The caller selects pacing for its fictional intake budget.
             if pace_seconds:
                 time.sleep(pace_seconds)
     return Run(run_id, tuple(observations))
+
+
+def _retire_card(client: TestClient, receipt: Receipt, intake_data: dict, row: dict) -> None:
+    """Close an observed AC-5 rehearsal card via public routes so the 200-row queue never saturates."""
+    overlay_live = (
+        bool(intake_data.get("emergency_redirect"))
+        or row.get("overlay") in ("engaged", "contact_attempted")
+    )
+    if not overlay_live:
+        closed = client.post(
+            f"/api/console/cards/{receipt.card_id}/not-campus",
+            json={"reason": _RETIRE_REASON},
+        )
+        if closed.is_success:
+            return
+        if closed.status_code != 409 or "overlay" not in closed.text.lower():
+            raise RuntimeError(
+                f"AC-5 cleanup not-campus failed for {receipt.card_id}: "
+                f"HTTP {closed.status_code} {closed.text}"
+            )
+    render_token = intake_data.get("render_token")
+    if not render_token:
+        raise RuntimeError(
+            f"AC-5 cleanup cannot seal deflection for {receipt.report_id}: missing render_token"
+        )
+    sealed = client.post(
+        f"/api/reports/{receipt.report_id}/deflection-rendered",
+        json={"render_token": render_token},
+    )
+    if not sealed.is_success:
+        raise RuntimeError(
+            f"AC-5 cleanup deflection-rendered failed for {receipt.report_id}: "
+            f"HTTP {sealed.status_code} {sealed.text}"
+        )
+    handoff = client.post(
+        f"/api/console/cards/{receipt.card_id}/handoff-confirmed",
+        json={"reason": _RETIRE_REASON},
+    )
+    if not handoff.is_success:
+        raise RuntimeError(
+            f"AC-5 cleanup handoff-confirmed failed for {receipt.card_id}: "
+            f"HTTP {handoff.status_code} {handoff.text}"
+        )
+    closed = client.post(
+        f"/api/console/cards/{receipt.card_id}/not-campus",
+        json={"reason": _RETIRE_REASON},
+    )
+    if not closed.is_success:
+        raise RuntimeError(
+            f"AC-5 cleanup not-campus failed for {receipt.card_id}: "
+            f"HTTP {closed.status_code} {closed.text}"
+        )
 
 
 def collect_database_run(
@@ -254,10 +318,11 @@ def collect_database_run(
 
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn, conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+        assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s", (tenant_id,))
         if cur.fetchone() != (True,):
             raise ValueError("AC-5 collection requires a fictional test tenant")
-        cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
         cur.execute(
             "SELECT operator_id::text FROM spine.operators "
             "WHERE tenant_id = %s AND active ORDER BY operator_id LIMIT 1",
@@ -272,6 +337,7 @@ def collect_database_run(
         with _conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+                assert_session_tenant(cur, tenant_id)
             graph = graph_release_in_force(conn)
             prompt = partial(prompts_for, conn, receipt.card_id,
                              taxonomy_release=taxonomy_release, graph_release=graph)
@@ -284,7 +350,22 @@ def collect_database_run(
 
     with TestClient(app, raise_server_exceptions=False,
                     cookies={SESSION_COOKIE: mint_token(operator_id, tenant_id)}) as client:
-        return collect_run(client, run_id, drive, roster=roster, pace_seconds=pace_seconds)
+        initial = client.get(QUEUE)
+        if not initial.is_success:
+            raise ValueError(
+                f"AC-5 collection could not read operator queue (HTTP {initial.status_code})"
+            )
+        body = initial.json()
+        open_total = body.get("total", len(body.get("rows", ())))
+        if open_total >= QUEUE_PAGE_CAP:
+            raise ValueError(
+                f"AC-5 collection refused: fictional queue already holds {open_total} open cards "
+                f"(queue page cap is {QUEUE_PAGE_CAP})"
+            )
+        return collect_run(
+            client, run_id, drive, roster=roster, pace_seconds=pace_seconds,
+            after_observation=partial(_retire_card, client),
+        )
 
 
 def _shallow_dataclass(value):

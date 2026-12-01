@@ -1,4 +1,4 @@
-"""AC-5 capture against the real ASGI router and fictional persistence."""
+"""AC-5 capture via tools/ac5_collector.py against the real ASGI router and fictional persistence."""
 
 import os
 import unittest
@@ -269,6 +269,13 @@ class CollectorRoutes(unittest.TestCase):
             self.assertIsNone(row.visible_ns)
             self.assertIsNone(row.operator_id)
             self.assertIsNotNone(qualifier.check_case(fixture, row))
+
+    def test_observed_health_failed_probe_clears_float64_binade_margin(self):
+        large_clock = 1e9
+        with patch.object(ac5_collector.time, "monotonic", return_value=large_clock):
+            health = ac5_collector.ObservedHealth("failed_probe")
+            self.assertGreater(health.offset, ac5_collector.BREAKER["open_seconds"])
+            self.assertEqual(health.admit(), (True, True))
 
 
 _BASELINE_CAMPAIGN_PAIR = None

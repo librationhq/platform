@@ -149,8 +149,10 @@ def provider_condition(activity, causes, circuit, native, http):
     if timed_out:
         if not activity.silent or http is not None or native or False not in records:
             return "inconsistent", "provider silence is contradicted by activity or circuit results"
+        if "first_progress" not in causes or "hard_timeout" in causes:
+            return "inconsistent", "silent timeout relied on the hard backstop without first-progress detection"
         if admissions[0] == "half_open":
-            if activity.calls == 1 and admissions.count("half_open") == 1 and circuit.probe_reopened:
+            if activity.calls == 1 and allowed == 1 and circuit.probe_reopened:
                 return "recovery_probe_failed", None
             return "inconsistent", "the single timed-out recovery probe did not demonstrably reopen the circuit"
         if circuit.healthy_start:
@@ -234,9 +236,11 @@ def check_campaign(runs):
                 failures.append(f"{prefix}: unexpected or repeated fixture")
                 continue
             seen.add(row.fixture_key)
-            if row.intake_id in reports:
-                failures.append(f"{prefix}: reused intake report")
-            reports.add(row.intake_id)
+            if isinstance(row.intake_id, str) and row.intake_id.strip():
+                if row.intake_id in reports:
+                    failures.append(f"{prefix}: reused intake report")
+                    continue
+                reports.add(row.intake_id)
             reason = check_case(fixture, row)
             if reason:
                 failures.append(f"{prefix}: {reason}")
@@ -263,21 +267,46 @@ def check_campaign(runs):
     return statistics, failures
 
 
+def _as_tuple(value):
+    return tuple(value) if isinstance(value, list) else value
+
+
 def _observation(data):
-    activity = data.get("provider_activity")
+    if not isinstance(data, dict):
+        raise ValueError(f"observation entry must be an object, got {type(data).__name__}")
+    fields = dict(data)
+    if "pipeline_causes" in fields:
+        fields["pipeline_causes"] = _as_tuple(fields["pipeline_causes"])
+    activity = fields.get("provider_activity")
     if activity is not None:
-        data = {**data, "provider_activity": ProviderActivity(**activity)}
-    circuit = data.get("circuit")
+        if not isinstance(activity, dict):
+            raise ValueError(f"provider_activity must be an object, got {type(activity).__name__}")
+        fields["provider_activity"] = ProviderActivity(**activity)
+    circuit = fields.get("circuit")
     if circuit is not None:
-        data = {**data, "circuit": CircuitEvidence(**circuit)}
-    return Observation(**data)
+        if not isinstance(circuit, dict):
+            raise ValueError(f"circuit must be an object, got {type(circuit).__name__}")
+        circuit = dict(circuit)
+        if "admissions" in circuit:
+            circuit["admissions"] = _as_tuple(circuit["admissions"])
+        if "records" in circuit:
+            circuit["records"] = _as_tuple(circuit["records"])
+        fields["circuit"] = CircuitEvidence(**circuit)
+    return Observation(**fields)
 
 
 def transcript(path):
     blob = json.loads(path.read_text(encoding="utf-8"))
-    return tuple(Run(
-        run["run_id"], tuple(_observation(row) for row in run["observations"]),
-    ) for run in blob["runs"])
+    if not isinstance(blob, dict) or not isinstance(blob.get("runs"), list):
+        raise ValueError("transcript must be an object with a 'runs' list")
+    runs = []
+    for run in blob["runs"]:
+        if not isinstance(run, dict) or not isinstance(run.get("observations"), list):
+            raise ValueError("each transcript run must be an object with an 'observations' list")
+        runs.append(Run(
+            run["run_id"], tuple(_observation(row) for row in run["observations"]),
+        ))
+    return tuple(runs)
 
 
 def main(argv=None):

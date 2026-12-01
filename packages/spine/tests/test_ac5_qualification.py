@@ -1,4 +1,4 @@
-"""Functional protocol witnesses with fictional receipts and an injected clock."""
+"""Functional protocol witnesses for tools/ac5_qualification.py with fictional receipts and an injected clock."""
 import json
 import subprocess
 import sys
@@ -145,3 +145,110 @@ class AC5Qualification(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 2)
         self.assertIn("AC-5 UNMEASURED", result.stderr)
+
+    def test_failed_probe_rejects_trailing_closed_admission_while_allowing_trailing_open(self):
+        last = self.runs[-1].observations[-1]
+        self.replace_last_report(circuit=replace(last.circuit, admissions=("half_open", "open")))
+        stats, failures = ac5.check_campaign(self.runs)
+        self.assertEqual(failures, [])
+        self.assertEqual(stats[-1]["timed"], 20)
+
+        for bad in (("half_open", "closed"), ("half_open", "open", "closed"), ("half_open", "half_open")):
+            with self.subTest(admissions=bad):
+                self.replace_last_report(circuit=replace(last.circuit, admissions=bad))
+                stats, failures = ac5.check_campaign(self.runs)
+                self.assertEqual(stats[-1]["timed"], 19)
+                self.assertTrue(failures)
+
+    def test_silent_timeout_groups_reject_hard_timeout_backstop(self):
+        for target_index in (0, -1):  # first_failure-001 and failed_probe-020
+            obs = list(self.runs[-1].observations)
+            original = obs[target_index]
+            for bad_causes in (("hard_timeout",), ("first_progress", "hard_timeout")):
+                with self.subTest(fixture=original.fixture_key, causes=bad_causes):
+                    activity = (ac5.ProviderActivity(2, 0, 0, 0)
+                                if len(bad_causes) == 2 and original.fixture_key.startswith("first_failure")
+                                else original.provider_activity)
+                    records = (False, False) if activity.calls == 2 else original.circuit.records
+                    admissions = ("closed", "closed") if activity.calls == 2 else original.circuit.admissions
+                    obs[target_index] = replace(
+                        original,
+                        pipeline_causes=bad_causes,
+                        provider_activity=activity,
+                        circuit=replace(original.circuit, admissions=admissions, records=records),
+                    )
+                    runs = [*self.runs[:-1], replace(self.runs[-1], observations=tuple(obs))]
+                    stats, failures = ac5.check_campaign(runs)
+                    self.assertTrue(any("hard backstop" in f or "watchdog" in f for f in failures), failures)
+                    group_stat = next(s for s in stats if s["run"] == self.runs[-1].run_id
+                                      and s["group"] == original.fixture_key.split("-")[0])
+                    self.assertEqual(group_stat["timed"], group_stat["expected"] - 1)
+
+    def test_reused_intake_id_does_not_credit_timing_and_empty_ids_do_not_emit_spurious_reuse(self):
+        first, last = self.runs[-1].observations[0], self.runs[-1].observations[-1]
+        self.replace_last_report(intake_id=first.intake_id, operator_id=first.intake_id)
+        stats, failures = ac5.check_campaign(self.runs)
+        self.assertTrue(any("reused intake report" in f for f in failures))
+        self.assertEqual(stats[-1]["timed"], 19)
+
+        obs = list(self.runs[-1].observations)
+        for idx in (-2, -1):
+            obs[idx] = ac5.Observation(
+                obs[idx].fixture_key, "", None, obs[idx].arrival_ns, None,
+                obs[idx].intake_raw, None, "unknown", "unobserved", "intake_not_admitted",
+            )
+        runs = [*self.runs[:-1], replace(self.runs[-1], observations=tuple(obs))]
+        stats, failures = ac5.check_campaign(runs)
+        self.assertEqual(stats[-1]["timed"], 18)
+        self.assertFalse(any("reused intake report" in f for f in failures), failures)
+
+    def test_mutation_guards_timing_operator_id_run_count_and_fixture_keys(self):
+        last = self.runs[-1].observations[-1]
+        fixture = ac5.fixtures()[-1]
+        # Timing bounds: arrival_ns >= 0 and visible_ns >= arrival_ns
+        self.assertIsNotNone(ac5.check_case(fixture, replace(last, arrival_ns=-1, visible_ns=10)))
+        self.assertIsNotNone(ac5.check_case(fixture, replace(last, visible_ns=last.arrival_ns - 1)))
+        # Operator ID must match intake ID
+        self.assertIsNotNone(ac5.check_case(fixture, replace(last, operator_id="different-id")))
+
+        # Run count must equal RUN_COUNT (3)
+        for bad_runs in (self.runs[:2], [*self.runs, rehearsal("fictional-run-4")]):
+            with self.subTest(run_count=len(bad_runs)):
+                _, failures = ac5.check_campaign(bad_runs)
+                self.assertTrue(any("Expected 3 distinct named executions" in f for f in failures))
+
+        # Unknown fixture_key and duplicate fixture_key within a run
+        for extra in (replace(last, fixture_key="unknown_group-001"), last):
+            with self.subTest(extra_key=extra.fixture_key):
+                bad_run = replace(self.runs[-1], observations=(*self.runs[-1].observations, extra))
+                _, failures = ac5.check_campaign([*self.runs[:-1], bad_run])
+                self.assertTrue(any("unexpected or repeated fixture" in f for f in failures))
+
+    def test_transcript_deserializes_tuples_and_rejects_malformed_objects(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "valid.json"
+            write_transcript(path, self.runs)
+            restored = ac5.transcript(path)
+            sample = restored[0].observations[0]
+            self.assertIsInstance(sample.pipeline_causes, tuple)
+            self.assertIsInstance(sample.circuit.admissions, tuple)
+            self.assertIsInstance(sample.circuit.records, tuple)
+
+            for payload in (
+                ["not-an-object"],
+                {"runs": ["not-a-run"]},
+                {"runs": [{"run_id": "r1", "observations": ["not-a-dict"]}]},
+                {"runs": [{"run_id": "r1", "observations": [{"provider_activity": "bad"}]}]},
+                {"runs": [{"run_id": "r1", "observations": [{"circuit": ["bad"]}]}]},
+            ):
+                bad_path = Path(directory) / "bad.json"
+                bad_path.write_text(json.dumps(payload), encoding="utf-8")
+                with self.subTest(payload=payload):
+                    with self.assertRaises(ValueError):
+                        ac5.transcript(bad_path)
+                    reply = subprocess.run(
+                        [sys.executable, ac5.__file__, "--observations", str(bad_path)],
+                        text=True, capture_output=True,
+                    )
+                    self.assertEqual(reply.returncode, 2)
+                    self.assertIn("Invalid AC-5 transcript", reply.stderr)
