@@ -257,7 +257,7 @@ class WitnessGapTest(unittest.TestCase):
                     f"/api/console/cards/{card}/reroute",
                     json={"owner_ref": DESK_B, "reason": REASON})
 
-            with psycopg.connect(db_util.DSN) as holder:
+            with _owner_connection() as holder:
                 with holder.cursor() as cur:
                     cur.execute("SELECT 1 FROM spine.notices WHERE "
                                 "tenant_id = %s AND notice_id = %s "
@@ -278,6 +278,13 @@ class WitnessGapTest(unittest.TestCase):
                           "a reader saw the new seal beside a draft naming "
                           "the old desk")
             self.assertEqual(seen(), (DESK_B, DESK_B))
+
+
+def _owner_connection():
+    """A second connection to the database `_campus()` built (its class's
+    own `setUpClass` called `start_db()`), as its owner: the third party
+    that holds a row lock."""
+    return psycopg.connect(db_util.DSN)
 
 
 def _a_backend_waits_on_a_lock(w, timeout=60):
