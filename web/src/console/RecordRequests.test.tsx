@@ -25,8 +25,8 @@ afterEach(() => vi.restoreAllMocks())
 
 // Every act here is the house's hold ceremony (an acting panel): pressed and
 // held, it commits after HOLD_MS; the wait is measured off the drawn clock.
-const RECORD = /^Hold to record this answer/
-const PASS = /^Hold to pass to the backup/
+const RECORD = /Hold to record this answer/
+const PASS = /Hold to pass to the backup/
 const hold = (button: HTMLElement) => { fireEvent.pointerDown(button) }
 const held = { timeout: HOLD_MS * 3 }
 
@@ -102,7 +102,7 @@ describe('record requests for the shield seats', () => {
     const { container } = render(<RecordRequests seat={SEAT} />)
     await waitFor(() => expect(container.textContent).toContain('Her words were removed'))
     hold(screen.getByRole('button',
-      { name: /^Hold to close the flood and answer every marked request with no answer yet/ }))
+      { name: /Hold to close the flood and answer every marked request with no answer yet/ }))
     await waitFor(() => expect(screen.getByRole('status').textContent)
       .toContain('Flood ffffffff closed; 2 requests answered'), held)
     expect(calls.some(c => c.startsWith(

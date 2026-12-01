@@ -210,6 +210,33 @@ function ackState(deadline: string): string {
  *  time, not decoration. */
 export const HOLD_MS = 900
 
+/** WHICH ROW AN ACT LANDS ON, in the accessibility tree (issue 1090). A
+ *  screen-reader user moving by control hears its name and its description,
+ *  never the row above it, so with two rows every box and hold read alike.
+ *  Each control in a row is NAMED by what the row already shows as its
+ *  identity (`name`: the ids of those elements), then its own label, and
+ *  DESCRIBED by the row's meta line (`description`), then the weight-note it
+ *  already named. `act` is a hold's own id, so its label stays whole after the
+ *  row's. Ids only, keyed by the act's own identity: no new words. */
+type Named = { act: string; name: string; description: string }
+
+/** A page row's ids: its breach class and its subject (the name), and its
+ *  meta line (the description). */
+const pageIds = (id: string) => ({
+  who: `page-who-${id}`, subject: `page-subject-${id}`, meta: `page-meta-${id}`,
+})
+const pageNamed = (id: string, act: string): Named => ({
+  act, name: `${pageIds(id).who} ${pageIds(id).subject}`, description: pageIds(id).meta,
+})
+/** An assignment row's ids: its card (the name) and its own meta line (the
+ *  description; never the on-behalf lead clause, which wears the same class). */
+const assignmentIds = (id: string) => ({
+  who: `assignment-who-${id}`, meta: `assignment-meta-${id}`,
+})
+const assignmentNamed = (id: string, act: string): Named => ({
+  act, name: assignmentIds(id).who, description: assignmentIds(id).meta,
+})
+
 /** THE CEREMONY, SHARED BY THIS LANE'S THREE ACTS — §7.5 exactly, the
  *  `SignPanel`/`ResolveAct` precedent: pointer-hold or Space-hold and NEVER
  *  Enter, an early release committing nothing, the 900ms ink ring on the
@@ -217,9 +244,9 @@ export const HOLD_MS = 900
  *  weight-note beside it. One local component so a second dialect of the
  *  hold is impossible on this surface by construction. */
 function HoldToSign(
-  { ready, label, small, weightId, onCommit, children }:
+  { ready, label, small, weightId, named, onCommit, children }:
   { ready: boolean; label: string; small: string; weightId: string
-    onCommit: () => void; children: React.ReactNode },
+    named?: Named; onCommit: () => void; children: React.ReactNode },
 ) {
   const [holding, setHolding] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -242,9 +269,13 @@ function HoldToSign(
     <div className="actrow">
       <button
         type="button"
+        // a row's hold names its row first (issue 1090); the assign form,
+        // which is no row, passes no `named` and stays as it was
+        id={named && named.act}
         className={`fill signhold${holding ? ' holding' : ''}`}
         disabled={!ready}
-        aria-describedby={weightId}
+        aria-labelledby={named && `${named.name} ${named.act}`}
+        aria-describedby={named ? `${named.description} ${weightId}` : weightId}
         // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
         // an act on the record must not land on a keypress that happens to
         // be where the focus was. Enter is swallowed.
@@ -353,6 +384,7 @@ function AckPageAct(
         label="Hold to acknowledge the page"
         small={`acknowledged by ${seat.display_name} · sealed`}
         weightId={`weight-p-${p.page_id}`}
+        named={pageNamed(p.page_id, `ack-page-${p.page_id}`)}
         onCommit={commit}
       >
         <p className="wnote" id={`weight-p-${p.page_id}`}>
@@ -395,6 +427,8 @@ function ManualFallbackAct(
   const [refused, setRefused] = useState<string | null>(null)
   const ready = outcome !== '' && !sending &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
+  // issue 1090: each box and the hold are named by this page's row
+  const row = pageNamed(p.page_id, `manual-hold-${p.page_id}`)
 
   const commit = () => once(record)
   async function record() {
@@ -424,12 +458,15 @@ function ManualFallbackAct(
       </p>
       {seat && (
         <>
-          <label className="reasonlabel" htmlFor={`manual-outcome-${p.page_id}`}>
+          <label className="reasonlabel" htmlFor={`manual-outcome-${p.page_id}`}
+                 id={`manual-outcome-label-${p.page_id}`}>
             Outcome of manual path
           </label>
           <select
             className="reasonin"
             id={`manual-outcome-${p.page_id}`}
+            aria-labelledby={`${row.name} manual-outcome-label-${p.page_id}`}
+            aria-describedby={row.description}
             value={outcome}
             disabled={sending}
             onChange={(ev) => {
@@ -444,12 +481,15 @@ function ManualFallbackAct(
           </select>
           {outcome === 'reached' && (
             <>
-              <label className="reasonlabel" htmlFor={`manual-reached-${p.page_id}`}>
+              <label className="reasonlabel" htmlFor={`manual-reached-${p.page_id}`}
+                     id={`manual-reached-label-${p.page_id}`}>
                 Reached reference
               </label>
               <input
                 className="reasonin"
                 id={`manual-reached-${p.page_id}`}
+                aria-labelledby={`${row.name} manual-reached-label-${p.page_id}`}
+                aria-describedby={row.description}
                 type="text"
                 maxLength={64}
                 autoComplete="off"
@@ -465,6 +505,7 @@ function ManualFallbackAct(
             label="Hold to record manual path"
             small={`Record as ${seat.display_name}`}
             weightId={`manual-weight-${p.page_id}`}
+            named={row}
             onCommit={commit}
           >
             {refused && <p className="refused" role="status">{refused}</p>}
@@ -495,6 +536,8 @@ function OnBehalfAct(
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useState<string | null>(null)
   const ready = hasVisibleCharacter(reason) && !sending
+  // issue 1090: the box and the hold are named by this assignment's row
+  const row = assignmentNamed(a.assignment_id, `behalf-hold-${a.assignment_id}`)
   const commit = () => once(close)
   async function close() {
     setRefused(null)
@@ -518,12 +561,15 @@ function OnBehalfAct(
       </p>
       {/* ⚑ the reason well's question, the A43 ask-class shape. */}
       <label className="reasonlabel"
-             htmlFor={`behalf-${a.assignment_id}`}>
+             htmlFor={`behalf-${a.assignment_id}`}
+             id={`behalf-label-${a.assignment_id}`}>
         Why you are closing this for {a.assignee_ref}, in your words
       </label>
       <input
         id={`behalf-${a.assignment_id}`}
         className="reasonin"
+        aria-labelledby={`${row.name} behalf-label-${a.assignment_id}`}
+        aria-describedby={row.description}
         value={reason}
         disabled={sending}
         onChange={(ev) => setReason(ev.target.value)}
@@ -534,6 +580,7 @@ function OnBehalfAct(
         small={`closed on behalf by ${seat.display_name} · reason `
           + 'required · sealed'}
         weightId={`weight-b-${a.assignment_id}`}
+        named={row}
         onCommit={commit}
       >
         <p className="wnote" id={`weight-b-${a.assignment_id}`}>
@@ -577,6 +624,8 @@ function ReassignAct(
   const ready = hasVisibleCharacter(reason)
     && hasVisibleCharacter(assignee)
     && Number.isInteger(mins) && mins > 0 && !sending
+  // issue 1090: the three boxes and the hold are named by this assignment's row
+  const row = assignmentNamed(a.assignment_id, `reassign-hold-${a.assignment_id}`)
   const commit = () => once(reassign)
   async function reassign() {
     setRefused(null)
@@ -595,34 +644,43 @@ function ReassignAct(
   return (
     <div className="escact">
       {/* ⚑ the three wells' labels. */}
-      <label className="reasonlabel" htmlFor={`reseat-${a.assignment_id}`}>
+      <label className="reasonlabel" htmlFor={`reseat-${a.assignment_id}`}
+             id={`reseat-label-${a.assignment_id}`}>
         The seat that takes it now
       </label>
       <input
         id={`reseat-${a.assignment_id}`}
         className="reasonin"
+        aria-labelledby={`${row.name} reseat-label-${a.assignment_id}`}
+        aria-describedby={row.description}
         value={assignee}
         disabled={sending}
         onChange={(ev) => setAssignee(ev.target.value)}
       />
-      <label className="reasonlabel" htmlFor={`remins-${a.assignment_id}`}>
+      <label className="reasonlabel" htmlFor={`remins-${a.assignment_id}`}
+             id={`remins-label-${a.assignment_id}`}>
         Minutes allowed to acknowledge
       </label>
       <input
         id={`remins-${a.assignment_id}`}
         className="reasonin"
+        aria-labelledby={`${row.name} remins-label-${a.assignment_id}`}
+        aria-describedby={row.description}
         type="number"
         min={1}
         value={minutes}
         disabled={sending}
         onChange={(ev) => setMinutes(ev.target.value)}
       />
-      <label className="reasonlabel" htmlFor={`rewhy-${a.assignment_id}`}>
+      <label className="reasonlabel" htmlFor={`rewhy-${a.assignment_id}`}
+             id={`rewhy-label-${a.assignment_id}`}>
         Why this passes to another seat, in your words
       </label>
       <input
         id={`rewhy-${a.assignment_id}`}
         className="reasonin"
+        aria-labelledby={`${row.name} rewhy-label-${a.assignment_id}`}
+        aria-describedby={row.description}
         value={reason}
         disabled={sending}
         onChange={(ev) => setReason(ev.target.value)}
@@ -633,6 +691,7 @@ function ReassignAct(
         small={`reassigned by ${seat.display_name} · reason required `
           + '· sealed'}
         weightId={`weight-r-${a.assignment_id}`}
+        named={row}
         onCommit={commit}
       >
         <p className="wnote" id={`weight-r-${a.assignment_id}`}>
@@ -689,6 +748,7 @@ function AckAssignmentAct(
         label="Hold to acknowledge the assignment"
         small={`acknowledged by ${seat.display_name} · sealed`}
         weightId={`weight-a-${a.assignment_id}`}
+        named={assignmentNamed(a.assignment_id, `ack-assignment-${a.assignment_id}`)}
         onCommit={commit}
       >
         <p className="wnote" id={`weight-a-${a.assignment_id}`}>
@@ -837,9 +897,9 @@ function PageRow(
       </div>
       {/* the breach class — the machine's own word, raw in the mono voice
           (no lexicon registry sweeps it; the header carries the check). */}
-      <div className="escwho">{p.subject_kind}</div>
-      <div className="escmeta">
-        <span className="mono">{p.subject_id}</span>
+      <div className="escwho" id={pageIds(p.page_id).who}>{p.subject_kind}</div>
+      <div className="escmeta" id={pageIds(p.page_id).meta}>
+        <span className="mono" id={pageIds(p.page_id).subject}>{p.subject_id}</span>
         {p.card_id && (
           <> {'·'} card <span className="mono">{p.card_id}</span></>
         )}
@@ -885,8 +945,8 @@ function AssignmentRow(
     <div className="esc">
       {/* ⚑ */}
       <div className="esckick">assigned · unacknowledged</div>
-      <div className="escwho">{a.card_id}</div>
-      <div className="escmeta">
+      <div className="escwho" id={assignmentIds(a.assignment_id).who}>{a.card_id}</div>
+      <div className="escmeta" id={assignmentIds(a.assignment_id).meta}>
         {'→ '}
         <span className="mono">{a.assignee_ref}</span>
         {' · assigned '}

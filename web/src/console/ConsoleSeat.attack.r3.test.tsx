@@ -109,7 +109,7 @@ describe('issue 534 attack r3 — an act whose answer is lost after the server w
   // same lost answer, the box keeps her words armed beside a panel that was
   // never read again, which invites the same second hold); the change keeps
   // the words longer, it did not make the double act reachable.
-  // EXPECTED_FAILURE: #TBD-console-act-answer-lost-after-write (an act whose answer is lost in transport is not offered again, armed with its words, beside a read that shows it done)
+  // EXPECTED_FAILURE: issue 941, console act answer lost after write (an act whose answer is lost in transport is not offered again, armed with its words, beside a read that shows it done)
   // EXPECTED_FAILURE_PATH: web/src/console/session.ts
   // EXPECTED_FAILURE_PATH: web/src/console/Holds.tsx
   it.fails('an attempt recorded on the server whose answer was lost is not '

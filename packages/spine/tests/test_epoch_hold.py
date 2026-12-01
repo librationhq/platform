@@ -18,7 +18,7 @@ authorization is re-derived and compared against what was signed:
     (an ended notice's held rows are D6's to withdraw, never to send);
   * the approval still has a LIVE token — a revocation mid-hold refuses;
   * the cap still covers the SIGNED audience — the count the human
-    signed for, which is the count E9.2's threshold binds;
+    signed for, which is the count the notify cap binds (3_Engineering.md, section 7);
   * the freezes — redundantly with `_move`'s legs, because a loud refusal
     at the notice's head beats four hundred quiet ones at the rows.
   * **the EXPIRY — the leg this list left out, appended 2026-08-14 rather

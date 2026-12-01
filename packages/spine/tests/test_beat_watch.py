@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,8 @@ import time
 import unittest
 
 import psycopg
+from packages.spine.operations.alert_port import canonical
+from packages.spine.operations.beat_watch import materialize
 from packages.spine.tests import db_util
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -36,6 +39,20 @@ def fixture_config(state, socket_path):
                             connect_timeout_seconds=1, statement_timeout_seconds=1,
                             io_timeout_seconds=0.4, retry_seconds=0.2,
                             max_attempts=4, alert_unavailable=True))
+
+
+def journal_rows(state_dir, seconds):
+    """An observer's SQLite journal (a file in the test's own folder, not the
+    spine database), read in one statement: its identity and every event, with
+    a lock wait of `seconds`."""
+    path = (Path(state_dir) / 'journal.sqlite').resolve()
+    conn = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, isolation_level=None,
+                           timeout=max(seconds, 0.001))
+    try:
+        return conn.execute('SELECT (SELECT data FROM identity), (SELECT json_group_array('
+                            'json_array(sequence, kind, data)) FROM events)').fetchone()
+    finally:
+        conn.close()
 
 
 class ProcessFixture:
@@ -91,14 +108,36 @@ class ProcessFixture:
     def exported(self):
         return json.loads(self.observer('export').stdout)
 
-    def until(self, predicate, seconds=8):
+    def until(self, predicate, state, seconds=8):
+        # Waits for a recorded state while an observer may be committing. An
+        # export child here would wait at most the journal's own one-second lock
+        # bound, which a slow commit outlasts (issue 1133: an export refused that
+        # way failed a hosted run). So the wait reads the journal itself: its
+        # lock wait is bounded only by this wait's budget, the backstop of a
+        # failed test. Asserted reads after an observer has ended stay on the
+        # public entry (exported()).
         deadline = time.monotonic() + seconds
+        value = None
         while time.monotonic() < deadline:
-            value = self.exported()
+            value = self.recorded(deadline - time.monotonic(), state)
             if predicate(value):
                 return value
             time.sleep(0.1)
-        self.fail('finite observation budget elapsed: ' + json.dumps(value))
+        self.fail('finite observation budget elapsed before %s: %s' % (state, json.dumps(value)))
+
+    def recorded(self, seconds, state):
+        """The journal as export materializes it, read in one statement, so the
+        read lock is held for one step and never across parsing."""
+        try:
+            identity, rows = journal_rows(self.config['state_dir'], seconds)
+        except sqlite3.OperationalError as exc:
+            if 'locked' not in str(exc):
+                raise
+            self.fail('finite observation budget elapsed before %s: the journal stayed locked (%s)'
+                      % (state, exc))
+        events = sorted((dict(sequence=n, kind=k, data=json.loads(d)) for n, k, d in json.loads(rows)),
+                        key=lambda event: event['sequence'])
+        return json.loads(canonical(materialize(json.loads(identity), events)))
 
     def receiver(self, seconds=22, refuse=0):
         return self.spawn(RECEIVER, 'serve', '--state', self.directory / 'receiver.sqlite',
@@ -145,7 +184,8 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         first = self.sample()
         self.assertIsNotNone(first['mark'])
         watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 6)
-        opened = self.until(lambda a: len(a['episodes']) == 1 and a['messages'][0]['status'] == 'accepted')
+        opened = self.until(lambda a: len(a['episodes']) == 1 and a['messages'][0]['status'] == 'accepted',
+                            'one episode whose opening message is accepted')
         self.assertEqual(opened['episodes'][0]['opening_mark'], first['mark'])
         self.assertGreaterEqual(len(opened['attempts']), 2)
         self.assertEqual(opened['attempts'][0]['outcome'], 'refused')
@@ -153,7 +193,8 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         self.run_child('packages.spine.worker', '--once')
         fresh = self.sample()
         self.assertGreater(fresh['mark'], first['mark'])
-        recovered = self.until(lambda a: any(m['kind'] == 'recovery' and m['status'] == 'accepted' for m in a['messages']))
+        recovered = self.until(lambda a: any(m['kind'] == 'recovery' and m['status'] == 'accepted' for m in a['messages']),
+                               'an accepted recovery message')
         self.assertEqual(recovered['episodes'][0]['episode_id'], opened['episodes'][0]['episode_id'])
         self.assertEqual(recovered['messages'][1]['payload']['opening_message_id'], opening_id)
         watcher.wait(timeout=12)
@@ -257,16 +298,19 @@ class BeatWatchLocalProcesses(ProcessFixture, unittest.TestCase):
         # are recorded; its budget is only the backstop of a failed test, never
         # the bound of the probe (issue 1132: a two-second budget raced it).
         watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 30)
-        initial = self.until(lambda a: bool(a['observations']))
+        initial = self.until(lambda a: bool(a['observations']), "the watcher's first observation")
         probe = self.observer('run', '--once', expected=None)
         self.assertIsNone(watcher.poll(), 'the watcher had ended before the second observer returned, '
                           'so the singleton was not held during the probe (exit %s)' % watcher.returncode)
         self.assertEqual(probe.returncode, 4, probe.stderr)
         # Delivery has a terminal state: accepted, or exhausted (judged below).
-        self.until(lambda a: bool(a['messages']) and a['messages'][0]['status'] in ('accepted', 'exhausted'))
+        self.until(lambda a: bool(a['messages']) and a['messages'][0]['status'] in ('accepted', 'exhausted'),
+                   'a terminal state of the opening message')
         watcher.send_signal(signal.SIGINT)
         watcher.wait(timeout=45)
         final = self.exported()
+        # The waits above read the journal as the public export shows it.
+        self.assertEqual(self.recorded(8, 'the final journal'), final)
         self.assertEqual(final['observations'][0]['sample']['outcome'], 'source_unreadable')
         self.assertEqual(final['episodes'][0]['reason'], 'source_observation_unavailable')
         self.assertEqual(len(final['runs']), 1)
