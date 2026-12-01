@@ -710,13 +710,11 @@ class TheGuardHoldsEveryRoute(_Seal):
         # a forged act, committed while the answer holds her lock, waits for
         # it and is then refused: the answer stands with its one act
         mine, aid = self._contested("f9-forged")
+        forger = self._owner()
 
         def forge():
-            with psycopg.connect(db_util.DSN, autocommit=True) as conn:
-                conn.execute("SELECT set_config('app.tenant_id', %s, false)",
-                             (T1,))
-                conn.execute(STAGE, (T1, mine["card_id"], json.dumps(
-                    self._payload(aid, ONCALL))))
+            forger.execute(STAGE, (T1, mine["card_id"], json.dumps(
+                self._payload(aid, ONCALL))))
         with seat.transaction():
             appeal.answer_appeal(seat, tenant_id=T1, appeal_id=aid, by=ONCALL,
                                  outcome="covered", reason=REASON)
