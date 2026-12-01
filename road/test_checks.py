@@ -3360,7 +3360,8 @@ class RoadRun(Tmp):
             return here
 
         def job(name):
-            here, said, out_log, result, ctx["steps"] = None, [], [], "success", {}
+            # a job starts in an empty folder of the run, as GitHub's in its empty workspace; its checkout replaces it
+            here, said, out_log, result, ctx["steps"] = tempfile.mkdtemp(dir=self.dir), [], [], "success", {}
             temp, raw[name] = tempfile.mkdtemp(dir=self.dir), []
             for n, f in enumerate(found[name]["steps"]):
                 if f.get("uses", "").startswith("actions/checkout@"):
