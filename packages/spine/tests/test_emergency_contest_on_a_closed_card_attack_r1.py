@@ -313,18 +313,25 @@ class EmergencyContestAttackR1(unittest.TestCase):
     # ── A-1 ──────────────────────────────────────────────────────────────
     @unittest.expectedFailure
     def test_A1_the_report_pages_own_contest_form_pages_at_the_next_beats(self):
-        """EXPECTED_FAILURE: An emergency typed into the web report page's own contest form (POST /api/reports with her receipt) on a closed card is born held but never sealed: the page confirms its render on her closed report (409) and the reply names nothing that confirms the emergency card, so the on-call is paged only after pass 1c's unrendered clock (triage/release.py UNRENDERED_MINUTES), never at the next beats. Waits for the JSON contest door to seal the emergency card it births, or to hand the page what confirms it.
+        """EXPECTED_FAILURE: An emergency typed into the web report page's own contest form (POST /api/reports with her receipt) on a closed card is born held but never sealed: the reply names nothing that confirms the emergency card (no emergency_report), so her page confirms the render on her closed report (refused 409) and the on-call is paged only after pass 1c's unrendered clock (triage/release.py UNRENDERED_MINUTES), never at the next beats. Waits for the JSON contest door's reply to name the born emergency (emergency_report: exactly its report id and a render token for that report), which her page confirms through POST /api/reports/{id}/deflection-rendered (ruling 160: never sealed on the server's own answer).
         EXPECTED_FAILURE_PATH: packages/spine/api/app.py
         EXPECTED_FAILURE_PATH: web/src/ReportPage.tsx
 
-        OPEN (A-1): nobody is worse off than on main, where nobody was paged
-        at all; the receipt page's form (`POST /r/{receipt}`) pages at the
-        next beats. Her report is closed while her report page is still
-        open; she uses its "this is wrong" form (`contestIt`), which posts
-        JSON with her receipt; the page then confirms the deflection's
-        render as `Deflection` does, with what it holds: her report id and
-        her render token. An emergency REPORT on that page is confirmed the
-        same way and is paged at the next beats; hers is not.
+        OPEN (A-1): nobody is worse off than before pull request 1088, when
+        nobody was paged at all; the receipt page's form (`POST /r/{receipt}`)
+        pages at the next beats. Her report is closed while her report page
+        is still open; she uses its "this is wrong" form (`contestIt`), which
+        posts JSON with her receipt. After the contest her page holds her
+        closed report's id and render token, and what the reply names. On
+        main the reply names no born emergency, so her page confirms the
+        render on her closed report, the door refuses it (409: no live
+        deflection on her closed card), the born card stays unsealed, and
+        it is paged only once pass 1c's unrendered clock has run. Here the
+        page confirms as `Deflection` will under the decided cure: with the
+        reply's `emergency_report` (the born emergency's report id and a
+        render token for that report), through the existing door, never on
+        her closed report. An emergency REPORT on that page is confirmed
+        the same way and is paged at the next beats; so must hers be.
         """
         report, tag = self._closed_report()
         words = _alarm(tag)
@@ -332,12 +339,28 @@ class EmergencyContestAttackR1(unittest.TestCase):
             "content_text": words, "appeal": {"receipt": report["receipt"]}})
         self.assertEqual(reply.status_code, 200, reply.text)
         self.assertIs(reply.json()["emergency_redirect"], True)
-        # the report page's render confirmation (`confirmRender`): her
-        # report id and her render token, the only ones it holds
-        self.client.post(
-            f"/api/reports/{report['report_id']}/deflection-rendered",
-            json={"render_token": report["render_token"]})
+        # what the reply hands her page for the emergency her contest was
+        # born on: exactly its report id and a render token for THAT report
+        pair = reply.json().get("emergency_report")
+        self.assertIsInstance(pair, dict, "the reply names no born emergency "
+                                          "for her page to confirm")
+        self.assertEqual(sorted(pair), ["render_token", "report_id"])
         [born] = self._queue_cards(words)
+        [(born_report,)] = self._rows(
+            "SELECT report_id::text FROM spine.reports WHERE tenant_id = %s "
+            "AND card_id = %s", db_util.TENANT, born)
+        self.assertEqual(pair["report_id"], born_report,
+                         "the reply's pair names another report than the "
+                         "emergency card's")
+        # the report page's render confirmation (`confirmRender`), as
+        # `Deflection` will send it: the born pair, never her closed report;
+        # the page counts it confirmed only on a 200 that says `sealed`
+        confirmed = self.client.post(
+            f"/api/reports/{pair['report_id']}/deflection-rendered",
+            json={"render_token": pair["render_token"]})
+        self.assertEqual((confirmed.status_code,
+                          confirmed.json().get("sealed")), (200, True),
+                         confirmed.text)
         self._beat()
         self._beat()
         self._paged_once(born)
