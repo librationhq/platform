@@ -265,13 +265,7 @@ def collect_database_run(
         )
         seat = cur.fetchone()
         if seat is None:
-            cur.execute(
-                "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
-                "VALUES (%s, %s, %s, crypt(%s, gen_salt('bf'))) "
-                "RETURNING operator_id::text",
-                (tenant_id, "ac5-fictional-observer", "AC-5 Fictional Observer", "fictional-ac5-seat"),
-            )
-            seat = cur.fetchone()
+            raise ValueError("AC-5 collection requires an existing active operator seat on the fictional test tenant")
         operator_id = seat[0]
 
     def drive(receipt, call, health):

@@ -222,6 +222,7 @@ def check_campaign(runs):
             not isinstance(key, str) or not key.strip() or count != 1 for key, count in run_ids.items()):
         failures.append(f"Expected {RUN_COUNT} distinct named executions")
     statistics = []
+    campaign_timings = set()
     for run in runs:
         seen = set()
         reports = set()
@@ -240,6 +241,11 @@ def check_campaign(runs):
             if reason:
                 failures.append(f"{prefix}: {reason}")
                 continue
+            timing = (row.intake_id, row.arrival_ns)
+            if timing in campaign_timings:
+                failures.append(f"{prefix}: replayed intake timing across runs")
+                continue
+            campaign_timings.add(timing)
             duration = row.visible_ns - row.arrival_ns
             elapsed[fixture.group].append(duration)
             if duration > LIMIT_NS:
