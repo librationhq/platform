@@ -308,15 +308,17 @@ def _es_cover():
     and named threat once; then every act once after a threatener."""
     acts = _declared("_THREAT_ACTS_ES")
     pronouns = _declared("_THREAT_PRONOUNS_ES")
+    threateners = _declared("_THREATENERS_ES")
     sentences = [_es_sentence(_ES_SUBJECTS[i % len(_ES_SUBJECTS)],
-                              _PLACES[(i // 2) % 2], pronouns[i % 2],
+                              _PLACES[(i // 2) % 2],
+                              pronouns[i % len(pronouns)],
                               auxiliary, acts[i % len(acts)])
                  for i, auxiliary in enumerate(
                      _declared("_THREAT_AUXILIARIES_ES"))]
     sentences += [f"{_ES_SUBJECTS[i % len(_ES_SUBJECTS)]} {f}".strip()
                   for i, f in enumerate(_ES_FINITE_TEXTS)]
     sentences += [f"{_ES_FORWARDED[i % len(_ES_FORWARDED)]} "
-                  f"{_declared('_THREATENERS_ES')[i % 2]} {act}".strip()
+                  f"{threateners[i % len(threateners)]} {act}".strip()
                   for i, act in enumerate(acts)]
     return [_es_phone_forms(s)[i % 15] for i, s in enumerate(sentences)]
 
@@ -325,7 +327,7 @@ def _en_cover():
     acts = _declared("_THREAT_ACTS_EN")
     objects = _declared("_THREAT_OBJECTS_EN")
     sentences = [_en_sentence(_EN_SUBJECTS[i % len(_EN_SUBJECTS)], auxiliary,
-                              acts[i % len(acts)], objects[i % 2])
+                              acts[i % len(acts)], objects[i % len(objects)])
                  for i, auxiliary in enumerate(
                      _declared("_THREAT_AUXILIARIES_EN"))]
     sentences += list(_EN_FINITE_TEXTS)
