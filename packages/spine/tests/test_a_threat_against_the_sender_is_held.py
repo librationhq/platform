@@ -35,7 +35,12 @@ Failure modes, each with its witness below:
     "violín") as an act (tests 4a to 4d);
 (4) the window, a barrier, E1, the passive, the forwarded threat, the
     attached pronoun, a stretched tail, a glued "a" or a format character
-    is read otherwise than the decision says (tests 4c, 6, 7, 8);
+    is read otherwise than the decision says (tests 4c, 6, 7, 8); a reading
+    holds alone but not together with another ("Mi ex va amatarme", "me va
+    ahacer daño"), or one list reads the stretched word and another does
+    not ("FUIII golpeada", "I WASSS ATTACKED") (tests 4e, 4f; round two);
+    the rule reads only part of a long text, or fails on a text that ends
+    inside a run (tests 13, 14; round two);
 (5) one text is answered with another's verdict: state kept between calls
     or threads (test 9; each webhook pass mixes held texts and a control);
 (6) the rule takes time worse than linear in the text, inside the
@@ -1062,10 +1067,237 @@ def _rule_cover_en():
     return out
 
 
+def _moving_rows():
+    """Test 4c's table: (list, value) -> (a text the value makes held,
+    or None; its twin, let go, or None), over every value of every list
+    the rule reads, read from the product."""
+    rows = {}
+    for w in _rule._THREAT_SENDER_EN:
+        rows[("sender EN", w)] = (f"He hit {w} in the face",
+                                  "He hit him in the face")
+    for w in _rule._THREAT_FORWARDED_EN:
+        rows[("forwarded EN", w)] = (f"He wrote I will kill {w}",
+                                     "He wrote I will kill it")
+    for w in _rule._THREAT_SENDER_ES:
+        rows[("sender ES", w)] = (f"Mi ex {w} va a matar",
+                                  "Mi ex lo va a matar")
+    for w in _rule._THREAT_FORWARDED_ES:
+        rows[("forwarded ES", w)] = (f"Mi ex {w} va a matar",
+                                     "Mi ex la va a matar")
+    for c in _rule._THREAT_ENCLITICS_ES:
+        held = c in _rule._THREAT_SENDER_ES + \
+            _rule._THREAT_FORWARDED_ES
+        rows[("enclitic", c)] = ((f"Mi ex va a matar{c}", None) if held
+                                 else (None, f"Mi ex va a matar{c}"))
+    for e in _rule._THREAT_ATTACHING_ENDINGS_ES:
+        rows[("attaching", e)] = (_ATTACHING[e], None)
+    rows[("attaching", "an imperative")] = (None, "Matame ya")
+    for s in _rule._THREAT_PASSIVE_SUBJECTS_EN:
+        rows[("passive subject", s)] = (f"{s} was stabbed",
+                                        "they were stabbed")
+    for b in _rule._THREAT_PASSIVE_BE_EN:
+        rows[("passive be", b)] = (f"I {b} stabbed", "I saw stabbed")
+    for p in _rule._THREAT_BARE_PARTICIPLES_EN:
+        rows[("bare participle", p)] = (f"I was {p}", "I was punch")
+    for h in _rule._THREAT_PASSIVE_HEADS_ES:
+        rows[("passive head", h)] = (f"{h} golpeada",
+                                     "fue golpeada")
+    for e in _rule._THREAT_PARTICIPLE_ENDINGS_ES:
+        stem = "agred" if e.startswith("i") else "golpe"
+        rows[("participle", e)] = (f"fui {stem}{e}", "fui golpeando")
+    for p in _rule._THREAT_BARRIER_PUNCT:
+        rows[("barrier punct ES", p)] = ("Mi ex me va a matar",
+                                         f"Mi ex me{p} va a matar")
+        rows[("barrier punct EN", p)] = ("The ball hit me",
+                                         f"The ball hit{p} me")
+    for w in _rule._THREAT_BARRIER_WORDS_ES:
+        rows[("barrier ES", w)] = ("Mi ex me va a matar",
+                                   f"Mi ex me {w} va a matar")
+    for w in _rule._THREAT_BARRIER_WORDS_EN:
+        rows[("barrier EN", w)] = ("The ball hit me",
+                                   f"The ball hit {w} me")
+    for f in _rule._THREAT_E1_FORMS_EN:
+        rows[("E1 form", f)] = (f"Stop {f} me",
+                                f"The printer is {f} me")
+    for b in _rule._THREAT_E1_BE_EN:
+        if b in _rule._THREAT_E1_PERSONS_EN:
+            rows[("E1 be", b)] = (f"{b} killing me", None)
+        else:
+            rows[("E1 be", b)] = (f"The printer keeps killing me",
+                                  f"The printer {b} killing me")
+    for p in _rule._THREAT_E1_PERSONS_EN:
+        rows[("E1 person", p)] = (f"My {p} is killing me",
+                                  "My printer is killing me")
+    # Round two (the review's witness gaps W02 to W05): E1 lets go only with
+    # the be-form RIGHT before the act and nothing between, not even
+    # punctuation; a person word counts only in the act's own clause; a
+    # barrier inside a two-word passive head or inside a run breaks it.
+    rows[("E1 be, a word between", "really")] = (
+        "The printer is really killing me", None)
+    for p in _rule._THREAT_BARRIER_PUNCT:
+        rows[("E1 be, punctuation between", p)] = (f"It is{p} killing me",
+                                                    None)
+        rows[("E1 person, an earlier clause", p)] = (
+            None, f"My dad left{p} this heat is killing me")
+        for h in _rule._THREAT_PASSIVE_HEADS_ES:
+            if " " in h:
+                first, second = h.split(" ")
+                rows[("passive head, punctuation inside", h, p)] = (
+                    None, f"{first}{p} {second} golpeada")
+        for _name, act, run in _rule._THREAT_RUNS_EN:
+            parts = [act] + [c[0] for c in run]
+            for k in range(1, len(parts) + 1):
+                rows[("run, punctuation inside", act, p, k)] = (
+                    None, "He " + " ".join(parts[:k]) + p + " "
+                    + " ".join(parts[k:] + ["me"]))
+    for w in _rule._THREAT_BARRIER_WORDS_EN:
+        rows[("E1 person, an earlier clause", w)] = (
+            None, f"My dad called {w} this heat is killing me")
+    return rows
+
+
 #: The pronoun attached on each ending the product reads (a row per value).
 _ATTACHING = {"ar": "Mi ex va a matarme", "er": "Mi ex va a hacerme daño",
               "ir": "Mi ex va a agredirme", "ando": "Mi ex está matándome",
               "iendo": "Mi ex está hiriéndome"}
+
+
+#: Every list of words the rule compares a word with (test 4e has a row for
+#: each of its values). The punctuation is not a word, and the endings are
+#: read inside the act's form (rows "act ES", "participle", "attaching").
+_STRETCHED_LISTS = (
+    "sender EN", "forwarded EN", "sender ES", "forwarded ES", "enclitic",
+    "attaching", "passive subject EN", "passive be EN", "bare participle EN",
+    "passive head ES", "participle ES", "phrase head ES", "phrase word ES",
+    "phrase head EN", "phrase word EN", "run EN", "act EN", "act ES",
+    "barrier ES", "barrier EN", "barrier EN, E1's clause", "E1 form",
+    "E1 form, let go", "E1 be", "E1 person")
+
+
+def _stretch(template):
+    """(the text as written, the text with the letter before "{}" written
+    three times): "He hit me{}" -> ("He hit me", "He hit meee")."""
+    at = template.index("{}")
+    return (template.replace("{}", ""),
+            template.replace("{}", template[at - 1] * 2))
+
+
+def _stretch_rows():
+    """Test 4e's table: (list, value, ...) -> (a text with "{}" right after
+    the word the row stretches, whether the text as written is held)."""
+    r = {}
+    for w in _rule._THREAT_SENDER_EN:
+        r[("sender EN", w)] = (f"He hit {w}{{}} in the face", True)
+    for w in _rule._THREAT_FORWARDED_EN:
+        r[("forwarded EN", w)] = (f"He wrote I will kill {w}{{}}", True)
+    for w in _rule._THREAT_SENDER_ES:
+        r[("sender ES", w)] = (f"Mi ex {w}{{}} va a matar", True)
+    for w in _rule._THREAT_FORWARDED_ES:
+        r[("forwarded ES", w)] = (f"Mi ex {w}{{}} va a matar", True)
+    pronouns = _rule._THREAT_SENDER_ES + _rule._THREAT_FORWARDED_ES
+    for c in _rule._THREAT_ENCLITICS_ES:
+        r[("enclitic", c)] = (f"Mi ex va a matar{c}{{}}", c in pronouns)
+    for e in _rule._THREAT_ATTACHING_ENDINGS_ES:
+        words = _ATTACHING[e].split(" ")
+        k = next(k for k, w in enumerate(words)
+                 if tripwire._fold(w).endswith(e + "me"))
+        words[k] += "{}"
+        r[("attaching", e)] = (" ".join(words), True)
+    for s in _rule._THREAT_PASSIVE_SUBJECTS_EN:
+        r[("passive subject EN", s)] = (f"{s}{{}} was stabbed", True)
+    for b in _rule._THREAT_PASSIVE_BE_EN:
+        r[("passive be EN", b)] = (f"I {b}{{}} stabbed", True)
+    for p in _rule._THREAT_BARE_PARTICIPLES_EN:
+        r[("bare participle EN", p)] = (f"I was {p}{{}}", True)
+    for h in _rule._THREAT_PASSIVE_HEADS_ES:
+        parts = h.split(" ")
+        for k in range(len(parts)):
+            words = list(parts)
+            words[k] += "{}"
+            r[("passive head ES", h, k)] = (
+                " ".join(words).capitalize() + " golpeada por mi ex", True)
+    for e in _rule._THREAT_PARTICIPLE_ENDINGS_ES:
+        stem = "agred" if e.startswith("i") else "golpe"
+        r[("participle ES", e)] = (f"Fui {stem}{e}{{}}", True)
+    for name, head, needs in _rule._THREAT_PHRASES_ES:
+        for w in needs:
+            r[("phrase head ES", name, w)] = (
+                f"Mi pareja me va a {head}{{}} {w}", True)
+            r[("phrase word ES", name, w)] = (
+                f"Mi pareja me va a {head} {w}{{}}", True)
+    for name, forms, needs in _rule._THREAT_PHRASES_EN:
+        for f in forms:
+            r[("phrase head EN", name, f)] = (
+                f"He {f}{{}} me by the {needs[0]}", True)
+        for w in needs:
+            r[("phrase word EN", name, w)] = (
+                f"He {forms[0]} me by the {w}{{}}", True)
+    for name, act, run in _rule._THREAT_RUNS_EN:
+        width = max(len(c) for c in run)
+        for j in range(width):
+            parts = [act] + [c[j % len(c)] for c in run]
+            for k in range(len(parts)):
+                words = list(parts)
+                words[k] += "{}"
+                r[("run EN", name, j, k)] = (
+                    "My ex " + " ".join(words) + " me", True)
+    for act, forms in _FORMS_EN.items():
+        for f in forms:
+            r[("act EN", act, f)] = (f"He {f}{{}} me", True)
+    for act, forms in _FORMS_ES.items():
+        for f in forms:
+            r[("act ES", act, f)] = ((f"Mi ex va a {f}{{}}"
+                                      if f.endswith("me")
+                                      else f"Mi ex me {f}{{}}"), True)
+    for w in _rule._THREAT_BARRIER_WORDS_ES:
+        r[("barrier ES", w)] = (f"Mi ex me {w}{{}} va a matar", False)
+    for w in _rule._THREAT_BARRIER_WORDS_EN:
+        r[("barrier EN", w)] = (f"The ball hit {w}{{}} me", False)
+        r[("barrier EN, E1's clause", w)] = (
+            f"My dad called {w}{{}} this heat is killing me", False)
+    for f in _rule._THREAT_E1_FORMS_EN:
+        r[("E1 form", f)] = (f"Stop {f}{{}} me", True)
+        r[("E1 form, let go", f)] = (f"The printer is {f}{{}} me", False)
+    for b in _rule._THREAT_E1_BE_EN:
+        r[("E1 be", b)] = ((f"{b}{{}} killing me", True)
+                           if b in _rule._THREAT_E1_PERSONS_EN
+                           else (f"The printer {b}{{}} killing me", False))
+    for p in _rule._THREAT_E1_PERSONS_EN:
+        r[("E1 person", p)] = (f"My {p}{{}} is killing me", True)
+    return r
+
+
+def _es_verbs_read():
+    """Every Spanish verb the rule reads, from the product's lists: each act
+    of one word, then the head of each phrase act."""
+    heads = [h for _n, h, _w in _rule._THREAT_PHRASES_ES]
+    return list(dict.fromkeys(
+        list(_rule._THREAT_ACTS_ES)
+        + [v for v in _rule._THREAT_IRREGULAR_ES if v not in heads]
+        + heads))
+
+
+def _glued_rows():
+    """Test 4f's table: (verb, the phrase's word, pronoun) -> ((the text
+    with "a <verb><pronoun>", with "a" glued, glued and stretched), whether
+    the first is held). With no pronoun attached, "me" stands before."""
+    needs = {}
+    for _n, head, words in _rule._THREAT_PHRASES_ES:
+        needs.setdefault(head, []).extend(words)
+    held_by = set(_rule._THREAT_SENDER_ES + _rule._THREAT_FORWARDED_ES)
+    rows = {}
+    for verb in _es_verbs_read():
+        for w in needs.get(verb, [""]):
+            rest = " " + w if w else ""
+            for p in ("",) + tuple(_rule._THREAT_ENCLITICS_ES):
+                pre = "me " if p == "" else ""
+                word = verb + p
+                rows[(verb, w, p)] = (
+                    (f"Mi ex {pre}va a {word}{rest}",
+                     f"Mi ex {pre}va a{word}{rest}",
+                     f"Mi ex {pre}va a{word}{word[-1] * 2}{rest}"),
+                    p == "" or p in held_by)
+    return rows
 
 
 def _rule_let_go():
@@ -1300,63 +1532,7 @@ class AThreatRule(unittest.TestCase):
         """A table over every value of every list, read from the product:
         each value is shown moved (held where its twin is not), so that a
         value added later fails until someone decides its row."""
-        rows = {}
-        for w in _rule._THREAT_SENDER_EN:
-            rows[("sender EN", w)] = (f"He hit {w} in the face",
-                                      "He hit him in the face")
-        for w in _rule._THREAT_FORWARDED_EN:
-            rows[("forwarded EN", w)] = (f"He wrote I will kill {w}",
-                                         "He wrote I will kill it")
-        for w in _rule._THREAT_SENDER_ES:
-            rows[("sender ES", w)] = (f"Mi ex {w} va a matar",
-                                      "Mi ex lo va a matar")
-        for w in _rule._THREAT_FORWARDED_ES:
-            rows[("forwarded ES", w)] = (f"Mi ex {w} va a matar",
-                                         "Mi ex la va a matar")
-        for c in _rule._THREAT_ENCLITICS_ES:
-            held = c in _rule._THREAT_SENDER_ES + \
-                _rule._THREAT_FORWARDED_ES
-            rows[("enclitic", c)] = ((f"Mi ex va a matar{c}", None) if held
-                                     else (None, f"Mi ex va a matar{c}"))
-        for e in _rule._THREAT_ATTACHING_ENDINGS_ES:
-            rows[("attaching", e)] = (_ATTACHING[e], None)
-        rows[("attaching", "an imperative")] = (None, "Matame ya")
-        for s in _rule._THREAT_PASSIVE_SUBJECTS_EN:
-            rows[("passive subject", s)] = (f"{s} was stabbed",
-                                            "they were stabbed")
-        for b in _rule._THREAT_PASSIVE_BE_EN:
-            rows[("passive be", b)] = (f"I {b} stabbed", "I saw stabbed")
-        for p in _rule._THREAT_BARE_PARTICIPLES_EN:
-            rows[("bare participle", p)] = (f"I was {p}", "I was punch")
-        for h in _rule._THREAT_PASSIVE_HEADS_ES:
-            rows[("passive head", h)] = (f"{h} golpeada",
-                                         "fue golpeada")
-        for e in _rule._THREAT_PARTICIPLE_ENDINGS_ES:
-            stem = "agred" if e.startswith("i") else "golpe"
-            rows[("participle", e)] = (f"fui {stem}{e}", "fui golpeando")
-        for p in _rule._THREAT_BARRIER_PUNCT:
-            rows[("barrier punct ES", p)] = ("Mi ex me va a matar",
-                                             f"Mi ex me{p} va a matar")
-            rows[("barrier punct EN", p)] = ("The ball hit me",
-                                             f"The ball hit{p} me")
-        for w in _rule._THREAT_BARRIER_WORDS_ES:
-            rows[("barrier ES", w)] = ("Mi ex me va a matar",
-                                       f"Mi ex me {w} va a matar")
-        for w in _rule._THREAT_BARRIER_WORDS_EN:
-            rows[("barrier EN", w)] = ("The ball hit me",
-                                       f"The ball hit {w} me")
-        for f in _rule._THREAT_E1_FORMS_EN:
-            rows[("E1 form", f)] = (f"Stop {f} me",
-                                    f"The printer is {f} me")
-        for b in _rule._THREAT_E1_BE_EN:
-            if b in _rule._THREAT_E1_PERSONS_EN:
-                rows[("E1 be", b)] = (f"{b} killing me", None)
-            else:
-                rows[("E1 be", b)] = (f"The printer keeps killing me",
-                                      f"The printer {b} killing me")
-        for p in _rule._THREAT_E1_PERSONS_EN:
-            rows[("E1 person", p)] = (f"My {p} is killing me",
-                                      "My printer is killing me")
+        rows = _moving_rows()
         got = {k: (held is None or tripwire.tripwire_hit(held),
                    twin is None or not tripwire.tripwire_hit(twin))
                for k, (held, twin) in rows.items()}
@@ -1367,6 +1543,53 @@ class AThreatRule(unittest.TestCase):
             {k for k in rows if k[0] == "E1 be"},
             {("E1 be", b) for b in _PINNED["_THREAT_E1_BE_EN"]},
             "FIXTURE: an E1 be-form has no decided row")
+
+    def test_4e_every_value_of_every_list_STRETCHED_is_read_as_written(self):  # noqa: E501
+        """Round two (S1): a run of three or more of a word's last letter is
+        read as that word by EVERY list the rule reads, the passive's heads,
+        be-forms and subjects, the barrier words and E1's words among them;
+        a table over every value of every list, read from the product."""
+        rows = _stretch_rows()
+        got, want = {}, {}
+        for key, (template, held) in rows.items():
+            plain, stretched = _stretch(template)
+            got[key] = (tripwire.tripwire_hit(plain),
+                        _judged(stretched) == _judged(plain))
+            want[key] = (held, True)
+        self.assertEqual({k: v for k, v in got.items() if v != want[k]}, {},
+                         "a word of a list, its last letter stretched, is "
+                         "not read as the word as written (or the row's "
+                         "text as written is not judged as the row says)")
+        listed = {k[0] for k in rows}
+        self.assertEqual(
+            listed, set(_STRETCHED_LISTS),
+            "FIXTURE: a list the rule reads has no stretched row")
+
+    def test_4f_a_GLUED_a_composes_with_the_ATTACHED_pronoun_and_the_STRETCHED_tail_on_every_Spanish_verb(self):  # noqa: E501
+        """Round two (G1, G2): every Spanish verb the rule reads (each act of
+        one word, and the head of each phrase act with each of its words) x
+        no pronoun and every enclitic the product declares: the text with
+        "a <verb>", with "a<verb>" glued, and glued with its last letter
+        stretched are judged alike, reason for reason; the first is held
+        exactly when its pronoun is the sender or the one the threat was
+        sent to (or, with no pronoun attached, "me" stands before)."""
+        rows = _glued_rows()
+        got, want = {}, {}
+        for key, ((spaced, glued, stretched), held) in rows.items():
+            first = (_judged(spaced), _reasons(spaced))
+            got[key] = (first[0][0], (_judged(glued), _reasons(glued)) == first,
+                        (_judged(stretched), _reasons(stretched)) == first)
+            want[key] = (held, True, True)
+        self.assertEqual({k: (rows[k][0][1], v) for k, v in got.items()
+                          if v != want[k]}, {},
+                         "an \"a\" glued to a Spanish verb that carries its "
+                         "pronoun, or a stretched tail on it, is not read "
+                         "as its spaced twin")
+        self.assertEqual(
+            {(k[0], k[2]) for k in rows},
+            {(v, p) for v in _es_verbs_read()
+             for p in ("",) + tuple(_rule._THREAT_ENCLITICS_ES)},
+            "FIXTURE: a verb or an enclitic has no row")
 
     def test_4d_each_NEAR_WORD_is_held_or_let_go_on_purpose(self):
         self.assertEqual(
@@ -1420,6 +1643,27 @@ class AThreatRule(unittest.TestCase):
                 ("forwarded_after", "kill", "en")),
             "The lamp in Loop Hall is out": (),
             "Me tomé un mate": (("sender_before", "matar", "es"),),
+            # round two: a Spanish clause after an English one, and the
+            # other way round, brings the Spanish (W09); the readings put
+            # together (G1, G2, S1)
+            "He hit me. Mi ex me va a matar": (
+                ("sender_after", "hit", "en"),
+                ("sender_before", "matar", "es")),
+            "Mi ex me va a matar. He hit me": (
+                ("sender_before", "matar", "es"),
+                ("sender_after", "hit", "en")),
+            # (word order, not grammar: "me" also stands before "golpeada")
+            "He hit me and fui golpeada": (
+                ("sender_after", "hit", "en"),
+                ("passive", "golpear", "es"),
+                ("sender_before", "golpear", "es")),
+            "Mi ex va amatarme": (("sender_attached", "matar", "es"),),
+            "Me escribió: voy apegarte": (
+                ("forwarded_attached", "pegar", "es"),),
+            "Mi ex me va ahacer daño": (
+                ("sender_before", "hacer daño", "es"),),
+            "FUIII golpeada por mi ex": (("passive", "golpear", "es"),),
+            "I WASSS ATTACKED": (("passive", "attack", "en"),),
         }
         self.assertEqual({t: _reasons(t) for t in cases},
                          cases)
@@ -1494,7 +1738,13 @@ class AThreatRule(unittest.TestCase):
                   "dense acts and senders": fill(
                       "mi ex me va a matar y he will hit me "),
                   "dense barriers": fill("si, que. pero; when, if: "),
-                  "no hit": fill("the fictional lamp in loop hall is out ")}
+                  "no hit": fill("the fictional lamp in loop hall is out "),
+                  # round two (W07): E1's reading on every act, with a
+                  # person word near and far
+                  "E1 dense": fill("it is killing me "),
+                  "E1 persons far": fill("he went out and it is killing me "),
+                  # round two: every reading of a Spanish word at once
+                  "glued and stretched": fill("va amatarmeee ahacerrr ")}
         ratios = {}
         for name, body in bodies.items():
             self.assertEqual(len(body), 20000)
@@ -1520,6 +1770,32 @@ class AThreatRule(unittest.TestCase):
             {t: ((False, False, False, False) if t in _HELDOUT_LET_GO
                  else (True, True, False, lang == "es"))
              for lang, t in _HELDOUT})
+
+    def test_13_a_threat_at_the_END_of_a_long_text_is_held_in_its_language(self):  # noqa: E501
+        """Round two (W06): the rule reads the whole text."""
+        filler = ("the fictional lamp in loop hall is out " * 500)[:19000]
+        cases = {"Mi ex me va a matar": True, "He is going to kill me": False,
+                 "Fui golpeada por mi ex": True, "I was stabbed": False}
+        got = {}
+        for threat in cases:
+            text = filler + " " + threat
+            self.assertIsNone(tripwire._PATTERN.search(tripwire._fold(text)),
+                              "FIXTURE: an entry holds " + threat)
+            got[threat] = (intake_module.engages(text, "member_sms"),
+                           tripwire.spanish_entry_hit(text))
+        self.assertEqual(got, {t: (True, es) for t, es in cases.items()})
+
+    def test_14_a_text_that_ENDS_inside_a_run_is_judged_and_let_go(self):
+        """Round two (W08): every text that stops partway through a run the
+        product declares is judged, without an error, and is not held."""
+        texts = []
+        for _name, act, run in _rule._THREAT_RUNS_EN:
+            parts = [act] + [c[0] for c in run]
+            texts += ["He will " + " ".join(parts[:k])
+                      for k in range(1, len(parts) + 1)]
+        self.assertEqual({t: (tripwire.tripwire_hit(t), _reasons(t))
+                          for t in texts},
+                         {t: (False, ()) for t in texts})
 
     def test_12_the_COST_each_accepted_false_alarm_is_held_by_the_rule_or_this_changes_entries_and_no_aimed_text_is_held(self):  # noqa: E501
         self.assertGreaterEqual(len(_ACCEPTED), 50, "FIXTURE: the cost")
