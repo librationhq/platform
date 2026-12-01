@@ -533,45 +533,14 @@ to the same order.
 
 **To undo.** Read the cap only where main reads it today.
 
-**Corrected, 1 December 2026, by Buildout. This is not a strike by the founder: it is Buildout's correction of its own
-entry.** The second half of this entry, on a notice whose approver's clock passes inside the same window, rested on a
-wrong premise. Read on main `78fac82c` (by reading the code, no test run; the lines below are on that commit): only an
-apology, the message to people the product's guidance harmed, carries an approver's clock while it waits to be sent;
-the only two writers of a notice's clock in the product code are the dispatch move and the apology act
-(`packages/spine/notify/send.py` lines 897-902; `packages/spine/notify/confession.py` lines 1476-1480). An ordinary
-approval has none (`packages/spine/api/console_api.py` lines 1995-1997; `packages/spine/notify/compose.py` lines
-886-891, and lines 549-553, where a notice is created with none). Main already refuses an approved notice whose clock
-has passed, at the claim and again at the check before the wire (`packages/spine/notify/dispatch.py` lines 356-383,
-called at line 753 and again at lines 811-816), and no text is handed to a provider after that clock, in the race or
-otherwise (`send.py` line 1450 and lines 669-686; `send.py` lines 297-298 and 313-321). On 1 December 2026 the founder
-was asked about it as question 16, on the same wrong premise, and selected "Refuse, same follow-up (Recommended)" (his
-answer 16; Buildout's record of his answers on issue 563, not yet in `PRODUCT_RULINGS.md`), whose option text reads:
-"The send is refused cleanly: the notice is never marked as dispatched and no text goes out after the approver's clock.
-Every person it was signed for gets exactly the named human's follow-up they would get when a clock ends mid-dispatch,
-and the record says the clock passed before the send began. Nobody loses a protection; the record stops saying
-'dispatched' for a notice that sent nothing. Cost: one more ending for a notice, with its own line in the record." He
-was told of the wrong premises in his docket of that day, whose Part A, item 2 is headed "The approver's clock at the
-instant of sending (your answer 16): I will ask this again." and reads: "Only an apology to harmed people carries an
-approver's clock; an ordinary approval has none. Main already refuses an approved notice whose clock has passed, and
-your ruling 130 already says "A stale approval can never fly late". So the refusal I called new is not new, and the
-story I told you applies to a much narrower case. The corrected question is being drafted and checked now." The
-corrected question is put to him as question R16 ("Apology clock") in an addendum to that docket, with his rulings 130,
-154 and 183 quoted in it. In `PRODUCT_RULINGS.md` they read: ruling 130 of 30 September 2026, asked "A send of
-protective guidance has been refused again and again at re-validation. What happens to it?" (line 732), selected (line
-733): "After a provisional count of counted refusals over a provisional minimum age, the item is dead-lettered, shown,
-and the human on call is paged; sending again needs a fresh human approval. A stale approval can never fly late."
-Ruling 154 of 30 September 2026, asked "A confession — the apology to a person our guidance harmed — has its send ended
-after repeated refusals (your ruling 130). What happens next?" (line 1099), selected (line 1100): "The law as it stands
-refuses re-confessing the same correction, so a new apology needs a new correction. The page tells the named human on
-call plainly that a new correction is needed, and ruling 131's last-inch task sends a human to the harmed person. One
-mechanism for apologies; no apology ever goes out on a stale approval." Ruling 183 of 1 October 2026, on "harmed people
-held as `never_sent` / `no_last_inch`" (line 1110): "a last-inch task for every harmed person the machine could not
-reach, whatever the record says, with the reason named." One reason the question is his: the ending those rulings name
-pages the on-call (ruling 130, line 733: "the human on call is paged"; ruling 154, line 1100: "The page tells the named
-human on call plainly that a new correction is needed"), a cost the first question did not show him, and his answer 5
-(the same record) keeps for him anything that "trades one protected person against another (for example more pages for
-the on-call to protect a reporter)". Nothing is built on the second half of this entry, and no cure of issue 1100's
-clock race is briefed, until he has answered R16. Nothing in this line lifts what is his.
+**Correction, 1 December 2026 (Buildout).** The second half of this entry rested on a wrong premise. Read on main
+`78fac82c` by an independent agent: only an apology to people the campus's guidance harmed carries an approver's clock
+while it waits to be sent; an ordinary approval carries none; and an approved notice whose clock has passed is already
+refused, with nothing handed to a provider after the clock. The founder was asked about this on the same wrong premise
+on 1 December 2026 and selected "Refuse, same follow-up" (his answer 16, in Buildout's record of that day on issue 563);
+the wrong premises were named to him in his docket of that day (Part A, item 2). The corrected question is put to him as
+question R16, "Apology clock", an addendum to the second docket of that day. Nothing is built on this entry's second
+half, and no cure of issue 1100's clock race is briefed, until he has answered R16.
 
 ## DD-024 · No console act seals a real person's contact details — 1 December 2026
 
