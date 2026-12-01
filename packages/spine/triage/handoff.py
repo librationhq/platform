@@ -348,8 +348,9 @@ def revoke_artifact(conn, *, tenant_id, operator, artifact_id, body):
 #: records revoked, expired, the actors and human relay; the release is
 #: judged only after binding, so human relay is named before it; a proof
 #: that is not sealed makes the episode wait with no reason recorded, so it
-#: is named last, in the loader's own codes (`load_authority`). The codes are
-#: the episode's `manual_reason` words, never a sentence.
+#: is named last, in the loader's own codes (`load_authority`). Codes only,
+#: never a sentence. "Not yet valid" (`valid_from`) is not judged: the
+#: insert sets it to its own moment, and the runtime's discovery does not read it.
 _RUNTIME_READ = (
     "WITH m AS (SELECT clock_timestamp() AS moment)"
     " SELECT (SELECT to_jsonb(r) FROM spine.emergency_handoff_revocations r"
