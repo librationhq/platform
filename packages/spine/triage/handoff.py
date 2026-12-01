@@ -336,29 +336,55 @@ def revoke_artifact(conn, *, tenant_id, operator, artifact_id, body):
     return result
 
 
+#: Issue 1075 (DD-021, pull request 1120): what an emergency arriving now
+#: gets because of this artifact, in ONE statement at ONE moment of the
+#: database's clock. The runtime's own judgment (0127's discovery in
+#: `eh_episode_guard`, as 0146 replaced it, then `eh_invalid_reason` over the
+#: episode it bound) cannot be called for a read: it takes an episode row.
+#: So the actors are the runtime's own `spine.eh_authority_actors` (the task
+#: owner is the artifact's owner, as discovery passes it) and the other
+#: checks are stated beside it in the order the runtime gives them, found by
+#: driving pairs (test_handoff_read_says_what_runtime_does): discovery
+#: records revoked, expired, the actors and human relay; the release is
+#: judged only after binding, so human relay is named before it; a proof
+#: that is not sealed makes the episode wait with no reason recorded, so it
+#: is named last, in the loader's own codes (`load_authority`). The codes are
+#: the episode's `manual_reason` words, never a sentence.
+_RUNTIME_READ = (
+    "WITH m AS (SELECT clock_timestamp() AS moment)"
+    " SELECT (SELECT to_jsonb(r) FROM spine.emergency_handoff_revocations r"
+    " WHERE r.tenant_id=a.tenant_id AND r.artifact_id=a.artifact_id),"
+    " CASE WHEN EXISTS(SELECT 1 FROM spine.emergency_handoff_revocations r"
+    " WHERE r.tenant_id=a.tenant_id AND r.artifact_id=a.artifact_id) THEN 'artifact_revoked'"
+    " WHEN a.expires_at<=m.moment THEN 'artifact_expired'"
+    " WHEN NOT spine.eh_authority_actors(a,a.owner_operator_id) THEN 'owner_unavailable'"
+    " WHEN a.mode='human_relay' THEN 'shadow_relay'"
+    " WHEN a.graph_release_ref IS DISTINCT FROM (SELECT r.release_id FROM spine.graph_releases g"
+    " JOIN spine.releases r ON r.release_id=g.release_id WHERE g.tenant_id=a.tenant_id"
+    " AND r.kind='graph' ORDER BY r.ratified_at DESC,r.release_id DESC LIMIT 1) THEN 'release_changed'"
+    " WHEN spine.eh_artifact_proof(a)='pending' THEN 'artifact_proof_pending'"
+    " WHEN spine.eh_artifact_proof(a)<>'sealed' THEN 'artifact_proof_refused' END"
+    " FROM spine.emergency_handoff_artifacts a, m WHERE a.tenant_id=%s AND a.artifact_id=%s")
+#: The three words the read gave before issue 1075 keep their place; every
+#: other reason is carried as the runtime's own code.
+_EFFECTIVE = {None: "valid", "artifact_revoked": "revoked",
+              "artifact_expired": "expired", "owner_unavailable": "owner_unavailable"}
+
+
 def read_artifact(conn, *, tenant_id, artifact_id):
     tenant_id, artifact_id = _uuid(tenant_id), _uuid(artifact_id)
     _connection(conn)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         row = _row(cur, artifact_id, tenant_id)
-        cur.execute("SELECT to_jsonb(r) FROM spine.emergency_handoff_revocations r "
-                    "WHERE tenant_id=%s AND artifact_id=%s", (tenant_id, artifact_id))
-        rev = cur.fetchone()
-        cur.execute("SELECT active FROM spine.operators WHERE tenant_id=%s AND operator_id=%s",
-                    (tenant_id, row["owner_operator_id"]))
-        owner = cur.fetchone()
-        now = cur.execute("SELECT clock_timestamp()").fetchone()[0]
-        expiry = datetime.fromisoformat(row["expires_at"])
-        effective = ("revoked" if rev else "expired" if expiry <= now else
-                     "owner_unavailable" if not owner or owner[0] is not True else "valid")
-        revoked = (None if not rev else {"by": rev[0]["revoked_by"],
-                   "reason": rev[0]["reason"], "at": rev[0]["revoked_at"],
-                   "replacement_artifact_id": rev[0]["replacement_artifact_id"]})
+        rev, reason = cur.execute(_RUNTIME_READ, (tenant_id, artifact_id)).fetchone()
+        revoked = (None if not rev else {"by": rev["revoked_by"],
+                   "reason": rev["reason"], "at": rev["revoked_at"],
+                   "replacement_artifact_id": rev["replacement_artifact_id"]})
         return {**_wire(row), "contacts": row["artifact_snapshot"]["contacts"],
                 "template_text": TEMPLATE, "slot_types": {"card_id": "uuid", "report_id": "uuid"},
-                "revocation": revoked, "effective_status": effective,
-                "proof_status": _proof_status(cur, tenant_id, row)}
+                "revocation": revoked, "effective_status": _EFFECTIVE.get(reason, reason),
+                "proof_status": _proof_status(cur, tenant_id, row), "runtime_reason": reason}
 
 
 def _proof_status(cur, tenant_id, row):

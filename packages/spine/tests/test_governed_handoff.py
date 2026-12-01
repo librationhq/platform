@@ -301,7 +301,9 @@ class GovernedHandoffCutBProducer(unittest.TestCase):
         self.assertNotIn('proof_status', result)  # PR85: POST fields conserved.
         read = self.client.get('/api/console/emergency-handoff/artifacts/'+aid)
         self.assertEqual(read.status_code,200,read.text)
-        self.assertEqual(read.json()['effective_status'],'valid')
+        # Issue 1075 (DD-021): ~~'valid'~~ while the proof is pending; the
+        # runtime makes no attempt until it is sealed, and the read says so.
+        self.assertEqual(read.json()['effective_status'],'artifact_proof_pending')
         self.assertEqual(read.json()['proof_status'],'pending')
         with self.assertRaises(HandoffRefused) as pending:
             load_authority(self.conn,tenant_id=db_util.TENANT,artifact_id=aid)
