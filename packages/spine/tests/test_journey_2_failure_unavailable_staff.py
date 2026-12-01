@@ -300,8 +300,9 @@ ACK = "assignment_ack"
 #: of the card's staged words and none of its assignment, task or page rows
 #: names it before its own answer, whose record then names it.
 NIGHT = j2.LEFT
-#: `spine.pages`' twelve columns at this unit's base (0120, and no later
-#: migration there), so a page row read whole refuses a column not named.
+#: `spine.pages`' fifteen columns at this unit's base (twelve from 0120,
+#: three from the page-retirement migration, #1066), so a page row read
+#: whole refuses a column not named.
 PAGE_COLUMNS = {"page_id", "tenant_id", "subject_kind", "subject_id",
                 "card_id", "contact_ref", "channel", "sent_at",
                 "ack_deadline", "acked_at", "acked_by", "stale_sealed_at",
