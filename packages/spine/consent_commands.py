@@ -16,6 +16,8 @@ row that is `opted_out`, and sends the Q-38 band anyway.
 """
 import re
 
+from psycopg.pq import TransactionStatus
+
 from packages.spine.notify.send import record_endpoint_suppression
 from packages.spine.tenancy import assert_session_tenant
 
@@ -36,6 +38,35 @@ def is_stop_all(body: str) -> bool:
             and [w.upper() for w in words] == ["STOP", "ALL"])
 
 
+#: A NUMBER'S CONSENT TURN (issue 1204): one campus and one SMS number, in a
+#: namespace no other lock uses (`sms_consent:`), in the 64-bit form. The
+#: campus is the database's canonical text of its uuid; the number is the
+#: endpoint exactly as both stores key it.
+NUMBER_TURN = ("SELECT pg_advisory_xact_lock(hashtextextended("
+               "'sms_consent:' || %s::uuid::text || ':sms:' || %s, 0))")
+
+
+def take_number_turn(cur, tenant_id: str, endpoint: str) -> None:
+    """Wait for this number's turn on this campus, and hold it until the
+    caller's transaction ends (issue 1204).
+
+    Each consent act (the STOP words, the START words, STOP ALL) takes it
+    first, before it reads or writes `spine.member_contacts` or
+    `spine.channel_suppressions`, so two acts on one number apply one at a
+    time and both stores read the act that committed last. Refused on a
+    cursor outside an open transaction: a transaction-scoped lock taken in
+    autocommit ends with its own statement and protects nothing.
+
+    THE ONE LOCK ORDER (for #486's cure, which restructures `_sms_consent`):
+    its own wait on a carrier message's identity first, this turn second,
+    and nothing after this turn that can wait on another delivery."""
+    if cur.connection.info.transaction_status != TransactionStatus.INTRANS:
+        raise RuntimeError("a number's consent turn is taken only inside an "
+                           "open transaction: in autocommit it would end "
+                           "with its own statement")
+    cur.execute(NUMBER_TURN, (tenant_id, endpoint))
+
+
 def stop_all(cur, tenant_id: str, endpoint: str) -> None:
     """Record STOP ALL from `endpoint`, inside the caller's transaction.
 
@@ -50,8 +81,12 @@ def stop_all(cur, tenant_id: str, endpoint: str) -> None:
     and endpoint (the one-live index refuses the reverse order). A row
     already opted out is left alone, so a repeat writes nothing. The
     endpoint's own SMS suppression is recorded whether or not a member
-    matched (Q-37, as STOP does); an email endpoint gets none."""
+    matched (Q-37, as STOP does); an email endpoint gets none.
+
+    It takes the number's turn (`take_number_turn`) before it reads either
+    store (issue 1204)."""
     assert_session_tenant(cur, tenant_id)
+    take_number_turn(cur, tenant_id, endpoint)
     cur.execute(
         "SELECT DISTINCT member_ref FROM spine.member_contacts WHERE "
         "tenant_id = %s AND channel = 'sms' AND endpoint = %s AND "
