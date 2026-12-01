@@ -1265,6 +1265,7 @@ class NoReaderRendersARawDetail(unittest.TestCase):
         ("console/CaseRoom.tsx", "the approval was refused (${r.status})"),
         ("console/CaseRoom.tsx", "the refusal was refused (${r.status})"),
         ("console/CaseRoom.tsx", "the read failed (${r.status})"),
+        ("console/ConsoleShell.tsx", ""),
         ("console/ConsoleShell.tsx",
          "This campus signs in through its identity provider."),
         ("console/ConsoleShell.tsx", "the switch was refused (${r.status})"),
