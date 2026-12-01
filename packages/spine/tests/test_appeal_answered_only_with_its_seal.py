@@ -31,7 +31,8 @@ the three tables, F = the failure modes, S = the stored rows):
       (the orchestrator's amendment: accepted); F12 a TRUNCATE in the same
       transaction as an opened appeal, a staged notice or an answered
       appeal's rewritten route: still refused by 0112's and 0131's guards
-      by name;
+      by name; F13 two appeals answered in one transaction, each judged on
+      its own;
   S   the migration's own check over stored rows: refused by counts, every
       campus read, and refused for a role that cannot read them all.
 
@@ -776,6 +777,29 @@ class TheGuardHoldsEveryRoute(_Seal):
                     self.assertEqual(caught.exception.diag.constraint_name,
                                      "staging_never_truncated")
         self._answered(answered, card)
+
+    def test_F13_two_appeals_answered_in_one_transaction_are_each_judged(self):  # noqa: E501
+        """One judgment is never reused for the next appeal: the first with
+        its act, the second bare, in one transaction, is refused for the
+        second, and neither lands; each with its own act, both land."""
+        first, first_card = self._appeal("f13-first")
+        second, second_card = self._appeal("f13-second")
+
+        def write():
+            with self.conn.transaction():
+                self.conn.execute(BARE, ("covered", ONCALL, T1, first))
+                self._stage(self.conn, T1, first_card,
+                            self._payload(first, ONCALL))
+                self.conn.execute(BARE, ("covered", ONCALL, T1, second))
+        self._refused(write, second)
+        self._untouched(first)
+        self._untouched(second)
+        with self.conn.transaction():
+            for aid, card in ((first, first_card), (second, second_card)):
+                self.conn.execute(BARE, ("covered", ONCALL, T1, aid))
+                self._stage(self.conn, T1, card, self._payload(aid, ONCALL))
+        self._answered(first, first_card)
+        self._answered(second, second_card)
 
     # ── S: the migration over stored rows ────────────────────────────────
     def test_S_the_migration_refuses_stored_rows_that_break_the_rule_by_counts_reading_every_campus(self):  # noqa: E501
