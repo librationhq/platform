@@ -793,10 +793,17 @@ def spanish_cry_hit(content_text: str) -> bool:
 # hyphen) are removed; a barrier is read in the gap between two words. A run
 # of three or more of one letter at a word's end is also read as one, two
 # or none of that letter ("MATARRR", "KILL MERRR"), found by a scan, never
-# by a backtracking search: the rule runs inside the admission lock. An "a"
-# glued to an infinitive is read ("me va amatar"). The rule keeps no state
-# between calls. Its reasons (the clause, the act, the clause's language)
-# are a return value only: never sealed, logged or paged.
+# by a backtracking search: the rule runs inside the admission lock. Every
+# list below that can hold a text is compared with each of those readings
+# of a word, the passive's heads, be-forms and subjects among them ("FUIII
+# golpeada", "I WASSS ATTACKED"); the barrier words, which only ever stop a
+# window, are compared as written, on purpose, so that a stretched one
+# ("sooo", "queee") never stops one (toward holding). A Spanish verb the
+# rule reads (an act, or a phrase act's head) is also read after an "a"
+# glued to its infinitive or gerund, with its attached pronouns and in each
+# reading ("me va amatar", "va amatarme", "me va ahacer daño"). The rule
+# keeps no state between calls. Its reasons (the clause, the act, the
+# clause's language) are a return value only: never sealed, logged or paged.
 
 #: Spanish acts of one word, regular in -ar or -ir: the infinitive (as it is
 #: written) and the stem its -e endings take (the spelling change before e:
@@ -997,8 +1004,6 @@ _THREAT_CLITICS = "(?P<tail>(?:%s){0,2})" % "|".join(_THREAT_ENCLITICS_ES)
 _THREAT_ES_ONE = re.compile("(?:%s)%s" % (_threat_regex(
     [(v, _alternatives(_forms_es(v))) for v in _THREAT_ES_NAMES]),
     _THREAT_CLITICS))
-_THREAT_ES_GLUED = re.compile("a(?:%s)" % _threat_regex(
-    [(v, _alternatives(_forms_es(v))) for v in _THREAT_ES_NAMES]))
 _THREAT_ES_HEADS = [(name, re.compile("(?P<a0>%s)%s" % (
     _alternatives(_forms_es(head)), _THREAT_CLITICS)),
     frozenset(_fold(w) for w in words))
@@ -1077,37 +1082,37 @@ def _threats(content_text: str):
             j += step
         return out
 
+    def es_read(i, w, at):
+        """(act, base form, attached pronouns) when `w`, read from index
+        `at` (1: after a glued "a"), is a form of a Spanish act or of a
+        phrase act's head whose word follows word i. After a glued "a" the
+        base must be an infinitive or a gerund."""
+        def fits(base):
+            return at == 0 or base.endswith(_THREAT_ATTACHING_ENDINGS_ES)
+        m = _THREAT_ES_ONE.fullmatch(w, at)
+        if m:
+            k = _which(m)
+            if fits(m.group("a%d" % k)):
+                return (_THREAT_ES_NAMES[k], m.group("a%d" % k),
+                        m.group("tail"))
+        for name, head, needs in _THREAT_ES_HEADS:
+            m = head.fullmatch(w, at)
+            if m and fits(m.group("a0")) and any(
+                    v in needs or (v.endswith("s") and v[:-1] in needs)
+                    for j in span(i, 1, _THREAT_PHRASE_REACH["es"], "es")
+                    for v in variants[j]):
+                return (name, m.group("a0"), m.group("tail"))
+        return None
+
     def es_one(i):
         """(act, base form, attached pronouns) when word i is a Spanish
-        act's form."""
+        act's form: in each reading of the word, as written, then after a
+        glued "a"."""
         if i not in es_memo:
-            found = None
-            for w in variants[i]:
-                m = _THREAT_ES_ONE.fullmatch(w)
-                if m:
-                    k = _which(m)
-                    found = (_THREAT_ES_NAMES[k], m.group("a%d" % k),
-                             m.group("tail"))
-                    break
-                m = _THREAT_ES_GLUED.fullmatch(w)
-                if m:
-                    k = _which(m)
-                    base = m.group("a%d" % k)
-                    if base.endswith(_THREAT_ATTACHING_ENDINGS_ES):
-                        found = (_THREAT_ES_NAMES[k], base, "")
-                        break
-            if found is None:
-                for name, head, needs in _THREAT_ES_HEADS:
-                    m = next((m for m in map(head.fullmatch, variants[i])
-                              if m), None)
-                    if m and any(
-                            v in needs or (v.endswith("s") and v[:-1] in needs)
-                            for j in span(i, 1, _THREAT_PHRASE_REACH["es"],
-                                          "es")
-                            for v in variants[j]):
-                        found = (name, m.group("a0"), m.group("tail"))
-                        break
-            es_memo[i] = found
+            es_memo[i] = next(
+                (found for at in (0, 1) for w in variants[i]
+                 if at == 0 or w.startswith("a")
+                 for found in (es_read(i, w, at),) if found), None)
         return es_memo[i]
 
     def attached(base, tail, pronouns):
@@ -1161,8 +1166,9 @@ def _threats(content_text: str):
             if attached(base, tail, _THREAT_FORWARDED_ES):
                 yield ("forwarded_attached", act, "es")
         for head in _THREAT_ES_PASSIVE:
-            if tuple(words[i:i + len(head)]) == head and not any(
-                    barrier[i + 1:i + len(head)]):
+            if i + len(head) <= n and all(
+                    among(i + k, (part,)) for k, part in enumerate(head)
+            ) and not any(barrier[i + 1:i + len(head)]):
                 last = i + len(head) - 1
                 for j in span(last, 1, _THREAT_WINDOW["es"], "es"):
                     p = es_one(j)
@@ -1181,8 +1187,8 @@ def _threats(content_text: str):
                 yield ("sender_after", act, "en")
             if any(among(j, _THREAT_FORWARDED_EN) for j in after):
                 yield ("forwarded_after", act, "en")
-        if words[i] in _THREAT_PASSIVE_BE_EN and any(
-                words[j] in _THREAT_PASSIVE_SUBJECTS_EN
+        if among(i, _THREAT_PASSIVE_BE_EN) and any(
+                among(j, _THREAT_PASSIVE_SUBJECTS_EN)
                 for j in span(i, -1, 3, "en")):
             for j in span(i, 1, _THREAT_WINDOW["en"], "en"):
                 p = en_one(j)
