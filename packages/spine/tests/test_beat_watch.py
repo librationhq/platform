@@ -6,6 +6,7 @@ workers naturally finish --once; only ordinary local fixture resources exist.
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -66,7 +67,8 @@ class ProcessFixture:
         cmd = self.command(module, *args)
         p = subprocess.run(cmd, cwd=ROOT, env=self.env, capture_output=True, text=True, timeout=45)
         self.child_records.append(dict(command=cmd, exit=p.returncode, stdout=p.stdout, stderr=p.stderr))
-        self.assertEqual(p.returncode, expected, p.stderr)
+        if expected is not None:  # None: the caller asserts the exit itself
+            self.assertEqual(p.returncode, expected, p.stderr)
         return p
 
     def spawn(self, module, *args):
@@ -250,10 +252,20 @@ class BeatWatchLocalProcesses(ProcessFixture, unittest.TestCase):
         self.env['BEAT_WATCH_DSN'] = 'postgresql://postgres:test@127.0.0.1:1/postgres'
         self.observer('init')
         receiver = self.receiver(seconds=4)
-        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 2)
-        initial = self.until(lambda a: bool(a['observations']), seconds=2)
-        self.observer('run', '--once', expected=4)
-        watcher.wait(timeout=5)
+        # The watcher holds the singleton from before its first record until it
+        # ends. It is ended below by an interrupt once the states this test needs
+        # are recorded; its budget is only the backstop of a failed test, never
+        # the bound of the probe (issue 1132: a two-second budget raced it).
+        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 30)
+        initial = self.until(lambda a: bool(a['observations']))
+        probe = self.observer('run', '--once', expected=None)
+        self.assertIsNone(watcher.poll(), 'the watcher had ended before the second observer returned, '
+                          'so the singleton was not held during the probe (exit %s)' % watcher.returncode)
+        self.assertEqual(probe.returncode, 4, probe.stderr)
+        # Delivery has a terminal state: accepted, or exhausted (judged below).
+        self.until(lambda a: bool(a['messages']) and a['messages'][0]['status'] in ('accepted', 'exhausted'))
+        watcher.send_signal(signal.SIGINT)
+        watcher.wait(timeout=45)
         final = self.exported()
         self.assertEqual(final['observations'][0]['sample']['outcome'], 'source_unreadable')
         self.assertEqual(final['episodes'][0]['reason'], 'source_observation_unavailable')
