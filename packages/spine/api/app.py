@@ -50,7 +50,7 @@ from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
                                         stop_email_by_link,
                                         verified_signed_words)
 from packages.spine.reasons import has_visible_character
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import assert_session_tenant, session_tenant
 from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
 
@@ -969,18 +969,31 @@ def _receive_ordinary_web_report(
             "writes are never left silently uncommitted")
 
     def _run() -> _OrdinaryWebOutcome:
-        with conn.cursor() as cur:
-            cur.execute("SELECT current_setting('app.tenant_id', true)")
-            existing = cur.fetchone()[0]
-            if existing:
-                # Refuse any cross-tenant mismatch instead of clobbering the
-                # caller's active RLS context mid-transaction.
-                assert_session_tenant(cur, resolved_tenant)
+        # Read the session tenant through the single tenancy guard inside a
+        # savepoint so a malformed GUC never aborts the caller's transaction.
+        unset = False
+        try:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    session_tenant(cur)
+        except ValueError as exc:
+            if "no tenant context" in str(exc):
+                unset = True
             else:
+                raise
+        except Exception:
+            # Malformed GUC rolled back by the savepoint; delegate below so
+            # assert_session_tenant fails closed with its typed ValueError
+            # without clobbering the caller's GUC.
+            pass
+        if unset:
+            with conn.cursor() as cur:
                 # Transaction-local GUC only (is_local=true): never leaks at
                 # session scope after commit or rollback.
                 cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                             (resolved_tenant,))
+        with conn.transaction():
+            with conn.cursor() as cur:
                 assert_session_tenant(cur, resolved_tenant)
         out = submit_report(
             conn, tenant_id=resolved_tenant,

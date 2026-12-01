@@ -185,6 +185,17 @@ class MemberWebTransaction(unittest.TestCase):
                         self.assertEqual(
                             self._current_guc(conn), OTHER_TENANT,
                             "mismatch call clobbered caller's active app.tenant_id")
+                with self.subTest(guc="malformed"):
+                    conn.execute("SELECT set_config('app.tenant_id', %s, true)",
+                                 ("not-a-uuid",))
+                    with self.assertRaises(ValueError):
+                        api._receive_ordinary_web_report(
+                            conn, tenant_id=db_util.TENANT,
+                            content_text="Fictional hallway sign is crooked.",
+                            reporter_ref=None, occurred_at=None)
+                    self.assertEqual(
+                        self._current_guc(conn), "not-a-uuid",
+                        "malformed GUC call clobbered or aborted caller's transaction")
             self.assertEqual(self._counts(obs), before)
             self.assertIsNone(self._current_guc(conn))
 
