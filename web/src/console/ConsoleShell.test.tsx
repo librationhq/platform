@@ -1885,6 +1885,26 @@ describe('issue 1111, round two — a detail of nothing that shows is no sentenc
   })
 })
 
+describe('issue 1111, round two — letters alone are words', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  // Every other worded detail in these tables also carries punctuation, which
+  // shows by itself; this one is letters and spaces only, so a predicate that
+  // stopped counting letters as showing is caught.
+  const LETTERS = 'the fictional door is closed for now'
+  it.each([
+    [503, [], sentence(LETTERS)],
+    [429, FORM, 'the button'],
+  ] as const)('%s with letters and spaces only: those words are said', async (status, controls, focus) => {
+    const world = signInWorld([() => Promise.resolve(jsonResponse({ detail: LETTERS }, status))])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', LETTERS, 0]], controls, focus })
+  })
+})
+
 /** She comes back to the tab: the window's focus, then the document visible. */
 async function backToTheTab() {
   await act(async () => {
