@@ -216,7 +216,8 @@ SAY = {
     "ahead": "Refused: pull request #{n}'s group is built on an entry ahead of it in the queue that has not landed and "
              "changes the road (`{c}`: {paths}): each is a path main's map, read at main's tip, asks an approval for, names "
              "by no rule, or cannot judge, and a group is judged only on a base where every such path is main's. Remove it "
-             "from the queue if it is still there, and enqueue it again once that entry has landed.",
+             "from the queue if it is still there, and enqueue it again once that entry has landed or has left the "
+             "queue.",
     "uncomputed": "Refused: what pull request #{n}'s group would land could not be computed ({why}): nothing about the "
                   "change was judged. Report it on #435 with this run.",
     "fetch": "Refused: pull request #{n}'s head {h}, as GitHub's record names it, could not be fetched by its id: nothing "
