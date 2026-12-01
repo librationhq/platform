@@ -58,6 +58,15 @@ type AppealGuidance = {
   reportId: string | null
   renderToken: string | null
 }
+// Issue 1063 (DD-009): the contest reply's `emergency_report`, when her
+// emergency was born on (or folded into) a new card: that card's report and
+// a render capability for it, or none when the server could mint none.
+function bornEmergency(value: unknown): { reportId: string; renderToken: string | null } | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)
+      || !('report_id' in value) || typeof value.report_id !== 'string' || !value.report_id) return null
+  const token = 'render_token' in value ? value.render_token : null
+  return { reportId: value.report_id, renderToken: typeof token === 'string' && token ? token : null }
+}
 // An appeal's outcome she cannot see in its receipt's status is never
 // dropped: a lost or refused reply stays on the page with its own receipt
 // and retry until she sends it again, and a late reply that was received
@@ -328,10 +337,14 @@ export function ReportPage() {
       if (reply.emergency_redirect === true) {
         const queued = reply.disposition === 'queued'
         const admitted = reply.disposition === 'appealed' && reply.report_id === attempt.reportId
+        // Issue 1063: where her own card could not be held, her emergency
+        // was born on a new card, and its render is confirmed there, never
+        // on her own report.
+        const born = admitted ? bornEmergency(reply.emergency_report) : null
         setAppealGuidance(previous => [...previous, {
           attempt, queued,
-          reportId: admitted ? attempt.reportId : null,
-          renderToken: admitted ? attempt.renderToken : null,
+          reportId: born ? born.reportId : admitted ? attempt.reportId : null,
+          renderToken: born ? born.renderToken : admitted ? attempt.renderToken : null,
         }])
         // Her warning carries this receipt from here on.
         setNotices(previous => previous.filter(item => item.attempt !== attempt))
