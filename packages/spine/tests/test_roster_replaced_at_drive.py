@@ -831,15 +831,18 @@ class RosterReplacedAtDrive(unittest.TestCase):
         the resume, a high-need person whose text row to a replaced number is
         withheld `no_endpoint` while her email is live and sent is listed at
         once; a person who is not high-need, in the same shape, waits for
-        her email and is not listed."""
-        start = self._db_now()
-        high, plain = self._ref("high"), self._ref("plain")
+        her email and is not listed. R6 (another channel): a third resident
+        whose number and email the roster left alone, both rows driven in
+        the same pass, is sent on both, each compared with her live contact
+        on ITS channel."""
+        high, plain, steady = (self._ref("high"), self._ref("plain"),
+                               self._ref("steady"))
         people = {r: {"sms": self._address("sms"), "email":
-                      self._address("email")} for r in (high, plain)}
+                      self._address("email")} for r in (high, plain, steady)}
         notice, _, _ = self._hall("elevated", people, high_need={high})
         self._stranded(notice, [(r, ch, e) for r, c in people.items()
                                 for ch, e in c.items()])
-        news = {r: self._address("sms") for r in people}
+        news = {r: self._address("sms") for r in (high, plain)}
         for r, new in news.items():
             self._roster(r, "sms", new)
         wires, _ = self._beat(self._db_now() + timedelta(minutes=5))
@@ -847,6 +850,9 @@ class RosterReplacedAtDrive(unittest.TestCase):
         for r in people:
             self.assertEqual(_sent(wires)[people[r]["email"]], 1)
             self.assertEqual(self._row(notice, r, "email")[1], "dispatched")
+        self._assert_sent_once(notice, steady, "sms", people[steady]["sms"],
+                               wires, (unsigned, listed),
+                               why="R6: her number, left alone")
         self._assert_replaced(notice, high, "sms",
                               (people[high]["sms"], news[high]), wires,
                               (unsigned, listed), why="high-need")
