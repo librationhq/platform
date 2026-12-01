@@ -213,6 +213,9 @@ rules = [
   { glob = "packages/*/tests/**/test_*.py", class = "TEST" },
   { glob = "packages/*/tests/**", class = "PRODUCT" },
   { glob = "web/src/**/*.test.*", class = "TEST" },
+  # A new standalone migration probe receives independent review on a branch based on current main.
+  # Before an existing probe changes, its exact FLOOR-TEST entry and generated ownership must be in place.
+  { glob = "db/apply_probe_*.py", class = "TEST" },
 
   # PRODUCT: product code, migrations, the web app, the image, manifests and lock files.
   # The architecture and its decisions, at the root, change like product code: the suite and attack.

@@ -55,8 +55,11 @@ worth keeping either way.
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import pathlib
+import re
+import runpy
 import subprocess
 import sys
 import time
@@ -65,6 +68,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
 from db import bootstrap  # one captured closed boundary, also used by release/fixtures
 from road.suite import image as test_database_image
+from road.tier import APPLY_PROBE_NAME
 MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
 #: schema-qualified (slice-4 door O-4): a same-named table in another schema
 #: can never ride the exemption.
@@ -670,6 +674,59 @@ def probe_0138_role_zone_name():
     print("• 0138: actual app-role zone INSERTs admit NULL, printable ASCII "
           "boundaries and length64; empty/65/DEL/control/whitespace/Unicode "
           "refuse by operator_roles_zone_is_a_name; fixture writes roll back.")
+
+
+def _migration_probe_files(folder):
+    for path in sorted(pathlib.Path(folder).glob("apply_probe_*.py")):
+        if not APPLY_PROBE_NAME.fullmatch(path.name) or path.is_symlink() or not path.is_file():
+            raise ValueError(f"invalid migration probe file {path.name}")
+        yield path
+
+
+def _declared_tables(path):
+    """Read an optional literal INSERT_ONLY_TABLES assignment from the source."""
+    tree = ast.parse(path.read_bytes(), filename=str(path))
+    declarations = []
+    for statement in tree.body:
+        if isinstance(statement, ast.AnnAssign):
+            targets = [statement.target]
+        elif isinstance(statement, ast.Assign):
+            targets = statement.targets
+        else:
+            continue
+        if statement.value is not None and any(
+            isinstance(target, ast.Name) and target.id == "INSERT_ONLY_TABLES" for target in targets
+        ):
+            declarations.append(statement.value)
+    if not declarations:
+        return ()
+    if len(declarations) != 1:
+        raise ValueError(f"{path.name} needs a single INSERT_ONLY_TABLES assignment")
+    tables = ast.literal_eval(declarations[0])
+    if not isinstance(tables, tuple) or any(
+        not isinstance(table, str) or not re.fullmatch(r"spine\.[a-z_][a-z0-9_]*", table)
+        for table in tables
+    ):
+        raise ValueError(f"{path.name} needs a tuple of schema-qualified INSERT_ONLY_TABLES")
+    return tables
+
+
+def run_migration_probes(query, folder=ROOT):
+    """Run standalone probe(psql) callbacks against the harness's scratch database."""
+    for path in _migration_probe_files(folder):
+        tables = _declared_tables(path)
+        module = runpy.run_path(str(path), run_name=f"db.{path.stem}")
+        probe = module.get("probe")
+        if module.get("INSERT_ONLY_TABLES", ()) != tables:
+            raise ValueError(f"{path.name} needs a literal INSERT_ONLY_TABLES assignment")
+        if (probe is None and not tables) or (probe is not None and not callable(probe)):
+            raise ValueError(f"{path.name} needs a callable probe or an insert-only table declaration")
+        if probe is not None:
+            probe(query)
+
+
+def declared_insert_only_tables(folder=ROOT):
+    return {table for path in _migration_probe_files(folder) for table in _declared_tables(path)}
 
 
 def wait_for_spine(runner=run, pause=time.sleep) -> bool:
@@ -3200,6 +3257,7 @@ def main() -> int:
         probe_0135_ri_rechecks()
         probe_0137_operator_roles()
         probe_0138_role_zone_name()
+        run_migration_probes(psql)
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

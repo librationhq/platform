@@ -360,6 +360,11 @@ class TheMap(unittest.TestCase):
         self.assertEqual(needs_of(mixed, trust_states=widened), SAF)
         self.assertEqual(tier.classify("docs/ROUTINE_OPERATIONS.md", M)[0], "PROSE")
 
+    def test_a_new_standalone_migration_probe_always_receives_independent_review(self):
+        changes = [("A", "db/apply_probe_example.py")]
+        self.assertEqual(tier.classify(changes[0][1], M)[0], "TEST")
+        self.assertEqual(needs_of(changes, trust_states={"TEST": "AFTER"}), SA)
+
     def test_the_widening_of_trust_is_switched_off_as_the_road_lands(self):
         """Locked, like the wall list: the switch of the law's section 5 is OFF in the map as it lands, and a
         missing value, or anything but a plain `true`, reads as off."""
@@ -620,6 +625,8 @@ class OnePath(unittest.TestCase):
         ("Evidence/x.txt", SA, "UNKNOWN"),
         # the five floor probes: four test modules and the schema's harness (its refusal probes)
         ("db/apply_harness.py", SAP, "FLOOR-TEST"),
+        ("db/apply_probe_example.py", SA, "TEST"),
+        ("db/nested/apply_probe_example.py", SA, "PRODUCT"),
         ("DB/Apply_Harness.py", SAP, "FLOOR-TEST"),
         (T + "test_policy_floors.py", SAP, "FLOOR-TEST"),
         (T + "test_appeal_permanence.py", SAP, "FLOOR-TEST"),
@@ -1429,6 +1436,9 @@ class TheRealTree(unittest.TestCase):
               + ", ".join(f"{k} {len(v)}" for k, v in sorted(classes.items())), file=sys.stderr)
         self.assertGreater(len(classes.get("WALL-CHECKS", [])), 0)
         for p in classes.get("TEST", []):  # nothing but a test module (or a web test) is TEST
+            if os.path.dirname(p) == "db":
+                self.assertIsNotNone(tier.APPLY_PROBE_NAME.fullmatch(os.path.basename(p)), p)
+                continue
             self.assertTrue(os.path.basename(p).startswith("test_") and p.endswith(".py") or ".test." in p, p)
 
     def test_two_thousand_changed_paths_against_the_real_tests(self):

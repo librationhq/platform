@@ -61,6 +61,7 @@ NEEDS = {  # what ANY change of a path of the class needs, beyond the fast check
 LADDER_CLASSES = ("PRODUCT", "TEST")  # the only classes road/trust.py may move to attack after the merge
 FREE_CLASSES = ("PROSE", "TOOL")  # need nothing, unless a test of the base names the path (--tree)
 UNREADABLE = object()  # --tree was given and its tests could not be scanned
+APPLY_PROBE_NAME = re.compile(r"apply_probe_[a-z0-9][a-z0-9_]*\.py")
 
 
 def walled(klass):
@@ -98,7 +99,10 @@ def _glob_re(glob, fold):
 
 def load_map(path=None):
     with open(path or os.path.join(HERE, "path_map.toml"), "rb") as fh:
-        raw = tomllib.load(fh)
+        return parse_map(tomllib.load(fh))
+
+
+def parse_map(raw):
     if set(raw) != {"rules", "trust"}:
         raise ValueError(f"path map: keys must be rules, trust; found {sorted(raw)}")
     trust = dict(raw["trust"])
@@ -421,6 +425,7 @@ def compute(changes, m, trust_states=None, tests=None):
     classes, reasons, unknown = Counter(), {f: [] for f in FLAGS}, []
     held = False  # some path needs its attack BEFORE the merge
     for _status, path in changes:
+        rule = None
         try:
             klass, rule, wants = measure(path, m)
             shown = f"<founder's path: {rule['glob']}>" if klass == "WALL-FOUNDER" else path
@@ -438,7 +443,9 @@ def compute(changes, m, trust_states=None, tests=None):
             unknown.append(shown)
         for flag in wants:
             reasons[flag].append(shown)
-        if "attack" in wants and not (klass in LADDER_CLASSES and (trust_states or {}).get(klass) == "AFTER"):
+        widened = klass in LADDER_CLASSES and (trust_states or {}).get(klass) == "AFTER"
+        standalone_probe = klass == "TEST" and rule is not None and rule["glob"] == "db/apply_probe_*.py"
+        if "attack" in wants and (standalone_probe or not widened):
             held = True
         if klass in FREE_CLASSES and tests is not None:
             namer = None if tests is UNREADABLE else named_by(path, tests)
