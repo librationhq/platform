@@ -1,4 +1,4 @@
--- 0152_a_page_retires_when_a_named_human_closes_its_work.sql: issue #1066,
+-- 0153_a_page_retires_when_a_named_human_closes_its_work.sql: issue #1066,
 -- first slice (DD-011, DD-020); renumbered at landing with its ledger if
 -- needed. Expand-only: retirement columns and CHECKs on spine.pages; a guard
 -- (born open, retired once from open in a named human's name on its subject's
@@ -122,6 +122,6 @@ ALTER TABLE spine.page_deliveries
     ENABLE ALWAYS TRIGGER a_retired_page_is_not_escalated;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0152', '(computed by the apply harness at apply time)');
+VALUES ('0153', '(computed by the apply harness at apply time)');
 
 COMMIT;
