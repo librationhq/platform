@@ -245,6 +245,9 @@ function draftNotice(notice_id = NOTICE): CardNotice {
       refusal: null,
       instruction: 'Use the Hargrove Hall entrance until this is cleared.',
     },
+    // issue 493: what the read serves an approvable notice, the digest an
+    // approval sends back (this fixture's own, one per notice)
+    reviewed_digest: notice_id.replace(/-/g, '').repeat(2),
   }
 }
 /** A texted emergency card at `contact_attempted`: the attempt is offered

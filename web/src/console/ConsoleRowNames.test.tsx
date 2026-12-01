@@ -214,6 +214,9 @@ function notice(notice_id: string, state: string): CardNotice {
       refusal: null,
       instruction: 'Use the Hargrove Hall entrance until this is cleared.',
     },
+    // issue 493: what the read serves an approvable notice, the digest an
+    // approval sends back (this fixture's own, one per notice)
+    reviewed_digest: state === 'draft' ? notice_id.replace(/-/g, '').repeat(2) : null,
   }
 }
 function cardHolds(): CardHolds {

@@ -430,7 +430,7 @@ function SignPanel(
   { n, seat, onSigned, onStale }:
   {
     n: CardNotice; seat: Seat | null; onSigned: () => void
-    onStale: () => void
+    onStale: (notice: string, said: string) => void
   },
 ) {
   const [reason, setReason] = useDraft(`sign:${n.notice_id}`)
@@ -459,6 +459,11 @@ function SignPanel(
 
   async function sign() {
     setRefused(null)
+    // issue 493: a 409 means the notice is not what she was shown (it changed,
+    // or another seat moved it on). The room re-reads it, AFTER the server's
+    // sentence is in hand, and keeps that sentence on screen through the
+    // re-read, so what she reads next is what a signature would seal.
+    let stale = false
     try {
       const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
@@ -469,10 +474,7 @@ function SignPanel(
         // from the session or the request is refused.
         body: JSON.stringify({ reason, reviewed_digest: n.reviewed_digest }),
       }))
-      // issue 493: a 409 means the notice is not what she was shown (it changed,
-      // or it moved on); the room re-reads it under the server's sentence,
-      // so what she reads next is what a signature would seal.
-      if (r.status === 409) onStale()
+      stale = r.status === 409
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -487,6 +489,7 @@ function SignPanel(
       onSigned()
     } catch (e) {
       setRefused((e as Error).message)
+      if (stale) onStale(n.notice_id, (e as Error).message)
     }
   }
 
@@ -500,6 +503,14 @@ function SignPanel(
   // state, so §5.2's law cannot be kept and no signature is offered. The
   // server refuses the same case (409, "no sealed assessment … to bind").
   const people = n.recipient_count
+  // issue 493: NO WORDS OR NO DIGEST, NO HOLD. The approval must carry the
+  // digest of what she is shown and the server refuses a body without one; the
+  // read serves `null` where nothing could be sealed (its words cannot be
+  // rendered, or no artifact builds). Such a notice is offered no signature:
+  // the words, or the server's reason they cannot be rendered, stay above, and
+  // the refusal below stays offered. (The read always carries the field; only
+  // a served `null` withholds.)
+  const signable = n.words.body !== null && n.reviewed_digest !== null
 
   return (
     <div className="theact">
@@ -604,6 +615,7 @@ function SignPanel(
 
       {people !== null && (seat ? (
         <>
+          {signable && (<>
           {/* A43 ask:sign · A43-RAT 2026-08-15 */}
           <label className="reasonlabel" htmlFor={`why-${n.notice_id}`}>
             Why this notice, in your words
@@ -671,6 +683,7 @@ function SignPanel(
               </span>
             </p>
           </div>
+          </>)}
           {refused && (
             <p className="refused" role="status">{refused}</p>
           )}
@@ -909,20 +922,31 @@ export function CaseRoom(
   const [signed, setSigned] = useState(0)
   const reload = useCallback(() => setSigned((n) => n + 1), [])
   // issue 493: the re-read after a refused signature KEEPS the room on screen,
-  // so the sign panel stays mounted with the server's sentence in it.
-  const keep = useRef(false)
-  const reread = useCallback(() => {
-    keep.current = true
+  // so the sign panel stays mounted with the server's sentence in it. It is
+  // kept for the CARD it was asked for: a room asked for another card in the
+  // same moment is cleared as any new card is.
+  const keep = useRef<string | null>(null)
+  // The server's sentence of that refusal, kept by the ROOM: when the re-read
+  // shows the notice can no longer be signed (another seat signed it, or
+  // refused it), the sign panel leaves the screen, and the sentence stays in
+  // its place, with focus handed to it.
+  const [kept, setKept] = useState<{ notice: string; said: string } | null>(
+    null)
+  const keptAt = useRef<HTMLParagraphElement | null>(null)
+  const reread = useCallback((notice: string, said: string) => {
+    keep.current = cardId
+    setKept({ notice, said })
     setSigned((n) => n + 1)
-  }, [])
+  }, [cardId])
 
   useEffect(() => {
     let live = true
-    if (!keep.current) {
+    if (keep.current !== cardId) {
       setData(null)
       setRefused(null)
+      setKept(null)
     }
-    keep.current = false
+    keep.current = null
     read(`/api/console/cards/${cardId}/notices`)
       .then(async (r) => {
         if (r.ok) return r.json()
@@ -938,13 +962,29 @@ export function CaseRoom(
       // the rail and the ledger meet, admitted rather than left sitting blank.
       .then((d) => {
         if (!live) return
-        if (d) setData(d as CardNotices)
+        if (d) {
+          setData(d as CardNotices)
+          // a read that answered clears a refused one before it (issue 493:
+          // a failed re-read must not stand over the live notices)
+          setRefused(null)
+        }
         // A44 case:norecord · A44-RAT 2026-08-16
         else setRefused('the read answered with no record')
       })
       .catch((e: Error) => { if (live) setRefused(e.message) })
     return () => { live = false }
   }, [cardId, signed, read])
+
+  // issue 493: where the kept sentence replaced a retired sign panel, focus
+  // goes to it when it was lost with the panel (the page answers `body`), so
+  // a keyboard user hears why and moves on from the notice, not from the top.
+  const retired = kept !== null && data !== null && data.notices.some(
+    (n) => n.notice_id === kept.notice && !APPROVABLE.includes(n.state))
+  useEffect(() => {
+    if (!retired) return
+    const at = document.activeElement
+    if (!at || at === document.body) keptAt.current?.focus()
+  }, [retired, data])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // column materializes when the read lands. No spinner, no skeleton.
@@ -992,6 +1032,16 @@ export function CaseRoom(
               ceremony and a second one would be a false one. */}
           {APPROVABLE.includes(n.state) && (
             <SignPanel n={n} seat={seat} onSigned={reload} onStale={reread} />
+          )}
+          {/* issue 493: the sign panel left with a refusal in it; the server's
+              own sentence stays where the panel was (`.theact`'s refusal face,
+              no sentence of this surface's own). */}
+          {!APPROVABLE.includes(n.state) && kept?.notice === n.notice_id && (
+            <div className="theact">
+              <p className="refused" role="status" tabIndex={-1} ref={keptAt}>
+                {kept.said}
+              </p>
+            </div>
           )}
           {/* THE SECOND EXIT, BELOW THE FIRST (D-078). §5.6's gravity folds
               down and a refusal is the heavier act — it ENDS the notice. It
