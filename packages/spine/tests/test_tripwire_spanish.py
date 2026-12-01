@@ -17,21 +17,28 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.intake import tripwire  # noqa: E402
 
-#: The 56 entries reviewed as Spanish (gas, suicid and convulsion are spelled
+#: The 72 entries reviewed as Spanish (gas, suicid and convulsion are spelled
 #: the same in both languages and count as Spanish).
 _REVIEWED_SPANISH = frozenset({
-    # _STEMS (25; the last three are #1068's danger sentences, v1.17)
+    # _STEMS (29; #1068's danger sentences: three at v1.17, four at v1.18)
     "fuego", "incendio", "humo", "inconsciente", "arma", "no puede respirar",
     "no puedo respirar", "atrapad", "sangr", "desangr", "no respira",
     "tirador", "disparo", "balaz", "sobredosis", "atragant", "convulsion",
     "desmayad", "ahogand", "infarto", "no reacciona", "no se mueve",
     "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño",
+    "estoy en peligro", "estamos en peligro", "corro peligro",
+    "corremos peligro",
     # _EXACT (1)
     "gas",
-    # _SELF_HARM_STEMS (13; "sobredosis" is the same string as above)
+    # _SELF_HARM_STEMS (25; "sobredosis" is the same string as above; the
+    # last twelve, the pronoun before the verb, are #1068's at v1.18)
     "suicid", "matarme", "quiero morir", "no quiero vivir",
     "acabar con mi vida", "hacerme daño", "cortarme", "ahorcarme",
     "tirarme del", "quitarme la vida", "me quiero matar", "me voy a matar",
+    "me quiero hacer daño", "me voy a hacer daño", "me quiero quitar la vida",
+    "me voy a quitar la vida", "me quiero cortar", "me voy a cortar",
+    "me quiero ahorcar", "me voy a ahorcar", "me quiero tirar del",
+    "me voy a tirar del", "me voy hacer daño", "me voy ahorcar",
     # _SEXUAL_VIOLENCE_STEMS (18)
     "me violó", "me violaron", "violación", "violarme", "abuso sexual",
     "abusó de mí", "me tocó", "me manoseó", "me manosearon", "me drogaron",
@@ -40,7 +47,7 @@ _REVIEWED_SPANISH = frozenset({
     "no me deja salir de su cuarto",
 })
 
-#: The other 167, read off the four lists and written out by hand: never
+#: The other 174, read off the four lists and written out by hand: never
 #: computed here, so a new entry cannot classify itself.
 _REVIEWED_NOT_SPANISH = frozenset({
     'a shooting', 'active shooter', 'are shooting', 'assaulted me',
@@ -84,6 +91,9 @@ _REVIEWED_NOT_SPANISH = frozenset({
     'was raped', 'weapon', 'whole bottle of pills', 'will kms',
     'wish i was dead', 'wish i were dead', "won't let me leave",
     'wont let me leave', "wouldn't let me leave", 'wouldnt let me leave',
+    # #1068's English danger sentences, v1.18 (7)
+    'i am in danger', "i'm in danger", 'im in danger', 'we are in danger',
+    "we're in danger", 'my life is in danger', "my life's in danger",
 })
 
 #: Probes beyond the entries themselves (ruling 14's boundary class).
@@ -99,8 +109,8 @@ def _lexicon():
 
 class SpanishEntriesAreClassified(unittest.TestCase):
     def test_P1_every_lexicon_entry_is_classified_once_and_the_tag_set_is_the_reviewed_Spanish(self):
-        self.assertEqual(len(_REVIEWED_SPANISH), 56, "FIXTURE: the literal")
-        self.assertEqual(len(_REVIEWED_NOT_SPANISH), 167, "FIXTURE: the literal")
+        self.assertEqual(len(_REVIEWED_SPANISH), 72, "FIXTURE: the literal")
+        self.assertEqual(len(_REVIEWED_NOT_SPANISH), 174, "FIXTURE: the literal")
         self.assertEqual(_REVIEWED_SPANISH & _REVIEWED_NOT_SPANISH, frozenset(),
                          "an entry is classified both ways")
         self.assertEqual(_REVIEWED_SPANISH | _REVIEWED_NOT_SPANISH,
