@@ -79,15 +79,9 @@ class InDangerAttackRoundTwo(unittest.TestCase):
             "AND card_id = %s AND literal = 'page.sent'",
             (db_util.TENANT, card)).fetchone()[0]
 
-    @unittest.expectedFailure
     def test_O1_a_THREAT_against_the_sender_with_the_pronoun_BEFORE_the_verb_is_routed_as_its_twin(self):  # noqa: E501
         """OPEN: nobody is worse off than main, which misses it the same way.
 
-        EXPECTED_FAILURE: #1068 or its successor, the danger block of the tripwire gains the pronoun-first form of a threat against the sender whose pronoun-last twin it already holds ("me va a matar", "me van a matar", "me quiere matar", "me quieren matar", "me va a hacer daño"), tagged Spanish and classified, with the lexicon's version and its pins, so each is held, laned, paged and answered as its twin is
-        EXPECTED_FAILURE_PATH: packages/spine/intake/tripwire.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_tripwire_spanish.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_sms_inbound.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_a_text_that_says_in_danger_is_held.py
         """
         gh.handoff_isolated_store_fixture(self)
         self.sign, _ca, _ca_path = self._authority()
