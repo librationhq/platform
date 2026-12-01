@@ -1572,6 +1572,8 @@ He selected: **"A named human may end it (Recommended)"**: "A signed-in seat may
 
 Not selected: "Only to correct harm"; "Keep waiting".
 
+Correction to the question as shown (independent premise audit, 1 December 2026): the description of "Only to correct harm", an option he did not select, said that "a notice that is merely stale or sent to the wrong audience cannot be stopped until its clock ends". That was untrue: a campus freeze stops its sending at any moment, and once sending has ended a named human can end the notice by resolving it.
+
 To be built under issue 1181.
 
 OWED: no test yet.
@@ -1584,31 +1586,23 @@ He selected: **"Holder, or recorded take-over (Recommended)"**: "Only the seat t
 
 Not selected: "Anyone, but said plainly"; "As today".
 
+Correction to the question as shown (independent premise audit, 1 December 2026): the question put "a signed-in operator" in quotation marks as words of a ruling of his; they are not its words. The ruling meant (R4a, 12 August 2026) is not in this record; its words stand in a code comment of a database migration: "(a) the RESOLVE act behind require_operator (named human closes the last inch, reasoned, sealed — the withdraw precedent)." They say nothing of which seat holds a follow-up, so the description of "As today", an option he did not select, which said "Your ruling stands unchanged.", gave that option an advantage it did not have: a holder check changes none of those words.
+
 To be built under issue 1182.
 
 OWED: no test yet.
 
 **A held notice when the roster replaced her number · 2026-12-01 UTC · issue 563**
 
-Asked: "A notice is waiting to be sent to a member (held for quiet hours or staggering) and the campus roster replaces her phone number meanwhile. My decision DD-022 already stops it going to the OLD number and opens a named human's follow-up for her. Should the notice also go automatically to her NEW number? (Your ruling 7 fixes a row's address when it is signed, so this is yours.)"
+Asked: "Corrected question. A notice is waiting to be sent to a member and the roster replaces her phone number meanwhile. Your ruling of 2 September says: at the moment of sending, look up her current contact and send there; if the roster has none, withhold and open the human follow-up. Main today does not do this (it sends to the old number). This morning, on my wrong statement of that ruling, you chose 'emergency notices only'. What should stand?"
 
-He selected: **"Emergency notices only (Recommended)"**: "For a notice in the emergency band, it is sent to her new number at once AND the named human's follow-up is still opened, so that someone confirms she was reached. For every other notice, no automatic send: the follow-up alone, and the human who holds it reaches her. Reason: in an emergency not being reached is the graver harm; elsewhere a wrong or recycled number receiving her personal notice link is the graver one. Cost: an emergency notice and her link can reach a number the roster got wrong."
+He selected: **"Ruling 7, plus a check (Recommended)"**: "Every held notice, in every band, goes to her current contact on the roster at the moment of sending, as you ruled on 2 September; nothing goes to the replaced number. Added beside it: for an emergency notice the named human's follow-up still opens so that someone confirms she was reached (what you selected this morning), and the record says the address changed while the notice waited. Cost: a roster mistake sends her notice and its link to a wrong number, which is the same exposure every notice written after the change already has."
 
-Not selected: "Never automatically"; "Always to the new number".
+Not selected: "Keep this morning's answer"; "Ruling 7 exactly".
+
+This replaces the answer he gave earlier the same day to a question that misstated ruling 7; both answers are in Buildout's comments of that day on issue 563.
 
 To be built under issue 1086.
-
-OWED: no test yet.
-
-**The approver's clock runs out at the instant of sending · 2026-12-01 UTC · issue 563**
-
-Asked: "A named human approves a notice with a clock, after which it is over. If that clock runs out in the instant between the last check and the send, today the notice is still marked as dispatched (no text goes out), then expires, and everyone on it gets the human follow-up your design gives at a clock's end. Closing the race means refusing the send outright, which is a new refusal, so it is yours. What should happen to the people it owed?"
-
-He selected: **"Refuse, same follow-up (Recommended)"**: "The send is refused cleanly: the notice is never marked as dispatched and no text goes out after the approver's clock. Every person it was signed for gets exactly the named human's follow-up they would get when a clock ends mid-dispatch, and the record says the clock passed before the send began. Nobody loses a protection; the record stops saying 'dispatched' for a notice that sent nothing. Cost: one more ending for a notice, with its own line in the record."
-
-Not selected: "Leave it as it is"; "Refuse and ask the approver".
-
-To be built under issue 1100.
 
 OWED: no test yet.
 
@@ -1631,6 +1625,8 @@ Asked: "The freeze switch (your ruling R2: a named human stops every send on a c
 He selected: **"Refuse the lift, never the stop (Recommended)"**: "A lift names the freeze it was typed for; if another freeze now stands, the server refuses it and shows her the newer freeze and its reason, so a colleague's stop is never lifted by mistake. A stop is never refused: it always freezes at once, and when the situation changed since her reason was typed, the record says so and her screen asks her to confirm or replace the reason afterwards. The stop keeps working under every condition; only the dangerous direction gains a refusal. Cost: a stop can carry a reason typed moments before a colleague's freeze and lift, marked as such in the record."
 
 Not selected: "Refuse both when stale"; "Leave both as they are".
+
+Correction to the question as shown (independent premise audit, 1 December 2026): the question said the cure "narrows R2". That holds only for refusing a stop. Refusing a lift typed for an earlier freeze keeps sending stopped, so it tightens the act, and the option he selected refuses only the lift. That option also says "A stop is never refused"; today the server refuses a stop on a campus that is already frozen and names who froze it, which leaves sending stopped. The words of R2 stand in code comments, not in this record.
 
 To be built under issue 1180.
 
