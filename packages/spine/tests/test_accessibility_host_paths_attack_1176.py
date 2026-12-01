@@ -54,6 +54,7 @@ class CensusOfHostPaths(unittest.TestCase):
     @unittest.expectedFailure
     def test_a_host_routed_page_at_an_enrolled_path_needs_its_own_fixture(self):
         """EXPECTED_FAILURE: #454, the member census tells a host's page from the campus's page at the same path, so a host-routed page that shares an enrolled path needs its own fixture
+        EXPECTED_FAILURE_PATH: packages/spine/tests/test_accessibility_pages.py
         EXPECTED_FAILURE_PATH: packages/spine/api/app.py
         """
         case = pages.ServerAccessibilityPages("test_member_routes_serve_the_html_used_in_the_accessibility_audit")
