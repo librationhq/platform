@@ -1696,3 +1696,67 @@ describe('issue 1111 — the sign-in says what the server said', () => {
     expect(whoamis(world)).toBe(2)
   })
 })
+
+
+// ============================================================================
+// ATTACK ON ISSUE 1111, round one (head 9149b9b8). A BLOCKING defect fails
+// plainly here; the witnesses at the end pass on the head and hold a rule the
+// change claims that its own tests would let go.
+// ============================================================================
+/** Details made only of characters Unicode names DEFAULT-IGNORABLE, which a
+ *  page renders as nothing. HANGUL FILLER (U+3164) is a letter by category,
+ *  and the variation selector (U+FE0F) and the grapheme joiner (U+034F) are
+ *  marks, so `hasVisibleCharacter` counts each as visible. */
+const IGNORABLE_ONLY: [string, string][] = [
+  ['HANGUL FILLER', 'ㅤ'],
+  ['a variation selector and a grapheme joiner', '️͏'],
+  ['HANGUL FILLER between spaces', ' ㅤ '],
+]
+
+describe('attack on issue 1111: an answer with no words never stands as a sentence', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  // The change claims: an empty or invisible-only detail keeps main's generic
+  // failure, and the form stays. A detail she cannot see, on a 503, left her a
+  // card with a blank sentence, focus on it, and no form and no link.
+  it.each([
+    ...IGNORABLE_ONLY.map(([name, detail]) => [`503, ${name}`, 503, detail] as const),
+    ['429, HANGUL FILLER', 429, 'ㅤ'] as const,
+  ])('%s: the generic failure, the form stays', async (_row, status, detail) => {
+    const world = signInWorld([() => Promise.resolve(jsonResponse({ detail }, status))])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', NOT_SENT, 0]], controls: FORM, focus: 'the button' })
+  })
+})
+
+describe('attack on issue 1111: the latch opened while her console stayed open', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  // The latch's own sentence says sign-in is unavailable UNTIL an administrator
+  // completes the configuration. She calls the administrator, the
+  // administrator completes it (the door's next answer signs her in), and she
+  // comes back to this tab. The card must still offer her some way to reach
+  // the door: on the head it offers nothing, and keeps saying sign-in is
+  // unavailable, until a browser reload nobody tells her about.
+  it('the administrator completed it and she came back to the tab: the sign-in offers her a way in',
+     async () => {
+    const world = signInWorld([
+      () => Promise.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503)),
+      () => Promise.resolve(jsonResponse(OPERATOR)),
+    ])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect(refusals()).toEqual([['status', LATCH_REFUSAL, 0]])
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await act(async () => {})
+    expect(signInControls(), 'the configuration is complete and the door would '
+      + 'sign her in, but nothing in the sign-in card can reach it').not.toEqual([])
+  })
+})
