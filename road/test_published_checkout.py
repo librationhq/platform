@@ -107,7 +107,10 @@ class World:
         self.trees = {TREE: [self.entry(".github", GH_T), self.entry("road", "d6" * 20)],
                       GH_T: [self.entry("workflows", WF), self.entry("CODEOWNERS", "e7" * 20, "blob")],
                       M_TREE: [self.entry(".github", GH_M), self.entry("road", "f8" * 20)],
-                      GH_M: [self.entry("workflows", WF), self.entry("CODEOWNERS", "e8" * 20, "blob")]}
+                      GH_M: [self.entry("workflows", WF), self.entry("CODEOWNERS", "e8" * 20, "blob")],
+                      WF: [self.entry("checks.yml", "c1" * 20, "blob"), self.entry("road.yml", "c2" * 20, "blob")],
+                      WF2: [self.entry("checks.yml", "c1" * 20, "blob"), self.entry("road.yml", "c2" * 20, "blob"),
+                            self.entry("lint.yml", "c3" * 20, "blob")]}
         self.refused = set()
 
     @staticmethod
@@ -438,7 +441,9 @@ class Reader(T.Tmp):
                 self.assertEqual((code, out), (1, held(PUB_FORM.format(job="fast"))))
                 self.assertNotIn("forger", out)
         for name, note in (("a warning with the title", publication(level="warning")),
-                           ("a failure with the title", publication(level="failure"))):
+                           ("a failure with the title", publication(level="failure")),
+                           ("the title in other letters, alone", publication(title="Checkout-Published")),
+                           ("another title, the exact message, alone", publication(title="tests"))):
             with self.subTest(row=name):
                 world = World(LIGHT)
                 world.annotations[world.run_of("tier")] = [note]
@@ -485,7 +490,10 @@ class Reader(T.Tmp):
     def test_a_change_to_the_workflows_folder_is_its_own_word(self):
         """Exit 3 when the publications match and the tree of .github/workflows differs from main's (checks.yml edited,
         another workflow added, or the folder missing on either side); exit 1 when they do not match."""
-        for name, change in (("checks.yml edited", lambda w: w.trees[GH_T].__setitem__(0, w.entry("workflows", WF2))),
+        for name, change in (("another workflow added, checks.yml as it was",
+                              lambda w: w.trees[GH_T].__setitem__(0, w.entry("workflows", WF2))),
+                             ("checks.yml edited", lambda w: w.trees.update({WF2: [w.entry("checks.yml", "c4" * 20, "blob")]})
+                              or w.trees[GH_T].__setitem__(0, w.entry("workflows", WF2))),
                              ("the folder missing in the integration", lambda w: w.trees[GH_T].pop(0)),
                              ("the folder missing on main", lambda w: w.trees[GH_M].pop(0)),
                              ("no .github on main", lambda w: w.trees[M_TREE].pop(0))):
