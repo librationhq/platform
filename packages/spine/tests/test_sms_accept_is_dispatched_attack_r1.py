@@ -452,13 +452,8 @@ class NewWriterOldSchema(unittest.TestCase):
         with cls.conn.cursor() as cur:
             cur.execute(guard)
 
-    @unittest.expectedFailure
     def test_O1_an_AMBIGUOUS_text_the_provider_holds_is_never_STRANDED(self):
-        """EXPECTED_FAILURE: #891 (owner: SMS-1, #512): the description states no order of deploy; with the new writer on 0130's schema the reconcile's `outcome_ambiguous → dispatched` on SMS is refused on every beat (`refused_other`), the row is never resent, and the ordinary person whose only row it is is never tasked (W6's shape)
-        EXPECTED_FAILURE_PATH: packages/spine/notify/send.py
-        EXPECTED_FAILURE_PATH: db/migrations/0144_a_providers_accept_is_dispatched.sql
-
-        OPEN: a deploy that runs code before its migration is a condition
+        """OPEN: a deploy that runs code before its migration is a condition
         nobody has said we support; every database here is built from
         migration zero. Ola's transport dies after the bytes left; the
         provider's list holds the send. Beats run past the reconciliation
