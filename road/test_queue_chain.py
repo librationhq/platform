@@ -58,8 +58,9 @@ SAID = {
              "enqueue it again. Otherwise the queue's settings are not what the road expects: report it on #435 with this "
              "run, and enqueue nothing until the settings are read back.",
     "ahead": "Refused: pull request #{n}'s group is built on an entry ahead of it in the queue that has not landed and "
-             "changes the road (`{c}`: {paths}), so it would be judged by programs that are not main's. Remove it from the "
-             "queue if it is still there, and enqueue it again once that entry has landed.",
+             "changes the road (`{c}`: {paths}): each is a path main's map, read at main's tip, asks an approval for, names "
+             "by no rule, or cannot judge, and a group is judged only on a base where every such path is main's. Remove it "
+             "from the queue if it is still there, and enqueue it again once that entry has landed.",
     "uncomputed": "Refused: what pull request #{n}'s group would land could not be computed ({why}): nothing about the "
                   "change was judged. Report it on #435 with this run.",
     "fetch": "Refused: pull request #{n}'s head {h}, as GitHub's record names it, could not be fetched by its id: nothing "
@@ -90,6 +91,27 @@ SAID = {
                      "`approval` job: an approver's status on the head commit (APPROVAL.md).",
 }
 REFUSALS = ("Refused:", "GitHub's record")
+# D3 BY CLASS (round two, line A's first finding: a workflow whose name a founder's glob also matches was let through).
+# Which paths an entry ahead may not change is derived in road/decide.py from what main's map asks of each path, never
+# from a list of classes. Here each class the map declares is decided, one row each: does an entry ahead that adds one
+# path of it refuse the group behind? The classes are read (road/tier.py's NEEDS, the table the map's header names, and
+# every class a rule of main's map uses), never retyped: a class added later fails the table until its row is decided.
+DECIDED = {  # class -> refused, with the reason
+    "WALL-FOUNDER": True,  # asks for the founder: his own paths, and a workflow named like one of them
+    "WALL-LAW": True,      # asks for the founder: the law, the entry files, who approves
+    "WALL-RULE": True,     # asks for the founder: the programs, the map, every workflow
+    "WALL-CHECKS": True,   # asks an approver: the other checks
+    "WALL-WORDS": True,    # asks an approver: his words as implemented
+    "FLOOR-TEST": True,    # asks an approver: the floors' own probes
+    "UNKNOWN": True,       # no rule of main's map names it, so the map cannot say what it is
+    "FLOOR": False,        # the suite and an attack, run on the candidate that lands: nothing a later group is judged by
+    "PRODUCT": False,
+    "TEST": False,
+    "INSTRUMENT": False,
+    "PROSE": False,
+    "TOOL": False,
+}
+UNNAMED = "unnamed-by-the-map/x.bin"  # the path of the row of no rule (checked to be one, never assumed)
 
 
 def drop_road_rules(text):
@@ -298,6 +320,40 @@ class TheBinding(Chain):
                     paths = "path 1 of 1 of that commit" if named is None else ", ".join(f"`{p}`" for p in named)
                     self.refused(r, "ahead", c=culprit, paths=paths)
 
+    def written_ahead(self, klass, m):
+        """-> (path, rule): the path of `klass` an entry ahead adds in DECIDED's table, read from main's map `m`: the first
+        rule of the class whose glob, written out (`**/` as nothing, any other wildcard as `x`), is weighed as that
+        class by that rule and is not on main yet; for the class of no rule, UNNAMED, once `measure` says so."""
+        for r in m["rules"]:
+            if r["class"] != klass:
+                continue
+            path = re.sub(r"\*\*/|\*\*|\*|\?", lambda w: "" if w.group() == "**/" else "x", r["glob"])
+            on_main = subprocess.run(["git", "-C", self.work, "cat-file", "-e", f"{self.m0}:{path}"], capture_output=True)
+            if T.tier.measure(path, m)[:2] == (klass, r) and on_main.returncode:
+                return path, r
+        self.assertEqual(T.tier.measure(UNNAMED, m)[:2], (klass, None), f"no path of {klass} is written out of main's map")
+        return UNNAMED, None
+
+    def test_D3_every_class_the_map_declares_has_a_decided_row_at_the_near_and_the_far_link(self):
+        m = T.tier.load_map(os.path.join(self.work, "road", "path_map.toml"))  # main's map, as the binding reads it at M
+        declared = set(T.tier.NEEDS) | {r["class"] for r in m["rules"]}
+        self.assertEqual(set(DECIDED), declared, "every class the map declares has one decided row, and no row more")
+        head = self.head()
+        for klass in sorted(declared):
+            path, rule = self.written_ahead(klass, m)
+            for at in ("near", "far"):
+                with self.subTest(klass, at=at):
+                    other = {"docs/z.md": at + "\n"}
+                    a1 = self.ahead(self.m0, {path: "x\n"} if at == "far" else other, 5)
+                    a2 = self.ahead(a1, other if at == "far" else {path: "x\n"}, 6)
+                    cand = self.squash(a2, head)
+                    r = self.bind(a2, cand, self.record(head))
+                    if not DECIDED[klass]:
+                        self.passes(r, head, a2, cand, (a1, a2))
+                        continue
+                    named = f"`<founder's path: {T.scan.shown(rule['glob'])}>`" if klass == "WALL-FOUNDER" else f"`{path}`"
+                    self.refused(r, "ahead", c=a1 if at == "far" else a2, paths=named)
+
     def test_F7_a_map_only_change_ahead_is_classed_by_mains_map(self):
         head, m = self.head(), self.m0
         a1 = self.ahead(m, {"road/path_map.toml": drop_road_rules(self.map_text), "road/notes.md": NOTES + "x\n"}, 6)
@@ -446,9 +502,9 @@ class TheBinding(Chain):
         cand = self.squash(tip, head)
         self.refused(self.bind(tip, cand, self.record(head)), "outside", k=1, paths="`docs/x.py`")
         self.main_at(self.m0)                                                   # an entry ahead moved it
-        a1 = self.ahead(self.m0, {"tools/x.py": None, "docs/x.py": TOOL}, 6)
-        cand = self.squash(a1, head)
-        self.refused(self.bind(a1, cand, self.record(head)), "outside", k=1, paths="`docs/x.py`")
+        a1 = self.ahead(self.m0, {"tools/x.py": None, "docs/x.md": TOOL}, 6)  # to a path main's map names (a path
+        cand = self.squash(a1, head)                                           # of no rule ahead is D3's: DECIDED)
+        self.refused(self.bind(a1, cand, self.record(head)), "outside", k=1, paths="`docs/x.md`")
         a1 = self.ahead(self.m0, {"tools/x.py": None, ".github/workflows/x.py": TOOL}, 6)    # F8: onto a workflow path,
         cand = self.squash(a1, head)                                                         # a path D3 refuses first
         self.refused(self.bind(a1, cand, self.record(head)), "ahead", c=a1, paths="`.github/workflows/x.py`")
