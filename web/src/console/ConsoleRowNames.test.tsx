@@ -7,7 +7,7 @@
 // each said "Hold to acknowledge the page", two record requests each said
 // "Answer", two notices in flight each said "Hold to resolve the notice": she
 // heard the act and never the page, the request or the notice it lands on.
-// #1080 cured the last inch alone (`Escalations.row-names.test.tsx`).
+// Pull request 1080 cured the last inch alone (`Escalations.row-names.test.tsx`).
 //
 // Everything below drives the PRODUCTION router and shell, with `fetch`
 // answered by one hand-written world (the pattern of `ConsoleDrafts.test.tsx`)
