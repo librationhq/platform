@@ -611,28 +611,68 @@ describe('issue 941 slice 0, attack round four: words typed after the act was se
 // another. On main it is sent the same way.
 
 describe('issue 941 slice 0b-1, attack round five: one mount, the throw\'s side', () => {
-  // FINDING OPEN. The mounted switch keys her throw reason by the read it
-  // mounted with and does not read again before its hold sends
-  // (`web/src/console/ConsoleShell.tsx::FreezeSwitch`): a throw reason typed
-  // before a colleague's freeze and lift is sent, under her name, into the
-  // open period that followed. As on main; the mirror of P11's lift case,
-  // and its cure the same: an act that names its episode, refused by the
-  // server when another stands, which narrows the ruled freeze act.
-  // EXPECTED_FAILURE: #TBD-console-freeze-throw-names-its-episode (a throw carries the campus episode its reason was typed in, and the server refuses it when another open period stands: a narrowing of R2's throw, for the founder)
+  // FINDING OPEN, REWRITTEN BY THE REVIEWER SEAT TO THE FOUNDER'S RULING ON
+  // issue 1180 (1 December 2026, his answer 21 on issue 563, "Refuse the
+  // lift, never the stop"): "A stop is never refused: it always freezes at
+  // once, and when the situation changed since her reason was typed, the
+  // record says so and her screen asks her to confirm or replace the reason
+  // afterwards." Round five expected this stop NOT to be sent, and under the
+  // ruling that expectation was wrong. The mounted switch keys her throw
+  // reason by the read it mounted with and sends it at the end of its hold
+  // without reading again (`web/src/console/ConsoleShell.tsx::FreezeSwitch`),
+  // and the ruling keeps that. The rest is owed. Her stop carries her reason
+  // and nothing else, so the server cannot tell the open period it was typed
+  // in from the one it ends, and the record cannot say the situation changed
+  // since; and nothing on her screen asks her afterwards. The answer this
+  // world gives her stop is this case's assumption of how the record's mark
+  // reaches her screen (one field, `changed_since_reason_typed`); the stop's
+  // change may name it otherwise, and the reviewer seat amends this case to
+  // match. OPEN, not blocking: as on main, where the stop already freezes at
+  // once, and owed by the stop's half of issue 1180, not by its lift's half.
+  // EXPECTED_FAILURE: #TBD-console-freeze-throw-names-its-episode (waits for the stop's half of issue 1180, the founder's ruling of 1 December 2026: a throw is never refused and is sent at once; it carries the campus episode its reason was typed in, so that the record says when the situation changed since; and her screen then asks her to confirm or replace the reason)
   // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
   // EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
-  it.fails('on one mount, a throw reason typed in one open period is not sent once a '
-           + 'colleague\'s freeze and lift have opened another', async () => {
+  it.fails('on one mount, a stop typed in one open period and pressed after a colleague\'s '
+           + 'freeze and lift is sent at once, names the period its reason was typed in, and '
+           + 'her screen then asks her to confirm or replace the reason', async () => {
     const w = world()
+    const wire = () => vi.mocked(globalThis.fetch).mock.calls
+    const isStop = ([u, init]: Parameters<typeof fetch>) =>
+      init?.method === 'POST' && String(u).endsWith('/send-posture/freeze')
     const c = await open()
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: THROW_NEW } })
     // a colleague freezes the campus and lifts it; this mounted switch does not read again
     w.posture = OPEN_AFTER_ONE
-    w.answer = (url) => (url.endsWith('/send-posture/freeze') ? json(HERS) : null)
+    const pressed = wire().length
     fireEvent.pointerDown(freezeHold(c))
-    await act(async () => { await new Promise((r) => setTimeout(r, 2 * FREEZE_HOLD_MS)) })
-    expect(w.posts.filter((u) => u.endsWith('/send-posture/freeze')).length,
-      'her throw reason from an open period that is over was sent on this mount').toBe(0)
+    // never withheld: her one stop leaves at the end of her hold, held open on the wire
+    await waitFor(() => expect(wire().filter(isStop).length, 'her stop was withheld').toBe(1),
+      { timeout: FREEZE_HOLD_MS * 3 })
+    const sent = wire().findIndex(isStop)
+    expect(wire().slice(pressed, sent).filter(([u]) => String(u).endsWith('/send-posture')).length,
+      'her stop waited on a read of the switch before it left').toBe(0)
+    // never her words themselves in a failure message: only whether they went
+    const body = String(wire()[sent][1]!.body)
+    expect(JSON.parse(body).reason === THROW_NEW, 'her stop left without the reason she typed')
+      .toBe(true)
+    expect(body.includes(EPISODE.open),
+      'her stop does not name the open period its reason was typed in, so the record cannot '
+      + 'say the situation changed since').toBe(true)
+    // accepted, and the answer carries the record's mark: her reason predates a colleague's
+    // freeze and lift
+    await act(async () => {
+      w.held[w.posts.indexOf('/api/console/send-posture/freeze')](
+        json({ ...HERS, reason: THROW_NEW, changed_since_reason_typed: true }))
+    })
+    await waitFor(() => expect(c.querySelector('.rail')!.textContent!.includes(THROW_NEW),
+      'her stop\'s answer never reached the rail').toBe(true))
+    // afterwards, and without her asking, her screen offers back the reason her stop carried,
+    // in a box she can edit: to confirm it, or to replace it
+    const offered = [...c.querySelectorAll('input, textarea')]
+      .some((b) => (b as HTMLInputElement).value === THROW_NEW && !(b as HTMLInputElement).disabled)
+    expect(offered, 'her screen does not ask her to confirm or replace the reason her stop '
+      + 'carried, though the situation changed since she typed it').toBe(true)
+    expect(wire().filter(isStop).length, 'her one stop was sent more than once').toBe(1)
   }, 30000)
 })
