@@ -40,7 +40,7 @@ function followUp(n: number,
 }
 
 function only(follow_ups: DispatchFollowUp[]): OpenDispatch {
-  return { pages: [], assignments: [], follow_ups }
+  return { pages: [], assignments: [], follow_ups, retired: [] }
 }
 
 async function mount(body: unknown, seat: Seat | null = SEAT) {
@@ -102,6 +102,7 @@ describe('the lane lists the follow-ups and who holds each', () => {
         ack_deadline: new Date(NOW.getTime() + 300000).toISOString(),
       }],
       follow_ups: [followUp(1), followUp(2, { held_by: OTHER })],
+      retired: [],
     })
     expect(container.textContent).toContain('1 page unanswered')
     expect(container.textContent).toContain('1 assigned')
@@ -148,7 +149,8 @@ describe('the lane lists the follow-ups and who holds each', () => {
   })
 
   it('(L4) refuses a 200 that carries no follow-up list', async () => {
-    const { container } = await mount({ pages: [], assignments: [] })
+    const { container } = await mount(
+      { pages: [], assignments: [], retired: [] })
     expect(container.textContent)
       .toContain('the dispatch lane could not be read')
     expect(container.querySelector('.esccalm')).toBeNull()
