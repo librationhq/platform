@@ -17,14 +17,15 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.intake import tripwire  # noqa: E402
 
-#: The 53 entries reviewed as Spanish (gas, suicid and convulsion are spelled
+#: The 56 entries reviewed as Spanish (gas, suicid and convulsion are spelled
 #: the same in both languages and count as Spanish).
 _REVIEWED_SPANISH = frozenset({
-    # _STEMS (22)
+    # _STEMS (25; the last three are #1068's danger sentences, v1.17)
     "fuego", "incendio", "humo", "inconsciente", "arma", "no puede respirar",
     "no puedo respirar", "atrapad", "sangr", "desangr", "no respira",
     "tirador", "disparo", "balaz", "sobredosis", "atragant", "convulsion",
     "desmayad", "ahogand", "infarto", "no reacciona", "no se mueve",
+    "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño",
     # _EXACT (1)
     "gas",
     # _SELF_HARM_STEMS (13; "sobredosis" is the same string as above)
@@ -98,7 +99,7 @@ def _lexicon():
 
 class SpanishEntriesAreClassified(unittest.TestCase):
     def test_P1_every_lexicon_entry_is_classified_once_and_the_tag_set_is_the_reviewed_Spanish(self):
-        self.assertEqual(len(_REVIEWED_SPANISH), 53, "FIXTURE: the literal")
+        self.assertEqual(len(_REVIEWED_SPANISH), 56, "FIXTURE: the literal")
         self.assertEqual(len(_REVIEWED_NOT_SPANISH), 167, "FIXTURE: the literal")
         self.assertEqual(_REVIEWED_SPANISH & _REVIEWED_NOT_SPANISH, frozenset(),
                          "an entry is classified both ways")

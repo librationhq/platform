@@ -66,6 +66,10 @@ class ReceiptPending(RuntimeError):
     """The exact PR receipt could not be confirmed."""
 
 
+class BranchUpdateRejected(ReceiptPending):
+    """The conditional branch push was explicitly rejected as stale without writing."""
+
+
 @dataclass(frozen=True)
 class ReceiptComment:
     id: int
@@ -163,12 +167,13 @@ def verify_published_transfer(
     registrations: Iterable[PathRegistration],
     publisher: str,
     candidate_commit: str,
+    branch_confirmed: bool = False,
 ) -> tuple[str, ...]:
     """Return the verified paths from an isolated readback of the published branch."""
     return _verify_transfer(
         repo, pull_request=pull_request, request=request, grant=grant,
         registrations=registrations, publisher=publisher, candidate_commit=candidate_commit,
-        published=True,
+        published=True, branch_confirmed=branch_confirmed,
     )
 
 
@@ -181,6 +186,7 @@ def _verify_transfer(
     publisher: str,
     candidate_commit: str,
     published: bool,
+    branch_confirmed: bool = False,
 ) -> tuple[str, ...]:
     target = request.transfer
     if request.requester != pull_request.owner or not pull_request.owner:
@@ -208,13 +214,14 @@ def _verify_transfer(
     ):
         raise TransferRefused("full Git object IDs are required")
 
-    observed = _git(repo, "show-ref", "--hash", "--verify", target.destination,
-                    refuse="destination branch unavailable").strip()
-    expected_ref = candidate_commit if published else target.expected_head
-    if observed != expected_ref.encode("ascii"):
-        if published:
-            raise TransferRefused("destination branch is not at the published commit")
-        raise TransferRefused("destination branch is no longer at the expected head")
+    if not branch_confirmed:
+        observed = _git(repo, "show-ref", "--hash", "--verify", target.destination,
+                        refuse="destination branch unavailable").strip()
+        expected_ref = candidate_commit if published else target.expected_head
+        if observed != expected_ref.encode("ascii"):
+            if published:
+                raise TransferRefused("destination branch is not at the published commit")
+            raise TransferRefused("destination branch is no longer at the expected head")
     trees, parents = _commit_headers(repo, candidate_commit)
     if trees != [target.tree.encode("ascii")]:
         raise TransferRefused("candidate does not have the exact approved tree")
@@ -246,6 +253,7 @@ def record_transfer_receipt(
     transport: ReceiptTransport,
     create: bool,
     expected_receipt_id: int | None = None,
+    branch_confirmed: bool = False,
 ) -> int:
     """Verify a published transfer and return its authenticated PR comment ID.
 
@@ -261,6 +269,7 @@ def record_transfer_receipt(
     paths = verify_published_transfer(
         repo, pull_request=pull_request, request=request, grant=grant,
         registrations=registrations, publisher=publisher, candidate_commit=candidate_commit,
+        branch_confirmed=branch_confirmed,
     )
     target = request.transfer
     heading = f"Workflow publication receipt for {candidate_commit}"

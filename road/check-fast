@@ -18,7 +18,7 @@ One line per check with its seconds; exit 0 when none failed, else 1.
                   or Unicode form reads as one, and for a path a cloning machine cannot write (tier.PATH_BOUND);
                   the founder's own paths, by the map, are counted and not opened
   expected failures  deferred test marks whose declared paths changed, and mark edits when the base is available
-  road tests      road/test_road.py and road/test_checks.py of the tree
+  road tests      every road/test_*.py of the tree (road/test_road.py, road/test_checks.py, the attacks' own)
   card, pins      the Card's hash and the pins, as the oracle (evals/run_evals.py) runs them
   pii-lint        the oracle's row of that name, less its modules that need a database
   entry files     AGENTS.md and CLAUDE.md byte-equal
@@ -50,6 +50,14 @@ def printable(words):
     cannot end its line), and no line begins with `::` (GitHub reads such a line as a command to the runner)."""
     lines = [scan.shown(line, "") for line in str(words).split("\n")]
     return "\n".join("\\" + line if line.lstrip().startswith("::") else line for line in lines)
+
+
+def road_tests(tree):
+    """The road's own test modules: every `road/test_*.py` of the tree under check (a reviewer's attack, added as
+    written, runs with the road's tests; #959)."""
+    folder = os.path.join(tree, "road")
+    return sorted("road/" + n for n in os.listdir(folder) if n.startswith("test_") and n.endswith(".py")
+                  and n[5:-3].replace("_", "a").isalnum())
 
 
 def _git(tree, *args):
@@ -377,8 +385,8 @@ def main(argv=None):
         line("tier", lambda: check_tier(found))
         line("scan", lambda: check_scan(tree, found, a.history, names))
         line("expected failures", lambda: check_expected_failures(tree, found, a.history, a.base_tests))
-        for name in ("road/test_road.py", "road/test_checks.py"):
-            line(name, lambda: command(tree, [sys.executable, name]))
+        for name in road_tests(tree):
+            line(name, lambda name=name: command(tree, [sys.executable, name]))
         line("card", lambda: command(tree, [sys.executable, "-c", CARD]))
         line("pins", lambda: command(tree, pins[0]) if pins else ("FAIL", f"the oracle has no row {PINS_ROW}"))
         line("pii-lint", lambda: command(tree, [sys.executable, "-m", "unittest", *(f"{suite.PKG}.{m}" for m in pii)])

@@ -39,13 +39,16 @@ function approved(): CardNotice {
     recipient_count: 143,
     deliveries: [
       { channel: 'in_app', state: 'confirmed_read', count: 3,
-        honesty: 'confirmed', claims_read: true },
+        honesty: 'confirmed', claims_read: true, why: null },
       { channel: 'sms', state: 'gateway_accepted', count: 140,
-        honesty: 'presumed', claims_read: false },
-      { channel: 'sms', state: 'endpoint_suppressed', count: 2,
-        honesty: 'did_not_go', claims_read: false },
+        honesty: 'presumed', claims_read: false, why: null },
+      // issue 515: the wire serves one withheld rung per recorded reason
+      { channel: 'sms', state: 'endpoint_suppressed', count: 1,
+        honesty: 'did_not_go', claims_read: false, why: 'opted_out' },
+      { channel: 'sms', state: 'endpoint_suppressed', count: 1,
+        honesty: 'did_not_go', claims_read: false, why: 'no_endpoint' },
       { channel: 'email', state: 'failed', count: 1,
-        honesty: 'did_not_go', claims_read: false },
+        honesty: 'did_not_go', claims_read: false, why: null },
     ],
     confession: null,
     // THE WORDS, AS AN APPROVED NOTICE REALLY CARRIES THEM (D-086 piece 3):
@@ -224,14 +227,20 @@ describe('§7.3 — the fates that did not go carry their reason', () => {
     const { container } = await withNotices(notices([approved()]))
     await waitFor(() =>
       expect(container.querySelector('.fate')).toBeTruthy())
-    const held = container.querySelector('.fate.held')!
-    expect(held.textContent).toContain('◦')
+    const helds = [...container.querySelectorAll('.fate.held')]
     // R8 — DON'T 5's reason is now HIS, verbatim off the rail he drew (L355:
     // "they texted STOP — honored ahead of the roster"). This line used to
     // carry a paraphrase written inline, which is the second home the one
     // map exists to close. The CHANNEL is his word too (L300/L393/L467).
-    expect(held.textContent).toContain(
-      'they texted STOP — honored ahead of the roster')
+    // Issue 515: his sentence is said only of the person who texted STOP;
+    // the person with no phone on file reads the raw state word.
+    const stops = helds.filter((h) => h.textContent!.includes('STOP'))
+    expect(stops.length).toBe(1)
+    const held = stops[0]
+    expect(held.textContent).toBe(
+      '◦ 1 SMS · they texted STOP — honored ahead of the roster')
+    expect(helds.map((h) => h.textContent)).toContain(
+      '◦ 1 SMS · endpoint_suppressed')
     expect(held.textContent).toContain('SMS')
     expect(held.textContent).not.toContain('sms')
     const gone = container.querySelector('.fate.gone')!
@@ -245,6 +254,52 @@ describe('§7.3 — the fates that did not go carry their reason', () => {
       '✕ 1 email · the carrier failed it — nothing reached them')
     // ✕ is INK, never alarm — a refusal that worked is the system behaving.
     expect(container.querySelector('.breakage')).toBeNull()
+  })
+
+  it('says STOP only of an SMS opt-out; the other reasons fold to one row',
+     async () => {
+    // Issue 515: the read serves one rung per reason. Until his words for
+    // the other reasons are seated, a channel's non-STOP rungs read as one
+    // row with the raw state word, and an email opt-out never says "texted".
+    const fate = (channel: string, why: string, count: number) => ({
+      channel, state: 'endpoint_suppressed', count, why,
+      honesty: 'did_not_go' as const, claims_read: false })
+    const n = approved()
+    n.deliveries = [
+      fate('sms', 'opted_out', 1), fate('sms', 'no_endpoint', 1),
+      fate('sms', 'notice_expired', 2), fate('email', 'opted_out', 1),
+      fate('email', 'sibling_delivered', 1),
+    ]
+    const { container } = await withNotices(notices([n]))
+    await waitFor(() =>
+      expect(container.querySelector('.fate.held')).toBeTruthy())
+    const helds = [...container.querySelectorAll('.fate.held')]
+      .map((h) => h.textContent!)
+    expect(new Set(helds)).toEqual(new Set([
+      '◦ 1 SMS · they texted STOP — honored ahead of the roster',
+      '◦ 3 SMS · endpoint_suppressed',
+      '◦ 2 email · endpoint_suppressed',
+    ]))
+    expect(helds.length).toBe(3)
+    for (const row of helds.filter((h) => h.includes('email'))) {
+      expect(row).not.toContain('texted')
+      expect(row).not.toContain('STOP')
+    }
+  })
+
+  it('never says STOP of a withheld rung that carries no reason', async () => {
+    const n = approved()
+    n.deliveries = [
+      { channel: 'sms', state: 'endpoint_suppressed', count: 2,
+        honesty: 'did_not_go', claims_read: false },
+    ]
+    const { container } = await withNotices(notices([n]))
+    const held = await waitFor(() => {
+      const el = container.querySelector('.fate.held')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(held.textContent).toBe('◦ 2 SMS · endpoint_suppressed')
   })
 
   it('renders a fate with NO sentence as the wire\'s own word, never prose',

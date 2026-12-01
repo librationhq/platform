@@ -1338,7 +1338,11 @@ class LivingLoop(unittest.TestCase):
              "record_request_clock",
              # organ 8 (2026-08-28): the page lane — it only READS what
              # organ 7 left, and it honours a stop like every sibling.
-             "page"],
+             "page",
+             # the member's code lane (2026-11-26, issue #504 slice 1.1):
+             # last, after every notice and both page passes; it honours a
+             # stop like every sibling.
+             "member_code"],
              # organ 11 (2026-10-25): page delivery also runs after the page
              # lane, because it delivers what organ 8 wrote; it honours a
              # stop like every sibling, and is named above, at its first
@@ -3003,8 +3007,8 @@ class QuietWindowHoldsAtEveryCampusMinute(unittest.TestCase):
     """No database: the window the quiet-hours leg writes holds a routine
     notice, asked of the product's own planner.
 
-    The leg writes `_quiet_window_covering(now)` and `run_send` then plans on
-    its own wall clock, a beat later. `MARGIN` stands for that gap, and it
+    The leg writes `_quiet_window_covering(now)`. On the next beat, dispatch
+    passes the send clock to `run_send`. `MARGIN` stands for that gap, and it
     stays under 30 seconds: from 30 on, 23:59:30 plus it falls on the next
     day, which a fixed window holds, and this test could no longer tell the
     two windows apart. The instants are the ones a fixed window gets wrong

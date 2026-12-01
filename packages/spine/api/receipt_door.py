@@ -269,13 +269,19 @@ _LOG = logging.getLogger(__name__)
 
 
 def _env_key(name: str) -> bytes | None:
-    """The variable as a key, or None when it is absent or blank: a value
-    with no visible character (empty, whitespace or invisible only) is no
-    key (`reasons.has_visible_character`, the tree's one emptiness gate)."""
+    """The variable as a key, byte for byte as the environment holds it, or
+    None when it is absent or blank: a value with no visible character
+    (empty, whitespace or invisible only) is no key
+    (`reasons.has_visible_character`, the tree's one emptiness gate).
+    (2026-11-30, #601, round two's O1: `os.fsencode` is the inverse of how
+    `os.environ` decoded the value, so a byte that is not UTF-8, which
+    arrives as a lone surrogate, is given back as itself;
+    `encode("utf-8")` raised on it. A value made only of such bytes has no
+    visible character, so it is blank.)"""
     value = os.environ.get(name)
     if value is None or not has_visible_character(value):
         return None
-    return value.encode("utf-8")
+    return os.fsencode(value)
 
 
 def _signing_key(domain: bytes) -> bytes:

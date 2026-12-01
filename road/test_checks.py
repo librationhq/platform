@@ -20,10 +20,15 @@ OTHER = "f" * 40  # an older commit of the same pull request
 ANY, NOBODY, BOT = ("", True), ("", False), ("reviewer-bot", False)  # the three states of road/attack_identity.toml
 
 
-def status(state, words="d", creator="someone", commit=SHA):
+def status(state, words="d", creator="someone", commit=SHA, context="attack"):
     """One entry of GitHub's list of a commit's statuses."""
-    return {"context": "attack", "state": state, "description": words, "creator": {"login": creator},
+    return {"context": context, "state": state, "description": words, "creator": {"login": creator},
             "url": f"https://api.github.com/repos/o/r/statuses/{commit}"}
+
+
+def approval(state, words="approved by an approver", creator="someone", commit=SHA):
+    """One entry of that list from road/approval_status.py (#959)."""
+    return status(state, words, creator, commit, "approval")
 
 
 def put(root, rel, text=""):
@@ -52,8 +57,10 @@ def road_copy(folder, since, widen_after=2, narrow_for=2):
     real process. -> the copy's folder."""
     road = os.path.join(folder, "road")
     os.makedirs(road)
-    for name in ("tier.py", "trust.py", "decide.py", "attack_status.py", "scan.py", "attack_identity.toml"):
-        shutil.copy(os.path.join(HERE, name), road)
+    for name in ("tier.py", "trust.py", "decide.py", "attack_status.py", "approval_status.py", "scan.py", "codeowners.py",
+                 "attack_identity.toml", "approval_identity.toml"):
+        if os.path.exists(os.path.join(HERE, name)):  # (before #959's code exists the copy is the old road's)
+            shutil.copy(os.path.join(HERE, name), road)
     with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
         text = fh.read()
     trust = tier.load_map()["trust"]
@@ -280,49 +287,123 @@ class CodeOwners(Tmp):
         with open(os.path.join(ROOT, ".github", "CODEOWNERS"), encoding="utf-8") as fh:
             self.assertEqual(fh.read(), text)
         lines = [line for line in text.splitlines() if not line.startswith("#")]
-        self.assertEqual(len(lines), len(codeowners.wall_rules(m)))
-        self.assertTrue(all(line.split()[1:] == ["@librationhq/keepers"] for line in lines))
+        self.assertEqual(len(lines), len(codeowners.wall_rules(m)))  # one line per rule that asks for him, as on main
+        self.assertTrue(all(line.split()[1:] == ["@librationhq/keepers"] for line in lines))  # one team on every line
         self.assertEqual(text.count("@"), len(lines))
         self.assertTrue(all("founder" in tier.NEEDS[r["class"]] for r in codeowners.wall_rules(m)))
-        self.assertEqual(sum(1 for r in m["rules"] if r["class"].startswith(("WALL-", "FLOOR-"))), len(lines))
+        self.assertEqual([line.split()[0] for line in lines], [codeowners.pattern(r["glob"]) for r in codeowners.wall_rules(m)])
+        self.assertIn("/road/", [line.split()[0] for line in lines])
+        self.assertIn("# Every path that asks for the founder", text)
+
+    def test_the_file_asks_him_for_his_paths_the_law_and_the_rule_and_for_nothing_handed_over(self):
+        """#959: the generator, run as the program, prints the file in the tree; it holds a pattern for every file
+        that says who must approve and every law file, and none for the checks, his words or the probes, which
+        ask for an approver's status instead (road/decide.py `approval`)."""
+        done = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "codeowners.py")], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        with open(os.path.join(ROOT, ".github", "CODEOWNERS"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), done.stdout)
+        patterns = [line.split()[0] for line in done.stdout.splitlines() if not line.startswith("#")]
+        for want in ("/road/tier.py", "/road/decide.py", "/road/path_map.toml", "/road/codeowners.py", "/road/attack_status.py",
+                     "/road/approval_status.py", "/.github/workflows/road.yml", "/.github/CODEOWNERS", "/CODEOWNERS",
+                     "/docs/CODEOWNERS", "/REVIEW.md", "/APPROVAL.md", "/road/approval_identity.toml",
+                     "/road/attack_identity.toml", "/1_Vision.md", "/3_Engineering.md", "/GOAL.md", "/OPERATIONS.md",
+                     "**/CLAUDE.md", "**/AGENTS.md", "/sheets/", "*DOSSIER*"):
+            self.assertIn(want, patterns)
+        for want in ("/road/scan.py", "/road/trust.py", "/.claude/", "**/.claude/", "**/.mcp.json", "**/.codex/"):
+            self.assertIn(want, patterns)
+        self.assertIn("/road/", patterns)  # #959, the attacks' lines A and C: all of road/ is his
+        for gone in ("/.github/", "/evals/run_evals.py", "**/.gitignore", "/PROMPTS_RATIFICATION.md",
+                     "/packages/spine/tests/test_prompts.py", "/db/apply_harness.py",
+                     "/packages/spine/tests/test_policy_floors.py", "/design/console/DESIGN.md"):
+            self.assertNotIn(gone, patterns)
 
     def test_gits_own_matcher_reads_the_file_as_the_map_reads_its_walls(self):
-        """GitHub says the file follows gitignore's rules; git's matcher is asked about every tracked path of
-        this tree and a list of made ones, and must own exactly the paths the map walls (in exact letter case)."""
+        """GitHub says the file follows gitignore's rules, that the LAST matching line decides, and that a line with a
+        pattern and no owner leaves its paths owned by nobody. Git's own matcher (in exact letter case, as GitHub
+        reads) is asked which paths each line's pattern matches; the last matching line then decides, as GitHub's
+        documentation says. Every tracked path and a list of made ones must be owned exactly when the tier asks for
+        the founder, unless the founder's twin guard fails it (a name the file cannot see). What this cannot show:
+        GitHub's own reading of an owner-less line, which only GitHub can."""
         m = tier.load_map()
-        git(self.dir, "init", "-q")
-        with open(os.path.join(self.dir, ".git", "info", "exclude"), "w", encoding="utf-8") as fh:
-            fh.writelines(line.split()[0] + "\n" for line in codeowners.render(m).splitlines() if not line.startswith("#"))
         paths = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, check=True).stdout.split(b"\0")
         paths = [os.fsdecode(p) for p in paths if p and b"\n" not in p]
-        paths += ["sheets/a/b.md", "x/sheets/a.md", "a/b/MY_DOSSIER_2/c.txt", "crucible/ANSWERS_9/deep/x", "crucible/x/ANSWERS",
-                  "a/.env", "a/.env.d/b/c", ".envrc", "a/b/.gitignore", ".gitignore", "road/x/y.py", "a/road/x.py",
-                  "docs/CODEOWNERS", "x/docs/CODEOWNERS", "web/vitest.config.mts", "web/a/vitest.config.ts",
-                  "a/b/CLAUDE.md", "AGENTS.md", "a/REVIEW.md", ".github/workflows/road.yml", "x/.github/a",
-                  "packages/spine/tests/test_policy_floors.py", "packages/spine/tests/test_policy_floors_2.py",
-                  "AGENTS.override.md", "CLAUDE.local.md", "packages/spine/AGENTS.override.md", "web/src/a/CLAUDE.local.md",
-                  "docs/CLAUDE.a.b.md", "docs/claude-notes.md", "AGENTS.override.txt", "road/attack_identity.toml",
-                  "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md", "exchange/ACTIVATION_SHEET.md",
-                  "exchange/notes.md", "ARCHITECTURE.md", "DECISIONS.md", "WIRE_GATE_CHECKLIST.md",
-                  "exchange/MERGED_DRAFTS_PROPOSAL.md", "docs/WIRE_GATE_CHECKLIST.md"]
-        new = ["AGENTS.override.md", "CLAUDE.local.md", "packages/spine/AGENTS.override.md", "web/src/a/CLAUDE.local.md",
-               "road/attack_identity.toml", "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
-               "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md"]
-        done = subprocess.run(["git", "-C", self.dir, "check-ignore", "--no-index", "--stdin", "-z"],
-                              input=b"\0".join(os.fsencode(p) for p in paths), capture_output=True)
-        owned = {os.fsdecode(p) for p in done.stdout.split(b"\0") if p}
-        walled = {p for p in paths if "founder" in tier.NEEDS[tier.classify(p, m)[0]]}
-        self.assertEqual(len(owned ^ walled), 0, f"{len(owned - walled)} owned and not walled, {len(walled - owned)} walled and not owned")
-        self.assertGreater(len(walled), 40)
-        self.assertEqual([p for p in new if p not in owned], [])  # each wall path of the third cure round has its pattern
-        self.assertEqual(sorted(p for p in ("docs/claude-notes.md", "AGENTS.override.txt", "exchange/notes.md", "ARCHITECTURE.md",
-                                            "DECISIONS.md", "docs/WIRE_GATE_CHECKLIST.md") if p in owned), [])
+        made = ["sheets/a/b.md", "x/sheets/a.md", "a/b/MY_DOSSIER_2/c.txt", "crucible/ANSWERS_9/deep/x", "crucible/x/ANSWERS",
+                "a/.env", "a/.env.d/b/c", ".envrc", "a/b/.gitignore", ".gitignore", "road/x/y.py", "a/road/x.py",
+                "docs/CODEOWNERS", "x/docs/CODEOWNERS", "web/vitest.config.mts", "web/a/vitest.config.ts",
+                "a/b/CLAUDE.md", "AGENTS.md", "a/REVIEW.md", ".github/workflows/road.yml", "x/.github/a",
+                "packages/spine/tests/test_policy_floors.py", "AGENTS.override.md", "CLAUDE.local.md",
+                "docs/claude-notes.md", "AGENTS.override.txt", "road/attack_identity.toml", "APPROVAL.md",
+                "road/approval_identity.toml", "road/approval_status.py", "road/suite.py", ".github/workflows/checks.yml",
+                ".github/actions/x/action.yml", ".github/workflows/new.yml",
+                # #959, road/: all of it his, the runner's folder too (the second attack)
+                "road/new.py", "road/scan/__init__.py", "road/__pycache__/scan.cpython-312.pyc", "road/json.py",
+                "road/suite.py/x", "road/suite.pyc", "road/suite/__init__.py", "road/runner.py", "road/runner/x.py",
+                "road/runner/guest-image/x/y.sh", "road/runner/.gitattributes", "road/runner/CLAUDE.md",
+                "road/runner/x_DOSSIER.py", "road/runner/.env", "road/runner/.claude/settings.json", "road/runner/x/.mcp.json",
+                "road/weekly.py", "road/test_road.py", "road/check-fast/x", "road/before_959/tier.py.txt"]
+        paths = sorted(set(paths + made))
+        owner = codeowners_reading(codeowners.render(m), paths, self.dir)
+        blind = set(codeowners.unseen(paths, m))
+        wrong = [p for p in paths if owner[p] != ("founder" in tier.measure(p, m)[2]) and p not in blind]
+        self.assertEqual(wrong, [], "owned and not his, or his and not owned")
+        self.assertGreater(sum(owner.values()), 60)
+        for path, his in (("road/suite.py", True), ("road/suite.py/x", True), ("road/runner/x.py", True),
+                          ("road/runner/.gitattributes", True), ("road/runner/CLAUDE.md", True), ("road/runner/x_DOSSIER.py", True),
+                          ("road/new.py", True), ("road/scan/__init__.py", True), ("road/weekly.py", True), ("road/tier.py", True),
+                          ("road/check-fast/x", True), (".github/workflows/checks.yml", True), ("APPROVAL.md", True),
+                          (".github/workflows/new.yml", True), (".github/actions/x/action.yml", False)):
+            self.assertEqual(owner[path], his, path)
+        # the reading sees what it is for: without its line, a path of his is nobody's
+        text = codeowners.render(m)
+        no_mcp = "\n".join(l for l in text.splitlines() if l.split()[:1] != ["**/.mcp.json"]) + "\n"
+        self.assertFalse(codeowners_reading(no_mcp, ["x/.mcp.json"], self.dir)["x/.mcp.json"])
+
+    def test_whenever_the_tier_names_the_founder_the_file_owns_the_path_or_the_guard_fails_it(self):
+        """The invariant road/codeowners.py `unseen` keeps (the second attack, A2.1 and C4), over generated names: for
+        each rule that asks for him, its name in other letter cases and Unicode forms of each segment (full width,
+        a zero-width space, a trailing dot); as a file (a symbolic link is one to git and to GitHub) and as a folder;
+        nested three deep under road/, road/runner/, .github/, .github/workflows/, packages/ and tools/. Each path the
+        tier gives the founder is owned by a line of the code-owner file (git's own matcher, exact letter case) or
+        failed by `unseen`, which road.yml's tier job and the fast checks run."""
+        m = tier.load_map()
+        def forms(seg):
+            out = {seg, seg.lower(), seg.upper(), seg.swapcase(), seg.title(), seg + ".", seg[:1] + "\u200b" + seg[1:]}
+            letters = [i for i, c in enumerate(seg) if c.isascii() and c.isalpha()]
+            if letters:
+                i = letters[0]
+                out.add(seg[:i] + chr(ord(seg[i].lower()) - ord("a") + 0xFF41) + seg[i + 1:])  # a full-width letter
+            return out
+        paths = set()
+        for r in codeowners.wall_rules(m):
+            segs = [seg.replace("**", "x").replace("*", "x") for seg in r["glob"].split("/") if seg != "**"] or ["x"]
+            for i, seg in enumerate(segs):
+                for f in forms(seg):
+                    name = "/".join(segs[:i] + [f] + segs[i + 1:])
+                    for base in ("", "road/", "road/runner/", ".github/", ".github/workflows/", "packages/", "tools/",
+                                 "road/runner/a/b/", ".github/a/b/", "packages/a/b/"):
+                        paths |= {base + name, base + name + "/f"}
+        paths = sorted(p for p in paths if "founder" in tier.measure(p, m)[2])
+        self.assertGreater(len(paths), 2000)
+        owner = codeowners_reading(codeowners.render(m), paths, self.dir)
+        blind = set(codeowners.unseen(paths, m))
+        lost = [p for p in paths if not owner[p] and p not in blind]
+        self.assertEqual(lost, [], "his by the tier, owned by no line, passed by the guard:\n" + "\n".join(lost[:30]))
+        for path in ("road/runner/claude.md", "road/runner/agents.md", "road/runner/a/b/agents.override.md", "road/runner/.claude",
+                     "road/runner/x/.codex", "x/claude.md"):  # the second attack's own paths
+            self.assertTrue(owner.get(path, codeowners_reading(codeowners.render(m), [path], self.dir)[path])
+                            or path in codeowners.unseen([path], m), path)
 
     def test_a_wall_path_in_another_letter_case_is_one_the_file_cannot_see(self):
         m = tier.load_map()
         self.assertEqual(codeowners.unseen([".github/workflows/road.yml", "road/tier.py", "README.md", "1_Vision.md"], m), [])
         self.assertEqual(codeowners.unseen([".GitHub/workflows/x.yml", "Road/tier.py", "a/claude.md", "README.md"], m),
                          [".GitHub/workflows/x.yml", "Road/tier.py", "a/claude.md"])
+        # #959: a twin of a handed-over path needs no pattern (`road` asks for the approval by the tier's own reading of
+        # any case); a twin of a folder that holds a file he keeps still fails, as does a twin of such a file
+        self.assertEqual(codeowners.unseen(["EVALS/run_evals.py", "PROMPTS_ratification.md", "DB/apply_harness.py"], m), [])
+        self.assertEqual(codeowners.unseen(["ROAD/suite.py", "Approval.md", "road/Approval_Identity.toml", ".github/Codeowners"], m),
+                         ["ROAD/suite.py", "Approval.md", "road/Approval_Identity.toml", ".github/Codeowners"])
 
 
 class Attack(Tmp):
@@ -429,25 +510,26 @@ class Attack(Tmp):
 
 
 class Decide(Tmp):
-    F = dict(suite=True, attack=True, founder=False, attack_after_merge=False)
+    F = dict(suite=True, attack=True, founder=False, approval=False, attack_after_merge=False)
     NONE = dict.fromkeys(decide.FLAGS, False)
 
     def test_what_a_run_needs(self):
         p = decide.plan
         after = {**self.NONE, "attack_after_merge": True}
         for mode in ("QUEUE", "NO-QUEUE", ""):  # road.yml: no code runs, the mode does not bear on it
-            self.assertEqual(p("pull_request_target", mode, self.F), dict(fast=False, suite=False, fixed=False, attack=True))
+            self.assertEqual(p("pull_request_target", mode, self.F), dict(fast=False, suite=False, fixed=False, attack=True,
+                                                                          approval=False))
             self.assertTrue(p("pull_request_target", mode, after)["attack"])
             self.assertEqual(p("pull_request_target", mode, self.NONE), dict.fromkeys(decide.JOBS, False))
-        self.assertEqual(p("pull_request", "QUEUE", self.F), dict(fast=True, suite=False, fixed=False, attack=False))
-        self.assertEqual(p("pull_request", "NO-QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False))
-        self.assertEqual(p("pull_request", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False))
-        self.assertEqual(p("merge_group", "QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False))
-        self.assertEqual(p("merge_group", "QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False))
+        self.assertEqual(p("pull_request", "QUEUE", self.F), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        self.assertEqual(p("pull_request", "NO-QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
+        self.assertEqual(p("pull_request", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        self.assertEqual(p("merge_group", "QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
+        self.assertEqual(p("merge_group", "QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
         for mode in ("QUEUE", "NO-QUEUE"):  # the push to main runs the suite in BOTH modes: a mode line set
             # without a queue must not leave the suite unrun
-            self.assertEqual(p("push", mode, self.F), dict(fast=True, suite=True, fixed=True, attack=False), mode)
-            self.assertEqual(p("push", mode, self.NONE), dict(fast=True, suite=False, fixed=False, attack=False), mode)
+            self.assertEqual(p("push", mode, self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False), mode)
+            self.assertEqual(p("push", mode, self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False), mode)
         for flags in (self.F, self.NONE):  # so in neither mode is there a change that needs the suite and never gets it
             for mode in decide.MODES:
                 ran = [e for e in ("pull_request", "merge_group", "push") if p(e, mode, flags)["suite"]]
@@ -623,7 +705,7 @@ class Decide(Tmp):
         for bad in ("main; rm", "--output=x", "0" * 40, ""):
             self.assertEqual(decide.tier_flags(self.dir, bad, wall)[0], decide.FULL, bad)
         flags, answer = decide.tier_flags(self.dir, "HEAD^1", "HEAD")  # names git resolves, as the workflow gives them
-        self.assertEqual((flags["suite"], flags["founder"], flags["attack"]), (True, True, False))
+        self.assertEqual((flags["suite"], flags["founder"], flags["approval"], flags["attack"]), (True, False, True, False))
         self.assertIn("line", answer)
         out = put(self.dir, "out.txt")
         os.environ["GITHUB_OUTPUT"] = out
@@ -633,9 +715,10 @@ class Decide(Tmp):
                                           "--head", wall, "--repo", self.dir]), 0)
         with open(out, encoding="utf-8") as fh:
             got = dict(line.rstrip("\n").split("=") for line in fh)
-        self.assertEqual(got, dict(suite="true", attack="false", founder="true", attack_after_merge="false",
-                                   run_fast="true", run_suite="true", run_fixed="true", run_attack="false"))
-        self.assertIn("founder | YES", said.getvalue())
+        self.assertEqual(got, dict(suite="true", attack="false", founder="false", approval="true", attack_after_merge="false",
+                                   run_fast="true", run_suite="true", run_fixed="true", run_attack="false",
+                                   run_approval="false"))  # his words as implemented: an approver's, asked by road.yml
+        self.assertIn("approval | YES", said.getvalue()); self.assertIn("founder | no", said.getvalue())
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(decide.main(["plan", "--event", "pull_request", "--mode", "BOTH", "--base", base,
                                           "--head", wall, "--repo", self.dir]), 2)
@@ -649,7 +732,7 @@ class Decide(Tmp):
                                             "road/decide.py": "1\n"})
         named = commit(repo, "the founder names the reviewer", **{"road/attack_identity.toml": 'creator = "reviewer-bot"\nunbound_allowed = false\n'})
         flags, answer = decide.tier_flags(repo, base, named)  # the map as it lands; no history is read: no attack is asked
-        self.assertEqual(flags, dict(suite=False, attack=False, founder=True, attack_after_merge=False))
+        self.assertEqual(flags, dict(suite=False, attack=False, founder=True, approval=False, attack_after_merge=False))
         self.assertEqual(answer["classes"], {"WALL-LAW": 1})
         need = decide.plan("pull_request_target", "", flags)
         self.assertEqual(need, dict.fromkeys(decide.JOBS, False))                          # no attack job at all
@@ -665,10 +748,12 @@ class Decide(Tmp):
             got = dict(line.rstrip("\n").split("=") for line in fh)
         self.assertEqual((got["attack"], got["founder"], got["run_attack"]), ("false", "true", "false"))
         self.assertIn("This run needs: nothing beyond the tier.", said.getvalue())
-        os.environ["NEEDS"] = json.dumps({"tier": {"result": "success", "outputs": got}, "attack": {"result": "skipped", "outputs": {}}})
+        self.assertEqual(got["run_approval"], "false")
+        os.environ["NEEDS"] = json.dumps({"tier": {"result": "success", "outputs": got}, "attack": {"result": "skipped", "outputs": {}},
+                                          "approval": {"result": "skipped", "outputs": {}}})
         self.addCleanup(os.environ.pop, "NEEDS", None)
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(decide.main(["verdict", "--jobs", "attack"]), 0)             # `road` passes
+            self.assertEqual(decide.main(["verdict", "--jobs", "attack,approval"]), 0)    # `road` passes
         # the control: any other check path, alone or beside it, is attacked; and with the file closed that cannot pass
         road = road_copy(self.dir, base)
         other = commit(repo, "and a deciding program", **{"road/decide.py": "2\n"})
@@ -676,7 +761,8 @@ class Decide(Tmp):
             done = subprocess.run([sys.executable, os.path.join(road, "tier.py"), "--base", first, "--head", last, "--trust-at", first],
                                   cwd=repo, capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertEqual(json.loads(done.stdout)["needs"], dict(suite=True, attack=True, founder=True, attack_after_merge=False))
+            self.assertEqual(json.loads(done.stdout)["needs"], dict(suite=True, attack=True, founder=True, approval=False,
+                                                                    attack_after_merge=False))
         self.assertFalse(decide.attack(True, False, [status("success", commit=other)], NOBODY, other, "the-maker")[0])
 
     def test_a_new_test_module_at_a_retired_name_is_attacked_and_cannot_pass_while_the_reviewers_file_is_closed(self):
@@ -792,8 +878,10 @@ class Decide(Tmp):
         done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", "pull_request_target",
                                "--base", base, "--head", head, "--repo", self.dir], capture_output=True,
                               env=dict(os.environ, GITHUB_STEP_SUMMARY=summary))
-        self.assertEqual((done.returncode, done.stderr), (0, b""))
-        printed = done.stdout.decode("utf-8")  # a name that is not UTF-8 did not stop the step
+        # a name that is not UTF-8 did not stop the summary; the founder's twin guard cannot judge it, so the job fails
+        self.assertEqual((done.returncode, done.stderr), (1, b""))
+        printed = done.stdout.decode("utf-8")
+        self.assertIn("a name outside portable Unicode 15.0, which cannot be judged", printed)
         with open(summary, encoding="utf-8") as fh:
             written = fh.read()
         self.assertEqual(printed, written)
@@ -803,8 +891,8 @@ class Decide(Tmp):
         rows = [line for line in lines if line.startswith("| ")]
         self.assertEqual(len(rows), 1 + len(decide.FLAGS))
         self.assertEqual({row.count("|") for row in rows}, {4})                 # no name closes a cell
-        self.assertEqual([row.count("`") for row in rows[1:]], [6, 6, 0, 0])    # nor a code span: three names, two flags
-        self.assertEqual(len(lines), 2 + 2 + 2 + len(decide.FLAGS) + 4)         # nothing added a line
+        self.assertEqual([row.count("`") for row in rows[1:]], [6, 6, 0, 0, 0])  # nor a code span: three names, two flags
+        self.assertEqual(len(lines), 2 + 2 + 2 + len(decide.FLAGS) + 4 + 2)     # nothing added a line but the guard's two
         # the runner's OLDER command form, `##[name key=value;]data`, is read ANYWHERE in a line: no printed text holds `##[`
         older = "docs/e##[set-output name=run_attack;]false"
         self.assertEqual(scan.shown(older), "docs/e#\\x23[set-output name=run_attack;]false")
@@ -830,6 +918,623 @@ class Decide(Tmp):
         self.assertEqual(verdict, "FAIL"); self.assertNotIn("\n", words); self.assertIn(".GitHub/a\\x0a::b.yml", words)
 
 
+GOOD = ("APPROVAL: GRANTED\n"
+        f"Commit approved: {SHA}\n"
+        "Approved by: Buildout Side-Kick (the other model family)\n"
+        "Made by: Buildout's maker\n"
+        "Attacked by: Consolidation's reviewer\n"
+        "Orchestrated by: Buildout\n"
+        f"Integration: main {'1' * 40} with head {SHA}, tree {'2' * 40}\n"
+        "\n"
+        "1. The verdict qualifies: PASS on this very commit.\n")
+
+
+class ApprovalRecord(Tmp):
+    """#959: road/approval_status.py, run as the program an approver runs, with a `gh` of the test's own on PATH that
+    writes down every call it is asked to make."""
+
+    def setUp(self):
+        super().setUp()
+        self.bin, self.log = os.path.join(self.dir, "bin"), os.path.join(self.dir, "gh.log")
+        put(self.bin, "gh", f'#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done >> "{self.log}"\n'
+                            f'printf -- "---\\n" >> "{self.log}"\nexit ${{GH_EXIT:-0}}\n')
+        os.chmod(os.path.join(self.bin, "gh"), 0o755)
+
+    def record(self, text, *more, commit=SHA, repo="o/r", fails=False):
+        path = put(self.dir, "record.md", text)
+        env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ.get("PATH", ""), GH_EXIT="1" if fails else "0")
+        done = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "approval_status.py"), "--repo", repo,
+                               "--commit", commit, "--record", path, *more], capture_output=True, text=True, env=env)
+        sent = []
+        if os.path.exists(self.log):
+            with open(self.log, encoding="utf-8") as fh:
+                sent = [call.rstrip("\n").split("\n") for call in fh.read().split("---\n")[:-1]]
+            os.remove(self.log)
+        return done.returncode, done.stdout, done.stderr, sent
+
+    def test_granted_sets_success_and_refused_sets_failure_and_each_names_the_approver(self):
+        code, out, err, sent = self.record(GOOD, "--apply")
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(sent, [["api", "-X", "POST", f"repos/o/r/statuses/{SHA}", "-f", "state=success", "-f",
+                                 "context=approval", "-f", "description=approved by Buildout Side-Kick"]])
+        self.assertEqual(out.strip().split("\n")[-1], "APPLIED")
+        code, out, err, sent = self.record(GOOD.replace("APPROVAL: GRANTED", "APPROVAL: REFUSED"), "--apply")
+        self.assertEqual((code, len(sent)), (0, 1))
+        self.assertIn("state=failure", sent[0]); self.assertIn("description=refused by Buildout Side-Kick", sent[0])
+        self.assertNotIn("state=success", sent[0])
+        self.assertEqual(self.record(GOOD, "--apply", fails=True)[0], 1)  # the write failed: said, exit 1
+
+    def test_without_apply_it_prints_what_it_would_send_and_sends_nothing(self):
+        code, out, err, sent = self.record(GOOD)
+        self.assertEqual((code, sent), (0, []))
+        self.assertIn(f"gh api -X POST repos/o/r/statuses/{SHA} -f state=success -f context=approval", out)
+        self.assertIn("NOT APPLIED", out); self.assertNotIn("APPLIED\n", out.replace("NOT APPLIED", ""))
+
+    def test_a_record_it_cannot_read_as_exactly_this_is_refused_and_nothing_is_sent(self):
+        name = "Approved by: Buildout Side-Kick (the other model family)\n"
+        orch = "Orchestrated by: Buildout\n"
+        integration = f"Integration: main {'1' * 40} with head {SHA}, tree {'2' * 40}\n"
+        bad = {
+            "another commit": GOOD.replace(f"Commit approved: {SHA}", f"Commit approved: {OTHER}"),
+            "a commit in capitals": GOOD.replace(f"Commit approved: {SHA}", f"Commit approved: {SHA.upper()}"),
+            "a short commit": GOOD.replace(f"Commit approved: {SHA}", f"Commit approved: {SHA[:39]}"),
+            "the same two names": GOOD.replace(name, "Approved by: Buildout\n"),
+            "the same, but for case and blanks": GOOD.replace(name, "Approved by:   bUILDOUT  \n"),
+            "the same, with a parenthesis": GOOD.replace(name, "Approved by: Buildout (Codex)\n"),
+            "the same, the parenthesis on the other": GOOD.replace(name, "Approved by: Buildout Side-Kick\n").replace(
+                orch, "Orchestrated by: Buildout Side-Kick (Claude Code)\n"),
+            "the same, but for an inner blank": GOOD.replace(orch, "Orchestrated by: Buildout  Side-Kick\n").replace(
+                name, "Approved by: Buildout Side-Kick\n"),
+            "the same, but for a zero-width space": GOOD.replace(name, "Approved by: Build\u200bout\n"),
+            "the same, but for a full-width letter": GOOD.replace(name, "Approved by: \uff22uildout\n"),
+            "no approver": GOOD.replace(name, ""),
+            "an empty approver": GOOD.replace(name, "Approved by:   \n"),
+            "an approver that is only a parenthesis": GOOD.replace(name, "Approved by: (the other model family)\n"),
+            "no orchestrator": GOOD.replace(orch, ""),
+            "an empty orchestrator": GOOD.replace(orch, "Orchestrated by:\n"),
+            "no commit line": GOOD.replace(f"Commit approved: {SHA}\n", ""),
+            "GRANTED without an integration": GOOD.replace(integration, ""),
+            "an empty integration": GOOD.replace(integration, "Integration:  \n"),
+            "REFUSED without an integration": GOOD.replace("APPROVAL: GRANTED", "APPROVAL: REFUSED").replace(integration, ""),
+            "a first line of neither word": GOOD.replace("APPROVAL: GRANTED", "APPROVAL: APPROVED"),
+            "a first line in small letters": GOOD.replace("APPROVAL: GRANTED", "APPROVAL: granted"),
+            "an attack's first line": GOOD.replace("APPROVAL: GRANTED", "VERDICT: PASS"),
+            "a blank line first": "\n" + GOOD,
+            "the lines out of their place": GOOD.replace(orch, "").replace("\n\n1.", "\n" + orch + "\n1."),
+            "the maker after the attacker": GOOD.replace("Made by: Buildout's maker\nAttacked by: Consolidation's reviewer\n",
+                                                         "Attacked by: Consolidation's reviewer\nMade by: Buildout's maker\n"),
+            "a line given twice": GOOD + "Approved by: Someone Else\n",
+            "no attacker line": GOOD.replace("Attacked by: Consolidation's reviewer\n", ""),
+            "an empty attacker": GOOD.replace("Attacked by: Consolidation's reviewer\n", "Attacked by: \n"),
+            "the approver is the attacker": GOOD.replace("Attacked by: Consolidation's reviewer\n",
+                                                          "Attacked by: buildout side-kick (it attacked too)\n"),
+            "a second APPROVAL line, later": GOOD + "APPROVAL: REFUSED\n",
+            "a second APPROVAL line, indented": GOOD + "   APPROVAL: REFUSED\n",
+            "a second APPROVAL line, after a quote mark": GOOD + "> APPROVAL: GRANTED\n",
+            # line B's second attack: nine forms a reader sees, each a second `approval:` (folded, any case, anywhere)
+            "as a list item": GOOD + "- APPROVAL: GRANTED\n",
+            "numbered": GOOD + "1. APPROVAL: REFUSED\n",
+            "as a heading": GOOD + "## APPROVAL: REFUSED\n",
+            "in bold": GOOD + "**APPROVAL:** REFUSED\n",
+            "in a code span": GOOD + "`APPROVAL: REFUSED`\n",
+            "after a no-break space": GOOD + "\u00a0APPROVAL: REFUSED\n",
+            "after a zero-width space": GOOD + "\u200bAPPROVAL: REFUSED\n",
+            "in small letters": GOOD + "approval: refused\n",
+            "mid-line": GOOD + "We record APPROVAL: REFUSED here.\n",
+            "in full-width letters": GOOD + "\uff21PPROVAL: REFUSED\n",
+            "no maker line": GOOD.replace("Made by: Buildout's maker\n", ""),
+            "the approver is the maker": GOOD.replace("Made by: Buildout's maker\n", "Made by: Buildout Side-Kick\n"),
+            "an empty record": "",
+        }
+        code, out, err, sent = self.record(GOOD, "--apply")  # the control: the record they are made from is read
+        self.assertEqual((code, len(sent)), (0, 1), out + err)
+        for why, text in bad.items():
+            for more in ((), ("--apply",)):
+                with self.subTest(why=why, more=more):
+                    code, out, err, sent = self.record(text, *more)
+                    self.assertEqual((code, sent), (2, []), out + err)
+                    self.assertNotIn("gh api", out)
+                    self.assertTrue(err.startswith("approval_status.py: "), err)  # refused by the program, and said
+        for argv in ({"commit": "abc"}, {"commit": SHA + "\n"}, {"repo": "o r;x"}):
+            code, out, err, sent = self.record(GOOD, "--apply", **argv)
+            self.assertEqual((code, sent), (2, []), argv)
+            self.assertIn("--commit is 40 hex digits and --repo is OWNER/NAME", err)
+        done = subprocess.run([sys.executable, os.path.join(HERE, "approval_status.py"), "--repo", "o/r", "--commit", SHA,
+                               "--record", os.path.join(self.dir, "none"), "--apply"], capture_output=True, text=True,
+                              env=dict(os.environ, PATH=self.bin + os.pathsep + os.environ.get("PATH", "")))
+        self.assertEqual((done.returncode, os.path.exists(self.log)), (2, False))
+
+    def test_the_description_names_the_approver_on_one_line_within_githubs_limit(self):
+        long = "Approved by: A\x1b[0m|`" + "x" * 300 + "\n"
+        code, out, err, sent = self.record(GOOD.replace("Approved by: Buildout Side-Kick (the other model family)\n", long),
+                                           "--apply")
+        self.assertEqual(code, 0, err)
+        words = [a for a in sent[0] if a.startswith("description=")][0][len("description="):]
+        self.assertLessEqual(len(words), 140)
+        self.assertTrue(words.startswith("approved by A\\x1b[0m\\x7c\\x60xxx"), words)
+        self.assertNotIn("\x1b", words)
+
+
+def road_with(folder, approval_identity='creator = ""\nunbound_allowed = true\n'):
+    """A copy of the road's deciding programs whose approval identity file holds `approval_identity` (None: no file),
+    to run as a real process. -> the copy's folder."""
+    road = os.path.join(folder, "road")
+    os.makedirs(road)
+    for name in ("tier.py", "trust.py", "decide.py", "attack_status.py", "approval_status.py", "scan.py", "codeowners.py",
+                 "path_map.toml", "attack_identity.toml"):
+        shutil.copy(os.path.join(HERE, name), road)
+    if approval_identity is not None:
+        put(road, "approval_identity.toml", approval_identity)
+    return road
+
+
+class ApprovalJob(Tmp):
+    """#959: road.yml's `approval` job, `decide.py approval`, run as the process the job runs."""
+
+    def approve(self, statuses, head=SHA, author="the-maker", flag="true", identity='creator = ""\nunbound_allowed = true\n'):
+        road = road_with(tempfile.mkdtemp(dir=self.dir), identity)
+        listed = put(self.dir, "statuses.json", json.dumps(statuses))
+        summary = put(self.dir, "summary.md")
+        done = subprocess.run([sys.executable, "-I", "-B", os.path.join(road, "decide.py"), "approval", "--approval", flag,
+                               "--statuses", listed, "--head", head, "--author", author], capture_output=True, text=True,
+                              env=dict(os.environ, GITHUB_STEP_SUMMARY=summary))
+        with open(summary, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), done.stdout)
+        return done.returncode, done.stdout + done.stderr
+
+    def test_only_the_head_commits_newest_approval_that_counts_passes_and_only_when_it_is_success(self):
+        ok = approval("success", "approved by Buildout Side-Kick")
+        self.assertEqual(self.approve([ok])[0], 0)
+        self.assertEqual(self.approve([status("failure", context="ci"), ok])[0], 0)
+        for why, statuses in (("none", []), ("another commit's", [approval("success", commit=OTHER)]),
+                              ("one with no commit", [{**ok, "url": ""}]), ("pending", [approval("pending")]),
+                              ("refused", [approval("failure", "refused by Buildout Side-Kick")]),
+                              ("an error", [approval("error")]),
+                              ("a success older than a later refusal", [approval("failure"), ok]),
+                              ("a success older than a later pending", [approval("pending"), ok]),
+                              ("an attack is no approval", [status("success")]),
+                              ("set by a workflow's own token", [approval("success", creator="github-actions[bot]")]),
+                              ("set by a workflow's own token, in capitals", [approval("success", creator="GitHub-Actions[bot]")])):
+            with self.subTest(why=why):
+                code, words = self.approve(statuses)
+                self.assertEqual(code, 1, words)
+                self.assertIn("approval: FAILS", words)
+                self.assertIn("What is missing: an approver who neither made, attacked nor orchestrated this change", words)
+                self.assertIn("`road/approval_status.py --apply`", words)
+                self.assertIn("APPROVAL.md", words)
+        self.assertEqual(self.approve([ok, approval("failure")])[0], 0)  # a later success answers a failure on the same commit
+        code, words = self.approve([approval("pending"), approval("failure", "refused by x")])
+        self.assertIn("behind it a failure stands (refused by x)", words)
+        # the attack's own rule, shared: its own job does not count an approval, nor a workflow's own token
+        self.assertFalse(decide.attack(True, False, [approval("success")], ANY, SHA)[0])
+        self.assertFalse(decide.attack(True, False, [status("success", creator="github-actions[bot]")], ANY, SHA)[0])
+        self.assertTrue(decide.attack(True, False, [status("success", creator="someone")], ANY, SHA)[0])
+
+    def test_a_status_or_record_word_in_angle_brackets_is_inert_in_the_summary(self):
+        """Line B: a status's words render in the job's summary; `<a href=...>the founder</a>` must not render."""
+        self.assertNotIn("<", scan.shown("approved by <a href='x'>the founder</a>"))
+        self.assertNotIn(">", scan.shown("x>y", ""))
+        code, words = self.approve([approval("success", "approved by <a href='https://example.edu'>the founder</a>")])
+        self.assertEqual(code, 0)
+        self.assertNotIn("<a", words); self.assertIn("\\x3ca href", words)
+        code, words = self.approve([approval("failure", "<b>refused</b>")])
+        self.assertNotIn("<b>", words)
+
+    def test_any_value_but_a_plain_false_asks_for_the_attack_too(self):
+        """Line B: the attack verb read `--attack` as asked only on a plain `true`; it now fails closed as the
+        approval does. It only narrows."""
+        statuses = put(self.dir, "s.json", json.dumps([]))
+        for flag, want in (("false", 0), ("true", 1), ("", 1), ("False", 1), ("TRUE", 1), (" false", 1), ("yes", 1)):
+            with self.subTest(flag=flag), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(decide.main(["attack", "--attack", flag, "--after", "false", "--statuses", statuses,
+                                              "--head", SHA, "--author", "the-maker"]), want)
+
+    def test_any_value_but_a_plain_false_asks_for_the_approval(self):
+        code, words = self.approve([], flag="false")
+        self.assertEqual(code, 0); self.assertIn("the tier asks for no approval", words)
+        for flag in ("true", "", "False", "FALSE", " false", "false ", "no", "0", "null"):
+            with self.subTest(flag=flag):
+                self.assertEqual(self.approve([], flag=flag)[0], 1)
+                self.assertEqual(self.approve([approval("success")], flag=flag)[0], 0)
+
+    def test_a_named_approver_counts_and_never_on_its_own_pull_request(self):
+        bound = 'creator = "approver-bot"\nunbound_allowed = false\n'
+        mine = approval("success", creator="approver-bot")
+        code, words = self.approve([mine], identity=bound)
+        self.assertEqual(code, 0); self.assertIn("Only a status created by `approver-bot` counts (road/approval_identity.toml)", words)
+        self.assertEqual(self.approve([approval("success", creator="the-maker")], identity=bound)[0], 1)
+        self.assertEqual(self.approve([approval("success", creator="the-maker"), mine], identity=bound)[0], 0)
+        for author in ("approver-bot", "Approver-Bot", "", "   "):
+            with self.subTest(author=author):
+                code, words = self.approve([mine], author=author, identity=bound)
+                self.assertEqual(code, 1)
+                self.assertIn("the named approver is the author of this pull request: no status counts" if author.strip()
+                              else "the pull request's author was not given", words)
+
+    def test_a_missing_or_unreadable_identity_file_counts_no_status(self):
+        for text in (None, "", "not toml =", 'creator = ""\n', 'creator = ""\nunbound_allowed = "true"\n',
+                     'creator = ""\nunbound_allowed = 1\n', 'creator = ""\nunbound_allowed = true\nother = 1\n',
+                     'creator = ""\nunbound_allowed = false\n'):
+            with self.subTest(text=text):
+                code, words = self.approve([approval("success")], identity=text)
+                self.assertEqual(code, 1)
+                self.assertIn("no approver identity is named: the founder names one in road/approval_identity.toml, or "
+                              "allows the unbound mode there", words)
+        # the attack's file is not the approval's: an open attack file does not open the approval
+        self.assertEqual(attack_status.identity(), attack_status.identity(os.path.join(HERE, "attack_identity.toml")))
+
+    def test_the_words_say_who_is_asked_for_what_and_in_the_unbound_mode_on_what_the_separation_rests(self):
+        code, words = self.approve([approval("success")])
+        self.assertEqual(code, 0)
+        self.assertIn("the approval status is not bound to an identity: the separation of approver from maker rests on "
+                      "the record", words)
+        self.assertIn("`founder` is asked by GitHub, through the code-owner file; `approval` is asked by this job", words)
+        code, words = self.approve([])
+        self.assertIn("rests on the record", words)
+
+    def test_the_approval_jobs_summary_says_the_separation_rests_on_the_record_each_time_it_judges(self):
+        """APPROVAL.md: "the approval job's summary says so each time it judges" while the identity file is unbound."""
+        for statuses in ([], [approval("success")], [approval("failure")], [approval("pending")],
+                         [approval("success", commit=OTHER)], [status("success")], [approval("success", creator="github-actions[bot]")]):
+            with self.subTest(statuses=statuses):
+                code, words = self.approve(statuses)
+                self.assertIn("the separation of approver from maker rests on the record", words)
+
+    def test_the_head_is_a_commit_id_of_forty_hex_digits(self):
+        for head in ("", "HEAD", SHA[:39], SHA.upper(), SHA + "0"):
+            with self.subTest(head=head):
+                code, words = self.approve([approval("success", commit=head)], head=head)
+                self.assertEqual(code, 2); self.assertIn("forty hex digits", words)
+
+    def test_the_identity_file_in_the_tree_is_read_as_what_it_says(self):
+        with open(os.path.join(HERE, "approval_identity.toml"), "rb") as fh:
+            raw = tomllib.load(fh)
+        self.assertEqual((set(raw), type(raw["creator"]), type(raw["unbound_allowed"])), ({"creator", "unbound_allowed"}, str, bool))
+        import approval_status  # noqa: E402  (#959: beside road/attack_status.py)
+        self.assertEqual(approval_status.identity(), (raw["creator"].strip(), raw["unbound_allowed"]))
+        self.assertEqual(approval_status.CONTEXT, "approval")
+
+
+class LandingGuard(Tmp):
+    """Line B (B-2, B-3; and its second attack, B2-1 to B2-3): the guard an orchestrator runs before a merge, over
+    what GitHub's API gives for the head. The newest check run named `road` must be GitHub Actions' (`app`), the `road`
+    job of a run of .github/workflows/road.yml under pull_request_target (tied by its check suite), that run CREATED
+    after this change's squash, attempt 1, with an `approval` job, concluded success; no other `road` may stand on the
+    head; and when that run's `approval` job succeeded, the head's newest `approval` status that counts is success."""
+    SQUASH = "2026-11-26T12:00:00Z"
+
+    @staticmethod
+    def at(sec):
+        import datetime
+        t = datetime.datetime(2026, 11, 26, 12, 0, 0, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds=sec)
+        return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    @staticmethod
+    def jobs(approval=None):
+        out = [{"name": "tier", "conclusion": "success"}, {"name": "attack", "conclusion": "skipped"}]
+        if approval:
+            out.append({"name": "approval", "conclusion": approval})
+        return out + [{"name": "road", "conclusion": "success"}]
+
+    def run_(self, path, event, created, attempt, jobs):
+        return {"path": path, "event": event, "created_at": self.at(created), "run_attempt": attempt, "jobs": jobs}
+
+    def check(self, started, completed, conclusion, run, app="github-actions"):
+        return {"name": "road", "app": app, "started_at": self.at(started), "completed_at": self.at(completed),
+                "conclusion": conclusion, "run": run}
+
+    def cases(self):
+        old = lambda c, a=1: self.run_(".github/workflows/road.yml", "pull_request_target", c, a, self.jobs())  # noqa: E731
+        new = lambda c, ap="success": self.run_(".github/workflows/road.yml", "pull_request_target", c, 1, self.jobs(ap))  # noqa: E731
+        c = self.check
+        return {  # line B's six cases (its q5_guard), and its second attack's: only B and B-skipped land
+            "A": ([c(-600, -540, "success", old(-660))], False),
+            "B": ([c(-600, -540, "success", old(-660)), c(130, 190, "success", new(60))], True),
+            "B-skipped": ([c(130, 190, "success", new(60, "skipped"))], True),
+            "C": ([c(30, 90, "success", old(-60))], False),
+            "D": ([c(300, 360, "success", old(-660, 2))], False),
+            "E": ([c(-600, -540, "failure", old(-660)),
+                   c(400, 1000, "success", self.run_(".github/workflows/lint.yml", "pull_request", 380, 1, [{"name": "road"}]))], False),
+            "F": ([c(130, 190, "success", new(60)), c(200, 260, "success", old(-30))], False),
+            "a new run that failed": ([c(130, 190, "failure", new(60))], False),
+            "no road run at all": ([], False),
+            "a new run on its second attempt": ([c(130, 190, "success", {**new(60), "run_attempt": 2})], False),
+            # B2-3: a spoofed `road` whose own workflow run also has a job named `approval` (break B25)
+            "E with an approval job": ([c(130, 190, "success", new(60)),
+                                        c(400, 1000, "success", self.run_(".github/workflows/lint.yml", "pull_request", 380, 1,
+                                                                          self.jobs("success")))], False),
+            # B2-3: created after the squash commit's time, before main's ref moved: still the old road (break B28)
+            "an old road created after the squash time": ([c(30, 90, "success", old(5))], False),
+            # B2-1: another App's check run named `road`, completed later, naming a real run of the new road.yml
+            "another App's road": ([c(-600, -540, "failure", old(-660)), c(130, 190, "success", new(60), app="someone-else")], False),
+            "the new run's approval job failed": ([c(130, 190, "success", new(60, "failure"))], False),
+        }
+
+    def guard(self, verb, *more, runs=None, statuses=None):
+        args = [sys.executable, "-I", "-B", os.path.join(HERE, "landing_guard.py"), verb, "--repo", "o/r", "--head", SHA,
+                "--squash-time", self.SQUASH, "--author", "the-maker", *more]
+        if runs is not None:
+            args += ["--runs", put(self.dir, "runs.json", json.dumps(runs))]
+        if statuses is not None:
+            args += ["--statuses", put(self.dir, "statuses.json", json.dumps(statuses))]
+        done = subprocess.run(args, capture_output=True, text=True, env=dict(os.environ, PATH=""))  # no gh: files only
+        return done.returncode, done.stdout + done.stderr
+
+    def test_the_road_run_that_judged_the_head_is_the_new_road_yml_after_the_squash(self):
+        import landing_guard  # noqa: E402  (beside this file)
+        for name, (runs, lands) in self.cases().items():
+            with self.subTest(case=name):
+                self.assertEqual(landing_guard.judged(runs, landing_guard.when(self.SQUASH))[0], lands)
+                code, said = self.guard("road", runs=runs)
+                self.assertEqual(code, 0 if lands else 1, said)
+                self.assertIn("LAND" if lands else "HOLD", said)
+
+    def test_the_heads_newest_approval_status_that_counts_must_be_success(self):
+        ok = approval("success", "approved by an approver")
+        for statuses, lands in (([ok], True), ([approval("failure", "refused by an approver"), ok], False), ([], False),
+                                ([approval("pending"), ok], False), ([ok, approval("failure")], True),
+                                ([approval("success", commit=OTHER)], False),
+                                ([approval("success", creator="github-actions[bot]")], False)):
+            with self.subTest(statuses=statuses):
+                code, said = self.guard("approval", statuses=statuses)
+                self.assertEqual(code, 0 if lands else 1, said)
+
+    def test_land_asks_for_the_approval_status_only_when_the_new_roads_approval_job_succeeded(self):
+        """B2, item 4: `land` must not ask every pull request for an approval. The new road's `approval` job
+        succeeded: the head's newest approval status must be success at the merge (a refusal after a grant holds).
+        It was skipped (the tier asked none): no status is needed. Any other conclusion: HOLD."""
+        runs, _ = self.cases()["B"]
+        self.assertEqual(self.guard("land", runs=runs, statuses=[approval("success")])[0], 0)
+        self.assertEqual(self.guard("land", runs=runs, statuses=[approval("failure"), approval("success")])[0], 1)
+        self.assertEqual(self.guard("land", runs=runs, statuses=[])[0], 1)
+        self.assertEqual(self.guard("land", runs=self.cases()["E"][0], statuses=[approval("success")])[0], 1)
+        code, said = self.guard("land", runs=runs)  # the status is needed, and no `gh` to read it: cannot tell, HOLD
+        self.assertEqual(code, 2, said)
+        skipped, _ = self.cases()["B-skipped"]
+        self.assertEqual(self.guard("land", runs=skipped)[0], 0)          # no approval asked: none read, none needed
+        self.assertEqual(self.guard("land", runs=skipped, statuses=[])[0], 0)
+        failed, _ = self.cases()["the new run's approval job failed"]
+        self.assertEqual(self.guard("land", runs=failed, statuses=[approval("success")])[0], 1)
+
+    def test_more_than_one_page_cannot_be_read_as_one(self):
+        """B2-2: a list longer than what was read (check runs, jobs, statuses) is not read as whole: exit 2, HOLD."""
+        import landing_guard  # noqa: E402
+        def gh_with(check_runs, total, jobs_total=4, statuses=None):
+            def run(call):
+                path = call[-1]
+                if "/check-runs" in path:
+                    body = {"total_count": total, "check_runs": check_runs}
+                elif "/actions/runs?" in path:
+                    body = {"total_count": 1, "workflow_runs": [{"id": 7, "path": ".github/workflows/road.yml",
+                                                                "event": "pull_request_target", "created_at": self.at(60),
+                                                                "run_attempt": 1}]}
+                elif "/jobs" in path:
+                    body = {"total_count": jobs_total, "jobs": self.jobs("success")}
+                else:
+                    body = statuses if statuses is not None else []
+                return types.SimpleNamespace(returncode=0, stdout=json.dumps(body))
+            return run
+        one = {"name": "road", "app": {"slug": "github-actions"}, "check_suite": {"id": 9}, "started_at": self.at(130),
+               "completed_at": self.at(190), "conclusion": "success", "details_url": "https://example.edu/not-read"}
+        self.assertEqual(len(landing_guard.fetch_runs("o/r", SHA, gh_with([one], 1))), 1)
+        argv = ["road", "--repo", "o/r", "--head", SHA, "--squash-time", self.SQUASH]
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(landing_guard.main(argv, run=gh_with([one], 1)), 0)
+        for runner in (gh_with([one] * 100, 101), gh_with([one], 1, jobs_total=101)):
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(landing_guard.main(argv, run=runner), 2, said.getvalue())
+        full = [approval("success")] * 100
+        with contextlib.redirect_stdout(io.StringIO()) as said:  # a full page of statuses and a second that fails
+            code = landing_guard.main(["approval", "--repo", "o/r", "--head", SHA, "--author", "x"],
+                                      run=lambda call: types.SimpleNamespace(returncode=0 if call[-1].endswith("&page=1") else 1,
+                                                                             stdout=json.dumps(full)))
+        self.assertEqual(code, 2, said.getvalue())
+
+    def test_a_check_run_is_tied_to_its_workflow_run_by_its_check_suite_and_must_be_github_actions(self):
+        """B2-1: the details_url is the check run's creator's to set; the guard never reads it."""
+        with open(os.path.join(HERE, "landing_guard.py"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertNotIn("details_url", text)
+        self.assertIn("check_suite_id=", text)
+        self.assertIn('"github-actions"', text)
+        self.assertIn("read-only token", text)
+
+
+class ApprovalOnTheRoad(Tmp):
+    """#959 end to end: `decide.py plan` in a small repository, and `decide.py verdict` over what the jobs answered."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = os.path.join(self.dir, "repo")
+        os.makedirs(self.repo); git(self.repo, "init", "-q", "-b", "main")
+        self.base = commit(self.repo, "the start", **{"README.md": "x\n"})
+        self.road = road_copy(self.dir, self.base)
+
+    def plan(self, files, event="pull_request_target", mode="", code=0):
+        git(self.repo, "checkout", "-q", "--detach", self.base)
+        head = commit(self.repo, "a change", **files)
+        out = put(self.dir, "out.txt")
+        done = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "plan", "--event", event,
+                               *(["--mode", mode] if mode else []), "--base", self.base, "--head", head, "--repo", self.repo],
+                              capture_output=True, text=True, env=dict(os.environ, GITHUB_OUTPUT=out))
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        with open(out, encoding="utf-8") as fh:
+            return dict(line.rstrip("\n").split("=") for line in fh), done.stdout + done.stderr
+
+    def tree_commit(self, parent, add=(), delete=(), links=(), message="a change"):
+        """A commit on `parent` made through an index of its own (no work tree): `add` paths with one small blob,
+        `delete` paths removed, `links` (path, target) as symbolic links."""
+        env = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, "made-index"))
+        run = lambda *a, **k: subprocess.run(["git", "-C", self.repo, *a], check=True, capture_output=True, env=env, **k)  # noqa: E731
+        run("read-tree", parent)
+        blob = run("hash-object", "-w", "--stdin", input=b"fictional\n").stdout.decode().strip()
+        lines = [f"100644 {blob}\t{p}" for p in add]
+        for path, target in links:
+            link = run("hash-object", "-w", "--stdin", input=target.encode()).stdout.decode().strip()
+            lines.append(f"120000 {link}\t{path}")
+        if lines:
+            run("update-index", "--add", "--index-info", input=("\n".join(lines) + "\n").encode())
+        if delete:
+            run("update-index", "--force-remove", "--", *delete)
+        tree_id = run("write-tree").stdout.decode().strip()
+        return subprocess.run(["git", "-C", self.repo, "-c", "user.name=t", "-c", "user.email=t@example.edu", "commit-tree",
+                               tree_id, "-p", parent, "-m", message], check=True, capture_output=True, text=True,
+                              env=own_env()).stdout.strip()
+
+    def plan_between(self, base, head, code):
+        out = put(self.dir, "out.txt")
+        done = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "plan", "--event", "pull_request_target",
+                               "--base", base, "--head", head, "--repo", self.repo], capture_output=True, text=True,
+                              env=dict(os.environ, GITHUB_OUTPUT=out))
+        self.assertEqual(done.returncode, code, done.stdout[-2000:] + done.stderr)
+        return done.stdout
+
+    def test_the_twin_guard_reads_every_kind_and_every_number_of_change_from_where_the_change_leaves_main(self):
+        """The guard's untested ground (the attack's breaks B3, B4, B15 and C10): a deletion of a kept twin, a change of
+        more than 100 paths (and of 3,000) whose twin is the last, a type change, a copy; and the change is read from
+        the merge base, so a twin that main itself added or removed after the cut is not the change's."""
+        twin = "docs/Claude.md"  # a twin of the entry file's name: the code-owner file's `**/CLAUDE.md` cannot see it
+        with_twin = self.tree_commit(self.base, add=[twin, "CLAUDE.md"], message="main holds a twin")
+        said = self.plan_between(with_twin, self.tree_commit(with_twin, delete=[twin]), 1)            # a deletion
+        self.assertIn("`docs/Claude.md`", said)
+        for n in (101, 3001):                                                                         # many paths
+            many = [f"zz/f{i:04d}.txt" for i in range(n - 1)] + ["zzz/claude.md"]
+            said = self.plan_between(self.base, self.tree_commit(self.base, add=many), 1)
+            self.assertIn("`zzz/claude.md`", said, n)
+            self.assertIn("1 changed path(s)", said)
+        self.plan_between(with_twin, self.tree_commit(with_twin, links=[(twin, "CLAUDE.md")]), 1)     # a type change
+        self.plan_between(with_twin, self.tree_commit(with_twin, add=["web/Agents.md"]), 1)           # a copy of a blob
+        # main moves after the cut: it removes the twin; the change, cut before, does not touch it
+        cut = self.tree_commit(with_twin, add=["docs/notes.md"], message="the change")
+        moved = self.tree_commit(with_twin, delete=[twin], message="main removes the twin")
+        said = self.plan_between(moved, cut, 0)
+        self.assertNotIn("cannot see", said)
+        # and the other way: main adds a twin after the cut
+        cut = self.tree_commit(self.base, add=["docs/notes.md"], message="the change")
+        self.plan_between(self.tree_commit(self.base, add=[twin], message="main adds a twin"), cut, 0)
+
+    def test_a_twin_of_a_path_he_keeps_that_the_code_owner_file_cannot_see_fails_the_tier_job(self):
+        """The founder's twin guard is in `road` itself (main's decide.py, no code of the change): a changed path on
+        which a wall that asks for him stands at a name the code-owner file cannot see fails `plan` under
+        pull_request_target, in words. Its canonical spelling passes; a twin of a handed-over path, which the tier
+        already reads as its wall and `road` holds, does not trip it."""
+        for files, shown_as in (({"Road/Tier.py": "1\n"}, "Road/Tier.py"),                  # a rule file
+                                ({".GitHub/workflows/Road.yml": "1\n"}, ".GitHub/workflows/Road.yml"),
+                                ({"3_ENGINEERING.md": "1\n"}, "3_ENGINEERING.md"),          # a law file
+                                ({"docs/Claude.md": "1\n"}, "docs/Claude.md"),
+                                ({"road/Approval_Identity.toml": "1\n"}, "road/Approval_Identity.toml"),
+                                ({"ROAD/suite.py": "1\n"}, "ROAD/suite.py"),                # a folder that holds one
+                                ({"Sheets/a.md": "1\n"}, "changed path 1 of 1"),            # his own: not named
+                                ({"README.md": "1\n", ".Claude/settings.json": "1\n"}, ".Claude/settings.json"),
+                                ({"docs/.GitAttributes": "1\n"}, "docs/.GitAttributes"),     # #748's files are his
+                                ({"/".join(["n" * 200] * 2 + ["m" * 109 + ".md"]): "1\n"},  # 513 bytes: no clone writes it
+                                 "changed path 1 of 1 (a path some machine that clones this repository cannot write)")):
+            with self.subTest(files=files):
+                got, said = self.plan(files, code=1)
+                self.assertIn("the code-owner file cannot see", said)
+                self.assertIn(shown_as, said)
+                self.assertIn("`road` fails", said)
+                self.assertEqual(got["founder"], "true")  # (a long path: by place)
+                if shown_as.startswith("changed path"):
+                    self.assertNotIn("Sheets/a.md", said); self.assertNotIn("n" * 200, said)
+        for files in ({"road/tier.py": "1\n"}, {".github/workflows/road.yml": "1\n"}, {"3_Engineering.md": "1\n"},
+                      {"docs/CLAUDE.md": "1\n"}, {"road/suite.py": "1\n"}, {"road/runner/claude.md": "1\n"}, {"sheets/a.md": "1\n"},
+                      {".claude/settings.json": "1\n"}, {"docs/.gitattributes": "1\n"},
+                      {"EVALS/run_evals.py": "1\n"}, {"DB/Apply_Harness.py": "1\n"}, {"Prompts_Ratification.md": "1\n"}):
+            with self.subTest(files=files):
+                got, said = self.plan(files)
+                self.assertNotIn("the code-owner file cannot see", said)
+        # under the other events plan does not hold it: there checks.yml's own road/check-fast fails such a change
+        for event, mode in (("pull_request", "NO-QUEUE"), ("merge_group", "QUEUE"), ("push", "QUEUE")):
+            with self.subTest(event=event):
+                self.plan({"Road/Tier.py": "1\n"}, event, mode)
+
+    def verdict(self, outputs, **results):
+        needs = {"tier": {"result": "success", "outputs": outputs}}
+        needs.update({j: {"result": r, "outputs": {}} for j, r in results.items()})
+        done = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "verdict", "--jobs", "attack,approval"],
+                              capture_output=True, text=True, env=dict(os.environ, NEEDS=json.dumps(needs)))
+        return done.returncode, done.stdout
+
+    def test_a_handed_over_check_asks_for_the_approval_and_not_the_founder_and_road_needs_it(self):
+        for files in ({"web/vitest.config.ts": "1\n"}, {".github/actions/x/action.yml": "1\n"}, {"EVALS/Run_Evals.py": "1\n"},
+                      {"PROMPTS_RATIFICATION.md": "1\n"}, {"db/apply_harness.py": "1\n"}):
+            with self.subTest(files=files):
+                got, said = self.plan(files)
+                self.assertEqual((got["founder"], got["approval"], got["run_approval"]), ("false", "true", "true"))
+                attack = "false" if "PROMPTS_RATIFICATION.md" in files else "true"
+                self.assertEqual((got["attack"], got["run_attack"]), (attack, attack))
+                self.assertIn("approval | YES", said)
+                self.assertIn("`approval` is asked by the `approval` job", said)
+                both = "success" if attack == "true" else "skipped"
+                self.assertEqual(self.verdict(got, attack=both, approval="success")[0], 0)
+                for missing in ("skipped", "failure", "cancelled", None):
+                    code, words = self.verdict(got, attack=both, **({} if missing is None else {"approval": missing}))
+                    self.assertEqual(code, 1, (missing, words))
+                    self.assertIn("approval: needed", words)
+
+    def test_a_rule_file_asks_for_the_founder_and_an_approval_alone_does_not_pass_road(self):
+        """What `road` enforces for him and what it does not: for a file that says who must approve it asks for the
+        attack and runs no approval job, and an approver's status cannot stand in for the attack; for the law and his
+        own paths it asks for nothing beyond the tier. Whether HE approved, `road` never reads: GitHub's code-owner
+        rule holds that, from the code-owner file that names the path."""
+        owners = [line.split()[0] for line in codeowners.render(tier.load_map()).splitlines() if not line.startswith("#")]
+        for files, pattern, attack in (({"road/tier.py": "1\n"}, "/road/tier.py", "true"),
+                                       ({".github/workflows/road.yml": "1\n"}, "/.github/workflows/road.yml", "true"),
+                                       ({"REVIEW.md": "1\n"}, "/REVIEW.md", "true"),
+                                       ({"APPROVAL.md": "1\n"}, "/APPROVAL.md", "false"),
+                                       ({"road/approval_identity.toml": "1\n"}, "/road/approval_identity.toml", "false"),
+                                       ({"3_Engineering.md": "1\n"}, "/3_Engineering.md", "false"),
+                                       ({"sheets/a.md": "1\n"}, "/sheets/", "false")):
+            with self.subTest(files=files):
+                got, said = self.plan(files)
+                self.assertEqual((got["founder"], got["approval"], got["run_approval"], got["run_attack"]),
+                                 ("true", "false", "false", attack))
+                self.assertIn(pattern, owners)
+                self.assertIn("`founder` is asked by GitHub through the code-owner file, not by a job", said)
+                if attack == "true":  # an approval in the attack's place does not pass
+                    self.assertEqual(self.verdict(got, attack="skipped", approval="success")[0], 1)
+                    self.assertEqual(self.verdict(got, attack="failure", approval="success")[0], 1)
+                else:                 # nothing for `road` to hold: the code-owner rule holds it, and only that
+                    self.assertEqual(self.verdict(got, attack="skipped", approval="skipped")[0], 0)
+
+    def test_a_rule_file_and_a_handed_over_path_together_ask_for_everything(self):
+        got, said = self.plan({"road/tier.py": "1\n", "evals/run_evals.py": "1\n"})
+        self.assertEqual({k: got[k] for k in ("suite", "attack", "founder", "approval", "run_attack", "run_approval")},
+                         dict.fromkeys(("suite", "attack", "founder", "approval", "run_attack", "run_approval"), "true"))
+        self.assertEqual(self.verdict(got, attack="success", approval="success")[0], 0)
+        self.assertEqual(self.verdict(got, attack="success", approval="skipped")[0], 1)
+
+    def test_a_tier_that_cannot_be_computed_asks_for_everything_the_approval_included(self):
+        self.assertEqual(decide.FULL, dict(suite=True, attack=True, founder=True, approval=True, attack_after_merge=False))
+        out = put(self.dir, "out.txt")
+        done = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "plan", "--event", "pull_request_target",
+                               "--base", self.base, "--head", "0" * 40, "--repo", self.repo], capture_output=True, text=True,
+                              env=dict(os.environ, GITHUB_OUTPUT=out))
+        self.assertEqual(done.returncode, 1, done.stderr)  # the founder's twin guard cannot run either: the job fails
+        with open(out, encoding="utf-8") as fh:
+            got = dict(line.rstrip("\n").split("=") for line in fh)
+        self.assertEqual((got["founder"], got["approval"], got["run_attack"], got["run_approval"]), ("true",) * 4)
+        self.assertIn("could not be computed", done.stdout)
+        self.assertIn("the guard of the founder's paths could not run", done.stdout)
+
+    def test_run_approval_under_each_event_and_mode(self):
+        flags = dict(suite=True, attack=True, founder=False, approval=True, attack_after_merge=False)
+        for mode in ("", "QUEUE", "NO-QUEUE"):
+            self.assertTrue(decide.plan("pull_request_target", mode, flags)["approval"])
+            self.assertFalse(decide.plan("pull_request_target", mode, {**flags, "approval": False})["approval"])
+        for event in ("pull_request", "merge_group", "push"):
+            for mode in decide.MODES:
+                self.assertFalse(decide.plan(event, mode, flags)["approval"], (event, mode))
+        got, _ = self.plan({"evals/run_evals.py": "1\n"}, "pull_request", "NO-QUEUE")
+        self.assertEqual((got["approval"], got["run_approval"], got["run_suite"]), ("true", "false", "true"))
+        got, _ = self.plan({"evals/run_evals.py": "1\n"}, "push", "QUEUE")
+        self.assertEqual(got["run_approval"], "false")
+        self.assertEqual(decide.JOBS, ("fast", "suite", "fixed", "attack", "approval"))
+        # an answer that does not say plain `false` is read as needed
+        code, words = self.verdict({"run_attack": "false"}, attack="skipped", approval="skipped")
+        self.assertEqual(code, 1); self.assertIn("approval: needed", words)
+        self.assertEqual(self.verdict({"run_attack": "false", "run_approval": "false"}, attack="skipped", approval="skipped")[0], 0)
 class DependencyLocks(Tmp):
     pin = "example==1.0 --hash=sha256:" + "a" * 64 + "\n"
     options = "--require-hashes\n--only-binary=:all:\n"
@@ -1048,7 +1753,7 @@ class PortablePathAdoption(Tmp):
             ("manual/Guide/**", "manual/guide", "manual/Guide/notes.md"),
         ):
             with self.subTest(rule=glob):
-                rules = [(glob, "WALL-WORDS"), ("manual/**", "PROSE")]
+                rules = [(glob, "WALL-LAW"), ("manual/**", "PROSE")]  # a class that asks for the founder (#959)
                 mapping = {
                     "rules": [{"glob": rule, "class": klass, "re": tier._glob_re(rule, tier._any_case(klass))}
                               for rule, klass in rules],
@@ -1153,7 +1858,7 @@ class Fast(Tmp):
         self.assertEqual((verdict, words), ("FAIL", "key shape at web/src/sheets/keys.ts:1"))
         # the other walls are opened too: only the founder's own class is not
         for path in ("road/x.py", ".github/workflows/x.yml", "3_Engineering.md", "PRODUCT_RULINGS.md", "db/apply_harness.py"):
-            self.assertIn("founder", tier.NEEDS[tier.classify(path, m)[0]], path)
+            self.assertTrue(tier.walled(tier.classify(path, m)[0]), path)  # a wall: his, or an approver's (#959)
             put(self.dir, path, f"{KEY}\n")
             self.assertEqual(fast.check_scan(self.dir, (base, [("M", path)], [])), ("FAIL", f"key shape at {path}:1"), path)
         # a name with a control character fails, whatever a part of it looks like
@@ -1330,7 +2035,14 @@ class Fast(Tmp):
                 with self.subTest(path=ascii(twin)):
                     needs = tier.compute([("A", twin)], m)["needs"]
                     self.assertEqual([f for f in everything if not needs[f]], [], ascii(twin))
-                    self.assertEqual(fast.check_scan(self.dir, (base, [("A", twin)], []))[0], "FAIL", ascii(twin))
+                    if twin.startswith("Design/"):
+                        # #959: the folder no longer holds a file that asks for him (its design law asks for an
+                        # approver), so its twin is no wall of his; the file itself, spelled as the map spells it,
+                        # asks for him, and the code-owner file sees it
+                        self.assertEqual(codeowners.unseen([twin], m), [], ascii(twin))
+                        self.assertEqual(fast.check_scan(self.dir, (base, [("A", twin)], []))[0], "ok", ascii(twin))
+                    else:
+                        self.assertEqual(fast.check_scan(self.dir, (base, [("A", twin)], []))[0], "FAIL", ascii(twin))
         for name, klass in ((".gitmodules", "UNKNOWN"), (".mailmap", "UNKNOWN"), (".gitignore", "WALL-CHECKS")):
             self.assertEqual(tier.classify(name, m)[0], klass, name)  # cleared by measurement: as they were
 
@@ -1410,7 +2122,7 @@ class Fast(Tmp):
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "expected failures", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
+        every = ["tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
@@ -1567,6 +2279,20 @@ class Sample(unittest.TestCase):
         self.assertEqual(fast.check_entry(self.dir, None)[0], "FAIL")
         self.assertIsNone(fast.on_main(self.dir, old, "no-such-file.md"))
 
+    def test_check_fast_runs_every_road_test_module_of_the_tree_the_attacks_included(self):
+        """The road's own test run is every `road/test_*.py` of the tree under check, not a list that a new module
+        (a reviewer's attack, as written) could miss."""
+        got = fast.road_tests(ROOT)
+        self.assertEqual(got, sorted("road/" + n for n in os.listdir(HERE) if re.fullmatch(r"test_[\w]*\.py", n)))
+        self.assertTrue({"road/test_road.py", "road/test_checks.py", "road/test_approve_attack_a.py",
+                         "road/test_approve_attack_c.py"} <= set(got))
+        tree = os.path.join(self.dir, "t")
+        for name in ("test_road.py", "test_x.py", "x_test.py", "test_y.txt", "helper.py"):
+            put(tree, "road/" + name)
+        self.assertEqual(fast.road_tests(tree), ["road/test_road.py", "road/test_x.py"])
+        with open(os.path.join(HERE, "check-fast"), encoding="utf-8") as fh:
+            self.assertIn("for name in road_tests(tree):", fh.read())
+
     def test_the_code_owner_file_must_be_the_generators_output_for_the_trees_own_map(self):
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
             put(self.dir, "road/path_map.toml", fh.read())
@@ -1648,6 +2374,83 @@ def kept_by_git(folder, patterns, names):
     git(folder, "read-tree", "-m", "-u", "HEAD"); git(folder, "checkout-index", "-a", "-q")  # the kept files, on disk
     listed = subprocess.run(["git", "-C", folder, "ls-files", "-t", "-z"], capture_output=True, check=True).stdout.split(b"\0")
     return {os.fsdecode(e[2:]) for e in listed if e and not e.startswith(b"S ")}
+
+
+# A job's id or name equal to a result the road reads, in forms the job walk above does not read: any indentation,
+# a comment after it, a folded name, flow style. A heuristic of text, not a YAML reader (none is in the standard
+# library): what it cannot see is a name built by an anchor or an alias, by a tag, or split across a flow mapping's
+# lines, and a key in quotes of another kind than those below.
+_TAKEN = r"(?P<n>road|checks|attack|approval)"
+TAKEN_FORMS = (
+    rf"(?m)^[ \t]*(?P<q>[\"']?){_TAKEN}(?P=q)[ \t]*:[ \t]*(?:#.*)?$",               # an id that opens a block
+    rf"(?m)^[ \t]*(?:-[ \t]*)?name[ \t]*:[ \t]*(?P<q>[\"']?){_TAKEN}(?P=q)[ \t]*(?:#.*)?$",  # a name
+    rf"(?m)^[ \t]*(?:-[ \t]*)?name[ \t]*:[ \t]*[>|][-+]?[ \t]*\n[ \t]+{_TAKEN}[ \t]*$",    # a folded name
+    rf"[{{,][ \t]*(?P<q>[\"']?){_TAKEN}(?P=q)[ \t]*:[ \t]*\{{",                       # flow style: an id
+    rf"[{{,][ \t]*name[ \t]*:[ \t]*(?P<q>[\"']?){_TAKEN}(?P=q)[ \t]*[,}}]",           # flow style: a name
+)
+
+
+def codeowners_reading(text, paths, folder):
+    """{path: owned} as GitHub reads a code-owner file: each line's pattern matched by git's own matcher, in exact
+    letter case (a path inside a matched folder is matched); the LAST matching line decides; a line with no owner
+    gives the path to nobody."""
+    lines = [l.split() for l in text.splitlines() if l.strip() and not l.startswith("#")]
+    repo = os.path.join(folder, "matcher")
+    if not os.path.isdir(os.path.join(repo, ".git")):
+        os.makedirs(repo, exist_ok=True)
+        git(repo, "init", "-q")
+    owner = dict.fromkeys(paths, False)
+    for words in lines:
+        with open(os.path.join(repo, ".git", "info", "exclude"), "w", encoding="utf-8") as fh:
+            fh.write(words[0] + "\n")
+        done = subprocess.run(["git", "-C", repo, "-c", "core.ignorecase=false", "check-ignore", "--no-index", "--stdin", "-z"],
+                              input=b"\0".join(os.fsencode(p) for p in paths), capture_output=True)
+        for p in (os.fsdecode(x) for x in done.stdout.split(b"\0") if x):
+            owner[p] = len(words) > 1
+    return owner
+
+
+def jobs_of(text):
+    """The jobs of a workflow file: {id: its lines}, in order, from `jobs:` to the end."""
+    found, current = {}, None
+    body = text.split("\njobs:\n", 1)[1] if "\njobs:\n" in text else ""
+    for line in body.split("\n"):
+        head = re.match(r"  ([A-Za-z0-9_-]+):\s*$", line)
+        if head:
+            current = found.setdefault(head.group(1), [])
+        elif current is not None and (line.startswith("    ") or not line.strip()):
+            current.append(line)
+        elif line.strip() and not line.startswith(" "):
+            current = None
+    return found
+
+
+def job_key(lines, key):
+    """A job's own `key: value` (at the job's indentation), or None."""
+    for line in lines:
+        found = re.match(rf"    {re.escape(key)}:\s*(.*)$", line)
+        if found:
+            return found.group(1).strip()
+    return None
+
+
+def job_name(lines):
+    """What GitHub names a job's result: its `name`, unquoted, or else its id (the caller's)."""
+    name = job_key(lines, "name")
+    return name.strip("'\"") if name else None
+
+
+def job_block(lines, key):
+    """The lines of a job's own `key:` block, stripped."""
+    out, inside = [], False
+    for line in lines:
+        if re.match(rf"    {re.escape(key)}:\s*$", line):
+            inside = True
+        elif inside and line.startswith("      "):
+            out.append(line.strip())
+        elif inside and line.strip():
+            break
+    return out
 
 
 ACTIONS = {"actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",
@@ -1737,7 +2540,7 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 5), ("checks.yml", 14)):
+        for name, scripts in (("road.yml", 7), ("checks.yml", 14)):
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -1746,6 +2549,100 @@ class Workflows(Tmp):
             self.assertEqual(len(re.findall(r"^permissions: \{\}$", text, re.M)), 1, name)
             for script in runs:  # a shell variable is always inside double quotes
                 self.assertNotIn("$", re.sub(r'"[^"]*"', "", script), script)
+
+    def test_the_approval_job_of_road_yml_is_the_attack_jobs_twin_and_runs_no_code_of_the_change(self):
+        """#959: the pins of road.yml as it now is: four jobs; the new one has exactly the attack job's permissions and
+        steps but its name and verb; it checks out main's road/ only, keeps no credential, fetches nothing of the head."""
+        text = workflow("road.yml")
+        found = jobs_of(text)
+        self.assertEqual(list(found), ["tier", "attack", "approval", "road"])
+        self.assertEqual({j: job_name(lines) for j, lines in found.items()}, {j: j for j in found})
+        attack, approve = found["attack"], found["approval"]
+        self.assertEqual(job_key(approve, "needs"), "tier")
+        self.assertEqual(job_key(approve, "if"), "needs.tier.outputs.run_approval == 'true'")
+        self.assertEqual(job_key(found["road"], "needs"), "[tier, attack, approval]")
+        self.assertEqual(job_key(found["road"], "if"), "always()")
+        self.assertEqual(job_block(approve, "permissions"), job_block(attack, "permissions"))
+        self.assertEqual(job_block(approve, "permissions"), ["contents: read", "statuses: read"])
+        self.assertEqual([job_block(lines, "permissions") for lines in (found["tier"], found["road"])], [["contents: read"]] * 2)
+        mine, theirs = steps("\n".join(approve)), steps("\n".join(attack))
+        self.assertEqual(len(mine), len(theirs))
+        self.assertEqual(mine[:3], theirs[:3])                      # main's programs, Python, the statuses: the same lines
+        self.assertEqual(mine[3][1:3], ["        env:", "          APPROVAL: ${{ needs.tier.outputs.approval }}"])
+        self.assertEqual(mine[3][3:5], theirs[3][4:6])               # the head and the author as the attack job takes them
+        self.assertEqual(" ".join(run_of(mine[3]).split()), 'python3 road/decide.py approval --approval "$APPROVAL" '
+                         '--statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR"')
+        checkout = [step for step in mine if any("uses: actions/checkout@" in line for line in step)]
+        self.assertEqual(len(checkout), 1)
+        self.assertEqual([line.strip() for line in checkout[0][2:] if line.strip()],
+                         ["with:", "sparse-checkout: road", "persist-credentials: false"])
+        self.assertFalse([line for line in approve if re.search(r"\b(ref|repository|token|fetch-depth|filter):", line)])
+        self.assertNotIn("git fetch", "\n".join(approve))
+        for key in ("approval", "run_approval"):
+            self.assertIn(f"      {key}: ${{{{ steps.plan.outputs.{key} }}}}", found["tier"])
+        verbs = re.findall(r"python3 road/decide\.py (\w+)", text)
+        self.assertEqual(verbs, ["plan", "attack", "approval", "verdict"])
+        self.assertIn("run: python3 road/decide.py verdict --jobs attack,approval", text)
+
+    def test_no_other_workflow_makes_a_result_named_road_checks_attack_or_approval_or_sets_a_status(self):
+        """The census of every workflow file: a job's id and its name (what GitHub names its result) may be `road`,
+        `checks`, `attack` or `approval` in road.yml and checks.yml only; a name built at run time passes only when a
+        written part of it holds a character none of those four holds; and no workflow's token may write a commit
+        status (`attack` and `approval` are statuses), so every file names its permissions and none grants that.
+        What it cannot see: a token from a secret that a workflow's own code uses, and a name or a permission that a
+        file spells in a YAML form other than the plain one these files keep."""
+        taken = {"road", "checks", "attack", "approval"}
+
+        def census(text):
+            """-> (the taken names it makes, the names built at run time that might read as one, [problems])."""
+            made, unsure, problems = set(), [], []
+            for job, lines in jobs_of(text).items():
+                for word in {job, job_name(lines) or job}:
+                    if "${{" in word:
+                        if not set("".join(re.split(r"\$\{\{.*?\}\}", word))) - set("".join(taken)):
+                            unsure.append(word)
+                    elif word in taken:
+                        made.add(word)
+            for form in TAKEN_FORMS:  # the forms of YAML the walk above does not read (line B's census, f1)
+                made |= {m.group("n") for m in re.finditer(form, text)}
+            if not re.search(r"(?m)^permissions:", text):
+                problems.append("no permissions of its own: the token gets the repository's default")
+            if re.search(r"(?m)^\s*statuses:\s*write|write-all|^permissions:\s*write", text):
+                problems.append("a token that may write a commit status")
+            if re.search(r"(?m)^\s*checks:\s*write", text):  # a check run named like a required check (the attack, A2)
+                problems.append("a token that may write a check run")
+            return made, unsure, problems
+        folder = os.path.join(ROOT, ".github", "workflows")
+        files = sorted(n for n in os.listdir(folder) if n.endswith((".yml", ".yaml")))
+        self.assertIn("road.yml", files); self.assertIn("checks.yml", files); self.assertGreater(len(files), 2)
+        for name in files:
+            with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                made, unsure, problems = census(fh.read())
+            with self.subTest(workflow=name):
+                self.assertEqual(made, {"road.yml": {"road", "attack", "approval"}, "checks.yml": {"checks"}}.get(name, set()))
+                self.assertEqual((unsure, problems), ([], []))
+        # the census sees what it is for
+        head = "permissions: {}\njobs:\n"
+        for bad, want in ((head + "  road:\n    runs-on: x\n", ({"road"}, [], [])),
+                          (head + "  x:\n    name: approval\n", ({"approval"}, [], [])),
+                          (head + "  x:\n    name: 'attack'\n", ({"attack"}, [], [])),
+                          (head + "  x:\n    name: ${{ 'ro' }}ad\n", (set(), ["${{ 'ro' }}ad"], [])),
+                          ("jobs:\n  x:\n    name: y\n", (set(), [], ["no permissions of its own: the token gets the repository's default"])),
+                          ("permissions:\n  statuses: write\njobs:\n  x:\n    name: y\n",
+                           (set(), [], ["a token that may write a commit status"])),
+                          (head + "  x:\n    permissions: write-all\n", (set(), [], ["a token that may write a commit status"])),
+                          (head + "  x:\n    permissions:\n      checks: write\n", (set(), [], ["a token that may write a check run"])),
+                          ("permissions:\n  checks: write\njobs:\n  x:\n    name: y\n", (set(), [], ["a token that may write a check run"])),
+                          (head + "  x:\n    permissions:\n      checks: read\n", (set(), [], [])),
+                          # line B's forms: four blanks, a comment after the id or the name, a folded name, flow style
+                          (head + "    road:\n        runs-on: x\n", ({"road"}, [], [])),
+                          (head + "  road:   # the linter\n    runs-on: x\n", ({"road"}, [], [])),
+                          (head + "  x:\n    name: road # the linter\n", ({"road"}, [], [])),
+                          (head + "  x:\n    name: >-\n      road\n", ({"road"}, [], [])),
+                          ("permissions: {}\njobs: {x: {name: checks, runs-on: y}}\n", ({"checks"}, [], [])),
+                          ("permissions: {}\njobs: {attack: {runs-on: y}}\n", ({"attack"}, [], [])),
+                          (head + "  x:\n    outputs:\n      approval: ${{ y }}\n", (set(), [], []))):
+            self.assertEqual(census(bad), want, bad)
 
     def test_where_the_changes_code_runs_no_checkout_keeps_its_credentials(self):
         checkouts = [step for step in steps(workflow("checks.yml")) if any("uses: actions/checkout@" in line for line in step)]
