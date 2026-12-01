@@ -61,6 +61,7 @@ Fixtures are fictional: example.edu mail, dialable 555-01xx numbers.
 """
 import collections
 import json
+import os
 import pathlib
 import sys
 import threading
@@ -155,7 +156,32 @@ class RosterReplacedAtDrive(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        rw.RosterWithdrawnAtDrive.__dict__["setUpClass"].__func__(cls)
+        """#488's campus (`test_roster_withdrawn_at_drive.setUpClass`), on a
+        database this class builds itself."""
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            cls.ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (#1086)',"
+                "'2026-12-01','the roster-replaced campus')", (rw.RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (T1, rw.RELEASE, cls.ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"rr"}'))
         cls._numbers = (f"+1{npa}555{line:04d}"
                         for npa in sorted(GEOGRAPHIC_AREA_CODES - {"201"})
                         for line in range(100, 200))
