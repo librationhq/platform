@@ -250,10 +250,19 @@ one that names the Card or a wall is the founder's.
 
 ## 8. Before the first real person
 
-Nothing is deployed and all data is fictional. That is why the road is this open, and why software of any
-phase may be built now; acceptance in the field is a separate gate. Before Libration is first
-authorized to hold a real campus's reports or a real member's data, shadow use included, the founder signs
-this list (OWED: the deploy workflow checks it):
+Nothing is deployed and all data is fictional. Software of any phase may be built now.
+
+**Functional completion.** Record what the candidate does and the evidence for that claim in its ordinary
+GitHub issues and pull requests.
+
+**Examination readiness.** The founder records the decision on a dedicated GitHub issue naming the candidate
+and linking its evidence. He closes that issue to record readiness. The separate examination then runs and
+records its evidence and findings on GitHub. The examination books remain prose in `crucible/`.
+
+**Authorization for real use.** Before Libration is first authorized to hold a real campus's reports or a
+real member's data, shadow use included, the founder signs this list (OWED: the deploy workflow checks it):
+- a separate acceptance examination of the whole product using ordinary fictional cases has run, by people
+  and agents who built none of it. Every finding is resolved with evidence or carries the founder's dated waiver.
 - attack blocks every PRODUCT change before merge, by two reviewers of different lineages;
 - every OWED line of this file has its mechanism, or the founder's dated waiver;
 - each of these has its mechanism, or his dated waiver: two humans for the gravest powers (section 7) and for a
