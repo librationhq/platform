@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  createContext, useCallback, useContext, useEffect, useRef, useState,
+} from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
@@ -251,6 +253,31 @@ const RESOLVABLE_NOTICE = 'notice_active'
  *  not decoration. */
 export const HOLD_MS = 900
 
+/** WHICH HOLD AN ACT RELEASES, in the accessibility tree (issue 1090). A
+ *  screen-reader user moving by control hears its name and its description,
+ *  never the row above it, so with two audiences, two notices or two clocks
+ *  every box and hold read alike. Each control in such a row is NAMED by what
+ *  the row already shows as its identity (`name`: the ids of those elements),
+ *  then its own label, and DESCRIBED by the row's meta line (`description`),
+ *  then the weight-note it already named. Ids only, keyed by the hold's own
+ *  identity (card and audience, notice, task): no new words. The overlay
+ *  row's two acts, whose words his ruling 267 seated, pass none and stay as
+ *  they were. */
+type Row = { name: string; description: string }
+/** The hold's own id and its row's name, handed from its act to the ceremony
+ *  below without a new prop, so the ceremony's props (and the reason
+ *  census's anchors on them) stay as they were; null for the overlay row. */
+const HoldNamed = createContext<{ act: string; name: string } | null>(null)
+const audienceIds = (cardId: string, idx: number) => ({
+  who: `holds-audience-who-${cardId}-${idx}`, meta: `holds-audience-meta-${cardId}-${idx}`,
+})
+const noticeIds = (id: string) => ({
+  who: `holds-notice-who-${id}`, id: `holds-notice-id-${id}`, meta: `holds-notice-meta-${id}`,
+})
+const taskIds = (id: string) => ({
+  who: `holds-task-who-${id}`, id: `holds-task-id-${id}`, meta: `holds-task-meta-${id}`,
+})
+
 /** THE CEREMONY, SHARED BY THIS LANE'S FOUR ACTS — §7.5 exactly, the
  *  `SignPanel` / `ResolveAct` / `Dispatch.tsx` precedent: pointer-hold or
  *  Space-hold and NEVER Enter, an early release committing nothing, the
@@ -262,6 +289,7 @@ function HoldToSign(
   { ready: boolean; label: string; small: string; weightId: string
     onCommit: () => void; children: React.ReactNode },
 ) {
+  const named = useContext(HoldNamed)
   const [holding, setHolding] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const stop = useCallback(() => {
@@ -283,9 +311,11 @@ function HoldToSign(
     <div className="actrow">
       <button
         type="button"
+        id={named ? named.act : undefined}
         className={`fill signhold${holding ? ' holding' : ''}`}
         disabled={!ready}
         aria-describedby={weightId}
+        aria-labelledby={named ? `${named.name} ${named.act}` : undefined}
         // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law): an
         // act on the record must not land on a keypress that happens to be
         // where the focus was. Enter is swallowed.
@@ -355,9 +385,9 @@ function Unsigned({ act }: { act: string }) {
  *  refuse. The reason travels AS TYPED — this posts `reason`, never a
  *  cleaned copy of it. */
 function ReleaseAct(
-  { id, url, well, label, small, lead, meta, seat, onActed }:
+  { id, url, well, label, small, lead, meta, seat, row, onActed }:
   { id: string; url: string; well: string; label: string; small: string
-    lead: React.ReactNode; meta: string; seat: Seat
+    lead: React.ReactNode; meta: string; seat: Seat; row?: Row
     onActed: () => void },
 ) {
   const [reason, setReason] = useDraft(`release:${id}`)
@@ -379,12 +409,18 @@ function ReleaseAct(
     }
   }
   return (
+    // issue 1090: the ceremony names its hold by this row (none for the
+    // overlay's acts)
+    <HoldNamed.Provider value={row ? { act: `hold-act-${id}`, name: row.name } : null}>
     <div className="escact">
       {/* ⚑ the reason well's question, the A43 ask-class shape. */}
-      <label className="reasonlabel" htmlFor={`hold-${id}`}>{well}</label>
+      <label className="reasonlabel" htmlFor={`hold-${id}`}
+             id={row && `hold-label-${id}`}>{well}</label>
       <input
         id={`hold-${id}`}
         className="reasonin"
+        aria-labelledby={row && `${row.name} hold-label-${id}`}
+        aria-describedby={row && row.description}
         value={reason}
         disabled={sending}
         onChange={(ev) => setReason(ev.target.value)}
@@ -393,7 +429,9 @@ function ReleaseAct(
         ready={ready}
         label={label}
         small={`${small} by ${seat.display_name} · reason required · sealed`}
-        weightId={`weight-${id}`}
+        // what the hold is described by: its row's meta line, then its
+        // weight-note (issue 1090); the weight-note alone where no row is
+        weightId={row ? `${row.description} weight-${id}` : `weight-${id}`}
         onCommit={commit}
       >
         <p className="wnote" id={`weight-${id}`}>
@@ -409,6 +447,7 @@ function ReleaseAct(
         <p className="refused" role="status">{refused}</p>
       )}
     </div>
+    </HoldNamed.Provider>
   )
 }
 
@@ -680,6 +719,7 @@ function AudienceRow(
   { cardId: string; a: AudienceHold; live: boolean; seat: Seat | null
     onActed: () => void },
 ) {
+  const ids = audienceIds(cardId, a.audience_idx)
   return (
     <div className="esc">
       {/* ⚑ */}
@@ -688,9 +728,9 @@ function AudienceRow(
           ? 'obligation · a notice is standing to these people'
           : 'obligation · a notice is still owed'}
       </div>
-      <div className="escwho">{`audience ${a.audience_idx}`}</div>
+      <div className="escwho" id={ids.who}>{`audience ${a.audience_idx}`}</div>
       {/* ⚑ */}
-      <div className="escmeta">
+      <div className="escmeta" id={ids.meta}>
         {'status '}
         <span className="mono">{a.status}</span>
         {live
@@ -710,6 +750,7 @@ function AudienceRow(
             // reads as UNCALLED to every one of them (measured — this
             // arc's own before/after census scored it NO until this line).
             url={`/api/console/cards/${cardId}/audiences/${a.audience_idx}/discharge`}
+            row={{ name: ids.who, description: ids.meta }}
             well="Why these people are no longer owed a notice, in your words"
             label="Hold to discharge the obligation"
             small="discharged"
@@ -733,13 +774,14 @@ function NoticeRow(
   { n: NoticeHold; seat: Seat | null; onActed: () => void },
 ) {
   const resolvable = n.state === RESOLVABLE_NOTICE
+  const ids = noticeIds(n.notice_id)
   return (
     <div className="esc">
       {/* ⚑ */}
       <div className="esckick">notice · still in flight</div>
-      <div className="escwho">{n.state}</div>
-      <div className="escmeta">
-        <span className="mono">{n.notice_id}</span>
+      <div className="escwho" id={ids.who}>{n.state}</div>
+      <div className="escmeta" id={ids.meta}>
+        <span className="mono" id={ids.id}>{n.notice_id}</span>
         {' · '}
         {/* ⚑ THE READ KNOWS A ROW STATE, NOT A PERSON. This said "people
             are reading this notice now" for the few hours between its
@@ -759,6 +801,7 @@ function NoticeRow(
           <ReleaseAct
             id={`notice-${n.notice_id}`}
             url={`/api/console/notices/${n.notice_id}/resolve`}
+            row={{ name: `${ids.who} ${ids.id}`, description: ids.meta }}
             well="Why the matter is over, in your words"
             label="Hold to resolve the notice"
             small="resolved"
@@ -781,6 +824,7 @@ function TaskRow(
   { t, seat, onActed }:
   { t: TaskHold; seat: Seat | null; onActed: () => void },
 ) {
+  const ids = taskIds(t.task_id)
   return (
     <div className="esc">
       {/* ⚑ */}
@@ -801,9 +845,9 @@ function TaskRow(
           ? 'escalation · the handoff went unconfirmed past its clock'
           : 'escalation · the clock noticed silence'}
       </div>
-      <div className="escwho">{t.kind}</div>
-      <div className="escmeta">
-        <span className="mono">{t.task_id}</span>
+      <div className="escwho" id={ids.who}>{t.kind}</div>
+      <div className="escmeta" id={ids.meta}>
+        <span className="mono" id={ids.id}>{t.task_id}</span>
         {/* issue 844: each refused notice and the seat that holds the
             follow-up, raw and in mono beside the task id, with no words —
             their sentences are not seated. */}
@@ -839,6 +883,7 @@ function TaskRow(
           <ReleaseAct
             id={`task-${t.task_id}`}
             url={`/api/console/stale/${t.task_id}/resolve`}
+            row={{ name: `${ids.who} ${ids.id}`, description: ids.meta }}
             // (2026-10-12, J6 round 5, door 5042's round-4 A2: for a
             // `handoff_unconfirmed` task "the silence" was untrue — it opens
             // when no handoff is confirmed on the cadence, often just after

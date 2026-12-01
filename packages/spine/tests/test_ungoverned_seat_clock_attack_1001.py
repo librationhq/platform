@@ -582,7 +582,7 @@ class HalfNamedPolicyOpenTest(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_a_half_named_policy_never_LOOSENS_its_own_named_acknowledgment(self):
-        """EXPECTED_FAILURE: waits for `_clocks` to keep a named acknowledgment that is tighter than the fallback when the policy names no resolution clock for the urgency; reachable only on a campus whose policy names an acknowledgment under 5 minutes without a resolution clock for that urgency, which the fictional campus does not have (its tightest named acknowledgment is 5 minutes).
+        """EXPECTED_FAILURE: #1194, waits for `_clocks` to keep a named acknowledgment that is tighter than the fallback when the policy names no resolution clock for the urgency; reachable only on a campus whose policy names an acknowledgment under 5 minutes without a resolution clock for that urgency, which the fictional campus does not have (its tightest named acknowledgment is 5 minutes).
         EXPECTED_FAILURE_PATH: packages/spine/route/resolve.py
 
         Fault: resolve.py:405-411 falls back on BOTH numbers when either is

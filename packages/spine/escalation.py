@@ -478,6 +478,30 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
     answered one, so the clear below sees it open and a close in the same
     breath is held. It catches nothing: if it fails, the answer is not
     written. Every other kind's answer is as before.
+
+    **UNDER A RACE, TOO (issue #1095).** After the task row is answered,
+    and before the clearing statement, two locks, in this order:
+      1. a transaction-scoped advisory lock on the campus and the card, so
+         two answers on one card decide one after the other: the later one
+         sees the earlier one's answer, and the last answer clears the flag
+         (before, seats answering every clock at once could each see
+         another's clock still open and leave the flag raised over nothing,
+         so every close was refused with no clock left to answer);
+      2. a locking read of the card, `FOR NO KEY UPDATE`, taken only when
+         no other open clock is visible, which is exactly when the clearing
+         statement would lock it. If an opener holds the card with its new
+         clock uncommitted, the answer waits here, and the clearing
+         statement that follows is a new statement that sees the opener's
+         clock (before, the clearing statement itself waited on the card,
+         and PostgreSQL rechecked only the card row, not its subquery, so
+         the flag was lowered over the new clock).
+    The clearing statement decides; the locking read's own answer does not.
+    Nothing is locked before the task row is answered, and a repeat or
+    unknown answer takes no lock (the refusal comes first). On a card with
+    another open clock the answer locks nothing of the card's, as before.
+    The limit: a reporter's later No (card first, then its clock) beside a
+    seat answering the card's ONLY open `ride_back_negatives` clock can
+    still deadlock, as it could before (issue #1126).
     """
     if not has_visible_character(actor_ref):
         raise ValueError(
@@ -513,6 +537,19 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
                                             task_id=task_id,
                                             card_id=str(card_id))
             if card_id is not None:
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended("
+                    "'escalation.stale_pending:' || %s || ':' || %s, 0))",
+                    (tenant_id, str(card_id)))
+                cur.execute(
+                    "SELECT 1 FROM spine.cards c "
+                    "WHERE c.tenant_id = %s AND c.card_id = %s "
+                    "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks "
+                    "    t WHERE t.tenant_id = c.tenant_id "
+                    "    AND t.card_id = c.card_id "
+                    "    AND t.resolved_at IS NULL) "
+                    "FOR NO KEY UPDATE",
+                    (tenant_id, card_id))
                 cur.execute(
                     "UPDATE spine.cards c SET stale_pending = false "
                     "WHERE c.tenant_id = %s AND c.card_id = %s "

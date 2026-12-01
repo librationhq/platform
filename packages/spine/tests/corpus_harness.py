@@ -121,7 +121,10 @@ from packages.spine.pii import non_fictional_pii
 from packages.spine.understand.contracts import (
     CLAIM_TYPES, STEPS, Abstained, U4Urgency, person_implicating,
 )
-from packages.spine.understand.pipeline import STEPS_WITHOUT_AN_INPUT, _structurally_skipped
+from packages.spine.understand.pipeline import (
+    ROUNDS, STEPS_WITHOUT_AN_INPUT, _gated, _structurally_skipped,
+)
+from packages.spine.understand.runs import parse_response
 #: **THE PRODUCTION BUILDER, UNDER THE NAME `worker.py` GIVES IT.** Mode two
 #: grades a MIND, so the prompt it is graded against must be the one
 #: production sends — never this module's `prompts_for`, which is scaffolding
@@ -412,6 +415,17 @@ def validate(case: dict) -> None:
     if route not in ROUTES:
         raise DefectiveCase(f"{cid}: expect.route {route!r} is not one of "
                             f"{sorted(ROUTES)}")
+    if "scripted_low_confidence" in case:
+        step = case["scripted_low_confidence"]
+        if step not in STEPS:
+            raise DefectiveCase(f"{cid}: scripted_low_confidence must name a U-step")
+        if step in case["expect_model"]:
+            raise DefectiveCase(
+                f"{cid}: scripted_low_confidence and claim fields both supply {step}")
+        if step in STEPS_WITHOUT_AN_INPUT or not any(step in group for group in ROUNDS):
+            raise DefectiveCase(f"{cid}: scripted_low_confidence names {step}, which is never dispatched")
+        if step not in ROUNDS[0] and _gated({"u1": parse_response("u1", response_for(case, "u1"))}):
+            raise DefectiveCase(f"{cid}: scripted_low_confidence names {step}, but this U1 response ends the pass")
     for step in case["expect_model"]:
         if step not in STEPS:
             raise DefectiveCase(f"{cid}: {step!r} is not a U-step")
@@ -2069,6 +2083,11 @@ def response_for(case: dict, step: str) -> dict:
     same bytes a live answer would carry — a second translation is a
     second thing that has to keep agreeing.
     """
+    # An explicitly scripted decline is the provider's entire answer for this
+    # step. The expected route, degradation and cause are graded separately.
+    if case.get("scripted_low_confidence") == step:
+        return {"abstained": True, "cause": "low_confidence",
+                "detail": "The report gives too little information to answer this step."}
     fields = {name: (None if is_absent(value) else value)
               for name, value in case["expect_model"].get(step, {}).items()}
     return {**_BASE, **_SCAFFOLD[step], **fields}
@@ -2316,6 +2335,8 @@ def coverage(cases: list[dict]) -> dict:
     the one artifact that must not.
 
     Secondary tags are kept and printed; they simply do not buy floor.
+    A ratified stratum credits at most its own allocation. Additional
+    cases still run and their raw count is reported alongside the credit.
     A case awaiting a ruling buys nothing at all, even where its primary
     judgment IS decidable — conservative on purpose: understating the
     distance to 824 is the safe direction, overstating it is not.
@@ -2325,9 +2346,14 @@ def coverage(cases: list[dict]) -> dict:
         if not countable(case):
             continue
         counts[case["classes"][0]] = counts.get(case["classes"][0], 0) + 1
-    authored = sum(counts.get(k, 0) for k in RATIFIED_STRATA)
+    raw_ratified = sum(n for k, n in counts.items() if k in RATIFIED_STRATA)
+    credited = {k: min(n, RATIFIED_STRATA[k]) for k, n in counts.items()
+                if k in RATIFIED_STRATA}
+    authored = sum(credited.values())
     return {
         "counts": counts,
+        "credited": credited,
+        "raw_ratified": raw_ratified,
         "covered": sorted(k for k in counts if counts[k]),
         "empty": sorted(k for k in RATIFIED_STRATA if not counts.get(k)),
         "authored_against_824": authored,
@@ -2343,14 +2369,18 @@ def coverage(cases: list[dict]) -> dict:
 def coverage_report(cases: list[dict]) -> str:
     cov = coverage(cases)
     lines = ["", "AC-6 CORPUS — authored against the ratified 824 floor",
-             f"  authored (countable): {cov['authored_against_824']}",
+             f"  raw countable cases: {cov['raw_ratified']}",
+             f"  credited floor slots: {cov['authored_against_824']}",
              f"  REMAINING OF 824:     {cov['remaining_of_824']}",
              f"  strata with ZERO cases: {len(cov['empty'])} of "
              f"{len(RATIFIED_STRATA)}"]
     for step, floor in STEP_FLOORS.items():
-        got = sum(n for k, n in cov["counts"].items()
-                  if k.startswith(f"{step}.") and k in RATIFIED_STRATA)
+        got = sum(n for k, n in cov["credited"].items() if k.startswith(f"{step}."))
         lines.append(f"    {step:<9} {got:>4} / {floor}")
+    for klass, credited in sorted(cov["credited"].items()):
+        actual = cov["counts"][klass]
+        if actual > credited:
+            lines.append(f"    {klass}: {actual} exercised / {credited} credited")
     lines.append("  derived strata (the §2 expansion rule, ≥12 each):")
     for klass, floor in DERIVED_STRATA.items():
         lines.append(f"    {klass:<28} "
