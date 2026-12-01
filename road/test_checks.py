@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
+from test_suite_annotations import SuiteAnnotations  # noqa: E402,F401
 
 _loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
 fast = importlib.util.module_from_spec(importlib.util.spec_from_loader("check_fast", _loader))
@@ -209,6 +210,131 @@ class Suite(Tmp):
         self.assertRaises(SystemExit, suite.cmd_run, tree, "4/4", 1)          # four groups, three modules: nothing to run
         self.assertRaises(SystemExit, suite.job, "9/8")
         self.assertRaises(SystemExit, suite.job, "0/8")
+
+    def test_the_suite_receipt_names_outer_tests_without_copying_test_output(self):
+        tree = self.make(
+            test_receipt_a="""
+                import sys, unittest
+
+                class Outer(unittest.TestCase):
+                    def test_nested_failure_is_expected_here(self):
+                        class Inner(unittest.TestCase):
+                            def runTest(self):
+                                self.fail("FICTIONAL_NESTED_ONLY")
+
+                        result = unittest.TextTestRunner(stream=sys.stdout).run(
+                            unittest.TestSuite([Inner()])
+                        )
+                        self.assertFalse(result.wasSuccessful())
+
+                    def test_real_failure(self):
+                        self.assertEqual(
+                            1, 2, "FICTIONAL_ASSERTION_PAYLOAD"
+                        )
+
+                    def test_ordinary_error(self):
+                        raise ValueError("FICTIONAL_EXCEPTION_PAYLOAD")
+
+                    def test_repeated_failure(self):
+                        for note in ("FICTIONAL_SUBTEST_A", "FICTIONAL_SUBTEST_B"):
+                            with self.subTest(note=note):
+                                self.assertEqual(1, 2)
+                """,
+            test_receipt_b="""
+                import unittest
+
+                class BrokenFixture(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        raise RuntimeError("FICTIONAL_SETUP_PAYLOAD")
+
+                    def test_never_ran(self):
+                        pass
+
+                class Control(unittest.TestCase):
+                    def test_passes(self):
+                        pass
+                """,
+        )
+        output, workers = self.run_receipt(tree, workers=2, exit_code=1)
+        self.assertIn("exits=1,1 FAIL", output)
+        for name in ("test_receipt_a", "test_receipt_b"):
+            self.assertIn(f"{suite.MARK}\t{name}\t", output)
+        for worker in workers:
+            self.assertEqual(worker[-1], {"event": "exit", "code": 1})
+
+        failures = [[row for row in worker if row["event"] == "failure"] for worker in workers]
+        by_test = {row["test"]: row for row in failures[0]}
+        prefix = "packages.spine.tests.test_receipt_a.Outer."
+        self.assertEqual(sorted(by_test), [prefix + method for method in
+                         ("test_ordinary_error", "test_real_failure", "test_repeated_failure")])
+        self.assertIsNone(by_test[prefix + "test_ordinary_error"]["assertion"])
+        self.assertEqual(by_test[prefix + "test_ordinary_error"]["kind"], "error")
+        source = f"{suite.TESTS}/test_receipt_a.py"
+        self.assertEqual(by_test[prefix + "test_real_failure"]["assertion"], {"path": source, "line": 16})
+        self.assertEqual(by_test[prefix + "test_repeated_failure"]["assertion"], {"path": source, "line": 26})
+        self.assertEqual(len(failures[0]), 3)
+        self.assertEqual(failures[1], [{
+            "event": "failure", "kind": "error", "test": None,
+            "module": "packages.spine.tests.test_receipt_b", "assertion": None,
+        }])
+
+    def test_the_suite_receipt_distinguishes_exit_without_a_result_from_an_empty_run(self):
+        tree = self.make(
+            test_receipt_a="""
+                import os, sys, unittest
+
+                class Stops(unittest.TestCase):
+                    def test_run_one(self):
+                        class Inner(unittest.TestCase):
+                            def runTest(self):
+                                pass
+
+                        unittest.TextTestRunner(stream=sys.stdout).run(unittest.TestSuite([Inner()]))
+                        os._exit(0)
+                """,
+            test_receipt_b="import unittest\n",
+            test_receipt_c="""
+                import os, signal, unittest
+
+                class Interrupts(unittest.TestCase):
+                    def test_run_one(self):
+                        os.kill(os.getpid(), signal.SIGTERM)
+                """,
+        )
+        output, workers = self.run_receipt(tree, workers=3, exit_code=1)
+        self.assertRegex(output, r"tests=0 .* exits=0,\d+,-15 FAIL")
+        stopped, empty, interrupted = workers
+        self.assertIn({"event": "module", "module": "packages.spine.tests.test_receipt_a", "phase": "test"}, stopped)
+        self.assertEqual(stopped[-1], {"event": "exit", "code": 0})
+        self.assertFalse(any(row["event"] in ("failure", "result") for row in stopped))
+        self.assertIn({"event": "result", "tests": 0, "success": True}, empty)
+        self.assertEqual(interrupted[-1], {"event": "exit", "code": -15})
+        self.assertFalse(any(row["event"] in ("failure", "result") for row in interrupted))
+
+    def run_receipt(self, tree, *, workers, exit_code):
+        receipt = os.path.join(tree, "receipts")
+        result = subprocess.run(
+            [sys.executable, os.path.join(HERE, "suite.py"), "run", "--tree", tree, "--job", "1/1",
+             "--workers", str(workers), "--receipt-dir", receipt],
+            text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, exit_code, result.stderr)
+        self.assertEqual(result.stderr, "")
+        names = [f"worker-{w}.jsonl" for w in range(1, workers + 1)]
+        self.assertEqual(sorted(os.listdir(receipt)), ["lanes.json", *names])
+        with open(os.path.join(receipt, "lanes.json"), encoding="ascii") as stream:
+            plan = json.load(stream)
+        reports = []
+        for name in names:
+            with open(os.path.join(receipt, name), encoding="utf-8") as fh:
+                data = fh.read()
+            self.assertNotRegex(data, r"FICTIONAL_|Traceback|test_never_ran")
+            reports.append([json.loads(line) for line in data.splitlines()])
+        self.assertGreater(plan["started_at"], 0)
+        self.assertEqual(plan["lanes"], [f"{rows[0]['worker']}:" + ",".join(rows[0]["modules"]) for rows in reports])
+        self.assertNotRegex(result.stdout, r"FICTIONAL_|Traceback")
+        return result.stdout, reports
 
     def test_every_module_is_in_exactly_one_process_of_exactly_one_job(self):
         modules, weights = suite.discover(ROOT), suite.read_weights()
@@ -2937,6 +3063,8 @@ class Workflows(Tmp):
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
         for name, scripts in (("road.yml", 7), ("checks.yml", 14)):
             text = workflow(name)
+            if name == "checks.yml" and "      - name: Publish the suite receipt\n" in text:
+                scripts += 2  # the progress clock and the final reporting step
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
             self.assertEqual(sum(1 for r in runs if r), len(re.findall(r"^ +(?:- )?run:", text, re.M)), name)  # every script was read

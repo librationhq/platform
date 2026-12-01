@@ -184,6 +184,10 @@ jobs:
       matrix:
         group: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
+      - name: Set the suite progress checkpoint
+        # Account for checkout and setup when planning a progress snapshot.
+        # Test work retains the job's existing 30-minute deadline.
+        run: echo "ROAD_JOB_CHECKPOINT=$(( $(date +%s) + 1740 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           # the founder's walled paths are never checked out where a change's code runs: a test could print them
@@ -215,9 +219,24 @@ jobs:
       # The number of jobs is the matrix's own size, so the two cannot drift apart. Two processes in each job,
       # one per CPU of the runner; the number is given, not read from the machine, so every job cuts the same deal.
       - name: One job of the suite
+        id: suite_work
         env:
           GROUP: ${{ matrix.group }}/${{ strategy.job-total }}
-        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2
+        run: |
+          seconds_left="$(( ROAD_JOB_CHECKPOINT - $(date +%s) ))"
+          if (( seconds_left < 0 )); then seconds_left=0; fi
+          python3 road/suite_annotations.py checkpoint --tree . --commit "$GITHUB_SHA" \
+            --receipt-dir "$RUNNER_TEMP/suite-receipt" --after "$seconds_left" &
+          observer="$!"
+          trap 'kill "$observer" 2>/dev/null || true; wait "$observer" 2>/dev/null || true' EXIT
+          python3 road/suite.py run --tree . --job "$GROUP" --workers 2 \
+            --receipt-dir "$RUNNER_TEMP/suite-receipt"
+      - name: Publish the suite receipt
+        if: always() && steps.suite_work.outcome != 'skipped'
+        continue-on-error: true
+        run: |
+          python3 road/suite_annotations.py publish --tree . --commit "$GITHUB_SHA" \
+            --receipt-dir "$RUNNER_TEMP/suite-receipt"
 
   fixed:
     name: fixed
