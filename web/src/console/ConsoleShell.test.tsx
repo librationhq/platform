@@ -1411,3 +1411,271 @@ describe('a refused read is never shown as its panel\'s empty state', () => {
     }
   }, 30000)
 })
+
+
+// ============================================================================
+// ISSUE 1111 — THE SIGN-IN SAYS WHAT THE SERVER SAID. Under the latch
+// (`SPINE_OIDC_REQUIRED` with a partial provider) the server refuses every
+// password sign-in with a 503 and one plain sentence; the sign-in used to throw
+// that sentence away, say "could not be sent. Please try again." and leave the
+// closed door open. Every answer the login door can give, driven through the
+// production router, and each row asserted whole.
+// ============================================================================
+/** The latch's refusal, as the server words it (`session.py::
+ *  _OIDC_MISCONFIGURED`). ONE whole literal: `test_session_oidc.py` holds the
+ *  server's constant EQUAL to it, so a server that rewords it fails there. */
+const LATCH_REFUSAL = 'this deployment requires campus single sign-on, but its identity provider is not fully configured — sign-in is unavailable until an administrator completes it. No password fallback is offered while single sign-on is required, deliberately.'
+/** The retirement, as the server words it (`session.py::_PASSWORD_RETIRED`),
+ *  held to the server the same way. */
+const RETIREMENT = 'the sandbox password retired when this campus crossed to its identity provider (T1, founder ruling C3-1c, 2026-08-13). Sign in at /api/console/session/oidc/start — the seat is the same; only the proof of who you are moved.'
+/** The console's own words, each as on main: the anti-oracle refusal, the
+ *  generic failure, and the retirement's fallback. */
+const ANTI_ORACLE = 'The handle and password did not match an active seat.'
+const NOT_SENT = 'The sign-in could not be sent. Please try again.'
+const RETIRED_FALLBACK = 'This campus signs in through its identity provider.'
+/** A fictional sentence carrying markup: it must reach her as text. */
+const MARKUP = 'the fictional drill closed this door <b>on purpose</b> <img src=x onerror=alert(1)>'
+/** A fictional rate refusal: a sentence on a status the console has no words for. */
+const SLOWED = 'too many sign-ins from this fictional desk in one minute — wait, then try again'
+/** A validation 422's LIST, the shape `app.py`'s handler gives. */
+const LIST_DETAIL = [{ type: 'string_too_long', loc: ['body', 'handle'],
+  msg: 'String should have at most 64 characters', input: 'x', ctx: { max_length: 64 } }]
+
+/** The interactive things in the sign-in card, in order: what a mouse, Enter
+ *  or Tab could still reach. A paragraph that takes focus only from script
+ *  (`tabIndex={-1}`) is not one of them. */
+const FORM = ['form', 'input#op-handle', 'input#op-password', 'button:Sign in']
+const CROSSING = ['a:Sign in with your campus account->/api/console/session/oidc/start']
+function signInControls(): string[] {
+  const card = document.querySelector('.signin')
+  if (!card) return []
+  return [...card.querySelectorAll(
+    'form, input, button, a, select, textarea, [tabindex]:not([tabindex="-1"])',
+  )].map((el) => el.tagName === 'INPUT' ? `input#${el.id}`
+    : el.tagName === 'BUTTON' ? `button:${el.textContent}`
+    : el.tagName === 'A' ? `a:${el.textContent}->${el.getAttribute('href')}`
+    : el.tagName.toLowerCase())
+}
+
+/** Every paragraph of the card's `.refused` class, as `[role, text, children]`:
+ *  the children count is 0 for a sentence rendered as text. */
+function refusals(): [string | null, string | null, number][] {
+  return [...document.querySelectorAll('.signin .refused')].map(
+    (p) => [p.getAttribute('role'), p.textContent, p.children.length])
+}
+
+/** Where her focus is, named. */
+function focusIs(): string {
+  const at = document.activeElement
+  if (!at || at === document.body) return 'nowhere'
+  if (at.matches('.signin button')) return 'the button'
+  if (at.matches('.signin [role="status"]')) return `the sentence: ${at.textContent}`
+  if (at.matches('.signin [role="alert"]')) return 'the ended alert'
+  if (at.matches('a[href^="tel:"]')) return `the telephone link ${at.getAttribute('href')}`
+  return at.outerHTML.slice(0, 80)
+}
+
+/** A console signed out whose login door gives the answers the test hands
+ *  it, in order. `ends`: she was seated, and her session ends (the first
+ *  read is refused and the seam confirms), so the sign-in says so first. */
+function signInWorld(answers: (() => Promise<Response>)[], { ends = false } = {}) {
+  const world = { calls: [] as string[], seated: ends, ending: ends }
+  let n = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = String(input)
+    world.calls.push(url)
+    if (url.endsWith('/session/login')) {
+      return answers[n++]().then((r) => {
+        if (r.ok) world.seated = true
+        return r
+      })
+    }
+    if (url.endsWith('/session/whoami')) {
+      return Promise.resolve(world.seated
+        ? jsonResponse(OPERATOR) : jsonResponse({ detail: SEAM }, 401))
+    }
+    if (world.ending && url.endsWith('/escalations')) {
+      world.ending = false
+      world.seated = false
+      return Promise.resolve(jsonResponse({ detail: SEAM }, 401))
+    }
+    return Promise.resolve(calmAnswer(url))
+  })
+  return world
+}
+
+/** She types a fictional seat, puts focus on Sign in and presses it. */
+async function signIn() {
+  await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+  fireEvent.change(screen.getByLabelText('Operator handle'),
+                   { target: { value: OPERATOR.handle } })
+  fireEvent.change(screen.getByLabelText('Password'),
+                   { target: { value: 'fictional-test-password' } })
+  const button = screen.getByRole('button', { name: 'Sign in' })
+  button.focus()
+  fireEvent.click(button)
+  expect(button.textContent).toBe('Signing in…')
+}
+
+async function answered(world: { calls: string[] }, logins: number) {
+  await waitFor(() => expect(world.calls.filter((u) => u.endsWith('/session/login')))
+    .toHaveLength(logins))
+  await waitFor(() => expect(document.body.textContent).not.toContain('Signing in…'))
+  await act(async () => {})
+  await act(async () => {})
+}
+
+const whoamis = (world: { calls: string[] }) =>
+  world.calls.filter((u) => u.endsWith('/session/whoami')).length
+
+type Door = {
+  answer: () => Promise<Response>
+  said: string[]
+  controls: string[]
+  focus: string
+  seated?: true
+}
+const sentence = (s: string) => `the sentence: ${s}`
+const LOGIN_DOOR: [string, Door][] = [
+  ['200 signs her in, and the whoami refresh follows',
+   { answer: () => Promise.resolve(jsonResponse(OPERATOR)),
+     said: [], controls: [], focus: 'nowhere', seated: true }],
+  ['401: the console\'s own anti-oracle sentence, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
+     said: [ANTI_ORACLE], controls: FORM, focus: 'the button' }],
+  ['410 with the server\'s sentence: that sentence, the crossing, no form',
+   { answer: () => Promise.resolve(jsonResponse({ detail: RETIREMENT }, 410)),
+     said: [RETIREMENT], controls: CROSSING, focus: 'nowhere' }],
+  ['410 with a body that is not JSON: its fallback, the crossing, no form',
+   { answer: () => Promise.resolve(new Response('<html>gone</html>',
+       { status: 410, headers: { 'Content-Type': 'text/html' } })),
+     said: [RETIRED_FALLBACK], controls: CROSSING, focus: 'nowhere' }],
+  ['503 with the server\'s sentence: that sentence, no form, no crossing, focus on it',
+   { answer: () => Promise.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503)),
+     said: [LATCH_REFUSAL], controls: [], focus: sentence(LATCH_REFUSAL) }],
+  ['503 with a sentence holding markup: rendered as text',
+   { answer: () => Promise.resolve(jsonResponse({ detail: MARKUP }, 503)),
+     said: [MARKUP], controls: [], focus: sentence(MARKUP) }],
+  ['503 with an HTML body: the generic failure, the form stays',
+   { answer: () => Promise.resolve(new Response('<html><b>Service Unavailable</b></html>',
+       { status: 503, headers: { 'Content-Type': 'text/html' } })),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with a list detail: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: LIST_DETAIL }, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with an empty detail: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: '' }, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with a spaces-only detail: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: '   ' }, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with an invisible-only detail: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: '​  ' }, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with JSON null: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse(null, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with a bare JSON string: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse(LATCH_REFUSAL, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['422 with a list detail: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: LIST_DETAIL }, 422)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['429 with a string detail: that sentence, and the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: SLOWED }, 429)),
+     said: [SLOWED], controls: FORM, focus: 'the button' }],
+  ['500 with a text body: the generic failure, the form stays',
+   { answer: () => Promise.resolve(new Response('Internal Server Error', { status: 500 })),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['a fetch that rejects: the generic failure, the form stays',
+   { answer: () => Promise.reject(new TypeError('Failed to fetch')),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+]
+
+describe('issue 1111 — the sign-in says what the server said', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it.each(LOGIN_DOOR)('%s', async (_row, door) => {
+    const world = signInWorld([door.answer])
+    const view = await at('/console')
+    await signIn()
+    await answered(world, 1)
+    if (door.seated) {
+      await waitFor(() => expect(view.container.querySelector('.console .mast .meta')!
+        .textContent).toBe(OPERATOR.seat))
+    }
+    expect({
+      said: refusals(),
+      controls: signInControls(),
+      focus: focusIs(),
+      whoami: whoamis(world),
+      card: document.querySelector('.signin') !== null,
+    }).toEqual({
+      said: door.said.map((s) => ['status', s, 0]),
+      controls: door.controls,
+      focus: door.focus,
+      // the refresh that follows a sign-in is the ONLY second whoami: no
+      // refusal calls `onSignedIn`
+      whoami: door.seated ? 2 : 1,
+      card: !door.seated,
+    })
+  })
+
+  it('no earlier answer\'s words stand beside the next, or while it is sent', async () => {
+    const held = [deferredRead(), deferredRead(), deferredRead(), deferredRead()]
+    const world = signInWorld(held.map((d) => () => d.promise))
+    const view = await at('/console')
+    const steps: [() => void, [string | null, string | null, number][]][] = [
+      [() => held[0].resolve(jsonResponse({ detail: SLOWED }, 429)), [['status', SLOWED, 0]]],
+      [() => held[1].resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
+       [['status', ANTI_ORACLE, 0]]],
+      [() => held[2].reject(new TypeError('Failed to fetch')), [['status', NOT_SENT, 0]]],
+      [() => held[3].resolve(jsonResponse(OPERATOR)), []],
+    ]
+    for (const [i, [land, said]] of steps.entries()) {
+      await signIn()
+      expect(refusals()).toEqual([])
+      await act(async () => land())
+      await answered(world, i + 1)
+      expect(refusals()).toEqual(said)
+    }
+    await waitFor(() => expect(view.container.querySelector('.console .mast .meta')!
+      .textContent).toBe(OPERATOR.seat))
+    expect(whoamis(world)).toBe(2)
+  })
+
+  it('she went to the safety line\'s telephone link while it was sent: her focus stays there',
+     async () => {
+    const held = deferredRead()
+    const world = signInWorld([() => held.promise])
+    await at('/console')
+    await signIn()
+    const phone = screen.getByRole('note', { name: 'Emergency guidance' })
+      .querySelector<HTMLAnchorElement>('a[href="tel:555-0199"]')!
+    phone.focus()
+    expect(focusIs()).toBe('the telephone link tel:555-0199')
+    await act(async () => held.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503)))
+    await answered(world, 1)
+    expect(refusals()).toEqual([['status', LATCH_REFUSAL, 0]])
+    expect(signInControls()).toEqual([])
+    expect(focusIs()).toBe('the telephone link tel:555-0199')
+  })
+
+  it.each([
+    ['the latch\'s 503', LATCH_REFUSAL, 503, [], sentence(LATCH_REFUSAL)],
+    ['a 429', SLOWED, 429, FORM, 'the button'],
+  ] as const)('%s lands after her session ended: both are said, the ended alert first',
+              async (_how, detail, status, controls, focus) => {
+    const world = signInWorld(
+      [() => Promise.resolve(jsonResponse({ detail }, status))], { ends: true })
+    const view = await at('/console')
+    await expectSessionEnded(view.container)
+    await signIn()
+    await answered(world, 1)
+    expect(refusals()).toEqual([
+      ['alert', 'no operator signed in', 0], ['status', detail, 0]])
+    expect(signInControls()).toEqual(controls)
+    expect(focusIs()).toBe(focus)
+    expect(whoamis(world)).toBe(2)
+  })
+})
