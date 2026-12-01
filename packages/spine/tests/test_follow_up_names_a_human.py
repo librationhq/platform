@@ -30,7 +30,7 @@ Ways it can fail, each named before the code and each witnessed below:
       policy with a window the fallback set;
   (11) the record is not append-only (its deadline or its predecessor
        rewritten), or not the campus's own.
-(10, the lane's words, is the web test `Dispatch.follow-up.test.tsx`.)
+(10, the lane's words, left this change with the lane's rendering.)
 
 The three families, each one table at the foot of this module (a rung, a
 class or a key added to the code later fails its table):
