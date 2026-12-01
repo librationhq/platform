@@ -174,8 +174,8 @@ class OpenShapes(Plant):
         })
 
     @unittest.expectedFailure
-    def test_a_ruled_sentence_split_across_a_component_boundary_is_refused(self):
-        """EXPECTED_FAILURE: the placement reader joins text across a named Fragment, an inline component and an array child, as it joins across <> and inline tags.
+    def test_a_ruled_sentence_built_from_parts_the_reader_does_not_join_is_refused(self):
+        """EXPECTED_FAILURE: the placement reader joins text across a named Fragment, an inline component, an array child and a parenthesised concatenation, as it joins across <>, inline tags and a flat concatenation.
         EXPECTED_FAILURE_PATH: packages/spine/tests/console_panel_text.cjs
         """
         self.cases({
@@ -191,6 +191,9 @@ class OpenShapes(Plant):
             "array child": lambda: self.dated(
                 "fixtures/Example.tsx",
                 "export const Example = () => <p>{['Why this notice, ', 'in your words']}</p>\n"),
+            "parenthesised concatenation": lambda: self.dated(
+                "fixtures/Example.tsx",
+                "export const Example = () => <p>{'Why this notice, ' + ('in your ' + 'words')}</p>\n"),
         })
 
     @unittest.expectedFailure
