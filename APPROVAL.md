@@ -35,9 +35,9 @@ approval job's summary says so each time it judges.
    standing delegation. A change that needs a decision kept his (`3_Engineering.md`, section 9;
    `DELEGATED_DECISIONS.md`, "Still his alone") and that he has not given is refused and goes to him as a
    question. Kept his, whatever that list says: anything that narrows a ruled protection, changes a sentence he
-   has seated or trades one protected person against another, and in doubt whether it narrows; real people's
-   data; going live; money, accounts and paid services; keys and tokens; anything published or sent in
-   Libration's name; the Vision and the law.
+   has seated or trades one protected person against another, and in doubt whether it narrows; a widening whose
+   entry lacks the independent reader's certificate; real people's data; going live; money, accounts and paid
+   services; keys and tokens; anything published or sent in Libration's name; the Vision and the law.
    A change that narrows or withdraws a promise to a person waits for his own word (`3_Engineering.md`, section 9).
 5. **His words.** No sentence of his is seated, removed or reworded without his recorded word; a new one is marked
    DRAFT. A change to `PRODUCT_RULINGS.md` is never approved here: it waits for the founder's own approval (his
@@ -47,6 +47,9 @@ approval job's summary says so each time it judges.
 7. **A change to a check** says what the check refused before that it accepts now, or that there is nothing; the
    approver confirms it from the change itself.
 8. **The description** says what changed, why, how it was verified and how to undo it, and states its limits.
+
+**After round three** (`REVIEW.md`, Rounds) you choose between a fourth round, a split and a redesign; a fourth
+round only when the reviewer's account names one cure for every remaining blocking finding.
 
 **Refuse** when any line fails: say which, and what would cure it. Never approve on a condition. A refusal is
 recorded as a status too. `road` judges again only when the pull request changes: after a refusal that follows a
