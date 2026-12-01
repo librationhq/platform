@@ -2,7 +2,7 @@
 """road/suite.py: the Python suite as the road runs it: found by program, dealt by measured seconds, run in groups.
 
     suite.py list    --tree T [--no-database] [--job K/N]   the module names, one per line
-    suite.py run     --tree T --job K/N [--workers W]       job K of N: W processes at once, every module timed
+    suite.py run     --tree T --job K/N [--workers W] [--receipt-dir DIR]   time every module, optionally record outer test failures
     suite.py fixed   --tree T                               the oracle's own rows that need a database, once
     suite.py image   --tree T                               the test database's image, as the test helper names it
     suite.py weights [--tree T] FILE...                     rewrite road/suite_weights.tsv from runs' output
@@ -18,6 +18,8 @@ on GitHub's 2-CPU runner). A module the file does not know is dealt after the ot
 W is given, never read from the machine, so every job of a run cuts the same deal.
 `run` prints one line `ROAD-SECONDS<TAB>module<TAB>seconds<TAB>tests` per module; `weights` reads those lines out
 of any saved output (a job log) and rewrites the file, so the file is always a program's output.
+A receipt uses a new directory with one metadata file per worker. The human log shows typed
+outer test results and failure locations. Raw test output stays out of the receipt and log.
 
 `image`: a job that runs database tests pulls that image once before any test. One module
 (`test_migration_release`) only inspects the image and fails when no earlier module of its job has pulled it.
@@ -25,6 +27,9 @@ of any saved output (a job log) and rewrites the file, so the file is always a p
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
 import argparse, ast, concurrent.futures, json, os, re, runpy, shlex, statistics, subprocess, sys, time
+
+from contextlib import nullcontext
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
@@ -122,42 +127,81 @@ def job(text):
     return int(k), int(n)
 
 
-def run_group(tree, modules, worker=1, echo=""):
+def receipt_writer():
+    """The receipt writer, imported only for a run that asks for a receipt: without one, this file needs no
+    sibling (the native runner's workload stages it alone)."""
+    if __package__:
+        from . import unittest_receipt
+    else:
+        import unittest_receipt
+    return unittest_receipt
+
+
+def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
     """One process runs the group. -> (exit code, tests run, {module: [seconds, tests]}, the lines that matter).
     Seconds: the time before a line that names a module is that module's (its class set-up and its test).
-    echo: what to print before each of its lines, or None to print none."""
+    echo: what to print before each human log line, or None to print none.
+    receipt_dir: a Path to the job's receipt directory."""
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker), PYTHONUNBUFFERED="1")
-    proc = subprocess.Popen([sys.executable, "-m", "unittest", "-v", *(f"{PKG}.{m}" for m in modules)], cwd=tree,
-                            env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    names = [f"{PKG}.{m}" for m in modules]
+    args = ["-v", *names]
+    command = [sys.executable, "-m", "unittest", *args]
+    receipt = writer = None
+    if receipt_dir is not None:
+        writer = receipt_writer()
+        receipt = receipt_dir / f"worker-{worker}.jsonl"
+        writer.begin(receipt, worker, names)
+        command = writer.command(receipt, args)
+    proc = subprocess.Popen(command, cwd=tree, env=env, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, errors="replace")
     per, current, last, ran, kept = {m: [0.0, 0] for m in modules}, None, time.monotonic(), 0, []
-    for line in (stream := proc.stdout):
-        now = time.monotonic()
-        if (named := _NAMED.search(line)) and named.group(1) in per:
-            current = named.group(1)
-            per[current][1] += bool(_STARTS.match(line))
-        if current:
-            per[current][0] += now - last
-        last = now
-        if found := _RAN.match(line):
-            ran = int(found.group(1))
-        if echo is not None:
-            sys.stdout.write(echo + line)
-        if line.startswith(("FAIL: ", "ERROR: ", "Ran ", "FAILED", "OK")):
-            kept.append(line.rstrip("\n"))
-    stream.close()
-    return proc.wait(), ran, per, kept
+    with (receipt.open("rb") if receipt is not None and echo is not None else nullcontext()) as progress:
+        for line in (stream := proc.stdout):
+            now = time.monotonic()
+            if (named := _NAMED.search(line)) and named.group(1) in per:
+                current = named.group(1)
+                per[current][1] += bool(_STARTS.match(line))
+            if current:
+                per[current][0] += now - last
+            last = now
+            if found := _RAN.match(line):
+                ran = int(found.group(1))
+            if echo is not None:
+                if progress is not None:
+                    for observed in writer.log_lines(progress):
+                        print(echo + observed, flush=True)
+                else:
+                    sys.stdout.write(echo + line)
+            if line.startswith(("FAIL: ", "ERROR: ", "Ran ", "FAILED", "OK")):
+                kept.append(line.rstrip("\n"))
+        stream.close()
+        code = proc.wait()
+        if progress is not None:
+            for observed in writer.log_lines(progress):
+                print(echo + observed, flush=True)
+    if receipt is not None:
+        ran = writer.finish(receipt, code)
+    return code, ran, per, kept
 
 
-def cmd_run(tree, text, workers=1):
+def cmd_run(tree, text, workers=1, receipt_dir=None):
+    started_at = int(time.time())
     k, n = job(text)
     mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers) if g]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
+    if receipt_dir is not None:
+        receipt_dir = Path(receipt_dir).resolve()
+        lanes = [(w, [f"{PKG}.{m}" for m in group]) for w, group in enumerate(mine, 1)]
+        receipt_writer().prepare(receipt_dir, lanes, started_at)
     for w, g in enumerate(mine, 1):
         print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} modules: {' '.join(g)}", flush=True)
     started = time.monotonic()
     with concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
-        done = list(pool.map(lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] "), enumerate(mine, 1)))
+        done = list(pool.map(
+            lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] ", receipt_dir=receipt_dir),
+            enumerate(mine, 1),
+        ))
     for g, (_code, _ran, per, _kept) in zip(mine, done):
         for m in g:
             print(f"{MARK}\t{m}\t{per[m][0]:.1f}\t{per[m][1]}")
@@ -244,8 +288,11 @@ def main(argv=None):
     ap.add_argument("verb", choices=("list", "run", "fixed", "image", "weights"))
     ap.add_argument("--tree"); ap.add_argument("--job"); ap.add_argument("--no-database", action="store_true")
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--receipt-dir", help="new directory for outer unittest failure receipts (run only)")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args(argv)
+    if a.receipt_dir is not None and a.verb != "run":
+        ap.error("--receipt-dir is for run")
     if a.verb == "weights":
         return cmd_weights(a.tree, a.files)
     if not a.tree:
@@ -253,7 +300,7 @@ def main(argv=None):
     if a.verb == "run":
         if a.workers < 1:
             ap.error("--workers is 1 or more")
-        return cmd_run(a.tree, a.job or "1/1", a.workers)
+        return cmd_run(a.tree, a.job or "1/1", a.workers, a.receipt_dir)
     if a.verb == "image":
         print(image(a.tree))
         return 0
