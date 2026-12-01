@@ -1363,14 +1363,22 @@ def _tell_refusal(conn, *, tenant_id: str, notice_id: str, code: str,
     follow-up of `REFUSED_KIND` on its card and its seal, or nothing when
     the record already says as much.
 
-    **THE ONE RULE.** A seal is written for a (notice, code) when none
-    exists, or when more people are refused than every seal for it already
-    says; an unreadable signed audience (`people` None) seals once. The seal
-    rides the card's open follow-up of this kind, read and locked after the
-    card's lock; with none open a new one is opened with it. So once a named
-    human has answered, a later beat opens nothing for the notices sealed
-    against that answer unless more people are refused than were sealed,
-    and one answer answers every notice sealed against it.
+    **THE ONE RULE.** A seal is written for a (notice, code) when no seal
+    still says it, or when more people are refused than every such seal
+    says; an unreadable signed audience (`people` None) needs one. A seal
+    still says it while its follow-up is open, and after the answer only if
+    it OPENED that follow-up (its first seal). The seal rides the card's
+    open follow-up of this kind, read and locked after the card's lock, so
+    the holds read names it at once; with none open a new one is opened
+    with it.
+
+    **AN ANSWER ANSWERS ONLY WHAT OPENED ITS FOLLOW-UP.** The stale route
+    takes a reason and nothing of what the operator read, so a seal that
+    rode the follow-up may have committed after her last read: once that
+    follow-up is answered, the next beat opens a follow-up of its own for
+    every (notice, code) whose only seals rode it. A later beat then opens
+    nothing for a (notice, code) whose own follow-up was answered, unless
+    more people are refused than it was opened for.
 
     **THE ORDER AND THE YIELD.** Its own transaction at READ COMMITTED on
     the sweep's idle autocommit connection; the card then the notice
@@ -1385,9 +1393,10 @@ def _tell_refusal(conn, *, tenant_id: str, notice_id: str, code: str,
     (0115's `stale_blocks_terminals` refuses `stale_pending` there, which
     would roll back `open_task`'s insert with its axis): the INSERT below is
     `open_task`'s own columns and conflict clause, and the only writer of
-    `spine.escalation_tasks` outside `escalation.py`. The close is not
-    undone; the open task still holds a reopened card's return, because the
-    engine reads an open task as the escalation axis (`route/apply.py`).
+    `spine.escalation_tasks` in product code outside `escalation.py`. The
+    close is not undone; the open task still holds a reopened card's
+    return, because the engine reads an open task as the escalation axis
+    (`route/apply.py`).
 
     **NOTHING RAISES INTO THE BEAT.** A transaction that fails or yields is
     rolled back whole and logged by notice id and code, never a person; the
@@ -1400,11 +1409,24 @@ def _tell_refusal(conn, *, tenant_id: str, notice_id: str, code: str,
                                         notice_id=notice_id)
             cur.execute("SELECT set_config('lock_timeout', %s, true)",
                         (RECORD_LOCK_TIMEOUT,))
+            # The seals that still say this (notice, code) to a human: those
+            # whose follow-up is open, and those that OPENED their follow-up
+            # (its first seal, the one its answer was asked about). A seal
+            # that rode a follow-up since answered says nothing any more.
             cur.execute(
-                "SELECT count(*), max((payload->>'people')::bigint) "
-                "FROM spine.event_staging WHERE tenant_id = %s "
-                "AND literal = %s AND payload->>'kind' = %s "
-                "AND payload->>'notice_id' = %s AND payload->>'code' = %s",
+                "SELECT count(*), max((s.payload->>'people')::bigint) "
+                "FROM spine.event_staging s "
+                "JOIN spine.escalation_tasks t ON t.tenant_id = s.tenant_id "
+                "  AND t.task_id::text = s.payload->>'task_id' "
+                "WHERE s.tenant_id = %s AND s.literal = %s "
+                "AND s.payload->>'kind' = %s "
+                "AND s.payload->>'notice_id' = %s AND s.payload->>'code' = %s "
+                "AND (t.resolved_at IS NULL OR NOT EXISTS ("
+                "  SELECT 1 FROM spine.event_staging o "
+                "  WHERE o.tenant_id = s.tenant_id AND o.literal = s.literal "
+                "  AND o.payload->>'kind' = s.payload->>'kind' "
+                "  AND o.payload->>'task_id' = s.payload->>'task_id' "
+                "  AND o.staging_seq < s.staging_seq))",
                 (tenant_id, _REFUSED_LITERAL, REFUSED_KIND, notice_id, code))
             sealed, most = cur.fetchone()
             cur.execute(
