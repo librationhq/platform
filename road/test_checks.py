@@ -2785,13 +2785,15 @@ def exactly_its_keys(text):
     return tree
 
 
+# #1114 (D14 of #435): the fixture's folder is baked into the harness's own `gh` by RoadRun.setUp (SERVED, written above
+# this text), never given to a step: a step cannot change what `gh` answers a later job.
 FAKE_GH = '''import json, os, re, sys
 args = sys.argv[1:]
 with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as fh:
     fh.write(json.dumps(args) + "\\n")
 found = len(args) == 2 and args[0] == "api" and re.fullmatch(
     r"repos/o/r/(pulls/[0-9]+|commits/[0-9a-f]{40}/statuses)(?:[?]per_page=100)?", args[1])
-name = found and os.path.join(os.environ["FAKE_GH_DIR"], found.group(1).replace("/", "-") + ".json")
+name = found and os.path.join(SERVED, found.group(1).replace("/", "-") + ".json")
 if not found or ("/statuses" in found.group(1)) != args[1].endswith("?per_page=100") or not os.path.exists(name):
     sys.exit(1)  # a write, any flag, any other path, or a record not served
 with open(name, encoding="utf-8") as fh:
@@ -2799,7 +2801,7 @@ with open(name, encoding="utf-8") as fh:
 '''
 PLANTED = 'import os\nwith open(os.environ["FAKE_GH_LOG"], "a") as fh:\n    fh.write("PLANTED\\n")\n'
 # #1114 (rule 2, H6): a step's environment is these and the step's own `env:`, evaluated; nothing else is inherited.
-STEP_ENV = ("PATH", "HOME", "RUNNER_TEMP", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "LANG", "FAKE_GH_DIR", "FAKE_GH_LOG")
+STEP_ENV = ("PATH", "HOME", "RUNNER_TEMP", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "LANG", "FAKE_GH_LOG")
 BASH_OWN = ("OLDPWD", "PWD", "SHLVL")  # the three bash itself exports (its builtin `export -p` lists them)
 
 
@@ -3288,7 +3290,7 @@ class RoadRun(Tmp):
         commit(self.work, "the road (#1)")
         self.base = commit(self.work, "main moves after the cut (#2)", **{"docs/a.md": "a\n"})
         self.served, self.bin = os.path.join(self.dir, "served"), os.path.join(self.dir, "bin")
-        os.makedirs(self.served); put(self.bin, "gh", f"#!{sys.executable}\n" + FAKE_GH)
+        os.makedirs(self.served); put(self.bin, "gh", f"#!{sys.executable}\nSERVED = {self.served!r}\n" + FAKE_GH)
         os.chmod(os.path.join(self.bin, "gh"), 0o755)
         self.overlay = {}       # {path: text} written over each job's checkout once it is made (an identity mode, a program)
         self.after_step = None  # f(job, step index, checkout), called after each `run:` step that ran
@@ -3373,7 +3375,7 @@ class RoadRun(Tmp):
                 given = {k: text_of(v, ctx, k) for k, v in (f.get("env") or {}).items()}
                 env = {"PATH": step_path(self.bin), "HOME": tempfile.mkdtemp(dir=self.dir), "RUNNER_TEMP": temp,
                        "GITHUB_OUTPUT": out, "GITHUB_STEP_SUMMARY": summary, "LANG": "C.UTF-8",
-                       "FAKE_GH_DIR": self.served, "FAKE_GH_LOG": log, **given}
+                       "FAKE_GH_LOG": log, **given}
                 assert set(env) - set(given) == set(STEP_ENV), sorted(env)
                 done = subprocess.run([shutil.which("bash"), "-e", put(temp, "step.sh", f["run"])], cwd=here, env=env,
                                       capture_output=True, text=True, errors="replace")
@@ -3808,6 +3810,11 @@ class TheHarness(RoadRun):
         ("GitHub's default variables (GITHUB_WORKSPACE, GITHUB_SHA, GITHUB_ENV, GITHUB_PATH, CI)", "given",
          "not given: a step reads them empty, and a write to GITHUB_ENV fails", "not modelled (stricter for a write)",
          "probe_githubs_default_variables"),
+        ("the harness's `gh` call log (FAKE_GH_LOG)", "nothing: a job cannot read another job's API calls",
+         "a file of the run every step can read and write: the road job can read the other jobs' calls",
+         "not modelled (given on purpose, so that a planted program shows itself)", None),
+        ("the harness's `gh` fixtures", "the API answers what was recorded; no step can change it",
+         "a folder baked into the harness's `gh`, named to no step", "witnessed", "probe_the_gh_fixtures"),
         ("the network", "the runner's internet", "whatever the test machine allows", "not modelled", None),
     )
 
@@ -3928,6 +3935,13 @@ class TheHarness(RoadRun):
         self.assertEqual(needs["tier"]["outputs"]["run_attack"], "true")        # it asks for the attack ...
         self.assertEqual((needs["attack"]["result"], needs["approval"]["result"], list(r.jobs)), ("skipped", "skipped", ["tier", "road"]))
 
+    def probe_the_gh_fixtures(self):
+        """No step is told where the fixtures are: a tier step that searches its environment for them finds none."""
+        count = ("import os; d = os.path.join(os.path.dirname(os.environ['FAKE_GH_LOG']), 'served'); "
+                 "print('PROBE named=%d' % sum(d in v for v in os.environ.values()))")
+        text = self.probe(workflow("road.yml"), "tier", f'python3 -c "{count}" >> "$GITHUB_STEP_SUMMARY"')
+        self.assertEqual(self.probed(through(text, self, "pull_request_target", self.pr(self.served_head())), "tier"), {"named": "0"})
+
     def probe_githubs_default_variables(self):
         text = self.probe(workflow("road.yml"), "road", 'echo "PROBE given=${GITHUB_WORKSPACE:-}${GITHUB_SHA:-}${GITHUB_ENV:-}${GITHUB_PATH:-}${CI:-}" '
                           '>> "$GITHUB_STEP_SUMMARY"')
@@ -3936,7 +3950,7 @@ class TheHarness(RoadRun):
     def test_W53_everything_a_step_can_read_or_reach_is_what_github_gives_it_or_a_named_limit(self):
         """#1114's cure round: one row for each thing a step can read or reach; each row with a probe is witnessed on its
         own run of the harness, from a fresh fixture."""
-        self.assertEqual(len(self.FAMILY), 13)
+        self.assertEqual(len(self.FAMILY), 15)
         for thing, _github, _harness, verdict, probe in self.FAMILY:
             if probe is None:
                 self.assertTrue(verdict.startswith("not modelled"), thing)
