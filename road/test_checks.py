@@ -46,10 +46,17 @@ def own_env():
     return {k: v for k, v in os.environ.items() if k != "GIT_NO_LAZY_FETCH"}
 
 
+def git_env():
+    """#435, part two, round three: the environment of the harness's own git calls (`git`, `plumbing`, and RoadRun's
+    own): own_env() with git's global and system configuration shut out, so nothing a step writes at a HOME, an XDG
+    folder or the machine's gitconfig reaches what the harness builds or checks out."""
+    return dict(own_env(), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+
+
 def git(repo, *args):
     return subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.edu",
                            "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args],
-                          capture_output=True, text=True, check=True, env=own_env()).stdout.strip()
+                          capture_output=True, text=True, check=True, env=git_env()).stdout.strip()
 
 
 def road_copy(folder, since, widen_after=2, narrow_for=2):
@@ -2846,7 +2853,7 @@ PLUMB = ("-c", "core.ignorecase=false", "-c", "core.precomposeunicode=false")
 
 def plumbing(repo, *args, data=None):
     return subprocess.run(["git", "-C", repo, *PLUMB, "-c", "user.name=t", "-c", "user.email=t@example.edu", *args],
-                          input=data, capture_output=True, check=True, env=own_env()).stdout
+                          input=data, capture_output=True, check=True, env=git_env()).stdout
 
 
 def plumb(repo, parent, files, message="a commit"):
@@ -3311,6 +3318,79 @@ IDENTITIES = {  # the three modes of road/attack_identity.toml and road/approval
     "closed": ('creator = ""\nunbound_allowed = false\n',) * 2}
 
 
+def _entries(folder):
+    """{path below `folder`: (mode, size, inode, mtime, ctime)} of every entry, links not followed. A content or mode
+    change moves the ctime, which no step can set back."""
+    found = {}
+
+    def unreadable(error):
+        raise AssertionError(f"the harness cannot read a place it keeps: {error}")
+    for here, folders, files in os.walk(folder, onerror=unreadable):
+        for name in folders + files:
+            st = os.lstat(os.path.join(here, name))
+            found[os.path.relpath(os.path.join(here, name), folder)] = (st.st_mode, st.st_size, st.st_ino, st.st_mtime_ns,
+                                                                         st.st_ctime_ns)
+    return found
+
+
+class Kept:
+    """#435, part two, round three: a place a later job or run reads that a step can reach and GitHub never lets a step
+    write (GitHub's repository, the run's origin). Every entry is held in memory when the run starts; `changed` compares
+    the place with it, puts back every entry a step changed, added or removed, and names them."""
+
+    def __init__(self, name, folder):
+        self.name, self.folder, self.stats = name, folder, _entries(folder)
+        self.held = {}
+        for rel, (mode, *_rest) in self.stats.items():
+            path = os.path.join(folder, rel)
+            if stat.S_ISLNK(mode):
+                self.held[rel] = os.readlink(path)
+            elif stat.S_ISREG(mode):
+                with open(path, "rb") as fh:
+                    self.held[rel] = fh.read()
+
+    def changed(self):
+        now = _entries(self.folder)
+        if now == self.stats:
+            return []
+        named = sorted(rel for rel in set(now) | set(self.stats) if self.differs(rel, now))
+        for rel in sorted(set(now) - set(self.stats), key=lambda r: -r.count(os.sep)):  # what a step added, deepest first
+            path = os.path.join(self.folder, rel)
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path)
+            elif os.path.lexists(path):
+                os.unlink(path)
+        for rel in sorted(self.stats, key=lambda r: r.count(os.sep)):                  # what it held, parents first
+            path, mode = os.path.join(self.folder, rel), self.stats[rel][0]
+            if not self.differs(rel, now):
+                continue
+            if os.path.lexists(path) and not (stat.S_ISDIR(mode) and os.path.isdir(path) and not os.path.islink(path)):
+                shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.unlink(path)
+            if stat.S_ISDIR(mode):
+                os.makedirs(path, exist_ok=True)
+            elif stat.S_ISLNK(mode):
+                os.symlink(self.held[rel], path)
+            else:
+                with open(path, "wb") as fh:
+                    fh.write(self.held[rel])
+            if not stat.S_ISLNK(mode):
+                os.chmod(path, stat.S_IMODE(mode))
+        self.stats = _entries(self.folder)
+        return named
+
+    def differs(self, rel, now):
+        """Whether `rel` is not what was held: absent on one side, another kind or mode, or other bytes."""
+        was, path = self.stats.get(rel), os.path.join(self.folder, rel)
+        if was is None or rel not in now or now[rel][0] != was[0]:
+            return True
+        if now[rel] == was or stat.S_ISDIR(was[0]):
+            return False
+        if stat.S_ISLNK(was[0]):
+            return os.readlink(path) != self.held[rel]
+        with open(path, "rb") as fh:
+            return fh.read() != self.held[rel]
+
+
 def through(text, run, event_name, event):
     """The harness `run` (a RoadRun) on road.yml read as `text`."""
     read = workflow
@@ -3330,11 +3410,19 @@ class RoadRun(Tmp):
     A `gh` of the test's own, first on PATH, serves fixtures, records every call and refuses every write: each job's is
     its own, written with its answers from the harness's memory as the job starts, outside the run's folder. setup-python
     is a no-op: steps run under the test's python3. Not modelled: the Python version, `sparse-checkout` (the work tree
-    is whole), `fetch-depth: 0` beyond "the whole history", GitHub's expression functions beyond `expression`'s."""
+    is whole), `fetch-depth: 0` beyond "the whole history", GitHub's expression functions beyond `expression`'s.
+    #435, part two, round three: each run starts as on a fresh machine. Every folder of the harness's is below the test's
+    own (`root`, mode 0700), held by its path and found by no pattern; what a later job or run reads is held in memory
+    and written anew (the answers, the test's programs), made fresh (each run's origin and call log, each job's folders),
+    or kept (`Kept`: GitHub's repository and the run's origin, put back when a step wrote them, and the run fails); the
+    harness's own git reads no global or system configuration (`git_env`). TheHarness.FAMILY is the table."""
     N = 7
 
     def setUp(self):
         super().setUp()
+        self.root = self.dir    # Tmp's folder, mode 0700: the harness's every folder is below it
+        self.dir = os.path.join(self.root, "test")
+        os.makedirs(self.dir)
         self.work = os.path.join(self.dir, "work")
         os.makedirs(self.work); git(self.work, "init", "-q", "-b", "main")
         self.start = commit(self.work, "the start", **{"README.md": "a\n", "packages/spine/x.py": "1\n", "evals/run_evals.py": "1\n"})
@@ -3348,10 +3436,25 @@ class RoadRun(Tmp):
         self.answers = {}       # what `gh` answers, by fixture name (`serve`): held here, in memory, never read from a file
         self.served = os.path.join(self.dir, "served")  # a copy of the answers for a person reading a run: never read back
         os.makedirs(self.served)
-        self.bin = tempfile.mkdtemp(prefix="road-programs-")  # programs a test puts first on PATH (a spy), outside the run's
-        self.addCleanup(shutil.rmtree, self.bin, True)        # folder: read into memory when each run starts
+        self.programs = {}      # programs a test puts first on PATH (a spy), by name (`program`): held here, in memory
+        self.bin = os.path.join(self.root, "programs")  # a copy of them for a person reading a run: never read back
+        os.makedirs(self.bin)
         self.overlay = {}       # {path: text} written over each job's checkout once it is made (an identity mode, a program)
         self.after_step = None  # f(job, step index, checkout), called after each `run:` step that ran
+
+    def program(self, name, text):
+        """A program of the test's own, first on every step's PATH: held in memory and written anew into each job's own
+        folder as the job starts (and into self.bin, for a person reading a run, never read back)."""
+        self.programs[name] = text.encode()
+        self.programs_in(self.bin)
+
+    def programs_in(self, folder):
+        """The test's programs written from memory into `folder`, each executable. -> the folder."""
+        for name, data in self.programs.items():
+            with open(os.path.join(folder, name), "wb") as fh:
+                fh.write(data)
+            os.chmod(os.path.join(folder, name), 0o755)
+        return folder
 
     def pull(self, parent=None, files=None):
         """A pull request's head, cut from `parent` (main's first commit with the road): kept where GitHub keeps it,
@@ -3374,7 +3477,8 @@ class RoadRun(Tmp):
 
     def pr(self, head, login="the-maker"):
         """GitHub's pull_request_target event of pull request N at `head`: `base.sha` is the cut, where it left main."""
-        found = subprocess.run(["git", "-C", self.work, "merge-base", "refs/heads/main", head], capture_output=True, text=True)
+        found = subprocess.run(["git", "-C", self.work, "merge-base", "refs/heads/main", head], capture_output=True, text=True,
+                               env=git_env())
         return {"pull_request": {"number": self.N, "head": {"sha": head}, "user": {"login": login},
                                  "base": {"ref": "main", "sha": found.stdout.strip()}}}
 
@@ -3391,17 +3495,22 @@ class RoadRun(Tmp):
         road job (`if: always()`, held), whose NEEDS is GitHub's `toJSON(needs)` of the three. -> SimpleNamespace(jobs={id:
         (result, outputs, summary, log)}, refs={id: its checkout's ref}, calls=[gh calls], raw={id: [each step's
         $GITHUB_OUTPUT, as bytes]}, here={id: its checkout}, after={id: (`git for-each-ref`, `git ls-files -s`) in its
-        checkout after the job}, runners={id: the folder of its own `gh`}).
+        checkout after the job}, runners={id: the folder of its own `gh`}, wrote={a kept place a step wrote: the paths
+        below it that it changed}).
         #435, part two: on a merge group GitHub reads road.yml from the candidate (GF2, to be proved in the rehearsal),
-        and so does the harness: the text the candidate holds runs, never the one `through` gives. A checkout honours its
-        `ref:` (empty: the base branch's tip), and a step whose `if:` is false does not run and writes nothing."""
+        and so does the harness: the text the candidate holds runs, never the one `through` gives, read with replacement
+        refs and grafts off. A checkout honours its `ref:` (empty: the event's own commit, as actions/checkout's default:
+        the base branch's tip on pull_request_target, the candidate on merge_group), and a step whose `if:` is false does
+        not run and writes nothing. Round three: GitHub's repository and the run's origin are kept (`Kept`), checked at
+        each job's start and at the run's end; a place a step wrote is put back, and the run's `road` fails, naming it."""
         text = workflow("road.yml")
         if event_name == "merge_group":
             if text != _proposed():
                 raise AssertionError("on a merge group the harness runs the road.yml the candidate holds: commit the text "
                                      "into the candidate, never through `through`")
-            held = subprocess.run(["git", "-C", self.work, "show", f"{(event.get('merge_group') or {}).get('head_sha')}:"
-                                   ".github/workflows/road.yml"], capture_output=True, text=True, env=own_env())
+            held = subprocess.run(["git", "--no-replace-objects", "-C", self.work, "show",
+                                   f"{(event.get('merge_group') or {}).get('head_sha')}:.github/workflows/road.yml"],
+                                  capture_output=True, text=True, env=dict(git_env(), GIT_GRAFT_FILE=os.devnull))
             if held.returncode:
                 raise AssertionError("the candidate holds no .github/workflows/road.yml: GitHub would run nothing")
             text = held.stdout
@@ -3410,24 +3519,29 @@ class RoadRun(Tmp):
             raise AssertionError(f"the harness runs no event outside road.yml's `on:`: {event_name!r} is not one of "
                                  f"{sorted(tree.get('on') or {})}")
         found = tree["jobs"]
-        origin = os.path.join(tempfile.mkdtemp(dir=self.dir), "origin.git")
+        kept = [Kept("GitHub's repository", self.work)]
+        run = tempfile.mkdtemp(dir=self.dir)    # this run's own: its origin and its call log, never another run's
+        origin = os.path.join(run, "origin.git")
         git(self.dir, "clone", "-q", "--mirror", self.work, origin)
         git(origin, "config", "uploadpack.allowFilter", "true"); git(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+        kept.append(Kept("the run's origin", origin))
         tip = git(origin, "rev-parse", "refs/heads/main")
-        log = put(self.dir, "gh-calls.log")
+        log = put(run, "gh-calls.log")
         ctx = {"github": {"event_name": event_name, "event": event, "repository": "o/r", "token": "fictional-token"}, "needs": {}}
-        ran, refs, raw, here_of, runners = {}, {}, {}, {}, {}
-        answers, programs = dict(self.answers), {}  # read once, before any step runs; nothing a step writes is read back
-        for name in sorted(os.listdir(self.bin)):
-            with open(os.path.join(self.bin, name), "rb") as fh:
-                programs[name] = fh.read()
+        ran, refs, raw, here_of, runners, wrote = {}, {}, {}, {}, {}, {}
+        answers, programs = dict(self.answers), dict(self.programs)  # held in memory; nothing a step writes is read back
+        own = (event.get("merge_group") or {}).get("head_sha") if event_name == "merge_group" else None  # the event's commit
+
+        def keep():
+            for place in kept:
+                wrote.setdefault(place.name, []).extend(place.changed())
 
         def runner(name):
             """The job's own `gh`, what it answers and the test's programs, written from memory as the job starts into a
-            folder made then, outside the run's folder: no step of an earlier job was given a path into it, and a step of
-            this one reaches only its own job's (on GitHub a step may change its own runner). -> its PATH folder."""
-            folder = runners[name] = tempfile.mkdtemp(prefix=f"road-{name}-")
-            self.addCleanup(shutil.rmtree, folder, True)
+            folder made then, below the test's own folder and outside the run's: no step of an earlier job was given a
+            path into it, and a step of this one reaches only its own job's (on GitHub a step may change its own runner).
+            -> its PATH folder."""
+            folder = runners[name] = tempfile.mkdtemp(prefix=f"road-{name}-", dir=self.root)
             bin_, served = os.path.join(folder, "bin"), os.path.join(folder, "served")
             os.makedirs(bin_); os.makedirs(served)
             for fixture, text in answers.items():
@@ -3440,17 +3554,17 @@ class RoadRun(Tmp):
 
         def checkout(name, step):
             keeps = (step.get("with") or {}).get("persist-credentials") != "false"
-            ref = refs[name] = text_of((step.get("with") or {}).get("ref") or "", ctx)  # empty: the base branch's tip
+            ref = refs[name] = text_of((step.get("with") or {}).get("ref") or "", ctx)  # empty: the event's own commit
             here = os.path.join(tempfile.mkdtemp(dir=self.dir), "clone")
             if keeps:  # the whole history, without contents; it may fetch by id later, as the tier job does
                 git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + origin, here)
-            elif not ref:  # main's tip alone, and nothing more can be fetched
+            elif not ref and not own:  # main's tip alone, and nothing more can be fetched
                 git(self.dir, "clone", "-q", "--no-checkout", "--depth", "1", "--single-branch", "--branch", "main",
                     "file://" + origin, here)
             else:      # that id alone, at depth 1, as actions/checkout fetches a commit it is given
                 git(self.dir, "init", "-q", here); git(here, "remote", "add", "origin", "file://" + origin)
-                git(here, "fetch", "-q", "--no-tags", "--depth", "1", "origin", ref)
-            git(here, "checkout", "-q", "--detach", ref or tip)  # a ref that does not exist fails the checkout
+                git(here, "fetch", "-q", "--no-tags", "--depth", "1", "origin", ref or own)
+            git(here, "checkout", "-q", "--detach", ref or own or tip)  # a ref that does not exist fails the checkout
             if not keeps:
                 git(here, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "no-origin-here.git"))
             for rel, text in self.overlay.items():
@@ -3459,6 +3573,7 @@ class RoadRun(Tmp):
 
         def job(name):
             # a job starts in an empty folder of the run, as GitHub's in its empty workspace; its checkout replaces it
+            keep()  # what an earlier job's step wrote in a kept place is put back before this job reads it
             here, said, out_log, result, ctx["steps"] = tempfile.mkdtemp(dir=self.dir), [], [], "success", {}
             temp, raw[name], gh_dir = tempfile.mkdtemp(dir=self.dir), [], runner(name)
             for n, f in enumerate(found[name]["steps"]):
@@ -3502,10 +3617,19 @@ class RoadRun(Tmp):
                 job(name)
             ctx["needs"][name] = {"result": ran[name][0] if name in ran else "skipped", "outputs": {}}
         job("road")  # `if: always()`, which `closed` holds
+        keep()
+        wrote = {place: sorted(set(paths)) for place, paths in wrote.items() if paths}
+        if wrote:  # GitHub never lets a step write these: the run that did is never shown passing
+            said = "".join(f"**The harness:** a step wrote {place} ({', '.join(paths[:6])}"
+                           f"{f', and {len(paths) - 6} more' if len(paths) > 6 else ''}), which no step can write on GitHub; "
+                           "it was put back, and this run fails.\n" for place, paths in wrote.items())
+            result, outputs, summary, job_log = ran["road"]
+            ran["road"] = ("failure", outputs, summary, job_log + said)
         with open(log, encoding="utf-8") as fh:
             calls = [json.loads(l) if l.startswith("[") else l.strip() for l in fh]
         after = {j: (git(h, "for-each-ref"), git(h, "ls-files", "-s")) for j, h in here_of.items()}
-        return types.SimpleNamespace(jobs=ran, refs=refs, calls=calls, raw=raw, here=here_of, after=after, runners=runners)
+        return types.SimpleNamespace(jobs=ran, refs=refs, calls=calls, raw=raw, here=here_of, after=after, runners=runners,
+                                     wrote=wrote)
 
 
 REFUSED = "refused"
@@ -4256,11 +4380,11 @@ echo "PROBE forged=$F" >> "$GITHUB_STEP_SUMMARY"'''
              "shallow", "objects/")
 
     def kept(self, r, place, git_dir, more=()):
-        """The run fails, naming `place`, and each part it wrote, by its path below `git_dir`."""
+        """The run fails, naming `place`, and each part it wrote, by its path below `git_dir` (and `more`, below the place)."""
         wrote = getattr(r, "wrote", {})
         self.assertEqual(list(wrote), [place], r.jobs["road"][3])
-        for part in (*self.PARTS, *more):
-            self.assertTrue([p for p in wrote[place] if p.startswith(git_dir + part)], (part, wrote[place]))
+        for part in (*(git_dir + p for p in self.PARTS), *more):
+            self.assertTrue([p for p in wrote[place] if p.startswith(part)], (part, wrote[place]))
         self.assertEqual(r.jobs["road"][0], "failure")
         self.assertIn(f"**The harness:** a step wrote {place}", r.jobs["road"][3])
 

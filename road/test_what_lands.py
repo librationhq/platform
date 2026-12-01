@@ -96,10 +96,10 @@ class Lands(T.RoadRun):
         self.assertEqual([l for l in summary.splitlines() if l.startswith("**`road` fails:** what would land")], [])
 
     def spy(self, fail=False):
-        """A `git` first on the steps' PATH (the harness's own folder) that records each call and runs the real one."""
+        """A `git` first on the steps' PATH (the test's own program, held in memory) that records each call and runs the
+        real one."""
         log = os.path.join(self.dir, "git-calls.log")
-        T.put(self.bin, "git", f"#!{sys.executable}\n" + SPY.format(log=log, fail=fail, real=shutil.which("git")))
-        os.chmod(os.path.join(self.bin, "git"), 0o755)
+        self.program("git", f"#!{sys.executable}\n" + SPY.format(log=log, fail=fail, real=shutil.which("git")))
         return log
 
     def calls(self, log):
@@ -207,7 +207,8 @@ class WhatLands(Lands):
     def plan_here(self, here, head, **env):
         """`decide.py plan` as the plan step runs it, by its command line, in the tier's checkout, with `env` added to a
         closed environment (the harness itself admits no GIT_* to a step: W49). -> (exit code, what it printed)"""
-        base = {"PATH": T.step_path(self.bin), "HOME": tempfile.mkdtemp(dir=self.dir), "LANG": "C.UTF-8"}
+        base = {"PATH": T.step_path(self.programs_in(tempfile.mkdtemp(dir=self.dir))), "HOME": tempfile.mkdtemp(dir=self.dir),
+                "LANG": "C.UTF-8"}
         done = subprocess.run(["python3", "road/decide.py", "plan", "--event", "pull_request_target", "--base", "HEAD",
                                "--head", head], cwd=here, capture_output=True, text=True, env={**base, **env})
         return done.returncode, done.stdout
