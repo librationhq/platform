@@ -32,7 +32,7 @@ that reads no measurement keeps the header byte for byte, and one that reads mea
 
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
-import argparse, ast, concurrent.futures, json, os, re, runpy, shlex, statistics, subprocess, sys, time
+import argparse, ast, concurrent.futures, json, math, os, re, runpy, shlex, statistics, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
@@ -45,8 +45,6 @@ HEADER = ("# road/suite_weights.tsv: module, seconds on GitHub's 2-CPU runner. W
 MEASURED = "# measured for "  # the header line `weights --tree` writes: the commit the measurements are of
 SUITE_ROW = "spine-statespec"  # the oracle's row the suite's jobs replace
 FAST_ROWS = ("canon-pins",)    # the oracle's rows road/check-fast runs
-_NAMED = re.compile(r"\(" + re.escape(PKG) + r"\.(test\w*)[.)]")
-_STARTS = re.compile(r"\w+ \(")  # the line unittest -v begins for each test
 _RAN = re.compile(r"^Ran (\d+) tests? in ")
 
 
@@ -134,30 +132,87 @@ def job(text):
     return int(k), int(n)
 
 
+def _run_group(timing_fd, modules):
+    """Run each module as its own timed top-level unittest suite in one worker process, writing one
+    JSON line [module, seconds, tests] per module to `timing_fd` (never mixed with test output)."""
+    import unittest
+
+    if sys.path and os.path.realpath(sys.path[0]) == os.path.realpath(HERE):
+        sys.path[0] = os.getcwd()
+    else:
+        sys.path.insert(0, os.getcwd())
+    sys.argv = ["unittest", "-v", *(f"{PKG}.{m}" for m in modules)]
+
+    class GroupSuite(unittest.TestSuite):
+        def __init__(self, names, loader, stream):
+            super().__init__()
+            self._names = names
+            self._loader = loader
+            self._stream = stream
+
+        def run(self, result, debug=False):
+            for module in self._names:
+                if result.shouldStop:
+                    break
+                started = time.monotonic()
+                tests_before = result.testsRun
+                try:
+                    loaded = self._loader.loadTestsFromName(f"{PKG}.{module}")
+                    unittest.TestSuite([loaded]).run(result, debug=debug)
+                finally:
+                    if getattr(result, "_testRunEntered", False):
+                        self._tearDownPreviousClass(None, result)
+                        self._handleModuleTearDown(result)
+                        result._testRunEntered = False
+                    result._previousTestClass = None
+                    result._moduleSetUpFailed = False
+                    self._stream.write(json.dumps([module, time.monotonic() - started,
+                                                   result.testsRun - tests_before]) + "\n")
+                    self._stream.flush()
+            return result
+
+    with os.fdopen(timing_fd, "w", encoding="utf-8") as stream:
+        result = unittest.TextTestRunner(verbosity=2).run(GroupSuite(modules, unittest.TestLoader(), stream))
+    if not result.wasSuccessful():
+        return 1
+    if result.testsRun == 0 and not result.skipped:
+        return 5
+    return 0
+
+
 def run_group(tree, modules, worker=1, echo=""):
     """One process runs the group. -> (exit code, tests run, {module: [seconds, tests]}, the lines that matter).
-    Seconds: the time before a line that names a module is that module's (its class set-up and its test).
+    Seconds: each module's own wall-clock duration (import, module/class fixtures, tests, and teardowns).
     echo: what to print before each of its lines, or None to print none."""
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker), PYTHONUNBUFFERED="1")
-    proc = subprocess.Popen([sys.executable, "-m", "unittest", "-v", *(f"{PKG}.{m}" for m in modules)], cwd=tree,
-                            env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    per, current, last, ran, kept = {m: [0.0, 0] for m in modules}, None, time.monotonic(), 0, []
-    for line in (stream := proc.stdout):
-        now = time.monotonic()
-        if (named := _NAMED.search(line)) and named.group(1) in per:
-            current = named.group(1)
-            per[current][1] += bool(_STARTS.match(line))
-        if current:
-            per[current][0] += now - last
-        last = now
-        if found := _RAN.match(line):
-            ran = int(found.group(1))
-        if echo is not None:
-            sys.stdout.write(echo + line)
-        if line.startswith(("FAIL: ", "ERROR: ", "Ran ", "FAILED", "OK")):
-            kept.append(line.rstrip("\n"))
-    stream.close()
-    return proc.wait(), ran, per, kept
+    per, ran, kept = {m: [0.0, 0] for m in modules}, 0, []
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as timing:
+        proc = subprocess.Popen(
+            [sys.executable, os.path.abspath(__file__), "_run", str(timing.fileno()), *modules],
+            cwd=tree, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+            pass_fds=(timing.fileno(),),
+        )
+        for line in (stream := proc.stdout):
+            if found := _RAN.match(line):
+                ran = int(found.group(1))
+            if echo is not None:
+                sys.stdout.write(echo + line)
+            if line.startswith(("FAIL: ", "ERROR: ", "Ran ", "FAILED", "OK")):
+                kept.append(line.rstrip("\n"))
+        stream.close()
+        code = proc.wait()
+        timing.seek(0)
+        for raw in timing:
+            try:
+                entry = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if (isinstance(entry, list) and len(entry) == 3 and entry[0] in per
+                    and isinstance(entry[1], (int, float)) and not isinstance(entry[1], bool)
+                    and math.isfinite(entry[1]) and entry[1] >= 0
+                    and type(entry[2]) is int and entry[2] >= 0):
+                per[entry[0]] = [float(entry[1]), entry[2]]
+    return code, ran, per, kept
 
 
 def cmd_run(tree, text, workers=1):
@@ -308,4 +363,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "_run":
+        sys.exit(_run_group(int(sys.argv[2]), sys.argv[3:]))
     sys.exit(main())
