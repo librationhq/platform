@@ -917,6 +917,58 @@ class Decide(Tmp):
         verdict, words = fast.check_scan(self.dir, (base, [("A", ".GitHub/a\n::b.yml")], []))
         self.assertEqual(verdict, "FAIL"); self.assertNotIn("\n", words); self.assertIn(".GitHub/a\\x0a::b.yml", words)
 
+    def test_W22_rule_1_runs_on_pull_request_target_alone_and_the_other_events_are_as_before(self):
+        """#1114 (P1): under `checks.yml`'s events `plan` runs no `git merge-base --all` and no `merge-tree`, and its
+        outputs and words are main's before this change (road/before_1114/decide.py.txt), in a state where rule 1 would
+        refuse. A `git` first on PATH records every call."""
+        repo = os.path.join(self.dir, "repo")
+        os.makedirs(repo); git(repo, "init", "-q", "-b", "main")
+        cut = commit(repo, "the start", **{"README.md": "x\n", "tools/x.py": "1\n2\n3\n"})
+        git(repo, "checkout", "-q", "-b", "change")
+        head = commit(repo, "the change", **{"tools/x.py": "1\n2\nthree\n"})
+        git(repo, "checkout", "-q", "main"); os.remove(os.path.join(repo, "tools", "x.py"))
+        tip = commit(repo, "main moves it (#2)", **{"road/x.py": "1\n2\n3\n"})
+        programs = {}
+        for which, source in (("now", os.path.join(HERE, "decide.py")), ("before", os.path.join(HERE, "before_1114", "decide.py.txt"))):
+            programs[which] = road_copy(os.path.join(self.dir, which), cut)
+            shutil.copy(source, os.path.join(programs[which], "decide.py"))
+        log, spy = os.path.join(self.dir, "git.log"), os.path.join(self.dir, "spy")
+        put(spy, "git", f"#!{sys.executable}\nimport json, os, sys\nwith open({log!r}, 'a') as fh:\n    fh.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                        f"os.execv({shutil.which('git')!r}, [{shutil.which('git')!r}] + sys.argv[1:])\n")
+        os.chmod(os.path.join(spy, "git"), 0o755)
+        for event in ("pull_request", "merge_group", "push", "pull_request_target"):
+            said = {}
+            for which, road in programs.items():
+                out, summary = put(self.dir, f"{which}-out"), put(self.dir, f"{which}-summary")
+                done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", event, "--mode", "NO-QUEUE",
+                                       "--base", tip, "--head", head, "--repo", repo], capture_output=True, text=True,
+                                      env=dict(own_env(), PATH=spy + os.pathsep + os.environ["PATH"], GITHUB_OUTPUT=out, GITHUB_STEP_SUMMARY=summary))
+                with open(out, "rb") as fh, open(summary, "rb") as gh:
+                    said[which] = (done.returncode, done.stdout, fh.read(), gh.read())
+                with open(log, encoding="utf-8") as fh:
+                    calls = [json.loads(l) for l in fh]
+                os.remove(log)
+                if which == "now":
+                    merging = [c for c in calls if "merge-tree" in c or "--all" in c]
+                    self.assertEqual(bool(merging), event == "pull_request_target", (event, calls))
+            with self.subTest(event=event):
+                if event == "pull_request_target":                              # the control: there, rule 1 refuses
+                    self.assertEqual((said["before"][0], said["now"][0]), (0, 1))
+                    self.assertIn("**`road` fails:** what would land changes paths", said["now"][1])
+                else:
+                    self.assertEqual(said["now"], said["before"])
+
+    def test_one_function_computes_the_merge_and_it_is_the_only_merge_tree_call(self):
+        """#1114 (P4): `merged_tree(repo, base, head)` is the one place `decide.py` runs git's merge, so that part two's
+        binding calls the same function."""
+        with open(os.path.join(HERE, "decide.py"), encoding="utf-8") as fh:
+            source = fh.read()
+        self.assertEqual(source.count('"merge-tree"'), 1)                        # one call of git's merge in the file
+        body = source.split("\ndef merged_tree(repo, base, head):\n", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn('"merge-tree"', body)                                     # and it is merged_tree's
+        rule = source.split("\ndef what_lands(", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn("merged_tree(repo, ", rule)                               # which rule 1 calls
+
 
 GOOD = ("APPROVAL: GRANTED\n"
         f"Commit approved: {SHA}\n"
