@@ -280,7 +280,8 @@ class TheBinding(Chain):
                 ("a .gitattributes", {"docs/.gitattributes": "* -text\n"}, ["docs/.gitattributes"]),
                 ("a twin of road/", {"Road/x.py": "x\n"}, ["Road/x.py"]),
                 ("a rename out of road/", gone, ["road/notes.md"]),
-                ("a name the map cannot judge", {"docs/yᲉ.md": "y\n"}, None),
+                ("a name the map cannot judge", {"docs/y\u1c89.md": "y\n"}, None),
+                ("a name an author chose, printed through shown", {"road/a`b|c.md": "x\n"}, ["road/a\\x60b\\x7cc.md"]),
                 ("the control", {"docs/b.md": "b\n"}, []))
         for name, files, named in rows:
             for at in ("near", "far"):
@@ -305,6 +306,25 @@ class TheBinding(Chain):
         control = self.ahead(m, {"docs/b.md": "b\n"}, 6)                       # the control: a document ahead passes
         cand = self.squash(control, head)
         self.passes(self.bind(control, cand, self.record(head)), head, control, cand, (control,))
+
+    def test_B1_the_queues_branch_name_names_one_pull_request_into_main(self):
+        head = self.head()
+        cand = self.squash(self.m0, head)
+        good = f"gh-readonly-queue/main/pr-{N}-{self.m0}"
+        rows = (("the control", good, None), ("with refs/heads/", "refs/heads/" + good, None),
+                ("a leading zero", good.replace(f"pr-{N}-", f"pr-0{N}-"), "branch"),
+                ("into another branch", good.replace("/main/", "/release/"), "branch"),
+                ("39 hex", good[:-1], "branch"), ("41 hex", good + "0", "branch"), ("upper case", good.upper(), "branch"),
+                ("another prefix", "x/" + good, "branch"), ("a line feed", good + "\n", "branch"), ("empty", "", "branch"))
+        for name, ref, want in rows:
+            with self.subTest(name):
+                r = self.bind(self.m0, cand, self.record(head), ref=ref)
+                if want:
+                    self.refused(r, want)
+                else:
+                    self.passes(r, head, self.m0, cand)
+        r = self.bind(self.m0, cand, self.record(head), ref=good.replace(f"pr-{N}-", "pr-8-"))  # the record is of #7
+        self.assertEqual((r.code, r.lines, r.out), (1, [SAID["other"].format(n=8, m=N)], {}), r.err)
 
     def test_D5_the_record_open_into_main_not_a_draft_a_head_and_a_login(self):
         head = self.head()
