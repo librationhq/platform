@@ -1,0 +1,208 @@
+"""Recognize the assertions in an already retained fictional U7 source field."""
+import json
+import re
+from datetime import datetime, timedelta, timezone
+
+
+_CHANNEL_LABELS = {"channel", "source_channel", "source"}
+_CLOCK_LABELS = {"received", "at"}
+_LABELS = _CHANNEL_LABELS | _CLOCK_LABELS
+_OFFSET = r"[+−-]\d{2}(?::?\d{2})?"
+_ZONE = rf"(?:UTC(?:\s*{_OFFSET})?|Z|{_OFFSET})"
+_DATE = r"(?:\d{4}-\d{2}-\d{2}|\d{8})"
+_CLOCK = r"(?:\d{2}(?::\d{2}){1,2}|\d{2}(?:\d{2}){0,2})"
+_INSTANT = re.compile(rf"(?P<date>{_DATE})[T ]+(?P<clock>{_CLOCK})(?:[.,](?P<fraction>\d+))?"
+                      rf"(?:\s*(?P<zone>{_ZONE}))?", re.I)
+_ANNOTATION = re.compile(rf"(?:\s*\(\s*({_ZONE})\s*\)|\s+({_ZONE}))$", re.I)
+_CLOCK_LABEL = re.compile(r"(?:received|at)\b[\s:=]*", re.I)
+_QUOTED = r"""(?:"[^"]*"|'[^']*')"""
+# Quoted values and complete timestamps are single tokens, including their
+# decimal commas. A closing quote can only close the value that opened it.
+_NAME = r"[a-z_][a-z_0-9]*"
+_TOKEN = re.compile(
+    rf"(?P<space>\s+)|(?P<key>(?:{_NAME}|{_QUOTED})\s*[:=])|(?P<quoted>{_QUOTED})|(?P<unclosed>['\"].*)|"
+    rf"(?P<instant>{_INSTANT.pattern})(?=$|[\s,/\(])|"
+    rf"(?P<annotation>\(\s*{_ZONE}\s*\)|{_ZONE})(?=$|[\s,/\(])|"
+    rf"""(?P<word>{_NAME})(?=$|[\s,:=/'"])|(?P<assign>[:=])|(?P<separator>[,/])|(?P<other>[^\s,/]+)""", re.I)
+_JSON = json.JSONDecoder(object_pairs_hook=list)  # preserves duplicate keys
+
+
+def _tokens(text):
+    tokens = []
+    pos = 0
+    while pos < len(text):
+        if text[pos] in "{[":
+            # An object or array is one value. Claims inside an unsupported
+            # value cannot spill into the surrounding receipt.
+            try:
+                value, end = _JSON.raw_decode(text, pos)
+            except ValueError:
+                tokens.append(("unknown", text[pos:]))
+                break
+            kind = "object" if text[pos] == "{" else "array"
+            tokens.append((kind, value))
+            pos = end
+        else:
+            match = _TOKEN.match(text, pos)
+            kind, raw = match.lastgroup, match[0]
+            if kind == "key":
+                raw = _unquote(raw[:-1]).lower()
+            if kind != "space":
+                tokens.append((kind, raw))
+            pos = match.end()
+    return tokens
+
+
+def _unquote(text):
+    text = text.strip()
+    return text[1:-1].strip() if re.fullmatch(_QUOTED, text) else text
+
+
+def _offset(zone):
+    text = zone.upper().removeprefix("UTC").strip().replace("−", "-")
+    if text in ("", "Z"):
+        return timedelta()
+    digits = text[1:].replace(":", "")
+    hours, minutes = int(digits[:2]), int(digits[2:] or 0)
+    if hours > 23 or minutes > 59:
+        return None
+    value = timedelta(hours=hours, minutes=minutes)
+    return value if text[0] == "+" else -value
+
+
+def _utc(match, offset):
+    local = datetime.fromisoformat(match["date"] + "T" + match["clock"])
+    fraction = match["fraction"] or ""
+    unit = {2: 3600, 4: 60, 6: 1}[len(match["clock"].replace(":", ""))]
+    seconds, remainder = divmod(int(fraction or "0") * unit, 10 ** len(fraction))
+    local += timedelta(seconds=seconds)
+    utc = local.replace(tzinfo=timezone(offset)).astimezone(timezone.utc)
+    suffix = str(remainder).zfill(len(fraction)).rstrip("0") if remainder else ""
+    return utc.isoformat(timespec="seconds")[:-6] + ("." + suffix if suffix else "") + "Z"
+
+
+def _clock(text):
+    """Return normalized assertions and intrinsic invalidity, or None for unknown syntax."""
+    annotations = set()
+    labeled = False
+    while True:
+        text = _unquote(text)
+        label = _CLOCK_LABEL.match(text)
+        if label and not labeled:
+            labeled = True
+            text = _unquote(text[label.end():])
+        match = _INSTANT.fullmatch(text)
+        if match:
+            break
+        extra = _ANNOTATION.search(text)
+        if not extra:
+            return None
+        annotations.add(_offset(extra[1] or extra[2]))
+        text = text[:extra.start()]
+    offsets = {_offset(match["zone"])} if match["zone"] else annotations
+    try:
+        zones = offsets | annotations
+        instants = {_utc(match, offset) for offset in offsets if offset is not None}
+        return instants, None in zones or len(zones) != 1
+    except (ValueError, OverflowError):
+        return set(), True
+
+
+class _Receipt:
+    def __init__(self, channels):
+        self.vocabulary = channels
+        self.channels = set()
+        self.instants = set()
+        self.invalid = False
+        self.partial = False
+
+    def channel(self, value):
+        if isinstance(value, str) and value in self.vocabulary:
+            self.channels.add(value)
+        else:
+            self.invalid = True
+
+    def clock(self, value):
+        claim = _clock(value)
+        if claim is None:
+            self.partial = True
+        else:
+            instants, invalid = claim
+            self.instants.update(instants)
+            self.invalid |= invalid
+
+    def text(self, text, *, clocks_only=False):
+        tokens = _tokens(_unquote(text))
+        if tokens and all(kind == "separator" for kind, _ in tokens):
+            self.partial = True
+        i = 0
+        while i < len(tokens):
+            kind, raw = tokens[i]
+            i += 1
+            if kind == "separator":
+                continue
+            label = None
+            if kind == "key":
+                label = raw
+            elif kind in ("word", "quoted"):
+                # A quoted identifier can name a field here. Once a field
+                # is waiting for a value, the same quoted spelling is literal.
+                name = _unquote(raw)
+                if name not in self.vocabulary and re.fullmatch(_NAME, name, re.I):
+                    label = name.lower()
+            if label is not None:
+                if (i == len(tokens) or tokens[i][0] in ("separator", "key")
+                        or (kind != "key" and tokens[i][0] == "word" and tokens[i][1].lower() in _LABELS)):
+                    self.partial = True
+                    continue
+                kind, raw = tokens[i]
+                i += 1
+            if kind in ("object", "array"):
+                if kind == "object" and label is None and not clocks_only:
+                    self.object(raw)
+                else:
+                    self.partial = True
+                continue
+            if not clocks_only and (label in _CHANNEL_LABELS
+                                    or (label is None and _unquote(raw) in self.vocabulary)):
+                self.channel(_unquote(raw))
+                continue
+            # A zone annotation belongs to its clock, including a quoted
+            # clock or an opaque value bound by an unsupported label.
+            while i < len(tokens) and tokens[i][0] == "annotation":
+                raw += " " + tokens[i][1]
+                i += 1
+            if label in _CLOCK_LABELS:
+                self.clock(raw)
+            elif label is not None:
+                self.partial = True
+            elif kind == "quoted" and re.fullmatch(_QUOTED, raw):
+                self.text(_unquote(raw), clocks_only=clocks_only)
+            else:
+                self.clock(raw)
+
+    def object(self, pairs):
+        for key, value in pairs:
+            if key.lower() in _CHANNEL_LABELS:
+                self.channel(value)
+            elif key.lower() in _CLOCK_LABELS:
+                if isinstance(value, str):
+                    self.text(value, clocks_only=True)
+                else:
+                    self.invalid = True
+            else:
+                self.partial = True
+
+    def result(self, coverage):
+        return {"coverage": coverage, "channels": sorted(self.channels),
+                "instants": sorted(self.instants), "invalid": self.invalid}
+
+
+def recognize(value, channels):
+    """Read only the acquired field and channel vocabulary. Ellipsis denotes no retained field."""
+    receipt = _Receipt(channels)
+    if value is not None and (not isinstance(value, str) or len(value) > 256):
+        return receipt.result("unavailable")
+    if value is not None:
+        receipt.text(value)
+    return receipt.result("partial" if receipt.partial else "complete")

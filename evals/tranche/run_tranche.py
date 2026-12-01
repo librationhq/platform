@@ -121,7 +121,7 @@ if REPO not in sys.path:
 
 import psycopg  # noqa: E402
 from evals.tranche import checkpoint  # noqa: E402
-from evals.tranche import u7_capture  # noqa: E402
+from evals.tranche import u7_capture, u7_receipt  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.reasons import has_visible_character  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
@@ -868,8 +868,11 @@ def main() -> int:
                    "route": str(walked.get("route")), "secs": secs,
                    "spend_total_usd": usd}
             if acquire_source:
-                row["u7_source_capture"] = (capture.attributed(conn, tenant, card_id) if capture is not None
-                                            else u7_capture.unavailable("invalid_fixture_time"))
+                captured = (capture.attributed(conn, tenant, card_id) if capture is not None
+                            else u7_capture.unavailable("invalid_fixture_time"))
+                row["u7_source_capture"] = captured
+                row["u7_source_observation"] = u7_receipt.recognize(captured.get(u7_capture.FIELD, ...),
+                                                                    _HARNESS.CHANNELS)
             results.append(row)
             recorded.append(row)
             evidence.append(newly_graded_evidence(case, fields_by_step, row["passed"]))
