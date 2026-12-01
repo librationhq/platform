@@ -41,11 +41,12 @@ routers resolved through `effective_candidates()`, as
 `test_console_route_guard.py`'s census reads it), never retyped.
 
 **BORROWED, SAID SO.** The ride-back campus, walk, approval and beat are
-`test_verification.RideBack`'s, and the opt-out campus and send are
-`test_notice_page.EmailStopLink`'s, by inheritance with every inherited
-witness bound to `None` (`test_wired_worker.TheRideBackBlip`'s precedent),
-so only this module's witnesses are collected here. The forced race is
-`EmailStopLink`'s own construction, copied.
+`test_verification.RideBack`'s, by inheritance with every inherited witness
+bound to `None` (`test_wired_worker.TheRideBackBlip`'s precedent), so only
+this module's witnesses are collected here. The opt-out's send and reads are
+`test_notice_page.EmailStopLink`'s, borrowed by name (`JourneyOne`'s
+precedent), over a campus this module builds as that class builds its own.
+The forced race is `EmailStopLink`'s own construction, copied.
 
 Fictional campus, seats and identities only (`example.edu`, `555-01xx`).
 """
@@ -651,20 +652,93 @@ class TheRideBackAsk(_AppRole, tv.RideBack):
 
 
 # ── the opt-out, and the notice page beside it ───────────────────────────
-class TheOptOut(_AppRole, tnp.EmailStopLink):
+class TheOptOut(_AppRole, unittest.TestCase):
     """`/stop-email/{token}` from the link the fake email wire sent, and
     the notice page from the link the fake SMS wire sent for the same
-    notice. The apparatus is `EmailStopLink`'s; its witnesses are not
-    collected here."""
+    notice. The send and its reads are `EmailStopLink`'s, borrowed by name;
+    the campus is its own, built here the way `EmailStopLink` builds it:
+    one Stop Hall per witness, two residents each."""
 
-    locals().update(dict.fromkeys(
-        name for name in vars(tnp.EmailStopLink) if name.startswith("test_")))
+    BASE = tnp.EmailStopLink.BASE
+    _send = tnp.EmailStopLink._send
+    _link = tnp.EmailStopLink._link
+    _stops = tnp.EmailStopLink._stops
+    _email_row = tnp.EmailStopLink._email_row
 
     @classmethod
     def setUpClass(cls):
-        super().setUpClass()
+        from datetime import datetime, timedelta, timezone
+        env = mock.patch.dict(os.environ, {
+            "SPINE_DATABASE_URL": db_util.DSN,
+            "SPINE_TENANT_ID": T1,
+            "SPINE_PAGE_BASE_URL": cls.BASE,
+        })
+        env.start()
+        cls.addClassCleanup(env.stop)
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        from fastapi.testclient import TestClient
+
         from packages.spine.api import app as api
         cls.api = api
+        cls.client = TestClient(api.app)
+        cls.addClassCleanup(cls.client.close)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
+        now = tnp.NOW
+        # `EmailStopLink`'s quiet window, six hours from now, so no notice
+        # here is held for the night (Q-31/Q-32 are not this module's)
+        quiet = (datetime.now(timezone.utc) + timedelta(hours=6)).strftime(
+            "%H")
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute("UPDATE spine.tenants SET timezone = 'UTC' "
+                        "WHERE tenant_id = %s", (T1,))
+            cur.execute("UPDATE spine.send_policy SET value = %s WHERE "
+                        "policy_key = 'quiet_hours'",
+                        (json.dumps({"start": f"{quiet}:00",
+                                     "end": f"{quiet}:01"}),))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (116)',"
+                "'2026-09-25','the key-link campus')", (tnp.RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (T1, tnp.RELEASE, ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"1112"}'))
+            for sfx in ("first", "only", "race"):
+                space = f"space-stop-{sfx}"
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,'space',%s,'asserted_fact',"
+                    "'{\"source_document\":\"plan.pdf\"}')",
+                    (T1, tnp.RELEASE, ontology, space, f"Stop Hall {sfx}"))
+                for who, phone in (("a", "+12015550150"),
+                                   ("b", "+12015550151")):
+                    ref = f"stop-{sfx}-{who}"
+                    cur.execute(
+                        "INSERT INTO spine.memberships (tenant_id, "
+                        "member_ref, entity_ref, relation, valid_from, "
+                        "source, as_of, mirrored_at) VALUES (%s,%s,%s,"
+                        "'residence',%s,'sis.housing',%s,%s)",
+                        (T1, ref, space, now - timedelta(days=30),
+                         now - timedelta(hours=1), now))
+                    for channel, endpoint in (("sms", phone),
+                                              ("email",
+                                               f"{ref}@example.edu")):
+                        cur.execute(
+                            "INSERT INTO spine.member_contacts (tenant_id, "
+                            "member_ref, channel, endpoint, source, as_of, "
+                            "mirrored_at) VALUES (%s,%s,%s,%s,"
+                            "'sis.contacts',%s,%s)",
+                            (T1, ref, channel, endpoint,
+                             now - timedelta(hours=1), now))
 
     def test_both_opt_out_pages_carry_the_six_and_one_stop_is_written(self):
         from packages.spine.notify.send import email_stop_token
