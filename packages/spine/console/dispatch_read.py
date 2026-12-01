@@ -18,6 +18,14 @@ the two ledgers a named human answers, surfaced together:
     Ordered by `ack_deadline` — the soonest-owed answer first, the stale
     detector's own reading order (`assign/store.py::stale_assignments`).
 
+  * every OPEN last-inch follow-up (`spine.restore_reach_tasks`, issues
+    #1041 and #560, DD-001) with the console seat that holds it
+    (`spine.last_inch_holders`, `notify/owed.py`), high need first, then the
+    longest open: the lane is where the holder finds the follow-ups that are
+    theirs. Ids, the holding's seat and its two instants only; the person,
+    the reason and the notice's owner stay on `/escalations`, where the
+    follow-up is closed.
+
 **NO MEMBER DATA ANYWHERE IN THIS READ, BY CONSTRUCTION.** A page is
 content-minimal by the lane's own law (0120: task and subject ids only —
 `member_ref` never enters the pages table at all), and `contact_ref` /
@@ -55,6 +63,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine.notify.owed import SEAT_HOLDS
 from packages.spine.page_retirement import open_page
 from packages.spine.tenancy import assert_session_tenant
 
@@ -131,6 +140,26 @@ JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id
 WHERE a.tenant_id = %(t)s AND r.tenant_id = %(t)s
   AND a.page_id = ANY(%(pages)s::uuid[])
 ORDER BY a.created_at, a.attempt_id
+"""
+
+
+# THE OPEN FOLLOW-UPS, the escalations read's own order (high need first,
+# then the longest open), `task_id` the stable final tiebreak. The holder is
+# the live holding's seat while that seat holds (`owed.SEAT_HOLDS`, the one
+# rule both reads use); the notice is LEFT-joined as `/escalations` joins it.
+# No member, no reason: this read stays person-free.
+_FOLLOW_UPS = """
+SELECT t.task_id, t.notice_id, n.card_id, h.holding_id,
+       CASE WHEN """ + SEAT_HOLDS + """ THEN h.holder_ref END,
+       h.assigned_at, h.ack_deadline
+FROM spine.restore_reach_tasks t
+LEFT JOIN spine.notices n
+       ON n.tenant_id = t.tenant_id AND n.notice_id = t.notice_id
+LEFT JOIN spine.last_inch_holders h
+       ON h.tenant_id = t.tenant_id AND h.task_id = t.task_id
+      AND h.ended_at IS NULL
+WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL
+ORDER BY t.high_need DESC, t.opened_at, t.task_id
 """
 
 
@@ -247,6 +276,36 @@ class DispatchAssignment(BaseModel):
     ack_deadline: datetime
 
 
+class DispatchFollowUp(BaseModel):
+    """One OPEN last-inch follow-up and the seat that holds it (DD-001).
+
+    `extra="forbid"`, as its siblings: the seven fields below are the whole
+    entry, and none of them is a person's.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: The follow-up's own id — the escalations list closes it by this id.
+    task_id: str
+    #: The notice whose reach it follows up.
+    notice_id: str
+    #: The card that notice rides on; None only when the notice does not
+    #: resolve (unreachable under 0091's foreign key, carried rather than
+    #: dropped, as `/escalations` carries it).
+    card_id: str | None
+    #: The live holding's id; None when no holding was written.
+    holding_id: str | None
+    #: The STAFF seat that holds it now; None when nobody does: no seat could
+    #: be named, or the seat named has left or is a shield seat. Listed, not
+    #: told: nothing here pages the seat.
+    held_by: str | None
+    #: When the live holding was named (the database's clock).
+    held_since: datetime | None
+    #: The live holding's acknowledgement deadline (no act acknowledges a
+    #: follow-up in this slice; the lane shows no acknowledgement state).
+    ack_due: datetime | None
+
+
 class DispatchRetired(BaseModel):
     """A page retired because a named human closed the item beneath it
     (#1066): it waits for nobody; never acknowledged."""
@@ -264,20 +323,25 @@ class DispatchRetired(BaseModel):
 
 
 class OpenDispatch(BaseModel):
-    """Both organs of the one lane. BOTH lists empty is §7.1's best state —
-    no page waiting, every assignment acknowledged — and the surface
-    alone keeps empty-because-empty distinct from empty-because-the-read-
-    failed (it never shows the calm sentence on a failed read)."""
+    """The organs of the one lane. EVERY waiting list empty (`pages`,
+    `assignments`, `follow_ups`) is §7.1's best state — no page waiting,
+    every assignment acknowledged, no follow-up open; `retired` waits for
+    nobody and does not count against it (#1066) — and the surface alone
+    keeps empty-because-empty distinct from empty-because-the-read-failed
+    (it never shows the calm sentence on a failed read)."""
 
     model_config = ConfigDict(extra="forbid")
 
     pages: list[DispatchPage]
     assignments: list[DispatchAssignment]
+    #: Every open last-inch follow-up, high need first (DD-001).
+    follow_ups: list[DispatchFollowUp]
     retired: list[DispatchRetired]
 
 
 def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
-    """The unanswered pages and unacknowledged assignments, together.
+    """The unanswered pages, unacknowledged assignments and open
+    follow-ups, together.
 
     Read-only; opens no transaction; never raises `LookupError` — this is a
     seat-scoped read like `read_escalations`, and its empty answer is a
@@ -301,6 +365,8 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                     created_at=created_at, observed_at=observed_at))
         cur.execute(_ASSIGNMENTS, {"t": tenant_id})
         assignment_rows = cur.fetchall()
+        cur.execute(_FOLLOW_UPS, {"t": tenant_id})
+        follow_up_rows = cur.fetchall()
         cur.execute(_RETIRED, {"t": tenant_id})
         retired_rows = cur.fetchall()
     return OpenDispatch(
@@ -332,4 +398,12 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 assignee_ref=assignee_ref, assigned_at=assigned_at,
                 ack_deadline=ack_deadline)
             for (assignment_id, card_id, assignee_ref, assigned_at,
-                 ack_deadline) in assignment_rows])
+                 ack_deadline) in assignment_rows],
+        follow_ups=[
+            DispatchFollowUp(
+                task_id=str(task_id), notice_id=str(notice_id),
+                card_id=None if card_id is None else str(card_id),
+                holding_id=None if holding_id is None else str(holding_id),
+                held_by=held_by, held_since=held_since, ack_due=ack_due)
+            for (task_id, notice_id, card_id, holding_id, held_by,
+                 held_since, ack_due) in follow_up_rows])

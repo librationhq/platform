@@ -208,6 +208,7 @@ import logging
 
 from psycopg.pq import TransactionStatus
 
+from packages.spine.notify import owed
 from packages.spine.notify.cascade import OVERRIDES_QUIET
 from packages.spine.notify.send import RESENDS_ON_AMBIGUITY
 from packages.spine.page_retirement import retire_for_subject
@@ -1155,6 +1156,15 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     standing — a re-sweep records that the worker ran, which is not a
     fact about a person.
 
+    **AND EACH TASK IT OPENS NAMES THE SEAT THAT HOLDS IT (issues #1041 and
+    #560, DD-001; `notify/owed.py`).** In the task's own transaction, after
+    the notice lock and the insert, inside a savepoint: one
+    `spine.last_inch_holders` row, and the seal carries its `holder`,
+    `basis`, `ack_window_minutes` and `ack_deadline`. A failure to name
+    rolls back the holding alone; the task and its seal still commit, and
+    `owed.hold_unheld`, run at the top of every call, names it later. A
+    named seat is listed, not told: paging it stays STAGED.
+
     **AND IT NO LONGER LETS ONE BROKEN RECORD DENY A CAMPUS (P2-2).**
     `_high_need`'s refusal used to raise out of `derive_unreached`
     wholesale, so one unclassifiable person on one notice meant NO task
@@ -1182,6 +1192,10 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
         raise ValueError(
             "open_restore_reach_tasks requires an idle AUTOCOMMIT connection: "
             "each task needs its own transaction and fresh closure reads")
+    # A follow-up nobody holds (none could be named at its opening, or its
+    # seat has left) is named on every call, before the early return below
+    # (DD-001; `owed.hold_unheld` never raises).
+    owed.hold_unheld(conn, tenant_id=tenant_id, notice_id=notice_id)
     unreached = derive_unreached(conn, tenant_id=tenant_id,
                                  notice_id=notice_id, errors=errors)
     if not unreached:
@@ -1237,6 +1251,24 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                      u["reason"], u["high_need"]))
                 row = cur.fetchone()
                 if row is not None:
+                    # THE SEAT THAT HOLDS IT (issues #1041/#560, DD-001):
+                    # named under the notice lock above, in a savepoint, so
+                    # a failure to name rolls back the holding alone and
+                    # the task and its seal still commit. Logged by notice
+                    # id, never a person; a later sweep names it.
+                    held = {}
+                    try:
+                        with conn.transaction():
+                            named = owed.hold(conn, cur, tenant_id=tenant_id,
+                                              task_id=str(row[0]),
+                                              notice_id=u["notice_id"])
+                        if named is not None:
+                            held = {k: named[k] for k in (
+                                "holder", "basis", "ack_window_minutes",
+                                "ack_deadline")}
+                    except Exception:  # noqa: BLE001 — never the task
+                        _LOG.warning("naming the seat that holds a follow-up "
+                                     "failed on notice %s", u["notice_id"])
                     cur.execute(
                         "INSERT INTO spine.event_staging (tenant_id, "
                         "card_id, literal, payload) VALUES "
@@ -1247,6 +1279,7 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                             "member_ref": u["member_ref"],
                             "reason": u["reason"],
                             "high_need": u["high_need"],
+                            **held,
                             # the machine opened it; a NAMED HUMAN
                             # enters when they resolve it, and that act
                             # seals its own `restore_reach.resolved`

@@ -57,7 +57,10 @@ function assignment(
 }
 
 function lane(over: Partial<OpenDispatch> = {}): OpenDispatch {
-  return { pages: [page()], assignments: [assignment()], retired: [], ...over }
+  return {
+    pages: [page()], assignments: [assignment()], follow_ups: [], retired: [],
+    ...over,
+  }
 }
 
 async function withDispatch(body: unknown, status = 200,
@@ -162,7 +165,7 @@ describe('§7.3 — a FAILED read is an amber admission, NEVER the calm', () => 
     const incomplete = page()
     delete (incomplete as Partial<DispatchPage>).manual_required_at
     const { container } = await withDispatch(
-      { pages: [incomplete], assignments: [], retired: [] })
+      { pages: [incomplete], assignments: [], follow_ups: [], retired: [] })
     await waitFor(() =>
       expect(container.textContent).toContain('answered with no record'))
     expect(container.querySelector('.esccard')).toBeNull()
@@ -191,7 +194,7 @@ describe('§7.3 — a FAILED read is an amber admission, NEVER the calm', () => 
 describe('§7.1 — the calm speaks only on a wholly empty success', () => {
   it('renders the calm sentence when BOTH lists are empty', async () => {
     const { container } = await withDispatch(
-      lane({ pages: [], assignments: [], retired: [] }))
+      lane({ pages: [], assignments: [], follow_ups: [], retired: [] }))
     await waitFor(() =>
       expect(container.querySelector('.esccalm')).toBeTruthy())
     expect(container.textContent).toContain('Nothing waits on this lane')
@@ -774,7 +777,7 @@ describe('a retired page is told as retired, and waits for nobody', () => {
 
   it('(c) a 200 with no retired array answered with no record', async () => {
     const { container } = await withDispatch(
-      { pages: [], assignments: [] })
+      { pages: [], assignments: [], follow_ups: [] })
     await waitFor(() =>
       expect(container.textContent).toContain(
         'the read answered with no record'))

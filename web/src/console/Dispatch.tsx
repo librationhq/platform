@@ -76,6 +76,18 @@ import {
 // fallbacks, and the section's aria label (counts grown by the 4AM
 // council's two acts, 2026-08-29 — the sheet's register grew with them).
 // Chrome, not wire words; none claims a person was told anything.
+//
+// **⚑ THE FOLLOW-UP ROWS' WORDS (issues 1041 and 560, DD-001's first
+// slice), build-authored and listed for the lane's sheet:** the three
+// kickers ("follow-up · held by you", "follow-up", "follow-up · nobody
+// holds it now"), the meta words (notice · task · → · held {age}), "listed
+// here until a seat holds it", "closed from the escalations list", the group
+// header "{n} follow-up(s) open", and the section's aria label, now
+// "Dispatch — pages, assignments and follow-ups". None says a seat was told,
+// paged or has acknowledged anything (ruling 302): a row names who holds it.
+// "Nobody holds it now" is true of every state the read serves `held_by:
+// null` for: no seat could be named, the seat named has left or is a shield
+// seat, or no holding is written yet (the next beat names one).
 
 /** The wire contract, mirroring `console/dispatch_read.py`'s models — typed
  *  so a field the read renames breaks this file rather than blanking the
@@ -99,6 +111,18 @@ export type DispatchAssignment = {
   assigned_at: string
   ack_deadline: string
 }
+/** One open last-inch follow-up and the seat that holds it
+ *  (`DispatchFollowUp`; issues 1041 and 560, DD-001). Ids, a STAFF seat and
+ *  two instants: never a person. */
+export type DispatchFollowUp = {
+  task_id: string
+  notice_id: string
+  card_id: string | null
+  holding_id: string | null
+  held_by: string | null
+  held_since: string | null
+  ack_due: string | null
+}
 /** A page retired by a named human's closing act (issue 1066): no act. */
 export type DispatchRetired = {
   page_id: string
@@ -112,7 +136,38 @@ export type DispatchRetired = {
 export type OpenDispatch = {
   pages: DispatchPage[]
   assignments: DispatchAssignment[]
+  follow_ups: DispatchFollowUp[]
   retired: DispatchRetired[]
+}
+
+/** THE STATES A FOLLOW-UP ROW IS SERVED IN — the read's contract
+ *  (`dispatch_read.py`, `_FOLLOW_UPS`), declared once, here, for the rows
+ *  and their tests:
+ *    `held`      a live holding whose seat holds it now (`holding_id` and
+ *                `held_by` both set);
+ *    `unheld`    a live holding whose seat does not hold it now: none could
+ *                be named, or the seat named has left or is a shield seat
+ *                (`holding_id` set, `held_by` null);
+ *    `unwritten` no holding written yet (both null).
+ *  A row in none of them (a newer read's shape this screen does not know)
+ *  is never guessed at: the gate below refuses the read whole. */
+export const FOLLOW_UP_STATES = ['held', 'unheld', 'unwritten'] as const
+export type FollowUpState = (typeof FOLLOW_UP_STATES)[number]
+
+const isText = (v: unknown): v is string => typeof v === 'string'
+const isTextOrNull = (v: unknown) => v === null || typeof v === 'string'
+
+/** Which declared state a served row is in, or null for none. Reads only
+ *  the declared fields, so a field a newer read adds changes nothing. */
+export function followUpState(f: DispatchFollowUp): FollowUpState | null {
+  if (typeof f !== 'object' || f === null) return null
+  if (!isText(f.task_id) || !isText(f.notice_id) ||
+      !isTextOrNull(f.card_id) || !isTextOrNull(f.held_since) ||
+      !isTextOrNull(f.ack_due)) return null
+  if (isText(f.holding_id) && isText(f.held_by)) return 'held'
+  if (isText(f.holding_id) && f.held_by === null) return 'unheld'
+  if (f.holding_id === null && f.held_by === null) return 'unwritten'
+  return null
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -850,6 +905,64 @@ function AssignmentRow(
   )
 }
 
+/** One open follow-up on the lane (DD-001's first slice): the seat that
+ *  holds it, marked when it is this seat (a label only: the server's record
+ *  names the holder, never this prop; handles are exact, so another letter
+ *  case is another seat), or said plainly when nobody holds it now. It
+ *  shows no acknowledgement state and offers no act: the
+ *  follow-up is closed from the escalations list, and the acknowledgement
+ *  arrives with its own act in a later slice. Nothing here says a seat was
+ *  told; a row names who holds it. */
+function FollowUpRow(
+  { f, state, seat }:
+  { f: DispatchFollowUp; state: FollowUpState; seat: Seat | null },
+) {
+  const mine = seat !== null && f.held_by !== null && f.held_by === seat.handle
+  return (
+    <div className="esc">
+      {/* ⚑ the three kickers. */}
+      <div className="esckick">{followUpKicker(state, mine)}</div>
+      <div className="escwho">{f.card_id !== null && f.card_id}</div>
+      <div className="escmeta">
+        {/* ⚑ the meta words: notice · task · → · held {age}. */}
+        {'notice '}
+        <span className="mono">{f.notice_id}</span>
+        {' · task '}
+        <span className="mono">{f.task_id}</span>
+        {f.held_by !== null ? (
+          <>
+            {' → '}
+            <span className="mono">{f.held_by}</span>
+            {f.held_since !== null && (
+              <>
+                {' · held '}
+                <span className="mono">{age(f.held_since)}</span>
+              </>
+            )}
+          </>
+        ) : (
+          // ⚑ the no-holder meta: true of `unheld` and `unwritten` alike.
+          ' · listed here until a seat holds it'
+        )}
+        {/* ⚑ the pointer to where it is closed. */}
+        {' · closed from the escalations list'}
+      </div>
+    </div>
+  )
+}
+
+/** The kicker for each declared state: a state added to `FOLLOW_UP_STATES`
+ *  does not compile here until its words are decided. */
+function followUpKicker(state: FollowUpState, mine: boolean): string {
+  switch (state) {
+    case 'held':
+      return mine ? 'follow-up · held by you' : 'follow-up'
+    case 'unheld':
+    case 'unwritten':
+      return 'follow-up · nobody holds it now'
+  }
+}
+
 export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
   const read = useConsoleRead()
   const [data, setData] = useState<OpenDispatch | null>(null)
@@ -894,9 +1007,11 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
         // ⚑ the read-fail fallback — the server's own `detail` first.
         throw new Error(detail || `the read failed (${r.status})`)
       })
-      // A 200 must carry the WHOLE contract — both arrays. A body that
-      // parses but is not that shape answered nothing in the contract;
-      // admit it rather than crash or blank (the siblings' falsy-200 law).
+      // A 200 must carry the WHOLE contract — all three arrays, and each
+      // follow-up in a state this screen declares. A body that parses but
+      // is not that shape answered nothing in the contract; admit it rather
+      // than crash, blank, or guess who holds a follow-up (the siblings'
+      // falsy-200 law).
       .then((got) => {
         if (!live) return
         const o = got as OpenDispatch
@@ -905,6 +1020,8 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
             (p.manual_required_at === null ||
              typeof p.manual_required_at === 'string'))
         if (pagesCarryManualState && Array.isArray(o.assignments) &&
+            Array.isArray(o.follow_ups) &&
+            o.follow_ups.every((f) => followUpState(f) !== null) &&
             Array.isArray(o.retired)) {
           setData(o)
         } else {
@@ -928,7 +1045,8 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
 
   return (
     // ⚑ the section's name to a screen-reader user.
-    <section className="dispatch" aria-label="Dispatch — pages and assignments">
+    <section className="dispatch"
+             aria-label="Dispatch — pages, assignments and follow-ups">
       {refused && (
         // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
         // calm: an unreadable lane reported as answered would be the false
@@ -939,9 +1057,12 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
         </p>
       )}
 
-      {data && data.pages.length === 0 && data.assignments.length === 0 && (
+      {data && data.pages.length === 0 && data.assignments.length === 0 &&
+        data.follow_ups.length === 0 && (
         // §7.1 — THE BEST STATE, only ever on a read that ANSWERED with
-        // both lists empty; true beside retired rows (issue 1066). ⚑
+        // all three waiting lists empty: no page waiting, every assignment
+        // acknowledged, no follow-up open; true beside retired rows
+        // (issue 1066). ⚑
         <p className="esccalm">
           Nothing waits on this lane — no page waits for an answer, and no
           assignment waits for an acknowledgement.
@@ -971,6 +1092,23 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
             <AssignmentRow key={a.assignment_id} a={a} seat={seat}
                            onActed={onActed} />
           ))}
+        </div>
+      )}
+
+      {data && data.follow_ups.length > 0 && (
+        <div className="card esccard">
+          {/* ⚑ */}
+          <div className="escwhat">
+            {`${data.follow_ups.length} follow-up`
+              + `${data.follow_ups.length === 1 ? '' : 's'} open`}
+          </div>
+          {data.follow_ups.map((f) => {
+            const state = followUpState(f)
+            // the gate admitted only declared states; never guess one
+            return state === null ? null : (
+              <FollowUpRow key={f.task_id} f={f} state={state} seat={seat} />
+            )
+          })}
         </div>
       )}
 

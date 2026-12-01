@@ -895,6 +895,103 @@ class UnconfiguredPostureTest(unittest.TestCase):
         self.assertIn("requires campus single sign-on", r2.json()["detail"])
 
 
+class TheConsoleSaysTheDoorsOwnRefusalTest(unittest.TestCase):
+    """**ISSUE 1111 — THE CONSOLE'S WITNESSES CARRY THE SERVER'S OWN BYTES.**
+
+    The console's sign-in now shows the login door's own sentence when the
+    latch closes it (503) and when the crossing retires it (410). Its table
+    (`web/src/console/ConsoleShell.test.tsx`) feeds those rows from ONE whole
+    literal each, `LATCH_REFUSAL` and `RETIREMENT`; this class holds the
+    server's constants EQUAL to them, so a server that drops a clause, or a
+    console witness that drifts from it, fails here. Beside the tie, the real
+    door is driven under the latch (every two of the three settings, and none)
+    and under the crossing: the status, no session cookie, and the detail
+    equal to the constant. Both refusals are raised before any connection
+    opens, so the database is not what these rows prove."""
+
+    SHELL_TEST = (pathlib.Path(__file__).resolve().parents[3]
+                  / "web" / "src" / "console" / "ConsoleShell.test.tsx")
+    SETTINGS = {"SPINE_OIDC_ISSUER": "https://idp.example.edu",
+                "SPINE_OIDC_CLIENT_ID": CLIENT_ID,
+                "SPINE_OIDC_CLIENT_SECRET": CLIENT_SECRET}
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = db_util.TENANT
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        OidcCrossingTest._unconfigure()
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+
+    @classmethod
+    def tearDownClass(cls):
+        db_util.stop_db()
+
+    def setUp(self):
+        self.client.cookies.clear()
+        OidcCrossingTest._unconfigure()
+        self.addCleanup(OidcCrossingTest._unconfigure)
+
+    def _literal(self, name: str) -> str:
+        """The ONE whole single-quoted literal `const <name> = '…'` in the
+        console's table: never a substring of the file."""
+        prefix = f"const {name} = '"
+        found = [line[len(prefix):-1]
+                 for line in self.SHELL_TEST.read_text(encoding="utf-8")
+                 .splitlines()
+                 if line.startswith(prefix) and line.endswith("'")
+                 and "'" not in line[len(prefix):-1]]
+        self.assertEqual(len(found), 1, f"{self.SHELL_TEST.name} must carry "
+                         f"exactly one `{prefix}…'` line; found {len(found)}")
+        return found[0]
+
+    def test_the_console_table_carries_the_doors_own_sentences(self):
+        from packages.spine.api import session
+        self.assertEqual(session._OIDC_MISCONFIGURED.status_code, 503)
+        self.assertEqual(session._OIDC_MISCONFIGURED.detail,
+                         self._literal("LATCH_REFUSAL"))
+        self.assertEqual(session._PASSWORD_RETIRED.status_code, 410)
+        self.assertEqual(session._PASSWORD_RETIRED.detail,
+                         self._literal("RETIREMENT"))
+
+    def _refused(self, status: int, detail: str) -> None:
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": "dean-rivera", "password": PW})
+        self.assertEqual(r.status_code, status, r.text)
+        self.assertEqual(r.json(), {"detail": detail})
+        self.assertNotIn(SESSION_COOKIE, r.cookies)
+        self.assertNotIn("set-cookie", r.headers)
+
+    def test_under_the_latch_the_door_answers_503_with_its_own_sentence(self):
+        from packages.spine.api import session
+        names = sorted(self.SETTINGS)
+        kept_sets = [tuple(n for n in names if n != lost) for lost in names]
+        kept_sets.append(())
+        for kept in kept_sets:
+            with self.subTest(kept=kept):
+                OidcCrossingTest._unconfigure()
+                self.client.cookies.clear()
+                os.environ["SPINE_OIDC_REQUIRED"] = "1"
+                for name in kept:
+                    os.environ[name] = self.SETTINGS[name]
+                self._refused(503, session._OIDC_MISCONFIGURED.detail)
+
+    def test_under_the_crossing_the_door_answers_410_with_its_own_sentence(self):
+        from packages.spine.api import session
+        for required in ("", "1"):
+            with self.subTest(required=required):
+                OidcCrossingTest._unconfigure()
+                self.client.cookies.clear()
+                os.environ.update(self.SETTINGS)
+                if required:
+                    os.environ["SPINE_OIDC_REQUIRED"] = required
+                self._refused(410, session._PASSWORD_RETIRED.detail)
+
+
 class IdTokenVerifierTest(unittest.TestCase):
     """The verifier's own arithmetic — no DB, no server, no app."""
 

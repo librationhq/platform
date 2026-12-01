@@ -957,7 +957,7 @@ const siblingReads = [
 function siblingBody(name: string) {
   if (name === 'escalations') return { escalations: [] }
   if (name === 'quarantine') return { quarantined: [] }
-  if (name === 'dispatch') return { pages: [], assignments: [], retired: [] }
+  if (name === 'dispatch') return { pages: [], assignments: [], follow_ups: [], retired: [] }
   if (name === 'holds') return { card_id: READ_CARD, overlay: 'none',
     live_overlays: [], unserved: [], in_flight: [], open_tasks: [],
     correction_holds: [], rest_holds: [] }
@@ -1410,4 +1410,685 @@ describe('a refused read is never shown as its panel\'s empty state', () => {
       vi.restoreAllMocks()
     }
   }, 30000)
+})
+
+
+// ============================================================================
+// ISSUE 1111 — THE SIGN-IN SAYS WHAT THE SERVER SAID. Under the latch
+// (`SPINE_OIDC_REQUIRED` with a partial provider) the server refuses every
+// password sign-in with a 503 and one plain sentence; the sign-in used to throw
+// that sentence away, say "could not be sent. Please try again." and leave the
+// closed door open. Every answer the login door can give, driven through the
+// production router, and each row asserted whole.
+// ============================================================================
+/** The latch's refusal, as the server words it (`session.py::
+ *  _OIDC_MISCONFIGURED`). ONE whole literal: `test_session_oidc.py` holds the
+ *  server's constant EQUAL to it, so a server that rewords it fails there. */
+const LATCH_REFUSAL = 'this deployment requires campus single sign-on, but its identity provider is not fully configured — sign-in is unavailable until an administrator completes it. No password fallback is offered while single sign-on is required, deliberately.'
+/** The retirement, as the server words it (`session.py::_PASSWORD_RETIRED`),
+ *  held to the server the same way. */
+const RETIREMENT = 'the sandbox password retired when this campus crossed to its identity provider (T1, founder ruling C3-1c, 2026-08-13). Sign in at /api/console/session/oidc/start — the seat is the same; only the proof of who you are moved.'
+/** The console's own words, each as on main: the anti-oracle refusal, the
+ *  generic failure, and the retirement's fallback. */
+const ANTI_ORACLE = 'The handle and password did not match an active seat.'
+const NOT_SENT = 'The sign-in could not be sent. Please try again.'
+const RETIRED_FALLBACK = 'This campus signs in through its identity provider.'
+/** A fictional sentence carrying markup: it must reach her as text. */
+const MARKUP = 'the fictional drill closed this door <b>on purpose</b> <img src=x onerror=alert(1)>'
+/** A fictional rate refusal: a sentence on a status the console has no words for. */
+const SLOWED = 'too many sign-ins from this fictional desk in one minute — wait, then try again'
+/** A validation 422's LIST, the shape `app.py`'s handler gives. */
+const LIST_DETAIL = [{ type: 'string_too_long', loc: ['body', 'handle'],
+  msg: 'String should have at most 64 characters', input: 'x', ctx: { max_length: 64 } }]
+
+/** The interactive things in the sign-in card, in order: what a mouse, Enter
+ *  or Tab could still reach. A paragraph that takes focus only from script
+ *  (`tabIndex={-1}`) is not one of them. */
+const FORM = ['form', 'input#op-handle', 'input#op-password', 'button:Sign in']
+const CROSSING = ['a:Sign in with your campus account->/api/console/session/oidc/start']
+function signInControls(): string[] {
+  const card = document.querySelector('.signin')
+  if (!card) return []
+  return [...card.querySelectorAll(
+    'form, input, button, a, select, textarea, [tabindex]:not([tabindex="-1"])',
+  )].map((el) => el.tagName === 'INPUT' ? `input#${el.id}`
+    : el.tagName === 'BUTTON' ? `button:${el.textContent}`
+    : el.tagName === 'A' ? `a:${el.textContent}->${el.getAttribute('href')}`
+    : el.tagName.toLowerCase())
+}
+
+/** Every paragraph of the card's `.refused` class, as `[role, text, children]`:
+ *  the children count is 0 for a sentence rendered as text. */
+function refusals(): [string | null, string | null, number][] {
+  return [...document.querySelectorAll('.signin .refused')].map(
+    (p) => [p.getAttribute('role'), p.textContent, p.children.length])
+}
+
+/** Where her focus is, named. */
+function focusIs(): string {
+  const at = document.activeElement
+  if (!at || at === document.body) return 'nowhere'
+  if (at.matches('.signin button')) return 'the button'
+  if (at.matches('.signin #op-handle')) return 'the handle field'
+  if (at.matches('.signin [role="status"]')) return `the sentence: ${at.textContent}`
+  if (at.matches('.signin [role="alert"]')) return 'the ended alert'
+  if (at.matches('a[href^="tel:"]')) return `the telephone link ${at.getAttribute('href')}`
+  return at.outerHTML.slice(0, 80)
+}
+
+/** A console signed out whose login door gives the answers the test hands
+ *  it, in order. `ends`: she was seated, and her session ends (the first
+ *  read is refused and the seam confirms), so the sign-in says so first. */
+function signInWorld(answers: (() => Promise<Response>)[], { ends = false } = {}) {
+  const world = { calls: [] as string[], seated: ends, ending: ends }
+  let n = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = String(input)
+    world.calls.push(url)
+    if (url.endsWith('/session/login')) {
+      return answers[n++]().then((r) => {
+        if (r.ok) world.seated = true
+        return r
+      })
+    }
+    if (url.endsWith('/session/whoami')) {
+      return Promise.resolve(world.seated
+        ? jsonResponse(OPERATOR) : jsonResponse({ detail: SEAM }, 401))
+    }
+    if (world.ending && url.endsWith('/escalations')) {
+      world.ending = false
+      world.seated = false
+      return Promise.resolve(jsonResponse({ detail: SEAM }, 401))
+    }
+    return Promise.resolve(calmAnswer(url))
+  })
+  return world
+}
+
+/** She types a fictional seat, puts focus on Sign in and presses it. */
+async function signIn() {
+  await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+  fireEvent.change(screen.getByLabelText('Operator handle'),
+                   { target: { value: OPERATOR.handle } })
+  fireEvent.change(screen.getByLabelText('Password'),
+                   { target: { value: 'fictional-test-password' } })
+  const button = screen.getByRole('button', { name: 'Sign in' })
+  button.focus()
+  fireEvent.click(button)
+  expect(button.textContent).toBe('Signing in…')
+}
+
+async function answered(world: { calls: string[] }, logins: number) {
+  await waitFor(() => expect(world.calls.filter((u) => u.endsWith('/session/login')))
+    .toHaveLength(logins))
+  await waitFor(() => expect(document.body.textContent).not.toContain('Signing in…'))
+  await act(async () => {})
+  await act(async () => {})
+}
+
+const whoamis = (world: { calls: string[] }) =>
+  world.calls.filter((u) => u.endsWith('/session/whoami')).length
+
+type Door = {
+  answer: () => Promise<Response>
+  said: string[]
+  controls: string[]
+  focus: string
+  seated?: true
+}
+const sentence = (s: string) => `the sentence: ${s}`
+const LOGIN_DOOR: [string, Door][] = [
+  ['200 signs her in, and the whoami refresh follows',
+   { answer: () => Promise.resolve(jsonResponse(OPERATOR)),
+     said: [], controls: [], focus: 'nowhere', seated: true }],
+  ['401: the console\'s own anti-oracle sentence, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
+     said: [ANTI_ORACLE], controls: FORM, focus: 'the button' }],
+  ['410 with the server\'s sentence: that sentence, the crossing, no form',
+   { answer: () => Promise.resolve(jsonResponse({ detail: RETIREMENT }, 410)),
+     said: [RETIREMENT], controls: CROSSING, focus: 'nowhere' }],
+  ['410 with a body that is not JSON: its fallback, the crossing, no form',
+   { answer: () => Promise.resolve(new Response('<html>gone</html>',
+       { status: 410, headers: { 'Content-Type': 'text/html' } })),
+     said: [RETIRED_FALLBACK], controls: CROSSING, focus: 'nowhere' }],
+  ['503 with the server\'s sentence: that sentence, no form, no crossing, focus on it',
+   { answer: () => Promise.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503)),
+     said: [LATCH_REFUSAL], controls: [], focus: sentence(LATCH_REFUSAL) }],
+  ['503 with a sentence holding markup: rendered as text',
+   { answer: () => Promise.resolve(jsonResponse({ detail: MARKUP }, 503)),
+     said: [MARKUP], controls: [], focus: sentence(MARKUP) }],
+  ['503 with an HTML body: the generic failure, the form stays',
+   { answer: () => Promise.resolve(new Response('<html><b>Service Unavailable</b></html>',
+       { status: 503, headers: { 'Content-Type': 'text/html' } })),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with a list detail: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: LIST_DETAIL }, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with an empty detail: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: '' }, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with a spaces-only detail: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: '   ' }, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with an invisible-only detail: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: '​  ' }, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with JSON null: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse(null, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['503 with a bare JSON string: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse(LATCH_REFUSAL, 503)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['422 with a list detail: the generic failure, the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: LIST_DETAIL }, 422)),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['429 with a string detail: that sentence, and the form stays',
+   { answer: () => Promise.resolve(jsonResponse({ detail: SLOWED }, 429)),
+     said: [SLOWED], controls: FORM, focus: 'the button' }],
+  ['500 with a text body: the generic failure, the form stays',
+   { answer: () => Promise.resolve(new Response('Internal Server Error', { status: 500 })),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+  ['a fetch that rejects: the generic failure, the form stays',
+   { answer: () => Promise.reject(new TypeError('Failed to fetch')),
+     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+]
+
+describe('issue 1111 — the sign-in says what the server said', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it.each(LOGIN_DOOR)('%s', async (_row, door) => {
+    const world = signInWorld([door.answer])
+    const view = await at('/console')
+    await signIn()
+    await answered(world, 1)
+    if (door.seated) {
+      await waitFor(() => expect(view.container.querySelector('.console .mast .meta')!
+        .textContent).toBe(OPERATOR.seat))
+    }
+    expect({
+      said: refusals(),
+      controls: signInControls(),
+      focus: focusIs(),
+      whoami: whoamis(world),
+      card: document.querySelector('.signin') !== null,
+    }).toEqual({
+      said: door.said.map((s) => ['status', s, 0]),
+      controls: door.controls,
+      focus: door.focus,
+      // the refresh that follows a sign-in is the ONLY second whoami: no
+      // refusal calls `onSignedIn`
+      whoami: door.seated ? 2 : 1,
+      card: !door.seated,
+    })
+  })
+
+  it('no earlier answer\'s words stand beside the next, or while it is sent', async () => {
+    const held = [deferredRead(), deferredRead(), deferredRead(), deferredRead()]
+    const world = signInWorld(held.map((d) => () => d.promise))
+    const view = await at('/console')
+    const steps: [() => void, [string | null, string | null, number][]][] = [
+      [() => held[0].resolve(jsonResponse({ detail: SLOWED }, 429)), [['status', SLOWED, 0]]],
+      [() => held[1].resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
+       [['status', ANTI_ORACLE, 0]]],
+      [() => held[2].reject(new TypeError('Failed to fetch')), [['status', NOT_SENT, 0]]],
+      [() => held[3].resolve(jsonResponse(OPERATOR)), []],
+    ]
+    for (const [i, [land, said]] of steps.entries()) {
+      await signIn()
+      expect(refusals()).toEqual([])
+      await act(async () => land())
+      await answered(world, i + 1)
+      expect(refusals()).toEqual(said)
+    }
+    await waitFor(() => expect(view.container.querySelector('.console .mast .meta')!
+      .textContent).toBe(OPERATOR.seat))
+    expect(whoamis(world)).toBe(2)
+  })
+
+  it('she went to the safety line\'s telephone link while it was sent: her focus stays there',
+     async () => {
+    const held = deferredRead()
+    const world = signInWorld([() => held.promise])
+    await at('/console')
+    await signIn()
+    const phone = screen.getByRole('note', { name: 'Emergency guidance' })
+      .querySelector<HTMLAnchorElement>('a[href="tel:555-0199"]')!
+    phone.focus()
+    expect(focusIs()).toBe('the telephone link tel:555-0199')
+    await act(async () => held.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503)))
+    await answered(world, 1)
+    expect(refusals()).toEqual([['status', LATCH_REFUSAL, 0]])
+    expect(signInControls()).toEqual([])
+    expect(focusIs()).toBe('the telephone link tel:555-0199')
+  })
+
+  it('focus she left INSIDE the card (on the ended alert) moves to the latch\'s sentence',
+     async () => {
+    const held = deferredRead()
+    const world = signInWorld([() => held.promise], { ends: true })
+    const view = await at('/console')
+    await expectSessionEnded(view.container)
+    await signIn()
+    screen.getByRole('alert').focus()
+    expect(focusIs()).toBe('the ended alert')
+    await act(async () => held.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503)))
+    await answered(world, 1)
+    expect(refusals()).toEqual([
+      ['alert', 'no operator signed in', 0], ['status', LATCH_REFUSAL, 0]])
+    expect(signInControls()).toEqual([])
+    expect(focusIs()).toBe(sentence(LATCH_REFUSAL))
+  })
+
+  it.each([
+    ['the latch\'s 503', LATCH_REFUSAL, 503, [], sentence(LATCH_REFUSAL)],
+    ['a 429', SLOWED, 429, FORM, 'the button'],
+  ] as const)('%s lands after her session ended: both are said, the ended alert first',
+              async (_how, detail, status, controls, focus) => {
+    const world = signInWorld(
+      [() => Promise.resolve(jsonResponse({ detail }, status))], { ends: true })
+    const view = await at('/console')
+    await expectSessionEnded(view.container)
+    await signIn()
+    await answered(world, 1)
+    expect(refusals()).toEqual([
+      ['alert', 'no operator signed in', 0], ['status', detail, 0]])
+    expect(signInControls()).toEqual(controls)
+    expect(focusIs()).toBe(focus)
+    expect(whoamis(world)).toBe(2)
+  })
+})
+
+
+// ============================================================================
+// ATTACK ON ISSUE 1111, round one (head 9149b9b8). A BLOCKING defect fails
+// plainly here; the witnesses at the end pass on the head and hold a rule the
+// change claims that its own tests would let go.
+// ============================================================================
+/** Details made only of characters Unicode names DEFAULT-IGNORABLE, which a
+ *  page renders as nothing. HANGUL FILLER (U+3164) is a letter by category,
+ *  and the variation selector (U+FE0F) and the grapheme joiner (U+034F) are
+ *  marks, so `hasVisibleCharacter` counts each as visible. */
+const IGNORABLE_ONLY: [string, string][] = [
+  ['HANGUL FILLER', 'ㅤ'],
+  ['a variation selector and a grapheme joiner', '️͏'],
+  ['HANGUL FILLER between spaces', ' ㅤ '],
+]
+
+describe('attack on issue 1111: an answer with no words never stands as a sentence', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  // The change claims: an empty or invisible-only detail keeps main's generic
+  // failure, and the form stays. A detail she cannot see, on a 503, left her a
+  // card with a blank sentence, focus on it, and no form and no link.
+  it.each([
+    ...IGNORABLE_ONLY.map(([name, detail]) => [`503, ${name}`, 503, detail] as const),
+    ['429, HANGUL FILLER', 429, 'ㅤ'] as const,
+  ])('%s: the generic failure, the form stays', async (_row, status, detail) => {
+    const world = signInWorld([() => Promise.resolve(jsonResponse({ detail }, status))])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', NOT_SENT, 0]], controls: FORM, focus: 'the button' })
+  })
+})
+
+describe('attack on issue 1111: the latch opened while her console stayed open', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  // The latch's own sentence says sign-in is unavailable UNTIL an administrator
+  // completes the configuration. She calls the administrator, the
+  // administrator completes it (the door's next answer signs her in), and she
+  // comes back to this tab. The card must still offer her some way to reach
+  // the door: on the head it offers nothing, and keeps saying sign-in is
+  // unavailable, until a browser reload nobody tells her about.
+  it('the administrator completed it and she came back to the tab: the sign-in offers her a way in',
+     async () => {
+    const world = signInWorld([
+      () => Promise.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503)),
+      () => Promise.resolve(jsonResponse(OPERATOR)),
+    ])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect(refusals()).toEqual([['status', LATCH_REFUSAL, 0]])
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await act(async () => {})
+    expect(signInControls(), 'the configuration is complete and the door would '
+      + 'sign her in, but nothing in the sign-in card can reach it').not.toEqual([])
+  })
+})
+
+/** A fictional sentence from something in front of the door. */
+const GATEWAY = 'the fictional gateway in front of this desk is restarting — wait a minute, then try again'
+
+describe('attack on issue 1111: witnesses that pass on the head', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  // The change claims: on any status other than the 503 that carries a
+  // sentence, the form stays. Its table holds that for the 429 alone, so a
+  // build that withdrew the form on every 5xx, or on every status but the 429,
+  // still passed every one of them.
+  it.each([[500], [502], [504], [400], [403]])(
+    '%s with a string detail: that sentence, and the form stays', async (status) => {
+    const world = signInWorld([() => Promise.resolve(jsonResponse({ detail: GATEWAY }, status))])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', GATEWAY, 0]], controls: FORM, focus: 'the button' })
+  })
+})
+
+
+// ============================================================================
+// ISSUE 1111, ROUND TWO — the cure of the two findings above.
+// ============================================================================
+/** Every code point of one Unicode class, read from the engine's own property
+ *  tables: all of them in the Basic Multilingual Plane, and the first and last
+ *  of each supplementary plane that has any (the supplementary planes hold
+ *  hundreds of thousands of unassigned and private-use points). `within`
+ *  narrows to one block's range. */
+function membersOf(property: RegExp, within: [number, number] = [0, 0x10ffff]): number[] {
+  const out: number[] = []
+  for (let plane = 0; plane <= 16; plane++) {
+    const lo = Math.max(plane * 0x10000, within[0])
+    const hi = Math.min(plane * 0x10000 + 0xffff, within[1])
+    const found: number[] = []
+    for (let cp = lo; cp <= hi; cp++) {
+      if (property.test(String.fromCodePoint(cp))) found.push(cp)
+    }
+    if (plane === 0) out.push(...found)
+    else if (found.length) out.push(found[0], found[found.length - 1])
+  }
+  return out
+}
+/** One string of code points. Surrogates are placed LOW first, so no high one
+ *  is ever followed by a low one and every surrogate stays alone. */
+function stringOf(points: number[]): string {
+  const lone = (cp: number) => cp >= 0xd800 && cp <= 0xdfff
+  const lows = points.filter((cp) => cp >= 0xdc00 && cp <= 0xdfff)
+  const highs = points.filter((cp) => cp >= 0xd800 && cp <= 0xdbff)
+  return [...lows, ...highs].map((cp) => String.fromCharCode(cp)).join('')
+    + points.filter((cp) => !lone(cp)).map((cp) => String.fromCodePoint(cp)).join('')
+}
+const DI = /\p{Default_Ignorable_Code_Point}/u
+/** The kinds of "no words", each read from Unicode's own properties: one row
+ *  per general category that puts nothing on the page by itself, the
+ *  default-ignorables block by block, every default-ignorable, and mixtures. */
+const NO_WORDS: [string, number[]][] = [
+  ['every control (Cc)', membersOf(/\p{Cc}/u)],
+  ['every format character (Cf)', membersOf(/\p{Cf}/u)],
+  ['every unassigned code point (Cn)', membersOf(/\p{Cn}/u)],
+  ['every private-use code point (Co)', membersOf(/\p{Co}/u)],
+  ['every surrogate, each alone (Cs)', membersOf(/\p{Cs}/u)],
+  ['every space separator (Zs)', membersOf(/\p{Zs}/u)],
+  ['every line separator (Zl)', membersOf(/\p{Zl}/u)],
+  ['every paragraph separator (Zp)', membersOf(/\p{Zp}/u)],
+  ['every nonspacing mark, alone (Mn)', membersOf(/\p{Mn}/u)],
+  ['every spacing mark, alone (Mc)', membersOf(/\p{Mc}/u)],
+  ['every enclosing mark, alone (Me)', membersOf(/\p{Me}/u)],
+  ['default-ignorables of Combining Diacritical Marks', membersOf(DI, [0x0300, 0x036f])],
+  ['default-ignorables of Hangul Jamo', membersOf(DI, [0x1100, 0x11ff])],
+  ['default-ignorables of Khmer', membersOf(DI, [0x1780, 0x17ff])],
+  ['default-ignorables of Mongolian', membersOf(DI, [0x1800, 0x18af])],
+  ['default-ignorables of General Punctuation', membersOf(DI, [0x2000, 0x206f])],
+  ['default-ignorables of Hangul Compatibility Jamo', membersOf(DI, [0x3130, 0x318f])],
+  ['default-ignorables of Variation Selectors', membersOf(DI, [0xfe00, 0xfe0f])],
+  ['default-ignorables of Arabic Presentation Forms-B', membersOf(DI, [0xfe70, 0xfeff])],
+  ['default-ignorables of Halfwidth and Fullwidth Forms', membersOf(DI, [0xff00, 0xffef])],
+  ['default-ignorables of Tags', membersOf(DI, [0xe0000, 0xe007f])],
+  ['default-ignorables of Variation Selectors Supplement', membersOf(DI, [0xe0100, 0xe01ef])],
+  ['every default-ignorable', membersOf(DI)],
+  ['a mark on a Hangul filler', [0x3164, 0x0301]],
+  ['one of each kind, mixed', [0x0007, 0x200b, 0x0378, 0xe000, 0xdc00, 0x3000, 0x2028,
+    0x2029, 0x0301, 0x0903, 0x20dd, 0x3164, 0xfe0f, 0x115f, 0xffa0, 0x034f]],
+  ['spaces, fillers and selectors, as a server might pad them',
+   [0x20, 0x3164, 0x20, 0xfe0f, 0x034f, 0xa0, 0x2060, 0x3000]],
+]
+
+describe('issue 1111, round two — a detail of nothing that shows is no sentence', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it('every kind of "no words" is read from the properties, and none is empty', () => {
+    expect(NO_WORDS.filter(([, points]) => points.length === 0).map(([kind]) => kind))
+      .toEqual([])
+    expect(new Set(NO_WORDS.map(([kind]) => kind)).size).toBe(NO_WORDS.length)
+  })
+
+  it.each(NO_WORDS.flatMap(([kind, points]) =>
+    [503, 429].map((status) => [`${status}, ${kind}`, status, stringOf(points)] as const)))(
+    '%s: the generic failure, and the form stays', async (_row, status, detail) => {
+      const world = signInWorld([() => Promise.resolve(jsonResponse({ detail }, status))])
+      await at('/console')
+      await signIn()
+      await answered(world, 1)
+      expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+        said: [['status', NOT_SENT, 0]], controls: FORM, focus: 'the button' })
+    })
+
+  // The other side of the line: words among the invisibles are still said.
+  const WORDED = 'the fictional door is closed​ — café ㅤstaff, see the administrator️'
+  it.each([
+    [503, [], sentence(WORDED)],
+    [429, FORM, 'the button'],
+  ] as const)('%s with words among marks and ignorables: those words are said', async (status, controls, focus) => {
+    const world = signInWorld([() => Promise.resolve(jsonResponse({ detail: WORDED }, status))])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', WORDED, 0]], controls, focus })
+  })
+})
+
+describe('issue 1111, round two — letters alone are words', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  // Every other worded detail in these tables also carries punctuation, which
+  // shows by itself; this one is letters and spaces only, so a predicate that
+  // stopped counting letters as showing is caught.
+  const LETTERS = 'the fictional door is closed for now'
+  it.each([
+    [503, [], sentence(LETTERS)],
+    [429, FORM, 'the button'],
+  ] as const)('%s with letters and spaces only: those words are said', async (status, controls, focus) => {
+    const world = signInWorld([() => Promise.resolve(jsonResponse({ detail: LETTERS }, status))])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', LETTERS, 0]], controls, focus })
+  })
+})
+
+/** She comes back to the tab: the window's focus, then the document visible. */
+async function backToTheTab() {
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await act(async () => {})
+}
+const LATCH_503 = () => Promise.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503))
+
+describe('issue 1111, round two — the closed door is asked again when she comes back', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it('the door still closed: coming back sends nothing, her press is told again and closed again',
+     async () => {
+    const world = signInWorld([LATCH_503, LATCH_503])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect(focusIs()).toBe(sentence(LATCH_REFUSAL))
+    const before = world.calls.length
+    await backToTheTab()
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs(),
+             sent: world.calls.length - before })
+      .toEqual({ said: [], controls: FORM, focus: 'the handle field', sent: 0 })
+    await backToTheTab()
+    expect(world.calls.length - before).toBe(0)
+    await signIn()
+    await answered(world, 2)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', LATCH_REFUSAL, 0]], controls: [], focus: sentence(LATCH_REFUSAL) })
+    const again = world.calls.length
+    await backToTheTab()
+    expect(signInControls()).toEqual(FORM)
+    expect(world.calls.length - again).toBe(0)
+    expect(world.calls.filter((u) => u.endsWith('/session/login'))).toHaveLength(2)
+    expect(whoamis(world)).toBe(1)
+  })
+
+  it('the door opened while she was away: her press signs her in', async () => {
+    const world = signInWorld([LATCH_503, () => Promise.resolve(jsonResponse(OPERATOR))])
+    const view = await at('/console')
+    await signIn()
+    await answered(world, 1)
+    await backToTheTab()
+    await signIn()
+    await answered(world, 2)
+    await waitFor(() => expect(view.container.querySelector('.console .mast .meta')!
+      .textContent).toBe(OPERATOR.seat))
+    expect(document.querySelector('.signin')).toBeNull()
+    expect(whoamis(world)).toBe(2)
+  })
+
+  it.each([
+    ['on the sentence, in the card', () => screen.getByRole('status').focus(), 'the handle field'],
+    ['nowhere', () => (document.activeElement as HTMLElement | null)?.blur(), 'the handle field'],
+    ['on the safety line\'s telephone link',
+     () => screen.getByRole('note', { name: 'Emergency guidance' })
+       .querySelector<HTMLAnchorElement>('a[href="tel:555-0199"]')!.focus(),
+     'the telephone link tel:555-0199'],
+  ] as const)('her focus %s when she comes back: it ends where the row says',
+                async (_where, put, focus) => {
+    const world = signInWorld([LATCH_503])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    put()
+    await backToTheTab()
+    expect({ controls: signInControls(), focus: focusIs() }).toEqual({ controls: FORM, focus })
+  })
+
+  it.each([
+    ['the window\'s focus', () => window.dispatchEvent(new Event('focus'))],
+    ['the document becoming visible', () => document.dispatchEvent(new Event('visibilitychange'))],
+  ] as const)('%s alone brings the form back, and sends nothing', async (_event, fire) => {
+    const world = signInWorld([LATCH_503])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    const before = world.calls.length
+    await act(async () => { fire() })
+    expect({ said: refusals(), controls: signInControls(), sent: world.calls.length - before })
+      .toEqual({ said: [], controls: FORM, sent: 0 })
+  })
+
+  it('leaving the tab (the document hidden) reopens nothing', async () => {
+    const world = signInWorld([LATCH_503])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    const was = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    try {
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect({ said: refusals(), controls: signInControls() })
+        .toEqual({ said: [['status', LATCH_REFUSAL, 0]], controls: [] })
+    } finally {
+      if (was) Object.defineProperty(document, 'visibilityState', was)
+      else delete (document as unknown as Record<string, unknown>).visibilityState
+    }
+  })
+
+  it.each([
+    ['a 429 with a sentence', () => Promise.resolve(jsonResponse({ detail: SLOWED }, 429)),
+     [['status', SLOWED, 0]], FORM],
+    ['a 401', () => Promise.resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
+     [['status', ANTI_ORACLE, 0]], FORM],
+    ['a 500 with a text body', () => Promise.resolve(new Response('Internal Server Error', { status: 500 })),
+     [['status', NOT_SENT, 0]], FORM],
+    ['a 410 with the server\'s sentence', () => Promise.resolve(jsonResponse({ detail: RETIREMENT }, 410)),
+     [['status', RETIREMENT, 0]], CROSSING],
+  ] as const)('%s: coming back to the tab changes nothing and sends nothing',
+              async (_row, answer, said, controls) => {
+    const world = signInWorld([answer])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    const focus = focusIs()
+    const before = world.calls.length
+    await backToTheTab()
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs(),
+             sent: world.calls.length - before })
+      .toEqual({ said, controls, focus, sent: 0 })
+  })
+
+  /** The `focus` and `visibilitychange` listeners standing on the window and
+   *  the document: every add since this call, less the matching removes. */
+  function listenerCount() {
+    const targets = [window, document].map((on) =>
+      [vi.spyOn(on, 'addEventListener'), vi.spyOn(on, 'removeEventListener')] as const)
+    const standing = (type: string) => targets.reduce((n, [add, remove]) => {
+      const removed = remove.mock.calls.filter(([t]) => t === type).map(([, fn]) => fn)
+      return n + add.mock.calls.filter(([t]) => t === type).filter(([, fn]) => {
+        const at = removed.indexOf(fn)
+        if (at !== -1) removed.splice(at, 1)
+        return at === -1
+      }).length
+    }, 0)
+    return () => ({ focus: standing('focus'), visibilitychange: standing('visibilitychange') })
+  }
+
+  it('no listener outlives a closed card: removed on reopening, on unmount, and once she is in',
+     async () => {
+    const count = listenerCount()
+    const world = signInWorld([LATCH_503, LATCH_503, () => Promise.resolve(jsonResponse(OPERATOR))])
+    const view = await at('/console')
+    const resting = count()
+    await signIn()
+    await answered(world, 1)
+    const closedOnce = count()
+    await backToTheTab()
+    const reopened = count()
+    await signIn()
+    await answered(world, 2)
+    const closedTwice = count()
+    await backToTheTab()
+    await signIn()
+    await answered(world, 3)
+    await waitFor(() => expect(view.container.querySelector('.console .mast .meta')!
+      .textContent).toBe(OPERATOR.seat))
+    const seated = count()
+    view.unmount()
+    const gone = count()
+    expect({ resting, closedOnce, reopened, closedTwice, seated, gone }).toEqual({
+      resting,
+      closedOnce: { focus: resting.focus + 1, visibilitychange: resting.visibilitychange + 1 },
+      reopened: resting,
+      closedTwice: { focus: resting.focus + 1, visibilitychange: resting.visibilitychange + 1 },
+      // the shell's own pair for a seated session, and nothing of the card's
+      seated: { focus: resting.focus + 1, visibilitychange: resting.visibilitychange + 1 },
+      gone: { focus: 0, visibilitychange: 0 },
+    })
+  })
+
+  it('a card closed and then unmounted leaves no listener behind', async () => {
+    const count = listenerCount()
+    const world = signInWorld([LATCH_503])
+    const view = await at('/console')
+    const resting = count()
+    await signIn()
+    await answered(world, 1)
+    expect(count()).toEqual(
+      { focus: resting.focus + 1, visibilitychange: resting.visibilitychange + 1 })
+    view.unmount()
+    expect(count()).toEqual({ focus: 0, visibilitychange: 0 })
+  })
 })
