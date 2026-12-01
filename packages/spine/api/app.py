@@ -900,6 +900,24 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
                              card_id=str(card_id))
 
 
+def _safety_line_elevated_on(conn: psycopg.Connection) -> bool:
+    """Read the durable provider breaker on the caller's existing connection
+    without opening any secondary DB connection. Runs inside a savepoint so
+    a read error never aborts an open caller transaction; fails toward open."""
+    try:
+        with conn.transaction():
+            provider = health_provider(conn)
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT opened_at IS NOT NULL FROM spine.provider_health "
+                    "WHERE provider = %s",
+                    (provider,))
+                row = cur.fetchone()
+        return bool(row[0]) if row else False
+    except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
+        return True
+
+
 class _OrdinaryWebOutcome(NamedTuple):
     response: ReportOut
     # The queue's internal locator lets a caller bind its own record in the
@@ -912,73 +930,115 @@ class _OrdinaryWebOutcome(NamedTuple):
 def create_report(body: ReportIn) -> ReportOut:
     if body.appeal is not None:
         return _appeal(body)
+    tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return _receive_ordinary_web_report(
-            conn, content_text=body.content_text, reporter_ref=body.reporter_ref,
-            occurred_at=body.occurred_at).response
+        outcome = _receive_ordinary_web_report(
+            conn, tenant_id=tenant_id,
+            content_text=body.content_text, reporter_ref=body.reporter_ref,
+            occurred_at=body.occurred_at, safety_line_elevated=False)
+    # §5.1a(iii): read the durable breaker after the admission transaction
+    # commits so no secondary connection opens while holding the intake
+    # transaction or tenant advisory lock.
+    elevated = _safety_line_elevated()
+    return outcome.response.model_copy(
+        update={"safety_line_elevated": elevated})
 
 
 def _receive_ordinary_web_report(
         conn: psycopg.Connection, *, content_text: str, reporter_ref: str | None,
-        occurred_at: datetime | None) -> _OrdinaryWebOutcome:
+        occurred_at: datetime | None, tenant_id: str | None = None,
+        safety_line_elevated: bool | None = None) -> _OrdinaryWebOutcome:
     """Admit validated ordinary web input on the caller's connection.
 
     A caller recording a reporting attempt can wrap this call and its record in
-    one database transaction. The public report route also handles appeals.
+    one database transaction (`with conn.transaction():`). Passing an
+    `autocommit=True` IDLE connection commits one self-contained transaction;
+    passing an `autocommit=False` IDLE connection is refused so writes are
+    never left silently uncommitted. The public report route also handles
+    appeals.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with conn.cursor() as cur:
-        cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                    (tenant_id,))
-    out = submit_report(
-        conn, tenant_id=tenant_id,
-        source_channel=MEMBER_WEB_CHANNEL,
-        reporter_ref=reporter_ref,
-        verification_tier=_witnessed_tier(),
-        content_text=content_text,
-        occurred_at=occurred_at,
-        provenance=_server_provenance())
-    # §5.1a(iii): does the surface elevate the 911 line? Read once — the
-    # breaker may have opened while the form was up. Fail-toward-open.
-    elevated = _safety_line_elevated()
-    if out["disposition"] == "overflowed":
-        # The §5.1a floor does NOT wait on the queue: an emergency
-        # phrasing still gets the deflection immediately, because the
-        # deflection is guidance to a person, not a record of work.
-        response = ReportOut(disposition="queued",
-                             emergency_redirect=tripwire_hit(content_text),
-                             safety_line_elevated=elevated)
-        return _OrdinaryWebOutcome(response, overflow_id=out["overflow_id"])
-    with conn.cursor() as cur:
-        # census R7: the overlay drives the member-facing
-        # emergency_redirect — scoped to the campus that took the report.
-        # The campus's flag rides the same statement: only a fictional
-        # campus is handed a receipt (ruling 144; SR-5).
-        cur.execute("SELECT c.overlay, t.synthetic FROM spine.cards c "
-                    "JOIN spine.tenants t ON t.tenant_id = c.tenant_id "
-                    "WHERE c.tenant_id = %s AND c.card_id = %s",
-                    (tenant_id, out["card_id"]))
-        overlay, synthetic = cur.fetchone()
-    receipt = None
-    if synthetic:
+    resolved_tenant = (
+        os.environ["SPINE_TENANT_ID"] if tenant_id is None else tenant_id)
+    in_tx = (conn.info.transaction_status
+             == psycopg.pq.TransactionStatus.INTRANS)
+    if not in_tx and not conn.autocommit:
+        raise ValueError(
+            "_receive_ordinary_web_report requires an active transaction "
+            "(with conn.transaction():) or an autocommit=True connection; "
+            "refusing an autocommit=False IDLE connection so admission "
+            "writes are never left silently uncommitted")
+
+    def _run() -> _OrdinaryWebOutcome:
+        with conn.cursor() as cur:
+            cur.execute("SELECT current_setting('app.tenant_id', true)")
+            existing = cur.fetchone()[0]
+            if existing:
+                # Refuse any cross-tenant mismatch instead of clobbering the
+                # caller's active RLS context mid-transaction.
+                assert_session_tenant(cur, resolved_tenant)
+            else:
+                # Transaction-local GUC only (is_local=true): never leaks at
+                # session scope after commit or rollback.
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                            (resolved_tenant,))
+                assert_session_tenant(cur, resolved_tenant)
+        out = submit_report(
+            conn, tenant_id=resolved_tenant,
+            source_channel=MEMBER_WEB_CHANNEL,
+            reporter_ref=reporter_ref,
+            verification_tier=_witnessed_tier(),
+            content_text=content_text,
+            occurred_at=occurred_at,
+            provenance=_server_provenance())
+        # §5.1a(iii): when no pre-computed posture was supplied, read the
+        # durable breaker on the caller's own connection inside a savepoint so
+        # no secondary DB connection opens while holding the caller's tx lock.
+        elevated = (_safety_line_elevated_on(conn)
+                    if safety_line_elevated is None
+                    else safety_line_elevated)
+        if out["disposition"] == "overflowed":
+            # The §5.1a floor does NOT wait on the queue: an emergency
+            # phrasing still gets the deflection immediately, because the
+            # deflection is guidance to a person, not a record of work.
+            response = ReportOut(disposition="queued",
+                                 emergency_redirect=tripwire_hit(content_text),
+                                 safety_line_elevated=elevated)
+            return _OrdinaryWebOutcome(response, overflow_id=out["overflow_id"])
+        with conn.cursor() as cur:
+            # census R7: the overlay drives the member-facing
+            # emergency_redirect — scoped to the campus that took the report.
+            # The campus's flag rides the same statement: only a fictional
+            # campus is handed a receipt (ruling 144; SR-5).
+            cur.execute("SELECT c.overlay, t.synthetic FROM spine.cards c "
+                        "JOIN spine.tenants t ON t.tenant_id = c.tenant_id "
+                        "WHERE c.tenant_id = %s AND c.card_id = %s",
+                        (resolved_tenant, out["card_id"]))
+            overlay, synthetic = cur.fetchone()
+        receipt = None
+        if synthetic:
+            try:
+                receipt = receipt_door.token(resolved_tenant, out["report_id"])
+            except Exception:  # noqa: BLE001 — the report is saved; never a 500
+                logging.getLogger(__name__).warning(
+                    "receipt door: a receipt could not be minted")
+        render_token = None
         try:
-            receipt = receipt_door.token(tenant_id, out["report_id"])
-        except Exception:  # noqa: BLE001 — the report is saved; never a 500
+            render_token = receipt_door.token(resolved_tenant, out["report_id"],
+                                              domain=_RENDER_DOMAIN)
+        except Exception:  # noqa: BLE001 — saved report and guidance still return
             logging.getLogger(__name__).warning(
-                "receipt door: a receipt could not be minted")
-    render_token = None
-    try:
-        render_token = receipt_door.token(tenant_id, out["report_id"],
-                                          domain=_RENDER_DOMAIN)
-    except Exception:  # noqa: BLE001 — saved report and guidance still return
-        logging.getLogger(__name__).warning(
-            "deflection: a render capability could not be minted")
-    response = ReportOut(disposition="admitted", card_id=out["card_id"],
-                         report_id=out["report_id"],
-                         emergency_redirect=(overlay == "engaged"),
-                         safety_line_elevated=elevated, receipt=receipt,
-                         render_token=render_token)
-    return _OrdinaryWebOutcome(response)
+                "deflection: a render capability could not be minted")
+        response = ReportOut(disposition="admitted", card_id=out["card_id"],
+                             report_id=out["report_id"],
+                             emergency_redirect=(overlay == "engaged"),
+                             safety_line_elevated=elevated, receipt=receipt,
+                             render_token=render_token)
+        return _OrdinaryWebOutcome(response)
+
+    if in_tx:
+        return _run()
+    with conn.transaction():
+        return _run()
 
 
 def _appeal(body: ReportIn) -> ReportOut:
