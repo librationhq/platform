@@ -45,8 +45,9 @@ a database container. Measure again on a new machine and replace these two numbe
   and has not answered a reminder sent at minute 10 (the trigger is mechanical, not your choice), the other
   programme's side-kick gives it; only if that one is silent too, an independent stand-in whose script was
   re-qualified and attacked by agents other than you. Never for a change with a migration, a floor test, a wall
-  path or an approval tier: those wait. You build the machine version (each test job publishes which commit and
-  tree it tested; the landing script reads that), so that the receipt can be retired by the founder's word.
+  path or an approval tier: those wait for the side-kick itself. You build the machine version (each test job
+  publishes which commit and tree it tested; the landing script reads that), so that the receipt can be
+  retired by the founder's word.
 - **The weekly page:** `road/weekly.py` writes it from GitHub and exits 1 when a tripwire fired.
 - **The monthly attack on the walls** (the law, section 9): you start it; nothing else does. A flag on an issue
   or a pull request is yours to answer before that work merges, or to bring to the founder: one that names the
@@ -55,6 +56,11 @@ a database container. Measure again on a new machine and replace these two numbe
 ## What reaches the founder
 
 - A wall (the law, section 2): one framed decision, your recommendation first.
+- A change that would loosen a rule: one weekly docket, giving for each what the rule caught, its measured cost,
+  how to undo the change, and a first and second recommendation (his answer 19 of 1 December 2026). No rule is
+  ever changed through a brief or a tool.
+- Changes under `road/`: in batches, each with a one-page sheet, three independent verdicts and a rehearsal,
+  until his two separately held identities exist (his answer 9 of 1 December 2026).
 - A reviewer's finding still disputed after one answer: the same. (A change that three rounds did not settle goes
   to the approver seat, on your proposal: `REVIEW.md`, Rounds.)
 - The weekly page: what merged, what was reverted, which landings still wait for their attack, how often he

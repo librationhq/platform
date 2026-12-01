@@ -26,9 +26,12 @@ strike" (decision 3 of his sitting that day, recorded on issue 563 in Buildout's
 - A change in an area he has ruled that keeps every protection a ruling gives and adds to it (more people
   reached, a tighter permission, an earlier page, one more human told) Buildout decides (his answer 5 of
   1 December 2026), recorded here as a numbered entry that quotes the ruling it extends, for him to strike. First
-  an independent reader certifies, in the entry, the ruling as he was shown it, and that for every class of
-  person nothing they are sent, asked, shown or owed becomes rarer, later or narrower or goes to someone new, and
-  that no new recipient, audience, data flow or refusal of a send is created. Anything else is a trade, and his.
+  an independent reader certifies, in the entry, the ruling as he was shown it; that for every class of person
+  nothing they are sent, asked, shown or owed becomes rarer, later or narrower or goes to someone new; that no
+  class is sent, asked or paged more often, or given a new duty, so that another is protected; and that no new
+  recipient, audience, data flow or refusal of a send is created. The certificate binds the examples above too:
+  a person not sent or told it before is a new recipient, even of a class already reached. Anything else is a
+  trade, and his.
 
 **Still his alone, and never decided here:** anything that narrows a ruled protection, changes a sentence he has
 seated, or trades one protected person against another (for example more pages for the on-call to protect a

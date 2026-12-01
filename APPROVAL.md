@@ -32,11 +32,16 @@ approval job's summary says so each time it judges.
    A green result on an older integration does not count.
 3. **One observation** of the changed behaviour through its actual entry point, with its limits said.
 4. **Rulings.** Each changed behaviour names the founder's ruling, or is recorded for him to strike under his
-   standing delegation. A change that needs a decision that delegation keeps his (`DELEGATED_DECISIONS.md`,
-   "Still his alone") and that he has not given is refused and goes to him as a question.
+   standing delegation. A change that needs a decision kept his (`3_Engineering.md`, section 9;
+   `DELEGATED_DECISIONS.md`, "Still his alone") and that he has not given is refused and goes to him as a
+   question. Kept his, whatever that list says: anything that narrows a ruled protection, changes a sentence he
+   has seated or trades one protected person against another, and in doubt whether it narrows; real people's
+   data; going live; money, accounts and paid services; keys and tokens; anything published or sent in
+   Libration's name; the Vision and the law.
    A change that narrows or withdraws a promise to a person waits for his own word (`3_Engineering.md`, section 9).
 5. **His words.** No sentence of his is seated, removed or reworded without his recorded word; a new one is marked
-   DRAFT.
+   DRAFT. A change to `PRODUCT_RULINGS.md` is never approved here: it waits for the founder's own approval (his
+   answer 20 of 1 December 2026).
 6. **No other wall is opened:** real people's data, going live, money and accounts, anything published or sent in
    Libration's name, keys and tokens, main's history, hold-close material, the Vision.
 7. **A change to a check** says what the check refused before that it accepts now, or that there is nothing; the

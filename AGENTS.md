@@ -51,9 +51,10 @@ Unsure whether a wall applies: it applies.
    with your tool's own wait; never a busy loop.
 7. A finding from the attacker arrives as a failing test, on your change or on a branch of its own. Make it pass,
    or send it back once with your reason. After three rounds, stop: the orchestrator proposes, and the approver
-   seat chooses a fourth round, a split or a redesign (`REVIEW.md`, Rounds; never a fifth round). When the
-   verdict is posted, add a line that names it to the pull request's description: that edit makes the `road`
-   check judge again.
+   seat chooses within thirty minutes a split, a redesign or, only when every remaining blocking finding has one
+   named cure, a fourth round by a reviewer who judged no earlier round (`REVIEW.md`, Rounds; never a fifth
+   round). When the verdict is posted, add a line that names it to the pull request's description: that edit
+   makes the `road` check judge again.
 
 Fictional data only (`example.edu`, `555-01xx`). Never print a key, and never a person's data: a finding about it names
 its class and its cure, never the value. Write evidence, not assurances: the command

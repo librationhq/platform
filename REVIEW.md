@@ -100,7 +100,7 @@ what narrows trust.
 | a migration | does it apply on a database that holds the previous one's rows; is it reversible or expand-contract? | schema defects found at landing |
 | a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? | never weaken a check to pass |
 | a guard, a scan or a parser is changed | can the input itself cause a pass, a skip or a default that admits? reach the behaviour from outside the guard | two readers once cleared a complete bypass of the checker they were reading |
-| a path named in an expected-failure mark, or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, the law's section 4 says when the mark may stand: run the marked test on the exact head, and probe its condition through every door the change adds or alters; a probe that reaches the defect by a new road blocks | a deferred defect must not outlive its reason |
+| a path named in an expected-failure mark, or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder, unless the law's section 4 lets the mark stand: run the marked test on the exact head and say whether it still fails for its own reason, and probe its condition through every door the change adds or alters; a probe that reaches the defect by a new road blocks | a deferred defect must not outlive its reason |
 | the change claims "every", "all" or "never" | count it over the whole population | claims true of the sample and false of the rest |
 | words about safety, consent, rights or a promise that a member reads | is it the founder's ratified wording, unchanged? | his words are his |
 
