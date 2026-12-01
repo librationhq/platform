@@ -61,6 +61,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from psycopg.pq import TransactionStatus
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.owed import SEAT_HOLDS
@@ -341,12 +342,25 @@ class OpenDispatch(BaseModel):
 
 def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
     """The unanswered pages, unacknowledged assignments and open
-    follow-ups, together.
+    follow-ups, together, and the retired pages a woken human may look for.
 
-    Read-only; opens no transaction; never raises `LookupError` — this is a
-    seat-scoped read like `read_escalations`, and its empty answer is a
-    truthful calm, not a missing record.
+    Read-only; never raises `LookupError` — this is a seat-scoped read like
+    `read_escalations`, and its empty answer is a truthful calm, not a
+    missing record. ONE SNAPSHOT (#1066): on an idle connection (the
+    route's) every list is read in one REPEATABLE READ, READ ONLY
+    transaction, so a page retired while the read runs is listed once, as
+    waiting or as retired, never both; a caller already in a transaction
+    reads in its own.
     """
+    if conn.info.transaction_status != TransactionStatus.IDLE:
+        return _read(conn, tenant_id=tenant_id)
+    with conn.transaction():
+        conn.execute(
+            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        return _read(conn, tenant_id=tenant_id)
+
+
+def _read(conn, *, tenant_id: str) -> OpenDispatch:
     with conn.cursor() as cur:
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW — the
         # tenancy tooth, first, the sibling reads' verbatim posture.

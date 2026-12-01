@@ -20,6 +20,12 @@ The failures named before the code, each with its witness below:
   F12 acknowledging a page closes the follow-up beneath it;
   F13 a manual path already owed is lost, or one never owed is admitted;
   F14 the retired row vanishes before the woken human looks, or never leaves;
+  F15 one read of the lane lists a page both waiting and retired;
+  G1  the role the product runs as re-points an open page of any kind at a
+      follow-up already closed, and so retires it;
+  G2  a page retires on a closed follow-up that was not a high-need one;
+  G3  a retired page's subject, card, seat, channel or send time moves;
+  G4  a session's search path changes what the guard and the belt read;
 plus tables over the product's own declarations (the subject kinds, the
 delivery phases, the attempt states, the slots and tries, the three ways a seat
 is addressed, every refusal a retired page gives).
@@ -27,8 +33,10 @@ is addressed, every refusal a retired page gives).
 Everything runs on a fictional campus (`test_living_loop`'s), through the
 report, approve, resolve, acknowledge, dispatch, manual-required and export
 routes and the worker's own beats. Race tests call the page lane's own beat
-functions on their own sessions and hold one order each by a lock the test
-holds, naming the statement each party waits in. Deadlines are aged earlier
+functions on their own sessions and hold one order each: the first party is
+held ON THE ROW, after its own write and before its commit, by a test trigger
+waiting on a lock the test holds; the second is seen waiting on that row, by
+the statement it waits in. Nothing depends on which waiter is woken first. Deadlines are aged earlier
 only, as the database owner, on the database clock; nothing sleeps.
 """
 import pathlib
@@ -89,6 +97,11 @@ NAMED = "a page is retired in a named human's name (issue #1066)"
 GROUNDS = ("a high-need page is retired only once its follow-up is closed, in "
            "the name of the human who closed it (issue #1066)")
 UNWIRED = "no closing act is wired for this kind yet (issue #1066)"
+BORN_WITH = ("a page keeps the subject, card, seat, channel and send time it "
+             "was born with (issue #1066)")
+AS_IT_STANDS = ("a page retires as it stands: its deadline, acknowledgement "
+                "and stale stamp do not move in the retiring update "
+                "(issue #1066)")
 BELT = ("a retired page is not delivered, escalated or moved: a named human "
         "closed its work (issue #1066)")
 
@@ -222,6 +235,24 @@ class _Campus(unittest.TestCase):
             paging.sweep_pages(self.conn, tenant_id=T1, window_at=BUSINESS)
             task, page = self._task_and_page(notice)
         return card, task, page
+
+    def _quiet_task(self):
+        """A high-need follow-up with no page yet."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        notice = assess_and_draft(
+            self.conn, tenant_id=T1, card_id=card, entities=[loop.HALL],
+            owner_ref=loop.DESK, now=loop.NOW)["notice_id"]
+        record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                        approver_ref=loop.SEAT, reason="fixture outage")
+        self._row(notice, WREN, "sms", "failed")
+        restore_reach.open_restore_reach_tasks(self.conn, tenant_id=T1,
+                                               notice_id=notice)
+        task, page = self._task_and_page(notice)
+        self.assertIsNone(page)
+        return notice, task
 
     def _task_and_page(self, notice):
         with self.conn.cursor() as cur:
@@ -754,21 +785,45 @@ class TheRaces(_Campus):
         self.assertIsNone(self._delivery(page))
         self.assertLessEqual(created, self._page_row(page)[2])
 
-    def _hold(self, sql, args):
-        holder = self._session(autocommit=False)
-        holder.execute(sql, args)
-        return holder
+    def _held_on_the_row(self, table, timing, when):
+        """Hold the FIRST party on the row it wrote: a test trigger, after
+        its own write to `table` (`timing`, filtered by `when`), waits on an
+        advisory lock the test holds, so that party's row lock stands until
+        the test lets it go. The product takes one-key advisory locks only;
+        this two-key one is the test's. Returns the release; the trigger is
+        dropped at cleanup (each class has its own database)."""
+        gate = self._session()
+        gate.execute("SELECT pg_advisory_lock(1066, 7)")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "CREATE OR REPLACE FUNCTION public.t1066_hold() RETURNS "
+                "trigger LANGUAGE plpgsql AS $$ BEGIN "
+                "PERFORM pg_advisory_xact_lock(1066, 7); RETURN NULL; END $$")
+            cur.execute(f"CREATE TRIGGER t1066_hold {timing} ON {table} "
+                        f"FOR EACH ROW WHEN ({when}) "
+                        "EXECUTE FUNCTION public.t1066_hold()")
+        self.addCleanup(self.conn.execute,
+                        f"DROP TRIGGER IF EXISTS t1066_hold ON {table}")
+        released = []
+
+        def release():
+            if not released:
+                released.append(True)
+                gate.execute("SELECT pg_advisory_unlock(1066, 7)")
+        self.addCleanup(release)
+        return release
 
     def test_F4a_a_retirement_queued_before_the_stale_arm_seals_nothing(self):
         card, task, page = self._quiet_page()
         self._age(page)
-        holder = self._hold("SELECT 1 FROM spine.pages WHERE page_id = %s "
-                            "FOR UPDATE", (page,))
+        release = self._held_on_the_row(
+            "spine.pages", "AFTER UPDATE",
+            "OLD.retired_by IS DISTINCT FROM NEW.retired_by")
         resolve = _Held(lambda: self._resolve(task))
         first = self._seen("%SET retired_by%", resolve)
         sweep = _Held(lambda: self._sweep(self._session()))
         second = self._seen("%SET stale_sealed_at%", sweep)
-        holder.rollback()
+        release()
         resolve.join()
         sweep.join()
         wire = Wire()
@@ -777,21 +832,23 @@ class TheRaces(_Campus):
         self.assertEqual([s for s in wire.sent if page in s[1]], [])
         self.assertIsNone(self._delivery(page))
         self.assertEqual(self._page_row(page)[3], RESOLVER)
-        self.assertIn("SET retired_by", first or "", "the resolve never waited")
+        self.assertIsNone(self._page_row(page)[5])
+        self.assertIn("SET retired_by", first or "", "the resolve was not held")
         self.assertIn("SET stale_sealed_at", second or "",
-                      "the stale arm never waited")
+                      "the stale arm never waited on the held row")
 
     def test_F4b_a_stale_arm_queued_before_the_retirement_wakes_no_backup(
             self):
         card, task, page = self._quiet_page()
         self._age(page)
-        holder = self._hold("SELECT 1 FROM spine.pages WHERE page_id = %s "
-                            "FOR UPDATE", (page,))
+        release = self._held_on_the_row(
+            "spine.pages", "AFTER UPDATE",
+            "OLD.stale_sealed_at IS DISTINCT FROM NEW.stale_sealed_at")
         sweep = _Held(lambda: self._sweep(self._session()))
         first = self._seen("%SET stale_sealed_at%", sweep)
         resolve = _Held(lambda: self._resolve(task))
         second = self._seen("%SET retired_by%", resolve)
-        holder.rollback()
+        release()
         sweep.join()
         resolve.join()
         self.assertEqual(self._staged(page, "page.stale_escalated"), 1)
@@ -803,54 +860,39 @@ class TheRaces(_Campus):
         self.assertEqual(row[3], RESOLVER)
         self.assertLessEqual(row[5], row[2])
         self.assertIn("SET stale_sealed_at", first or "",
-                      "the stale arm never waited")
-        self.assertIn("SET retired_by", second or "", "the resolve never waited")
-
-    def _quiet_task(self):
-        """A high-need follow-up with no page yet."""
-        with self.conn.cursor() as cur:
-            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
-                        "(%s,'triaged') RETURNING card_id", (T1,))
-            card = str(cur.fetchone()[0])
-        notice = assess_and_draft(
-            self.conn, tenant_id=T1, card_id=card, entities=[loop.HALL],
-            owner_ref=loop.DESK, now=loop.NOW)["notice_id"]
-        record_approval(self.conn, tenant_id=T1, notice_id=notice,
-                        approver_ref=loop.SEAT, reason="fixture outage")
-        self._row(notice, WREN, "sms", "failed")
-        restore_reach.open_restore_reach_tasks(self.conn, tenant_id=T1,
-                                               notice_id=notice)
-        task, page = self._task_and_page(notice)
-        self.assertIsNone(page)
-        return notice, task
+                      "the stale arm was not held")
+        self.assertIn("SET retired_by", second or "",
+                      "the resolve never waited on the held row")
 
     def test_F5a_no_page_is_born_for_a_follow_up_closed_under_it(self):
         notice, task = self._quiet_task()
-        holder = self._hold("SELECT 1 FROM spine.restore_reach_tasks WHERE "
-                            "task_id = %s FOR UPDATE", (task,))
+        release = self._held_on_the_row(
+            "spine.restore_reach_tasks", "AFTER UPDATE",
+            "OLD.resolved_at IS DISTINCT FROM NEW.resolved_at")
         resolve = _Held(lambda: self._resolve(task))
         first = self._seen("UPDATE spine.restore_reach_tasks SET resolved_at%", resolve)
         sweep = _Held(lambda: self._sweep(self._session()))
         second = self._seen("%FROM spine.restore_reach_tasks%FOR SHARE", sweep)
-        holder.rollback()
+        release()
         resolve.join()
         sweep.join()
         self.assertEqual(self._task_and_page(notice), (task, None))
         wire = Wire()
         self._deliver(wire)
         self.assertEqual(wire.sent, [])
-        self.assertIn("SET resolved_at", first or "", "the resolve never waited")
-        self.assertIn("FOR SHARE", second or "", "the high-need arm never waited")
+        self.assertIn("SET resolved_at", first or "", "the resolve was not held")
+        self.assertIn("FOR SHARE", second or "",
+                      "the high-need arm never waited on the held row")
 
     def test_F5b_a_page_born_first_is_retired_by_the_resolve_behind_it(self):
         notice, task = self._quiet_task()
-        holder = self._hold("SELECT 1 FROM spine.restore_reach_tasks WHERE "
-                            "task_id = %s FOR UPDATE", (task,))
+        release = self._held_on_the_row(
+            "spine.pages", "AFTER INSERT", f"NEW.subject_kind = '{KIND}'")
         sweep = _Held(lambda: self._sweep(self._session()))
-        first = self._seen("%FROM spine.restore_reach_tasks%FOR SHARE", sweep)
+        first = self._seen("%INSERT INTO spine.pages%", sweep)
         resolve = _Held(lambda: self._resolve(task))
         second = self._seen("UPDATE spine.restore_reach_tasks SET resolved_at%", resolve)
-        holder.rollback()
+        release()
         sweep.join()
         resolve.join()
         _, page = self._task_and_page(notice)
@@ -860,8 +902,45 @@ class TheRaces(_Campus):
         wire = Wire()
         self._deliver(wire)
         self.assertEqual([s for s in wire.sent if page in s[1]], [])
-        self.assertIn("FOR SHARE", first or "", "the high-need arm never waited")
-        self.assertIn("SET resolved_at", second or "", "the resolve never waited")
+        self.assertIn("INSERT INTO spine.pages", first or "",
+                      "the high-need arm was not held")
+        self.assertIn("SET resolved_at", second or "",
+                      "the resolve never waited on the held row")
+
+    def test_F15_one_read_lists_a_page_waiting_or_retired_never_both(self):
+        """The lane's read is one snapshot: a page retired while the read is
+        between its lists is listed once, as the read's moment saw it. The
+        read is held between its waiting pages and its retired ones by a
+        lock the test takes on the delivery attempts table (which the
+        resolve does not touch); the resolve commits in between."""
+        from fastapi.testclient import TestClient
+        card, task, page = self._quiet_page()
+        self._deliver(Wire())       # an attempt: retired, it is listed
+        reader = TestClient(self.client.app)
+        r = reader.post("/api/console/session/login",
+                        json={"handle": loop.SEAT, "password": loop.PW})
+        self.assertEqual(r.status_code, 200, r.text)
+        locker = self._session(autocommit=False)
+        locker.execute("LOCK TABLE spine.page_delivery_attempts IN ACCESS "
+                       "EXCLUSIVE MODE")
+        try:
+            read = _Held(lambda: reader.get("/api/console/dispatch"))
+            seen = self._seen("%FROM spine.page_delivery_attempts%", read)
+            resolve = _Held(lambda: self._resolve(task))
+            resolve.join()
+        finally:
+            locker.rollback()
+        body = read.join().json()
+        listed = ([p["page_id"] for p in body["pages"]].count(page),
+                  [x["page_id"] for x in body["retired"]].count(page))
+        self.assertEqual(listed, (1, 0),
+                         "one read listed the page as of two moments")
+        self.assertIn("page_delivery_attempts", seen or "",
+                      "the read was never held between its lists")
+        after = self._lane()
+        self.assertEqual(
+            ([p["page_id"] for p in after["pages"]].count(page),
+             [x["page_id"] for x in after["retired"]].count(page)), (0, 1))
 
     def test_F9_the_worker_dies_between_intent_and_send(self):
         card, task, page = self._quiet_page()
@@ -1062,7 +1141,10 @@ class TheTables(_Campus):
              "= %s WHERE page_id = %s", (RESOLVER, ACT, acked)),
             (NAMED, "UPDATE spine.pages SET retired_by = ' ', retired_act "
              "= %s WHERE page_id = %s", (ACT, open_page)),
-            (UNWIRED, "UPDATE spine.pages SET retired_by = %s, retired_act "
+            # another kind's retirement by changing the page's kind: its
+            # identity is refused first (the kinds' own grounds are the
+            # table above)
+            (BORN_WITH, "UPDATE spine.pages SET retired_by = %s, retired_act "
              "= 'escalation.stale_resolved', subject_kind = "
              "'escalation_task' WHERE page_id = %s", (RESOLVER, open_page)),
         ]
@@ -1207,6 +1289,245 @@ class TheTables(_Campus):
                                             page_id=page, actor_ref=seat)
                 self.assertEqual(str(said.exception), RETIRED_SENTENCE)
         self.assertEqual(self._staged(page, "page.acknowledged"), 0)
+
+
+#: Each column of `spine.pages`, and what moving it ALONE tells the role the
+#: product runs as on a RETIRED page (None: admitted). Read against the
+#: catalog's own list of columns: a column added later fails the table until
+#: someone decides its row.
+ON_RETIRED = {
+    "page_id": BORN_WITH, "tenant_id": BORN_WITH, "subject_kind": BORN_WITH,
+    "subject_id": BORN_WITH, "card_id": BORN_WITH, "contact_ref": BORN_WITH,
+    "channel": BORN_WITH, "sent_at": BORN_WITH,
+    "ack_deadline": None,
+    "acked_at": STAYS, "acked_by": STAYS, "stale_sealed_at": STAYS,
+    "retired_at": STAYS, "retired_by": STAYS, "retired_act": STAYS,
+}
+#: A new value for a column, by its catalog type.
+MOVED = {
+    "uuid": "gen_random_uuid()",
+    "text": "COALESCE({c}, '') || '-moved'",
+    "timestamp with time zone": "COALESCE({c}, now()) - interval '1 minute'",
+}
+
+
+class TheAppsRole(_Campus):
+    """The guard and the belt, as the role the product runs as (`spine_app`:
+    no superuser, no RLS bypass, `spine.pages` under forced row security),
+    through SQL: no product door writes a page's subject, its identity or
+    its retirement other than the resolve, so only a direct statement can
+    reach these. Each in one owner transaction, rolled back."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls._campus()
+
+    def setUp(self):
+        self._roster(WITH_BACKUP)
+
+    def _txn(self):
+        conn = psycopg.connect(db_util.DSN)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        return conn
+
+    def _as_app(self, conn):
+        conn.execute("SET LOCAL ROLE spine_app")
+        self.assertEqual(conn.execute(
+            "SELECT current_user::text, r.rolsuper, r.rolbypassrls, "
+            "c.relrowsecurity, c.relforcerowsecurity FROM pg_roles r, "
+            "pg_class c WHERE r.rolname = current_user "
+            "AND c.oid = 'spine.pages'::regclass").fetchone(),
+            ("spine_app", False, False, True, True))
+
+    _refused = TheTables._refused
+
+    def _closed_task(self):
+        """A high-need follow-up closed by RESOLVER through the route, with
+        no page (so nothing was retired)."""
+        _, task = self._quiet_task()
+        self._resolve(task)
+        return task
+
+    def test_G1_the_apps_role_re_points_no_page_at_closed_work(self):
+        """Every page kind the schema declares: an open page re-pointed at
+        a follow-up already closed (with its retirement in the same
+        statement, or before it) is refused, and nothing retires."""
+        closed = self._closed_task()
+        _, kinds = catalog.closed_vocabulary(self.conn, "spine.pages",
+                                             "subject_kind")
+        conn = self._txn()
+        conn.execute("ALTER TABLE spine.pages DISABLE TRIGGER USER")
+        pages = {kind: conn.execute(
+            "INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
+            "contact_ref, channel, ack_deadline) VALUES (%s, %s, "
+            "gen_random_uuid(), %s, 'seam', now() + interval '1 hour') "
+            "RETURNING page_id", (T1, kind, ONCALL)).fetchone()[0]
+            for kind in sorted(kinds)}
+        conn.execute("ALTER TABLE spine.pages ENABLE TRIGGER USER")
+        self._as_app(conn)
+        for kind in sorted(kinds):
+            with self.subTest(kind=kind, how="with its retirement"):
+                self.assertEqual(self._refused(
+                    conn, "UPDATE spine.pages SET subject_kind = %s, "
+                    "subject_id = %s, retired_by = %s, retired_act = %s "
+                    "WHERE page_id = %s",
+                    (KIND, closed, RESOLVER, ACT, pages[kind])), BORN_WITH)
+            with self.subTest(kind=kind, how="before its retirement"):
+                self.assertEqual(self._refused(
+                    conn, "UPDATE spine.pages SET subject_kind = %s, "
+                    "subject_id = %s WHERE page_id = %s",
+                    (KIND, closed, pages[kind])), BORN_WITH)
+        self.assertEqual(conn.execute(
+            "SELECT count(*) FROM spine.pages WHERE page_id = ANY(%s) "
+            "AND retired_at IS NOT NULL", (list(pages.values()),)).fetchone(),
+            (0,))
+        conn.rollback()
+
+    def test_G2_only_a_closed_HIGH_NEED_follow_up_grounds_its_page(self):
+        """Two closed follow-ups, one high-need and one not, each with a
+        page of the high-need kind written as the app's role: the first
+        retires in its closer's name, the second is refused."""
+        lawful = self._closed_task()
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        notice = assess_and_draft(
+            self.conn, tenant_id=T1, card_id=card, entities=[loop.HALL],
+            owner_ref=loop.DESK, now=loop.NOW)["notice_id"]
+        record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                        approver_ref=loop.SEAT, reason="fixture outage")
+        self._row(notice, loop.OKAFOR, "sms", "failed")
+        restore_reach.open_restore_reach_tasks(self.conn, tenant_id=T1,
+                                               notice_id=notice)
+        [(ordinary, high_need)] = self.conn.execute(
+            "SELECT task_id, high_need FROM spine.restore_reach_tasks "
+            "WHERE tenant_id = %s AND notice_id = %s AND member_ref = %s",
+            (T1, notice, loop.OKAFOR)).fetchall()
+        self.assertFalse(high_need)
+        self._resolve(str(ordinary))
+        conn = self._txn()
+        self._as_app(conn)
+        for task, said in ((lawful, None), (str(ordinary), GROUNDS)):
+            with self.subTest(high_need=said is None):
+                page = conn.execute(
+                    "INSERT INTO spine.pages (tenant_id, subject_kind, "
+                    "subject_id, contact_ref, channel, ack_deadline) VALUES "
+                    "(%s, %s, %s, %s, 'seam', now() + interval '1 hour') "
+                    "RETURNING page_id", (T1, KIND, task, ONCALL)).fetchone()[0]
+                self.assertEqual(self._refused(
+                    conn, "UPDATE spine.pages SET retired_by = %s, "
+                    "retired_act = %s WHERE page_id = %s",
+                    (RESOLVER, ACT, page)), said)
+        conn.rollback()
+
+    def test_G3_a_retired_page_keeps_what_it_was_born_with(self):
+        """Every column of `spine.pages`, moved alone by the app's role: on
+        a retired page only its deadline moves; on an open page its
+        identity does not move, and the rest is not refused as identity."""
+        _, _, retired = TheTables._retired_page(self)
+        _, _, open_ = self._quiet_page()
+        columns = dict(self.conn.execute(
+            "SELECT column_name::text, data_type::text FROM "
+            "information_schema.columns WHERE table_schema = 'spine' "
+            "AND table_name = 'pages'").fetchall())
+        self.assertEqual(set(columns), set(ON_RETIRED))
+        conn = self._txn()
+        self._as_app(conn)
+        for column, kind in sorted(columns.items()):
+            sql = (f"UPDATE spine.pages SET {column} = "
+                   + MOVED[kind].format(c=column) + " WHERE page_id = %s")
+            with self.subTest(column=column, page="retired"):
+                self.assertEqual(self._refused(conn, sql, (retired,)),
+                                 ON_RETIRED[column])
+            with self.subTest(column=column, page="open"):
+                said = self._refused(conn, sql, (open_,))
+                if ON_RETIRED[column] == BORN_WITH:
+                    self.assertEqual(said, BORN_WITH)
+                else:
+                    self.assertNotEqual(said, BORN_WITH)
+        # the retiring statement moves the retirement and nothing else
+        _, task = self._quiet_task()
+        conn.rollback()
+        conn = self._txn()
+        page = conn.execute(
+            "INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
+            "contact_ref, channel, ack_deadline) VALUES (%s, %s, %s, %s, "
+            "'seam', now() - interval '1 minute') RETURNING page_id",
+            (T1, KIND, task, ONCALL)).fetchone()[0]
+        conn.execute("UPDATE spine.restore_reach_tasks SET resolved_at = "
+                     "now(), resolved_by = %s, resolved_reason = 'r' WHERE "
+                     "task_id = %s", (RESOLVER, task))
+        self._as_app(conn)
+        retire = ("UPDATE spine.pages SET retired_by = %s, retired_act = %s"
+                  "{also} WHERE page_id = %s")
+        for also in (", stale_sealed_at = now()",
+                     ", ack_deadline = now() + interval '1 hour'"):
+            with self.subTest(also=also):
+                self.assertEqual(self._refused(
+                    conn, retire.format(also=also), (RESOLVER, ACT, page)),
+                    AS_IT_STANDS)
+        self.assertIsNone(self._refused(
+            conn, retire.format(also=""), (RESOLVER, ACT, page)))
+        conn.rollback()
+
+    def test_G4_the_session_search_path_changes_nothing_the_guards_read(self):
+        """Shadow `=` operators and a shadow clock, in schemas the test makes
+        (the app's role holds no CREATE on any schema here; the pin keeps
+        the guards from depending on that), first on the app's search path.
+        The guard still asks its grounds and stamps the catalog's clock;
+        the belt still finds the retired page."""
+        _, _, retired = TheTables._retired_page(self)
+        _, _, open_ = self._quiet_page()
+        _, task = self._quiet_task()
+        conn = self._txn()
+        for schema, answer in (("t1066_yes", "true"), ("t1066_no", "false")):
+            conn.execute(f"CREATE SCHEMA {schema}")
+            for t in ("uuid", "text"):
+                conn.execute(
+                    f"CREATE FUNCTION {schema}.eq_{t}({t}, {t}) RETURNS "
+                    f"boolean LANGUAGE sql IMMUTABLE AS 'SELECT {answer}'")
+                conn.execute(
+                    f"CREATE OPERATOR {schema}.= (LEFTARG = {t}, RIGHTARG = "
+                    f"{t}, FUNCTION = {schema}.eq_{t})")
+            conn.execute(
+                f"CREATE FUNCTION {schema}.clock_timestamp() RETURNS "
+                "timestamptz LANGUAGE sql AS "
+                "$$ SELECT '2000-01-01 00:00:00+00'::timestamptz $$")
+            conn.execute(f"GRANT USAGE ON SCHEMA {schema} TO spine_app")
+        page = conn.execute(
+            "INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
+            "contact_ref, channel, ack_deadline) VALUES (%s, %s, %s, %s, "
+            "'seam', now() + interval '1 hour') RETURNING page_id",
+            (T1, KIND, task, ONCALL)).fetchone()[0]
+        conn.execute("UPDATE spine.restore_reach_tasks SET resolved_at = "
+                     "now(), resolved_by = %s, resolved_reason = 'r' WHERE "
+                     "task_id = %s", (RESOLVER, task))
+        self._as_app(conn)
+        retire = ("UPDATE spine.pages SET retired_by = %s, retired_act = %s "
+                  "WHERE page_id OPERATOR(pg_catalog.=) %s")
+        conn.execute("SET LOCAL search_path = t1066_yes, pg_catalog")
+        # (a) every `=` true: an open follow-up's page still has no grounds
+        self.assertEqual(self._refused(conn, retire, (RESOLVER, ACT, open_)),
+                         GROUNDS)
+        # (b) a lawful retirement is stamped on the catalog's clock
+        conn.execute(retire, (RESOLVER, ACT, page))
+        stamped = conn.execute(
+            "SELECT retired_at > pg_catalog.now() - interval '1 day' FROM "
+            "spine.pages WHERE page_id OPERATOR(pg_catalog.=) %s",
+            (page,)).fetchone()
+        self.assertEqual(stamped, (True,), "the guard read a shadow clock")
+        # (c) every `=` false: the belt still finds the retired page
+        conn.execute("SET LOCAL search_path = t1066_no, pg_catalog")
+        self.assertEqual(self._refused(
+            conn, "INSERT INTO spine.page_delivery_attempts (tenant_id, "
+            "attempt_id, page_id, slot, try_no, roster_revision, client_ref, "
+            "wire, state, lease_token, lease_until) SELECT %s, a, %s, "
+            "'backup', 2, 1, a, 'fake', 'submitting', NULL, NULL FROM "
+            "gen_random_uuid() a", (T1, retired)), BELT)
+        conn.rollback()
 
 
 if __name__ == "__main__":
