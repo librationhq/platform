@@ -1122,32 +1122,64 @@ class OneClosedCardDoesNotStopTheSweep(unittest.TestCase):
 
     # ── 11. A CLOSED CONNECTION IS THE WORLD, NOT A CARD ─────────────────
     def test_11_a_connection_CLOSED_mid_arm_is_reraised_and_nothing_more_tried(self):
-        """The sweep's backend is terminated as it reaches its first card:
-        the sweep raises `OperationalError` at once, never its partial
-        report, and tries no other card."""
+        """The sweep's backend is terminated (a) as the sweep reaches its
+        first card and (b) after the tenancy guard, before the first arm
+        reads. Each time the sweep raises `OperationalError` at once, never
+        its partial report, and opens no further transaction on the dead
+        connection: no other card, no other arm."""
         t = self._campus()
         cards = [self._waiting(t), self._waiting(t)]
-        conn = self._fresh(t)
-        pid = conn.info.backend_pid
-        real_open = escalation.open_task
-        calls = []
+        real_open, real_guard = escalation.open_task, escalation.assert_session_tenant
 
-        def open_task(cur, **kw):
-            calls.append(kw["card_id"])
-            if len(calls) == 1:
-                self.conn.execute("SELECT pg_terminate_backend(%s)", (pid,))
-                self._wait_gone([pid])
-            return real_open(cur, **kw)
-        with mock.patch.object(escalation, "open_task", open_task):
-            with self.assertRaises(psycopg.OperationalError) as caught:
-                escalation.sweep_stale(conn, tenant_id=t)
-        self.assertNotIsInstance(caught.exception,
-                                 escalation.StaleSweepPartial)
-        self.assertTrue(conn.closed)
-        self.assertEqual(len(calls), 1, "the sweep went on over a dead "
-                         "connection")
-        for card in cards:
-            self._nothing_written(card, "a card on a dead connection")
+        class Counting:
+            """The sweep's connection, counting the transactions it opens."""
+
+            def __init__(self, conn):
+                self._conn, self.opened = conn, 0
+
+            def __getattr__(self, name):
+                return getattr(self._conn, name)
+
+            def transaction(self, *a, **kw):
+                self.opened += 1
+                return self._conn.transaction(*a, **kw)
+
+        def kill(conn):
+            pid = conn.info.backend_pid
+            self.conn.execute("SELECT pg_terminate_backend(%s)", (pid,))
+            self._wait_gone([pid])
+        for leg in ("at the first card", "before the first arm reads"):
+            with self.subTest(leg=leg):
+                conn = Counting(self._fresh(t))
+                at_kill = []
+
+                def open_task(cur, **kw):
+                    if leg == "at the first card" and not at_kill:
+                        kill(conn)
+                        at_kill.append(conn.opened)
+                    return real_open(cur, **kw)
+
+                def guard(cur, tenant_id):
+                    real_guard(cur, tenant_id)
+                    if leg == "before the first arm reads":
+                        kill(conn)
+                        at_kill.append(conn.opened)
+                with mock.patch.object(escalation, "open_task", open_task), \
+                        mock.patch.object(escalation, "assert_session_tenant",
+                                          guard):
+                    with self.assertRaises(psycopg.OperationalError) as caught:
+                        escalation.sweep_stale(conn, tenant_id=t)
+                self.assertNotIsInstance(caught.exception,
+                                         escalation.StaleSweepPartial)
+                self.assertTrue(conn.closed)
+                self.assertEqual(len(at_kill), 1, "FIXTURE: never killed")
+                # the transaction it died in (or, before any arm, the first
+                # arm's), and not one more
+                self.assertEqual(conn.opened, at_kill[0] + (
+                    0 if leg == "at the first card" else 1),
+                    "the sweep went on over a dead connection")
+                for card in cards:
+                    self._nothing_written(card, "a card on a dead connection")
 
     # ── 12. ONE ARM'S STATEMENT FAILS: EVERY OTHER ARM RUNS ──────────────
     def test_12_one_arms_statement_failing_STOPS_NO_OTHER_ARM(self):
