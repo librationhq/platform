@@ -59,6 +59,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine.api import receipt_door  # noqa: E402
 import packages.spine.tests.test_appeal_holder_answers as holder  # noqa: E402
 from packages.spine.tests import walk_case  # noqa: E402
 from packages.spine.tests.test_journey_1_member_reports import (  # noqa: E402
@@ -68,7 +69,8 @@ T1 = holder.T1
 DEAN, OPS, OKAFOR = holder.DEAN, holder.OPS, holder.OKAFOR
 REPO = pathlib.Path(__file__).resolve().parents[3]
 
-# ── her page, written out (never read from the organ or the renderer) ──────
+# ── her page, written out (never read from the organ or the renderer, but
+# for the hand's not-campus DRAFT below) ───────────────────────────────────
 SAFETY = "If this is an emergency, call 911 or campus safety now."
 TITLE = "Report status"
 MARK = "DRAFT — not seated"
@@ -87,7 +89,10 @@ SHOULD_HAVE_BEEN = ("Answered: you should have been covered, and a "
                     "you should have been told, and that we did not tell "
                     "you.")
 NOT_CAMPUS = "Your report is not something the campus can act on."
-NOT_CAMPUS_DRAFT = "If you think that is wrong, report it again and say why."
+#: the hand's DRAFT after it, read from the product so that this module does
+#: not break when that DRAFT changes (issue 1048 changed it); its own words are
+#: witnessed byte for byte by `test_not_campus_page_points_to_the_appeal`
+NOT_CAMPUS_DRAFT = receipt_door.DRAFTS["not_campus"]
 REOPENED = "Your report was opened again. We do not know yet what happens next."
 NO_NEED = "You do not need to report it again."
 D12 = ("Anyone with this link can see this page and contest in your name, so "
@@ -123,8 +128,14 @@ def _contest_page(said, *rest):
 
 
 def _turned_away(said):
-    return _contest_page(said, NOT_CAMPUS, f"{NOT_CAMPUS_DRAFT} {MARK}",
-                         f"{D12} {MARK}")
+    """Her not-campus page, her one contest leading. Issue 1048: the DRAFT
+    that points her to the form is left out while her contest is open and
+    unanswered, since a contest filed then folds into it and keeps none of
+    her words (`appeal.folds_her_next_contest`). Every page here is read
+    inside the 24 hours that fold lasts, so her contest is open exactly while
+    it carries no answer."""
+    pointer = [] if said == HELD else [f"{NOT_CAMPUS_DRAFT} {MARK}"]
+    return _contest_page(said, NOT_CAMPUS, *pointer, f"{D12} {MARK}")
 
 
 def _reopened(said):
