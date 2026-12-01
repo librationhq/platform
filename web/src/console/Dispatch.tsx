@@ -99,7 +99,7 @@ export type DispatchAssignment = {
   assigned_at: string
   ack_deadline: string
 }
-/** A page retired by a named human's closing act (#1066): no act. */
+/** A page retired by a named human's closing act (issue 1066): no act. */
 export type DispatchRetired = {
   page_id: string
   subject_kind: string
@@ -285,7 +285,7 @@ function AckPageAct(
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
-      // (#1066; #547's deferred re-read) re-read, keeping this sentence
+      // (issue 1066; issue 547's deferred re-read) re-read, keeping this sentence
       // while the row stands; a retired page moves to the retired rows.
       onActed(true)
     }
@@ -804,7 +804,7 @@ function PageRow(
   )
 }
 
-/** One retired page (issue #1066): quiet ink, no act — nobody answers it. */
+/** One retired page (issue 1066): quiet ink, no act — nobody answers it. */
 function RetiredRow({ r }: { r: DispatchRetired }) {
   return (
     <div className="esc">
@@ -858,7 +858,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
   // precedent): what the surface then shows is the RECORD's answer to what
   // still waits, read back from the wire.
   const [acted, setActed] = useState(0)
-  // A QUIET re-read (a refused acknowledgement, #1066) keeps the lists until
+  // A QUIET re-read (a refused acknowledgement, issue 1066) keeps the lists until
   // the record answers, so the refusal stays with its row.
   const quietly = useRef(false)
   const onActed = useCallback((quiet?: boolean) => {
@@ -941,7 +941,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
 
       {data && data.pages.length === 0 && data.assignments.length === 0 && (
         // §7.1 — THE BEST STATE, only ever on a read that ANSWERED with
-        // both lists empty; true beside retired rows (#1066). ⚑
+        // both lists empty; true beside retired rows (issue 1066). ⚑
         <p className="esccalm">
           Nothing waits on this lane — no page waits for an answer, and no
           assignment waits for an acknowledgement.

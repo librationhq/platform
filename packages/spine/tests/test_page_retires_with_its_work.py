@@ -143,7 +143,7 @@ class _Campus(unittest.TestCase):
 
     @classmethod
     def _campus(cls):
-        db_util.start_db()
+        """After the class's own `db_util.start_db()`."""
         journeys._Journey._open.__func__(cls)
         with cls.conn.cursor() as cur:
             cur.execute(
@@ -334,6 +334,7 @@ class TheGap(_Campus):
 
     @classmethod
     def setUpClass(cls):
+        db_util.start_db()
         cls._campus()
 
     def test_F1_a_follow_up_a_named_human_resolved_does_not_wake_the_backup(
@@ -683,6 +684,7 @@ class TheRaces(_Campus):
 
     @classmethod
     def setUpClass(cls):
+        db_util.start_db()
         cls._campus()
 
     def setUp(self):
@@ -949,6 +951,7 @@ class TheTables(_Campus):
 
     @classmethod
     def setUpClass(cls):
+        db_util.start_db()
         cls._campus()
 
     def _owner(self):

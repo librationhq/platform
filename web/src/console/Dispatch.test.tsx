@@ -657,7 +657,7 @@ describe('an act answered 401 asks the session seam', () => {
   })
 })
 
-// ── issue #1066 (DD-011, DD-020): a page retired because a named human
+// ── issue 1066 (DD-011, DD-020): a page retired because a named human
 // closed the item beneath it waits for nobody ─────────────────────────────
 describe('a retired page is told as retired, and waits for nobody', () => {
   const RETIRED_SENTENCE = 'This page was retired because a named human '
