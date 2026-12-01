@@ -1,0 +1,59 @@
+"""Offline checks of the dedicated fictional database activation entry."""
+import contextlib
+import io
+import os
+import unittest
+from unittest.mock import MagicMock, patch
+
+from infra import fictional_role
+
+
+def connection(*answers):
+    conn = MagicMock()
+    conn.execute.return_value.fetchone.side_effect = [(answer,) for answer in answers]
+    return conn
+
+
+class FictionalRole(unittest.TestCase):
+    def test_the_cli_uses_the_owner_connection_and_moves_only_the_reader_membership(self):
+        owner = connection(True, True, True, True, True)
+        with (patch.dict(os.environ, {"SPINE_MIGRATE_DATABASE_URL": "fictional owner connection",
+                                     "SPINE_DATABASE_URL": "fictional app connection"}, clear=True),
+              patch.object(fictional_role.psycopg, "connect", return_value=owner) as connect,
+              contextlib.redirect_stdout(io.StringIO()) as output):
+            owner.__enter__.return_value = owner
+            self.assertEqual(fictional_role.main(["--database", "fictional"]), 0)
+        connect.assert_called_once_with("fictional owner connection", connect_timeout=10)
+        sql = [call.args[0] for call in owner.execute.call_args_list]
+        self.assertTrue(any("datname NOT IN (current_database(), 'postgres')" in statement
+                            and "datname = 'rdsadmin' AND pg_get_userbyid(datdba) = 'rdsadmin'" in statement
+                            for statement in sql))
+        self.assertTrue(any("count(*) = 1 AND bool_and(tenant_id = %s AND synthetic)" in statement for statement in sql))
+        self.assertIn("ALTER ROLE spine_app LOGIN", sql)
+        self.assertIn("GRANT spine_console_reader TO spine_app WITH SET TRUE, INHERIT FALSE", sql)
+        self.assertIn("REVOKE spine_console_reader FROM CURRENT_USER", sql)
+        self.assertNotIn("PASSWORD", "\n".join(sql))
+        self.assertNotIn("fictional owner connection", output.getvalue())
+        self.assertNotIn("fictional app connection", output.getvalue())
+
+    def test_wrong_target_shared_cluster_or_nonsynthetic_data_refuses_before_writes(self):
+        scenarios = ((False,), (True, False), (True, True, False), (True, True, True, False))
+        for answers in scenarios:
+            with self.subTest(answers=answers):
+                owner = connection(*answers)
+                with self.assertRaises(fictional_role.Refused):
+                    fictional_role.enable_fictional_role(owner, database="fictional")
+                sql = [call.args[0] for call in owner.execute.call_args_list]
+                self.assertFalse(any(statement.startswith(("ALTER ROLE", "GRANT", "REVOKE")) for statement in sql))
+
+    def test_runtime_connection_alone_cannot_start_activation(self):
+        with (patch.dict(os.environ, {"SPINE_DATABASE_URL": "fictional app connection"}, clear=True),
+              patch.object(fictional_role.psycopg, "connect") as connect,
+              contextlib.redirect_stderr(io.StringIO()) as output):
+            self.assertEqual(fictional_role.main(["--database", "fictional"]), 2)
+        connect.assert_not_called()
+        self.assertNotIn("fictional app connection", output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

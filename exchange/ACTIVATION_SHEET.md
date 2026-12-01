@@ -360,6 +360,10 @@
 
 ---
 
+## Fictional database connection
+
+On your dedicated fictional PostgreSQL cluster, run `python3 infra/fictional_role.py --database <database-name>` with the schema-owner connection in `SPINE_MIGRATE_DATABASE_URL`. Set the `spine_app` password privately on your device. Seat the fictional app and worker connection as `SPINE_DATABASE_URL` for `spine_app`. Keep the schema-owner connection with the migration step. The runtime can assume the reduced console reader for its read transaction.
+
 ## The placeholders — filled when each unit lands
 
 | Placeholder | What it names | Filled by, when |
