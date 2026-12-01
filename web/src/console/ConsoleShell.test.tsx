@@ -21,7 +21,7 @@
 // zero files; that guard now has something to hold. (The last two only
 // reached this directory when the door asked them to: they had been reading
 // the token sheet alone — the one file a builder never writes in.)
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -45,6 +45,10 @@ const OPERATOR = {
   display_name: 'Dean Rivera',
   tenant_id: '00000000-0000-4000-8000-000000000001',
   seat: 'Meridian Ridge University (synthetic) · Dean Rivera',
+}
+
+function signInPanel() {
+  return within(screen.getByLabelText(/\S/, { selector: 'section.signin' }))
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -227,9 +231,31 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
         container.querySelector('.console .mast .meta')!.textContent,
       ).toBe('no operator signed in'),
     )
-    expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy()
-    expect(screen.getByLabelText('Operator handle')).toBeTruthy()
-    expect(screen.getByLabelText('Password')).toBeTruthy()
+    expect(screen.getByLabelText(/\S/, { selector: 'section.signin' })).toBeTruthy()
+    expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy()
+    expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' })).toBeTruthy()
+  })
+
+  it('announces a refused sign-in and a failed request inside the named form', async () => {
+    const replies = [401, 503]
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
+      Promise.resolve(jsonResponse({}, String(input).endsWith('/session/login') ? replies.shift() : 401)))
+    await at('/console')
+    const field = await screen.findByLabelText(/\S/, { selector: 'input[autocomplete=username]' })
+    fireEvent.change(field, { target: { value: 'fictional-operator' } })
+    fireEvent.change(signInPanel().getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' }),
+      { target: { value: 'fictional-example' } })
+    const submit = signInPanel().getByRole('button', { name: /\S/ })
+    fireEvent.click(submit)
+    const first = (await signInPanel().findByRole('status')).textContent?.trim()
+    expect(first).toMatch(/\S/)
+    fireEvent.click(submit)
+    await waitFor(() => {
+      const next = signInPanel().getByRole('status').textContent?.trim()
+      expect(next).toMatch(/\S/)
+      expect(next).not.toBe(first)
+    })
+    expect(replies).toEqual([])
   })
 
   it('shows the RETIRED password door and the crossing that replaced it',
@@ -275,12 +301,12 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
     })
     const { container } = await at('/console')
     await waitFor(() =>
-      expect(screen.getByLabelText('Operator handle')).toBeTruthy())
-    fireEvent.change(screen.getByLabelText('Operator handle'),
+      expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy())
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' }),
                      { target: { value: 'dean-rivera' } })
-    fireEvent.change(screen.getByLabelText('Password'),
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' }),
                      { target: { value: 'meridian-sandbox' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.click(signInPanel().getByRole('button', { name: /\S/ }))
     // THE SERVER'S OWN SENTENCE, verbatim — it carries the ruling and the path.
     await waitFor(() =>
       expect(container.querySelector('.signin .refused')!.textContent)
@@ -307,7 +333,7 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
         container.querySelector('.console .mast .meta')!.textContent,
       ).toBe('the seat could not be read'),
     )
-    expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
+    expect(screen.queryByLabelText(/\S/, { selector: 'section.signin' })).toBeNull()
   })
 })
 
@@ -768,7 +794,7 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     mockConsole({ posture: OPEN_POSTURE, session: null })
     const { container } = await at('/console')
     await waitFor(() =>
-      expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+      expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy())
     expect(container.querySelector('.freezebox')).toBeNull()
     expect(container.querySelector('.freezecover')).toBeNull()
     expect(container.querySelector('.signhold')).toBeNull()
@@ -1001,14 +1027,14 @@ describe('PR-34 existing gated reads follow ordinary sign-in', () => {
     })
     window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
     const view = await at('/console')
-    await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    await waitFor(() => expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy())
     expect(calls.filter(url => !url.endsWith('/session/whoami'))).toEqual([])
     expect(['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector)))
       .toEqual([null, null, null])
     expect(screen.queryByText(refused)).toBeNull()
-    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: OPERATOR.handle } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' }), { target: { value: OPERATOR.handle } })
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' }), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(signInPanel().getByRole('button', { name: /\S/ }))
     await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
     await waitFor(() => expect(view.container.textContent).toContain(current))
     await waitFor(() => expect(calls.filter(url => /\/(queue|notices|send-posture)$/.test(url)).length).toBe(3))
@@ -1172,7 +1198,7 @@ describe('PR-34 gated read context lifetime', () => {
     expect(view.container.querySelector('.storm')).toBeNull()
     expect(view.container.querySelector('.caseroom')).toBeNull()
     await act(async () => seat.resolve(jsonResponse({}, 401)))
-    await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    await waitFor(() => expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy())
     expect(calls).toEqual(['/api/console/session/whoami'])
     view.unmount()
     window.history.replaceState({}, '', '/')
@@ -1237,9 +1263,9 @@ async function expectSessionEnded(container: HTMLElement) {
   const alert = await screen.findByRole('alert')
   expect(alert.textContent!.trim()).toBe('no operator signed in')
   await waitFor(() => expect(document.activeElement).toBe(alert))
-  expect(screen.getByRole('region', { name: 'Operator sign-in' }).contains(alert))
+  expect(screen.getByLabelText(/\S/, { selector: 'section.signin' }).contains(alert))
     .toBe(true)
-  expect(screen.getByLabelText('Operator handle')).toBeTruthy()
+  expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy()
   expect(container.querySelector('.console .mast .meta')!.textContent)
     .toBe('no operator signed in')
   for (const surface of ['.storm', '.caseroom', '.rail', '.holds'])
@@ -1255,7 +1281,7 @@ describe('ruling 213 — the console signs in before it reads', () => {
     const world = consoleWorld()
     world.end()
     const view = await at('/console')
-    await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    await waitFor(() => expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy())
     await act(async () => {})
     expect(world.calls).toEqual(['/api/console/session/whoami'])
     for (const calm of CALMS) expect(view.container.textContent).not.toContain(calm)
@@ -1320,9 +1346,9 @@ describe('ruling 213 — the console signs in before it reads', () => {
     world.end()
     await act(async () => late.resolve(jsonResponse({ detail: SEAM }, 401)))
     await expectSessionEnded(view.container)
-    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: OPERATOR.handle } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' }), { target: { value: OPERATOR.handle } })
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' }), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(signInPanel().getByRole('button', { name: /\S/ }))
     await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
     await waitFor(() => expect(view.container.textContent)
       .toContain('No notice has been drafted on this card yet.'))
@@ -1347,7 +1373,7 @@ describe('ruling 213 — the console signs in before it reads', () => {
     await act(async () => {})
     expect(view.container.querySelector('.console .mast .meta')!.textContent).toBe(OPERATOR.seat)
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
+    expect(screen.queryByLabelText(/\S/, { selector: 'section.signin' })).toBeNull()
   })
 })
 
