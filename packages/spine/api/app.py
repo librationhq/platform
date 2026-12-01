@@ -21,7 +21,7 @@ import pathlib
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Literal, NamedTuple
 from urllib.parse import parse_qs
 
 import psycopg
@@ -900,45 +900,65 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
                              card_id=str(card_id))
 
 
+class _OrdinaryWebOutcome(NamedTuple):
+    response: ReportOut
+    # The queue's internal locator lets a caller bind its own record in the
+    # same transaction. Only the response crosses the public API boundary.
+    overflow_id: str | None = None
+
+
 @app.post("/api/reports", response_model=ReportOut, responses={
     422: {"model": Refusal, "description": "Invalid report input."}})
 def create_report(body: ReportIn) -> ReportOut:
     if body.appeal is not None:
         return _appeal(body)
-    tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
-        out = submit_report(
-            conn, tenant_id=tenant_id,
-            source_channel=MEMBER_WEB_CHANNEL,
-            reporter_ref=body.reporter_ref,
-            verification_tier=_witnessed_tier(),
-            content_text=body.content_text,
-            occurred_at=body.occurred_at,
-            provenance=_server_provenance())
-        # §5.1a(iii): does the surface elevate the 911 line? Read once — the
-        # breaker may have opened while the form was up. Fail-toward-open.
-        elevated = _safety_line_elevated()
-        if out["disposition"] == "overflowed":
-            # The §5.1a floor does NOT wait on the queue: an emergency
-            # phrasing still gets the deflection immediately, because the
-            # deflection is guidance to a person, not a record of work.
-            return ReportOut(disposition="queued",
-                             emergency_redirect=tripwire_hit(
-                                 body.content_text),
+        return _receive_ordinary_web_report(
+            conn, content_text=body.content_text, reporter_ref=body.reporter_ref,
+            occurred_at=body.occurred_at).response
+
+
+def _receive_ordinary_web_report(
+        conn: psycopg.Connection, *, content_text: str, reporter_ref: str | None,
+        occurred_at: datetime | None) -> _OrdinaryWebOutcome:
+    """Admit validated ordinary web input on the caller's connection.
+
+    A caller recording a reporting attempt can wrap this call and its record in
+    one database transaction. The public report route also handles appeals.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                    (tenant_id,))
+    out = submit_report(
+        conn, tenant_id=tenant_id,
+        source_channel=MEMBER_WEB_CHANNEL,
+        reporter_ref=reporter_ref,
+        verification_tier=_witnessed_tier(),
+        content_text=content_text,
+        occurred_at=occurred_at,
+        provenance=_server_provenance())
+    # §5.1a(iii): does the surface elevate the 911 line? Read once — the
+    # breaker may have opened while the form was up. Fail-toward-open.
+    elevated = _safety_line_elevated()
+    if out["disposition"] == "overflowed":
+        # The §5.1a floor does NOT wait on the queue: an emergency
+        # phrasing still gets the deflection immediately, because the
+        # deflection is guidance to a person, not a record of work.
+        response = ReportOut(disposition="queued",
+                             emergency_redirect=tripwire_hit(content_text),
                              safety_line_elevated=elevated)
-        with conn.cursor() as cur:
-            # census R7: the overlay drives the member-facing
-            # emergency_redirect — scoped to the campus that took the report.
-            # The campus's flag rides the same statement: only a fictional
-            # campus is handed a receipt (ruling 144; SR-5).
-            cur.execute("SELECT c.overlay, t.synthetic FROM spine.cards c "
-                        "JOIN spine.tenants t ON t.tenant_id = c.tenant_id "
-                        "WHERE c.tenant_id = %s AND c.card_id = %s",
-                        (tenant_id, out["card_id"]))
-            overlay, synthetic = cur.fetchone()
+        return _OrdinaryWebOutcome(response, overflow_id=out["overflow_id"])
+    with conn.cursor() as cur:
+        # census R7: the overlay drives the member-facing
+        # emergency_redirect — scoped to the campus that took the report.
+        # The campus's flag rides the same statement: only a fictional
+        # campus is handed a receipt (ruling 144; SR-5).
+        cur.execute("SELECT c.overlay, t.synthetic FROM spine.cards c "
+                    "JOIN spine.tenants t ON t.tenant_id = c.tenant_id "
+                    "WHERE c.tenant_id = %s AND c.card_id = %s",
+                    (tenant_id, out["card_id"]))
+        overlay, synthetic = cur.fetchone()
     receipt = None
     if synthetic:
         try:
@@ -953,11 +973,12 @@ def create_report(body: ReportIn) -> ReportOut:
     except Exception:  # noqa: BLE001 — saved report and guidance still return
         logging.getLogger(__name__).warning(
             "deflection: a render capability could not be minted")
-    return ReportOut(disposition="admitted", card_id=out["card_id"],
-                     report_id=out["report_id"],
-                     emergency_redirect=(overlay == "engaged"),
-                     safety_line_elevated=elevated, receipt=receipt,
-                     render_token=render_token)
+    response = ReportOut(disposition="admitted", card_id=out["card_id"],
+                         report_id=out["report_id"],
+                         emergency_redirect=(overlay == "engaged"),
+                         safety_line_elevated=elevated, receipt=receipt,
+                         render_token=render_token)
+    return _OrdinaryWebOutcome(response)
 
 
 def _appeal(body: ReportIn) -> ReportOut:
