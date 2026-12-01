@@ -19,9 +19,11 @@ Each state is built on a fresh fictional campus, through the doors a
 stranger could use: rosters through the roster route (signed in as a desk
 seat no page ever addresses), pages through the real sweeps, tries and
 escalations through the real delivery organ (`page_delivery.beat`). The
-route runs as the application's own database role (`spine_app`). Deadlines
-are aged by a row write on the database's own clock; nothing sleeps and
-nothing reads the wall clock.
+table runs twice: the route connecting as the application's own database
+role (`spine_app`), and as the database's owner, where row security does
+not bind and only the rule's own campus filters keep another campus's
+roster out. Deadlines are aged by a row write on the database's own clock;
+nothing sleeps and nothing reads the wall clock.
 
 Every campus has four roster revisions. Rev 1 (N, B2): a NEIGHBOUR page is
 written to N, tried to N, escalated to B2 and answered by N, before any
@@ -75,9 +77,10 @@ L, EP_L = "pager-l", "+12015550183"     # rev 3's primary
 B2, EP_B2 = "PAGER-P", "+12015550184"   # rev 1's, 3's and 4's backup
 N, EP_N = "pager-n", "+12015550185"     # rev 1's and rev 4's primary
 V = "Pager-P"                           # P in other letter case; on no roster
-O, EP_O = "pager-o", "+12015550186"     # another campus's roster names it
+O, EP_O = "pager-o", "+12015550186"     # another campus's primary
+O2, EP_O2 = "pager-q", "+12015550187"   # another campus's backup
 PADDED = f" {P} "                       # P with padding: no seat can hold it
-HERE = (DESK, P, B, L, B2, N, V, O)     # this campus's directory
+HERE = (DESK, P, B, L, B2, N, V, O, O2)  # this campus's directory
 THERE = (DESK, P)                       # the other campus's directory
 
 #: The askers, in the order of each row's cells.
@@ -91,7 +94,8 @@ ASKERS = (
     "the contact's handle in other letter case",
     "the contact's handle padded",
     "the contact's handle signed in at another campus",
-    "a seat only another campus's roster names",
+    "a seat only another campus's roster names (its primary)",
+    "a seat only another campus's roster names (its backup)",
     "the contact deactivated with a live session",
 )
 
@@ -115,23 +119,23 @@ A = ADMIT
 #: ask; each cell is the whole answer, in the order of ASKERS.
 TABLE = {
     ("no try",):
-        (A, _, _, _, _, _, _, U, U, _, U),
+        (A, _, _, _, _, _, _, U, U, _, _, U),
     ("first try", "submitting"):
-        (A, A, _, _, _, _, _, U, U, _, U),
+        (A, A, _, _, _, _, _, U, U, _, _, U),
     ("first try", "unknown"):
-        (A, A, _, _, _, _, _, U, U, _, U),
+        (A, A, _, _, _, _, _, U, U, _, _, U),
     ("first try", "accepted"):
-        (A, A, _, _, _, _, _, U, U, _, U),
+        (A, A, _, _, _, _, _, U, U, _, _, U),
     ("first try", "refused"):
-        (A, A, _, _, _, _, _, U, U, _, U),
+        (A, A, _, _, _, _, _, U, U, _, _, U),
     ("escalated", "backup", "backup"):
-        (A, _, A, _, _, _, _, U, U, _, U),
+        (A, _, A, _, _, _, _, U, U, _, _, U),
     ("escalated", "manual_required", "backup"):
-        (A, _, A, _, _, _, _, U, U, _, U),
+        (A, _, A, _, _, _, _, U, U, _, _, U),
     ("escalated", "manual_required", "none_configured"):
-        (A, _, _, _, _, _, _, U, U, _, U),
+        (A, _, _, _, _, _, _, U, U, _, _, U),
     ("acknowledged by the contact", "after escalation to the backup"):
-        (OWN, _, STORE, _, _, _, _, U, U, _, U),
+        (OWN, _, STORE, _, _, _, _, U, U, _, _, U),
 }
 
 
@@ -166,11 +170,19 @@ def _check_values(conn, table, column):
 
 
 class PageAckSeatTable(unittest.TestCase):
+    """The table, the route running as the application's own role."""
+
+    #: The role the console's route connects as.
+    ROUTE_DSN = APP_DSN
 
     @classmethod
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        cls._connect()
+
+    @classmethod
+    def _connect(cls):
         cls.owner = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.owner.close)
         cls.tables = [t for (t,) in cls.owner.execute(
@@ -196,9 +208,9 @@ class PageAckSeatTable(unittest.TestCase):
             (t, handle, f"Seat {handle}", PW))
 
     def _at(self, tenant):
-        """The console bound to `tenant`, as the application's role."""
+        """The console bound to `tenant`, connecting as `ROUTE_DSN`."""
         return mock.patch.dict(os.environ, {
-            "SPINE_DATABASE_URL": APP_DSN, "SPINE_TENANT_ID": tenant,
+            "SPINE_DATABASE_URL": self.ROUTE_DSN, "SPINE_TENANT_ID": tenant,
             "SPINE_SESSION_SECRET": "fictional-ack-table"})
 
     def _sign_in(self, handle):
@@ -374,7 +386,8 @@ class PageAckSeatTable(unittest.TestCase):
     def _asker(self, index):
         return [("seat", P), ("seat", L), ("seat", B2), ("seat", B),
                 ("seat", N), ("seat", DESK), ("seat", V), ("padded", PADDED),
-                ("elsewhere", P), ("seat", O), ("deactivated", P)][index]
+                ("elsewhere", P), ("seat", O), ("seat", O2),
+                ("deactivated", P)][index]
 
     def _ack(self, t, page, asker):
         """Ask as `asker`; return (status, body, before, after), where the
@@ -480,11 +493,11 @@ class PageAckSeatTable(unittest.TestCase):
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
         # The other campus: the contact's handle is a seat there, and its
-        # rosters name O as primary at the same revision numbers as here.
+        # rosters name O and O2 at the same revision numbers as here.
         asked_cells = []
         self.there = self._campus(THERE)
         for _rev in (1, 2, 3, 4):
-            self._roster(self.there, (O, EP_O))
+            self._roster(self.there, (O, EP_O), (O2, EP_O2))
         for key, cells in TABLE.items():
             with self.subTest(state=key):
                 admitted = [i for i, c in enumerate(cells) if c == ADMIT]
@@ -508,6 +521,23 @@ class PageAckSeatTable(unittest.TestCase):
         self.assertEqual(sorted(asked_cells), sorted(
             (key, i) for key in TABLE for i in range(len(ASKERS))),
             "a cell of the table was never asked")
+
+
+
+class PageAckSeatTableAsTheOwner(PageAckSeatTable):
+    """The same table, the route connecting as the database's owner, where
+    row security does not bind: the campus filters the rule writes itself
+    are then the only thing between this campus's page and another
+    campus's roster (the console's own comment records that a deployed
+    console has connected so)."""
+
+    ROUTE_DSN = db_util.DSN
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls._connect()
 
 
 if __name__ == "__main__":
