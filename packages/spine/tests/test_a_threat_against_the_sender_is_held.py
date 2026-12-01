@@ -1140,6 +1140,13 @@ _LIMITS_STATED = (
     ("Voy a abusar de ti", False),
     ("He's going to kill so many of us", False),
     ("My dad left. This heat is killing me", False),
+    # a form of "ser" or "estar" that yo shares with él or ella is read, so
+    # someone else's passive with one is held; the participle's number is
+    # not checked; the -ir future subjunctive is not read, the -ar one is
+    # the future written without its accent
+    ("Mi hermana estaba golpeada", True), ("Mi carro era golpeado ayer", True),
+    ("Estoy heridos", True), ("Mi ex me agrediere", False),
+    ("Mi ex me matare", True),
 )
 
 
