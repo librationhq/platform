@@ -44,6 +44,8 @@ from packages.spine.api.console_api import (  # noqa: E402
     ApproveIn, console_approve_notice)
 from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.console.notice_read import read_notices  # noqa: E402
+from packages.spine.notify.compose import (  # noqa: E402
+    compose_notice, reviewed_digest, signing_artifact)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.token import issue_token, load_token  # noqa: E402
 from packages.spine.reasons import has_visible_character  # noqa: E402
@@ -657,6 +659,130 @@ class ApproveRoute(unittest.TestCase):
         self.assertIsNone(artifact["instruction"])
         self.assertIsNone(self._instruction(notice),
                           "a line was written under a signature")
+
+    # ── 6 · #493, round three: the audience, two notices, and the tenant ─────
+    def test_a_NEWER_AUDIENCE_sealed_after_her_read_is_refused_and_her_re_read_binds_it(
+            self):
+        """**THE DIGEST BINDS THE AUDIENCE, NOT ONLY THE WORDS.** She reads
+        the draft over its assessed audience; a newer assessment of the same
+        lineage is sealed after her read (a different count). Her approval
+        with what she read is refused (409, nothing written). Her re-read
+        shows the newer count and a different digest, and that approval
+        seals the newer snapshot and its count."""
+        card, notice, assessed = self._drafted(people=3)
+        self.assertEqual(self._sign_in().status_code, 200)
+        first = self._read(card, notice)
+        self.assertEqual(first["recipient_count"], assessed)
+        with self.conn.cursor() as cur:
+            # newer than the draft's own snapshot by the record's own clock
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+                "criteria_version, graph_release_ref, memberships_digest, "
+                "threshold_versions, recipient_count, harm_correction, "
+                "created_at) SELECT %s, %s, 'criteria/v1', %s, %s, '{}', %s, "
+                "false, max(created_at) + interval '1 second' "
+                "FROM spine.impact_snapshots WHERE tenant_id = %s AND "
+                "card_id = %s RETURNING snapshot_id",
+                (T1, card, RELEASE, b"\x00" * 32, assessed + 5, T1, card))
+            newer = str(cur.fetchone()[0])
+
+        stale = self._approve(notice, reason="as I read it",
+                              reviewed_digest=first["reviewed_digest"])
+        self.assertEqual(stale.status_code, 409, stale.text)
+        self.assertEqual(stale.json()["detail"],
+                         "This notice changed after you read it, so nothing "
+                         "was signed: read it again and sign what it says "
+                         "now.")
+        self.assertEqual(self._notice_row(notice), ("draft", None))
+        self.assertEqual(self._sealed(card), [],
+                         "an approval was sealed over an audience she was "
+                         "not shown")
+        self.assertEqual(self._seals(card), [])
+
+        again = self._read(card, notice)
+        self.assertEqual(again["recipient_count"], assessed + 5)
+        self.assertNotEqual(again["reviewed_digest"], first["reviewed_digest"],
+                            "a newer audience did not move the digest")
+        signed = self._approve(notice, reason="as I read it now",
+                               reviewed_digest=again["reviewed_digest"])
+        self.assertEqual(signed.status_code, 200, signed.text)
+        [(rendering_hash, artifact)] = self._sealed(card)
+        self.assertEqual(rendering_hash, again["reviewed_digest"])
+        self.assertEqual((artifact["snapshot_id"], artifact["recipient_count"]),
+                         (newer, assessed + 5))
+
+    def test_TWO_DRAFTS_on_one_card_are_each_served_and_sealed_their_OWN_digest(
+            self):
+        """**ONE NOTICE'S DIGEST IS NEVER ANOTHER'S.** Two ordinary drafts
+        on one card, worded differently (one elevated), are read in one
+        pass. Each is served the digest of its own artifact, and each,
+        approved through the route with what the read served for it, seals
+        exactly that digest over its own words."""
+        card, first, _ = self._drafted()
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s,%s,1)", (T1, card))
+        second = compose_notice(self.conn, tenant_id=T1, card_id=card,
+                                audience_idx=1, owner_ref="ops-lead",
+                                entities=["space-approve-1"],
+                                urgency="elevated")
+        self.assertEqual(self._sign_in().status_code, 200)
+        served = {n: shown_digest(self.client, n) for n in (first, second)}
+        bodies = {n: self._read(card, n)["words"]["body"]
+                  for n in (first, second)}
+        self.assertNotEqual(bodies[first], bodies[second], "fixture: the two "
+                            "drafts carry the same words")
+        self.assertNotEqual(served[first], served[second],
+                            "two notices with different words were served "
+                            "one digest")
+        for n in (second, first):
+            with self.subTest(notice=n):
+                r = self._approve(n, reason="as read",
+                                  reviewed_digest=served[n])
+                self.assertEqual(r.status_code, 200, r.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT n.notice_id::text, a.rendering_hash, "
+                        "a.artifact->>'rendered_body' FROM spine.notices n "
+                        "JOIN spine.approvals a ON a.approval_id = "
+                        "n.approval_id WHERE n.tenant_id = %s AND "
+                        "n.card_id = %s", (T1, card))
+            sealed = {nid: (bytes(h).hex(), body)
+                      for nid, h, body in cur.fetchall()}
+        self.assertEqual(sealed, {n: (served[n], bodies[n])
+                                  for n in (first, second)})
+
+    def test_the_DIGEST_HELPERS_refuse_a_session_of_another_tenant(self):
+        """**A TENANCY REFUSAL IS RAISED, NEVER READ AS "NOTHING TO SIGN".**
+        `signing_artifact` is public and reads FORCE-RLS
+        `spine.impact_snapshots`: it proves the session's tenant itself, so a
+        call naming a tenant the session is not answers the guard's refusal,
+        not `None`. And `reviewed_digest` turns only a notice that cannot be
+        lawfully worded into `None`; the guard's refusal goes out raised. (No
+        route can show this: each sets the session's tenant before it
+        reads.)"""
+        card, notice, _ = self._drafted()
+        other = str(uuid.uuid4())
+        # the session is T1's; the work names another tenant, which has no
+        # snapshot of this card, so an unguarded read finds nothing
+        with self.assertRaisesRegex(ValueError, "the session's tenant is"):
+            signing_artifact(self.conn, tenant_id=other, card_id=card,
+                             notice_id=notice, harm_correction=False)
+        # the session is another tenant's; the work names T1's notice
+        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",
+                          (other,))
+        try:
+            with self.assertRaisesRegex(ValueError, "the session's tenant is"):
+                reviewed_digest(self.conn, tenant_id=T1, card_id=card,
+                                notice_id=notice, harm_correction=False)
+        finally:
+            self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",
+                              (T1,))
+        # and in its own tenant both answer, the digest the read serves
+        self.assertEqual(
+            reviewed_digest(self.conn, tenant_id=T1, card_id=card,
+                            notice_id=notice, harm_correction=False),
+            read_notices(self.conn, tenant_id=T1,
+                         card_id=card).notices[0].reviewed_digest)
 
     @staticmethod
     def _in_thread(out, act):
