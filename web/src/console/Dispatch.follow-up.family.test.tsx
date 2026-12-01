@@ -371,9 +371,10 @@ describe('the accessible route', () => {
     const listed = followUpRows(container)
     expect(listed.map((r) => r.querySelectorAll('.escmeta .mono')[1]
       ?.textContent)).toEqual(served.map((f) => f.task_id))
+    const FOCUSABLE = 'button, a, input, select, textarea, [tabindex]'
     for (const row of listed) {
-      expect(row.querySelectorAll(
-        'button, a, input, select, textarea, [tabindex]')).toHaveLength(0)
+      expect(row.matches(FOCUSABLE)).toBe(false)
+      expect(row.querySelectorAll(FOCUSABLE)).toHaveLength(0)
       expect(heard(row)).toBe(row.textContent)
       expect(heard(row)).toContain(
         row.querySelector('.esckick')?.textContent ?? '\u0000')
