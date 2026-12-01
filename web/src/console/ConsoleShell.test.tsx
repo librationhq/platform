@@ -24,7 +24,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { FREEZE_HOLD_MS, SessionRead } from './ConsoleShell'
 import type { ComponentProps } from 'react'
@@ -1495,8 +1495,54 @@ function refusals(): [string | null, string | null, number][] {
     (p) => [p.getAttribute('role'), p.textContent, p.children.length])
 }
 
-/** Assert rendered refusal rows against exact server sentences or released
- *  console status symbols without pinning S09/S10 prose. */
+/** Captured live S09 (401 refusal) and S10 (rejected-fetch generic failure)
+ *  strings, read once from the rendered component so every `#1111` test
+ *  asserts exact string equality without hardcoding released prose. */
+let consoleStatus: { refusal: string; error: string } | null = null
+const VISIBLE_LETTER = /[\p{L}]/u
+
+async function ensureConsoleStatus(): Promise<{ refusal: string; error: string }> {
+  if (consoleStatus) return consoleStatus
+  const world = signInWorld([
+    () => Promise.resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
+    () => Promise.reject(new TypeError('Failed to fetch')),
+  ])
+  const view = await at('/console')
+  try {
+    await signIn()
+    await answered(world, 1)
+    const first = refusals()
+    expect(first).toHaveLength(1)
+    expect(first[0][0]).toBe('status')
+    expect(first[0][2]).toBe(0)
+    const refusal = first[0][1] ?? ''
+    await signIn()
+    await answered(world, 2)
+    const second = refusals()
+    expect(second).toHaveLength(1)
+    expect(second[0][0]).toBe('status')
+    expect(second[0][2]).toBe(0)
+    const error = second[0][1] ?? ''
+    for (const spoken of [refusal, error]) {
+      expect(spoken).toMatch(VISIBLE_LETTER)
+      expect(spoken).not.toMatch(/^\s*$/)
+      expect(spoken).not.toBe('sign-in refused')
+      expect(spoken).not.toBe('Failed to fetch')
+      expect(spoken).not.toContain('[object Object]')
+    }
+    expect(refusal).not.toBe(error)
+    consoleStatus = { refusal, error }
+    return consoleStatus
+  } finally {
+    view.unmount()
+    cleanup()
+    vi.restoreAllMocks()
+    window.history.replaceState({}, '', '/')
+  }
+}
+
+/** Assert rendered refusal rows against exact server sentences or captured
+ *  live S09/S10 strings without pinning released prose. */
 function expectRefusals(
   actual: [string | null, string | null, number][],
   expected: readonly ExpectedRefusal[],
@@ -1510,13 +1556,11 @@ function expectRefusals(
     if (typeof wantText === 'string') {
       expect(text).toBe(wantText)
     } else {
-      const spoken = text?.trim() ?? ''
-      expect(spoken).toMatch(/\S/)
-      expect(spoken).not.toContain('[object Object]')
-      expect(spoken).not.toContain('Service Unavailable')
-      expect(spoken).not.toContain('Internal Server Error')
-      expect(spoken).not.toBe('sign-in refused')
-      expect(spoken).not.toBe(LATCH_REFUSAL)
+      if (!consoleStatus) {
+        throw new Error('ensureConsoleStatus() must run before asserting CONSOLE_REFUSAL / CONSOLE_ERROR')
+      }
+      const want = wantText === CONSOLE_REFUSAL ? consoleStatus.refusal : consoleStatus.error
+      expect(text).toBe(want)
     }
   }
 }
@@ -1658,7 +1702,17 @@ const LOGIN_DOOR: [string, Door][] = [
 ]
 
 describe('issue 1111 — the sign-in says what the server said', () => {
+  beforeAll(ensureConsoleStatus)
   afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it('expectRefusals distinguishes CONSOLE_REFUSAL from CONSOLE_ERROR and rejects invisible-only or raw details', () => {
+    const status = consoleStatus!
+    expect(() => expectRefusals([['status', '\u3164', 0]], [['status', CONSOLE_ERROR, 0]])).toThrow()
+    expect(() => expectRefusals([['status', '\u200b', 0]], [['status', CONSOLE_ERROR, 0]])).toThrow()
+    expect(() => expectRefusals([['status', 'Failed to fetch', 0]], [['status', CONSOLE_ERROR, 0]])).toThrow()
+    expect(() => expectRefusals([['status', status.refusal, 0]], [['status', CONSOLE_ERROR, 0]])).toThrow()
+    expect(() => expectRefusals([['status', status.error, 0]], [['status', CONSOLE_REFUSAL, 0]])).toThrow()
+  })
 
   it.each(LOGIN_DOOR)('%s', async (_row, door) => {
     const world = signInWorld([door.answer])
@@ -1805,6 +1859,7 @@ const IGNORABLE_ONLY: [string, string][] = [
 ]
 
 describe('attack on issue 1111: an answer with no words never stands as a sentence', () => {
+  beforeAll(ensureConsoleStatus)
   afterEach(() => window.history.replaceState({}, '', '/'))
 
   // The change claims: an empty or invisible-only detail keeps main's generic
@@ -1942,6 +1997,7 @@ const NO_WORDS: [string, number[]][] = [
 ]
 
 describe('issue 1111, round two — a detail of nothing that shows is no sentence', () => {
+  beforeAll(ensureConsoleStatus)
   afterEach(() => window.history.replaceState({}, '', '/'))
 
   it('every kind of "no words" is read from the properties, and none is empty', () => {
@@ -2008,6 +2064,7 @@ async function backToTheTab() {
 const LATCH_503 = () => Promise.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503))
 
 describe('issue 1111, round two — the closed door is asked again when she comes back', () => {
+  beforeAll(ensureConsoleStatus)
   afterEach(() => window.history.replaceState({}, '', '/'))
 
   it('the door still closed: coming back sends nothing, her press is told again and closed again',

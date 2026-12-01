@@ -986,21 +986,39 @@ _INVISIBLE_WORDING = frozenset(
     "\u2060\u2061\u2062\u2063\u2064"
     "\u3164\ufeff\uffa0"
 )
-_QUOTE_FOLD = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
+_QUOTE_FOLD = str.maketrans({
+    "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"',
+    "\u2014": "-", "\u2013": "-", "\u2212": "-",
+})
 
 
 def _is_invisible_wording_char(ch: str) -> bool:
     return ch in _INVISIBLE_WORDING or unicodedata.category(ch) == "Cf"
 
 
+def _is_boundary_char(ch: str) -> bool:
+    """True for whitespace, punctuation, or symbols outside letters/digits and
+    combining marks (so non-spacing marks never act as word boundaries)."""
+    return not ch.isalnum() and not unicodedata.category(ch).startswith("M")
+
+
+def _strip_outer_non_alnum(text: str) -> str:
+    s = flat(text)
+    start, end = 0, len(s)
+    while start < end and _is_boundary_char(s[start]):
+        start += 1
+    while end > start and _is_boundary_char(s[end - 1]):
+        end -= 1
+    return s[start:end]
+
+
 def _held_keys(text: str) -> set[str]:
     """Canonical wording keys for held/seated comparison.
 
-    Decodes HTML entities (e.g. `&#32;`, `&nbsp;`, `&#x200b;`), folds curly
-    quotes, collapses Unicode whitespace (including NBSP), and normalizes
-    invisible/format characters (dropping, spacing, and compacting when
-    invisible characters appear) so zero-width characters cannot disguise
-    held wording inside or between words.
+    Decodes HTML entities (e.g. `&#32;`, `&nbsp;`, `&#x200b;`, `&hellip;`,
+    `&#45;`), folds curly quotes and dash variants, collapses Unicode
+    whitespace (including NBSP), and normalizes invisible/format characters so
+    zero-width characters cannot disguise held wording inside or between words.
     """
     decoded = html.unescape(text).translate(_QUOTE_FOLD)
     stripped = "".join(ch for ch in decoded if not _is_invisible_wording_char(ch))
@@ -1012,23 +1030,23 @@ def _has_invisible_wording_char(text: str) -> bool:
     return any(_is_invisible_wording_char(ch) for ch in html.unescape(text))
 
 
-_WRAP_PUNCT = " \t\r\n·—–.:,!;?()[]\"'"
 _JS_LITERAL = re.compile(
     r"'(?P<sq>(?:[^'\\]|\\.)*)'"
     r'|"(?P<dq>(?:[^"\\]|\\.)*)"'
     r"|`(?P<bt>(?:[^`\\]|\\.)*)`"
 )
+_SIGNIN_SECTION = re.compile(r'<section className="card signin"[^>]*>.*?</section>', re.S)
 
 
 def _clean_phrase(text: str) -> str:
-    return flat(text).strip(_WRAP_PUNCT)
+    return _strip_outer_non_alnum(html.unescape(text))
 
 
 def _split_sentences(text: str) -> list[str]:
     """Split multi-sentence prose on sentence boundaries (`.`, `?`, `!`)."""
     out: list[str] = []
     for part in re.split(r"(?<=[.!?])\s+", flat(text)):
-        cleaned = part.strip(_WRAP_PUNCT)
+        cleaned = _strip_outer_non_alnum(part)
         if len(re.findall(r"[A-Za-z]+", cleaned)) >= 3:
             out.append(part.strip())
             out.append(cleaned)
@@ -1038,7 +1056,7 @@ def _split_sentences(text: str) -> list[str]:
 def _compact_wording(text: str) -> str:
     decoded = html.unescape(text).translate(_QUOTE_FOLD)
     stripped = "".join(ch for ch in decoded if not _is_invisible_wording_char(ch))
-    return "".join(stripped.strip(_WRAP_PUNCT).split()).casefold()
+    return "".join(ch for ch in stripped if ch.isalnum()).casefold()
 
 
 def _held_phrases(entry: str) -> set[str]:
@@ -1208,46 +1226,56 @@ def routine_docket_view(name: str, text: str) -> str:
     held: set[str] = set()
     held_multi: set[str] = set()
     held_compact: set[str] = set()
+    held_compact_multi: set[str] = set()
     for entry in registered:
         for words in _held_phrases(entry):
             keys = _held_keys(words)
             held.update(keys)
+            is_multi = False
             for key in keys:
-                stripped_key = key.strip(_WRAP_PUNCT)
+                stripped_key = _strip_outer_non_alnum(key)
+                if stripped_key:
+                    held.add(stripped_key)
                 if len(re.findall(r"[A-Za-z]+", stripped_key)) >= 2:
                     held_multi.add(stripped_key)
+                    is_multi = True
             compact = _compact_wording(words)
             if compact:
                 held_compact.add(compact)
+                if is_multi:
+                    held_compact_multi.add(compact)
 
     def repeats_held(word: str, allow_live: frozenset[str]) -> bool:
         keys = _held_keys(word)
-        if allow_live and keys <= allow_live:
+        if allow_live and all(_strip_outer_non_alnum(k) in allow_live for k in keys):
             return False
         if keys & held:
             return True
         candidates = [word, *(_split_sentences(word))]
         for cand in candidates:
             cand_keys = _held_keys(cand)
-            if allow_live and cand_keys <= allow_live:
+            if allow_live and all(_strip_outer_non_alnum(k) in allow_live for k in cand_keys):
                 continue
             for key in cand_keys:
-                cleaned = key.strip(_WRAP_PUNCT)
-                if cleaned in held_multi:
+                cleaned = _strip_outer_non_alnum(key)
+                if cleaned in held or cleaned in held_multi:
                     return True
                 for phrase in held_multi:
                     idx = key.find(phrase)
                     while idx != -1:
                         before = key[idx - 1] if idx > 0 else " "
                         after = key[idx + len(phrase)] if idx + len(phrase) < len(key) else " "
-                        if before in _WRAP_PUNCT and after in _WRAP_PUNCT:
+                        if _is_boundary_char(before) and _is_boundary_char(after):
                             return True
                         idx = key.find(phrase, idx + 1)
-            if _has_invisible_wording_char(cand) and _compact_wording(cand) in held_compact:
-                return True
+            if _has_invisible_wording_char(cand):
+                compact = _compact_wording(cand)
+                if compact in held_compact or any(phrase in compact for phrase in held_compact_multi):
+                    return True
         return False
 
-    def slot(
+    def apply_slot(
+        subject: str,
         pattern: str,
         value: str,
         *,
@@ -1256,8 +1284,7 @@ def routine_docket_view(name: str, text: str) -> str:
         strings: bool = False,
         expected: int = 1,
         allow_live: frozenset[str] = frozenset(),
-    ) -> None:
-        nonlocal text
+    ) -> str:
         # Replace only the named capture. Keep both pieces of context,
         # including their JSX, for the next slot and the wording scan.
         def substitute(match: re.Match) -> str:
@@ -1281,42 +1308,66 @@ def routine_docket_view(name: str, text: str) -> str:
             start, end = match.span("slot")
             begin = match.start()
             return match[0][:start - begin] + value + match[0][end - begin:]
-        text, count = re.subn(pattern, substitute, text)
+        rewritten, count = re.subn(pattern, substitute, subject)
         if count > expected:
             raise AssertionError(
                 f"{name}: routine slot {value!r} matched {count} times (expected at most {expected})"
             )
+        return rewritten
+
+    def slot(pattern: str, value: str, **kwargs) -> None:
+        nonlocal text
+        text = apply_slot(text, pattern, value, **kwargs)
 
     if name == SHELL:
+        # Scope all SignIn card slots (S03, S05–S10, S23–S25) strictly to the
+        # SignIn `<section className="card signin">...</section>` span so a
+        # released slot pattern can never be transplanted into ThisSeat or
+        # FreezeSwitch. Synthetic button-only test snippets fall back to `text`.
+        sections = list(_SIGNIN_SECTION.finditer(text))
+        full_shell = bool(re.search(r"\bfunction\s+SignIn\b", text))
+        if full_shell:
+            if len(sections) != 1:
+                raise AssertionError(f"{SHELL}: expected 1 SignIn card section, found {len(sections)}")
+            signin_def = re.search(r"\bfunction\s+SignIn\b", text)
+            next_def = re.search(r"\n(?:export\s+)?function\s+", text[signin_def.end():])
+            signin_end = signin_def.end() + next_def.start() if next_def else len(text)
+            if not (signin_def.start() <= sections[0].start() and sections[0].end() <= signin_end):
+                raise AssertionError(f"{SHELL}: SignIn card section moved outside function SignIn")
+        scoped = sections[0] if len(sections) == 1 else None
+        card = scoped.group(0) if scoped else text
+
+        def signin_slot(pattern: str, value: str, **kwargs) -> None:
+            nonlocal card
+            card = apply_slot(card, pattern, value, **kwargs)
+
         # S03, S05–S10. S04's campus-provider link stays in the real source.
-        slot(r'<section className="card signin" aria-label="(?P<slot>[^"{}<>]+)"',
-             "routine sign-in region")
-        slot(r'<section className="card signin"[^>]*>\s*<h3>(?P<slot>[^<>{}]+)</h3>',
-             "routine sign-in heading")
+        signin_slot(r'<section className="card signin" aria-label="(?P<slot>[^"{}<>]+)"',
+                    "routine sign-in region")
+        signin_slot(r'<section className="card signin"[^>]*>\s*<h3>(?P<slot>[^<>{}]+)</h3>',
+                    "routine sign-in heading")
         for field in ("handle", "password"):
-            slot(fr'<label htmlFor="op-{field}">(?P<slot>[^<>{{}}]+)</label>',
-                 f"routine sign-in {field}")
-        slot(r'<button\s+type="submit"[^>]*>\s*\{state === \'sending\'\s*\?\s*'
-             rf"(?P<slot>{_ROUTINE_STRING.pattern}\s*:\s*{_ROUTINE_STRING.pattern})\s*\}}",
-             "'routine sending' : 'routine submit'", strings=True)
+            signin_slot(fr'<label\s+htmlFor="op-{field}"\s*>(?P<slot>[^<>{{}}]+)</label>',
+                        f"routine sign-in {field}")
+        signin_slot(r'<button\s+type="submit"[^>]*>\s*\{state === \'sending\'\s*\?\s*'
+                    rf"(?P<slot>{_ROUTINE_STRING.pattern}\s*:\s*{_ROUTINE_STRING.pattern})\s*\}}",
+                    "'routine sending' : 'routine submit'", strings=True)
         # The two status paragraphs belong to distinct branches in SignIn.
         # The status in the retired branch is the server's own readout.
         for label, next_arm in (
             ("refusal", r"&&\s*\(\s*<p"),
             ("error", r"(?:&&\s*\(\s*<p[^>]*>\s*\{refusal\}\s*</p>\s*\)\s*\}\s*\{[^{}<>;]+?)?\?\s*\(\s*<>"),
         ):
-            slot(r'\{[^{}<>;]+?&&\s*\(\s*<p className="refused" role="status">'
-                 r'(?P<slot>[^<>{}]+)</p>\s*\)\s*\}\s*\{[^{}<>;]+?' + next_arm,
-                 f"routine sign-in {label}")
-        # S23–S26. Only a pure boolean condition before an identified JSX
-        # branch is code; ternaries, quotes carrying prose, unparenthesized
-        # top-level `||` before `&& <JSX>`, and any string-producing
-        # expression stay visible to tooth 4.
+            signin_slot(r'\{[^{}<>;]+?&&\s*\(\s*<p className="refused" role="status">'
+                        r'(?P<slot>[^<>{}]+)</p>\s*\)\s*\}\s*\{[^{}<>;]+?' + next_arm,
+                        f"routine sign-in {label}")
+        # S23–S25 inside SignIn; S26 at the outer `<SignIn onSignedIn=` mount.
         for label, state in (("refusal", "refused"), ("error", "failed")):
-            slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*&&\s*\(\s*<p className="refused" role="status">'
-                 + f"routine sign-in {label}</p>", f"state === '{state}'", condition=True)
-        slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*\?\s*\(\s*<>\s*<p className="refused" role="status">'
-             r'\s*\{retired\}\s*</p>', "state === 'retired'", condition=True, allow_top_or=True)
+            signin_slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*&&\s*\(\s*<p className="refused" role="status">'
+                        + f"routine sign-in {label}</p>", f"state === '{state}'", condition=True)
+        signin_slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*\?\s*\(\s*<>\s*<p className="refused" role="status">'
+                    r'\s*\{retired\}\s*</p>', "state === 'retired'", condition=True, allow_top_or=True)
+        text = (text[:scoped.start()] + card + text[scoped.end():]) if scoped else card
         slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*&&\s*<SignIn\s+onSignedIn=', "seat.at === 'out'", condition=True)
     elif name == "LateDisposition.tsx":
         # L01/04/37: the two bold prefixes. The session and read detail
@@ -1339,7 +1390,8 @@ def routine_docket_view(name: str, text: str) -> str:
         for fact, label in (("a.dispatch_class", "dispatch record"), ("a.discharged_by", "discharge"),
                             ("w.created_at", "created"), ("t.notice_id", "notice"), ("t.resolved_by", "claim")):
             slot(r'>(?P<slot>[^<>{}]+)<span className="mono">\{' + re.escape(fact) + r'\}',
-                 f"routine {label}")
+                 f"routine {label}",
+                 allow_live=frozenset({"notice"}) if fact == "t.notice_id" else frozenset())
         slot(r'\{d\.state\}</span>(?P<slot>[^<>{}]*\{d\.count\}[^<>{}]*)</li>',
              "routine {d.count} deliveries")
         slot(r'\{w\.created_at\}</span>(?P<slot>[^<>{}]+)<span className="mono">\{w\.local_close_causes',
@@ -1855,6 +1907,22 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
              "open task"),
             ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
              "high need"),
+            # Punctuation outside ASCII set, HTML entities, extra words around
+            # zero-width chars, single-word held entries, and dash variants.
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Hold to stop every send…"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Hold to stop every send&hellip;"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "-Hold to stop every send-"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "&#45;Hold to stop every send&#45;"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Ho\u200bld to stop every\u200bsend — now"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "SANDBOX."),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "not yet - no human has signed this notice"),
         )
         for name, element, words in examples:
             with self.subTest(surface=name, words=words), self.assertRaisesRegex(AssertionError, "wording"):
@@ -2054,9 +2122,9 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         self.assertTrue(any("Card ready." in s for s in semi_scanned), semi_scanned)
 
     def test_a_duplicated_released_slot_cannot_smuggle_prose_into_another_region(self):
-        """A released slot pattern may only match its own slot count; replacing
-        a repeated docket label (such as the first `Sends`) with another
-        released `<label htmlFor="op-handle">` must fail loudly."""
+        """A released slot pattern may only match its own slot count inside
+        SignIn; transplanting a SignIn `<label htmlFor="op-handle">` into
+        ThisSeat (even while tweaking SignIn's own label) must fail."""
         shell_src = source(SHELL)
         target = '<span className="k">Sends</span>'
         self.assertGreaterEqual(shell_src.count(target), 2)
@@ -2065,8 +2133,36 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             '<label htmlFor="op-handle">Every appeal on this campus has been answered.</label>',
             1,
         )
+        # Outside SignIn, the transplanted label is never rewritten by the
+        # SignIn slot and remains visible as unratified prose to tooth 4.
+        viewed = routine_docket_view(SHELL, smuggled)
+        self.assertIn("Every appeal on this campus has been answered.", human_strings(viewed))
+        # Even if SignIn's own label is rewritten with trailing whitespace (`>`)
+        # to keep global count == 1, the transplanted label stays visible AND
+        # the held word `Sends` inside SignIn is refused.
+        transplanted = smuggled.replace(
+            '<label htmlFor="op-handle">Operator handle</label>',
+            '<label htmlFor="op-handle" >Sends</label>',
+            1,
+        )
+        with self.assertRaisesRegex(AssertionError, "wording"):
+            routine_docket_view(SHELL, transplanted)
+        transplanted_safe_signin = smuggled.replace(
+            '<label htmlFor="op-handle">Operator handle</label>',
+            '<label htmlFor="op-handle" >User ID</label>',
+            1,
+        )
+        viewed_safe = routine_docket_view(SHELL, transplanted_safe_signin)
+        self.assertIn("Every appeal on this campus has been answered.", human_strings(viewed_safe))
+        # Duplicating a slot inside SignIn itself still fails on count > 1.
+        doubled_inside = shell_src.replace(
+            '<label htmlFor="op-handle">Operator handle</label>',
+            '<label htmlFor="op-handle">Operator handle</label>'
+            '<label htmlFor="op-handle">Extra prose inside sign-in</label>',
+            1,
+        )
         with self.assertRaisesRegex(AssertionError, "matched 2 times"):
-            routine_docket_view(SHELL, smuggled)
+            routine_docket_view(SHELL, doubled_inside)
 
     def test_the_SCAN_would_SEE_a_sentence_nobody_ratified(self):
         """**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong
