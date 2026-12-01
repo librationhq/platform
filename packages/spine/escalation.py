@@ -61,6 +61,8 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
+import psycopg
+
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -142,67 +144,168 @@ def _clock_minutes(cur, key: str) -> dict:
     return row[0]
 
 
-def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
-    """One pass of the clock. Returns counts, never rows with people in
-    them: `{"notice_tasks": n, "card_tasks": m}` — tasks OPENED this
-    pass (an already-open task is idempotently skipped by the store).
+#: THE FIVE ARMS, in the order the sweep runs them (issue 1205): the name an
+#: arm carries in the sweep's partial report when it could not run, and the
+#: count of tasks it opened.
+STALE_ARMS = ("approval", "waiting_card", "assignment_ack",
+              "routed_unassigned", "handoff_unconfirmed")
+_ARM_COUNTS = ("notice_tasks", "card_tasks", "ack_tasks", "routed_tasks",
+               "handoff_tasks")
 
-    `now` is accepted for signature symmetry with the beat's organs and
-    deliberately unused: the ages below are measured by the DATABASE's
-    clock against its own `created_at` stamps — one clock, the same one
-    the rest of the durable machinery reads (`DbProviderHealth`'s lesson).
-    """
-    del now  # the database's clock is the clock — see docstring
-    opened_notices = 0
-    opened_cards = 0
-    with conn.cursor() as cur:
-        # THE ONE GUARD, before any tenant-scoped read — the oracle's own
-        # tenancy tooth caught this module shipping without it (the M2
-        # gate went RED on exactly this line's absence). On the bypassing
-        # role a mis-set tenant does not read EMPTY, it reads ANOTHER
-        # CAMPUS, full and valid — and this sweep would then open
-        # escalations, seal literals and flip stale_pending on cards that
-        # belong to someone else. The guard proves the SESSION may see
-        # this tenant before a single row moves.
-        assert_session_tenant(cur, tenant_id)
-        approval = _clock_minutes(cur, "approval_escalation")
-        waiting = _clock_minutes(cur, "waiting_card_escalation")
+#: The store's refusal that means the card CLOSED after its arm read it
+#: (0115's CHECK, which declares the terminal bases): that card is skipped,
+#: never counted as a failure. Named by the constraint, so the list of bases
+#: stays the migration's and is never retyped here.
+_CLOSED_SINCE_THE_READ = "stale_blocks_terminals"
 
-    # ── the APPROVAL clock: drafts older than the policy SLA ──────────
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT n.card_id, min(n.notice_id::text), min(n.created_at), "
-            "  bool_or(n.urgency IN ('urgent','critical') OR n.urgency IS NULL) "
-            "FROM spine.notices n JOIN spine.cards c "
-            "  ON c.tenant_id = n.tenant_id AND c.card_id = n.card_id "
-            # BOTH draft-side states, deliberately: D-081 (2026-08-14)
-            # ruled `draft` and `pending_approval` one class ("byte-
-            # identical… both are DRAFT-side"), and ARCHITECTURE §5.6's
-            # clause is "an APPROVAL SITTING past the campus SLA" — which
-            # is `pending_approval` literally. A door caught the first
-            # cut sweeping 'draft' alone: an undisclosed narrowing of the
-            # floor's own operative clause.
-            "WHERE n.tenant_id = %s AND n.state IN "
-            "  ('draft','pending_approval') "
-            "  AND c.base = 'active' "
-            "  AND now() - n.created_at > make_interval(mins => CASE WHEN "
-            "    n.urgency IN ('urgent','critical') OR n.urgency IS NULL "
-            "    THEN %s ELSE %s END) "
-            "GROUP BY n.card_id",
-            (tenant_id, approval["urgent_minutes"],
-             approval["routine_minutes"]))
-        breached = cur.fetchall()
-    for card_id, notice_id, oldest, tight_clock in breached:
-        clock = (approval["urgent_minutes"] if tight_clock
-                 else approval["routine_minutes"])
-        opened_notices += _open(
-            conn, tenant_id=tenant_id, card_id=str(card_id),
-            kind="notice_draft", literal="notice.stale_escalated",
-            payload={"notice_id": notice_id,
-                     "clock_minutes": clock,
-                     "oldest_draft_at": oldest.isoformat()})
 
-    # ── the WAITING-CARD clock: pre-track cards nobody is moving ──────
+class StaleSweepPartial(Exception):
+    """Some of the sweep moved and some could not (issue 1205): `report` is
+    the five counts of tasks opened, the failures counted by exception type
+    (never its text, which can carry a row), the arms that could not run (by
+    their `STALE_ARMS` name) and, under `failed_cards`, the ids of the cards
+    that could not be escalated (a card id is a reference, never a person).
+    The worker's organ records the sentence as the beat's `stale` error."""
+
+    def __init__(self, report: dict, sentence: str):
+        super().__init__(sentence)
+        self.report = report
+
+
+# ── THE ARMS' STATEMENTS ─────────────────────────────────────────────────
+# ONE TEXT PER ARM serves the scan and the re-check under the card's lock
+# (issue 1205): the scan passes NULL for the card and reads every due row;
+# `_open`'s re-check passes the card, after its task's write, and is a plain
+# read that takes no lock of its own.
+
+# the APPROVAL clock: drafts older than the policy SLA
+_APPROVAL_DUE = (
+    "SELECT n.card_id, min(n.notice_id::text), min(n.created_at), "
+    "  bool_or(n.urgency IN ('urgent','critical') OR n.urgency IS NULL) "
+    "FROM spine.notices n JOIN spine.cards c "
+    "  ON c.tenant_id = n.tenant_id AND c.card_id = n.card_id "
+    # BOTH draft-side states, deliberately: D-081 (2026-08-14)
+    # ruled `draft` and `pending_approval` one class ("byte-
+    # identical… both are DRAFT-side"), and ARCHITECTURE §5.6's
+    # clause is "an APPROVAL SITTING past the campus SLA" — which
+    # is `pending_approval` literally. A door caught the first
+    # cut sweeping 'draft' alone: an undisclosed narrowing of the
+    # floor's own operative clause.
+    "WHERE n.tenant_id = %s AND n.state IN "
+    "  ('draft','pending_approval') "
+    "  AND c.base = 'active' "
+    "  AND now() - n.created_at > make_interval(mins => CASE WHEN "
+    "    n.urgency IN ('urgent','critical') OR n.urgency IS NULL "
+    "    THEN %s ELSE %s END) "
+    "  AND (%s::uuid IS NULL OR n.card_id = %s::uuid) "
+    "GROUP BY n.card_id")
+
+# the WAITING-CARD clock: pre-track cards nobody is moving
+_WAITING_DUE = (
+    "SELECT c.card_id, c.base, c.created_at FROM spine.cards c "
+    "WHERE c.tenant_id = %s AND c.base = ANY(%s) "
+    "  AND now() - c.created_at > make_interval(mins => %s) "
+    "  AND NOT EXISTS (SELECT 1 FROM spine.appeals a "
+    "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+    "    AND a.concerns ? 'uncovered_claim') "
+    "  AND (%s::uuid IS NULL OR c.card_id = %s::uuid)")
+
+# the ASSIGNMENT-ACK clock: §5.4's promise
+_ACK_DUE = (
+    "SELECT a.card_id, a.assignment_id, a.assignee_ref, "
+    "       a.ack_deadline "
+    "FROM spine.assignment_states a "
+    "JOIN spine.cards c ON c.tenant_id = a.tenant_id "
+    "  AND c.card_id = a.card_id "
+    "WHERE a.tenant_id = %s AND a.state = 'assigned' "
+    "  AND a.ack_deadline < now() "
+    "  AND c.base NOT IN ('resolved','closed_unverified',"
+    "'closed_not_campus','merged') "
+    "  AND (%s::uuid IS NULL OR a.card_id = %s::uuid)")
+
+# the ROUTED-UNASSIGNED clock
+_ROUTED_DUE = (
+    "SELECT c.card_id, r.ack_deadline, c.created_at, "
+    "       c.created_at + make_interval(mins => %s) "
+    "FROM spine.cards c "
+    "LEFT JOIN LATERAL ("
+    "  SELECT (s.payload->>'ack_deadline')::timestamptz AS ack_deadline "
+    "  FROM spine.event_staging s "
+    "  WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
+    "    AND s.literal = 'route.resolved' "
+    "  ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) r "
+    "  ON true "
+    "WHERE c.tenant_id = %s AND c.base = 'active' "
+    "  AND c.resolve = 'owner_assigned' "
+    "  AND (%s::uuid IS NULL OR c.card_id = %s::uuid) "
+    "  AND NOT EXISTS (SELECT 1 FROM spine.assignment_states a "
+    "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+    "      AND a.state IN ('assigned', 'assignee_acknowledged')) "
+    "  AND CASE WHEN r.ack_deadline IS NOT NULL "
+    "           THEN r.ack_deadline < now() "
+    "           ELSE now() - c.created_at > make_interval(mins => %s) "
+    "      END")
+
+# the HANDOFF-UNCONFIRMED clock. The last parameter is the task the
+# re-check's own transaction just opened (NULL for the scan): its `opened_at`
+# is this transaction's `now()`, so without it the re-check would always find
+# the card already told and the arm would never open a task again. That one
+# task, by its id, and nothing else.
+_HANDOFF_DUE = (
+    "SELECT h.card_id, h.episode_id, greatest(k.at, a.at) "
+    "FROM spine.emergency_handoffs h "
+    "JOIN spine.cards c ON c.tenant_id = h.tenant_id "
+    "  AND c.card_id = h.card_id "
+    "CROSS JOIN LATERAL (SELECT max(s.created_at) AS at "
+    "  FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+    "  AND s.card_id = h.card_id "
+    "  AND s.literal = 'redirect.handoff_progress' "
+    "  AND s.payload->>'episode_id' = h.episode_id::text "
+    "  AND s.payload->>'operation' = 'owner_claimed') k "
+    "CROSS JOIN LATERAL (SELECT max(f.created_at) AS at FROM ("
+    "  SELECT s.created_at FROM spine.event_staging s "
+    "  WHERE s.tenant_id = h.tenant_id AND s.card_id = h.card_id "
+    "  AND s.literal = 'redirect.contact_attempted' "
+    "  AND s.payload->>'variant' = 'human_recorded' "
+    "  AND s.created_at >= k.at "
+    "  ORDER BY s.created_at LIMIT %s) f) a "
+    "WHERE h.tenant_id = %s AND h.phase = 'manual_required' "
+    "  AND h.owner_operator_id IS NOT NULL "
+    "  AND c.overlay IN ('engaged', 'contact_attempted') "
+    "  AND (%s::uuid IS NULL OR h.card_id = %s::uuid) "
+    "  AND now() - greatest(k.at, a.at) "
+    "      > make_interval(mins => %s) "
+    "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks t "
+    "    WHERE t.tenant_id = h.tenant_id AND t.card_id = h.card_id "
+    "    AND t.kind = 'handoff_unconfirmed' "
+    "    AND t.task_id IS DISTINCT FROM %s::uuid "
+    "    AND t.opened_at >= greatest(k.at, (SELECT max(s.created_at) "
+    "      FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+    "      AND s.card_id = h.card_id "
+    "      AND s.literal = 'redirect.contact_attempted' "
+    "      AND s.payload->>'variant' = 'human_recorded' "
+    "      AND s.created_at >= k.at)))")
+
+
+def _approval_arm(cur, tenant_id):
+    """The approval clock's due drafts, one row per card: a reader over its
+    clock row, read here (decision 4: only this arm stops without it)."""
+    approval = _clock_minutes(cur, "approval_escalation")
+
+    def due(cur, card=None, task=None):
+        cur.execute(_APPROVAL_DUE,
+                    (tenant_id, approval["urgent_minutes"],
+                     approval["routine_minutes"], card, card))
+        return [(str(card_id), "notice_draft", "notice.stale_escalated",
+                 {"notice_id": notice_id,
+                  "clock_minutes": (approval["urgent_minutes"] if tight_clock
+                                    else approval["routine_minutes"]),
+                  "oldest_draft_at": oldest.isoformat()})
+                for card_id, notice_id, oldest, tight_clock in cur.fetchall()]
+    return due
+
+
+def _waiting_arm(cur, tenant_id):
     # NOT the card an un-anchored appeal births (ruling 252, 2026-10-11;
     # maker 4976): it carries no report, no organ moves it off `received`
     # and no named human can; measured, this clock took it for a card
@@ -219,28 +322,29 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # (2026-11-22, issue #634: ~~"The appeal's own aging is `appeal.py`'s
     # owed clock"~~: it is built, as its own organ, `sweep_appeal_clocks`
     # below; the exclusion here is unchanged.)
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT c.card_id, c.base, c.created_at FROM spine.cards c "
-            "WHERE c.tenant_id = %s AND c.base = ANY(%s) "
-            "  AND now() - c.created_at > make_interval(mins => %s) "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.appeals a "
-            "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
-            "    AND a.concerns ? 'uncovered_claim')",
-            (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"]))
-        stuck = cur.fetchall()
-    for card_id, base, since in stuck:
-        opened_cards += _open(
-            conn, tenant_id=tenant_id, card_id=str(card_id),
-            kind=f"card_waiting_{base}", literal="report.stale_escalated",
-            # `card_created_at`, not "waiting_since": the age measured is
-            # the card's BIRTH age (W14-4's no-re-zero law — a card
-            # re-entering a pre-track base late in life escalates
-            # immediately, loud and toward the person), and the label
-            # must not claim a finer clock than the one that ran.
-            payload={"base": base, "clock_minutes": waiting["minutes"],
-                     "card_created_at": since.isoformat()})
-    # ── the ASSIGNMENT-ACK clock: §5.4's promise, measurable at last ──
+    waiting = _clock_minutes(cur, "waiting_card_escalation")
+
+    def due(cur, card=None, task=None):
+        cur.execute(_WAITING_DUE,
+                    (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"],
+                     card, card))
+        # The kind names the base, so a card that moved to another waiting
+        # base since the scan re-checks under its NEW kind and is skipped
+        # this beat (`_open` matches the kind); the next beat opens it there.
+        return [(str(card_id), f"card_waiting_{base}",
+                 "report.stale_escalated",
+                 # `card_created_at`, not "waiting_since": the age measured
+                 # is the card's BIRTH age (W14-4's no-re-zero law — a card
+                 # re-entering a pre-track base late in life escalates
+                 # immediately, loud and toward the person), and the label
+                 # must not claim a finer clock than the one that ran.
+                 {"base": base, "clock_minutes": waiting["minutes"],
+                  "card_created_at": since.isoformat()})
+                for card_id, base, since in cur.fetchall()]
+    return due
+
+
+def _ack_arm(cur, tenant_id):
     # (R-2, 2026-08-28: the table has a WRITE PATH now — assign/store.py
     # seals both acts — so the calm-campus refusal this module carried
     # lifts for THIS arm. ~~The writers have NO PRODUCTION CALLER yet —
@@ -253,28 +357,19 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # policy row, no borrowed number. The sweep performs Q-18 ②'s ruled
     # `assign_stale` action in the same three-writes shape: the task,
     # the ratified literal `assign.stale_escalated`, the axis.
-    opened_acks = 0
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT a.card_id, a.assignment_id, a.assignee_ref, "
-            "       a.ack_deadline "
-            "FROM spine.assignment_states a "
-            "JOIN spine.cards c ON c.tenant_id = a.tenant_id "
-            "  AND c.card_id = a.card_id "
-            "WHERE a.tenant_id = %s AND a.state = 'assigned' "
-            "  AND a.ack_deadline < now() "
-            "  AND c.base NOT IN ('resolved','closed_unverified',"
-            "'closed_not_campus','merged')",
-            (tenant_id,))
-        unacked = cur.fetchall()
-    for card_id, assignment_id, assignee, deadline in unacked:
-        opened_acks += _open(
-            conn, tenant_id=tenant_id, card_id=str(card_id),
-            kind="assignment_ack", literal="assign.stale_escalated",
-            payload={"assignment_id": str(assignment_id),
-                     "assignee": assignee,
-                     "ack_deadline": deadline.isoformat()})
-    # ── the ROUTED-UNASSIGNED clock: a card at (active, owner_assigned)
+    def due(cur, card=None, task=None):
+        cur.execute(_ACK_DUE, (tenant_id, card, card))
+        return [(str(card_id), "assignment_ack", "assign.stale_escalated",
+                 {"assignment_id": str(assignment_id),
+                  "assignee": assignee,
+                  "ack_deadline": deadline.isoformat()})
+                for card_id, assignment_id, assignee, deadline
+                in cur.fetchall()]
+    return due
+
+
+def _routed_arm(cur, tenant_id):
+    # a card at (active, owner_assigned)
     # that no dispatcher assigns — Journey 2's G2, FOUNDER RULING 74 of
     # 2026-09-24 (`exchange/RULINGS_2026-09-24.md`; design
     # `exchange/journey2-wiring-2026-09-24/DESIGN-INVESTIGATION.md` §3.2).
@@ -300,45 +395,30 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # guard admits `Base.ACTIVE`, and this sweep bypasses `commit_action`
     # by this module's own header; `assign.stale_escalated` is §5.4's word
     # for "`assigned` without ack", and no assignment exists here.
-    opened_routed = 0
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT c.card_id, r.ack_deadline, c.created_at, "
-            "       c.created_at + make_interval(mins => %s) "
-            "FROM spine.cards c "
-            "LEFT JOIN LATERAL ("
-            "  SELECT (s.payload->>'ack_deadline')::timestamptz AS ack_deadline "
-            "  FROM spine.event_staging s "
-            "  WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
-            "    AND s.literal = 'route.resolved' "
-            "  ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) r "
-            "  ON true "
-            "WHERE c.tenant_id = %s AND c.base = 'active' "
-            "  AND c.resolve = 'owner_assigned' "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.assignment_states a "
-            "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
-            "      AND a.state IN ('assigned', 'assignee_acknowledged')) "
-            "  AND CASE WHEN r.ack_deadline IS NOT NULL "
-            "           THEN r.ack_deadline < now() "
-            "           ELSE now() - c.created_at > make_interval(mins => %s) "
-            "      END",
-            (waiting["minutes"], tenant_id, waiting["minutes"]))
-        unassigned = cur.fetchall()
-    for card_id, sealed, born, by_row in unassigned:
-        if sealed is not None:
-            clock = {"clock": "ack_deadline", "deadline": sealed.isoformat()}
-        else:
-            clock = {"clock": "waiting_card_escalation",
-                     "clock_minutes": waiting["minutes"],
-                     "card_created_at": born.isoformat(),
-                     "deadline": by_row.isoformat()}
-        opened_routed += _open(
-            conn, tenant_id=tenant_id, card_id=str(card_id),
-            kind="card_waiting_owner_assigned",
-            literal="report.stale_escalated",
-            payload={"resolve": "owner_assigned", "card_id": str(card_id),
-                     **clock})
-    # ── the HANDOFF-UNCONFIRMED clock: a claimed emergency nobody ends ──
+    waiting = _clock_minutes(cur, "waiting_card_escalation")
+
+    def due(cur, card=None, task=None):
+        cur.execute(_ROUTED_DUE, (waiting["minutes"], tenant_id, card, card,
+                                  waiting["minutes"]))
+        rows = []
+        for card_id, sealed, born, by_row in cur.fetchall():
+            if sealed is not None:
+                clock = {"clock": "ack_deadline",
+                         "deadline": sealed.isoformat()}
+            else:
+                clock = {"clock": "waiting_card_escalation",
+                         "clock_minutes": waiting["minutes"],
+                         "card_created_at": born.isoformat(),
+                         "deadline": by_row.isoformat()}
+            rows.append((str(card_id), "card_waiting_owner_assigned",
+                         "report.stale_escalated",
+                         {"resolve": "owner_assigned", "card_id": str(card_id),
+                          **clock}))
+        return rows
+    return due
+
+
+def _handoff_arm(cur, tenant_id):
     # (J6, 2026-10-11; the founder's ruling 246, and §5.8: "the handoff wait
     # is a named member of the W3-2 floor-4 waiting-task clock class", with
     # `handoff_unconfirmed past seed` on §8.1's page list by name — the page
@@ -353,59 +433,119 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # attempt since stands; the clock opens another only once a new attempt
     # or a re-claim follows it, so at most one task per attempt count and an
     # answer is not undone by the next sweep.)
-    opened_handoffs = 0
+    def due(cur, card=None, task=None):
+        cur.execute(_HANDOFF_DUE,
+                    (HANDOFF_ATTEMPTS_PER_RUNG, tenant_id, card, card,
+                     HANDOFF_MINUTES_PER_CONTACT, task))
+        return [(str(card_id), "handoff_unconfirmed", "report.stale_escalated",
+                 {"episode_id": str(episode_id),
+                  # J6 round 3, door 5042's A1: the moment the cadence
+                  # ran from — the claim, or the latest of the first
+                  # three recorded attempts after it, by any named human;
+                  # never "the owner's last act" (the waiting-card arm's
+                  # own rule: no label finer than the clock that ran).
+                  "cadence_from": since.isoformat(),
+                  "minutes_per_contact": HANDOFF_MINUTES_PER_CONTACT,
+                  "attempts_per_rung": HANDOFF_ATTEMPTS_PER_RUNG})
+                for card_id, episode_id, since in cur.fetchall()]
+    return due
+
+
+_ARMS = (_approval_arm, _waiting_arm, _ack_arm, _routed_arm, _handoff_arm)
+
+
+def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
+    """One pass of the clock. Returns counts, never rows with people in
+    them: `{"notice_tasks": n, "card_tasks": m, "ack_tasks": a,
+    "routed_tasks": r, "handoff_tasks": h}` — tasks OPENED this pass (an
+    already-open task is idempotently skipped by the store).
+
+    `now` is accepted for signature symmetry with the beat's organs and
+    deliberately unused: the ages below are measured by the DATABASE's
+    clock against its own `created_at` stamps — one clock, the same one
+    the rest of the durable machinery reads (`DbProviderHealth`'s lesson).
+
+    ONE CARD NEVER SILENCES THE OTHERS (issue 1205). Each arm reads its own
+    clock row and its due rows inside its own guard, and each card is
+    opened in its own transaction and its own guard: a card that closed
+    after its arm read it (the store's `stale_blocks_terminals` refusal) is
+    skipped, writing nothing and counting nothing, and a card whose state
+    changed is skipped by `_open`'s re-check. Any other failure of a card or
+    an arm is counted, the rest run, and after the last arm the sweep raises
+    `StaleSweepPartial` naming them. A missing clock row refuses only the
+    arms that read it. The tenancy guard still refuses the whole sweep
+    before anything is read, and a closed connection is re-raised at once.
+    """
+    del now  # the database's clock is the clock — see docstring
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT h.card_id, h.episode_id, greatest(k.at, a.at) "
-            "FROM spine.emergency_handoffs h "
-            "JOIN spine.cards c ON c.tenant_id = h.tenant_id "
-            "  AND c.card_id = h.card_id "
-            "CROSS JOIN LATERAL (SELECT max(s.created_at) AS at "
-            "  FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
-            "  AND s.card_id = h.card_id "
-            "  AND s.literal = 'redirect.handoff_progress' "
-            "  AND s.payload->>'episode_id' = h.episode_id::text "
-            "  AND s.payload->>'operation' = 'owner_claimed') k "
-            "CROSS JOIN LATERAL (SELECT max(f.created_at) AS at FROM ("
-            "  SELECT s.created_at FROM spine.event_staging s "
-            "  WHERE s.tenant_id = h.tenant_id AND s.card_id = h.card_id "
-            "  AND s.literal = 'redirect.contact_attempted' "
-            "  AND s.payload->>'variant' = 'human_recorded' "
-            "  AND s.created_at >= k.at "
-            "  ORDER BY s.created_at LIMIT %s) f) a "
-            "WHERE h.tenant_id = %s AND h.phase = 'manual_required' "
-            "  AND h.owner_operator_id IS NOT NULL "
-            "  AND c.overlay IN ('engaged', 'contact_attempted') "
-            "  AND now() - greatest(k.at, a.at) "
-            "      > make_interval(mins => %s) "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks t "
-            "    WHERE t.tenant_id = h.tenant_id AND t.card_id = h.card_id "
-            "    AND t.kind = 'handoff_unconfirmed' "
-            "    AND t.opened_at >= greatest(k.at, (SELECT max(s.created_at) "
-            "      FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
-            "      AND s.card_id = h.card_id "
-            "      AND s.literal = 'redirect.contact_attempted' "
-            "      AND s.payload->>'variant' = 'human_recorded' "
-            "      AND s.created_at >= k.at)))",
-            (HANDOFF_ATTEMPTS_PER_RUNG, tenant_id,
-             HANDOFF_MINUTES_PER_CONTACT))
-        unconfirmed = cur.fetchall()
-    for card_id, episode_id, since in unconfirmed:
-        opened_handoffs += _open(
-            conn, tenant_id=tenant_id, card_id=str(card_id),
-            kind="handoff_unconfirmed", literal="report.stale_escalated",
-            payload={"episode_id": str(episode_id),
-                     # J6 round 3, door 5042's A1: the moment the cadence
-                     # ran from — the claim, or the latest of the first
-                     # three recorded attempts after it, by any named human;
-                     # never "the owner's last act" (the waiting-card arm's
-                     # own rule: no label finer than the clock that ran).
-                     "cadence_from": since.isoformat(),
-                     "minutes_per_contact": HANDOFF_MINUTES_PER_CONTACT,
-                     "attempts_per_rung": HANDOFF_ATTEMPTS_PER_RUNG})
-    return {"notice_tasks": opened_notices, "card_tasks": opened_cards,
-            "ack_tasks": opened_acks, "routed_tasks": opened_routed,
-            "handoff_tasks": opened_handoffs}
+        # THE ONE GUARD, before any tenant-scoped read — the oracle's own
+        # tenancy tooth caught this module shipping without it (the M2
+        # gate went RED on exactly this line's absence). On the bypassing
+        # role a mis-set tenant does not read EMPTY, it reads ANOTHER
+        # CAMPUS, full and valid — and this sweep would then open
+        # escalations, seal literals and flip stale_pending on cards that
+        # belong to someone else. The guard proves the SESSION may see
+        # this tenant before a single row moves.
+        assert_session_tenant(cur, tenant_id)
+    out = dict.fromkeys(_ARM_COUNTS, 0)
+    failed: dict = {}
+    failed_arms: list = []
+    failed_cards: list = []
+    for name, key, arm in zip(STALE_ARMS, _ARM_COUNTS, _ARMS):
+        try:
+            with conn.transaction(), conn.cursor() as cur:
+                due = arm(cur, tenant_id)
+                rows = due(cur)
+        except Exception as exc:  # noqa: BLE001 — one arm never stops another
+            if conn.closed:
+                raise  # the world, not the arm
+            failed[type(exc).__name__] = failed.get(type(exc).__name__, 0) + 1
+            failed_arms.append(name)
+            continue
+        for card_id, kind, literal, _payload in rows:
+            try:
+                out[key] += _open(
+                    conn, tenant_id=tenant_id, card_id=card_id, kind=kind,
+                    literal=literal,
+                    recheck=lambda cur, task, card_id=card_id, due=due: due(
+                        cur, card_id, task))
+            except Exception as exc:  # noqa: BLE001 — one card never stops the rest
+                if conn.closed:
+                    raise  # the world, not the card
+                if (isinstance(exc, psycopg.Error)
+                        and exc.diag.constraint_name == _CLOSED_SINCE_THE_READ):
+                    continue  # closed since the read: nothing is owed
+                failed[type(exc).__name__] = (
+                    failed.get(type(exc).__name__, 0) + 1)
+                failed_cards.append(card_id)
+    if failed:
+        cards = sorted(failed_cards)
+        raise StaleSweepPartial(
+            {**out, "failed": failed, "failed_arms": failed_arms,
+             "failed_cards": cards},
+            _partial_sentence(out, failed, failed_arms, cards))
+    return out
+
+
+def _partial_sentence(out, failed, arms, cards) -> str:
+    """What the beat records when part of the sweep could not run: counts,
+    arms and card ids, never an exception's text (a CheckViolation's DETAIL
+    can carry a row). Names `_NAMED_IN_SENTENCE` cards and says how many
+    more; the report carries every id."""
+    named = ", ".join(cards[:_NAMED_IN_SENTENCE])
+    more = len(cards) - _NAMED_IN_SENTENCE
+    kinds = ", ".join(f"{name} {n}" for name, n in sorted(failed.items()))
+    return (
+        f"{sum(failed.values())} failure(s) stopped part of the stale sweep "
+        f"this beat ({kinds}). Arm(s) that could not run: "
+        f"{', '.join(arms) or 'none'}. Card(s) that could not be escalated: "
+        f"{named or 'none'}"
+        + (f" and {more} more (every id is in the report)" if more > 0
+           else "")
+        + f". Opened this beat: {out['notice_tasks']} notice, "
+        f"{out['card_tasks']} waiting-card, {out['ack_tasks']} acknowledgment, "
+        f"{out['routed_tasks']} routed and {out['handoff_tasks']} handoff "
+        "task(s).")
 
 
 def open_task(cur, *, tenant_id: str, card_id: str, kind: str) -> str | None:
@@ -439,18 +579,30 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str) -> str | None:
     return str(row[0])
 
 
-def _open(conn, *, tenant_id, card_id, kind, literal, payload) -> int:
+def _open(conn, *, tenant_id, card_id, kind, literal, recheck) -> int:
     """Q-18's three writes, one transaction: the task, the seal, the
     axis. Returns 1 if a task was OPENED, 0 if one was already open (the
     seal and the axis then stay untouched — an open task means the campus
     was already told, and telling it again every beat would bury the
-    telling that mattered). The task and the axis are `open_task`'s."""
+    telling that mattered). The task and the axis are `open_task`'s.
+
+    RE-CHECKED UNDER THE CARD'S LOCK (issue 1205): once `open_task` has
+    written, this transaction holds the card's row lock its UPDATE took, and
+    every act that ends a wait takes that lock first. `recheck(cur, task_id)`
+    re-runs the arm's own statement for this card alone; if it no longer
+    returns this card under this kind, the wait ended since the arm read it,
+    and the transaction is rolled back: nothing written, nothing counted.
+    The seal is written only after it, from the re-checked row."""
     with conn.transaction():
         with conn.cursor() as cur:
             task_id = open_task(cur, tenant_id=tenant_id, card_id=card_id,
                                 kind=kind)
             if task_id is None:
                 return 0
+            payload = next((p for c, k, _lit, p in recheck(cur, task_id)
+                            if c == card_id and k == kind), None)
+            if payload is None:
+                raise psycopg.Rollback  # the wait ended since the read
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",
@@ -458,7 +610,8 @@ def _open(conn, *, tenant_id, card_id, kind, literal, payload) -> int:
                     **payload, "kind": kind, "task_id": task_id,
                     "_actor": {"type": "system_job",
                                "ref": "escalation.sweep"}})))
-    return 1
+            return 1
+    return 0
 
 
 def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
