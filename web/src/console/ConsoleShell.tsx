@@ -182,6 +182,17 @@ function useSeat(): {
  *  own retirement sentence (`_PASSWORD_RETIRED`). */
 const OIDC_START = '/api/console/session/oidc/start'
 
+/** A SENTENCE THAT SHOWS (issue 1111, round two): at least one character
+ *  outside every Unicode class that puts nothing on the page by itself — the
+ *  controls, formats, unassigned, private-use and surrogate code points (C),
+ *  the separators (Z), the combining marks, which need a base (M), and every
+ *  code point Unicode names Default_Ignorable (the Hangul fillers are letters
+ *  by category and still render as nothing). NOT `reason.ts::
+ *  hasVisibleCharacter`: that one mirrors the SERVER's rule for a reason she
+ *  types, and its parity with the server is deliberate. */
+const SHOWS =
+  /[^\p{Cc}\p{Cf}\p{Cn}\p{Co}\p{Cs}\p{Zs}\p{Zl}\p{Zp}\p{Mn}\p{Mc}\p{Me}\p{Default_Ignorable_Code_Point}]/u
+
 // THE LOGIN SEAM — minimal, and the SHAPE of auth real even though the seats
 // are fictional. An operator signs in against the seeded directory; the server
 // mints the signed session (session.py). The whoami surface above does not
@@ -203,8 +214,8 @@ const OIDC_START = '/api/console/session/oidc/start'
 // 503 and one sentence (`session.py::_OIDC_MISCONFIGURED`): sign-in is
 // unavailable until an administrator completes the configuration. That answer
 // fell into `!r.ok` too, and she was told to try again. Now any refusal that is
-// not a 401 or a 410 and carries a sentence (a string `detail` with a visible
-// character) is said VERBATIM, as text; no words of the console's own stand in
+// not a 401 or a 410 and carries a sentence (a string `detail` that SHOWS,
+// above) is said VERBATIM, as text; no words of the console's own stand in
 // for it. On the 503 the form is WITHDRAWN and NO crossing link is offered:
 // under the latch `oidc/start` answers the same 503, so either one would be a
 // door the server has closed. Focus moves to the sentence, unless she had
@@ -212,8 +223,17 @@ const OIDC_START = '/api/console/session/oidc/start'
 // while the answer came: there it stays (the shell's own guard below is the
 // precedent). Any other status that carries a sentence (a 429, say) keeps the
 // form, because she may try again. A refusal with no sentence (a body that is
-// not JSON, a validation 422's LIST, `null`, an empty or invisible string) and
-// a fetch that never reached the server keep main's generic failure.
+// not JSON, a validation 422's LIST, `null`, a detail of nothing that shows)
+// and a fetch that never reached the server keep main's generic failure.
+//
+// **THE CLOSED DOOR IS ASKED AGAIN WHEN SHE COMES BACK TO THE TAB** (round
+// two). The latch's sentence says "until an administrator completes it", and
+// the server reads its configuration on every request: so when she returns to
+// this tab (the window's `focus`, or the document becoming visible: the events
+// the shell already listens to for a seated session), a card the 503 closed
+// goes back to its form, the sentence no longer stands, and her next press asks
+// the door again. Coming back sends nothing by itself. Focus goes to the
+// handle field only if it was in this card or nowhere; anywhere else, it stays.
 function SignIn(
   { onSignedIn, ended = false }: { onSignedIn: () => void; ended?: boolean },
 ) {
@@ -255,6 +275,31 @@ function SignIn(
     if (at && at !== document.body && !cardRef.current?.contains(at)) return
     refusalRef.current?.focus()
   }, [closed])
+  // Back to the tab: a closed card reopens (above). Listening only while it is
+  // closed, so no other answer is touched, and nothing stays registered.
+  const handleRef = useRef<HTMLInputElement | null>(null)
+  const reopenedHere = useRef(false)
+  useEffect(() => {
+    if (!closed) return
+    const back = () => {
+      if (document.visibilityState === 'hidden') return
+      const at = document.activeElement
+      reopenedHere.current = !at || at === document.body
+        || Boolean(cardRef.current?.contains(at))
+      setState('idle')
+    }
+    window.addEventListener('focus', back)
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      window.removeEventListener('focus', back)
+      document.removeEventListener('visibilitychange', back)
+    }
+  }, [closed])
+  useEffect(() => {
+    if (state !== 'idle' || !reopenedHere.current) return
+    reopenedHere.current = false
+    handleRef.current?.focus()
+  }, [state])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -283,7 +328,7 @@ function SignIn(
       if (!r.ok) {
         const body = ((await r.json().catch(() => ({}))) || {}) as { detail?: unknown }
         const spoken = typeof body.detail === 'string' ? body.detail : ''
-        if (!hasVisibleCharacter(spoken)) throw new Error(r.statusText)
+        if (!SHOWS.test(spoken)) throw new Error(r.statusText)
         setRefusal(spoken)
         setState(r.status === 503 ? 'closed' : 'told')
         return
@@ -338,6 +383,7 @@ function SignIn(
           <label htmlFor="op-handle">Operator handle</label>
           <input
             id="op-handle"
+            ref={handleRef}
             autoComplete="username"
             value={handle}
             onChange={(e) => setHandle(e.target.value)}
