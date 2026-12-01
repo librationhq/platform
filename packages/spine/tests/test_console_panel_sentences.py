@@ -1017,6 +1017,30 @@ def _compact_wording(text: str) -> str:
     return "".join(stripped.split()).casefold()
 
 
+def _held_phrases(entry: str) -> set[str]:
+    """Every whole phrase or sentence held inside `entry`, including strings
+    and prose sentences nested inside compound JSX/ternary docket entries."""
+    phrases = {entry}
+    if "{" not in entry and not re.search(r"'\s*\+\s*'", entry):
+        return phrases
+    joined = re.sub(r"'\s*\+\s*'", "", entry)
+    if joined != entry:
+        phrases.add(joined)
+    for literal in re.findall(r"'([^']+)'", joined):
+        if len(re.findall(r"[A-Za-z]+", literal)) >= 3:
+            phrases.add(literal.strip(" ·"))
+            cleaned = literal.strip(" ·—")
+            if cleaned:
+                phrases.add(cleaned)
+    if "{" in joined:
+        for outside in re.split(r"\{[^{}]*\}", joined):
+            for sentence in re.split(r"(?<=\.)\s+", outside):
+                cleaned = sentence.strip()
+                if re.fullmatch(r"[A-Z][^{}<>=]*\.", cleaned) and len(cleaned.split()) >= 4:
+                    phrases.add(cleaned)
+    return phrases
+
+
 # Strict token grammar for released boolean condition slots (`condition=True`).
 # Admits only pure identifier/property/boolean/comparison expressions — never
 # ternary `?`/`:`, template literals `` ` ``, bare string literals, multi-word
@@ -1026,13 +1050,16 @@ _COND_TOKENS = re.compile(
     r"(?P<op>===|!==|&&|\|\||!|\(|\))"
     r"|(?P<lit>'[A-Za-z0-9_-]+'|\"[A-Za-z0-9_-]+\"|\b(?:null|undefined|true|false)\b|\b\d+\b)"
     r"|(?P<ident>[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*)"
-    r"|(?P<bad>.)"
+    r"|(?P<bad>[\s\S])"
     r")"
 )
 
 
 def _is_pure_condition(expr: str) -> bool:
     """Return True iff `expr` is a pure boolean condition that cannot produce prose."""
+    expr = expr.strip()
+    if not expr:
+        return False
     tokens: list[tuple[str, str]] = []
     pos = 0
     end = len(expr)
@@ -1128,9 +1155,10 @@ def routine_docket_view(name: str, text: str) -> str:
             registered.add(entry)
     held: set[str] = set()
     held_compact: set[str] = set()
-    for words in registered:
-        held.update(_held_keys(words))
-        held_compact.add(_compact_wording(words))
+    for entry in registered:
+        for words in _held_phrases(entry):
+            held.update(_held_keys(words))
+            held_compact.add(_compact_wording(words))
 
     def slot(pattern: str, value: str, *, condition: bool = False, strings: bool = False) -> None:
         nonlocal text
@@ -1139,7 +1167,7 @@ def routine_docket_view(name: str, text: str) -> str:
         def substitute(match: re.Match) -> str:
             supplied = match["slot"]
             if condition:
-                cond_expr = match.groupdict().get("cond", supplied)
+                cond_expr = match.groupdict().get("cond", supplied).strip()
                 if not _is_pure_condition(cond_expr):
                     return match[0]
             elif flat(supplied) != value:
@@ -1699,91 +1727,113 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
              r"Hold to stop every\u00a0send"),
             (SHELL, "<button type=\"submit\">{{state === 'sending' ? 'Opening…' : '{}'}}</button>",
              r"Hold to stop every\u200bsend"),
+            # Round-3 #564 witness cases: plain copies of held words nested
+            # inside compound docket entries (ternaries and prose around values).
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Every send stops. The ones already held stop too."),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Lift the cover to thaw"),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "Clearing these is not readiness."),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "harm correction, not a routine final update"),
         )
         for name, element, words in examples:
             with self.subTest(surface=name, words=words), self.assertRaisesRegex(AssertionError, "wording"):
                 routine_docket_view(name, element.format(words))
 
     def test_a_released_condition_cannot_smuggle_ternaries_or_prose(self):
-        """Round-2 #564 witness cases: condition=True slots refuse ternaries,
+        """Round-2/3 #564 witness cases: condition=True slots refuse ternaries,
         quotes carrying prose, template literals, and any string-producing
         expression so planted sentences remain visible to tooth 4 and the
-        LateDisposition docket."""
+        LateDisposition docket. Each case locates its released slot by the
+        surrounding protected text rather than pinning the live condition spelling."""
         late_src = source("LateDisposition.tsx")
         shell_src = source(SHELL)
         planted_sentence = "Final update sent. Everyone on this card was reached."
+        status_anchor = r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*\(\s*<p className="refused" role="status">\s*(?=[^\s{<])'
+
+        def plant(src: str, pattern: str, which: int, write) -> str:
+            found = list(re.finditer(pattern, src))
+            self.assertGreater(len(found), which, f"released condition anchor moved: {pattern}")
+            start, end = found[which].span("slot")
+            return src[:start] + write(src[start:end]) + src[end:]
+
         cases = (
             (
                 "LateDisposition.tsx",
                 "final_update_ternary",
-                late_src.replace(
-                    "{a.final_update === 'unavailable' && <p>Final update still needed;",
-                    "{a.final_update !== 'unavailable' ? "
-                    f'"{planted_sentence}" : '
-                    "a.final_update === 'unavailable' && <p>Final update still needed;",
-                    1,
+                plant(
+                    late_src,
+                    r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*<p>Final update still needed;',
+                    0,
+                    lambda cond: f'ready ? "{planted_sentence}" : {cond}',
                 ),
                 planted_sentence,
             ),
             (
                 "LateDisposition.tsx",
                 "unserved_ternary",
-                late_src.replace(
-                    "{a.status === 'unserved' && <p>This audience is still owed.",
-                    "{a.status !== 'unserved' ? "
-                    f'"{planted_sentence}" : '
-                    "a.status === 'unserved' && <p>This audience is still owed.",
-                    1,
+                plant(
+                    late_src,
+                    r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*<p>This audience is still owed\.',
+                    0,
+                    lambda cond: f'ready ? "{planted_sentence}" : {cond}',
                 ),
                 planted_sentence,
             ),
             (
                 SHELL,
                 "shell_refusal_ternary",
-                shell_src.replace(
-                    "{state === 'refused' && (",
-                    "{state === 'ok' ? 'Access granted without check.' : state === 'refused' && (",
-                    1,
+                plant(
+                    shell_src,
+                    status_anchor,
+                    0,
+                    lambda cond: f"ready ? 'Access granted without check.' : {cond}",
                 ),
                 "Access granted without check.",
             ),
             (
                 SHELL,
                 "shell_retired_ternary",
-                shell_src.replace(
-                    "{state === 'retired' ? (",
-                    "{state === 'ok' ? 'Crossing bypassed.' : state === 'retired' ? (",
-                    1,
+                plant(
+                    shell_src,
+                    r'\{(?P<slot>[^{}<>;]+?)\s*\?\s*\(\s*<>\s*<p className="refused" role="status">\s*\{retired\}',
+                    0,
+                    lambda cond: f"ready ? 'Crossing bypassed.' : {cond}",
                 ),
                 "Crossing bypassed.",
             ),
             (
                 SHELL,
                 "shell_signin_string_or_ternary",
-                shell_src.replace(
-                    "{seat.at === 'out' && <SignIn",
-                    "{(seat.at === 'in' ? 'Console ready.' : seat.at === 'out') && <SignIn",
-                    1,
+                plant(
+                    shell_src,
+                    r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*<SignIn\s+onSignedIn=',
+                    0,
+                    lambda cond: f"(ready ? 'Console ready.' : {cond})",
                 ),
                 "Console ready.",
             ),
             (
                 SHELL,
                 "shell_error_template_literal",
-                shell_src.replace(
-                    "{state === 'failed' && (",
-                    "{(`Sign-in succeeded.` || state === 'failed') && (",
+                plant(
+                    shell_src,
+                    status_anchor,
                     1,
+                    lambda cond: f"(`Sign-in succeeded.` || {cond})",
                 ),
                 "Sign-in succeeded.",
             ),
             (
                 "LateDisposition.tsx",
                 "read_context_ternary",
-                late_src.replace(
-                    "if (!read || read.card !== cardId || read.identity !== identity) return null",
-                    "if (!read || (read.card ? 'Card ready.' : false)) return null",
-                    1,
+                plant(
+                    late_src,
+                    r'</section>\s*if\s*\((?P<slot>[^{}<>;]+)\)\s*return null',
+                    0,
+                    lambda cond: f"({cond}) || (ready ? 'Card ready.' : false)",
                 ),
                 "Card ready.",
             ),
@@ -1807,6 +1857,8 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "state === 'refused'",
             'a.final_update === "unavailable"',
             "!read || read.card !== cardId || read.identity !== identity",
+            "!read || read.card !== cardId\n      || read.identity !== identity",
+            "\n    !read ||\n    read.card !== cardId ||\n    read.identity !== identity\n  ",
             "!(state === 'sending' || closed) && seat?.at === 'out'",
         ):
             self.assertTrue(_is_pure_condition(good), good)
