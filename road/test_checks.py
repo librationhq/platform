@@ -532,6 +532,44 @@ class Suite(Tmp):
         self.assertLess(per["test_after_broken"][0], 0.15, per)
         self.assertTrue(any("ERROR: setUpClass" in line for line in kept), kept)
 
+    def test_with_a_receipt_each_module_is_still_timed_at_its_own_boundary(self):
+        # The composition of #883's receipt with the timing fix (#1186). Once checks.yml passes --receipt-dir, every
+        # hosted suite run is a receipt run, and road/suite_weights.tsv is regenerated from those runs' ROAD-SECONDS
+        # lines. The ways it can fail: a receipt run that times nothing (every module 0.0, as when the worker is the
+        # receipt runner alone), or one that charges a module's set-up to the module before it; and a group run
+        # whose outer suites are not the receipt's, so the receipt loses the modules' teardown boundaries.
+        tree = self.make(
+            test_first="""
+                import unittest
+                class A(unittest.TestCase):
+                    def test_quick(self): pass
+                """,
+            test_second="""
+                import time, unittest
+                class B(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        time.sleep(0.30)
+                        print("db_util: warm template reuse 0000; no new cold bridge execution", flush=True)
+                    def test_quick(self): pass
+                """)
+        receipts = os.path.join(self.dir, "receipts")
+        os.mkdir(receipts)
+        order = ["test_first", "test_second"]
+        import pathlib
+        code, ran, per, _kept = suite.run_group(tree, order, worker=1, echo=None, receipt_dir=pathlib.Path(receipts))
+        self.assertEqual((code, ran), (0, 2))
+        self.assertEqual([per[m][1] for m in order], [1, 1])
+        self.assertGreaterEqual(per["test_second"][0], 0.27, per)
+        self.assertLess(per["test_first"][0], per["test_second"][0], per)
+        with open(os.path.join(receipts, "worker-1.jsonl"), encoding="utf-8") as fh:
+            events = [json.loads(line) for line in fh]
+        self.assertEqual(events[-2:], [{"event": "result", "tests": 2, "success": True}, {"event": "exit", "code": 0}])
+        for module in order:
+            for phase in ("load", "module_teardown"):
+                self.assertIn({"event": "module", "module": f"{suite.PKG}.{module}", "phase": phase}, events, phase)
+        self.assertIn({"event": "module", "module": f"{suite.PKG}.test_second", "phase": "class_setup"}, events)
+
     def test_the_suite_receipt_names_outer_tests_without_copying_test_output(self):
         tree = self.make(
             test_receipt_a="""
