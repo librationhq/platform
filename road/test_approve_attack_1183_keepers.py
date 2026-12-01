@@ -1,9 +1,9 @@
 """An attack on #1183: two files the founder ruled keeper-owned are given to an approver.
 
 His recorded answers of 22 November 2026, each posted by the agents' App:
-  issue 480, comment 7072523599: "Preserve his approved update format in one keeper-owned file. The format needs
+  issue 480, comment 7072_523_599: "Preserve his approved update format in one keeper-owned file. The format needs
   the authorized source words and a protected adoption change." (the file: PLATFORM_UPDATE_FORMAT.md, #672)
-  issue 476, comment 7072522667: "Admit only the previously kept, founder-authorized floor wording to a
+  issue 476, comment 7072_522_667: "Admit only the previously kept, founder-authorized floor wording to a
   keeper-protected file" (the file: exchange/FLOOR-ENUMERATIONS.md, #676)
 
 The handover of #973 names its files one by one and names neither. A change to either must ask for him, by the tier
