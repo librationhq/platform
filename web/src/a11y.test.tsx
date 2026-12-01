@@ -116,12 +116,13 @@ const CONSOLE_READS: Record<string, unknown> = {
   },
 }
 
-function mockConsoleReads() {
+function mockConsoleReads(over: Record<string, unknown> = {}) {
+  const reads = { ...CONSOLE_READS, ...over }
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input
       : input instanceof URL ? input.toString() : (input as Request).url
-    const key = Object.keys(CONSOLE_READS).find((k) => url.startsWith(k))
-    return new Response(JSON.stringify(key ? CONSOLE_READS[key] : {}),
+    const key = Object.keys(reads).find((k) => url.startsWith(k))
+    return new Response(JSON.stringify(key ? reads[key] : {}),
                         { status: 200,
                           headers: { 'Content-Type': 'application/json' } })
   })
@@ -362,6 +363,60 @@ describe('axe — the necessary layer, never the sufficient one', () => {
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })
 })
+
+/** THE DISPATCH LANE WITH ITS FOLLOW-UPS (issue 1041, the lane's half):
+ *  the console scanned with a follow-up held by the signed-in seat, one
+ *  nobody holds now, and none. Each row's kicker and line are text a screen
+ *  reader hears (not colour or position alone), in the read's order. */
+describe('axe — the dispatch lane with a follow-up held, unheld and none',
+  () => {
+    const followUp = (n: number, held_by: string | null) => ({
+      task_id: `aaaaaaaa-0000-4000-8000-00000000a11${n}`,
+      notice_id: 'ffffffff-0000-4000-8000-00000000a110',
+      card_id: 'eeeeeeee-0000-4000-8000-00000000a110',
+      holding_id: `bbbbbbbb-0000-4000-8000-00000000a11${n}`,
+      held_by, held_since: new Date(Date.now() - 600000).toISOString(),
+      ack_due: new Date(Date.now() - 300000).toISOString(),
+    })
+    const cases: [string, ReturnType<typeof followUp>[], string[]][] = [
+      ['held', [followUp(1, 'dean-rivera')], ['follow-up · held by you']],
+      ['unheld', [followUp(2, null)], ['follow-up · nobody holds it now']],
+      ['none', [], []],
+    ]
+    for (const [name, follow_ups, kickers] of cases) {
+      it(`finds no violation on /console with a follow-up ${name}`,
+         async () => {
+        mockConsoleReads({ '/api/console/dispatch':
+          { pages: [], assignments: [], follow_ups } })
+        const { container } = await at('/console')
+        await expectsARealSurface(container)
+        const lane = await waitFor(() => {
+          const found = container.querySelector('section.dispatch')
+          expect(found).toBeTruthy()
+          return found as HTMLElement
+        })
+        const rows = [...lane.querySelectorAll('.esc')].filter((r) =>
+          (r.querySelector('.esckick')?.textContent ?? '')
+            .startsWith('follow-up'))
+        expect(rows.map((r) => r.querySelector('.esckick')?.textContent))
+          .toEqual(kickers)
+        expect(rows.map((r) => r.querySelectorAll('.escmeta .mono')[1]
+          ?.textContent)).toEqual(follow_ups.map((f) => f.task_id))
+        for (const row of rows) {
+          // nothing on the row is hidden from the accessibility tree
+          expect(row.querySelectorAll('[aria-hidden="true"], [hidden]'))
+            .toHaveLength(0)
+          expect(within(row as HTMLElement).getByText(
+            row.querySelector('.esckick')?.textContent ?? '\u0000'))
+            .toBeTruthy()
+        }
+        expect(lane.querySelector('.esccalm') !== null)
+          .toBe(follow_ups.length === 0)
+        const result = await axe.run(lane, { resultTypes: ['violations'] })
+        expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+      })
+    }
+  })
 
 describe('the FAILURE paths — never rendered by any test until now', () => {
   it('FD-I: not-found and standalone root-error each retain one standing banner', async () => {

@@ -6,7 +6,7 @@
  *         keyed on pages and assignments alone), or the follow-ups are
  *         hidden while a page or an assignment waits;
  *    (L2) "held by you" lands on a row another seat holds;
- *    (L3) a follow-up nobody can hold renders as if it were held;
+ *    (L3) a follow-up nobody holds now renders as if it were held;
  *    (L4) a 200 without the follow-up list is rendered as a calm lane;
  *    (L5) the row claims an acknowledgement state no act can yet change;
  *    (L6) the lane re-sorts what the read ordered, names a row's holder
@@ -137,13 +137,13 @@ describe('the lane lists the follow-ups and who holds each', () => {
       .toBe('follow-up')
   })
 
-  it('(L3) says plainly when no seat can be named', async () => {
+  it('(L3) says plainly when nobody holds it now', async () => {
     const { container } = await mount(only([
       followUp(1, { held_by: null, held_since: null })]))
     const [row] = rows(container)
     expect(row.querySelector('.esckick')?.textContent)
-      .toBe('follow-up · no seat can be named')
-    expect(row.textContent).toContain('listed here until a seat can be named')
+      .toBe('follow-up · nobody holds it now')
+    expect(row.textContent).toContain('listed here until a seat holds it')
     expect(row.textContent).not.toContain('→')
   })
 
@@ -174,7 +174,7 @@ describe('the lane lists the follow-ups and who holds each', () => {
       r.querySelectorAll('.escmeta .mono')[1]?.textContent))
       .toEqual(served.map((f) => f.task_id))
     expect(listed.map((r) => r.querySelector('.esckick')?.textContent))
-      .toEqual(['follow-up', 'follow-up · no seat can be named',
+      .toEqual(['follow-up', 'follow-up · nobody holds it now',
                 'follow-up · held by you', 'follow-up'])
     expect(listed.map((r) => (r.textContent?.match(/→ (\S+)/) || [])[1]
                              ?? null))
