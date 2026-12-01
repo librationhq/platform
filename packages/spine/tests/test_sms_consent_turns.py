@@ -200,10 +200,12 @@ class NumberTurns(unittest.TestCase):
             cur.execute(sql, args)
             return cur.fetchall() if cur.description else cur.rowcount
 
-    def _resident(self, number=None, *, opted_out=False, tenant=T1):
+    def _resident(self, number=None, *, opted_out=False, tenant=T1,
+                  email=None):
         """A member of a space of her own with a live SMS row on `number`
         (a fresh one by default; `opted_out` as given) and a live email row,
-        opted in. Returns (ref, number)."""
+        opted in, on `email` (her own example.edu address by default).
+        Returns (ref, number)."""
         ref = f"turn-{next(_REFS):03d}-{uuid.uuid4().hex[:6]}"
         number = number or _number()
         if tenant == T1:
@@ -223,7 +225,7 @@ class NumberTurns(unittest.TestCase):
         try:
             for channel, endpoint, out in (
                     ("sms", number, opted_out),
-                    ("email", f"{ref}@example.edu", False)):
+                    ("email", email or f"{ref}@example.edu", False)):
                 self._q("INSERT INTO spine.member_contacts (tenant_id, "
                         "member_ref, channel, endpoint, source, as_of, "
                         "mirrored_at, opted_out) VALUES (%s,%s,%s,%s,"
@@ -470,9 +472,11 @@ class NumberTurns(unittest.TestCase):
         waits behind it; on release both answer whole and both stores read
         the second act, exactly as the same two acts sent one after the
         other on a twin number leave it. A retry then writes nothing; two
-        bystander numbers (one opted in, one stopped with a history) and
-        this number's own history stay as they were. FAILS ON MAIN only
-        because the turn does not exist there."""
+        bystander numbers (one opted in, one stopped with a history), a
+        member whose EMAIL row holds this number's text (a roster slip: only
+        SMS rows answer to a text) and this number's own history stay as
+        they were. FAILS ON MAIN only because the turn does not exist
+        there."""
         bystanders = [self._resident(), self._resident()]
         for body in ("STOP", "START", "STOP"):
             self._post(bystanders[1][1], body)
@@ -482,6 +486,7 @@ class NumberTurns(unittest.TestCase):
                                   second=second):
                     ref, number = self._resident()
                     twin, twin_number = self._resident()
+                    slip, _ = self._resident(email=number)
                     if initial == "stopped":
                         for body in ("STOP", "START", "STOP"):
                             self._post(number, body)
@@ -489,7 +494,7 @@ class NumberTurns(unittest.TestCase):
                     self._post(twin_number, first)
                     self._post(twin_number, second)
                     kept = self._rows([n for _, n in bystanders],
-                                      [r for r, _ in bystanders])
+                                      [r for r, _ in bystanders] + [slip])
                     history = self._rows([number], [ref])
                     hold = self._hold(number)
                     one, wait = self._send(number, first)
@@ -528,8 +533,8 @@ class NumberTurns(unittest.TestCase):
                                      "a retry after the race wrote again")
                     self.assertEqual(self._rows(
                         [n for _, n in bystanders],
-                        [r for r, _ in bystanders]), kept,
-                        "another number's rows moved")
+                        [r for r, _ in bystanders] + [slip]), kept,
+                        "another number's rows, or an email row, moved")
                     self._reach_follows(ref, number, texts=not stop,
                                         email=not stop_all)
 
@@ -601,10 +606,12 @@ class NumberTurns(unittest.TestCase):
         self.assertEqual(kept[1], [], "campus A had a suppression already")
 
     def test_the_campus_is_one_turn_however_it_is_spelled(self):
-        """The turn held under the campus id in capitals: the door's STOP
-        (its campus as the environment spells it) waits at it."""
+        """The turn held under the campus id written without its hyphens:
+        the door's STOP (its campus as the environment spells it) waits at
+        it."""
         ref, number = self._resident()
-        hold = self._hold(number, tenant=T1.upper())
+        self.assertNotEqual(T1.replace("-", ""), T1)
+        hold = self._hold(number, tenant=T1.replace("-", ""))
         act, wait = self._send(number, "STOP")
         self._at_the_turn(wait, "STOP")
         hold.rollback()
