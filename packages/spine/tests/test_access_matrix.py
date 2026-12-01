@@ -251,9 +251,17 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 95,
+            len(self.surfaces), 96,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (94→95 on 2026-12-01, measured "
+            "view entered or left the system. (95→96 on 2026-12-01, measured "
+            "on base 1ee23577 for issue 844's third round, "
+            "a_refused_person_is_told_by_who: spine.last_inch_refusal_salts, "
+            "one random salt per notice the last-inch sweep refused, the key "
+            "of the commitments its seals carry, tenant-scoped, RLS-ENABLED "
+            "and RLS-FORCED, no grant to any matrix role: the migration "
+            "writes no GRANT, and spine_app's reach rides 0116's DEFAULT "
+            "PRIVILEGES. Salts and notice ids only, never a member or a "
+            "contact. Before: 94→95 on 2026-12-01, measured "
             "on the merge of main 2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: "
             "spine.last_inch_holders, which seat holds a last-inch "

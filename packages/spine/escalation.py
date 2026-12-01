@@ -470,6 +470,14 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
     `resolution_note`, all-or-none with the timestamp (0115's CHECK). The
     card's `stale_pending` clears ONLY when its last open task closes —
     two open clocks are two debts, and paying one does not pay the other.
+
+    (Issue 844, third round.) An answer to a last-inch refusal's follow-up
+    answers only what OPENED it: in this same transaction, after the task
+    row and before the clear, `restore_reach.reopen_riders` locks the card
+    and opens one new follow-up for every refused notice that rode the
+    answered one, so the clear below sees it open and a close in the same
+    breath is held. It catches nothing: if it fails, the answer is not
+    written. Every other kind's answer is as before.
     """
     if not has_visible_character(actor_ref):
         raise ValueError(
@@ -488,7 +496,7 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
                 "resolved_by = %s, resolution_note = %s "
                 "WHERE tenant_id = %s AND task_id = %s "
                 "  AND resolved_at IS NULL "
-                "RETURNING card_id",
+                "RETURNING card_id, kind",
                 (actor_ref, reason, tenant_id, task_id))
             row = cur.fetchone()
             if row is None:
@@ -496,7 +504,14 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
                     f"no OPEN escalation task {task_id!r} in this campus — "
                     "it may be already answered, or not exist. Nothing was "
                     "written")
-            card_id = row[0]
+            card_id, kind = row
+            # issue 844: a function-level import, because restore_reach
+            # imports this module at its top
+            from packages.spine.notify import restore_reach
+            if kind == restore_reach.REFUSED_KIND and card_id is not None:
+                restore_reach.reopen_riders(cur, tenant_id=tenant_id,
+                                            task_id=task_id,
+                                            card_id=str(card_id))
             if card_id is not None:
                 cur.execute(
                     "UPDATE spine.cards c SET stale_pending = false "

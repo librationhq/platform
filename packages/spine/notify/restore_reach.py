@@ -203,15 +203,18 @@ slower TIMEOUT task, never a dropped one.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import logging
+import secrets
+import uuid
 
 from psycopg.pq import TransactionStatus
 
 from packages.spine.escalation import open_task
 from packages.spine.notify import owed
 from packages.spine.notify.cascade import OVERRIDES_QUIET
-from packages.spine.notify.living_audience import RECORD_LOCK_TIMEOUT
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.send import RESENDS_ON_AMBIGUITY
 from packages.spine.reasons import has_visible_character
@@ -275,6 +278,18 @@ _REFUSED_ACTOR = {"type": "system_job", "ref": "notify.restore_reach"}
 #: The card bases on which the task carries no axis: 0115's
 #: `stale_blocks_terminals` refuses `stale_pending` there.
 _TERMINAL_BASES = frozenset(b.value for b in TERMINALS)
+#: **WHO, NOT HOW MANY (issue 844, third round).** A refusal's seal names
+#: each person it refuses by a salted commitment, never by her reference:
+#: HMAC-SHA256 under the notice's own random 32-byte salt
+#: (`spine.last_inch_refusal_salts`, written once, read and written by the
+#: sweep alone under its card and notice lock, never sealed, logged, paged,
+#: served or returned) over this domain word, the campus, the notice and the
+#: reference, tagged with its construction as `record_requests.seal_ref` is.
+#: The same person on the same notice has the same commitment in every seal,
+#: and on another notice another one; without the salt a commitment names
+#: nobody.
+COMMITMENT_ALG = "hmac-sha256-v1"
+_COMMIT_DOMAIN = b"libration:last-inch-refused"
 
 #: The bar canon sets: `gateway-accepted-or-better` (ARCHITECTURE.md:803),
 #: spelled in the rungs 0070/0089 actually built.
@@ -727,11 +742,13 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
     opens a task with an invented person or high-need mark.
 
     **AND EVERY REFUSED NOTICE IS HANDED ON (issue 844).** `refusals`, when
-    supplied, receives one `{notice_id, code, people}` per notice the sweep
+    supplied, receives one `{notice_id, code, refs}` per notice the sweep
     refuses on any of `REFUSAL_CODES`'s four arms, where the arm refuses and
-    so before either early return: `people` is how many people the refusal
-    leaves unclassified (its refused rows), None for an unreadable signed
-    audience, which names nobody. It is a separate channel: `errors` and the
+    so before either early return: `refs` is WHO the refusal leaves
+    unclassified (its refused people, sorted), None for an unreadable signed
+    audience, which names nobody. The refs go to `_tell_refusal` alone, which
+    seals only their salted commitments (round three: a human is told who,
+    not how many). It is a separate channel: `errors`, the log lines and the
     rows returned are as before, and a named-notice call still raises.
     """
     with conn.cursor() as cur:
@@ -848,7 +865,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                 if refusals is not None:
                     refusals.append({"notice_id": str(nid),
                                      "code": _UNREADABLE_AUDIENCE,
-                                     "people": None})
+                                     "refs": None})
                 terminal_unreadable.add(str(nid))
                 continue
             # A member's own declaration revocation removes the last-inch
@@ -960,7 +977,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             if refusals is not None:
                 refusals.append({"notice_id": nid,
                                  "code": _UNKNOWN_SUPPRESSION,
-                                 "people": len(owed[nid])})
+                                 "refs": sorted(owed[nid])})
             refused[nid] = (
                 f"notice {nid} has an unknown suppression reason; "
                 "no task was opened")
@@ -1004,12 +1021,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                     "the sealed traces cannot classify) and swept the rest "
                     "of the campus", nid, len(exc.member_refs))
                 refused[nid] = str(exc)
-                # every candidate on the notice comes back refused, so that
-                # is the count told (issue 844); never the refs themselves
+                # every candidate on the notice comes back refused, so they
+                # are who is told (issue 844), by commitment, never by ref
                 if refusals is not None:
                     refusals.append({"notice_id": nid,
                                      "code": _UNCLASSIFIABLE,
-                                     "people": len(refs)})
+                                     "refs": sorted(refs)})
             except Exception as exc:
                 if notice_id is not None or conn.closed:
                     raise
@@ -1028,7 +1045,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                 if refusals is not None:
                     refusals.append({"notice_id": nid,
                                      "code": _NEED_UNREADABLE,
-                                     "people": len(refs)})
+                                     "refs": sorted(refs)})
                 refused[nid] = (
                     f"notice {nid}'s signed need could not be classified "
                     f"({type(exc).__name__}); no task was opened")
@@ -1357,120 +1374,262 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     return opened
 
 
+def _salt(cur, *, tenant_id: str, notice_id: str) -> bytes:
+    """The notice's salt (`COMMITMENT_ALG`), written once on its first
+    refusal and kept. Only `_tell_refusal` calls this, under its card and
+    notice lock; the salt leaves this function only into `_commitments`."""
+    cur.execute("SELECT salt FROM spine.last_inch_refusal_salts "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (tenant_id, notice_id))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute("INSERT INTO spine.last_inch_refusal_salts (tenant_id, "
+                    "notice_id, salt) VALUES (%s, %s, %s) RETURNING salt",
+                    (tenant_id, notice_id, secrets.token_bytes(32)))
+        row = cur.fetchone()
+    return bytes(row[0])
+
+
+def _commitments(salt: bytes, *, tenant_id: str, notice_id: str,
+                 refs) -> list[str]:
+    """The sorted, de-duplicated commitments of `refs` on this notice."""
+    head = (_COMMIT_DOMAIN, str(uuid.UUID(str(tenant_id))).encode("ascii"),
+            str(uuid.UUID(str(notice_id))).encode("ascii"))
+    return sorted({
+        f"{COMMITMENT_ALG}:" + hmac.new(
+            salt, b"\x00".join((*head, str(ref).encode("utf-8"))),
+            hashlib.sha256).hexdigest()
+        for ref in refs})
+
+
+def _needs_telling(cur, *, tenant_id: str, card_id: str, notice_id: str,
+                   code: str, commitments: list[str] | None) -> bool:
+    """**THE ONE JUDGMENT (issue 844, third round): does this (notice,
+    code), with these people, still need telling?** Asked by the sweep before
+    it seals and by an answer's reopen (`reopen_riders`) before it reopens;
+    there is no second copy.
+
+    The seals that still tell a (notice, code) are those on an OPEN
+    follow-up of this kind, and every OPENING seal (one written in the
+    transaction that opened its follow-up, marked `opening` when written,
+    never inferred): an answer answers what opened its follow-up, never what
+    rode it. Yes when no such seal exists; for the arms that name people
+    (`commitments` not None), also when the people now are not a subset of
+    the people those seals name. Whether anyone was told is decided per
+    (notice, code). The read names the card (`event_staging_card_literal`)."""
+    cur.execute(
+        "SELECT s.payload->'commitments' FROM spine.event_staging s "
+        "JOIN spine.escalation_tasks t ON t.tenant_id = s.tenant_id "
+        "  AND t.task_id::text = s.payload->>'task_id' "
+        "WHERE s.tenant_id = %s AND s.literal = %s AND s.card_id = %s "
+        "AND s.payload->>'kind' = %s AND s.payload->>'notice_id' = %s "
+        "AND s.payload->>'code' = %s "
+        "AND (t.resolved_at IS NULL "
+        "     OR s.payload->'opening' = 'true'::jsonb)",
+        (tenant_id, _REFUSED_LITERAL, card_id, REFUSED_KIND, notice_id,
+         code))
+    told = cur.fetchall()
+    if not told:
+        return True
+    if commitments is None:
+        return False
+    named: set[str] = set()
+    for (sealed,) in told:
+        named.update(sealed or ())
+    return not set(commitments) <= named
+
+
+def _open_follow_up(cur, *, tenant_id: str, card_id: str, base: str) -> str:
+    """The one writer of a follow-up of `REFUSED_KIND`, for the sweep and
+    for an answer's reopen alike: `escalation.open_task` (the task and its
+    axis) on a live base; on a base already terminal under the caller's lock
+    of the card, a direct INSERT of `open_task`'s own columns and conflict
+    clause with no axis (0115's `stale_blocks_terminals` refuses
+    `stale_pending` there, which would roll back `open_task`'s insert). That
+    INSERT is the only writer of `spine.escalation_tasks` in product code
+    outside `escalation.py`. The caller holds the card's lock, so an open
+    follow-up appearing here is a fault, and raises."""
+    if base in _TERMINAL_BASES:
+        cur.execute(
+            "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
+            "kind) VALUES (%s, %s, %s) "
+            "ON CONFLICT (tenant_id, card_id, kind) "
+            "  WHERE resolved_at IS NULL DO NOTHING "
+            "RETURNING task_id",
+            (tenant_id, card_id, REFUSED_KIND))
+        row = cur.fetchone()
+        task_id = str(row[0]) if row else None
+    else:
+        task_id = open_task(cur, tenant_id=tenant_id, card_id=card_id,
+                            kind=REFUSED_KIND)
+    if task_id is None:
+        raise LookupError("an open follow-up appeared under the card's lock")
+    return task_id
+
+
+def _seal(cur, *, tenant_id: str, card_id: str, task_id: str,
+          notice_id: str, code: str, commitments: list[str] | None,
+          opening: bool) -> None:
+    """One `report.stale_escalated` seal of `REFUSED_KIND`: who (`people`
+    and their `commitments`, both None for an unreadable signed audience),
+    whether it opened its follow-up, and the seat `owed.resolve_holder`
+    names for its notice now. Never a member reference or a salt."""
+    holder, basis = owed.resolve_holder(cur, tenant_id=tenant_id,
+                                        notice_id=notice_id)
+    cur.execute(
+        "INSERT INTO spine.event_staging (tenant_id, card_id, "
+        "literal, payload) VALUES (%s, %s, %s, %s)",
+        (tenant_id, card_id, _REFUSED_LITERAL, json.dumps({
+            "kind": REFUSED_KIND, "task_id": task_id,
+            "notice_id": notice_id, "code": code,
+            "people": None if commitments is None else len(commitments),
+            "commitments": commitments, "opening": opening,
+            "holder": holder, "basis": basis,
+            "_actor": _REFUSED_ACTOR})))
+
+
 def _tell_refusal(conn, *, tenant_id: str, notice_id: str, code: str,
-                  people: int | None) -> None:
+                  refs: list[str] | None) -> None:
     """A notice the sweep refused, told to a named human (issue 844): a
     follow-up of `REFUSED_KIND` on its card and its seal, or nothing when
     the record already says as much.
 
-    **THE ONE RULE.** A seal is written for a (notice, code) when no seal
-    still says it, or when more people are refused than every such seal
-    says; an unreadable signed audience (`people` None) needs one. A seal
-    still says it while its follow-up is open, and after the answer only if
-    it OPENED that follow-up (its first seal). The seal rides the card's
-    open follow-up of this kind, read and locked after the card's lock, so
-    the holds read names it at once; with none open a new one is opened
-    with it.
+    **WHO, NOT HOW MANY (round three).** `refs` are the people the arm
+    refused (None for an unreadable signed audience, which names nobody);
+    they are turned into their commitments under the notice's salt here and
+    go nowhere else. A seal is written when `_needs_telling` says yes: no
+    seal still tells this (notice, code), or someone is refused now whom no
+    still-telling seal names. So someone new refused at the same count is
+    told, and the same people, or fewer, are not asked about again. An
+    unreadable signed audience is sealed once.
 
-    **AN ANSWER ANSWERS ONLY WHAT OPENED ITS FOLLOW-UP.** The stale route
-    takes a reason and nothing of what the operator read, so a seal that
-    rode the follow-up may have committed after her last read: once that
-    follow-up is answered, the next beat opens a follow-up of its own for
-    every (notice, code) whose only seals rode it. A later beat then opens
-    nothing for a (notice, code) whose own follow-up was answered, unless
-    more people are refused than it was opened for.
+    **THE SEAL RIDES OR OPENS.** It rides the card's open follow-up of this
+    kind, so the holds read names it at once; with none open, a new one is
+    opened with it (`_open_follow_up`) and the seal is its opening seal.
 
-    **THE ORDER AND THE YIELD.** Its own transaction at READ COMMITTED on
-    the sweep's idle autocommit connection; the card then the notice
-    (`lock_notice_parent`, the end's order); then `RECORD_LOCK_TIMEOUT`, so
-    the one wait that can close a cycle (this kind's task, which a named
-    human's answer locks before the card: `escalation.resolve_stale_task`)
-    yields below PostgreSQL's deadlock check and never refuses the human.
-    The card and notice waits stay unbounded: nothing holding them waits on
-    this transaction.
+    **AN ANSWER REOPENS WHAT RODE IT, IN ITS OWN TRANSACTION.** A seal that
+    rode a follow-up may have committed after the operator's last read, and
+    the stale route takes nothing of what she read. So an answer of this
+    kind (`escalation.resolve_stale_task`) calls `reopen_riders`, which
+    opens ONE new follow-up for every (notice, code) that rode the answered
+    one, before the card's axis is cleared: a close in the same breath is
+    held as every terminal is.
 
-    **A CARD ALREADY TERMINAL UNDER THE LOCK** gets the task with no axis
-    (0115's `stale_blocks_terminals` refuses `stale_pending` there, which
-    would roll back `open_task`'s insert with its axis): the INSERT below is
-    `open_task`'s own columns and conflict clause, and the only writer of
-    `spine.escalation_tasks` in product code outside `escalation.py`. The
-    close is not undone; the open task still holds a reopened card's
-    return, because the engine reads an open task as the escalation axis
-    (`route/apply.py`).
+    **NEITHER SIDE WAITS ON THE OTHER'S ROW.** Its own transaction at READ
+    COMMITTED on the sweep's idle autocommit connection; the card, then the
+    notice (`lock_notice_parent`, the end's order); then, in fresh
+    statements, the seal read and a PLAIN read of the card's open follow-up
+    (no row lock, no lock timeout). That is safe because an answer of this
+    kind cannot commit without the card's lock (`reopen_riders` takes it
+    first): a follow-up read open under that lock stays open until this
+    transaction commits, and a seal that rides it while an answer waits for
+    the card is reopened by that answer. The answer locks its task, then the
+    card; this transaction locks the card and never the task: nothing
+    yields, and nothing can deadlock.
 
-    **NOTHING RAISES INTO THE BEAT.** A transaction that fails or yields is
-    rolled back whole and logged by notice id and code, never a person; the
-    next beat tries again. A connection that closed still raises, as the
-    sweep's other refusals do."""
+    **A CARD ALREADY TERMINAL UNDER THE LOCK** gets the follow-up with no
+    axis (`_open_follow_up`). The close is not undone; the open task still
+    holds a reopened card's return, because the engine reads an open task as
+    the escalation axis (`route/apply.py`).
+
+    **NOTHING RAISES INTO THE BEAT.** A transaction that fails is rolled
+    back whole and logged by notice id and code, never a person; the next
+    beat tries again. A connection that closed still raises, as the sweep's
+    other refusals do."""
     try:
         with conn.transaction(), conn.cursor() as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             locked = lock_notice_parent(cur, tenant_id=tenant_id,
                                         notice_id=notice_id)
-            cur.execute("SELECT set_config('lock_timeout', %s, true)",
-                        (RECORD_LOCK_TIMEOUT,))
-            # The seals that still say this (notice, code) to a human: those
-            # whose follow-up is open, and those that OPENED their follow-up
-            # (its first seal, the one its answer was asked about). A seal
-            # that rode a follow-up since answered says nothing any more.
-            cur.execute(
-                "SELECT count(*), max((s.payload->>'people')::bigint) "
-                "FROM spine.event_staging s "
-                "JOIN spine.escalation_tasks t ON t.tenant_id = s.tenant_id "
-                "  AND t.task_id::text = s.payload->>'task_id' "
-                "WHERE s.tenant_id = %s AND s.literal = %s "
-                "AND s.payload->>'kind' = %s "
-                "AND s.payload->>'notice_id' = %s AND s.payload->>'code' = %s "
-                "AND (t.resolved_at IS NULL OR NOT EXISTS ("
-                "  SELECT 1 FROM spine.event_staging o "
-                "  WHERE o.tenant_id = s.tenant_id AND o.literal = s.literal "
-                "  AND o.payload->>'kind' = s.payload->>'kind' "
-                "  AND o.payload->>'task_id' = s.payload->>'task_id' "
-                "  AND o.staging_seq < s.staging_seq))",
-                (tenant_id, _REFUSED_LITERAL, REFUSED_KIND, notice_id, code))
-            sealed, most = cur.fetchone()
+            commitments = None
+            if refs is not None:
+                commitments = _commitments(
+                    _salt(cur, tenant_id=tenant_id, notice_id=notice_id),
+                    tenant_id=tenant_id, notice_id=notice_id, refs=refs)
+            if not _needs_telling(cur, tenant_id=tenant_id,
+                                  card_id=locked.card_id,
+                                  notice_id=notice_id, code=code,
+                                  commitments=commitments):
+                return
             cur.execute(
                 "SELECT task_id FROM spine.escalation_tasks "
                 "WHERE tenant_id = %s AND card_id = %s AND kind = %s "
-                "AND resolved_at IS NULL FOR NO KEY UPDATE",
+                "AND resolved_at IS NULL",
                 (tenant_id, locked.card_id, REFUSED_KIND))
             standing = cur.fetchone()
-            if sealed and (people is None
-                           or (most is not None and people <= most)):
-                return
             if standing is not None:
-                task_id = str(standing[0])
-            elif locked.base in _TERMINAL_BASES:
-                cur.execute(
-                    "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
-                    "kind) VALUES (%s, %s, %s) "
-                    "ON CONFLICT (tenant_id, card_id, kind) "
-                    "  WHERE resolved_at IS NULL DO NOTHING "
-                    "RETURNING task_id",
-                    (tenant_id, locked.card_id, REFUSED_KIND))
-                row = cur.fetchone()
-                task_id = str(row[0]) if row else None
+                task_id, opening = str(standing[0]), False
             else:
-                task_id = open_task(cur, tenant_id=tenant_id,
-                                    card_id=locked.card_id, kind=REFUSED_KIND)
-            if task_id is None:
-                raise LookupError("an open follow-up appeared under the lock")
-            holder, basis = owed.resolve_holder(cur, tenant_id=tenant_id,
-                                                notice_id=notice_id)
-            cur.execute(
-                "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES (%s, %s, %s, %s)",
-                (tenant_id, locked.card_id, _REFUSED_LITERAL, json.dumps({
-                    "kind": REFUSED_KIND, "task_id": task_id,
-                    "notice_id": notice_id, "code": code, "people": people,
-                    "holder": holder, "basis": basis,
-                    "_actor": _REFUSED_ACTOR})))
+                task_id, opening = _open_follow_up(
+                    cur, tenant_id=tenant_id, card_id=locked.card_id,
+                    base=locked.base), True
+            _seal(cur, tenant_id=tenant_id, card_id=locked.card_id,
+                  task_id=task_id, notice_id=notice_id, code=code,
+                  commitments=commitments, opening=opening)
     except Exception as exc:  # noqa: BLE001 — one notice, never the beat
         if conn.closed:
             raise
         _LOG.error("a refused notice %s (code=%s) was not told to a named "
                    "human on this beat (error_type=%s); the next beat tries "
                    "again", notice_id, code, type(exc).__name__)
+
+
+def reopen_riders(cur, *, tenant_id: str, task_id: str,
+                  card_id: str) -> None:
+    """**AN ANSWER REOPENS WHAT RODE IT (issue 844, third round).** Called
+    by `escalation.resolve_stale_task` for a follow-up of `REFUSED_KIND`, in
+    the answer's own transaction, after the task row is answered and before
+    the card's axis is cleared.
+
+    It locks the card `FOR NO KEY UPDATE`, with no lock timeout (so a sweep
+    sealing on this card finishes first, and its seal is read here). Then,
+    in a fresh statement, it reads the answered follow-up's riders (its
+    seals that did not open it), in their order. For each (notice, code)
+    among them that `_needs_telling` says still needs telling (asked after
+    the answer, so the answered follow-up's riders no longer tell), it
+    writes one OPENING seal carrying the union of the people (commitments)
+    those riders named, or `people` None for an unreadable signed audience,
+    with the holder and basis `owed.resolve_holder` names for its notice;
+    all of them on ONE new follow-up (`_open_follow_up`, the sweep's own
+    writer: with its axis on a live card, without on a terminal one). The
+    clear then sees an open task and leaves the axis up.
+
+    It catches nothing: a failure here rolls the whole answer back, so the
+    answered follow-up stays open and the card held. It never reads a salt:
+    the riders' commitments are copied as sealed."""
+    task_id = str(uuid.UUID(str(task_id)))
+    cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
+    (base,) = cur.fetchone()
+    cur.execute(
+        "SELECT payload->>'notice_id', payload->>'code', "
+        "  payload->'commitments' "
+        "FROM spine.event_staging WHERE tenant_id = %s AND literal = %s "
+        "AND card_id = %s AND payload->>'kind' = %s "
+        "AND payload->>'task_id' = %s "
+        "AND (payload->'opening') IS DISTINCT FROM 'true'::jsonb "
+        "ORDER BY staging_seq",
+        (tenant_id, _REFUSED_LITERAL, card_id, REFUSED_KIND, task_id))
+    rode: dict[tuple[str, str], list[str] | None] = {}
+    for notice_id, code, sealed in cur.fetchall():
+        if sealed is None:
+            rode.setdefault((notice_id, code), None)
+        else:
+            rode[(notice_id, code)] = sorted(
+                set(rode.get((notice_id, code)) or ()) | set(sealed))
+    reopen = [(notice_id, code, commitments)
+              for (notice_id, code), commitments in rode.items()
+              if _needs_telling(cur, tenant_id=tenant_id, card_id=card_id,
+                                notice_id=notice_id, code=code,
+                                commitments=commitments)]
+    if not reopen:
+        return
+    new = _open_follow_up(cur, tenant_id=tenant_id, card_id=card_id,
+                          base=base)
+    for notice_id, code, commitments in reopen:
+        _seal(cur, tenant_id=tenant_id, card_id=card_id, task_id=new,
+              notice_id=notice_id, code=code, commitments=commitments,
+              opening=True)
 
 
 def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
