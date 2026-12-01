@@ -268,10 +268,14 @@ def _numbers(first):
 
 def _words_of(text):
     """Her words as a reader would search for them: folded, four letters or
-    more (a part of what she sent, not only the whole)."""
+    more (a part of what she sent, not only the whole). A word made only of
+    the letters a to f ("face", "dead", "cafe") is left out: the records
+    and pages carry hex ids, which spell it by chance (issue 1068's fifth
+    change; the check then failed at random)."""
     folded = unicodedata.normalize("NFKD", text.lower())
     folded = "".join(c for c in folded if not unicodedata.combining(c))
-    return {w for w in re.findall(r"[a-z]+", folded) if len(w) >= 4}
+    return {w for w in re.findall(r"[a-z]+", folded)
+            if len(w) >= 4 and not set(w) <= set("abcdef")}
 
 
 def _values(blob):
