@@ -282,9 +282,18 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 61,
-            f"the governed foreign-key count moved to {governed} (59 → 61 "
-            "on 2026-11-25, measured for issue #528's "
+            governed, 64,
+            f"the governed foreign-key count moved to {governed} (61 → 64 "
+            "on 2026-11-30, measured on base 16bb818c and again on "
+            "2026-12-01 on the merge of main 2045cc62, for issues "
+            "#1041/#560's a_follow_up_names_the_seat_that_holds_it: "
+            "spine.last_inch_holders adds three tenancy-carrying edges, each "
+            "composite (tenant_id, …) per the law — the follow-up "
+            "(tenant_id, task_id) into restore_reach_tasks, the holder "
+            "(tenant_id, holder_ref) into operators, and the holding it "
+            "replaced (tenant_id, from_holding) into itself; its "
+            "tenant_id→tenants edge is the registry's own and is not counted "
+            "here. Before: 59 → 61 on 2026-11-25, measured for issue #528's "
             "anyone_can_ask_a_named_human: spine.record_requests adds two "
             "tenancy-carrying edges into itself, each composite (tenant_id, "
             "…) per the law — the fold (tenant_id, folded_into) and the "
@@ -453,9 +462,15 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 520,
+            len(triggers), 536,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(516 → 520 on 2026-11-30, measured for issue #504 slice 1.1's "
+            "(520 → 536 on 2026-12-01, measured on the merge of main "
+            "2045cc62 for issues #1041/#560's "
+            "a_follow_up_names_the_seat_that_holds_it: four FKs ×4 = +16 — "
+            "last_inch_holders→tenants and its three composite edges (the "
+            "follow-up, the holder's seat, the holding it replaced), each RI "
+            "ENABLE ALWAYS like all. Before: "
+            "516 → 520 on 2026-11-30, measured for issue #504 slice 1.1's "
             "a_member_signs_in_with_a_code: one FK, member_sign_ins→tenants, "
             "×4 = +4, each RI ENABLE ALWAYS like all; its contact_id is a "
             "plain uuid, never a foreign key. Before: "

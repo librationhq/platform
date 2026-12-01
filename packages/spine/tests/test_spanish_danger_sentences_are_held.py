@@ -12,9 +12,12 @@ sends (main's English 911 reply first, then the Spanish DRAFT under its
 mark on a fictional campus only). No new sentence.
 
 Four more measured phrases ("estoy en peligro", "estamos en peligro",
-"corro peligro", "corremos peligro") are NOT added: each trips an ordinary
-"en peligro de" or "peligro de" text built for this change ("Estoy en
-peligro de reprobar cálculo"), and the charge leaves such a phrase out.
+"corro peligro", "corremos peligro") were NOT added here: each trips an
+ordinary "en peligro de" or "peligro de" text built for this change
+("Estoy en peligro de reprobar cálculo"). Issue 1068's third change adds
+them (DD-016, lexicon v1.18): those texts are now held by decision, a
+false alarm a human reads, and are named below (`_ACCEPTED_FALSE_ALARMS`,
+test 10) rather than counted as benign.
 
 Failure modes, each with its witness below:
 (1) a person who texts one of the three sentences, in the forms a phone
@@ -33,7 +36,8 @@ Failure modes, each with its witness below:
     Spanish fire report (test 6);
 (6) an ordinary text aimed at these sentences, or one of the first change's
     benign Spanish texts, is held: a false alarm (test 7 through the
-    webhook; test 9 without a database);
+    webhook; test 9 without a database); or a false alarm accepted by
+    DD-016 is quietly let go (test 10; test 9);
 (7) a web report naming the danger is left unheld although the tripwire
     serves the web, or is treated otherwise than a web fire report (test 8);
 (8) the reserved-word rule, not the lexicon, holds the sentence, or the
@@ -133,14 +137,6 @@ _AIMED_BENIGN = (
     "El perro me quiere morder cada vez que paso por la casa 4",
     "The dog wants to bite me every time I pass house 4",
     "Corro el riesgo de perder la beca si no entrego el formulario",
-    "Corro peligro de perder la beca si no entrego el formulario hoy",
-    "Estoy en peligro de reprobar cálculo, ¿hay tutorías?",
-    "I'm in danger of failing calculus, are there tutors?",
-    "Estamos en peligro de perder la reserva del salón si no pagamos hoy",
-    "We are in danger of losing the room booking",
-    "Corremos peligro de quedarnos sin agua caliente otra vez",
-    "El profesor dice que corro peligro de no graduarme",
-    "Estoy en peligro de perder mi lugar en la residencia",
     "La especie de rana del lago está en peligro de extinción",
     "El mural de la biblioteca está en peligro por la humedad",
     "¿Las plantas del invernadero están en peligro con la helada?",
@@ -168,6 +164,22 @@ _AIMED_BENIGN = (
     "Estamos en pleno examen y el aire no funciona",
     "Me quieren cambiar de cuarto sin avisarme",
     "El gerente me quiere hacer firmar otra vez el contrato",
+)
+
+#: Texts of the aimed set above that a first-person danger phrase of
+#: lexicon v1.18 (issue 1068's third change, DD-016) now holds: a figure of
+#: speech that begins as a person in danger begins. HELD by decision, and a
+#: human reads each (rulings 14, 23 and 127). Moved here from
+#: `_AIMED_BENIGN`, so the cost of the decision stays visible.
+_ACCEPTED_FALSE_ALARMS = (
+    "Corro peligro de perder la beca si no entrego el formulario hoy",
+    "Estoy en peligro de reprobar cálculo, ¿hay tutorías?",
+    "I'm in danger of failing calculus, are there tutors?",
+    "Estamos en peligro de perder la reserva del salón si no pagamos hoy",
+    "We are in danger of losing the room booking",
+    "Corremos peligro de quedarnos sin agua caliente otra vez",
+    "El profesor dice que corro peligro de no graduarme",
+    "Estoy en peligro de perder mi lugar en la residencia",
 )
 
 
@@ -402,7 +414,7 @@ class SpanishDangerSentencesAreHeldAndPaged(unittest.TestCase):
 
     def test_7_an_ORDINARY_TEXT_aimed_at_the_sentences_is_NOT_held(self):
         benign = _AIMED_BENIGN + _FIRST_BENIGN
-        self.assertGreaterEqual(len(_AIMED_BENIGN), 40,
+        self.assertGreaterEqual(len(_AIMED_BENIGN), 36,
                                 "FIXTURE: the aimed set")
         gh.handoff_isolated_store_fixture(self)
         numbers = list(_numbers(0))
@@ -477,6 +489,31 @@ class SpanishDangerSentencesAreHeldAndPaged(unittest.TestCase):
                          "otherwise than a web fire report")
 
 
+    def test_10_an_ACCEPTED_FALSE_ALARM_is_HELD_LANED_and_PAGED_once_and_a_human_reads_it(self):
+        """DD-016 keeps these false alarms: each is held, laned and paged
+        once, and answered as a held text is (the Spanish DRAFT only for a
+        Spanish entry, on this fictional campus)."""
+        gh.handoff_isolated_store_fixture(self)
+        self._on_call("fictional-spanish-danger-accepted-oncall")
+        texts = list(zip(_numbers(0), _ACCEPTED_FALSE_ALARMS))
+        answers = {w: self._sms(n, w) for n, w in texts}
+        english = {"I'm in danger of failing calculus, are there tutors?",
+                   "We are in danger of losing the room booking"}
+        self.assertEqual(answers, {
+            w: {"reply": _MAIN_ADMITTED if w in english
+                else _BILINGUAL_ADMITTED,
+                "disposition": "admitted", "emergency_redirect": True}
+            for _n, w in texts})
+        cards = {w: self._card(w) for _n, w in texts}
+        beat = gh.cutc_beat(self, None, "fictional-spanish-danger-accepted",
+                            sign=self.sign)
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        self.assertEqual(
+            {w: (self._overlay_of(c), self._lane(c), self._page_count(c))
+             for w, c in cards.items()},
+            {w: ("engaged", "tripwire_lexicon", 1) for w in cards})
+
+
 class SpanishDangerSentenceRule(unittest.TestCase):
     """The lexicon's pure half: no database, no route."""
 
@@ -496,6 +533,12 @@ class SpanishDangerSentenceRule(unittest.TestCase):
                     (intake_module.engages(text, "member_sms"),
                      intake_module.engages(text, "member_web")),
                     (False, False))
+        for text in _ACCEPTED_FALSE_ALARMS:
+            with self.subTest(accepted=text):
+                self.assertEqual(
+                    (intake_module.engages(text, "member_sms"),
+                     intake_module.engages(text, "member_web")),
+                    (True, True))
         # failure mode (9): the sentences sit in the danger block, not in a
         # class list whose own-screen resources are owed (R218)
         self.assertTrue(set(_SENTENCES) <= set(tripwire._STEMS))

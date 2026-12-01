@@ -93,9 +93,10 @@ class DispatchTellsAttemptFromReach(unittest.TestCase):
             setup.execute("SELECT set_config('app.tenant_id',%s,false)", (self.t,))
             setup.execute("INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
                           "VALUES (%s, %s, 'Fictional Dispatch Campus', true)", (self.t, "disp-" + self.t[:8]))
-            setup.execute("INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) "
-                          "SELECT %s, handle, display_name, password_hash, true FROM spine.operators "
-                          "WHERE tenant_id = %s AND handle = %s", (self.t, db_util.TENANT, SEAT))
+            for handle in (SEAT, SEAT_A):   # SEAT_A, the roster's primary, answers its page (#547)
+                setup.execute("INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) "
+                              "SELECT %s, %s, display_name, password_hash, true FROM spine.operators "
+                              "WHERE tenant_id = %s AND handle = %s", (self.t, handle, db_util.TENANT, SEAT))
             setup.execute("INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) VALUES (%s, %s)",
                           (self.t, ROW_SEAT))
         env = mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": db_util.DSN, "SPINE_TENANT_ID": self.t,
@@ -113,9 +114,9 @@ class DispatchTellsAttemptFromReach(unittest.TestCase):
         return worker.beat(self.conn, tenant_id=self.t, adapter=wire, window_at=AFTER_HOURS, now=NOW,
                            send_clock=NOW)
 
-    def _sign_in(self):
+    def _sign_in(self, handle=SEAT):
         self.client.cookies.clear()
-        r = self.client.post("/api/console/session/login", json={"handle": SEAT, "password": PW})
+        r = self.client.post("/api/console/session/login", json={"handle": handle, "password": PW})
         self.assertEqual(r.status_code, 200, r.text)
 
     def _roster(self, primary, backup=None):
@@ -342,7 +343,7 @@ class DispatchTellsAttemptFromReach(unittest.TestCase):
         waiting_card = self._breach()
         self._clean(self._beat(Wire(refuse={EP_A})))
         waiting = self._page_of(waiting_card)
-        self._sign_in()
+        self._sign_in(SEAT_A)
         r = self.client.post(f"/api/console/pages/{answered}/acknowledge", json={})
         self.assertEqual(r.status_code, 200, r.text)
         lane, _ = self._lane()

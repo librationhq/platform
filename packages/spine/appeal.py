@@ -895,6 +895,32 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     return None
 
 
+#: THE IDENTITY LEG's match (`open_appeal`): an open, unanswered appeal on
+#: the same anchor, opened by the same identity, inside the burst. Spelled
+#: once, so the fold and her receipt's page (`folds_her_next_contest`,
+#: issue 1048) cannot drift apart. Parameters: tenant, report id or None,
+#: identity, window in seconds.
+_SAME_IDENTITY_OPEN = (
+    "FROM spine.appeals a "
+    "WHERE a.tenant_id = %s AND a.state <> 'answered' "
+    "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
+    "AND a.opened_by = %s "
+    "AND a.created_at > now() - make_interval(secs => %s) ")
+
+
+def folds_her_next_contest(cur, *, tenant_id: str, report_id: str) -> bool:
+    """Whether a calm contest her receipt files now would fold into an open
+    contest of hers (the identity leg below) and keep none of its words
+    (issue 1048, round one's attack). Her receipt's page reads it, so it
+    points her to the form only where the form keeps what she says. The
+    database's clock, as the fold's own. A contest whose words trip the
+    wire steps the identity leg aside, so this says nothing of one."""
+    cur.execute("SELECT EXISTS (SELECT 1 " + _SAME_IDENTITY_OPEN + ")",
+                (tenant_id, str(report_id), f"reporter-of:{report_id}",
+                 APPEAL_BURST["window_seconds"]))
+    return cur.fetchone()[0]
+
+
 def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 report_id: str | None = None,
                 where: str | None = None, when: str | None = None,
@@ -935,12 +961,8 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # door's reply to her contest folded into this one)
             cur.execute(
                 "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", "
-                "a.concerns->>'report_id' FROM spine.appeals a "
-                "WHERE a.tenant_id = %s AND a.state <> 'answered' "
-                "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
-                "AND a.opened_by = %s "
-                "AND a.created_at > now() - make_interval(secs => %s) "
-                "ORDER BY a.created_at LIMIT 1",
+                "a.concerns->>'report_id' " + _SAME_IDENTITY_OPEN
+                + "ORDER BY a.created_at LIMIT 1",
                 (tenant_id, str(report_id) if report_id else None, by,
                  APPEAL_BURST["window_seconds"]))
             held = cur.fetchone()

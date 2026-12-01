@@ -358,3 +358,227 @@ woken for work someone already has. DD-006 stands unchanged; this closes the gap
 person waiting on the work the page is about.
 
 **To undo.** Remove the refusal; a roster may again name any well-formed reference.
+
+## DD-018 · No channel's failure costs another channel its sends, and nobody is worse off than before on any beat — 30 November 2026
+
+**Question.** A started worker that also sends email (issue 502) drives two channels in one beat under one time
+allowance. Two review rounds showed each ordering moves the harm: with emails in turn, a down or stalling email
+provider stopped or delayed the texts; with texts first, a stalling SMS provider left a resident whose only contact
+is email with neither her email nor a human on that beat, where main asks her human at once.
+
+**Decision.** Each channel is driven with its own allowance of the beat, so a provider that is down or slow costs
+only its own channel. And a person whose every remaining leg was left unoffered at the end of a pass has her human
+asked on that beat; the follow-up says her message has not gone out yet, and shows it if it goes out later.
+
+**Reasons.** The Card's one question. An email-only resident is exactly the person a text-first system forgets;
+main, which sends her nothing, at least asks a human at once, and a change that adds a channel must not take that
+from her on any beat.
+
+**Who it protects.** The resident reached by one channel only; and every resident on the channel whose provider is
+healthy.
+
+**To undo.** One shared allowance and a fixed order again, as the first slice was built; the people named above
+then wait.
+
+## DD-019 · The page about her unanswered contest goes to a roster seat that may answer it — 30 November 2026
+
+**Question.** When her contest of a decision stands unanswered, the on-call is paged (issue 730). The page names
+the roster's primary. But the primary may be a seat that may not act on this appeal: a shield seat, or the very
+seat she contests. That seat is then woken for something it must not touch, and the seat that may answer is told
+nothing until the first clock runs out.
+
+**Decision.** The page for an unanswered contest names the roster's primary when the primary may act on that
+appeal; otherwise the backup, when the roster has one and it may act, and the first try goes to the backup; with no
+roster seat that may act, the on-call contact is named as today, so that someone knows the appeal stands. A page
+whose first try went to the backup goes to the manual path at its stale seal: no backup phase is written and the
+barred primary is not paged. "May act" is read by the same function the seat's own appeals list uses; the rule is
+not copied.
+
+**Reasons.** The Card's one question, for her and for the human who must act: the first person woken should be one
+who can answer her. Ruling 302's escalation is kept wherever the primary may act; nothing of ruling 252 moves.
+
+**Who it protects.** The member whose contest waits; the seat she contests, which is not handed her appeal by a
+pager; the backup, woken sooner for work it can do.
+
+**To undo.** Name the primary always, as on main before the change.
+
+## DD-020 · A retired page answers nobody, and one text already begun still goes out — 30 November 2026
+
+**Question.** DD-011 says closing the work beneath a page retires the page, and that nothing more is texted to the
+primary or the backup. DD-006 says a page can be acknowledged by a seat it was sent to, "and the escalated backup
+always can". Building DD-011 (issue 1066) meets both: may the backup acknowledge a page that was retired because
+the work was done, and what of a text whose sending had already begun when the work was closed?
+
+**Decision.** DD-011 governs a retired page: nobody acknowledges it, the escalated backup included; an addressed
+seat that tries is told it was retired by finished work, and nothing is written. And one limit of DD-011 is stated:
+a send whose intent was recorded before the closing committed goes out once and is recorded as it went; nothing is
+sent after it. That is the boundary the page delivery already keeps for an acknowledgement.
+
+**Reasons.** An acknowledgement must mean a human who was told has answered; a page retired by finished work has
+nothing left to answer. A send already begun cannot be recalled truthfully: recording it is honest, pretending it
+did not go is not.
+
+**Who it protects.** The backup, who is not asked to answer for finished work; the record, which never shows an
+acknowledgement nobody needed to give.
+
+**To undo.** Let an addressed seat acknowledge a retired page, and treat the one late text as a defect to chase.
+
+## DD-021 · A read of the standing emergency handoff says what the next emergency would get — 1 December 2026
+
+**Question.** A campus ratifies a standing emergency handoff so that, when someone reports an emergency, the system
+itself tries the campus's emergency contacts. The console's read of that artifact says `effective_status: "valid"`
+while the runtime refuses the same artifact and sends every emergency to the manual path with no automated attempt:
+after the person who ratified it is deactivated, after a newer campus graph release is ratified, and for an artifact
+whose mode is a human relay (issue 1075, found by Buildout Side-Kick on main with fictional data). What must the
+read say?
+
+**Decision.** The read says what an emergency arriving now would get because of this artifact. It says `valid` only
+when the runtime would make an automated attempt. Otherwise it names the runtime's own reason, word for word, in a
+new field `runtime_reason`, and `effective_status` is never `valid`: it keeps its three existing words where they
+apply (`revoked`, `expired`, `owner_unavailable`) and otherwise carries the runtime's own code. The read and the
+runtime are held together by one table of tests over every reason the runtime declares. Nothing about what an
+emergency gets is changed. The design contract of the governed handoff (contract 4650) lists four status words;
+this adds to them and removes none, and the contract's file stays as the record it is.
+
+**Reasons.** An operator checks this read to learn whether the campus's emergency ladder is armed. "Valid" over a
+ladder that will not fire is the most dangerous thing it can say: nobody repairs what they are told is working.
+The runtime's refusals are right and stay; the read was judged by a shorter rule than the runtime's.
+
+**Who it protects.** The next person who reports an emergency on that campus, because the operator who could have
+had the handoff ratified again is told in time that it will not fire; and the operator, who is not misled by the
+system's own status.
+
+**To undo.** Return the read to its four words and remove `runtime_reason`; it then says `valid` again in the
+states above.
+
+## DD-022 · A held notice never goes to an address the roster has replaced — 1 December 2026
+
+**Question.** A notice that waits (held for quiet hours, under a hold, or awaiting a resend after an unclear
+outcome) keeps the address frozen when it was minted. If the campus's roster replaces that member's phone or e-mail
+while it waits, the drive still sends it, with her live page link, to the old address, which may now be a
+stranger's; her new address gets nothing, and no human is asked to reach her because the row reads as sent (issue
+1086, found by Buildout Side-Kick on main with fictional data). The founder's ruling 7 already withholds a waiting
+row, in every class, when the roster left her no contact. What of a contact that was replaced, and of an
+emergency-band notice, which overrides an opt-out?
+
+**Decision.** A replaced address is the roster's withdrawal of the old one. The row goes to no wire, in any class,
+the emergency band included. It is withheld under the word main already gives that row where main already withholds
+it, and otherwise as "no endpoint"; the existing follow-up by a named human opens, and a high-need person is paged
+for at the send, as today. Addresses are compared byte for byte, as everywhere else in the product. Delivering the
+notice to her NEW address is not built by this decision: it would reopen the founder's words that the row's frozen
+address is the record of what was minted, so it is put to him with the recommendation to redirect, the emergency
+band first.
+
+**Reasons.** Ruling 7 was chosen for "no message to a number the institution says is no longer the person's (a
+reassigned number is a stranger)". The override of an opt-out answers another question: whether she may silence an
+evacuation, not whether a stranger should receive hers. A link in a stranger's hand opens her page.
+
+**Who it protects.** The member, whose notice and page link do not go to a stranger and who is reached by a human
+instead of being counted as told; the stranger, who is not sent another person's emergency.
+
+**To undo.** Let the drive send a waiting row to its frozen address whenever her roster holds any contact for that
+channel.
+
+## DD-023 · A lowered cap stops a send that is under way — 1 December 2026
+
+**Question.** An operator lowers a notice's blast-radius cap to stop a send reaching too many people. The last
+check before the wire does not read the cap, so when the change lands just before or just after that check every
+message still goes out (issue 1100, found by Buildout Side-Kick). Does a cap lowered after that check stop the rows
+not yet handed to a wire?
+
+**Decision.** Yes. The cap binds at the last check and at each hand-over of a row to a wire. A cap lowered in the
+middle of a send stops the next row; the remaining rows stay queued exactly as a freeze leaves them, and a resume
+is refused until the cap admits the send again. Nothing is refused at the final step, where a refusal could never
+be lifted. The issue's second half is NOT decided here: a notice whose approver's clock passes inside the same
+window. Ending it without the dispatch would take from those people the human follow-up the founder's design gives
+them on main today, so that question is put to him.
+
+**Reasons.** The product already treats a lowered cap as a stop order for sends that wait ("the operator's stop
+order stops held sends too"). A waiting row and a row being sent now, of one notice, must not get different answers
+to the same order.
+
+**Who it protects.** The people beyond the cap, who must not be messaged; the operator, whose stop order stops.
+
+**To undo.** Read the cap only where main reads it today.
+
+## DD-024 · No console act seals a real person's contact details — 1 December 2026
+
+**Question.** The console's contact-attempt act refuses text that holds non-fictional person-data. About
+twenty-five other console acts that seal operator-typed text do not, the handoff confirmation first: an operator who
+writes how the handoff was confirmed and includes a number has it sealed for good into the append-only record, and
+every export hands it out (issue 1116, found by Buildout Side-Kick). What do those acts do?
+
+**Decision.** Every operator-typed text a console act seals passes the same guard before anything is written:
+reasons, notes and evidence, and the references too (a reference can hold an e-mail and is sealed just the same),
+and every text of the governed handoff's own requests. A value the guard catches is refused, never redacted by the
+machine. The refusal is the contact attempt's existing sentence with only its subject changed, so the operator
+knows which field to retype. The check lives in one helper at the console's doors; repeating it inside every sealing
+function is its own later change.
+
+**Reasons.** What is sealed cannot be unsealed, so a missed value is permanent while a wrong refusal costs one
+retyping. A machine that rewrites a human's statement makes the record say something nobody wrote.
+
+**Who it protects.** The person whose number or address would otherwise travel in every export; the operator, who
+is told what to change before the record is written.
+
+**To undo.** Remove the guard from every act but the contact attempt.
+
+## DD-025 · After a flood is closed, the next flood is counted from the close — 1 December 2026
+
+**Question.** When many record requests arrive in an hour the campus is in a "flood": new requests are marked, and
+one act can answer the marked ones together. When a seat closes a flood, the hour's count stays as it was, so the
+first genuine person to ask afterwards is marked as the opener of a new flood: she gets no escalation page of her
+own, one click can answer her question "not a record request" along with the junk, and the on-call is woken for one
+real question, again after every close (issue 1098, found by Buildout Side-Kick). Where does the next flood's count
+start?
+
+**Decision.** At the later of one hour before her filing and the campus's latest close. A close resets the count
+fully, even while the surge it closed is still arriving. A filing that began before the close and waited behind it
+is decided unmarked and is not counted toward the next flood. Her own answer clock is exactly as on main. The
+paging rules are not changed.
+
+**Reasons.** The person who asks comes first: her page and her answer are never lost to a flood she did not make.
+The cost falls on the on-call: after a close, up to the flood's own threshold of junk requests may pass unmarked
+before the next flood opens; that exposure is bounded, follows a seat's own choice to close, and is already a named
+limit.
+
+**Who it protects.** The genuine asker after a flood; the on-call, who is not woken by a false one.
+
+**To undo.** Count the whole last hour again, whatever was closed inside it.
+
+## DD-026 · A text that says someone will kill or hurt the sender is held and paged, however the sentence is built — 1 December 2026
+
+**Question.** Issue 1068's first three changes hold and page Spanish and English texts that cry out, that say the
+sender is in danger, and that say she will hurt herself. The independent review of the third found the next
+neighbour: a text saying that SOMEONE ELSE will kill or hurt the sender is held only when the pronoun is attached to
+the verb ("va a matarme") and not when it comes first ("Mi ex me va a matar", "Me quieren matar", "mi novio me va a
+hacer daño"); the English twin ("my ex is going to kill me") is not held either. Each gets an ordinary receipt and
+no page, on main today. Four changes have each cured one case, and each review found the next. Which sentences are
+held?
+
+**Decision.** The class is every sentence saying that someone will do, is doing or has done violence to the
+sender, in Spanish and in English, entered as a generated set and not as a list of examples:
+- the acts: to kill, hurt, hit, beat, stab, shoot, strangle and attack, with their Spanish twins, and to rape;
+- every form that makes it a threat or a report: going to, wants to, tried to, about to, threatened to, can and
+  could, and the plain present and past ("me pega", "me pegó", "he hit me", "he is hurting me");
+- the sender as the one it is done to, one person or several ("me", "nos"; "me", "us"), with the Spanish pronoun
+  before the helping verb or attached to the verb;
+- a threat named as a threat, whatever the act ("me amenazó", "he threatened me");
+- the threat as she received it and forwards it ("te voy a matar", "I'm going to kill you").
+The product declares the word lists and builds the entries from them, so that a word is struck in one place. The
+rape-threat entries sit in the sexual-violence class, whose stems the founder ratifies. Every entry is a draft for
+his strike and for the native review that issue 535 owes. The false alarms this brings are accepted and named with
+the change: banter ("te voy a matar si llegas tarde"), a threat about a grade or a fine, a dentist's "me puede hacer
+daño"; two sentences an earlier change listed as not held move to the accepted false alarms. NOT decided here: a
+text saying that someone OTHER than the sender is being killed or hurt ("lo van a matar", "he's going to kill
+her"). Its false alarms are of another kind; it is issue 1130 and is built next.
+
+**Reasons.** The lexicon's law keeps the noise rather than the miss, and a human reads every hold. Abuse is
+reported in the present tense, and a partner's threat is how such a report usually begins. Drawing the class as a
+grammar ends the round of one neighbour at a time.
+
+**Who it protects.** The person who is threatened or being hurt and texts the campus line in her own words; the
+on-call, who is paged while it can still matter.
+
+**To undo.** Remove the generated lists; the entries of the three earlier changes remain. Any single word can be
+struck alone.

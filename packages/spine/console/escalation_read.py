@@ -132,6 +132,16 @@ witness may call against a connection, exactly like its sibling reads, and
 no `endpoint` and no more of the person than the one ref the task itself
 already holds.
 
+**AND EACH ROW NOW NAMES THE SEAT THAT HOLDS IT (issues #1041 and #560,
+first slice; DD-001).** `notice_owner_ref` stays what it is, the notice's
+owner, which on a routed notice is a duty seat of the graph that nobody signs
+in as. Beside it the row carries the follow-up's own holder from
+`spine.last_inch_holders` (`notify/owed.py`): a console seat of this campus,
+or null when nobody holds it, when no seat could be named, or when the seat
+named has left or is a shield seat. The holder is named and listed here and
+on the dispatch lane; telling that seat stays STAGED (the operator-contacts
+lane above), so a held row is not a human told.
+
 **DERIVED FROM THE RECORD, INVENTING NOTHING.** Every field traces to a
 column: who/why/high-need/opened from `restore_reach_tasks` (the mark the
 opener wrote), the notice's own context (owner · urgency · class · state)
@@ -151,6 +161,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine.notify.owed import SEAT_HOLDS
 from packages.spine.tenancy import assert_session_tenant
 
 # THE OPEN QUEUE, HIGH-NEED FIRST. The founder's page mark sorts to the top
@@ -160,10 +171,17 @@ from packages.spine.tenancy import assert_session_tenant
 _OPEN = """
 SELECT t.task_id, t.member_ref, t.notice_id, t.reason, t.high_need,
        t.opened_at,
-       n.owner_ref, n.urgency, n.harm_correction, n.state
+       n.owner_ref, n.urgency, n.harm_correction, n.state,
+       h.holding_id,
+       CASE WHEN """ + SEAT_HOLDS + """ THEN h.holder_ref END,
+       CASE WHEN """ + SEAT_HOLDS + """ THEN h.basis END,
+       h.assigned_at, h.ack_deadline
 FROM spine.restore_reach_tasks t
 LEFT JOIN spine.notices n
        ON n.tenant_id = t.tenant_id AND n.notice_id = t.notice_id
+LEFT JOIN spine.last_inch_holders h
+       ON h.tenant_id = t.tenant_id AND h.task_id = t.task_id
+      AND h.ended_at IS NULL
 WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL
 ORDER BY t.high_need DESC, t.opened_at ASC, t.member_ref
 """
@@ -215,6 +233,23 @@ class Escalation(BaseModel):
     notice_harm_correction: bool | None
     notice_state: str | None
 
+    #: THE SEAT THAT HOLDS THIS FOLLOW-UP (DD-001; `notify/owed.py`): the
+    #: live holding's id, or None when no holding was written.
+    holding_id: str | None
+    #: The console seat that holds it now: None when there is no live
+    #: holding, when no seat could be named (basis `none`), or when the seat
+    #: named has left or is a shield seat. A seat named is listed, not told.
+    held_by: str | None
+    #: Why that seat (`card_assignee`, `notice_owner`, `on_call_contact`,
+    #: `on_call_backup`, `campus_on_call`, `campus_approver`); None exactly
+    #: when `held_by` is None.
+    holder_basis: str | None
+    #: When the live holding was named (the database's clock).
+    held_since: datetime | None
+    #: The live holding's acknowledgement deadline: the follow-up's opening
+    #: plus the routing policy's window, never later on a later naming.
+    ack_due: datetime | None
+
 
 class OpenEscalations(BaseModel):
     """The whole open last-inch queue for this seat. An EMPTY list is not a
@@ -258,6 +293,10 @@ def read_escalations(conn, *, tenant_id: str) -> OpenEscalations:
             member_ref=member_ref, notice_id=str(notice_id), reason=reason,
             high_need=high_need, opened_at=opened_at,
             notice_owner_ref=owner_ref, notice_urgency=urgency,
-            notice_harm_correction=harm_correction, notice_state=state)
+            notice_harm_correction=harm_correction, notice_state=state,
+            holding_id=None if holding_id is None else str(holding_id),
+            held_by=held_by, holder_basis=basis, held_since=held_since,
+            ack_due=ack_due)
         for (task_id, member_ref, notice_id, reason, high_need, opened_at,
-             owner_ref, urgency, harm_correction, state) in rows])
+             owner_ref, urgency, harm_correction, state, holding_id, held_by,
+             basis, held_since, ack_due) in rows])

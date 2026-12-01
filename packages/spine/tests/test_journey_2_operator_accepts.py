@@ -192,8 +192,9 @@ DISPATCHER, ABSENT, ASSIGNEE = loop.SEAT, loop.OTHER_SEAT, "r-okafor"
 LEFT = "loop-night"
 #: A seat the directory has never had.
 GHOST = "loop-nobody"
-#: The campus's one on-call contact (0120: the page lane's recipient).
-ONCALL = "loop-oncall"
+#: The campus's one on-call contact (0120: the page lane's recipient): the
+#: dispatcher holds the pager, so the seat that answers was paged (#547).
+ONCALL = DISPATCHER
 REPORTER = "wren@example.edu"   # the living loop's `_report` files as her
 #: The ten console acts with an API route and no screen (AC-7; the
 #: capability map's list), by the route's last path segment.
