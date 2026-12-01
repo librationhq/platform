@@ -135,7 +135,7 @@ function startupClass(stderr) {
 
 // The headless shell does not apply --force-dark-mode to the media query.
 // Its private CDP pipe also sets the exact CSS viewport without an iframe.
-function chromiumPipe(child) {
+function chromiumPipe(child, onEvent) {
   const pending = new Map()
   let input = ''
   let stderr = ''
@@ -186,6 +186,10 @@ function chromiumPipe(child) {
       }
       input = input.slice(end + 1)
       const { id, error, result } = message
+      if (id === undefined) {
+        onEvent?.(message)
+        continue
+      }
       const call = pending.get(id)
       if (!call) continue
       answered = true
@@ -207,7 +211,7 @@ function chromiumPipe(child) {
       const category = pipeClosed ? ' (DevTools pipe closed before the process exited)'
         : answered ? '' : ` (${startupClass(stderr)})`
       reject(new BrowserDiagnostic(`Chromium did not answer ${method}${category}.`))
-    }, 8000)
+    }, 20000)
     if (method === 'Browser.close') timer.unref()
     pending.set(id, { resolve, reject, timer })
     child.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0')
@@ -262,14 +266,33 @@ async function withChromium(command, audit) {
       stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
     })
     const closed = new Promise(resolve => child.once('close', () => resolve(true)))
-    const send = chromiumPipe(child)
+    const network = { requests: new Map() }
+    const onEvent = (message) => {
+      if (message.method === 'Network.requestWillBeSent') {
+        const { requestId, loaderId, request } = message.params ?? {}
+        if (requestId) {
+          const entry = network.requests.get(requestId) ?? { finished: false, waiters: [] }
+          entry.url = request?.url
+          entry.loaderId = loaderId
+          network.requests.set(requestId, entry)
+        }
+      } else if (message.method === 'Network.loadingFinished' || message.method === 'Network.loadingFailed') {
+        const { requestId } = message.params ?? {}
+        const entry = requestId && network.requests.get(requestId)
+        if (entry) {
+          entry.finished = true
+          for (const resolve of entry.waiters.splice(0)) resolve()
+        }
+      }
+    }
+    const send = chromiumPipe(child, onEvent)
     shutdown = () => closeChromium(child, closed, send)
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
     const session = (method, params) => send(method, params, sessionId)
     await session('Network.enable')
     await session('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] })
-    return await audit(directory, session)
+    return await audit(directory, session, network)
   } catch (error) {
     auditError = error
     throw error
@@ -285,6 +308,42 @@ async function withChromium(command, audit) {
   }
 }
 
+async function readDocumentBytes(session, network, { frameId, loaderId, url }) {
+  let requestId = loaderId
+  let entry = requestId ? network.requests.get(requestId) : undefined
+  if (!entry) {
+    for (const [id, candidate] of network.requests) {
+      if (candidate.url === url || (loaderId && candidate.loaderId === loaderId)) {
+        requestId = id
+        entry = candidate
+      }
+    }
+  }
+  // On multi-process Linux Chromium, document.readyState can reach "complete"
+  // before the browser process finishes flushing Network.loadingFinished.
+  if (entry && !entry.finished) {
+    await Promise.race([
+      new Promise(resolve => entry.waiters.push(resolve)),
+      delay(2000, undefined, { ref: false }),
+    ])
+  }
+  if (requestId) {
+    for (const wait of [0, 25, 50, 100]) {
+      if (wait) await delay(wait)
+      try {
+        const response = await session('Network.getResponseBody', { requestId })
+        if (typeof response?.body === 'string') {
+          return Buffer.from(response.body, response.base64Encoded ? 'base64' : 'utf8')
+        }
+      } catch {
+        // Retry briefly while the Network buffer flushes, then fall back below.
+      }
+    }
+  }
+  const resource = await session('Page.getResourceContent', { frameId, url })
+  return Buffer.from(resource.content, resource.base64Encoded ? 'base64' : 'utf8')
+}
+
 async function loadAuditPage(session, file, html, width, dark) {
   await writeFile(file, html)
   await session('Emulation.setDeviceMetricsOverride', {
@@ -297,7 +356,7 @@ async function loadAuditPage(session, file, html, width, dark) {
   const { errorText, frameId, loaderId } = await session('Page.navigate', { url })
   if (errorText) throw new Error(errorText)
   await pollPage(session, `location.href === ${JSON.stringify(url)} && document.readyState === "complete"`)
-  return { frameId, loaderId }
+  return { frameId, loaderId, url }
 }
 
 async function pollPage(session, expression) {
@@ -366,7 +425,7 @@ async function auditServer(pages, reportRules) {
   const { code } = await bundleFixture('./a11y.server.fixture.ts')
   const rows = []
   const names = Object.keys(pages)
-  await withChromium(browser.command, async (directory, session) => {
+  await withChromium(browser.command, async (directory, session, network) => {
     // Install the bundled tester once for this session's isolated world. Each
     // navigation still creates a fresh document and runs its own complete audit.
     const worldName = 'libration-fixture-audit'
@@ -376,24 +435,11 @@ async function auditServer(pages, reportRules) {
       for (const width of [1280, 320]) {
         try {
           const file = join(directory, `page-${rows.length}.html`)
-          const { frameId, loaderId } = await loadAuditPage(session, file, html, width, false)
-          let bytes
-          if (loaderId) {
-            try {
-              const response = await session('Network.getResponseBody', { requestId: loaderId })
-              if (typeof response?.body === 'string') {
-                bytes = Buffer.from(response.body, response.base64Encoded ? 'base64' : 'utf8')
-              }
-            } catch {
-              // Fall back to Page.getResourceContent when Network does not retain the body.
-            }
-          }
-          if (!bytes) {
-            const resource = await session('Page.getResourceContent', { frameId, url: pathToFileURL(file).href })
-            bytes = Buffer.from(resource.content, resource.base64Encoded ? 'base64' : 'utf8')
-          }
+          network.requests.clear()
+          const navigated = await loadAuditPage(session, file, html, width, false)
+          const bytes = await readDocumentBytes(session, network, navigated)
           const sha256 = createHash('sha256').update(bytes).digest('hex')
-          const { executionContextId } = await session('Page.createIsolatedWorld', { frameId, worldName })
+          const { executionContextId } = await session('Page.createIsolatedWorld', { frameId: navigated.frameId, worldName })
           const { result, exceptionDetails } = await session('Runtime.evaluate', {
             expression: `window.auditServerPage(${JSON.stringify(name)}, ${width})`,
             contextId: executionContextId, returnByValue: true, awaitPromise: true,

@@ -36,8 +36,9 @@ class SharedMemberRouter(unittest.TestCase):
         run = subprocess.run(
             ["node", "src/a11y.chromium.mjs", "--server"], cwd=pages.WEB,
             input=json.dumps({"reviewed": local_form.text, "other": other_form.text}),
-            text=True, capture_output=True, check=True, timeout=120,
+            text=True, capture_output=True, timeout=120,
         )
+        self.assertEqual(run.returncode, 0, run.stderr or run.stdout)
         observed = json.loads(run.stdout)
         if "unavailable" in observed:
             self.skipTest(observed["unavailable"])
