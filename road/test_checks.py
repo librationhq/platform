@@ -3857,9 +3857,11 @@ class Workflows(Tmp):
 
     def test_each_job_that_checks_out_publishes_what_it_checked_out_as_its_first_script(self):
         """The checks batch, decision 6. Every job of checks.yml with an `actions/checkout` step has exactly one step
-        named 'Publish what this job checked out', and it is the job's FIRST `run:` step, after the checkout whose code
+        named 'Publish what this job checked out', and it is the job's first `run:` step after the checkout whose code
         the job runs: in `fast` the `tree` checkout, reached by `working-directory: tree`; every other job has a single
-        checkout. Its script is byte-identical in all five; it has no `env:`, no `if:`, no `uses:`, no `${{`."""
+        checkout. Its script is byte-identical in all five; it has no `env:`, no `if:`, no `uses:`, no `${{`.
+        Composed with #883: the one script before it in any job is #883's progress clock in `suite`, word for word,
+        and it runs before that job's checkout, so no script runs on a checkout before the checkout is published."""
         text = workflow("checks.yml")
         parsed, scripts = load_workflow(text)["jobs"], {}
         for job, lines in jobs_of(text).items():
@@ -3870,7 +3872,10 @@ class Workflows(Tmp):
             with self.subTest(job=job):
                 named = [i for i, s in enumerate(found) if s[0] == f"      - name: {PUBLISH}"]
                 self.assertEqual(len(named), 1)
-                self.assertEqual(named[0], min(i for i, s in enumerate(found) if run_of(s)))
+                before = [i for i, s in enumerate(found) if run_of(s) and i < named[0]]
+                self.assertEqual([found[i][0] for i in before], [f"      - name: {CLOCK}"] if job == "suite" else [])
+                self.assertTrue(all(i < min(checkouts) for i in before), before)
+                self.assertEqual([run_of(found[i]) for i in before], [CLOCK_RUN] if job == "suite" else [])
                 step, keys = found[named[0]], parsed[job]["steps"][named[0]]
                 if job == "fast":
                     tree_checkout = [i for i in checkouts if parsed[job]["steps"][i]["with"].get("path") == "tree"]
@@ -3890,7 +3895,8 @@ class Workflows(Tmp):
 
     def test_the_publication_and_the_type_check_change_nothing_else_of_checks_yml(self):
         """The checks batch, decisions 6 and 10: the job set, needs, matrix, workers, triggers, permissions and every
-        other step stay as they were; only the five publications and the one type check are new."""
+        other step stay as they were; only the five publications and the one type check are new, besides #883's two
+        steps in `suite` (its progress clock, first, and its receipt's publication, last)."""
         parsed = load_workflow(workflow("checks.yml"))
         jobs = parsed["jobs"]
         self.assertEqual(list(jobs), ["tier", "fast", "suite", "fixed", "checks"])
@@ -3909,8 +3915,8 @@ class Workflows(Tmp):
             "fast": ["The tree under check", "Its history, names only", "Resolve the base of the fast checks",
                      "The base's test source", python, "Install toolchain", node, "Install the console syntax toolchain",
                      "The fast checks"],
-            "suite": [checkout, python, "Install toolchain", node, "Install the console syntax toolchain",
-                      "Pull the test database's image", "One job of the suite"],
+            "suite": [CLOCK, checkout, python, "Install toolchain", node, "Install the console syntax toolchain",
+                      "Pull the test database's image", "One job of the suite", "Publish the suite receipt"],
             "fixed": [checkout, python, "Install toolchain", node, "Install the console's dependencies",
                       "The oracle's rows that need a database, once", "The console's witnesses"],
             "checks": [checkout, python, "Did every needed job pass?"]})
@@ -3934,6 +3940,8 @@ class Workflows(Tmp):
 
 
 PUBLISH = "Publish what this job checked out"  # the checks batch, decision 6
+CLOCK = "Set the suite progress checkpoint"     # #883's clock: the one script before a publication, before any checkout
+CLOCK_RUN = 'echo "ROAD_JOB_CHECKPOINT=$(( $(date +%s) + 1740 ))" >> "$GITHUB_ENV"'
 TYPE_CHECK = "The console's type check"       # the checks batch, decision 10
 
 

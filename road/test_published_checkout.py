@@ -342,6 +342,28 @@ class Reader(T.Tmp):
         for word in ("details_url", "html_url"):
             self.assertNotIn(word, text)
 
+    def test_the_suite_receipt_is_never_read_as_a_publication(self):
+        """Composed with #883: each suite job also carries the receipt's notices (its header names a commit, as
+        `--commit "$GITHUB_SHA"` gives it) and may carry its progress checkpoint (a JSON message with a "commit"
+        field). The reader reads the checkout publication only: receipts naming another commit change nothing."""
+        import suite_annotations as receipts  # noqa: E402
+        receipt = {"commit": OTHER_C, "version": 1, "lanes": [
+            {"worker": 1, "state": "completed", "activity": None, "failures": [], "result": {"tests": 3, "success": True},
+             "exit": 0}]}
+        progress = receipts.command("notice", receipts.CHECKPOINT_TITLE, json.dumps(
+            {"commit": OTHER_C, "observed_at": 1, "lanes": [{"worker": 1, "state": "completed", "activity": None}]}))
+        notes = []
+        for line in [*receipts.publish(receipt), progress]:
+            level, rest = line[2:].split(" ", 1)
+            title, message = rest.split("::", 1)
+            notes.append(other(level=level, title=title[len("title="):], message=message))
+        self.assertEqual([n["title"] for n in notes], [receipts.TRANSPORT_TITLE] * 2 + [receipts.CHECKPOINT_TITLE])
+        self.assertTrue(notes[0]["message"].startswith(f"header {OTHER_C} json 1 "), notes[0])
+        world = World(FULL)
+        for k in range(1, 9):
+            world.annotations[world.run_of(f"suite {k} of 8")] += notes
+        self.assertEqual(read(world)[:2], (0, landed()))
+
     def test_a_rerun_that_publishes_the_same_values_lands_and_one_that_differs_holds(self):
         world = World(LIGHT, attempt=2)
         world.job("fast")["check_run_url"] = f"https://api.github.com/repos/{R}/check-runs/950"
