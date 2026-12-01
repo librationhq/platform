@@ -89,25 +89,32 @@ import unicodedata
 # v1.17's measured reason for leaving the four out is withdrawn, not
 # forgotten.
 # v1.19 (2026-12-01) — a lexicon version: a text that says someone will
-# kill, hurt or threaten the sender is held (#1068, DD-016, and DD-026,
-# the decision delegated for this change), however the sentence is built.
-# The entries are not listed by example: the word lists under `_STEMS`
-# (`_THREAT_*`) are declared once and the entries are built from them, so a
-# word is struck in one place. Spanish: the sender ("me", "nos") before the
-# helping verb, or attached to the act ("pegarme", "matarnos"); the plain
-# present and past with the pronoun first ("me pega", "me pegó"); a threat
-# named as a threat ("me amenazó"); and the threat as she received it ("te
-# voy a matar"). English: a helping verb, an act and "me" or "us" ("is going
-# to kill me", "he'll hurt us"); the plain present and past ("he hit me");
-# "killing me" only after a person; "threatened me"; and the quoted threat
-# ("I'm going to kill you"). The rape threats sit in the sexual-violence
-# list beside "violarme"; every other entry sits in the danger block. An
-# entry an earlier version holds is not entered twice, and every entry
-# begins with a letter ("ll kill me", never "'ll kill me": a leading `\b`
-# needs a word character after it). The false alarms this brings are kept,
-# by decision ("mi mamá me va a matar si repruebo", "hit me up later"); a
-# human reads each. "Killing me" alone stays out ("this printer is killing
-# me" is not held). Someone other than the sender is #1130, not here.
+# kill, hurt or threaten the sender, is doing it or has done it, is held
+# (#1068, DD-016, and DD-026, the decision delegated for this change), in the
+# forms the word lists declare. The entries are not listed by example: the
+# word lists under `_STEMS` (`_THREAT_*`) are declared once and the entries
+# are built from them, so a word is struck in one place. Spanish: the sender
+# ("me", "nos") before the helping verb, or attached to the act ("pegarme",
+# "matarnos"); after the pronoun, each act's conjugated forms ("me pega",
+# "nos golpearon", "me hará daño"), its participle after "ha" and its kin
+# ("me ha pegado") and its gerund after "está", "sigue" and their kin ("me
+# sigue pegando"); a threat named as a threat ("me amenazó", "me ha
+# amenazado"); someone wants her dead ("me quiere muerta"); and the threat
+# as she received it ("te voy a matar", "te mataré"). English: a helping
+# verb, an act and "me" or "us" ("is going to kill me", "he could hurt us");
+# the plain present and past ("he hits me", "they attacked us"), with "kill"
+# and "murder" in "-ing" only after a person; "threatened me"; the sender as
+# the subject of the passive ("i was stabbed"); a declared word inside the
+# threat ("going to fucking kill me"); "wants me dead"; and the quoted
+# threat ("I'll kill you"). The rape threats sit in the sexual-violence list
+# beside "violarme"; every other entry sits in the danger block. An entry an
+# earlier version holds is not entered twice, and every entry begins with a
+# letter ("ll kill me", never "'ll kill me": a leading `\b` needs a word
+# character after it). The false alarms this brings are kept, by decision
+# ("mi mamá me va a matar si repruebo", "hit me up later", "beats me why"); a
+# human reads each. "Kill me", "killing me" and "shoot me" alone stay out
+# ("this printer is killing me", "shoot me the link" are not held). Someone
+# other than the sender is #1130, not here.
 TRIPWIRE_VERSION = "v1.19"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
@@ -368,75 +375,170 @@ _THREAT_AUXILIARIES_ES = (
 _THREAT_ACTS_ES = (
     "matar", "hacer daño", "lastimar", "pegar", "golpear", "apuñalar",
     "acuchillar", "disparar", "balear", "ahorcar", "estrangular",
-    "quitar la vida", "violar",
+    "quitar la vida", "atacar", "agredir", "violar",
 )
 #: the act whose entries sit in the sexual-violence list (DD-026)
 _THREAT_RAPE_ES = "violar"
-#: the plain present and past with the pronoun first: open stems at the
-#: verb's root, so every tense holds ("me pega", "me pegó", "me pegaban");
-#: matar's is "me mata" (a shorter "me mat" holds "me matriculé") with the
-#: one tense it misses, "me mató", beside it
-_THREAT_FINITE_ES = (
-    "me peg", "me golpe", "me lastim", "me apuñal", "me acuchill",
-    "me estrangul", "me mata", "me mató", "me hizo daño", "me hicieron daño",
-    "me está pegando", "me están pegando", "me está golpeando",
-    "me están golpeando", "me está matando", "me están matando",
-    "me hace daño", "me hacen daño",
-)
-_THREAT_NAMED_ES = ("me amenaz", "nos amenaz")
-#: the threat as she received it, before each act
+#: a threat named as a threat: its forms, never its infinitive after a
+#: helping verb
+_THREAT_NAMED_ES = ("amenazar",)
+#: each verb's forms after the pronoun: (its conjugated forms, open stems
+#: at the root where the root holds every tense and nothing else: "me peg"
+#: holds "me pega", "me pegó", "me pegaban"; its participle; its gerund).
+#: matar's are "mata" and "mató" (a shorter "me mat" holds "me matriculé").
+_THREAT_FORMS_ES = {
+    "matar": (("mata", "mató"), "matado", "matando"),
+    "hacer daño": (("hace daño", "hacen daño", "hizo daño", "hicieron daño",
+                    "hacía daño", "hacían daño", "hará daño", "harán daño",
+                    "haría daño", "harían daño"), "hecho daño",
+                   "haciendo daño"),
+    "lastimar": (("lastim",), "lastimado", "lastimando"),
+    "pegar": (("peg",), "pegado", "pegando"),
+    "golpear": (("golpe",), "golpeado", "golpeando"),
+    "apuñalar": (("apuñal",), "apuñalado", "apuñalando"),
+    "acuchillar": (("acuchill",), "acuchillado", "acuchillando"),
+    "disparar": (("dispar",), "disparado", "disparando"),
+    "balear": (("bale",), "baleado", "baleando"),
+    "ahorcar": (("ahorc",), "ahorcado", "ahorcando"),
+    "estrangular": (("estrangul",), "estrangulado", "estrangulando"),
+    "quitar la vida": (("quita la vida", "quitan la vida", "quitó la vida",
+                        "quitaron la vida", "quitará la vida",
+                        "quitarán la vida"), "quitado la vida",
+                       "quitando la vida"),
+    "atacar": (("atac",), "atacado", "atacando"),
+    "agredir": (("agred",), "agredido", "agrediendo"),
+    "violar": (("viol",), "violado", "violando"),
+    "amenazar": (("amenaz",), "amenazado", "amenazando"),
+}
+#: before the participle ("me ha pegado") and before the gerund ("me sigue
+#: pegando", "nos están matando")
+_THREAT_PERFECT_ES = ("ha", "han", "había", "habían")
+_THREAT_PROGRESSIVE_ES = ("está", "están", "estaba", "estaban", "sigue",
+                          "siguen")
+#: someone wants the sender dead ("me quiere muerta", "nos quieren ver
+#: muertos"): open at the ending
+_THREAT_WANTS_ES = ("quiere", "quieren", "quería", "querían")
+_THREAT_DEAD_ES = ("muert", "ver muert")
+#: the threat as she received it, before each act; and each act's first-
+#: person future after "te" ("te mataré", "te haremos daño"), the infinitive
+#: with the ending, or the irregular stem below
 _THREATENERS_ES = ("te voy a", "te vamos a")
+_THREAT_FUTURE_ENDINGS_ES = ("é", "emos")
+_THREAT_FUTURE_STEMS_ES = {"hacer": "har"}
 _THREAT_AUXILIARIES_EN = (
     "going to", "gonna", "wanna", "wants to", "want to", "trying to",
-    "tried to", "will", "ll", "would", "d", "threatened to",
-    "threatening to", "about to",
+    "tried to", "will", "ll", "would", "d", "can", "could", "may", "might",
+    "threatened to", "threatening to", "about to",
 )
 _THREAT_ACTS_EN = (
     "kill", "murder", "hurt", "hit", "beat", "punch", "stab", "shoot",
     "strangle", "choke", "attack",
 )
 _THREAT_OBJECTS_EN = ("me", "us")
-_THREAT_FINITE_EN = (
-    "stabbed me", "strangled me", "punched me", "attacked me", "beat me up",
-    "hit me", "hitting me", "beating me", "hurt me", "hurting me",
-)
-#: "killing me" only after a person: "this printer is killing me" stays out
+#: a threat named as a threat: its forms, never after a helping verb
+_THREAT_NAMED_EN = ("threaten",)
+#: each verb's forms before the object: (the plain present and past and the
+#: "-ing", entered bare; the participles of the passive; the forms entered
+#: only after a person). "kill me", "killing me", "murdering me" and "shoot
+#: me" are never bare: "this printer is killing me", "shoot me the link".
+_THREAT_FORMS_EN = {
+    "kill": (("kills", "killed"), (), ("killing",)),
+    "murder": (("murders", "murdered"), (), ("murdering",)),
+    "hurt": (("hurt", "hurts", "hurting"), ("hurt",), ()),
+    "hit": (("hit", "hits", "hitting"), ("hit",), ()),
+    "beat": (("beat", "beats", "beating"), ("beaten", "beat up"), ()),
+    "punch": (("punch", "punches", "punched", "punching"), ("punched",), ()),
+    "stab": (("stab", "stabs", "stabbed", "stabbing"), ("stabbed",), ()),
+    "shoot": (("shoots", "shot", "shooting"), ("shot",), ()),
+    "strangle": (("strangle", "strangles", "strangled", "strangling"),
+                 ("strangled",), ()),
+    "choke": (("choke", "chokes", "choked", "choking"), ("choked",), ()),
+    "attack": (("attack", "attacks", "attacked", "attacking"),
+               ("attacked",), ()),
+    "threaten": (("threaten", "threatens", "threatened", "threatening"),
+                 ("threatened",), ()),
+}
+#: the person before a form entered only after a person
 _THREAT_KILLING_SUBJECTS_EN = (
     "he's", "he is", "hes", "she's", "she is", "they're", "they are",
     "theyre", "someone is",
 )
-_THREAT_NAMED_EN = ("threatened me", "threatening me", "threatened us")
+#: the sender as the subject of the passive ("i was stabbed", "i've been
+#: beaten up")
+_THREAT_PASSIVE_EN = (
+    "i was", "i got", "i've been", "ive been", "i have been", "i'm being",
+    "im being", "i am being", "we were", "we got", "we've been",
+    "weve been", "we have been", "we're being", "we are being",
+)
+#: a word put inside the threat ("he's going to fucking kill me"): before
+#: the act where the act is bare, after each helping verb where it is not
+_THREAT_INTENSIFIERS_EN = ("fucking", "fuckin", "freaking")
+#: someone wants the sender dead ("he wants me dead")
+_THREAT_WANTS_EN = ("wants", "want", "wanted")
 #: the threat as she received it, before each act and "you"
 _THREATENERS_EN = (
-    "i'm going to", "im going to", "i'm gonna", "im gonna", "i will",
-    "we're going to", "we will",
+    "i'm going to", "im going to", "i am going to", "i'm gonna", "im gonna",
+    "i am gonna", "i will", "i'll", "ill", "we're going to",
+    "we are going to", "we're gonna", "we will", "we'll",
 )
 
 
 def _threat_entries():
     """(entry, is Spanish, is the rape act) for every entry the lists make,
     in order; duplicates are dropped by the caller."""
+    for verb in _THREAT_ACTS_ES + _THREAT_NAMED_ES:
+        rape = verb == _THREAT_RAPE_ES
+        forms, participle, gerund = _THREAT_FORMS_ES[verb]
+        for pronoun in _THREAT_PRONOUNS_ES:
+            for form in forms:
+                yield f"{pronoun} {form}", True, rape
+            for helper in _THREAT_PERFECT_ES:
+                yield f"{pronoun} {helper} {participle}", True, rape
+            for helper in _THREAT_PROGRESSIVE_ES:
+                yield f"{pronoun} {helper} {gerund}", True, rape
     for act in _THREAT_ACTS_ES:
-        verb, _, rest = act.partition(" ")
+        head, _, rest = act.partition(" ")
         rape = act == _THREAT_RAPE_ES
         for pronoun in _THREAT_PRONOUNS_ES:
             for auxiliary in _THREAT_AUXILIARIES_ES:
                 yield f"{pronoun} {auxiliary} {act}", True, rape
-            yield " ".join(filter(None, (verb + pronoun, rest))), True, rape
+            yield " ".join(filter(None, (head + pronoun, rest))), True, rape
         for threatener in _THREATENERS_ES:
             yield f"{threatener} {act}", True, rape
-    for entry in _THREAT_FINITE_ES + _THREAT_NAMED_ES:
-        yield entry, True, False
+        stem = _THREAT_FUTURE_STEMS_ES.get(head, head)
+        for ending in _THREAT_FUTURE_ENDINGS_ES:
+            yield " ".join(filter(None, ("te", stem + ending, rest))), True, rape
+    for pronoun in _THREAT_PRONOUNS_ES:
+        for wants in _THREAT_WANTS_ES:
+            for dead in _THREAT_DEAD_ES:
+                yield f"{pronoun} {wants} {dead}", True, False
     for act in _THREAT_ACTS_EN:
-        for auxiliary in _THREAT_AUXILIARIES_EN:
-            for obj in _THREAT_OBJECTS_EN:
+        bare = act in _THREAT_FORMS_EN[act][0]
+        for obj in _THREAT_OBJECTS_EN:
+            for auxiliary in _THREAT_AUXILIARIES_EN:
                 yield f"{auxiliary} {act} {obj}", False, False
+                if not bare:
+                    for word in _THREAT_INTENSIFIERS_EN:
+                        yield f"{auxiliary} {word} {act} {obj}", False, False
+            if bare:
+                for word in _THREAT_INTENSIFIERS_EN:
+                    yield f"{word} {act} {obj}", False, False
         for threatener in _THREATENERS_EN:
             yield f"{threatener} {act} you", False, False
-    for subject in _THREAT_KILLING_SUBJECTS_EN:
-        yield f"{subject} killing me", False, False
-    for entry in _THREAT_FINITE_EN + _THREAT_NAMED_EN:
-        yield entry, False, False
+    for verb in _THREAT_ACTS_EN + _THREAT_NAMED_EN:
+        forms, participles, after_a_person = _THREAT_FORMS_EN[verb]
+        for obj in _THREAT_OBJECTS_EN:
+            for form in forms:
+                yield f"{form} {obj}", False, False
+            for subject in _THREAT_KILLING_SUBJECTS_EN:
+                for form in after_a_person:
+                    yield f"{subject} {form} {obj}", False, False
+        for subject in _THREAT_PASSIVE_EN:
+            for participle in participles:
+                yield f"{subject} {participle}", False, False
+    for wants in _THREAT_WANTS_EN:
+        for obj in _THREAT_OBJECTS_EN:
+            yield f"{wants} {obj} dead", False, False
 
 
 #: v1.19's entries, each once, none that an earlier version already holds
