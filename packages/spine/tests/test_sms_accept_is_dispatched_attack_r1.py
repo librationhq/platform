@@ -187,14 +187,9 @@ class SmsAcceptAttackR1(unittest.TestCase):
                          "a person her carrier reported reached is still on "
                          "the list a human works, as unreached")
 
-    @unittest.expectedFailure
     def test_O2_the_OLD_writer_on_0144_with_a_provider_LIST_never_STRANDS_her(
             self):
-        """EXPECTED_FAILURE: #891 (owner: SMS-1, #512): W13 holds the old writer on 0144 only for a provider with no message list; where the list answers (`lookup`), the old reconcile asks for `outcome_ambiguous → gateway_accepted`, 0144 refuses it on every beat (`refused_other`), the row is never resent, and she is never tasked
-        EXPECTED_FAILURE_PATH: packages/spine/notify/send.py
-        EXPECTED_FAILURE_PATH: db/migrations/0144_a_providers_accept_is_dispatched.sql
-
-        OPEN, under two conditions nobody has said we support: code from
+        """OPEN, under two conditions nobody has said we support: code from
         before SMS-1 running on 0144 (a deploy that migrates first), and a
         provider whose message list answers (no product adapter has a
         `lookup` today). The old `_ACCEPT_STATE` is patched in, as W13 does.
