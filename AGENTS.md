@@ -53,8 +53,10 @@ Unsure whether a wall applies: it applies.
    or send it back once with your reason. After three rounds, stop: the orchestrator proposes, and the approver
    seat chooses within thirty minutes a split, a redesign or, only when every remaining blocking finding has one
    named cure, a fourth round by a reviewer who judged no earlier round (`REVIEW.md`, Rounds; never a fifth
-   round). When the verdict is posted, add a line that names it to the pull request's description: that edit
-   makes the `road` check judge again.
+   round). A part, a split, a redesign or a successor of a change with a blocking finding, however named, names
+   that change in its description and carries, unmarked and with no assertion changed, every blocking finding's
+   test that drives what it carries. When the verdict is posted, add a line that names it to the pull request's
+   description: that edit makes the `road` check judge again.
 
 Fictional data only (`example.edu`, `555-01xx`). Never print a key, and never a person's data: a finding about it names
 its class and its cure, never the value. Write evidence, not assurances: the command

@@ -42,12 +42,12 @@ a database container. Measure again on a new machine and replace these two numbe
   obligations before real use.
 - **The checkout receipt**, until it retires: before a landing, the side-kick confirms that the run which decided
   it tested exactly the tree that lands. When the side-kick has posted nothing anywhere for 20 minutes and has not
-  answered a reminder sent at minute 10 (the trigger is mechanical, not your choice), the other programme's
-  side-kick gives it; only if that one is silent too by the same measure, an independent stand-in (it made,
-  attacked and orchestrated none of the change, and posts as itself) whose script was re-qualified and attacked by
-  agents other than you. Never for a change with a migration, a floor test, a wall path or an approval tier: those
-  wait for the side-kick itself. You build the machine version (each test job publishes which commit and tree it
-  tested; the landing script reads that), so the receipt can be retired by the founder's word.
+  answered a reminder at minute 10 where it takes requests (the trigger is mechanical, not your choice), the other
+  programme's side-kick gives it; only if that one is silent too by the same measure, an independent stand-in (it
+  made, attacked and orchestrated none of the change, and posts as itself) whose script was re-qualified and
+  attacked by agents other than you. Never for a change with a migration, a floor test, a wall path or an approval
+  tier: those wait for the side-kick itself. You build the machine version (each test job publishes which commit
+  and tree it tested; the landing script reads that), so the receipt can be retired by the founder's word.
 - **The weekly page:** `road/weekly.py` writes it from GitHub and exits 1 when a tripwire fired.
 - **The monthly attack on the walls** (the law, section 9): you start it; nothing else does. A flag on an issue
   or a pull request is yours to answer before that work merges, or to bring to the founder: one that names the
