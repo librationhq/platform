@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """road/suite.py: the Python suite as the road runs it: found by program, dealt by measured seconds, run in groups.
 
-    suite.py list    --tree T [--no-database] [--job K/N]   the module names, one per line
+    suite.py list    --tree T [--no-database] [--job K/N [--workers W]]   the module names, one per line
     suite.py run     --tree T --job K/N [--workers W]       job K of N: W processes at once, every module timed
     suite.py fixed   --tree T                               the oracle's own rows that need a database, once
     suite.py image   --tree T                               the test database's image, as the test helper names it
@@ -11,13 +11,21 @@ The modules are `packages/spine/tests/test*.py` of the tree under check (the fla
 uses). A module has NO DATABASE when neither it nor any module of that folder it imports, at any remove, imports
 `db_util`, the one helper that starts the test database. Nothing is listed by hand.
 
-The deal: longest module first, each to the lightest group so far, by `road/suite_weights.tsv` (module, seconds
-on GitHub's 2-CPU runner). A module the file does not know is dealt after the others, to the lightest group.
+The deal: longest module first, each to the lightest group so far (a tie to the group with the fewest modules, then
+the first: the oracle's own tie-break, evals/statespec_shards.py), by `road/suite_weights.tsv` (module, seconds on
+GitHub's 2-CPU runner). A module the file does not know is dealt after the others, to the lightest group. So, with
+weights that are not negative (the oracle's reader refuses a file with one), no group carries more than the mean load
+and one module, and while there are as many modules as groups none is empty.
+`list --job K/N --workers W` prints, in order, the modules `run` gives its W processes (W is 1 for both when not
+given); with `--no-database` the deal is still over every module, and the job's list is filtered after it.
 `run` deals N x W groups and job K takes the K-th W of them, one process each, each with its own database
 (SPINE_TEST_WORKER 1..W): the heaviest groups share a job, since a job lasts as long as its heaviest group.
 W is given, never read from the machine, so every job of a run cuts the same deal.
-`run` prints one line `ROAD-SECONDS<TAB>module<TAB>seconds<TAB>tests` per module; `weights` reads those lines out
-of any saved output (a job log) and rewrites the file, so the file is always a program's output.
+`run` prints one line `ROAD-SECONDS<TAB>module<TAB>seconds<TAB>tests` per module; `weights` reads those lines, only as
+`run` prints them (a line that anything precedes, such as a test process's echo prefix `[k] `, sets no weight), and
+rewrites the file, so the file is always a program's output. `weights --tree <a checkout of C>` drops the modules C
+lacks and writes the line `# measured for C`, C read with git from that checkout's HEAD; without --tree a rewrite
+that reads no measurement keeps the header byte for byte, and one that reads measurements writes no such line.
 
 `image`: a job that runs database tests pulls that image once before any test. One module
 (`test_migration_release`) only inspects the image and fails when no earlier module of its job has pulled it.
@@ -31,6 +39,10 @@ TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
 HELPER = "db_util"
 WEIGHTS = os.path.join(HERE, "suite_weights.tsv")
 MARK = "ROAD-SECONDS"
+PRINTED = re.compile(MARK + r"\t(test\w*)\t(\d+\.\d)\t(\d+)")  # a ROAD-SECONDS line as `run` prints it, whole
+HEADER = ("# road/suite_weights.tsv: module, seconds on GitHub's 2-CPU runner. Written by `road/suite.py weights`\n"
+          "# from the ROAD-SECONDS lines of suite runs; never edited by hand. Read by road/suite.py's deal.\n")
+MEASURED = "# measured for "  # the header line `weights --tree` writes: the commit the measurements are of
 SUITE_ROW = "spine-statespec"  # the oracle's row the suite's jobs replace
 FAST_ROWS = ("canon-pins",)    # the oracle's rows road/check-fast runs
 _NAMED = re.compile(r"\(" + re.escape(PKG) + r"\.(test\w*)[.)]")
@@ -103,7 +115,7 @@ def deal(modules, weights, n):
     middle = statistics.median(weights[m] for m in known) if known else 1.0
     groups, load = [[] for _ in range(n)], [0.0] * n
     for m in known + unknown:
-        k = load.index(min(load))
+        k = min(range(n), key=lambda i: (load[i], len(groups[i]), i))
         groups[k].append(m)
         load[k] += weights.get(m, middle)
     return groups
@@ -215,27 +227,51 @@ def cmd_fixed(tree):
     return 1 if bad else 0
 
 
+def measured_commit(tree):
+    """C of `weights --tree`: HEAD of the checkout `tree`, read with git. `tree` must be that checkout's top folder."""
+    def ask(*args):
+        done = subprocess.run(["git", "-C", tree, *args], capture_output=True, text=True)
+        return done.stdout.strip() if done.returncode == 0 else ""
+    top, commit = ask("rev-parse", "--show-toplevel"), ask("rev-parse", "--verify", "--end-of-options", "HEAD^{commit}")
+    if not top or os.path.realpath(top) != os.path.realpath(tree) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise SystemExit(f"suite: --tree {tree!r} is not the top folder of a checkout whose HEAD git names")
+    return commit
+
+
 def cmd_weights(tree, files):
     """Each measured module takes the mean of its measurements; an unmeasured one keeps its weight; with --tree a
-    module the tree no longer has leaves the file."""
-    seen = {}
+    module the tree no longer has leaves the file, and the header names the measured commit."""
+    seen, other = {}, 0
     for path in files:
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
-                if MARK + "\t" in line:
-                    module, seconds = line[line.index(MARK):].rstrip("\n").split("\t")[1:3]
-                    seen.setdefault(module, []).append(float(seconds))
-    weights = read_weights() if os.path.exists(WEIGHTS) else {}
+                found = PRINTED.fullmatch(line.rstrip("\n"))
+                if found:
+                    seen.setdefault(found.group(1), []).append(float(found.group(2)))
+                elif MARK in line:
+                    other += 1
+    commit = measured_commit(tree) if tree else None
+    if tree and not seen:
+        raise SystemExit("suite: weights --tree writes the measurements of that tree, and no measurement was read")
+    exists = os.path.exists(WEIGHTS)
+    weights = read_weights() if exists else {}
+    header = HEADER
+    if tree:
+        header += f"{MEASURED}{commit}\n"
+    elif not seen and exists:  # nothing measured: the header stays byte for byte
+        with open(WEIGHTS, encoding="utf-8") as fh:
+            header = "".join(line if line.endswith("\n") else line + "\n" for line in fh if line.startswith("#"))
     weights.update({m: round(statistics.fmean(v), 1) for m, v in seen.items()})
     if tree:
         weights = {m: s for m, s in weights.items() if m in set(discover(tree))}
     with open(WEIGHTS + ".new", "w", encoding="utf-8") as fh:
-        fh.write("# road/suite_weights.tsv: module, seconds on GitHub's 2-CPU runner. Written by `road/suite.py weights`\n"
-                 "# from the ROAD-SECONDS lines of suite runs; never edited by hand. Read by road/suite.py's deal.\n")
+        fh.write(header)
         for m in sorted(weights, key=lambda m: (-weights[m], m)):
             fh.write(f"{m}\t{weights[m]:.1f}\n")
     os.replace(WEIGHTS + ".new", WEIGHTS)
-    print(f"suite: {len(weights)} modules, {sum(weights.values()):.0f} s in all; {len(seen)} measured in this call")
+    print(f"suite: {len(weights)} modules, {sum(weights.values()):.0f} s in all; {len(seen)} measured in this call"
+          + (f"; {other} line(s) that name {MARK} not as `run` prints them were not read" if other else "")
+          + (f"; measured for {commit}" if commit else ""))
     return 0
 
 
@@ -250,20 +286,24 @@ def main(argv=None):
         return cmd_weights(a.tree, a.files)
     if not a.tree:
         ap.error("--tree is needed")
+    if a.workers < 1:
+        ap.error("--workers is 1 or more")
     if a.verb == "run":
-        if a.workers < 1:
-            ap.error("--workers is 1 or more")
         return cmd_run(a.tree, a.job or "1/1", a.workers)
     if a.verb == "image":
         print(image(a.tree))
         return 0
     if a.verb == "fixed":
         return cmd_fixed(a.tree)
-    modules = no_database(a.tree) if a.no_database else discover(a.tree)
-    if a.job:
+    modules = discover(a.tree)
+    if a.job:  # what `run` gives its processes, in order: the deal is over every module
         k, n = job(a.job)
-        modules = deal(modules, read_weights(), n)[k - 1]
-    print("\n".join(modules))
+        modules = [m for g in job_groups(modules, read_weights(), k, n, a.workers) for m in g]
+    if a.no_database:  # filtered after the deal, never dealt over the filtered list
+        lean = set(no_database(a.tree, modules))
+        modules = [m for m in modules if m in lean]
+    for m in modules:
+        print(m)
     return 0
 
 

@@ -18,6 +18,13 @@ One line per check with its seconds; exit 0 when none failed, else 1.
                   or Unicode form reads as one, and for a path a cloning machine cannot write (tier.PATH_BOUND);
                   the founder's own paths, by the map, are counted and not opened
   expected failures  deferred test marks whose declared paths changed, and mark edits when the base is available
+  weights         road/suite_weights.tsv. A change that writes it FAILS unless the file names one commit C it was
+                  measured for ('# measured for C'), C is the commit the change starts from or an ancestor of it,
+                  fewer than 5% of C's test modules (the blobs test*.py directly in the tests folder of C's tree, read
+                  with git) lack a weight, every module the file names is one of them, and C is main's measured
+                  commit or a descendant of it (where main's copy cannot be read here, the commit that last wrote it
+                  or a descendant). Any other change: a report of the share over the tree under check, never a
+                  failure. It stops a stale file from being written; it does not stop the file from aging.
   road tests      every road/test_*.py of the tree (road/test_road.py, road/test_checks.py, the attacks' own)
   card, pins      the Card's hash and the pins, as the oracle (evals/run_evals.py) runs them
   pii-lint        the oracle's row of that name, less its modules that need a database
@@ -32,7 +39,7 @@ change starts from) already breaks the rule, as the old files do, the line is a 
 rule a change that breaks it fails. A copy of main's that cannot be read binds.
 Standard library only. The required fast job uses the shipping Python and Node versions.
 The tests need the tree's own toolchain on PATH."""
-import argparse, concurrent.futures, json, os, shlex, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, json, os, re, shlex, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -305,6 +312,127 @@ def check_expected_failures(tree, found, history=None, base_tests=None):
     return "note", "\n".join(words)
 
 
+WEIGHTS_FILE = "road/suite_weights.tsv"
+# The words of the 'weights' line (the checks batch, decision 4), each written once.
+W_REPORT = ("report only (this change does not write the weights): {u} of the {t} test modules of the tree under check "
+            "have no weight ({share}); the weights are measured for {measured}")
+W_OK = ("this change writes the weights measured for `{c}`, the commit it starts from or an ancestor of it; {u} of "
+        "that commit's {t} test modules have no weight, under 5%; every module the file names is one of them")
+D_SAME = "main's weights are measured for `{c0}`, and `{c}` is that commit or a descendant of it"
+D_NONE = "main's weights name no measured commit"
+D_ABSENT = "main has no weights file"
+D_FALLBACK = ("main's copy cannot be read here, and `{c}` is the commit that last wrote it, `{l}`, or a descendant "
+              "of it")
+W_NO_MEASURED = ("this change writes the weights, and they name no single measured-for commit (one line "
+                 "`# measured for <40 hex>`): write them with `road/suite.py weights --tree <a checkout of the "
+                 "measured commit>`")
+W_NOT_ANCESTOR = ("this change writes the weights measured for `{c}`, which is neither the commit this change starts "
+                  "from nor one of its ancestors")
+W_SHARE = ("this change writes the weights measured for `{c}`, and {u} of that commit's {t} test modules have no "
+           "weight: 5% or more")
+W_STRANGER = ("this change writes the weights measured for `{c}`, and they name {k} module(s) that commit's tests "
+              "folder does not hold: {names}")
+W_OLDER = ("this change writes the weights measured for `{c}`, which is neither main's measured commit `{c0}` nor a "
+           "descendant of it")
+W_OLDER_WRITE = ("this change writes the weights measured for `{c}`; main's copy cannot be read here, and `{c}` is "
+                 "neither the commit that last wrote it, `{l}`, nor a descendant of it")
+
+
+def _local(repo, *args):
+    """A git command that reads only what the repository holds (nothing is fetched). -> its output, or None."""
+    done = subprocess.run(["git", "-C", repo, *args], capture_output=True, env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+    return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
+
+
+def _descends(repo, older, newer):
+    """`newer` is `older` or a descendant of it, by the history `repo` holds."""
+    return _local(repo, "merge-base", "--is-ancestor", older, newer) is not None
+
+
+def measured_for(text):
+    """The one commit a weights file names in its '# measured for' line, or None (no such line, two, or one that
+    names no 40-hex commit)."""
+    named = [line[len(suite.MEASURED.rstrip()):] for line in text.split("\n") if line.startswith(suite.MEASURED.rstrip())]
+    return named[0][1:] if len(named) == 1 and re.fullmatch(r" [0-9a-f]{40}", named[0]) else None
+
+
+def weighted(text):
+    """The modules a weights file names."""
+    return {line.split("\t")[0] for line in text.split("\n") if line.strip() and not line.startswith("#")}
+
+
+def tests_of(repo, commit):
+    """The test modules of a commit's tree by discover's rule (road/suite.py): the blobs named test*.py directly in
+    its tests folder, read from git's tree objects, never through a checkout."""
+    listed = _local(repo, "ls-tree", "-z", commit, suite.TESTS + "/")
+    if listed is None:
+        raise RuntimeError(f"the tests folder of {commit} cannot be listed here")
+    out = []
+    for entry in listed.split("\0"):
+        if entry:
+            meta, path = entry.split("\t", 1)
+            name = path.rsplit("/", 1)[-1]
+            if meta.split()[1] == "blob" and name.startswith("test") and name.endswith(".py"):
+                out.append(name[:-3])
+    return out
+
+
+def mains_measure(repo, start, c):
+    """Rule (d): -> (failure words or None, the words that say how it held)."""
+    listed = _local(repo, "ls-tree", start, WEIGHTS_FILE)
+    if listed is None:
+        raise RuntimeError("the tree the change starts from cannot be listed")
+    if not listed.strip():
+        return None, D_ABSENT
+    main = on_main(repo, start, WEIGHTS_FILE)
+    if main is not None:
+        c0 = measured_for(main.decode("utf-8", "replace"))
+        if c0 is None:
+            return None, D_NONE
+        return (None, D_SAME.format(c0=c0, c=c)) if _descends(repo, c0, c) else (W_OLDER.format(c=c, c0=c0), None)
+    last = (_local(repo, "log", "-1", "--format=%H", "--no-renames", start, "--", WEIGHTS_FILE) or "").strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", last):
+        raise RuntimeError("main's weights cannot be read here, nor the commit that last wrote them found")
+    return (None, D_FALLBACK.format(c=c, l=last)) if _descends(repo, last, c) else (W_OLDER_WRITE.format(c=c, l=last), None)
+
+
+def check_weights(tree, found, history=None):
+    """The 'weights' line: FAIL a written weights file that is unmeasured, measured off main or before main's own
+    measurement, or that leaves 5% or more of its measured commit's test modules without a weight or names a module
+    that commit lacks; on every other change, report the share over the tree under check."""
+    if isinstance(found, Exception):
+        return "FAIL", str(found)
+    start, changes, _messages = found
+    repo = history or tree
+    data = _read(os.path.join(tree, WEIGHTS_FILE))
+    text = data.decode("utf-8", "replace") if data is not None else ""
+    c, names = measured_for(text), weighted(text)
+    if not any(path == WEIGHTS_FILE for _status, path in changes):
+        modules = suite.discover(tree)
+        u = sum(1 for m in modules if m not in names)
+        return "note", W_REPORT.format(u=u, t=len(modules), share=f"{100 * u / len(modules):.1f}%" if modules else
+                                       "no test module", measured=f"`{c}`" if c else "no named commit")
+    if c is None:
+        return "FAIL", W_NO_MEASURED
+    if _local(repo, "cat-file", "-e", c + "^{commit}") is None:
+        return "FAIL", W_NOT_ANCESTOR.format(c=c)
+    bad = [] if _descends(repo, c, start) else [W_NOT_ANCESTOR.format(c=c)]
+    modules = tests_of(repo, c)
+    u = sum(1 for m in modules if m not in names)
+    if u * 20 >= len(modules):
+        bad.append(W_SHARE.format(c=c, u=u, t=len(modules)))
+    strangers = sorted(names - set(modules))
+    if strangers:
+        bad.append(W_STRANGER.format(c=c, k=len(strangers), names=", ".join(scan.shown(n) for n in strangers[:10])
+                                     + (", ..." if len(strangers) > 10 else "")))
+    older, held = mains_measure(repo, start, c)
+    if older:
+        bad.append(older)
+    if bad:
+        return "FAIL", "; ".join(bad)
+    return "ok", W_OK.format(c=c, u=u, t=len(modules)) + "; " + held
+
+
 def check_tier(found):
     if isinstance(found, Exception):
         return "note", str(found)
@@ -385,6 +513,7 @@ def main(argv=None):
         line("tier", lambda: check_tier(found))
         line("scan", lambda: check_scan(tree, found, a.history, names))
         line("expected failures", lambda: check_expected_failures(tree, found, a.history, a.base_tests))
+        line("weights", lambda: check_weights(tree, found, a.history))
         for name in road_tests(tree):
             line(name, lambda name=name: command(tree, [sys.executable, name]))
         line("card", lambda: command(tree, [sys.executable, "-c", CARD]))

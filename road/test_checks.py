@@ -2380,7 +2380,7 @@ class Fast(Tmp):
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
+        every = ["tier", "scan", "expected failures", "weights", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
@@ -2656,15 +2656,17 @@ class Sample(unittest.TestCase):
         twenty = [f"test_m{i:02}" for i in range(20)]
         for i in range(3):  # the tree under check grows past 5% after the measurement
             put(self.dir, f"{suite.TESTS}/test_new{i}.py", "")
+        # the report counts as the deal does (road/suite.py `discover`, which also lists the folder test_dir.py);
+        # the binding count is git's blobs of the measured commit
         self.assertEqual(fast.check_weights(self.dir, fast.change(self.dir, "origin/main")),
-                         ("note", self.W_REPORT.format(u=4, t=24, share="16.7%", measured="no named commit")))
+                         ("note", self.W_REPORT.format(u=5, t=25, share="20.0%", measured="no named commit")))
         self.assertEqual(self.weights_line(self.measured(c1, twenty + ["test_m20"])),
                          ("ok", self.W_OK.format(c=c1, u=0, t=21) + "; " + self.D_NONE))
         git(self.dir, "add", "-A"); git(self.dir, "commit", "-qm", "the weights and three modules")
         git(self.dir, "update-ref", "refs/remotes/origin/main", "HEAD")
         put(self.dir, "notes.md", "a prose change\n")
         self.assertEqual(fast.check_weights(self.dir, fast.change(self.dir, "origin/main")),
-                         ("note", self.W_REPORT.format(u=3, t=24, share="12.5%", measured=f"`{c1}`")))
+                         ("note", self.W_REPORT.format(u=4, t=25, share="16.0%", measured=f"`{c1}`")))
         with open(os.path.join(HERE, "check-fast"), encoding="utf-8") as fh:
             self.assertIn('line("weights", lambda: check_weights(tree, found, a.history))', fh.read())
 
