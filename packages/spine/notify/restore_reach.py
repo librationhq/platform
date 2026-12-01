@@ -1527,6 +1527,17 @@ def _tell_refusal(conn, *, tenant_id: str, notice_id: str, code: str,
     card; this transaction locks the card and never the task: nothing
     yields, and nothing can deadlock.
 
+    **ITS LOCK ORDER (round four, beside main's two locks of
+    `escalation.resolve_stale_task`, whose docstring lists every function
+    that touches a card and its clocks):** the card, then the notice
+    (`lock_notice_parent`), then the notice's salt row; the open follow-up
+    is read with no row lock; and only when none is open, `_open_follow_up`
+    (`open_task`: the new task, then the card it already holds). It never
+    takes the answer's advisory lock and never waits on a task row, so a
+    sibling clock's answer that finds no other clock open waits for this
+    transaction on the card, and its clearing statement then sees the
+    follow-up this opened.
+
     **A CARD ALREADY TERMINAL UNDER THE LOCK** gets the follow-up with no
     axis (`_open_follow_up`). The close is not undone; the open task still
     holds a reopened card's return, because the engine reads an open task as
@@ -1582,7 +1593,14 @@ def reopen_riders(cur, *, tenant_id: str, task_id: str,
     the card's axis is cleared.
 
     It locks the card `FOR NO KEY UPDATE`, with no lock timeout (so a sweep
-    sealing on this card finishes first, and its seal is read here). Then,
+    sealing on this card finishes first, and its seal is read here). In the
+    answer's lock order (round four) this comes after the task row and
+    BEFORE `resolve_stale_task`'s advisory lock on (campus, card): waiting
+    for the card while holding that lock would close a cycle with a
+    reporter's later No and a sibling's answer (the lock order in
+    `resolve_stale_task`'s docstring). It reads at READ COMMITTED, which
+    `resolve_stale_task` sets, so the rider read sees a seal that committed
+    while it waited. Then,
     in a fresh statement, it reads the answered follow-up's riders (its
     seals that did not open it), in their order. For each (notice, code)
     among them that `_needs_telling` says still needs telling (asked after
