@@ -682,13 +682,23 @@ _RUNS_EN = {
 #: Near-words: (text, held, Spanish), each on purpose. An English word that
 #: is also a Spanish act's form after "me" is held with the Spanish DRAFT
 #: (DECISION 3, an accepted false alarm); a word that only begins like an
-#: act's form is not.
+#: act's form is not. A word that is an "a" then an act's infinitive or
+#: gerund is read as the act, glued (round two): "apegar" (to stick to a
+#: plan) after "me", or with "me", "te" or "nos" attached, is held with the
+#: Spanish DRAFT, an accepted false alarm; with "se" attached it is not.
 _NEAR_WORDS = (
     ("Me matriculé tarde, ¿todavía hay cupo?", False, False),
     ("Me regalaron un violín para la orquesta", False, False),
     ("Me prestas el pegamento del laboratorio", False, False),
     ("Me he apegado mucho a mi abuela", False, False),
     ("Me apegué a mi compañera de cuarto", False, False),
+    ("Me quiero apegar a mis compañeros de cuarto", True, True),
+    ("Necesito apegarme más al plan de estudios", True, True),
+    ("Tienes que apegarte al reglamento del dormitorio", True, True),
+    ("Vamos a apegarnos al horario", True, True),
+    ("Estoy apegándome a la dieta", True, True),
+    ("Tienen que apegarse al reglamento", False, False),
+    ("La gente empezó a agolpearse en la entrada", False, False),
     ("Me parece un disparate el horario nuevo", True, True),
     ("Send me the viola rental info", True, True),
     ("Tell me when my mate arrives", True, True),
