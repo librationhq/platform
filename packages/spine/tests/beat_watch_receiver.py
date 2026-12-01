@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import signal
 import socket
 import sqlite3
 import time
@@ -62,12 +63,20 @@ def serve(args):
         sock.bind(str(path))
         bound = True
         sock.listen(4)
+        stop = False
+
+        def _stop(*_args):
+            nonlocal stop
+            stop = True
+
+        signal.signal(signal.SIGINT, _stop)
+        signal.signal(signal.SIGTERM, _stop)
         deadline = time.monotonic() + args.budget
-        while time.monotonic() < deadline:
+        while not stop and time.monotonic() < deadline:
             sock.settimeout(min(0.2, max(0.001, deadline - time.monotonic())))
             try:
                 client, _ = sock.accept()
-            except TimeoutError:
+            except (TimeoutError, InterruptedError):
                 continue
             with client:
                 try:

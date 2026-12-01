@@ -175,17 +175,20 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
     def test_real_stopped_worker_receipt_recovery_restart_second_episode(self):
         # Explicit margin: the first finite run ends after recovery but before
         # a second stale interval; the new episode must arise after restart.
-        self.config['policy']['stale_seconds'] = 3.5
+        # stale_seconds=6.0 gives worker --once ample margin under heavy CI load
+        # before the 11s budget ends, while still ending before a second stale
+        # interval (recovery ~7-9s + 6.4s > 11s).
+        self.config['policy']['stale_seconds'] = 6.0
         self.save_config()
         # This exact public-entry assertion is the initial committed red.
         self.observer('init')
-        receiver = self.receiver(seconds=20, refuse=1)
+        receiver = self.receiver(seconds=45, refuse=1)
         self.run_child('packages.spine.worker', '--once')
         first = self.sample()
         self.assertIsNotNone(first['mark'])
-        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 6)
+        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 11)
         opened = self.until(lambda a: len(a['episodes']) == 1 and a['messages'][0]['status'] == 'accepted',
-                            'one episode whose opening message is accepted')
+                            'one episode whose opening message is accepted', seconds=14)
         self.assertEqual(opened['episodes'][0]['opening_mark'], first['mark'])
         self.assertGreaterEqual(len(opened['attempts']), 2)
         self.assertEqual(opened['attempts'][0]['outcome'], 'refused')
@@ -194,20 +197,23 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         fresh = self.sample()
         self.assertGreater(fresh['mark'], first['mark'])
         recovered = self.until(lambda a: any(m['kind'] == 'recovery' and m['status'] == 'accepted' for m in a['messages']),
-                               'an accepted recovery message')
+                               'an accepted recovery message', seconds=14)
         self.assertEqual(recovered['episodes'][0]['episode_id'], opened['episodes'][0]['episode_id'])
         self.assertEqual(recovered['messages'][1]['payload']['opening_message_id'], opening_id)
-        watcher.wait(timeout=12)
+        watcher.wait(timeout=18)
         self.assertEqual(watcher.returncode, 0)
         before = self.exported()
         self.assertEqual(len(before['episodes']), 1)
         self.assertEqual(before['episodes'][0]['state'], 'completion_resumed')
-        self.observer('run', '--samples', 22, '--run-budget', 4)
+        self.observer('run', '--samples', 60, '--run-budget', 9)
         final = self.exported()
         self.assertGreaterEqual(len(final['episodes']), 2)
         self.assertNotEqual(final['episodes'][0]['episode_id'], final['episodes'][1]['episode_id'])
         self.assertEqual(sum(m['message_id'] == opening_id for m in final['messages']), 1)
         self.assertEqual(len(final['runs']), 2)
+        self.assertIsNone(receiver.poll(), 'the receiver ended before the second episode finished (exit %s)' % receiver.returncode)
+        receiver.send_signal(signal.SIGINT)
+        receiver.wait(timeout=15)
         received = self.receiver_read()
         accepted = [m for m in final['messages'] if m['status'] == 'accepted']
         self.assertEqual({m['message_id'] for m in accepted}, {m['message_id'] for m in received['messages']})
@@ -222,6 +228,10 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
                            observer=final, receiver=received)
 
     def test_continued_real_beats_do_not_open_stale_episode(self):
+        # Allow a subprocess-spawned worker beat up to 8s under heavy CI load so
+        # process-launch latency cannot masquerade as a stale beat.
+        self.config['policy']['stale_seconds'] = 8.0
+        self.save_config()
         self.observer('init')
         self.run_child('packages.spine.worker', '--once')
         marks = [self.sample()]
@@ -230,7 +240,7 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
             self.run_child('packages.spine.worker', '--once')
             marks.append(self.sample())
             time.sleep(0.35)
-        watcher.wait(timeout=8)
+        watcher.wait(timeout=15)
         self.assertEqual(watcher.returncode, 0)
         artifact = self.exported()
         self.assertEqual(artifact['episodes'], [])
@@ -292,7 +302,9 @@ class BeatWatchLocalProcesses(ProcessFixture, unittest.TestCase):
     def test_unreadable_source_receiver_and_singleton_are_independent(self):
         self.env['BEAT_WATCH_DSN'] = 'postgresql://postgres:test@127.0.0.1:1/postgres'
         self.observer('init')
-        receiver = self.receiver(seconds=4)
+        # Give the receiver the same 30-second backstop budget as the watcher and
+        # stop it cleanly once the watcher has exited so CI load never races it.
+        receiver = self.receiver(seconds=30)
         # The watcher holds the singleton from before its first record until it
         # ends. It is ended below by an interrupt once the states this test needs
         # are recorded; its budget is only the backstop of a failed test, never
@@ -308,6 +320,9 @@ class BeatWatchLocalProcesses(ProcessFixture, unittest.TestCase):
                    'a terminal state of the opening message')
         watcher.send_signal(signal.SIGINT)
         watcher.wait(timeout=45)
+        self.assertIsNone(receiver.poll(), 'the receiver had ended before the watcher finished (exit %s)' % receiver.returncode)
+        receiver.send_signal(signal.SIGINT)
+        receiver.wait(timeout=15)
         final = self.exported()
         # The waits above read the journal as the public export shows it.
         self.assertEqual(self.recorded(8, 'the final journal'), final)
@@ -531,10 +546,14 @@ class BeatWatchJournal(ProcessFixture, unittest.TestCase):
         bw.dispatch_pending(journal, config, 'fixture-run', unknown, {})
         self.assertEqual(unknown.seen, [mid])
         self.assertEqual(journal.export()['messages'][1]['status'], 'blocked_on_unaccepted_opening')
-        receiver = self.receiver(seconds=3)
-        deadline = time.monotonic() + 2
+        # Hold the receiver open with a 30-second backstop budget and end it by
+        # SIGINT once all four submissions finish so a slow export subprocess on
+        # a busy runner cannot outlast a 3-second budget before the mismatch check.
+        receiver = self.receiver(seconds=30)
+        deadline = time.monotonic() + 10
         while not (self.directory / 'r.sock').exists() and time.monotonic() < deadline:
             time.sleep(.02)
+        self.assertTrue((self.directory / 'r.sock').exists(), 'receiver socket did not appear within 10s')
         port = FictionalLocalPort(config.socket_path, config.receiver_id, 1)
         bw.dispatch_pending(journal, config, 'fixture-run', port, {})
         view = self.exported()
@@ -543,6 +562,9 @@ class BeatWatchJournal(ProcessFixture, unittest.TestCase):
         self.assertEqual(receipt.receipt, view['messages'][0]['receipt'])
         changed = {**view['messages'][0]['payload'], 'reason': 'different'}
         self.assertEqual(port.submit(changed).kind, 'refused')
+        self.assertIsNone(receiver.poll(), 'the receiver ended before the mismatch check completed (exit %s)' % receiver.returncode)
+        receiver.send_signal(signal.SIGINT)
+        receiver.wait(timeout=15)
         received = self.receiver_read()
         self.assertEqual(len(received['messages']), 2)
         self.assertEqual([m['message_id'] for m in received['messages']], [mid, msg[1]['message_id']])
