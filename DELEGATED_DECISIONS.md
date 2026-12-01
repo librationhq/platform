@@ -545,3 +545,40 @@ limit.
 **Who it protects.** The genuine asker after a flood; the on-call, who is not woken by a false one.
 
 **To undo.** Count the whole last hour again, whatever was closed inside it.
+
+## DD-026 · A text that says someone will kill or hurt the sender is held and paged, however the sentence is built — 1 December 2026
+
+**Question.** Issue 1068's first three changes hold and page Spanish and English texts that cry out, that say the
+sender is in danger, and that say she will hurt herself. The independent review of the third found the next
+neighbour: a text saying that SOMEONE ELSE will kill or hurt the sender is held only when the pronoun is attached to
+the verb ("va a matarme") and not when it comes first ("Mi ex me va a matar", "Me quieren matar", "mi novio me va a
+hacer daño"); the English twin ("my ex is going to kill me") is not held either. Each gets an ordinary receipt and
+no page, on main today. Four changes have each cured one case, and each review found the next. Which sentences are
+held?
+
+**Decision.** The class is every sentence saying that someone will do, is doing or has done violence to the
+sender, in Spanish and in English, entered as a generated set and not as a list of examples:
+- the acts: to kill, hurt, hit, beat, stab, shoot, strangle and attack, with their Spanish twins, and to rape;
+- every form that makes it a threat or a report: going to, wants to, tried to, about to, threatened to, can and
+  could, and the plain present and past ("me pega", "me pegó", "he hit me", "he is hurting me");
+- the sender as the one it is done to, one person or several ("me", "nos"; "me", "us"), with the Spanish pronoun
+  before the helping verb or attached to the verb;
+- a threat named as a threat, whatever the act ("me amenazó", "he threatened me");
+- the threat as she received it and forwards it ("te voy a matar", "I'm going to kill you").
+The product declares the word lists and builds the entries from them, so that a word is struck in one place. The
+rape-threat entries sit in the sexual-violence class, whose stems the founder ratifies. Every entry is a draft for
+his strike and for the native review that issue 535 owes. The false alarms this brings are accepted and named with
+the change: banter ("te voy a matar si llegas tarde"), a threat about a grade or a fine, a dentist's "me puede hacer
+daño"; two sentences an earlier change listed as not held move to the accepted false alarms. NOT decided here: a
+text saying that someone OTHER than the sender is being killed or hurt ("lo van a matar", "he's going to kill
+her"). Its false alarms are of another kind; it is issue 1130 and is built next.
+
+**Reasons.** The lexicon's law keeps the noise rather than the miss, and a human reads every hold. Abuse is
+reported in the present tense, and a partner's threat is how such a report usually begins. Drawing the class as a
+grammar ends the round of one neighbour at a time.
+
+**Who it protects.** The person who is threatened or being hurt and texts the campus line in her own words; the
+on-call, who is paged while it can still matter.
+
+**To undo.** Remove the generated lists; the entries of the three earlier changes remain. Any single word can be
+struck alone.
