@@ -132,8 +132,8 @@ def _norm(path):
     return "/".join(out)
 
 
-# The road gate uses Python 3.12 (UCD 15.0); checks uses Python 3.14
-# (UCD 16.0). Compare only scalar values both can represent. This sorted
+# The road gate and checks use Python 3.14 (UCD 16.0); the road gate
+# used Python 3.12 (UCD 15.0) before #435. Compare only scalar values both can represent. This sorted
 # delta records assigned scalar intervals in the Python 3.14 Unicode
 # database that are unassigned in Python 3.12's database. It is derived
 # from unicodedata.category, excluding Cn and Cs in both versions.
