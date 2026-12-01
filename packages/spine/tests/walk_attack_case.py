@@ -1127,12 +1127,14 @@ def _refused_page_carrying_her_status():
 
 
 #: 4c (class D): her page shows another answer than the one the seat gave
-#: (the seat answers `covered`; her page says she should have been covered
-#: and a correction follows).
+#: (whatever the seat answers, her page says she should have been covered
+#: and a correction follows). Every answer `appeal.OUTCOMES` names but
+#: `should_have_been` is swapped for that answer's two strings, so the break
+#: reaches whichever answer 4c gives, and a re-pin of 4c cannot disarm it.
 _SHOWN_INSTEAD = [
-    (appeal, "OUTCOME_WORDS", "covered",
-     appeal.OUTCOME_WORDS["should_have_been"]),
-    (appeal, "WHY_NOT", "covered", appeal.WHY_NOT["should_have_been"])]
+    (appeal, name, outcome, getattr(appeal, name)["should_have_been"])
+    for name in ("OUTCOME_WORDS", "WHY_NOT")
+    for outcome in appeal.OUTCOMES if outcome != "should_have_been"]
 
 _submit_r4 = api.submit_report
 _R4_DELIVERIES: dict = {}
