@@ -28,12 +28,8 @@ class TheGhFixtureIsGivenToEveryStep(T.RoadRun):
         r = self.road("pull_request_target", self.pr(self.head))
         self.assertEqual([r.jobs[j][0] for j in ("tier", "attack", "approval", "road")], ["success", "failure", "failure", "failure"])
 
-    @unittest.expectedFailure
     def test_a_step_cannot_change_what_gh_answers_a_later_job(self):
-        """EXPECTED_FAILURE: a step is given the harness's gh fixture folder (FAKE_GH_DIR), shared and writable, and can make the attack and approval jobs of its run read statuses nobody recorded; it waits for the fixture's folder to be given to the harness's gh alone, not to the steps (RoadRun, STEP_ENV), or for an edit of road.yml that names it.
-        EXPECTED_FAILURE_PATH: road/test_checks.py
-
-        A tier step writes the head's statuses into the fixture folder its environment names. On GitHub no step can make
+        """A tier step writes the head's statuses into the fixture folder its environment names. On GitHub no step can make
         the API answer a status that was never recorded (the tier's token reads contents only): the attack job and the
         approval job fail, as in setUp's control."""
         forged = json.dumps([T.status("success", "attacked", "reviewer-bot", self.head),
