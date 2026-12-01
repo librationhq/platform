@@ -1201,6 +1201,44 @@ class AlarmNeverWaitsOnACardLock(unittest.TestCase):
             "FROM spine.event_staging), (SELECT count(*) FROM "
             "intake_meta.content_keys)"), before)
 
+    def test_R21_the_door_s_fold_on_a_live_hold_returns_what_main_s_fold_returns(self):
+        """Decision 1: "if it folds, return exactly as today". The web
+        door's own function (`submit_appeal`, as `POST /api/reports` calls
+        it) folds her identical repeat on her held card while a second
+        session holds the card's row FOR UPDATE; what it returns is main's
+        fold, every field: her first contest's ids, the seat that holds it,
+        `collapsed` true, and the emergency it was born on (none here). The
+        JSON reply does not carry `collapsed` for an anchored contest, so
+        this witness reads the function. (The attack on this cure, round
+        one, break A05: a fold returned with `collapsed` false survived the
+        module once the drain took main's path.) Red on the base at the
+        wait."""
+        from packages.spine import appeal
+        from packages.spine.api import app as app_module
+        report, alarm, first, _ = self._held()
+        self._burst_live(report["report_id"], alarm)
+        [(routed_to,)] = self._rows(
+            "SELECT routed_to FROM spine.appeals WHERE tenant_id = %s AND "
+            "appeal_id = %s", db_util.TENANT, first)
+        door, holder = self._session(), self._session()
+        with holder.transaction():
+            holder.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                           "AND card_id = %s FOR UPDATE",
+                           (db_util.TENANT, report["card_id"]))
+            td, bd = made._run(lambda: appeal.submit_appeal(
+                door, tenant_id=db_util.TENANT, by=None, words=alarm,
+                provenance=app_module._server_provenance(),
+                receipt=report["receipt"]))
+            waited = _wait_or_done(self.conn, 1, td)
+        out = made._result(self, td, bd)
+        self.assertFalse(waited, "her repeat waited for the holder of her "
+                         "card's row")
+        self.assertEqual(out, {
+            "disposition": "appealed", "appeal_id": first,
+            "card_id": report["card_id"], "report_id": report["report_id"],
+            "held_by": routed_to, "collapsed": True, "emergency": None})
+        self.assertIsNotNone(routed_to, "fixture: nobody holds her contest")
+
 
 class TheSweepsProviderCallStallsNobody(unittest.TestCase):
     """Decision 6, the receiving side, on its own class database: the doors
