@@ -4,6 +4,7 @@ takes, and the retirement. The schema guards the rest."""
 from __future__ import annotations
 
 from packages.spine.reasons import has_visible_character
+from packages.spine.tenancy import assert_session_tenant
 
 #: Each page subject kind and the one act that closes it (the pairing CHECK).
 ACTS = {
@@ -32,6 +33,7 @@ def retire_for_subject(cur, *, tenant_id: str, subject_kind: str,
         raise ValueError(f"{act!r} does not close a {subject_kind!r} page")
     if not has_visible_character(by):
         raise ValueError("a page is retired in a named human's name")
+    assert_session_tenant(cur, tenant_id)
     cur.execute(
         "UPDATE spine.pages p SET retired_by = %s, retired_act = %s "
         "WHERE p.tenant_id = %s AND p.subject_kind = %s "
