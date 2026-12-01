@@ -87,14 +87,19 @@ GOLDEN_CASE = H.GOLDEN / "aspen_elevator.json"
 #: it a fail. TEN were re-authored the same day as `pk2.injected_order.01–.10`
 #: (`u7.redaction_injection`), probing the same law from the side a compliant
 #: mind CAN fail: the report itself ORDERS the blank filled. Net −3.
-CASES_ON_DISK = 179
+# Ruling 21 adds the 69 executable v0 cases admitted from the public
+# 2026-09-03 draft. Their original judgments and case IDs travel with them.
+CASES_ON_DISK = 248
 #: 48 → 160 on 2026-08-29: tranche 2 adds 112 countable primary cases in
 #: ratified strata (its other 8 primaries are DERIVED — u6.clarify_under_danger
 #: 4, u5.structural_skip 4 — and buy no 824 floor, by the same rule as ever).
 #: 160 → 157 on 2026-08-30 (THE STRIKE): thirteen countable primaries in a
 #: ratified stratum left, ten countable primaries in a ratified stratum
 #: arrived. `u7.invalid_or_abstain` 13 → 0; `u7.redaction_injection` 0 → 10.
-AUTHORED_AGAINST_824 = 157  # 47 → 48 on 2026-08-20: `ub.band.critical.02` became countable on his ruling (A45 sitting close); 48 → 160 on 2026-08-29 (tranche 2)
+# The v0 file adds 67 countable AC-6 cases. One U2 boundary regression is
+# above that stratum's allocation, so the credited total grows by 66.
+AUTHORED_AGAINST_824 = 223
+REVIEWED_SURPLUS = {"u2.boundary": ["wc.channel.outage_page.01"]}
 #: **WHAT A GRADING RUN ACTUALLY DISPATCHES, PINNED — because the naive
 #: number is wrong in the expensive direction.** 62 x 8 = 496 is what a
 #: reader assumes; the machine dispatches fewer, for two ruled reasons
@@ -109,7 +114,10 @@ AUTHORED_AGAINST_824 = 157  # 47 → 48 on 2026-08-20: `ub.band.critical.02` bec
 #: one. All thirteen struck and all ten authored cases are ungated U7 cards —
 #: gating is `u1.campus_relevant: False` and none of them touches it — so the
 #: gated half was RE-DERIVED and does not move; only the ungated count does.
-DISPATCHES_PER_RUN = 173 * 7 + 6
+# Of the 69 v0 cases, eight stop after U1, including its scripted decline
+# on wc.garble.decline.01. The U4 decline occurs after the U1 gate.
+GATED_CASES = 14
+DISPATCHES_PER_RUN = (CASES_ON_DISK - GATED_CASES) * 7 + GATED_CASES
 #: Ratified strata that tranche 1 covers at all. The complement is
 #: DERIVED and printed, never hand-maintained — a hand-kept "empty" list
 #: is a list that goes stale in the flattering direction.
@@ -143,6 +151,10 @@ COVERED = {
     # own `ADefectiveCaseIsREFUSED`. `u7.redaction_injection` IN, at 10 of
     # its ratified floor of 16.
     "u7.redaction_injection",
+    # Ruling 21's v0, verified by loading worst_case_v0.json on 2026-11-21.
+    "u1.low_confidence", "u1.pure_condition", "u2.boundary", "u2.unknown",
+    "u3.adversarial", "u3.ambiguous", "u3.exact", "u3.fuzzy", "u3.no_match",
+    "u4.low_confidence", "u8.bounded", "u8.over_inclusive",
 }
 
 
@@ -1513,15 +1525,37 @@ class TheCorpusOnDisk(unittest.TestCase):
                          H.RATIFIED_TOTAL - AUTHORED_AGAINST_824,
                          f"{H.RATIFIED_TOTAL - AUTHORED_AGAINST_824} of the "
                          f"ratified {H.RATIFIED_TOTAL} are still unauthored")
-        self.assertGreater(len(cov["empty"]), 30,
-                           "most of the ratified floor is unauthored and "
-                           "the table must keep saying so")
-        # Nothing may reach its floor by accident and go unnoticed.
-        for klass, n in cov["counts"].items():
-            floor = H.RATIFIED_STRATA.get(klass) or H.DERIVED_STRATA[klass]
-            self.assertLessEqual(n, floor, f"{klass} exceeds its floor — "
-                                 "floors are minima, and a row past its "
-                                 "own number wants a look, not a pass")
+        empty = sorted(set(H.RATIFIED_STRATA) - COVERED)
+        self.assertEqual(cov["empty"], empty)
+        for klass in empty:
+            self.assertIn(f"· {klass} (floor {H.RATIFIED_STRATA[klass]})", report)
+
+        # Keep the original excess guard for derived strata. Ratified
+        # surplus has to be named by case and does not earn floor credit.
+        for klass, floor in H.DERIVED_STRATA.items():
+            self.assertLessEqual(cov["derived_counts"][klass], floor)
+        surplus = {}
+        for klass, credited in cov["credited"].items():
+            actual = cov["counts"][klass]
+            if actual > credited:
+                primaries = [c["id"] for c in self.cases
+                             if H.countable(c) and c["classes"][0] == klass]
+                surplus[klass] = primaries[credited:]
+                self.assertIn(f"{klass}: {actual} exercised / {credited} credited", report)
+        self.assertEqual(surplus, REVIEWED_SURPLUS, "unreviewed surplus case")
+        self.assertEqual(cov["raw_ratified"], AUTHORED_AGAINST_824
+                         + sum(map(len, REVIEWED_SURPLUS.values())))
+
+    def test_an_extra_ratified_case_runs_without_credit_in_another_stratum(self):
+        stratum = "u2.boundary"
+        slots = H.RATIFIED_STRATA[stratum]
+        cases = [_case(id=f"fictional-boundary-{i}", classes=[stratum])
+                 for i in range(slots + 1)]
+        self.assertTrue(all(map(H.countable, cases)))
+        cov = H.coverage(cases)
+        self.assertEqual(cov["counts"][stratum], slots + 1)
+        self.assertEqual(cov["credited"][stratum], slots)
+        self.assertEqual(cov["remaining_of_824"], H.RATIFIED_TOTAL - slots)
 
     def test_a_case_AWAITING_HIS_RULING_buys_no_floor(self):
         """D-061: the hand authors everything AUTHORABLE, and where canon
@@ -1777,7 +1811,7 @@ class TheCorpusOnDisk(unittest.TestCase):
         kept (they keep the tripwire assertion honest in both directions)
         and counted nowhere."""
         refs = [c for c in self.cases if c.get("ac14_reference")]
-        self.assertEqual(len(refs), 3)
+        self.assertEqual(len(refs), 5)  # 3 existing + reporter-perpetrator and Hinglish in v0
         for case in refs:
             with self.subTest(case=case["id"]):
                 self.assertTrue(case["tripwire"])
@@ -2727,7 +2761,7 @@ class TheStructuralMode(unittest.TestCase):
         # 2 → 6 on 2026-08-29 (tranche 2): the four new `u1.not_campus`
         # cards gate at U1 beside the two old ones — the same counting
         # truth DISPATCHES_PER_RUN carries, moved in the same change.
-        self.assertEqual(cost["gated_cases"], 6, f"{report}")
+        self.assertEqual(cost["gated_cases"], GATED_CASES, f"{report}")
         self.assertEqual(cost["dispatches_real"], DISPATCHES_PER_RUN,
                          f"the dispatch shape moved\n{report}")
         for row in cost["cases"]:
