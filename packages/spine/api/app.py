@@ -30,7 +30,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
-                      field_validator, model_validator)
+                      field_validator, model_serializer, model_validator)
 from starlette.concurrency import run_in_threadpool
 
 from packages.spine import appeal, ride_back
@@ -490,6 +490,32 @@ class ReportOut(BaseModel):
     # Purpose-specific capability, returned only to the submitting page.
     # Calm reports need it too if a later contest renders a deflection.
     render_token: str | None = None
+    # Issue 1063 (DD-009), on the JSON contest door only: the emergency her
+    # contest was born on, or folded into, when her own card could not be
+    # held; her page confirms the render on THAT report (ruling 160: the
+    # server never seals on this answer). Absent otherwise, and then left
+    # out of the JSON, so every other reply is byte for byte as before.
+    emergency_report: "EmergencyReportOut | None" = None
+
+    @model_serializer(mode="wrap")
+    def _absent_is_left_out(self, handler):
+        # no return annotation: the OpenAPI document keeps the fields
+        data = handler(self)
+        if self.emergency_report is None:
+            data.pop("emergency_report", None)
+        return data
+
+
+class EmergencyReportOut(BaseModel):
+    """The born emergency, as her page needs it to confirm the deflection it
+    showed her: its report and a render capability for that report, as the
+    report door mints one. Nothing else of the born card: no card id, no
+    receipt."""
+    report_id: str
+    render_token: str | None
+
+
+ReportOut.model_rebuild()
 
 
 # Same audited HMAC framing as receipts, a different purpose. A status-link
@@ -794,9 +820,11 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                 # dropped seal never costs her the guidance; logged, by class
                 # and card only, as the contest's catch above is (door
                 # 5064's round-8 A1) — never her words or her receipt
+                # (issue 1063, A-2: ~~`st.card_id`~~ the card whose seal
+                # failed: the born emergency card, where there is one)
                 logging.getLogger(__name__).warning(
                     "receipt door: the seal failed (%s) on card %s",
-                    type(exc).__name__, st.card_id)
+                    type(exc).__name__, born["card_id"] if born else st.card_id)
         return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
     return HTMLResponse(receipt_door.render(st),
                         status_code=200 if body is not None else 422,
@@ -943,7 +971,15 @@ def _appeal(body: ReportIn) -> ReportOut:
     (§5.1a: guidance never waits) ~~; an appeal engages no overlay, so
     nothing is held and no deflection is sealed~~ — door 5011's B4: the
     appeal's card is held as a report's is, and the hit is sealed
-    (`appeal.py`)."""
+    (`appeal.py`).
+
+    (Issue 1063, second change; DD-009: where her contest's emergency was
+    born on, or folded into, a new card because her own could not be held,
+    the reply names that card's report and a render capability for it,
+    `emergency_report`, which her page confirms through `POST
+    /api/reports/{id}/deflection-rendered` as it confirms an emergency
+    report's. Nothing is sealed here (ruling 160): a page that never
+    confirms is paged by pass 1c's clock, as before.)"""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         with conn.cursor() as cur:
@@ -1000,7 +1036,26 @@ def _appeal(body: ReportIn) -> ReportOut:
         words=(appeal.HELD if held else appeal.UNHELD) if fictional else None,
         mark=ride_back.DRAFT_MARK if fictional else None, receipt=receipt,
         emergency_redirect=tripwire_hit(body.content_text),
-        safety_line_elevated=_safety_line_elevated())
+        safety_line_elevated=_safety_line_elevated(),
+        emergency_report=_born_report(tenant_id, out.get("emergency")))
+
+
+def _born_report(tenant_id: str, born: dict | None) -> EmergencyReportOut | None:
+    """Issue 1063: the born emergency her page confirms, or None. Its render
+    capability is minted as the report door mints one; a mint that fails
+    leaves it None (her reply and its 911 flag still return, and her page
+    confirms nothing), logged as the report door logs it."""
+    if not born:
+        return None
+    render_token = None
+    try:
+        render_token = receipt_door.token(tenant_id, born["report_id"],
+                                          domain=_RENDER_DOMAIN)
+    except Exception:  # noqa: BLE001 — her appeal is saved; never a 500
+        logging.getLogger(__name__).warning(
+            "deflection: a render capability could not be minted")
+    return EmergencyReportOut(report_id=born["report_id"],
+                              render_token=render_token)
 
 
 # §5.6/§5.9's notice lifecycle (the CHECK in `0003_cards_and_tuple.sql`),
