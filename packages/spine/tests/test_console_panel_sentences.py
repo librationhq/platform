@@ -340,12 +340,18 @@ def ruled_surfaces() -> list[str]:
     return [n for n in console_surfaces() if n not in UNRULED_SURFACES]
 
 
+_PLACEMENT_SUFFIXES = (".tsx", ".jsx", ".ts", ".js", ".mts", ".cts", ".mjs", ".cjs")
+_PLACEMENT_EXCLUDED = (".test.tsx", ".test.ts", ".d.ts", ".d.mts", ".d.cts")
+
+
 def _placement_surfaces() -> list[str]:
-    """Every non-test console component under CONSOLE (top-level and nested)
+    """Every non-test console source under CONSOLE (top-level and nested)
     scanned by the placement check for misplaced ratified wording."""
     return sorted(path.relative_to(CONSOLE).as_posix()
-                  for path in CONSOLE.rglob("*.tsx")
-                  if not path.name.endswith((".test.tsx", ".spec.tsx")))
+                  for path in CONSOLE.rglob("*")
+                  if path.is_file()
+                  and path.suffix in _PLACEMENT_SUFFIXES
+                  and not path.name.endswith(_PLACEMENT_EXCLUDED))
 
 #: His cites, one per sitting, each answering to its OWN §11 register row.
 #: Matched as a SHAPE below rather than pinned to one date, for the same
@@ -957,6 +963,13 @@ def human_strings(text: str) -> list[str]:
     return out
 
 
+_CONCAT_LITERAL = re.compile(
+    r"""(?:'[^']*'|"[^"]*")(?:\s*\+\s*(?:'[^']*'|"[^"]*"))+""",
+    re.S,
+)
+_QUOTED_SEGMENT = re.compile(r"'([^']*)'|\"([^\"]*)\"", re.S)
+
+
 def _scan_pieces(fragment: str) -> set[str]:
     """Everything TOOTH 4 could see of one ratified fragment.
 
@@ -977,6 +990,13 @@ def _scan_pieces(fragment: str) -> set[str]:
         if said:
             out.add(said)
     out |= {flat(lit.group(2)) for lit in _PROP_LITERAL.finditer(fragment)}
+    for concat in _CONCAT_LITERAL.finditer(fragment):
+        joined = "".join(
+            part.group(1) if part.group(1) is not None else part.group(2)
+            for part in _QUOTED_SEGMENT.finditer(concat.group(0))
+        )
+        if joined:
+            out.add(flat(joined))
     return out
 
 

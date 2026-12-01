@@ -373,6 +373,224 @@ class PanelPlacement(unittest.TestCase):
                 )
                 self.assertIn("fixtures/Example.tsx:", budget.stderr)
 
+    def test_in_file_jsx_pragmas_fail_closed(self):
+        cases = {
+            "jsdoc jsxRuntime automatic": (
+                "/** @jsxRuntime automatic */\n"
+                "export const E = () => <p>the read answered with <strong>no record</strong></p>\n"
+            ),
+            "block jsxRuntime automatic": (
+                "/* @jsxRuntime automatic */\n"
+                "export const E = () => <p>the read answered with <strong>no record</strong></p>\n"
+            ),
+            "jsxImportSource": (
+                "/** @jsxImportSource react */\n"
+                "export const E = () => <p>the read answered with <strong>no record</strong></p>\n"
+            ),
+            "jsxFrag": (
+                "/** @jsxFrag React.Fragment */\n"
+                "export const E = () => <><p>the read answered with no record</p></>\n"
+            ),
+            "jsx factory pragma": (
+                "/** @jsx h */\n"
+                "export const E = () => <p>the read answered with <strong>no record</strong></p>\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(pragma=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("JSX pragma")
+
+    def test_joined_concatenated_ratified_sentences_are_protected(self):
+        cases = {
+            "confession:sealed L410": (
+                "export const E = () => "
+                "<p>The correction reaches the same audience through the same machinery.</p>\n"
+            ),
+            "confession:unreadable": (
+                "export const E = () => "
+                "<p>— the corrected event is not readable from this seat. "
+                "The tie is recorded; the body waits on the event.</p>\n"
+            ),
+            "quarantine:401": (
+                "export const E = () => "
+                "<p>no operator is signed in — what a campus "
+                "destroyed answers only to a witnessed seat</p>\n"
+            ),
+            "esc:401": (
+                "export const E = () => "
+                "<p>no operator is signed in — the last inch names "
+                "an unreached person, so it answers only to a witnessed seat</p>\n"
+            ),
+            "quarantine:overflowed": (
+                "export const E = () => "
+                "<p>— the window was full, so it waits its turn in the law’s own "
+                "order. It is not lost and it did not jump the queue.</p>\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(row=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+    def test_plus_concatenation_with_non_literals_is_refused(self):
+        cases = {
+            "jsx literal plus var": (
+                "export const E = ({ d }: { d: string }) => "
+                "<p>{'Why this notice, in your words — ' + d}</p>\n"
+            ),
+            "jsx template plus literal": (
+                "export const E = ({ n }: { n: number }) => "
+                "<p>{`${n} phones will ring. ` + 'The hold is the weight.'}</p>\n"
+            ),
+            "setRefused plus var": (
+                "export function E({ d }: { d: string }) {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <button onClick={() => setRefused('the read answered with no record — ' + d)}>Retry</button>\n"
+                "}\n"
+            ),
+            "new Error plus var": (
+                "export function E({ d }: { d: string }) {\n"
+                "  function fail() { throw new Error('Why this notice, in your words — ' + d) }\n"
+                "  return <button onClick={fail}>Retry</button>\n"
+                "}\n"
+            ),
+            "title prop plus var": (
+                "export const E = ({ d }: { d: string }) => "
+                "<section title={'Why this notice, in your words — ' + d}>x</section>\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(shape=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+    def test_two_sentence_ratified_rows_with_adjacent_text_are_refused(self):
+        cases = {
+            "refuse:terms with trailing detail": (
+                "export const E = ({ d }: { d: string }) => "
+                "<p>{`A refusal ends this notice. It can never be signed or sent afterwards. — ${d}`}</p>\n"
+            ),
+            "noseat with leading note": (
+                "export const E = () => "
+                "<p>Note: Asking is free; acting signs your name. Sign in to approve this notice.</p>\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(shape=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+    def test_non_tsx_and_spec_console_sources_are_scanned(self):
+        cases = {
+            "spec.tsx": (
+                "fixtures/Example.spec.tsx",
+                "export const E = () => <p>Why this notice, in your words</p>\n",
+            ),
+            "jsx": (
+                "fixtures/Example.jsx",
+                "export const E = () => <p>Why this notice, in your words</p>\n",
+            ),
+            "js": (
+                "fixtures/Example.js",
+                "export const E = () => <p>Why this notice, in your words</p>\n",
+            ),
+            "ts": (
+                "fixtures/Example.ts",
+                "export function fail() { throw new Error('Why this notice, in your words') }\n",
+            ),
+        }
+        for label, (name, body) in cases.items():
+            with self.subTest(ext=label):
+                screen = self.tree / CONSOLE / name
+                self.new_screen(name, body, dated=True)
+                try:
+                    self.check_panel("repeats wording ruled for another surface")
+                finally:
+                    screen.unlink(missing_ok=True)
+
+    def test_children_default_value_spreads_computed_keys_and_html_props_are_refused(self):
+        cases = {
+            "children string prop": (
+                "export const E = () => <p children='Why this notice, in your words' />\n"
+            ),
+            "inline children prop join": (
+                "export const E = () => <p>the read answered with <strong children='no record' /></p>\n"
+            ),
+            "defaultValue prop": (
+                "export const E = () => <input defaultValue='Why this notice, in your words' />\n"
+            ),
+            "conditional parenthesised spread": (
+                "export const E = ({ f }: { f: boolean }) => "
+                "<section {...(f ? { title: 'Why this notice, in your words' } : {})}>x</section>\n"
+            ),
+            "computed property key": (
+                "export const E = () => "
+                "<section {...{ ['title']: 'Why this notice, in your words' }}>x</section>\n"
+            ),
+            "dangerouslySetInnerHTML static": (
+                "export const E = () => "
+                "<div dangerouslySetInnerHTML={{ __html: '<p>Why this notice, in your words</p>' }} />\n"
+            ),
+            "dangerouslySetInnerHTML template": (
+                "export const E = ({ d }: { d: string }) => "
+                "<div dangerouslySetInnerHTML={{ __html: `<span>${d}: Why this notice, in your words</span>` }} />\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(prop=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+    def test_handler_call_shapes_br_join_and_clause_separators_are_refused(self):
+        cases = {
+            "Error without new": (
+                "export function E() {\n"
+                "  function fail() { throw Error('Why this notice, in your words') }\n"
+                "  return <button onClick={fail}>Retry</button>\n}\n"
+            ),
+            "parenthesised setRefused": (
+                "export function E() {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <button onClick={() => (setRefused)('Why this notice, in your words')}>Retry</button>\n}\n"
+            ),
+            "parenthesised new Error": (
+                "export function E() {\n"
+                "  function fail() { throw new (Error)('Why this notice, in your words') }\n"
+                "  return <button onClick={fail}>Retry</button>\n}\n"
+            ),
+            "setInputError": (
+                "export function E() {\n"
+                "  const [, setInputError] = useState<string | null>(null)\n"
+                "  return <button onClick={() => setInputError('Why this notice, in your words')}>Apply</button>\n}\n"
+            ),
+            "br whitespace join": (
+                "export const E = () => <p>the read answered with<br />no record</p>\n"
+            ),
+            "middle dot separator": (
+                "export const E = () => <p>Status · Why this notice, in your words · extra</p>\n"
+            ),
+            "curly quotes separator": (
+                "export const E = () => <p>Note “Why this notice, in your words” here</p>\n"
+            ),
+            "question mark separator": (
+                "export const E = () => <p>Why this notice, in your words? Confirm</p>\n"
+            ),
+            "exclamation mark separator": (
+                "export const E = () => <p>Hold to stop every send! Confirm</p>\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(shape=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
 
 if __name__ == "__main__":
     unittest.main()
