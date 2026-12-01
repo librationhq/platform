@@ -138,6 +138,15 @@ function age(iso: string): string {
  *  deliberation time, not decoration. */
 export const HOLD_MS = 900
 
+/** WHICH DESTROYED ROW THE ACT PUTS BACK, in the accessibility tree (issue
+ *  1090): a screen-reader user moving by control hears its name and its
+ *  description, never the row above it. Each control is NAMED by the row's
+ *  headline (the machine's own sentence) and DESCRIBED by the row's claims
+ *  line, then the weight-note it already named. Ids only, keyed by the row's
+ *  own `quarantine_id`: no new words. Two rows that read the same still hear
+ *  the same (issue 1128). */
+const rowIds = (id: string) => ({ who: `q-who-${id}`, meta: `q-meta-${id}` })
+
 /** **THE RE-ADMIT ACT — a named human overrules the machine's destruction**
  *  (founder ruling C4-3, built at that arc; given its card by C5-8). The
  *  `SignPanel` ceremony on a queue row, the `ResolveAct` shape exactly.
@@ -168,6 +177,7 @@ function ReadmitAct(
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const ready = hasVisibleCharacter(reason) && !sending
+  const row = rowIds(q.quarantine_id)
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
@@ -239,12 +249,15 @@ function ReadmitAct(
   return (
     <div className="escact">
       {/* A43 ask:readmit · A43-RAT 2026-08-15 */}
-      <label className="reasonlabel" htmlFor={`put-${q.quarantine_id}`}>
+      <label className="reasonlabel" htmlFor={`put-${q.quarantine_id}`}
+             id={`put-label-${q.quarantine_id}`}>
         Why this should not have been destroyed, in your words
       </label>
       <input
         id={`put-${q.quarantine_id}`}
         className="reasonin"
+        aria-labelledby={`${row.who} put-label-${q.quarantine_id}`}
+        aria-describedby={row.meta}
         value={reason}
         disabled={sending}
         onChange={(ev) => setReason(ev.target.value)}
@@ -252,9 +265,11 @@ function ReadmitAct(
       <div className="actrow">
         <button
           type="button"
+          id={`readmit-${q.quarantine_id}`}
           className={`fill signhold${holding ? ' holding' : ''}`}
           disabled={!ready}
-          aria-describedby={`weight-q-${q.quarantine_id}`}
+          aria-labelledby={`${row.who} readmit-${q.quarantine_id}`}
+          aria-describedby={`${row.meta} weight-q-${q.quarantine_id}`}
           // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
           // overruling the machine about a member's safety report must not
           // land on a keypress that happens to be where the focus was.
@@ -333,7 +348,7 @@ function QRow(
           total over free text the machine composes from an exception class
           name, and the operator's whole job is to judge whether this claim is
           TRUE about the payload it filed. See the file note. */}
-      <div className="escwho">{q.reason}</div>
+      <div id={rowIds(q.quarantine_id).who} className="escwho">{q.reason}</div>
       {/* what the payload CLAIMS about itself — claims, never facts, and the
           word is chosen: the P1 happened precisely because a payload's
           claimed channel and the column derived from it disagreed. A missing
@@ -341,7 +356,7 @@ function QRow(
           *reported*: the enqueue moment is not in the record.
           A43 quarantine:nochannel · A43-RAT 2026-08-15
           A43 quarantine:age · A43-RAT 2026-08-15 */}
-      <div className="escmeta">
+      <div className="escmeta" id={rowIds(q.quarantine_id).meta}>
         {q.claimed_channel
           ? <span className="mono">{q.claimed_channel}</span>
           : <>the payload names no channel</>}

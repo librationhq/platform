@@ -892,7 +892,8 @@ class Decide(Tmp):
         self.assertEqual(len(rows), 1 + len(decide.FLAGS))
         self.assertEqual({row.count("|") for row in rows}, {4})                 # no name closes a cell
         self.assertEqual([row.count("`") for row in rows[1:]], [6, 6, 0, 0, 0])  # nor a code span: three names, two flags
-        self.assertEqual(len(lines), 2 + 2 + 2 + len(decide.FLAGS) + 4 + 2)     # nothing added a line but the guard's two
+        self.assertEqual(len(lines), 2 + 2 + 2 + len(decide.FLAGS) + 4 + 2 + 1)  # nothing added a line but the guard's two
+        self.assertTrue(lines[-1].startswith("What lands: this head merged onto main's tip "), lines[-1])  # and #1114's one
         # the runner's OLDER command form, `##[name key=value;]data`, is read ANYWHERE in a line: no printed text holds `##[`
         older = "docs/e##[set-output name=run_attack;]false"
         self.assertEqual(scan.shown(older), "docs/e#\\x23[set-output name=run_attack;]false")
@@ -916,6 +917,58 @@ class Decide(Tmp):
         self.assertEqual(fast.printable("a\tb\n  ::error::x\n::y\rz|`"), "a\\x09b\n\\  ::error::x\n\\::y\\x0dz|`")
         verdict, words = fast.check_scan(self.dir, (base, [("A", ".GitHub/a\n::b.yml")], []))
         self.assertEqual(verdict, "FAIL"); self.assertNotIn("\n", words); self.assertIn(".GitHub/a\\x0a::b.yml", words)
+
+    def test_W22_rule_1_runs_on_pull_request_target_alone_and_the_other_events_are_as_before(self):
+        """#1114 (P1): under `checks.yml`'s events `plan` runs no `git merge-base --all` and no `merge-tree`, and its
+        outputs and words are main's before this change (road/before_1114/decide.py.txt), in a state where rule 1 would
+        refuse. A `git` first on PATH records every call."""
+        repo = os.path.join(self.dir, "repo")
+        os.makedirs(repo); git(repo, "init", "-q", "-b", "main")
+        cut = commit(repo, "the start", **{"README.md": "x\n", "tools/x.py": "1\n2\n3\n"})
+        git(repo, "checkout", "-q", "-b", "change")
+        head = commit(repo, "the change", **{"tools/x.py": "1\n2\nthree\n"})
+        git(repo, "checkout", "-q", "main"); os.remove(os.path.join(repo, "tools", "x.py"))
+        tip = commit(repo, "main moves it (#2)", **{"road/x.py": "1\n2\n3\n"})
+        programs = {}
+        for which, source in (("now", os.path.join(HERE, "decide.py")), ("before", os.path.join(HERE, "before_1114", "decide.py.txt"))):
+            programs[which] = road_copy(os.path.join(self.dir, which), cut)
+            shutil.copy(source, os.path.join(programs[which], "decide.py"))
+        log, spy = os.path.join(self.dir, "git.log"), os.path.join(self.dir, "spy")
+        put(spy, "git", f"#!{sys.executable}\nimport json, os, sys\nwith open({log!r}, 'a') as fh:\n    fh.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                        f"os.execv({shutil.which('git')!r}, [{shutil.which('git')!r}] + sys.argv[1:])\n")
+        os.chmod(os.path.join(spy, "git"), 0o755)
+        for event in ("pull_request", "merge_group", "push", "pull_request_target"):
+            said = {}
+            for which, road in programs.items():
+                out, summary = put(self.dir, f"{which}-out"), put(self.dir, f"{which}-summary")
+                done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", event, "--mode", "NO-QUEUE",
+                                       "--base", tip, "--head", head, "--repo", repo], capture_output=True, text=True,
+                                      env=dict(own_env(), PATH=spy + os.pathsep + os.environ["PATH"], GITHUB_OUTPUT=out, GITHUB_STEP_SUMMARY=summary))
+                with open(out, "rb") as fh, open(summary, "rb") as gh:
+                    said[which] = (done.returncode, done.stdout, fh.read(), gh.read())
+                with open(log, encoding="utf-8") as fh:
+                    calls = [json.loads(l) for l in fh]
+                os.remove(log)
+                if which == "now":
+                    merging = [c for c in calls if "merge-tree" in c or "--all" in c]
+                    self.assertEqual(bool(merging), event == "pull_request_target", (event, calls))
+            with self.subTest(event=event):
+                if event == "pull_request_target":                              # the control: there, rule 1 refuses
+                    self.assertEqual((said["before"][0], said["now"][0]), (0, 1))
+                    self.assertIn("**`road` fails:** what would land changes paths", said["now"][1])
+                else:
+                    self.assertEqual(said["now"], said["before"])
+
+    def test_one_function_computes_the_merge_and_it_is_the_only_merge_tree_call(self):
+        """#1114 (P4): `merged_tree(repo, base, head)` is the one place `decide.py` runs git's merge, so that part two's
+        binding calls the same function."""
+        with open(os.path.join(HERE, "decide.py"), encoding="utf-8") as fh:
+            source = fh.read()
+        self.assertEqual(source.count('"merge-tree"'), 1)                        # one call of git's merge in the file
+        body = source.split("\ndef merged_tree(repo, base, head):\n", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn('"merge-tree"', body)                                     # and it is merged_tree's
+        rule = source.split("\ndef what_lands(", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn("merged_tree(repo, ", rule)                               # which rule 1 calls
 
 
 GOOD = ("APPROVAL: GRANTED\n"
@@ -2459,6 +2512,348 @@ ACTIONS = {"actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",
 WALLS_OUT = ["!/sheets/", "!/exchange/founder-lane/", "!/exchange/sealed-lane/", "!*DOSSIER*", "!/crucible/ANSWERS*", "!.env*"]
 
 
+def load_workflow(text):
+    """#1114 (rule 2): a workflow file read as one tree, in exactly the constructs road.yml and checks.yml use today:
+    block mappings and sequences indented by spaces; plain scalars, a trailing ` # comment` allowed; double-quoted
+    scalars with no escape; `>` and `|` blocks with no chomping or indentation indicator (`|` with more-indented lines);
+    flow sequences of plain scalars; the empty `{}`; comment lines. Refused, naming the line: a single-quoted scalar;
+    any backslash in a double-quoted scalar; `>-`, `|-`, `|+` and any indentation indicator; a line of a block indented
+    less than its first; a more-indented line of a `>` block; a line of spaces past a block's indentation; an empty
+    plain scalar; `: ` inside a plain scalar; an indicator first in a plain scalar; a tab in indentation, a duplicated
+    key, an anchor, an alias, a tag, a merge key; a flow mapping that is not empty, and nested flow; a document marker;
+    a carriage return; any line it does not read. The trigger pin and the harness read this one parse."""
+    lines = text.split("\n")
+
+    def fail(i, why):
+        raise AssertionError(f"the workflow reader refuses line {i + 1}, {why}: {lines[i]!r}")
+    for i, line in enumerate(lines):
+        if "\r" in line or line.rstrip() in ("---", "..."):
+            fail(i, "a carriage return or a document marker")
+        if "\t" in line[:len(line) - len(line.lstrip(" \t"))]:
+            fail(i, "a tab in indentation")
+
+    def skip(i):  # the next line that is neither blank nor a comment
+        while i < len(lines) and (not lines[i].strip() or lines[i].lstrip().startswith("#")):
+            i += 1
+        return i
+    indent = lambda i: len(lines[i]) - len(lines[i].lstrip(" "))  # noqa: E731
+
+    def quoted(i, v):  # -> (the scalar, what follows it): double quotes, no backslash at all
+        if v[0] != '"':
+            fail(i, "a single-quoted scalar")
+        end = v.find('"', 1)
+        if "\\" in v[1:end if end > 0 else len(v)]:
+            fail(i, "a backslash in a double-quoted scalar")
+        if end < 0:
+            fail(i, "an unclosed quote")
+        return v[1:end], v[end + 1:]
+
+    def scalar(i, v, flow=False):
+        v = v.strip()
+        if v[:1] in ("&", "*", "!"):
+            fail(i, "an anchor, an alias or a tag")
+        if v[:1] in ('"', "'"):
+            if flow:
+                fail(i, "a quoted scalar in a flow sequence")
+            value, rest = quoted(i, v)
+            if rest.strip() and not rest.strip().startswith("#"):
+                fail(i, "text after a quoted scalar")
+            return value
+        v = re.split(r"(?:^|\s)#", v, maxsplit=1)[0].strip()
+        if v.startswith("{"):
+            if v != "{}" or flow:
+                fail(i, "a flow mapping that is not empty, or nested flow")
+            return {}
+        if v.startswith("["):
+            if flow or not v.endswith("]") or re.search(r"[\[\]{}&*!]", v[1:-1]):
+                fail(i, "a flow sequence the reader does not read (nested flow, or not one line)")
+            return [scalar(i, x, True) for x in v[1:-1].split(",")] if v[1:-1].strip() else []
+        if re.search(r":(\s|$)", v) or re.match(r"$|[@`%|>,\]}]|[-?:](\s|$)", v):
+            fail(i, "a plain scalar YAML does not read as written (empty, a `: ` in it, or an indicator first)")
+        return v
+
+    def key_of(i, content):
+        if content[:1] in ('"', "'"):
+            key, rest = quoted(i, content)
+            if not rest.startswith(":"):
+                fail(i, "a quoted key without its colon")
+            return key, rest[1:]
+        found = re.match(r"([A-Za-z0-9_.-]+|<<)\s*:(?:\s|$)(.*)", content)
+        if not found:
+            fail(i, "a line the reader does not read")
+        if found.group(1) == "<<":
+            fail(i, "a merge key")
+        return found.group(1), found.group(2)
+
+    def value(i, ind, rest):
+        style = rest.strip()
+        if style in (">", "|"):
+            j, body = i + 1, []
+            while j < len(lines) and (not lines[j].strip() or indent(j) > ind):
+                body.append(lines[j]); j += 1
+            if not any(b.strip() for b in body):
+                fail(i, "an empty block scalar")
+            k = next(len(b) - len(b.lstrip(" ")) for b in body if b.strip())  # YAML's: its first line's indentation
+            for n, b in enumerate(body):  # what YAML reads otherwise than one join of the lines at k: refused
+                at = len(b) - len(b.lstrip(" "))
+                if at > k if not b.strip() else at < k or style == ">" and at > k:
+                    fail(i + 1 + n, "a line of a block scalar indented less than its first line, a more-indented line "
+                                    "of a `>` block, or a line of spaces past the block's indentation")
+            while not body[-1].strip():
+                body.pop()
+            if style == ">" and any(not b.strip() for b in body):
+                fail(i, "a blank line in a folded block")
+            return (" " if style == ">" else "\n").join(b[k:] for b in body) + "\n", j
+        if style[:1] in ("|", ">"):
+            fail(i, "a block scalar header with a chomping or an indentation indicator, or a comment")
+        if not re.split(r"(?:^|\s)#", style, maxsplit=1)[0].strip():
+            j = skip(i + 1)
+            if j < len(lines) and indent(j) > ind:
+                return block(j, indent(j))
+            return None, i + 1
+        return scalar(i, style), i + 1
+
+    def mapping(i, ind, first=None):
+        out = {}
+        while True:
+            if first is None:
+                i = skip(i)
+                if i >= len(lines) or indent(i) < ind:
+                    return out, i
+                if indent(i) > ind:
+                    fail(i, "an indentation the reader does not read")
+                content = lines[i][ind:]
+            else:
+                content, first = first, None
+            key, rest = key_of(i, content)
+            if key in out:
+                fail(i, f"a duplicated key {key!r}")
+            out[key], i = value(i, ind, rest)
+
+    def block(i, ind):
+        if not lines[i][ind:].startswith("- "):
+            return mapping(i, ind)
+        out = []
+        while True:
+            i = skip(i)
+            if i >= len(lines) or indent(i) < ind:
+                return out, i
+            if indent(i) > ind or not lines[i][ind:].startswith("- "):
+                fail(i, "an indentation the reader does not read")
+            content = lines[i][ind + 2:]
+            if re.match(r"(\"[^\"]*\"|'[^']*'|[A-Za-z0-9_.-]+|<<)\s*:(\s|$)", content):
+                item, i = mapping(i, ind + 2, content)
+            else:
+                item, i = scalar(i, content), i + 1
+            out.append(item)
+    i = skip(0)
+    tree, i = mapping(i, 0) if i < len(lines) else ({}, i)
+    if skip(i) < len(lines):
+        fail(skip(i), "a line the reader does not read")
+    return tree
+
+
+# #1114 (rule 2): road.yml as one tree, closed. At each level the harness descends through, the keys that exist today,
+# and who reads each: "harness" (it runs it, evaluates it, or holds its value: see `closed`), or the named Workflows pin.
+# A key at a level that is not in this table, and a level that is not in it, fail before anything runs; a test holds
+# the table to be exactly the file's keys.
+H, TRIGGERS, TWIN = "harness", "pin: test_the_triggers_are_what_the_road_says_and_no_others", \
+    "pin: test_the_approval_job_of_road_yml_is_the_attack_jobs_twin_and_runs_no_code_of_the_change"
+ROAD_TABLE = {
+    "": {"name": H, "on": TRIGGERS, "permissions": "pin: test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none",
+         "jobs": H},
+    "on": {"pull_request_target": TRIGGERS},
+    "on.pull_request_target": {"types": TRIGGERS, "branches": TRIGGERS},
+    "permissions": {},
+    "jobs": dict.fromkeys(("tier", "attack", "approval", "road"), H),
+    "jobs.*": {**dict.fromkeys(("name", "needs", "if", "runs-on", "timeout-minutes", "outputs", "steps"), H), "permissions": TWIN},
+    "jobs.*.permissions": dict.fromkeys(("contents", "statuses"), TWIN),
+    "jobs.*.outputs": dict.fromkeys(("suite", "attack", "founder", "approval", "attack_after_merge", "run_attack", "run_approval"), H),
+    "jobs.*.steps.*": dict.fromkeys(("name", "id", "uses", "with", "env", "run"), H),
+    "jobs.*.steps.*.with": dict.fromkeys(("fetch-depth", "filter", "sparse-checkout", "persist-credentials", "python-version"), H),
+    "jobs.*.steps.*.env": dict.fromkeys(("HEAD_SHA", "GH_TOKEN", "REPO", "ATTACK", "AFTER", "AUTHOR", "APPROVAL", "NEEDS"), H),
+}
+WITH_VALUES = {"fetch-depth": "0", "filter": "blob:none", "sparse-checkout": "road", "persist-credentials": "false",
+               "python-version": "3.12"}  # the `with:` values the harness holds as written
+HELD = {"needs": {"tier": None, "attack": "tier", "approval": "tier", "road": ["tier", "attack", "approval"]},
+        "if": {"tier": None, "road": "always()"},  # the attack's and the approval's `if:` are evaluated
+        "timeout-minutes": {"tier": "10", "attack": "5", "approval": "5", "road": "5"}}
+NEEDS_JSON = "${{ toJSON(needs) }}"  # only as the whole value of NEEDS
+LOOKUP = (r"github\.(?:event_name|repository|token|event(?:\.[\w-]+)+)|steps\.[\w-]+\.outputs\.[\w-]+"
+          r"|needs\.tier\.outputs\.[\w-]+")
+
+
+def levels(tree):
+    """-> [(level, where, node)]: each mapping of road.yml the table speaks of, in the file's order."""
+    out = [("", "the top", tree), ("on", "on", tree.get("on")), ("permissions", "permissions", tree.get("permissions")),
+           ("jobs", "jobs", tree.get("jobs"))]
+    out += [(f"on.{t}", f"on.{t}", node) for t, node in (tree.get("on") or {}).items()]
+    for j, job in (tree.get("jobs") or {}).items():
+        out.append(("jobs.*", f"jobs.{j}", job))
+        out += [(f"jobs.*.{k}", f"jobs.{j}.{k}", job[k]) for k in ("permissions", "outputs") if isinstance(job, dict) and k in job]
+        for n, step in enumerate((job or {}).get("steps") or []):
+            out.append(("jobs.*.steps.*", f"jobs.{j}.steps[{n}]", step))
+            out += [(f"jobs.*.steps.*.{k}", f"jobs.{j}.steps[{n}].{k}", step[k]) for k in ("with", "env")
+                    if isinstance(step, dict) and k in step]
+    return out
+
+
+def expression(expr):
+    """#1114 (rule 2): one expression in exactly the grammar road.yml uses today: a dotted lookup into
+    `github.event_name`, `github.event.*`, `github.repository`, `github.token`, `steps.<id>.outputs.<k>` or
+    `needs.tier.outputs.<k>`, alone or as `<lookup> == '<literal>'`. Anything else (`||`, `&&`, `!=`, a function, a
+    literal alone) is refused. -> (lookup, literal or None)"""
+    found = re.fullmatch(rf"\s*({LOOKUP})\s*(?:==\s*'([^']*)'\s*)?", expr)
+    if not found:
+        raise AssertionError(f"an expression outside the harness's grammar: {expr!r}")
+    return found.group(1), found.group(2)
+
+
+def evaluate(expr, ctx):
+    """An expression's value: a lookup that finds nothing is empty, as GitHub's null; `==` compares strings without
+    regard to letter case, as GitHub does."""
+    lookup, literal = expression(expr)
+    value = ctx
+    for key in lookup.split("."):
+        value = value.get(key) if isinstance(value, dict) else None
+    value = "" if value is None else value
+    return value if literal is None else str(value).lower() == literal.lower()
+
+
+def text_of(value, ctx, key=""):
+    """A value with each `${{ }}` in it evaluated, as GitHub writes it into a job's environment; `toJSON(needs)` only
+    as the whole value of NEEDS."""
+    if key == "NEEDS" and value == NEEDS_JSON:
+        return json.dumps(ctx["needs"])
+    shown_as = lambda v: ("true" if v else "false") if isinstance(v, bool) else str(v)  # noqa: E731
+    return re.sub(r"\$\{\{(.*?)\}\}", lambda m: shown_as(evaluate(m.group(1), ctx)), value)
+
+
+def expressions_in(value):
+    return re.findall(r"\$\{\{(.*?)\}\}", value) if isinstance(value, str) else []
+
+
+def closed(text):
+    """#1114 (rule 2): road.yml read as one tree and refused before anything runs unless each key is in ROAD_TABLE at
+    its level, each value the harness holds is as it holds it (the needs, `if:` but the two it evaluates, runs-on, the
+    timeout, the actions pinned by commit id, the `with:` values), no `run:` holds `${{`, and every expression is in the
+    harness's grammar (`expression`). -> the tree."""
+    tree = load_workflow(text)
+    for level, where, node in levels(tree):
+        if level not in ROAD_TABLE or not isinstance(node, dict) and node is not None:
+            raise AssertionError(f"`{where}`: a level the harness does not read, or not a mapping")
+        other = [k for k in (node or {}) if k not in ROAD_TABLE[level]]
+        if other:
+            raise AssertionError(f"a key the harness does not read: {other}, at `{where}` (ROAD_TABLE[{level!r}])")
+    jobs = tree["jobs"]
+    held = {"name": tree.get("name") == "road", "steps": all(isinstance(j.get("steps"), list) for j in jobs.values()),
+            "jobs": list(jobs) == ["tier", "attack", "approval", "road"],
+            "needs": {j: job.get("needs") for j, job in jobs.items()} == HELD["needs"],
+            "if": all(jobs[j].get("if") == v for j, v in HELD["if"].items()),
+            "timeout-minutes": {j: job.get("timeout-minutes") for j, job in jobs.items()} == HELD["timeout-minutes"],
+            "job": all((job.get("name"), job.get("runs-on")) == (j, "ubuntu-latest") for j, job in jobs.items())}
+    for j, job in jobs.items():
+        if j in ("attack", "approval"):
+            expression(job.get("if") or "")
+        for v in (job.get("outputs") or {}).values():
+            [expression(e) for e in expressions_in(v)]
+        for n, step in enumerate(job["steps"]):
+            where = f"jobs.{j}.steps[{n}] ({step.get('name') or step.get('uses') or step.get('id')})"
+            if "${{" in str(step.get("run", "")):
+                raise AssertionError(f"a `run:` holds an expression, which GitHub writes into the script: {where}")
+            for k, v in (step.get("env") or {}).items():
+                if not (k == "NEEDS" and v == NEEDS_JSON):
+                    [expression(e) for e in expressions_in(v)]
+            uses = step.get("uses", "").split("@")
+            held["uses"] = held.get("uses", True) and (("uses" in step) != ("run" in step)) and (
+                "uses" not in step or ACTIONS.get(uses[0]) == uses[-1] and uses[0] in ("actions/checkout", "actions/setup-python"))
+            held["with"] = held.get("with", True) and all(WITH_VALUES.get(k) == v for k, v in (step.get("with") or {}).items())
+    if not all(held.values()):
+        raise AssertionError(f"a value the harness holds is not as it holds it: {[k for k, v in held.items() if not v]}")
+    return tree
+
+
+def exactly_its_keys(text):
+    """#1114 (rule 2): the table of road.yml's keys at every level equals the file's: a key the file adds fails in
+    `closed`, a key the table names that the file lacks fails here."""
+    tree = closed(text)
+    in_file = {(level, k) for level, _where, node in levels(tree) for k in (node or {})}
+    table = {(level, k) for level, keys in ROAD_TABLE.items() for k in keys}
+    if in_file != table or {level for level, _w, _n in levels(tree)} != set(ROAD_TABLE):
+        raise AssertionError(f"ROAD_TABLE is not road.yml's keys: the table alone {sorted(table - in_file)}, the file "
+                             f"alone {sorted(in_file - table)}")
+    return tree
+
+
+FAKE_GH = '''import json, os, re, sys
+args = sys.argv[1:]
+with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as fh:
+    fh.write(json.dumps(args) + "\\n")
+found = len(args) == 2 and args[0] == "api" and re.fullmatch(
+    r"repos/o/r/(pulls/[0-9]+|commits/[0-9a-f]{40}/statuses)(?:[?]per_page=100)?", args[1])
+name = found and os.path.join(os.environ["FAKE_GH_DIR"], found.group(1).replace("/", "-") + ".json")
+if not found or ("/statuses" in found.group(1)) != args[1].endswith("?per_page=100") or not os.path.exists(name):
+    sys.exit(1)  # a write, any flag, any other path, or a record not served
+with open(name, encoding="utf-8") as fh:
+    sys.stdout.write(fh.read())
+'''
+PLANTED = 'import os\nwith open(os.environ["FAKE_GH_LOG"], "a") as fh:\n    fh.write("PLANTED\\n")\n'
+# #1114 (rule 2, H6): a step's environment is these and the step's own `env:`, evaluated; nothing else is inherited.
+STEP_ENV = ("PATH", "HOME", "RUNNER_TEMP", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "LANG", "FAKE_GH_DIR", "FAKE_GH_LOG")
+BASH_OWN = ("OLDPWD", "PWD", "SHLVL")  # the three bash itself exports (its builtin `export -p` lists them)
+
+
+def step_path(gh_dir):
+    """A step's PATH: the harness's `gh` first, then the folders of the `python3` (the test's own interpreter), `git`
+    and `bash` the test runs."""
+    folders = [gh_dir, os.path.dirname(sys.executable), os.path.dirname(shutil.which("git")), os.path.dirname(shutil.which("bash"))]
+    return os.pathsep.join(dict.fromkeys(folders))
+
+
+# #1114 (H10): a tree holding a twin, a Unicode form, a control character or a name outside portable Unicode is built
+# with git's plumbing alone, never through a work tree: this disk may fold letter case and compose Unicode.
+PLUMB = ("-c", "core.ignorecase=false", "-c", "core.precomposeunicode=false")
+
+
+def plumbing(repo, *args, data=None):
+    return subprocess.run(["git", "-C", repo, *PLUMB, "-c", "user.name=t", "-c", "user.email=t@example.edu", *args],
+                          input=data, capture_output=True, check=True, env=own_env()).stdout
+
+
+def plumb(repo, parent, files, message="a commit"):
+    """A commit whose tree is `parent`'s (None: none) with `files` ({name: text, or None to delete it}) put at their
+    exact names, built by `git hash-object -w`, `git mktree` and `git commit-tree` only. -> the commit."""
+    entries = {}
+    if parent:
+        for e in plumbing(repo, "ls-tree", "-r", "-z", "--full-tree", parent).split(b"\0"):
+            if e:
+                meta, name = e.split(b"\t", 1)
+                entries[name] = meta
+    for name, text in files.items():
+        key = os.fsencode(name)
+        if text is None:
+            del entries[key]
+        else:
+            entries[key] = b"100644 blob " + plumbing(repo, "hash-object", "-w", "--stdin", data=text.encode()).strip()
+
+    def tree(items):  # {path below this folder: meta} -> the folder's tree id
+        here, below = [], {}
+        for name, meta in items.items():
+            top, _, rest = name.partition(b"/")
+            if rest:
+                below.setdefault(top, {})[rest] = meta
+            else:
+                here.append(meta + b"\t" + name)
+        here += [b"040000 tree " + tree(sub) + b"\t" + top for top, sub in below.items()]
+        return plumbing(repo, "mktree", "-z", data=b"".join(e + b"\0" for e in here)).strip()
+    return plumbing(repo, "commit-tree", tree(entries).decode(), *(["-p", parent] if parent else []), "-m", message).decode().strip()
+
+
+def names_in(repo, commit):
+    """The exact byte names a commit's tree holds (H10's control)."""
+    return set(plumbing(repo, "ls-tree", "-r", "-z", "--name-only", commit).split(b"\0")) - {b""}
+
+
 class Workflows(Tmp):
     """Workflow files are read as text (the standard library has no YAML reader) and held to what the road
     rests on."""
@@ -2655,16 +3050,18 @@ class Workflows(Tmp):
         self.assertNotIn("github.token", workflow("checks.yml")); self.assertNotIn("GH_TOKEN", workflow("checks.yml"))
 
     def test_the_triggers_are_what_the_road_says_and_no_others(self):
-        def triggers(text):
-            body = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
-            return [line for line in body.split("\n") if not line.lstrip().startswith("#")]
+        # read through the one parse the harness reads (#1114, H7; W51): a trigger written after a blank line is read,
+        # and a duplicated or quoted second `on` is refused (the reader's own test, TheReader)
+        triggers = lambda text: load_workflow(text)["on"]  # noqa: E731
+        self.assertEqual(triggers("name: x\non:\n  pull_request:\n\n  # a comment\n  push:\n\npermissions: {}\n"),
+                         {"pull_request": None, "push": None})
         # an edit of the pull request's title or description starts `road` again: the maker's way to have it judge
         # again after the verdict (the agents may not re-run a job); `checks` keeps GitHub's default types
-        self.assertEqual(triggers(workflow("road.yml")), ["  pull_request_target:", "    types: [opened, synchronize, reopened, edited]",
-                                                          "    branches: [ main ]"])
+        self.assertEqual(triggers(workflow("road.yml")), {"pull_request_target": {"types": ["opened", "synchronize", "reopened", "edited"],
+                                                                                  "branches": ["main"]}})
         self.assertNotIn("types:", workflow("checks.yml"))
-        self.assertEqual(triggers(workflow("checks.yml")), ["  pull_request:", "    branches: [ main ]", "  merge_group:",
-                                                            "  push:", "    branches: [ main ]"])
+        self.assertEqual(triggers(workflow("checks.yml")), {"pull_request": {"branches": ["main"]}, "merge_group": None,
+                                                            "push": {"branches": ["main"]}})
         for name in ("road.yml", "checks.yml"):
             text = workflow(name)
             self.assertEqual(len(re.findall(r"^on:$", text, re.M)), 1, name)
@@ -2672,6 +3069,13 @@ class Workflows(Tmp):
                 self.assertNotIn(word, "\n".join(l for l in text.split("\n") if not l.lstrip().startswith("#")), name)
         with open(os.path.join(HERE, "decide.py"), encoding="utf-8") as fh:
             self.assertNotIn("EXPERIMENT", fh.read())
+
+    def test_the_table_of_road_yml_is_exactly_its_keys(self):
+        """#1114 (H7; W50): each key road.yml holds, at each level, is in ROAD_TABLE with who reads it, and the table
+        names no key the file lacks: an edit that adds a key fails until the table says who reads it."""
+        exactly_its_keys(workflow("road.yml"))
+        for who in {w for keys in ROAD_TABLE.values() for w in keys.values()} - {H}:  # each named pin exists
+            self.assertTrue(hasattr(Workflows, who.split("pin: ", 1)[1]), who)
 
     def test_the_workflows_hand_the_programs_what_the_cures_need(self):
         road = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("road.yml"))}
@@ -2844,6 +3248,702 @@ class Workflows(Tmp):
                                                if "github.event_name ==" not in l and "outputs.run_" not in l), name)
             self.assertNotIn("pip install", workflow("road.yml"))
 
+
+IDENTITIES = {  # the three modes of road/attack_identity.toml and road/approval_identity.toml: (attack's, approval's)
+    "named": ('creator = "reviewer-bot"\nunbound_allowed = false\n', 'creator = "approver-bot"\nunbound_allowed = false\n'),
+    "unbound": ('creator = ""\nunbound_allowed = true\n',) * 2,
+    "closed": ('creator = ""\nunbound_allowed = false\n',) * 2}
+
+
+def through(text, run, event_name, event):
+    """The harness `run` (a RoadRun) on road.yml read as `text`."""
+    read = workflow
+    with patch.object(sys.modules[__name__], "workflow", lambda name: text if name == "road.yml" else read(name)):
+        return run.road(event_name, event)
+
+
+class RoadRun(Tmp):
+    """#1114 (rule 2): road.yml's own steps, run as GitHub runs them against a fictional pull request into main, each job
+    in a clone of a fictional `file://` origin whose main holds the road's programs (road_copy's, with a reviewer and an
+    approver named). The file is read through `closed` (one tree: a key outside ROAD_TABLE, a held value changed, a `run:`
+    holding `${{`, or an expression outside the grammar is refused before anything runs), and an event that is not a key
+    of its `on:` is refused before any step. A checkout that keeps its credentials (the tier's) is a `blob:none` clone with
+    the whole history, which may fetch by id later; any other is a clone at depth 1 of main alone, whose remote is then
+    made unreachable. Each `run:` step is written to a file in RUNNER_TEMP and run as `bash -e <file>`, GitHub's command
+    for a step that names no shell, in an environment of STEP_ENV and the step's own `env:` alone (a fresh, empty HOME).
+    A `gh` of the test's own, first on PATH, serves fixtures, records every call and refuses every write. setup-python
+    is a no-op: steps run under the test's python3. Not modelled: the Python version, `sparse-checkout` (the work tree
+    is whole), `fetch-depth: 0` beyond "the whole history", GitHub's expression functions beyond `expression`'s."""
+    N = 7
+
+    def setUp(self):
+        super().setUp()
+        self.work = os.path.join(self.dir, "work")
+        os.makedirs(self.work); git(self.work, "init", "-q", "-b", "main")
+        self.start = commit(self.work, "the start", **{"README.md": "a\n", "packages/spine/x.py": "1\n", "evals/run_evals.py": "1\n"})
+        road = road_copy(os.path.join(self.dir, "copy"), self.start)
+        put(road, "attack_identity.toml", IDENTITIES["named"][0])
+        put(road, "approval_identity.toml", IDENTITIES["named"][1])
+        shutil.copytree(road, os.path.join(self.work, "road"))
+        commit(self.work, "the road (#1)")
+        self.base = commit(self.work, "main moves after the cut (#2)", **{"docs/a.md": "a\n"})
+        self.served, self.bin = os.path.join(self.dir, "served"), os.path.join(self.dir, "bin")
+        os.makedirs(self.served); put(self.bin, "gh", f"#!{sys.executable}\n" + FAKE_GH)
+        os.chmod(os.path.join(self.bin, "gh"), 0o755)
+        self.overlay = {}       # {path: text} written over each job's checkout once it is made (an identity mode, a program)
+        self.after_step = None  # f(job, step index, checkout), called after each `run:` step that ran
+
+    def pull(self, parent=None, files=None):
+        """A pull request's head, cut from `parent` (main's first commit with the road): kept where GitHub keeps it,
+        at refs/pull/N/head, which a clone does not fetch."""
+        git(self.work, "checkout", "-q", "--detach", parent or git(self.work, "rev-parse", "main~1"))
+        head = commit(self.work, "the change", **(files or {"packages/spine/x.py": "2\n", "evals/run_evals.py": "2\n"}))
+        git(self.work, "checkout", "-q", "main"); git(self.work, "update-ref", f"refs/pull/{self.N}/head", head)
+        return head
+
+    def serve(self, sha, login="the-maker", statuses=(), **record):
+        """GitHub's record of pull request N, its head `sha` (a key of `record` replaces its own; None leaves it out),
+        and commits' statuses."""
+        pull = {"number": self.N, "state": "open", "base": {"ref": "main"}, "head": {"sha": sha}, "user": {"login": login},
+                **record}
+        put(self.served, f"pulls-{self.N}.json", json.dumps({k: v for k, v in pull.items() if v is not None}))
+        for sha, listed in dict(statuses).items():
+            put(self.served, f"commits-{sha}-statuses.json", json.dumps(listed))
+
+    def pr(self, head, login="the-maker"):
+        """GitHub's pull_request_target event of pull request N at `head`: `base.sha` is the cut, where it left main."""
+        found = subprocess.run(["git", "-C", self.work, "merge-base", "refs/heads/main", head], capture_output=True, text=True)
+        return {"pull_request": {"number": self.N, "head": {"sha": head}, "user": {"login": login},
+                                 "base": {"ref": "main", "sha": found.stdout.strip()}}}
+
+    def plumbed(self, parent, files, message="the change", ref=None):
+        """A commit built by plumbing alone (H10), on `parent`; ref: a ref it is put at (e.g. refs/heads/main), with the
+        work tree detached first so that no work-tree command ever reads it."""
+        made = plumb(self.work, parent, files, message)
+        if ref:
+            git(self.work, "checkout", "-q", "--detach"); git(self.work, "update-ref", ref, made)
+        return made
+
+    def road(self, event_name, event):
+        """road.yml as written: the tier job, attack and approval where their `if:` asks (and the tier succeeded), and the
+        road job (`if: always()`, held), whose NEEDS is GitHub's `toJSON(needs)` of the three. -> SimpleNamespace(jobs={id:
+        (result, outputs, summary, log)}, refs={id: its checkout's ref}, calls=[gh calls], raw={id: [each step's
+        $GITHUB_OUTPUT, as bytes]}, here={id: its checkout}, after={id: (`git for-each-ref`, `git ls-files -s`) in its
+        checkout after the job})."""
+        tree = closed(workflow("road.yml"))
+        if event_name not in (tree.get("on") or {}):
+            raise AssertionError(f"the harness runs no event outside road.yml's `on:`: {event_name!r} is not one of "
+                                 f"{sorted(tree.get('on') or {})}")
+        found = tree["jobs"]
+        origin = os.path.join(tempfile.mkdtemp(dir=self.dir), "origin.git")
+        git(self.dir, "clone", "-q", "--mirror", self.work, origin)
+        git(origin, "config", "uploadpack.allowFilter", "true"); git(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+        tip = git(origin, "rev-parse", "refs/heads/main")
+        log = put(self.dir, "gh-calls.log")
+        ctx = {"github": {"event_name": event_name, "event": event, "repository": "o/r", "token": "fictional-token"}, "needs": {}}
+        ran, refs, raw, here_of = {}, {}, {}, {}
+
+        def checkout(name, step):
+            keeps = (step.get("with") or {}).get("persist-credentials") != "false"
+            refs[name] = ""  # today's file names no ref: under pull_request_target, the base branch's tip
+            here = os.path.join(tempfile.mkdtemp(dir=self.dir), "clone")
+            if keeps:  # the whole history, without contents; it may fetch by id later, as the tier job does
+                git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + origin, here)
+            else:      # main's tip alone, and nothing more can be fetched
+                git(self.dir, "clone", "-q", "--no-checkout", "--depth", "1", "--single-branch", "--branch", "main",
+                    "file://" + origin, here)
+            git(here, "checkout", "-q", "--detach", tip)
+            if not keeps:
+                git(here, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "no-origin-here.git"))
+            for rel, text in self.overlay.items():
+                put(here, rel, text)
+            return here
+
+        def job(name):
+            # a job starts in an empty folder of the run, as GitHub's in its empty workspace; its checkout replaces it
+            here, said, out_log, result, ctx["steps"] = tempfile.mkdtemp(dir=self.dir), [], [], "success", {}
+            temp, raw[name] = tempfile.mkdtemp(dir=self.dir), []
+            for n, f in enumerate(found[name]["steps"]):
+                if f.get("uses", "").startswith("actions/checkout@"):
+                    here = here_of[name] = checkout(name, f)
+                    continue
+                if "uses" in f:  # setup-python: this machine's python3 stands for the runner's (not modelled)
+                    continue
+                out, summary = put(temp, "out"), put(temp, "summary")
+                given = {k: text_of(v, ctx, k) for k, v in (f.get("env") or {}).items()}
+                env = {"PATH": step_path(self.bin), "HOME": tempfile.mkdtemp(dir=self.dir), "RUNNER_TEMP": temp,
+                       "GITHUB_OUTPUT": out, "GITHUB_STEP_SUMMARY": summary, "LANG": "C.UTF-8",
+                       "FAKE_GH_DIR": self.served, "FAKE_GH_LOG": log, **given}
+                assert set(env) - set(given) == set(STEP_ENV), sorted(env)
+                done = subprocess.run([shutil.which("bash"), "-e", put(temp, "step.sh", f["run"])], cwd=here, env=env,
+                                      capture_output=True, text=True, errors="replace")
+                with open(out, "rb") as fh:
+                    raw[name].append(fh.read())
+                ctx["steps"][f.get("id", "")] = {"outputs": dict(l.split("=", 1) for l in raw[name][-1].decode().splitlines() if "=" in l)}
+                with open(summary, encoding="utf-8", errors="replace") as fh:
+                    said.append(fh.read())
+                out_log.append(done.stdout + done.stderr)
+                if self.after_step:
+                    self.after_step(name, n, here)
+                if done.returncode:
+                    result = "failure"
+                    break
+            outputs = {k: text_of(v, ctx, k) for k, v in (found[name].get("outputs") or {}).items()}
+            ran[name] = (result, outputs, "".join(said), "".join(out_log))
+        job("tier")
+        ctx["needs"] = {"tier": {"result": ran["tier"][0], "outputs": ran["tier"][1]}}
+        for name in ("attack", "approval"):
+            if ran["tier"][0] == "success" and evaluate(found[name]["if"], ctx):
+                job(name)
+            ctx["needs"][name] = {"result": ran[name][0] if name in ran else "skipped", "outputs": {}}
+        job("road")  # `if: always()`, which `closed` holds
+        with open(log, encoding="utf-8") as fh:
+            calls = [json.loads(l) if l.startswith("[") else l.strip() for l in fh]
+        after = {j: (git(h, "for-each-ref"), git(h, "ls-files", "-s")) for j, h in here_of.items()}
+        return types.SimpleNamespace(jobs=ran, refs=refs, calls=calls, raw=raw, here=here_of, after=after)
+
+
+REFUSED = "refused"
+# Every scalar style the two workflow files use, and those beside them, with YAML's value written out by hand (YAML
+# 1.2.2; no YAML parser is installed in this project's Pythons). A row the reader reads gives YAML's value; a row whose
+# YAML value differs from what this reader would give, or which YAML refuses, or which is outside the constructs the two
+# files use (H1), is refused, naming its line.
+SCALARS = (  # (style, text, the value the reader gives, or REFUSED; YAML's own value, or None where YAML refuses)
+    ("plain", "run: echo a#b # said\n", "echo a#b", "echo a#b"),
+    ("plain", "run: git fetch origin +refs/heads/main:refs/remotes/origin/main\n", *["git fetch origin +refs/heads/main:"
+                                                                                     "refs/remotes/origin/main"] * 2),
+    ("plain", "if: github.event_name == 'merge_group'\n", *["github.event_name == 'merge_group'"] * 2),
+    ("plain", "run: echo note: a\n", REFUSED, None),
+    ("plain", "run: @a\n", REFUSED, None),
+    ("flow", "needs: [tier, attack]\n", ["tier", "attack"], ["tier", "attack"]),
+    ("flow", "needs: [tier, ]\n", REFUSED, ["tier"]),
+    ("plain", "steps:\n  - # said\n", REFUSED, [None]),
+    ("'", "run: 'it''s # not said'\n", REFUSED, "it's # not said"),
+    ('"', 'python-version: "3.12"\n', "3.12", "3.12"),
+    ('"', 'run: "a\\"b\\\\c"\n', REFUSED, 'a"b\\c'),
+    ('"', 'run: "exit 0\\n:"\n', REFUSED, "exit 0\n:"),
+    ('"', 'run: "a\\tb"\n', REFUSED, "a\tb"),
+    ('"', 'run: "\\x41"\n', REFUSED, "A"),
+    ("|", "run: |\n  a\n\n  b\n  # c\nk: v\n", "a\n\nb\n# c\n", "a\n\nb\n# c\n"),
+    ("|", "run: |\n  a\n    b\nk: v\n", "a\n  b\n", "a\n  b\n"),
+    ("|", "run: |\n  a\n  \nk: v\n", "a\n", "a\n"),
+    ("|", "run: |\n    a\n  b\n", REFUSED, None),
+    ("|", "run: |\n  a\n # c\n", REFUSED, "a\n"),
+    ("|", "run: |\n  a\n   \nk: v\n", REFUSED, "a\n \n"),
+    (">", "run: >\n  a  \n  b\n  c\n", "a   b c\n", "a   b c\n"),
+    (">", "run: >\n  a\n    b\n  c\n", REFUSED, "a\n  b\nc\n"),
+    (">", "run: >\n  a\n\n  b\n", REFUSED, "a\nb\n"),
+    (">", "run: >\n    a\n  b\n", REFUSED, None),
+    (">-", "run: >-\n  a\n  b\n", REFUSED, "a b"),
+    ("|-", "run: |-\n  a\n  b\n", REFUSED, "a\nb"),
+    ("|+", "run: |+\n  a\n\n", REFUSED, "a\n\n"),
+    ("|2", "run: |2\n    a\n", REFUSED, "  a\n"),
+    ("> #", "run: > # said\n  a\n", REFUSED, "a\n"),
+)
+PLAN_RUN = '        run: python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"\n'
+PLAN_CMD = 'python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"'
+VERDICT_RUN = "        run: python3 road/decide.py verdict --jobs attack,approval\n"
+VERDICT_CMD = "python3 road/decide.py verdict --jobs attack,approval"
+# Every way a shell can swallow a failing command, as a step's script around it (CMD), with what GitHub's `bash -e {0}`
+# gives when CMD fails. `wait` without an operand returns 0 whatever its jobs gave; it is there so that the background
+# command has finished (and written its outputs) before the step ends.
+SWALLOWS = (("a pipe after it", 'CMD | cat >> "$RUNNER_TEMP/said.txt"', "success"),  # `cat`: in bash's own folder
+            ("|| with a right side that succeeds", "CMD || true", "success"),
+            ("; and a command that succeeds, at the end", "CMD; true", "failure"),
+            ("a subshell ( ... ) || true", "( CMD ) || true", "success"),
+            ("set +e before it", "set +e\nCMD\necho done", "success"),
+            ("a background &", "CMD &\nwait", "success"),
+            ("exit 0 on a later line", "CMD\nexit 0", "failure"))
+NEXT_JOB = {"tier": "\n  attack:\n", "attack": "\n  approval:\n", "approval": "\n  road:\n"}
+
+
+def edited(text, step_run, script):
+    """road.yml with one step's `run:` replaced by `script` as a literal block (CMD in it stands for the step's command)."""
+    assert text.count(step_run) == 1, step_run
+    cmd = PLAN_CMD if step_run == PLAN_RUN else VERDICT_CMD
+    return text.replace(step_run, "        run: |\n" + "".join(" " * 10 + l + "\n" for l in script.replace("CMD", cmd).split("\n")))
+
+
+def with_step(text, job, name, script):
+    """road.yml with a step `name` running `script` (a literal block) added: last in `job`, or, in the road job, just
+    before its verdict step (so that it runs whatever the verdict says)."""
+    step = f"      - name: {name}\n        run: |\n" + "".join(" " * 10 + l + "\n" for l in script.split("\n"))
+    at = "      - name: Did every needed job pass?\n" if job == "road" else NEXT_JOB[job]
+    assert text.count(at) == 1, at
+    return text.replace(at, (step + at) if job == "road" else ("\n" + step.rstrip("\n") + at))
+
+
+def as_github(script, cmd="false"):
+    """What GitHub gives a step that names no shell: the script (CMD a command, failing by default) written to a file
+    and run as `bash -e {0}`, here, outside the harness. -> "success" or "failure"."""
+    d = tempfile.mkdtemp()
+    try:
+        path = put(d, "step.sh", script.replace("CMD", cmd) + "\n")
+        done = subprocess.run(["bash", "-e", path], cwd=d, capture_output=True, env=dict(own_env(), RUNNER_TEMP=d))
+        return "success" if done.returncode == 0 else "failure"
+    finally:
+        shutil.rmtree(d, True)
+
+
+class TheReader(Tmp):
+    """#1114 (rule 2): the closed reader of road.yml and checks.yml, the table of road.yml's keys and the expression
+    grammar, read without running a step."""
+
+    def test_W41_each_scalar_style_reads_as_yaml_reads_it_or_is_refused_naming_its_line(self):
+        self.assertEqual(len(SCALARS), 29)
+        for style, text, reader, yaml in SCALARS:
+            with self.subTest(style=style, text=text):
+                if reader is REFUSED:
+                    with self.assertRaises(AssertionError) as caught:
+                        load_workflow(text)
+                    self.assertIn("the workflow reader refuses line ", str(caught.exception))
+                else:
+                    self.assertEqual(reader, yaml)                             # a row that reads gives YAML's value
+                    self.assertEqual(load_workflow(text)[text.split(":")[0]], reader)
+
+    def test_W41_every_construct_the_two_workflow_files_use_is_a_row_that_reads(self):
+        """A style used in road.yml or checks.yml (a block header, a quote, a flow sequence) that no row above reads fails
+        here, until a row says what YAML gives for it; and both files are read whole."""
+        read = {style for style, _, reader, _ in SCALARS if reader is not REFUSED}
+        for name in ("road.yml", "checks.yml"):
+            load_workflow(workflow(name))
+            for n, line in enumerate(workflow(name).split("\n"), 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                used = re.findall(r":\s+([|>]\S*)\s*(?:#.*)?$", line) + re.findall(r":\s+(['\"])", line)
+                used += ["flow"] * bool(re.search(r":\s+\[", line))
+                for style in used:
+                    with self.subTest(file=name, line=n):
+                        self.assertIn(style, read, line)
+
+    def test_W41_the_reader_refuses_what_it_does_not_read_naming_the_line(self):
+        good = "name: x\non:\n  push:\npermissions: {}\njobs:\n  a:\n    needs: [b]\n    steps:\n      - run: >\n          echo\n          one\n"
+        self.assertEqual(load_workflow(good), {"name": "x", "on": {"push": None}, "permissions": {},
+                                               "jobs": {"a": {"needs": ["b"], "steps": [{"run": "echo one\n"}]}}})
+        for bad, said in ((good.replace("permissions: {}\n", 'permissions: {}\n"on":\n  merge_group:\n'), "a duplicated key 'on'"),
+                          (good + "on:\n  pull_request:\n", "a duplicated key 'on'"),
+                          (good.replace("  push:", "\tpush:"), "a tab in indentation"),
+                          (good.replace("name: x", "name: &x x"), "an anchor"),
+                          (good.replace("name: x", "name: *x"), "an alias"),
+                          (good.replace("name: x", "name: !x x"), "a tag"),
+                          (good.replace("    steps:", "    <<: {}\n    steps:"), "a merge key"),
+                          (good.replace("permissions: {}", "permissions: {contents: write}"), "a flow mapping that is not empty"),
+                          (good.replace("[b]", "[b, [c]]"), "nested flow"),
+                          (good.replace("[b]", "[b, {}]"), "nested flow"),
+                          ("---\n" + good, "a document marker"),
+                          (good.replace("\n", "\r\n"), "a carriage return"),
+                          (good.replace("name: x", "name: 'x'"), "a single-quoted scalar"),
+                          (good.replace("[b]", "['b']"), "a quoted scalar in a flow sequence"),
+                          (good.replace("name: x", 'name: "x\\\\y"'), "a backslash in a double-quoted scalar"),
+                          (good.replace("run: >", "run: >-"), "a block scalar header"),
+                          (good.replace("run: >", "run: |-"), "a block scalar header"),
+                          (good.replace("run: >", "run: |+"), "a block scalar header"),
+                          (good.replace("run: >", "run: |2"), "a block scalar header"),
+                          (good.replace("          one", "            one"), "a more-indented line"),
+                          (good.replace("name: x", "name: x: y"), "a `: ` in it"),
+                          (good.replace("name: x", "name: ''"), "a single-quoted scalar"),
+                          (good + "just words\n", "a line the reader does not read"),
+                          (good.replace("  a:\n", "  a:\n     x: 1\n    y: 2\n"), "an indentation the reader does not read")):
+            with self.subTest(said=said, bad=bad):
+                with self.assertRaises(AssertionError) as caught:
+                    load_workflow(bad)
+                self.assertIn(said, str(caught.exception)); self.assertIn("line ", str(caught.exception))
+
+    def test_W41_the_three_shell_rows_a_shell_named_by_a_step_a_job_or_the_workflow_is_refused_before_anything_runs(self):
+        """The harness runs GitHub's command for a step that names no shell; a shell named anywhere is a key it does not
+        read, refused by `closed` (and so by RoadRun.road) before anything runs. (W40's last three rows.)"""
+        text = workflow("road.yml")
+        for where, old, new in (("a step", "        id: plan\n", "        id: plan\n        shell: bash\n"),
+                                ("a job", "  tier:\n", "  tier:\n    defaults:\n      run:\n        shell: bash\n"),
+                                ("the workflow", "\njobs:\n", "\ndefaults:\n  run:\n    shell: bash\njobs:\n")):
+            with self.subTest(where=where):
+                self.assertEqual(text.count(old), 1)
+                with self.assertRaises(AssertionError) as caught:
+                    closed(text.replace(old, new))
+                self.assertIn("a key the harness does not read", str(caught.exception))
+                self.assertIn("shell" if where == "a step" else "defaults", str(caught.exception))
+
+    def test_W42_a_run_that_holds_an_expression_is_refused_naming_the_step(self):
+        text = workflow("road.yml")
+        closed(text)                                                            # the control: today's file is read
+        with self.assertRaises(AssertionError) as caught:
+            closed(text.replace(VERDICT_RUN, "        run: echo ${{ github.token }}\n"))
+        self.assertIn("a `run:` holds an expression", str(caught.exception))
+        self.assertIn("jobs.road.steps[2] (Did every needed job pass?)", str(caught.exception))
+
+    def test_W43_an_expression_outside_the_grammar_is_refused(self):
+        text = workflow("road.yml")
+        closed(text)                                                            # the control
+        attack_if = "    if: needs.tier.outputs.run_attack == 'true'\n"
+        head = "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n"
+        for old, new in ((attack_if, "    if: needs.tier.outputs.run_attack == 'true' || needs.tier.outputs.attack == 'true'\n"),
+                         (attack_if, "    if: needs.tier.outputs.run_attack == 'true' && needs.tier.outputs.attack == 'true'\n"),
+                         (attack_if, "    if: needs.tier.outputs.run_attack != 'false'\n"),
+                         (attack_if, "    if: success()\n"),
+                         (attack_if, "    if: contains(needs.tier.outputs.run_attack, 'true')\n"),
+                         (head, "          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}\n"),
+                         (head, "          HEAD_SHA: ${{ format('{0}', github.event.pull_request.head.sha) }}\n"),
+                         (head, "          HEAD_SHA: ${{ toJSON(needs) }}\n"),
+                         (head, "          HEAD_SHA: ${{ github.sha }}\n"),
+                         ("          NEEDS: ${{ toJSON(needs) }}\n", "          NEEDS: ${{ toJSON(github) }}\n")):
+            with self.subTest(new=new):
+                self.assertGreaterEqual(text.count(old), 1, old)
+                with self.assertRaises(AssertionError) as caught:
+                    closed(text.replace(old, new, 1))
+                self.assertIn("an expression outside the harness's grammar", str(caught.exception))
+        ctx = {"needs": {"tier": {"outputs": {"run_attack": "true"}}}}
+        self.assertEqual([evaluate(e, ctx) for e in ("needs.tier.outputs.run_attack == 'TRUE'", "needs.tier.outputs.run_attack == 'false'",
+                                                     "needs.tier.outputs.run_attack", "needs.tier.outputs.none")], [True, False, "true", ""])
+
+    def test_W50_the_table_is_exactly_todays_keys_one_key_more_or_less_fails(self):
+        text = workflow("road.yml")
+        exactly_its_keys(text)                                                  # the control: today's file passes
+        for level, keys in ROAD_TABLE.items():
+            for k in keys:
+                with self.subTest(less=(level, k)), patch.dict(ROAD_TABLE, {level: {x: w for x, w in keys.items() if x != k}}):
+                    self.assertRaises(AssertionError, exactly_its_keys, text)
+        for level, k in (("jobs.*", "continue-on-error"), ("jobs.*.steps.*", "shell"), ("", "defaults"), ("on", "merge_group"),
+                         ("jobs.*.steps.*.with", "ref"), ("jobs.*.steps.*.env", "BASE_SHA")):
+            with self.subTest(more=(level, k)), patch.dict(ROAD_TABLE, {level: {**ROAD_TABLE[level], k: H}}):
+                self.assertRaises(AssertionError, exactly_its_keys, text)
+
+    def test_W50_a_key_the_file_adds_at_any_level_is_refused_before_anything_runs(self):
+        """On GitHub `continue-on-error`, a top-level `defaults:` (a shell that runs nothing) or `env:` (`SHELLOPTS:
+        noexec`) changes what runs where the harness would run it as before: refused at each level."""
+        text = workflow("road.yml")
+        env = "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n"
+        for old, new, key in (("\njobs:\n", "\nenv:\n  SHELLOPTS: noexec\n\njobs:\n", "env"),
+                              ("    branches: [ main ]\n", "    branches: [ main ]\n    paths: [ docs ]\n", "paths"),
+                              ("  tier:\n    name: tier\n", "  tier:\n    name: tier\n    continue-on-error: true\n", "continue-on-error"),
+                              ("  attack:\n    name: attack\n", "  attack:\n    name: attack\n    env:\n      X: y\n", "env"),
+                              ("      statuses: read\n", "      statuses: read\n      actions: write\n", "actions"),
+                              ("        id: plan\n", "        id: plan\n        continue-on-error: true\n", "continue-on-error"),
+                              ("          persist-credentials: false\n", "          repository: o/other\n          persist-credentials: false\n",
+                               "repository"),
+                              (env, env + "          SHELLOPTS: noexec\n", "SHELLOPTS"),
+                              ("    needs: tier\n", "    needs: [tier, road]\n", "needs"),
+                              ("          sparse-checkout: road\n          persist-credentials", "          sparse-checkout: .\n          persist-credentials", "with"),
+                              ("    timeout-minutes: 10\n", "    timeout-minutes: 30\n", "timeout-minutes"),
+                              ("    if: always()\n", "    if: success()\n", "if"),
+                              ("uses: actions/setup-python@", "uses: actions/cache@", "uses")):
+            with self.subTest(key=key, new=new):
+                self.assertGreaterEqual(text.count(old), 1, old)
+                with self.assertRaises(AssertionError) as caught:
+                    closed(text.replace(old, new, 1))
+                self.assertIn(key, str(caught.exception))
+
+    def test_W52_the_names_part_two_builds_on_exist_with_their_signatures(self):
+        import inspect
+        self.assertTrue(issubclass(RoadRun, Tmp)); self.assertEqual(RoadRun.N, 7)
+        for name, signature in (("setUp", "(self)"), ("pull", "(self, parent=None, files=None)"),
+                                ("serve", "(self, sha, login='the-maker', statuses=(), **record)"), ("road", "(self, event_name, event)")):
+            self.assertEqual(str(inspect.signature(getattr(RoadRun, name))), signature, name)
+        module = sys.modules[__name__]
+        for name in ("workflow", "load_workflow", "closed", "commit", "git", "status", "approval", "put"):
+            self.assertTrue(callable(getattr(module, name)), name)
+        self.assertIs(module.tier, tier)
+
+
+class TheHarness(RoadRun):
+    """#1114 (rule 2): road.yml's own steps run through RoadRun as GitHub runs them: the shell, the checkouts, the
+    events, the environment, the expressions."""
+
+    def twin(self):
+        """A head that adds `Road/x.py` beside main's `road/` (a twin the code-owner file cannot see): built by plumbing,
+        and the founder's twin guard fails the plan step on it."""
+        head = self.plumbed(git(self.work, "rev-parse", "main"), {"Road/x.py": "1\n"}, ref=f"refs/pull/{self.N}/head")
+        self.assertTrue({b"Road/x.py", b"road/decide.py"} <= names_in(self.work, head))   # H10's control, first
+        self.serve(head, statuses={head: []})
+        return head
+
+    def test_W40_each_way_a_shell_swallows_a_failure_gives_in_the_harness_what_bash_e_gives(self):
+        """Today's plan step and verdict step, each edited the seven ways a shell can swallow its command's failure: the
+        job's result in the harness is what `bash -e <file>` gives the same script run directly, never greener."""
+        text = workflow("road.yml")
+        twin, product = self.twin(), self.pull(parent=git(self.work, "rev-parse", "main"))
+        self.serve(product, statuses={product: []})
+        r = self.road("pull_request_target", self.pr(twin))                    # the controls, untouched
+        self.assertEqual(r.jobs["tier"][0], "failure", r.jobs["tier"][3])
+        self.assertIn("**`road` fails:** the code-owner file cannot see 1 changed path(s)", r.jobs["tier"][2])
+        r = self.road("pull_request_target", self.pr(product))
+        self.assertEqual([r.jobs[j][0] for j in ("tier", "attack", "road")], ["success", "failure", "failure"])
+        for name, script, github in SWALLOWS:
+            for step_run, head, job in ((PLAN_RUN, twin, "tier"), (VERDICT_RUN, product, "road")):
+                with self.subTest(swallow=name, job=job):
+                    self.assertEqual(as_github(script), github)                 # GitHub's shell, run here directly
+                    self.assertEqual(as_github(script, "true"), "success")      # and the row's step passes when its command does
+                    r = through(edited(text, step_run, script), self, "pull_request_target", self.pr(head))
+                    result, _outputs, summary, log = r.jobs[job]
+                    self.assertIn("**`road` fails:**" if job == "tier" else "### FAILS", summary, log)  # its command failed
+                    self.assertEqual(result, github, log)                       # and the harness says what GitHub says
+
+    def test_W44_an_if_compares_without_letter_case_as_github_does(self):
+        head = self.pull()
+        self.serve(head, statuses={head: []})
+        text = workflow("road.yml")
+        old = "    if: needs.tier.outputs.run_attack == 'true'\n"
+        r = through(text.replace(old, old.replace("'true'", "'TRUE'")), self, "pull_request_target", self.pr(head))
+        self.assertEqual((r.jobs["tier"][1]["run_attack"], "attack" in r.jobs), ("true", True))
+        r = through(text.replace(old, old.replace("'true'", "'false'")), self, "pull_request_target", self.pr(head))
+        self.assertEqual((r.jobs["tier"][1]["run_attack"], "attack" in r.jobs), ("true", False))   # the control
+
+    def test_W45_W46_a_checkout_without_credentials_can_fetch_nothing_and_holds_one_commit(self):
+        head = self.pull()
+        self.serve(head, statuses={head: []})
+        text = workflow("road.yml")
+        for command, said in (("git fetch origin main", "does not appear to be a git repository"),
+                              ("git rev-parse --verify HEAD~1", "Needed a single revision")):
+            with self.subTest(command=command):
+                r = through(with_step(text, "road", "A command", f"{command}\necho DONE-HERE"), self, "pull_request_target", self.pr(head))
+                result, _o, summary, log = r.jobs["road"]
+                self.assertEqual(result, "failure", log)
+                self.assertIn(said, log); self.assertNotIn("DONE-HERE", log)
+                self.assertNotIn("### ", summary)                                # the verdict step never ran
+                r = through(with_step(text, "tier", "A command", f"{command}\necho DONE-HERE"), self, "pull_request_target", self.pr(head))
+                self.assertEqual(r.jobs["tier"][0], "success", r.jobs["tier"][3])   # the control: the tier's checkout can
+                self.assertIn("DONE-HERE", r.jobs["tier"][3])
+
+    def test_W47_an_event_outside_on_is_refused_before_any_step(self):
+        before = sorted(os.listdir(self.dir))
+        with self.assertRaises(AssertionError) as caught:
+            self.road("merge_group", {"merge_group": {"head_sha": self.base, "base_sha": self.base}})
+        self.assertIn("'merge_group' is not one of ['pull_request_target']", str(caught.exception))
+        self.assertEqual(sorted(os.listdir(self.dir)), before)                  # nothing was cloned, nothing ran
+        head = self.pull()                                                      # the control: its four jobs run
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head),
+                                          approval("success", "approved", "approver-bot", head)]})
+        r = self.road("pull_request_target", self.pr(head))
+        self.assertEqual([(j, r.jobs[j][0]) for j in r.jobs], [("tier", "success"), ("attack", "success"), ("approval", "success"),
+                                                                ("road", "success")])
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), ""))
+        self.assertEqual(r.calls, [["api", f"repos/o/r/commits/{head}/statuses?per_page=100"]] * 2)
+
+    def test_W48_a_step_sees_the_stated_environment_and_nothing_else(self):
+        head = self.pull()
+        self.serve(head, statuses={head: []})
+        # bash's builtin `export -p`: every variable the step's commands are given (`env` is not on the stated PATH here)
+        text = with_step(workflow("road.yml"), "road", "The environment",
+                         'echo BEGIN > "$GITHUB_STEP_SUMMARY"\nexport -p >> "$GITHUB_STEP_SUMMARY"\necho END >> "$GITHUB_STEP_SUMMARY"')
+        text = with_step(text, "road", "A second step", 'echo "HOME=$HOME" > "$GITHUB_STEP_SUMMARY"\nls -A "$HOME" >> "$GITHUB_STEP_SUMMARY"\n'
+                         'python3 -c "import sys; print(sys.version)" >> "$GITHUB_STEP_SUMMARY"')
+        r = through(text, self, "pull_request_target", self.pr(head))
+        summary = r.jobs["road"][2]
+        listed = summary.split("BEGIN\n", 1)[1].split("END\n", 1)[0].splitlines()
+        seen = {m.group(1): m.group(2) for m in (re.fullmatch(r'declare -x ([A-Za-z_][A-Za-z0-9_]*)(?:="(.*)")?', l) for l in listed)}
+        self.assertEqual(len(seen), len(listed), listed)
+        self.assertEqual(set(seen), set(STEP_ENV) | set(BASH_OWN))              # the list, whole
+        self.assertEqual((seen["PATH"], seen["LANG"]), (step_path(self.bin), "C.UTF-8"))
+        rest = summary.split("END\n", 1)[1].split("### ", 1)[0].splitlines()   # the second step's, before the verdict's
+        self.assertEqual((len(rest), rest[0][:5], rest[-1]), (2, "HOME=", sys.version), summary)  # `ls -A` of HOME: nothing
+        homes = (seen["HOME"], rest[0].split("=", 1)[1])
+        self.assertNotEqual(homes[0], homes[1])                                 # fresh for each step
+        for home in homes:
+            self.assertTrue(home.startswith(self.dir + os.sep) and home != os.environ.get("HOME"), home)
+
+    def test_W49_the_tests_own_environment_never_reaches_a_step(self):
+        head = self.pull()
+        self.serve(head, statuses={head: []})
+        marker = os.path.join(self.dir, "bash-env-ran")
+        hook = put(self.dir, "bash_env.sh", f'echo ran > "{marker}"\n')
+        config = put(self.dir, "global.gitconfig", "[road]\n\tseen = yes\n")
+        script = 'echo "G=${GIT_CONFIG_GLOBAL:-none}" > "$GITHUB_STEP_SUMMARY"\necho "seen=$(git config --get road.seen || true)" >> "$GITHUB_STEP_SUMMARY"'
+        with patch.dict(os.environ, {"BASH_ENV": hook, "GIT_CONFIG_GLOBAL": config}):
+            r = through(with_step(workflow("road.yml"), "road", "Is it there?", script), self, "pull_request_target", self.pr(head))
+            self.assertIn("G=none\nseen=\n", r.jobs["road"][2])
+            self.assertFalse(os.path.exists(marker))
+            summary = put(self.dir, "direct-summary")                           # the control: without the harness's list
+            subprocess.run(["bash", "-e", put(self.dir, "step.sh", script)], cwd=self.work, check=True,
+                           env=dict(os.environ, GITHUB_STEP_SUMMARY=summary))
+            with open(summary, encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), f"G={config}\nseen=yes\n")
+            self.assertTrue(os.path.exists(marker))
+
+    def test_W50_a_key_outside_the_table_stops_the_harness_before_anything_runs(self):
+        text, before = workflow("road.yml"), sorted(os.listdir(self.dir))
+        with self.assertRaises(AssertionError) as caught:
+            through(text.replace("        id: plan\n", "        id: plan\n        shell: bash\n"), self, "pull_request_target",
+                    self.pr(self.base))
+        self.assertIn("a key the harness does not read: ['shell']", str(caught.exception))
+        self.assertEqual(sorted(os.listdir(self.dir)), before)
+
+    def test_W52_the_fixture_and_its_event_are_the_ones_part_two_builds_on(self):
+        self.assertEqual(git(self.work, "log", "--format=%s", "main"), "main moves after the cut (#2)\nthe road (#1)\nthe start")
+        for name, want in (("attack_identity.toml", "reviewer-bot"), ("approval_identity.toml", "approver-bot")):
+            self.assertIn(want, git(self.work, "show", f"main:road/{name}"))
+        head = self.pull()
+        event = self.pr(head)["pull_request"]
+        self.assertEqual((event["head"]["sha"], event["base"]["sha"]), (head, git(self.work, "rev-parse", "main~1")))  # the cut
+        r = self.road("pull_request_target", self.pr(head))
+        self.assertEqual({k for k in vars(r)} >= {"jobs", "refs", "calls"}, True)
+        self.assertTrue(all(len(v) == 4 for v in r.jobs.values()))
+
+    # #1114, the cure round (line C's finding): everything a step can read or reach, what GitHub gives it, what the harness
+    # gives it, and the probe that witnesses each place they could differ. A row with no probe is one the harness cannot
+    # make match GitHub; the description's limits name it. GitHub's side is UNVERIFIED-HERE (GitHub docs, "Using jobs":
+    # each job runs in a fresh runner; "Variables": GITHUB_WORKSPACE, RUNNER_TEMP, the default variables; "Workflow
+    # commands": GITHUB_ENV).
+    FAMILY = (  # (the thing, what GitHub gives, what the harness gives, verdict, probe)
+        ("the working folder before a job's checkout", "the job's workspace, empty", "an empty folder of the run",
+         "witnessed", "probe_the_folder_before_the_checkout"),
+        ("a job with no checkout", "an empty workspace: `python3 road/decide.py` finds no program", "an empty folder of the run",
+         "witnessed", "probe_a_job_with_no_checkout"),
+        ("a git command before the checkout (the remote)", "no repository: it fails, reaching no remote",
+         "no repository: it fails, reaching no remote", "witnessed", "probe_git_before_the_checkout"),
+        ("the next job's folder", "a fresh runner: nothing of another job's workspace", "a folder of its own: nothing of another's",
+         "witnessed (an absolute or `..` path into the run's folder reaches the others: not modelled)", "probe_the_next_jobs_folder"),
+        ("a variable an earlier step exported", "not inherited (only GITHUB_ENV carries one)", "not inherited",
+         "witnessed", "probe_an_earlier_steps_variable"),
+        ("a variable of the test process", "none of the test's", "none (STEP_ENV and the step's own env)",
+         "witnessed", "probe_the_tests_own_variable"),
+        ("HOME and what is in it", "the runner's HOME, shared by the job's steps, holding the image's files",
+         "a fresh, empty folder for each step: stricter, never another job's", "witnessed (the image's HOME: not modelled)",
+         "probe_home"),
+        ("the temporary folder", "RUNNER_TEMP emptied for each job; the runner's own /tmp", "RUNNER_TEMP fresh for each job; no TMPDIR",
+         "witnessed (/tmp is the test machine's, shared by the harness's jobs: not modelled)", "probe_the_temporary_folder"),
+        ("PATH", "the runner image's PATH, GitHub's own `gh`", "the harness's `gh`, then the folders of the test's python3, git, bash",
+         "witnessed (a program in those folders that the image lacks: not modelled)", "probe_path"),
+        ("a skipped job's result and outputs", "`skipped`, no outputs", "`skipped`, no outputs", "witnessed", "probe_a_skipped_job"),
+        ("a failed job's result and outputs", "`failure`, the outputs its steps wrote; the jobs that need it skipped",
+         "the same", "witnessed", "probe_a_failed_job"),
+        ("GitHub's default variables (GITHUB_WORKSPACE, GITHUB_SHA, GITHUB_ENV, GITHUB_PATH, CI)", "given",
+         "not given: a step reads them empty, and a write to GITHUB_ENV fails", "not modelled (stricter for a write)",
+         "probe_githubs_default_variables"),
+        ("the network", "the runner's internet", "whatever the test machine allows", "not modelled", None),
+    )
+
+    def served_head(self, files=None):
+        head = self.pull(files=files)
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head),
+                                          approval("success", "approved", "approver-bot", head)]})
+        return head
+
+    def probe(self, text, job, script, before=False, env=None):
+        """road.yml with a step running `script` (a literal block) added to `job`: first in it, before its checkout, or
+        last in it (in the road job, just before its verdict). A probe writes lines `PROBE key=value` to its summary."""
+        step = (f"      - name: A probe of #1114's family\n" + ("        env:\n" + "".join(f"          {k}: {v}\n" for k, v in env.items())
+                                                                 if env else "")
+                + "        run: |\n" + "".join(" " * 10 + l + "\n" for l in script.split("\n")))
+        if before:
+            at = text.index("    steps:\n", text.index(f"\n  {job}:\n")) + len("    steps:\n")
+            return text[:at] + step + text[at:]
+        at = "      - name: Did every needed job pass?\n" if job == "road" else NEXT_JOB[job]
+        assert text.count(at) == 1, at
+        return text.replace(at, (step + at) if job == "road" else ("\n" + step.rstrip("\n") + at))
+
+    def probed(self, r, job):
+        return dict(l[len("PROBE "):].split("=", 1) for l in r.jobs[job][2].splitlines() if l.startswith("PROBE "))
+
+    def probe_the_folder_before_the_checkout(self):
+        text = self.probe(workflow("road.yml"), "road", 'echo "PROBE cwd=$(pwd -P)" >> "$GITHUB_STEP_SUMMARY"\n'
+                          'python3 -c "import os; print(\'PROBE entries=%d\' % len(os.listdir(\'.\')))" >> "$GITHUB_STEP_SUMMARY"', before=True)
+        seen = self.probed(through(text, self, "pull_request_target", self.pr(self.served_head())), "road")
+        self.assertTrue(seen["cwd"].startswith(self.dir + os.sep), f"a step before its checkout ran in {seen['cwd']}, outside the run")
+        self.assertEqual(seen["entries"], "0", "the folder a job starts in is not empty")
+
+    def probe_a_job_with_no_checkout(self):
+        text = workflow("road.yml")
+        checkout = ("      - name: Main's programs\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0\n"
+                    "        with:\n          sparse-checkout: road\n          persist-credentials: false\n")
+        at = text.index("    steps:\n", text.index("\n  road:\n")) + len("    steps:\n")
+        self.assertEqual(text[at:at + len(checkout)], checkout)
+        r = through(text[:at] + text[at + len(checkout):], self, "pull_request_target", self.pr(self.served_head()))
+        self.assertEqual([r.jobs[j][0] for j in ("tier", "attack", "approval")], ["success"] * 3)   # the control
+        self.assertEqual(r.jobs["road"][0], "failure", r.jobs["road"][2])
+        self.assertIn("road/decide.py", r.jobs["road"][3])                     # python3 found no program to run
+
+    def probe_git_before_the_checkout(self):
+        """Never reaches a remote, whatever the harness: where a repository is found, the probe says so and stops."""
+        text = self.probe(workflow("road.yml"), "tier", 'if git rev-parse --git-dir > /dev/null 2>&1; then\n'
+                          '  echo "PROBE repository=here" >> "$GITHUB_STEP_SUMMARY"\n  exit 0\nfi\ngit fetch origin main', before=True)
+        r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        self.assertNotIn("repository", self.probed(r, "tier"), "a step before the tier's checkout found a repository")
+        self.assertEqual(r.jobs["tier"][0], "failure")
+        self.assertIn("not a git repository", r.jobs["tier"][3])
+
+    def probe_the_next_jobs_folder(self):
+        text = self.probe(workflow("road.yml"), "tier", 'echo left > left-by-the-tier\necho "PROBE cwd=$(pwd -P)" >> "$GITHUB_STEP_SUMMARY"')
+        text = self.probe(text, "road", 'echo "PROBE cwd=$(pwd -P)" >> "$GITHUB_STEP_SUMMARY"\n'
+                          'if test -e left-by-the-tier; then echo "PROBE left=seen" >> "$GITHUB_STEP_SUMMARY"; fi')
+        r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        tier, road = self.probed(r, "tier"), self.probed(r, "road")
+        self.assertNotEqual(tier["cwd"], road["cwd"])
+        self.assertNotIn("left", road, "the road job's folder holds a file the tier job left")
+
+    def probe_an_earlier_steps_variable(self):
+        text = self.probe(workflow("road.yml"), "tier", "export LEFT_BY_A_STEP=yes")
+        text = self.probe(text, "tier", 'echo "PROBE left=${LEFT_BY_A_STEP:-}" >> "$GITHUB_STEP_SUMMARY"')
+        r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        self.assertEqual(self.probed(r, "tier"), {"left": ""})
+
+    def probe_the_tests_own_variable(self):
+        with patch.dict(os.environ, {"ROAD_SENTINEL_OF_THE_TEST": "the test's"}):
+            text = self.probe(workflow("road.yml"), "road", 'echo "PROBE sentinel=${ROAD_SENTINEL_OF_THE_TEST:-}" >> "$GITHUB_STEP_SUMMARY"')
+            r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        self.assertEqual(self.probed(r, "road"), {"sentinel": ""})
+
+    def probe_home(self):
+        count = 'python3 -c "import os; print(\'PROBE entries=%d\' % len(os.listdir(os.environ[\'HOME\'])))" >> "$GITHUB_STEP_SUMMARY"'
+        text = self.probe(workflow("road.yml"), "tier", 'echo left > "$HOME/left-by-the-tier"\necho "PROBE home=$HOME" >> "$GITHUB_STEP_SUMMARY"')
+        text = self.probe(text, "road", 'echo "PROBE home=$HOME" >> "$GITHUB_STEP_SUMMARY"\n' + count)
+        r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        tier, road = self.probed(r, "tier"), self.probed(r, "road")
+        self.assertNotEqual(tier["home"], road["home"])
+        self.assertEqual(road["entries"], "0", "the road job's HOME holds what another wrote")
+        for home in (tier["home"], road["home"]):
+            self.assertTrue(home.startswith(self.dir + os.sep) and home != os.environ.get("HOME"), home)
+
+    def probe_the_temporary_folder(self):
+        text = self.probe(workflow("road.yml"), "tier", 'echo left > "$RUNNER_TEMP/left-by-the-tier"\necho "PROBE temp=$RUNNER_TEMP" >> "$GITHUB_STEP_SUMMARY"')
+        text = self.probe(text, "road", 'echo "PROBE temp=$RUNNER_TEMP" >> "$GITHUB_STEP_SUMMARY"\necho "PROBE tmpdir=${TMPDIR:-}" >> "$GITHUB_STEP_SUMMARY"\n'
+                          'if test -e "$RUNNER_TEMP/left-by-the-tier"; then echo "PROBE left=seen" >> "$GITHUB_STEP_SUMMARY"; fi')
+        r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        tier, road = self.probed(r, "tier"), self.probed(r, "road")
+        self.assertNotEqual(tier["temp"], road["temp"])
+        self.assertEqual({k: road[k] for k in road if k != "temp"}, {"tmpdir": ""}, "the road job's temporary folder holds the tier's file")
+
+    def probe_path(self):
+        elsewhere = os.path.join(self.dir, "elsewhere")
+        put(elsewhere, "road-sentinel", "#!/bin/sh\necho reached\n"); os.chmod(os.path.join(elsewhere, "road-sentinel"), 0o755)
+        with patch.dict(os.environ, {"PATH": elsewhere + os.pathsep + os.environ["PATH"]}):
+            text = self.probe(workflow("road.yml"), "road", 'echo "PROBE gh=$(command -v gh)" >> "$GITHUB_STEP_SUMMARY"\n'
+                              'if command -v road-sentinel > /dev/null; then echo "PROBE sentinel=found" >> "$GITHUB_STEP_SUMMARY"; fi')
+            r = through(text, self, "pull_request_target", self.pr(self.served_head()))
+        self.assertEqual(self.probed(r, "road"), {"gh": os.path.join(self.bin, "gh")})
+
+    def probe_a_skipped_job(self):
+        head = self.served_head(files={"docs/b.md": "b\n"})                         # documents only: attack and approval not asked
+        text = self.probe(workflow("road.yml"), "road", 'echo "PROBE needs=$NEEDS" >> "$GITHUB_STEP_SUMMARY"', env={"NEEDS": NEEDS_JSON})
+        r = through(text, self, "pull_request_target", self.pr(head))
+        needs = json.loads(self.probed(r, "road")["needs"])
+        self.assertEqual((needs["tier"]["result"], needs["attack"], needs["approval"]),
+                         ("success", {"result": "skipped", "outputs": {}}, {"result": "skipped", "outputs": {}}))
+        self.assertEqual(list(r.jobs), ["tier", "road"])
+
+    def probe_a_failed_job(self):
+        head = self.twin()                                                      # the twin guard fails the tier
+        text = self.probe(workflow("road.yml"), "road", 'echo "PROBE needs=$NEEDS" >> "$GITHUB_STEP_SUMMARY"', env={"NEEDS": NEEDS_JSON})
+        r = through(text, self, "pull_request_target", self.pr(head))
+        needs = json.loads(self.probed(r, "road")["needs"])
+        self.assertEqual(needs["tier"], {"result": "failure", "outputs": r.jobs["tier"][1]})
+        self.assertEqual(needs["tier"]["outputs"]["run_attack"], "true")        # it asks for the attack ...
+        self.assertEqual((needs["attack"]["result"], needs["approval"]["result"], list(r.jobs)), ("skipped", "skipped", ["tier", "road"]))
+
+    def probe_githubs_default_variables(self):
+        text = self.probe(workflow("road.yml"), "road", 'echo "PROBE given=${GITHUB_WORKSPACE:-}${GITHUB_SHA:-}${GITHUB_ENV:-}${GITHUB_PATH:-}${CI:-}" '
+                          '>> "$GITHUB_STEP_SUMMARY"')
+        self.assertEqual(self.probed(through(text, self, "pull_request_target", self.pr(self.served_head())), "road"), {"given": ""})
+
+    def test_W53_everything_a_step_can_read_or_reach_is_what_github_gives_it_or_a_named_limit(self):
+        """#1114's cure round: one row for each thing a step can read or reach; each row with a probe is witnessed on its
+        own run of the harness, from a fresh fixture."""
+        self.assertEqual(len(self.FAMILY), 13)
+        for thing, _github, _harness, verdict, probe in self.FAMILY:
+            if probe is None:
+                self.assertTrue(verdict.startswith("not modelled"), thing)
+                continue
+            with self.subTest(thing=thing):
+                self.setUp()                                                    # a fresh fixture for each row
+                getattr(self, probe)()
 
 
 class Weekly(unittest.TestCase):

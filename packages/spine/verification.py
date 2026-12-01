@@ -178,6 +178,7 @@ three happen.
 from __future__ import annotations
 
 import json
+from typing import Any, NamedTuple
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import _literal, commit_action
@@ -203,6 +204,38 @@ RIDE_BACK_CLASS = "reporter_ride_back"
 #: that never named one.
 ROUTING_LITERALS: tuple[str, ...] = (
     _literal("routing_success"), _literal("routing_exception"))
+
+
+class WalkFacts(NamedTuple):
+    """The routing walk's three facts, as its seal carries them."""
+    reached: Any
+    unknown_entities: Any
+    graph_release: Any
+
+
+def walk_facts(cur, tenant_id: str, card_id: str) -> WalkFacts | None:
+    """The card's newest WALK seal's three facts, from ONE row, or None.
+
+    A walk seal is a routing seal (`ROUTING_LITERALS`) carrying the key
+    `reached`: every branch of `route/apply.py::route_card` seals it, and
+    `override` (the human's `manual_route`, the same `route.resolved` word)
+    seals none of the walk's facts, so the newest routing seal alone would
+    be the override's and name no place (issue 1094). The test is the
+    key's PRESENCE: a walk that recognised no place seals `reached: []`,
+    and its unknowns and its release still count. Newest by 0096's order.
+    Nothing else of the payload is returned: `implicated_scope`, the path
+    and the owner stay in the sealed record (apply.py, W6-3). The work
+    order's packet (`workorder/store.py::compose_packet`) and the
+    reporter's place (`ride_back._place_of`) both read this."""
+    cur.execute(
+        "SELECT payload->'reached', payload->'unknown_entities', "
+        "payload->'graph_release' FROM spine.event_staging "
+        "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
+        "AND payload ? 'reached' "
+        "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+        (tenant_id, card_id, list(ROUTING_LITERALS)))
+    row = cur.fetchone()
+    return WalkFacts(*row) if row else None
 
 
 def leaf_and_class(cur, tenant_id: str, card_id: str

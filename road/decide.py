@@ -34,6 +34,38 @@ the guard cannot run. It is here because this file is read from main: a change c
 it. Under the other events (checks.yml, where the change's own road/ may run) it does not fail: road/check-fast
 holds the same check there, and on a push to main or a merge group it would only repeat what `road` decided.
 
+WHAT LANDS (rule 1, #1114), under pull_request_target only (P1): on `pull_request`, `merge_group` and `push` `plan`
+runs no `git merge-base --all` and no `merge-tree`, and its outputs and words are unchanged. What lands is git's merge
+of the head H onto main's tip B (`--base`, the tier job's checkout), not the pull request's own files; main may have
+moved, renamed or deleted a file after the branch was cut, and the merge then changes a path the code-owner rule, the
+approval job and the attack never saw. So:
+  P2  `git merge-base --all B H` must print exactly one commit, `start`; more than one: the two-bases paragraph; none
+      (unrelated histories): the could-not-compute paragraph. Each exits 1.
+  P3  O, the pull request's own files: road/tier.py `read_changes_git(start, H)` (no renames), as the tier reads them.
+  P4  T, the tree that lands: `merged_tree(repo, base, head)`, the one function that runs git's merge (part two's
+      binding calls it too). When B is an ancestor of H, T is H's tree and no merge runs. Otherwise `git -c
+      merge.renames=true -c merge.directoryRenames=conflict merge-tree --write-tree --no-messages B H`, in the job's
+      environment less every GIT_CONFIG* variable and with GIT_CONFIG_NOSYSTEM=1 and GIT_CONFIG_GLOBAL=/dev/null: exit
+      0 gives the tree on its first line, exit 1 a conflict, anything else an error. The repository's own
+      configuration stays (the checkout writes it; a change cannot). The blobs the merge needs are fetched by git on
+      demand with the tier job's kept read-only credentials.
+  P5  L, what lands: `read_changes_git(B, T)`.
+  P6  Rule 1 holds when every path of L is, byte for byte, a path of O. Statuses are not compared, and a path of L that
+      asks for nothing is held to the same rule: any edit of a file main moved, renamed or deleted is refused.
+  P7  When it holds, exactly one summary line is added, the landing line: "What lands: this head merged onto main's tip
+      `B` is tree `T` (git `<version>`), and every path it changes is one of this pull request's own files." (B and T
+      in full; the version is `git --version` less its first two words). Everything else is as before this change.
+  P8  When it does not, `plan` writes the same outputs (O's flags), prints the refusal paragraph naming each path of L
+      that is not in O (a path the map, `tier.load_map()` beside this program, classes WALL-FOUNDER by its rule, as
+      `<founder's path: GLOB>`; a name `measure` refuses by its place, "path k of n of what lands"), and exits 1.
+  P9  A conflict: the conflict paragraph; exit 1.
+  P10 An error (of the merge, a diff, a rev-parse or `git --version`): the could-not-compute paragraph, which prints
+      only the failing command's name and its exit code, or an exception's class, never any text from git; exit 1.
+  P11 Rule 1 and the founder's twin guard run independently, after the outputs are written; both refusals are printed.
+  P12 The flags are O's, as before; `run_attack` and `run_approval` are unchanged.
+Git's merge reads the contents of the files both sides changed, and of the candidates for a rename, as data (fetched
+with the tier job's read-only token), and runs none of them.
+
 THE VERDICT of a result job: it passes when the tier job succeeded and every NEEDED job's result is `success`.
 A job that was not needed counts as passed, whatever GitHub calls it. `founder` is not a job: GitHub asks for
 the founder through the code-owner file (his own paths, the law, the files that say who must approve); the flag is
@@ -80,6 +112,21 @@ UNNAMED_APPROVAL = ("no approver identity is named: the founder names one in roa
 OWN_APPROVAL = ("the named approver is the author of this pull request: no status counts, because nobody approves "
                 "what they made")
 WHO = "`founder` is asked by GitHub, through the code-owner file; `approval` is asked by this job."
+LANDS = ("What lands: this head merged onto main's tip `{b}` is tree `{t}` (git `{version}`), and every path it changes is "
+         "one of this pull request's own files.")
+OUTSIDE = ("**`road` fails:** what would land changes paths this pull request's own files do not name. Merged onto main's tip "
+           "`{b}` by git's own merge, its change lands at `{k}` path(s) outside its own files: {paths}. Main moved, renamed "
+           "or deleted a file after this branch was cut. Bring the branch up to date with main (merge main into it) and "
+           "push; `road` then judges the new head, whose own files name what lands.")
+CONFLICT = ("**`road` fails:** this head does not merge onto main's tip `{b}` by git's own merge (a conflict), so what "
+            "would land cannot be read. Bring the branch up to date with main and resolve the conflict; `road` judges "
+            "again on the new head.")
+TWO_BASES = ("**`road` fails:** this head and main's tip `{b}` have more than one merge base, so this pull request's own "
+             "files are not one list and rule 1 cannot be read. Bring the branch up to date with main (merge main into "
+             "it) and push; `road` judges again on the new head.")
+UNCOMPUTED = ("**`road` fails:** what would land could not be computed ({why}), so rule 1 was not read and `road` cannot "
+              "pass this head. Make `road` judge again (an edit of the description); if it fails again, report it on #1114 "
+              "with this run.")
 
 
 def plan(event, mode, flags):
@@ -238,6 +285,84 @@ def tier_flags(repo, base, head, tree=None):
                                     "the change carries the full weight", "reasons": {}}
 
 
+class _Failed(Exception):
+    """A git command of rule 1 that failed: only its name and its exit code are ever printed."""
+    def __init__(self, command, code):
+        super().__init__(f"`{command}` exited `{code}`")
+
+
+def _git(repo, *args, env=None):
+    """-> git's output, in `repo`; a failure raises _Failed with the command's name and code, and nothing git said."""
+    done = subprocess.run(["git", "-C", repo, *args], capture_output=True, env=env)
+    if done.returncode != 0:
+        raise _Failed(args[0] if not args[0].startswith("-") else "git " + args[0], done.returncode)
+    return done.stdout
+
+
+def merged_tree(repo, base, head):
+    """P4: the tree git's merge of `head` onto `base` gives, the one place this file runs git's merge (part two's binding
+    calls it too). -> ("tree", T), ("conflict", None) or ("error", "<command> exited <code>"). When `base` is an
+    ancestor of `head`, T is the head's tree and no merge runs. Otherwise the merge runs with renames on and a renamed
+    folder a conflict, pinned, in the job's environment less every GIT_CONFIG* variable and with no system or global
+    configuration; the repository's own stays (the checkout writes it)."""
+    up = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", base, head], capture_output=True)
+    if up.returncode == 0:
+        done = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options", head + "^{tree}"],
+                              capture_output=True, text=True)
+        return ("tree", done.stdout.strip()) if done.returncode == 0 else ("error", f"rev-parse exited {done.returncode}")
+    if up.returncode != 1:
+        return "error", f"merge-base exited {up.returncode}"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG")}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null")
+    done = subprocess.run(["git", "-C", repo, "-c", "merge.renames=true", "-c", "merge.directoryRenames=conflict",
+                           "merge-tree", "--write-tree", "--no-messages", base, head], capture_output=True, text=True, env=env)
+    if done.returncode == 0:
+        return "tree", done.stdout.split("\n", 1)[0]
+    if done.returncode == 1:
+        return "conflict", None
+    return "error", f"merge-tree exited {done.returncode}"
+
+
+def what_lands(repo, base, head):
+    """RULE 1 (#1114, P2 to P10): -> (holds, the landing line or the paragraph that refuses). O, the pull request's own
+    files, from the one merge base; T, git's merge of the head onto main's tip (`merged_tree`); L, main's tip to T. It
+    holds when every path of L is, byte for byte, a path of O. A path outside O is named through `shown`, a founder's
+    path by its rule in the map beside this program, a name the map's `measure` refuses by its place."""
+    try:
+        b = _git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", base + "^{commit}").decode().strip()
+        h = _git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", head + "^{commit}").decode().strip()
+        bases = _git(repo, "merge-base", "--all", b, h).decode().split()
+        if len(bases) != 1:
+            return False, TWO_BASES.format(b=b) if bases else UNCOMPUTED.format(why="`merge-base` exited `1`")
+        own = {path for _status, path in tier.read_changes_git(bases[0], h, repo)}
+        kind, t = merged_tree(repo, b, h)
+        if kind == "conflict":
+            return False, CONFLICT.format(b=b)
+        if kind == "error":
+            command, code = t.rsplit(" exited ", 1)
+            return False, UNCOMPUTED.format(why=f"`{command}` exited `{code}`")
+        lands = tier.read_changes_git(b, t, repo)
+        version = _git(repo, "--version").decode().strip().split(" ", 2)[2]
+        m, named = tier.load_map(), []
+        outside = [(k, path) for k, (_status, path) in enumerate(lands, 1) if path not in own]
+        for k, path in outside:
+            try:
+                klass, rule, _needs = tier.measure(path, m)
+            except tier.PortableNameError:  # a name it cannot judge, or one a clone cannot write: by its place
+                named.append(f"path {k} of {len(lands)} of what lands")
+                continue
+            named.append(f"`<founder's path: {shown(rule['glob'])}>`" if klass == "WALL-FOUNDER" else f"`{shown(path)}`")
+    except _Failed as e:
+        return False, UNCOMPUTED.format(why=str(e))
+    except subprocess.CalledProcessError as e:  # a diff of road/tier.py's
+        return False, UNCOMPUTED.format(why=f"`{e.cmd[3] if len(e.cmd) > 3 else 'git'}` exited `{e.returncode}`")
+    except Exception as e:  # anything else: its class alone
+        return False, UNCOMPUTED.format(why=f"`{type(e).__name__}`")
+    if outside:
+        return False, OUTSIDE.format(b=b, k=len(outside), paths=", ".join(named))
+    return True, LANDS.format(b=b, t=t, version=shown(version))
+
+
 def _say(text, key="GITHUB_STEP_SUMMARY"):
     print(text)
     if os.environ.get(key):
@@ -264,7 +389,7 @@ def cmd_plan(a):
              "`approval` job: an approver's status on the head commit (APPROVAL.md)." + unbound]
     if not a.tree:
         text.append("`suite` is by the paths' classes alone here: checks.yml also reads which files the tests name.")
-    blind = []
+    blind, lands = [], True
     if a.event == "pull_request_target":  # road.yml, read from main: the guard no change can alter (see the header)
         try:
             blind = unseen(a.repo or ".", a.base, a.head)
@@ -277,8 +402,10 @@ def cmd_plan(a):
                          "that asks for the founder stands (another letter case or Unicode form): " + ", ".join(blind)
                          + ". GitHub would not ask him for them, and `road` does not read his review. Spell each as "
                          "road/path_map.toml spells it."]
+        lands, said = what_lands(a.repo or ".", a.base, a.head)  # rule 1 (#1114), beside the guard: see the header
+        text += [said] if lands else ["", said]
     _say("\n".join(text))
-    return 1 if blind or blind is None else 0
+    return 1 if blind or blind is None or not lands else 0
 
 
 def cmd_attack(a):
