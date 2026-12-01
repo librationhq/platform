@@ -2,7 +2,8 @@
 """road/suite.py: the Python suite as the road runs it: found by program, dealt by measured seconds, run in groups.
 
     suite.py list    --tree T [--no-database] [--job K/N [--workers W]]   the module names, one per line
-    suite.py run     --tree T --job K/N [--workers W]       job K of N: W processes at once, every module timed
+    suite.py run     --tree T --job K/N [--workers W] [--receipt-dir DIR]   job K of N: W processes at once, every module
+                                                            timed; optionally a receipt of outer test failures
     suite.py fixed   --tree T                               the oracle's own rows that need a database, once
     suite.py image   --tree T                               the test database's image, as the test helper names it
     suite.py weights [--tree T] FILE...                     rewrite road/suite_weights.tsv from runs' output
@@ -21,11 +22,16 @@ given); with `--no-database` the deal is still over every module, and the job's 
 `run` deals N x W groups and job K takes the K-th W of them, one process each, each with its own database
 (SPINE_TEST_WORKER 1..W): the heaviest groups share a job, since a job lasts as long as its heaviest group.
 W is given, never read from the machine, so every job of a run cuts the same deal.
+Each process times each module at its own boundary: the module is loaded and run as its own top-level suite, so
+its import, fixtures, tests and teardowns are its seconds, and never the next module's set-up.
 `run` prints one line `ROAD-SECONDS<TAB>module<TAB>seconds<TAB>tests` per module; `weights` reads those lines, only as
 `run` prints them (a line that anything precedes, such as a test process's echo prefix `[k] `, sets no weight), and
 rewrites the file, so the file is always a program's output. `weights --tree <a checkout of C>` drops the modules C
 lacks and writes the line `# measured for C`, C read with git from that checkout's HEAD; without --tree a rewrite
 that reads no measurement keeps the header byte for byte, and one that reads measurements writes no such line.
+A receipt (`--receipt-dir`) uses a new directory with one metadata file per worker, written by the outer runner of
+road/unittest_receipt.py, which then times each module at the same boundary. The human log shows typed outer test
+results and failure locations. Raw test output stays out of the receipt and log.
 
 `image`: a job that runs database tests pulls that image once before any test. One module
 (`test_migration_release`) only inspects the image and fails when no earlier module of its job has pulled it.
@@ -33,6 +39,9 @@ that reads no measurement keeps the header byte for byte, and one that reads mea
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
 import argparse, ast, concurrent.futures, json, math, os, re, runpy, shlex, statistics, subprocess, sys, tempfile, time
+
+from contextlib import nullcontext
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
@@ -132,47 +141,64 @@ def job(text):
     return int(k), int(n)
 
 
-def _run_group(timing_fd, modules):
+def receipt_writer():
+    """The receipt writer, imported only for a run that asks for a receipt: without one, this file needs no
+    sibling (the native runner's workload stages it alone)."""
+    if __package__:
+        from . import unittest_receipt
+    else:
+        import unittest_receipt
+    return unittest_receipt
+
+
+def _run_group(timing_fd, modules, receipt=None):
     """Run each module as its own timed top-level unittest suite in one worker process, writing one
-    JSON line [module, seconds, tests] per module to `timing_fd` (never mixed with test output)."""
+    JSON line [module, seconds, tests] per module to `timing_fd` (never mixed with test output).
+    receipt: the worker's receipt file, or None. With one, road/unittest_receipt.py's outer runner runs the same
+    groups (its loader, its fixture boundaries, its result), and this process exits as that runner does."""
     import unittest
 
+    writer = receipt_writer() if receipt is not None else None  # main's copy, read while this folder is on the path
     if sys.path and os.path.realpath(sys.path[0]) == os.path.realpath(HERE):
         sys.path[0] = os.getcwd()
     else:
         sys.path.insert(0, os.getcwd())
-    sys.argv = ["unittest", "-v", *(f"{PKG}.{m}" for m in modules)]
+    names = [f"{PKG}.{m}" for m in modules]
+    sys.argv = ["unittest", "-v", *names]
 
-    class GroupSuite(unittest.TestSuite):
-        def __init__(self, names, loader, stream):
-            super().__init__()
-            self._names = names
-            self._loader = loader
-            self._stream = stream
+    def group(loader, stream):
+        """One suite that loads each module only when its turn comes and runs it as its own top-level suite, in
+        the loader's own suite class (the receipt's, which records each fixture boundary, when there is one)."""
+        base = loader.suiteClass
 
-        def run(self, result, debug=False):
-            for module in self._names:
-                if result.shouldStop:
-                    break
-                started = time.monotonic()
-                tests_before = result.testsRun
-                try:
-                    loaded = self._loader.loadTestsFromName(f"{PKG}.{module}")
-                    unittest.TestSuite([loaded]).run(result, debug=debug)
-                finally:
-                    if getattr(result, "_testRunEntered", False):
-                        self._tearDownPreviousClass(None, result)
-                        self._handleModuleTearDown(result)
-                        result._testRunEntered = False
-                    result._previousTestClass = None
-                    result._moduleSetUpFailed = False
-                    self._stream.write(json.dumps([module, time.monotonic() - started,
-                                                   result.testsRun - tests_before]) + "\n")
-                    self._stream.flush()
-            return result
+        class GroupSuite(base):
+            def run(self, result, debug=False):
+                for module in modules:
+                    if result.shouldStop:
+                        break
+                    started = time.monotonic()
+                    tests_before = result.testsRun
+                    try:
+                        loaded = loader.loadTestsFromName(f"{PKG}.{module}")
+                        base([loaded]).run(result, debug=debug)
+                    finally:
+                        if getattr(result, "_testRunEntered", False):
+                            self._tearDownPreviousClass(None, result)
+                            self._handleModuleTearDown(result)
+                            result._testRunEntered = False
+                        result._previousTestClass = None
+                        result._moduleSetUpFailed = False
+                        stream.write(json.dumps([module, time.monotonic() - started,
+                                                 result.testsRun - tests_before]) + "\n")
+                        stream.flush()
+                return result
+
+        return GroupSuite()
 
     with os.fdopen(timing_fd, "w", encoding="utf-8") as stream:
-        result = unittest.TextTestRunner(verbosity=2).run(GroupSuite(modules, unittest.TestLoader(), stream))
+        if writer is not None:  # unittest.main inside: it exits with the outer runner's code
+            writer.run(receipt, ["-v", *names], group=lambda loader: group(loader, stream))
+        result = unittest.TextTestRunner(verbosity=2).run(group(unittest.TestLoader(), stream))
     if not result.wasSuccessful():
         return 1
     if result.testsRun == 0 and not result.skipped:
@@ -180,27 +206,44 @@ def _run_group(timing_fd, modules):
     return 0
 
 
-def run_group(tree, modules, worker=1, echo=""):
+def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
     """One process runs the group. -> (exit code, tests run, {module: [seconds, tests]}, the lines that matter).
     Seconds: each module's own wall-clock duration (import, module/class fixtures, tests, and teardowns).
-    echo: what to print before each of its lines, or None to print none."""
+    echo: what to print before each human log line, or None to print none.
+    receipt_dir: a Path to the job's receipt directory, or None."""
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker), PYTHONUNBUFFERED="1")
     per, ran, kept = {m: [0.0, 0] for m in modules}, 0, []
+    receipt = writer = None
+    if receipt_dir is not None:
+        writer = receipt_writer()
+        receipt = receipt_dir / f"worker-{worker}.jsonl"
+        writer.begin(receipt, worker, [f"{PKG}.{m}" for m in modules])
     with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as timing:
+        command = [sys.executable, os.path.abspath(__file__), "_run", str(timing.fileno())]
+        if receipt is not None:
+            command += ["--receipt", str(receipt)]
         proc = subprocess.Popen(
-            [sys.executable, os.path.abspath(__file__), "_run", str(timing.fileno()), *modules],
+            [*command, *modules],
             cwd=tree, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
             pass_fds=(timing.fileno(),),
         )
-        for line in (stream := proc.stdout):
-            if found := _RAN.match(line):
-                ran = int(found.group(1))
-            if echo is not None:
-                sys.stdout.write(echo + line)
-            if line.startswith(("FAIL: ", "ERROR: ", "Ran ", "FAILED", "OK")):
-                kept.append(line.rstrip("\n"))
-        stream.close()
-        code = proc.wait()
+        with (receipt.open("rb") if receipt is not None and echo is not None else nullcontext()) as progress:
+            for line in (stream := proc.stdout):
+                if found := _RAN.match(line):
+                    ran = int(found.group(1))
+                if echo is not None:
+                    if progress is not None:
+                        for observed in writer.log_lines(progress):
+                            print(echo + observed, flush=True)
+                    else:
+                        sys.stdout.write(echo + line)
+                if line.startswith(("FAIL: ", "ERROR: ", "Ran ", "FAILED", "OK")):
+                    kept.append(line.rstrip("\n"))
+            stream.close()
+            code = proc.wait()
+            if progress is not None:
+                for observed in writer.log_lines(progress):
+                    print(echo + observed, flush=True)
         timing.seek(0)
         for raw in timing:
             try:
@@ -212,19 +255,29 @@ def run_group(tree, modules, worker=1, echo=""):
                     and math.isfinite(entry[1]) and entry[1] >= 0
                     and type(entry[2]) is int and entry[2] >= 0):
                 per[entry[0]] = [float(entry[1]), entry[2]]
+    if receipt is not None:
+        ran = writer.finish(receipt, code)
     return code, ran, per, kept
 
 
-def cmd_run(tree, text, workers=1):
+def cmd_run(tree, text, workers=1, receipt_dir=None):
+    started_at = int(time.time())
     k, n = job(text)
     mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers) if g]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
+    if receipt_dir is not None:
+        receipt_dir = Path(receipt_dir).resolve()
+        lanes = [(w, [f"{PKG}.{m}" for m in group]) for w, group in enumerate(mine, 1)]
+        receipt_writer().prepare(receipt_dir, lanes, started_at)
     for w, g in enumerate(mine, 1):
         print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} modules: {' '.join(g)}", flush=True)
     started = time.monotonic()
     with concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
-        done = list(pool.map(lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] "), enumerate(mine, 1)))
+        done = list(pool.map(
+            lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] ", receipt_dir=receipt_dir),
+            enumerate(mine, 1),
+        ))
     for g, (_code, _ran, per, _kept) in zip(mine, done):
         for m in g:
             print(f"{MARK}\t{m}\t{per[m][0]:.1f}\t{per[m][1]}")
@@ -335,8 +388,11 @@ def main(argv=None):
     ap.add_argument("verb", choices=("list", "run", "fixed", "image", "weights"))
     ap.add_argument("--tree"); ap.add_argument("--job"); ap.add_argument("--no-database", action="store_true")
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--receipt-dir", help="new directory for outer unittest failure receipts (run only)")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args(argv)
+    if a.receipt_dir is not None and a.verb != "run":
+        ap.error("--receipt-dir is for run")
     if a.verb == "weights":
         return cmd_weights(a.tree, a.files)
     if not a.tree:
@@ -344,7 +400,7 @@ def main(argv=None):
     if a.workers < 1:
         ap.error("--workers is 1 or more")
     if a.verb == "run":
-        return cmd_run(a.tree, a.job or "1/1", a.workers)
+        return cmd_run(a.tree, a.job or "1/1", a.workers, a.receipt_dir)
     if a.verb == "image":
         print(image(a.tree))
         return 0
@@ -363,6 +419,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) >= 3 and sys.argv[1] == "_run":
-        sys.exit(_run_group(int(sys.argv[2]), sys.argv[3:]))
+    if len(sys.argv) >= 3 and sys.argv[1] == "_run":  # one worker process: _run FD [--receipt FILE] MODULE...
+        rest, receipt = sys.argv[3:], None
+        if rest[:1] == ["--receipt"]:
+            receipt, rest = rest[1], rest[2:]
+        sys.exit(_run_group(int(sys.argv[2]), rest, receipt))
     sys.exit(main())
