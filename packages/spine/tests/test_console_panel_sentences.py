@@ -94,12 +94,9 @@
 #     tooth 1 and its marker**, which is why a row invisible to the scan is
 #     a stated cost and not a hole: a hand re-wording any of them still goes
 #     red, by name.
-#   * prose in an attribute other than `aria-label`, `said` and `tier` (a
-#     `title`, a `placeholder`, an `alt`) — none exist on these surfaces
-#     today, and one added tomorrow is invisible here. `said`/`tier` were
-#     added at A44 because `<Entry>`'s props are where row 1's whole sentence
-#     lives, and without the arm the most careful row on that sheet would
-#     have ratified UNGUARDED.
+#   * prose passed through an unrecognised component prop. The scan covers
+#     direct text attributes and the evidence component's `said` and `tier`
+#     props. A44 row 1 needs the latter because its wording lives on `<Entry>`.
 #   * `web/src/console/Entry.tsx`, a third file no bound opens. Two of its
 #     three minted strings are DRAWN L382 verbatim and minted by the
 #     component so no caller can drop a signal; the `withheld · ` prefix
@@ -121,11 +118,13 @@
 # The residual is the reason tooth 4 is *bounded totality* and not
 # *totality*. Named, not claimed closed.
 #
-# No container, no network, stdlib only — it costs its shard nothing and
-# rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
-# with zero edits to `evals/`, exactly as `test_console_lexicon.py` does.
+# No container or network. The placement check uses the installed web
+# toolchain to read JSX. This module uses the normal test discovery.
+from collections import Counter
+import json
 import pathlib
 import re
+import subprocess
 import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
@@ -339,6 +338,14 @@ def console_surfaces() -> list[str]:
 def ruled_surfaces() -> list[str]:
     """The derived subject minus the named exemptions."""
     return [n for n in console_surfaces() if n not in UNRULED_SURFACES]
+
+
+def _placement_surfaces() -> list[str]:
+    """Every non-test console component under CONSOLE (top-level and nested)
+    scanned by the placement check for misplaced ratified wording."""
+    return sorted(path.relative_to(CONSOLE).as_posix()
+                  for path in CONSOLE.rglob("*.tsx")
+                  if not path.name.endswith((".test.tsx", ".spec.tsx")))
 
 #: His cites, one per sitting, each answering to its OWN §11 register row.
 #: Matched as a SHAPE below rather than pinned to one date, for the same
@@ -802,12 +809,9 @@ _COMMENTS = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
 #: generic, and the scan reports `useState` calls as prose — a guard crying
 #: about the machinery is one whose next reader loosens it.
 _JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
-#: The literal forms the sheets named, plus `aria-label` — the first of the
-#: THREE attributes that carry prose on these surfaces (`said` and `tier`
-#: joined it at A44, through `_PROP` below).
+#: Direct error and refusal literals in the panel handlers.
 _LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
-                      r"""|setRefused\(\s*(['"`])(.+?)\3"""
-                      r"""|aria-label=(")(.+?)\5""", re.S)
+                      r"""|setRefused\(\s*(['"`])(.+?)\3""", re.S)
 #: **THE JSX-ATTRIBUTE ARM (A44).** `<Entry>` carries prose in its `said` and
 #: `tier` props — a plain string on the withheld variant, template literals
 #: (one of them a TERNARY holding two) on the delivery rungs. Row 1 of the
@@ -815,8 +819,11 @@ _LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
 #: carefully measured row on that sheet would have ratified UNGUARDED, which
 #: is the exact failure tooth 4 exists to prevent. The value region tolerates
 #: one level of brace nesting, because `${…}` interpolations are exactly that.
-_PROP = re.compile(r"\b(?:said|tier)=(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
-                   re.S)
+_TEXT_ATTRIBUTES = ("said", "tier", "title", "placeholder", "alt", "label",
+                    "aria-description", "aria-label", "aria-roledescription", "aria-valuetext")
+_PROP = re.compile(
+    r"(?<![\w-])(?:" + "|".join(_TEXT_ATTRIBUTES) +
+    r""")\s*=\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}|"[^"]*"|'[^']*')""", re.S)
 #: Every string or template literal inside such a region.
 _PROP_LITERAL = re.compile(r"(['\"`])(.+?)\1", re.S)
 #: An expression container with no string in it is machinery, never prose:
@@ -927,7 +934,7 @@ def human_strings(text: str) -> list[str]:
              for m in _JSX_TEXT.finditer(block)]
     # The literal forms are read over the WHOLE body: `new Error(…)` and
     # `setRefused(…)` live in the async handlers, never inside a render.
-    found += [m.group(2) or m.group(4) or m.group(6)
+    found += [m.group(2) or m.group(4)
               for m in _LITERAL.finditer(body)]
     # …and the prose that rides a JSX ATTRIBUTE rather than a text node.
     found += [lit.group(2) for prop in _PROP.finditer(body)
@@ -1323,6 +1330,51 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             [], sorted(set(UNRULED_SURFACES) - derived),
             "UNRULED_SURFACES names a console surface the tree no longer "
             "has; delete the entry rather than leaving it to be inherited")
+
+    def test_a_ratified_sentence_cannot_be_planted_on_another_screen(self):
+        jsx_space = re.compile(r"""^(?:\{\s*(['"])\s+\1\s*\}\s*)+""")
+
+        def wording(fragment: str) -> str:
+            # A JSX space after a bold lead is immaterial to placement.
+            return jsx_space.sub("", fragment)
+
+        allowed = {name: {wording(fragment) for fragment in fragments}
+                   for name, fragments in surface_fragments().items()}
+        protected = {fragment for fragments in allowed.values() for fragment in fragments
+                     if re.search(r"[A-Za-z]{3,}", fragment)}
+        # Existing authored occurrences measured at 13521ff9 on 2026-11-22.
+        # The allowance follows each existing surface and is based on
+        # occurrences in its source, including five distinct Dispatch holds.
+        no_record = "the read answered with no record"
+        hold = "The hold is the weight."
+        existing_shared = {
+            SHELL: {"Reason": 1},
+            "Dispatch.tsx": {no_record: 1, hold: 5},
+            "Holds.tsx": {no_record: 1, hold: 1},
+            "Ledger.tsx": {no_record: 1},
+            "Storm.tsx": {no_record: 1},
+        }
+        sources = {where: source(where) for where in _placement_surfaces()}
+        parser = pathlib.Path(__file__).with_name("console_panel_text.cjs")
+        read = subprocess.run(
+            ["node", str(parser)], input=json.dumps({
+                "sources": sources,
+                "protectedWords": sorted(protected),
+                "attributes": _TEXT_ATTRIBUTES,
+            }), capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(read.returncode, 0, read.stderr)
+        visible = json.loads(read.stdout)
+        self.assertEqual(set(sources), set(visible))
+        for where, text in sources.items():
+            foreign = protected - allowed.get(where, set())
+            shared = existing_shared.get(where, {})
+            # Preserve exact source-shaped checks for dynamic fragments. A
+            # shared phrase's count comes only from the JSX-aware reader.
+            fragments = {wording(fragment) for fragment in human_strings(text)} - shared.keys()
+            planted = (Counter(visible[where]) - Counter(shared)).keys() | fragments
+            self.assertEqual([], sorted(foreign & planted),
+                             f"{where} repeats wording ruled for another surface")
 
     def test_pending_LateDisposition_words_match_the_exact_docket(self):
         """Pending words stay bounded; this supplies no ratification cite."""
