@@ -216,13 +216,8 @@ class NewWriterOldSchemaTwoSeams(unittest.TestCase):
         with cls.conn.cursor() as cur:
             cur.execute(guard)
 
-    @unittest.expectedFailure
     def test_O4_a_STRANDED_text_beside_NO_EMAIL_is_still_followed_up(self):
-        """EXPECTED_FAILURE: #891 (owner: SMS-1, #512): with the new writer on 0130's schema the reconcile's `outcome_ambiguous → dispatched` on SMS is refused every beat and the row is never resent; the round-one cure reads that ambiguous row as live for as long as her notice is in effect, so a person with no email on file, whom the suppression road still followed up on round one's head, is now never tasked either
-        EXPECTED_FAILURE_PATH: packages/spine/notify/send.py
-        EXPECTED_FAILURE_PATH: db/migrations/0144_a_providers_accept_is_dispatched.sql
-
-        OPEN, #891's condition (code and migration out of step). On a
+        """OPEN, #891's condition (code and migration out of step). On a
         two-seam beat Ola, who has no email on file, is texted; the transport
         dies after the bytes left and the provider's list holds the send.
         Beats run past the reconciliation window and the SMS window.
