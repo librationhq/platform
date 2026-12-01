@@ -210,6 +210,122 @@ class Suite(Tmp):
         self.assertRaises(SystemExit, suite.job, "9/8")
         self.assertRaises(SystemExit, suite.job, "0/8")
 
+    def test_noisy_setup_and_teardown_are_attributed_to_their_own_module_and_weights(self):
+        # Reproduces the db_util startup-before-first-test-line bleed (#564 on #1186), plus
+        # tearDownClass attribution, fake module-name stdout lines, single-shot fixtures, and weights refresh.
+        lifecycle = os.path.join(self.dir, "lifecycle.log")
+        tree = self.make(
+            test_first=f"""
+                import pathlib, sys, unittest
+                LOG = pathlib.Path({lifecycle!r})
+                def setUpModule(): LOG.open("a").write("m1:setUpModule\\n")
+                def tearDownModule(): LOG.open("a").write("m1:tearDownModule\\n")
+                class A(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls): LOG.open("a").write("m1:setUpClass\\n")
+                    @classmethod
+                    def tearDownClass(cls): LOG.open("a").write("m1:tearDownClass\\n")
+                    def test_fast_with_deceptive_output(self):
+                        print("fake (packages.spine.tests.test_second.B.test_db) ... ok", flush=True)
+                        self.assertNotIn({HERE!r}, [os.path.abspath(p) for p in sys.path] if (os := __import__('os')) else [])
+                """,
+            test_second=f"""
+                import pathlib, sys, time, unittest
+                LOG = pathlib.Path({lifecycle!r})
+                def setUpModule(): LOG.open("a").write("m2:setUpModule\\n")
+                def tearDownModule(): LOG.open("a").write("m2:tearDownModule\\n")
+                class B(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        LOG.open("a").write("m2:setUpClass\\n")
+                        print("db_util: starting test postgres container", flush=True)
+                        time.sleep(0.20)
+                        print("db_util: applying migrations to template", file=sys.stderr, flush=True)
+                        time.sleep(0.15)
+                        print("db_util: database ready", flush=True)
+                    @classmethod
+                    def tearDownClass(cls): LOG.open("a").write("m2:tearDownClass\\n")
+                    def test_db(self): pass
+                """,
+            test_third="""
+                import time, unittest
+                class C(unittest.TestCase):
+                    @classmethod
+                    def tearDownClass(cls):
+                        print("cleaning up fixture", flush=True)
+                        time.sleep(0.30)
+                    def test_fast_body(self): pass
+                """,
+            test_fourth="""
+                import unittest
+                class D(unittest.TestCase):
+                    def test_instant(self): pass
+                """)
+        order = ["test_first", "test_second", "test_third", "test_fourth"]
+        code, ran, per, _kept = suite.run_group(tree, order, worker=3, echo=None)
+        self.assertEqual((code, ran), (0, 4))
+        self.assertEqual([per[m][1] for m in order], [1, 1, 1, 1])
+        self.assertLess(per["test_first"][0], 0.15, per)
+        self.assertGreaterEqual(per["test_second"][0], 0.30, per)
+        self.assertGreaterEqual(per["test_third"][0], 0.25, per)
+        self.assertLess(per["test_fourth"][0], 0.15, per)
+        with open(lifecycle, encoding="utf-8") as fh:
+            events = fh.read().splitlines()
+        self.assertEqual(events, [
+            "m1:setUpModule", "m1:setUpClass", "m1:tearDownClass", "m1:tearDownModule",
+            "m2:setUpModule", "m2:setUpClass", "m2:tearDownClass", "m2:tearDownModule",
+        ])
+
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
+            "test_first\t10.0\ntest_second\t9.0\ntest_third\t8.0\ntest_fourth\t7.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.cmd_run(tree, "1/1", workers=1), 0)
+        log = put(self.dir, "suite.log", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()):
+            suite.cmd_weights(None, [log])
+        measured = suite.read_weights()
+        self.assertLessEqual(measured["test_first"], 0.2, measured)
+        self.assertGreaterEqual(measured["test_second"], 0.3, measured)
+        self.assertGreaterEqual(measured["test_third"], 0.2, measured)
+        self.assertLessEqual(measured["test_fourth"], 0.2, measured)
+
+    def test_first_module_noisy_setup_and_setup_class_error_keep_their_own_duration(self):
+        tree = self.make(
+            test_noisy_first="""
+                import time, unittest
+                class First(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        print("db_util: booting container before first test line", flush=True)
+                        time.sleep(0.30)
+                        print("db_util: ready", flush=True)
+                    def test_ok(self): pass
+                """,
+            test_broken_setup="""
+                import time, unittest
+                class Broken(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        print("db_util: starting before failure", flush=True)
+                        time.sleep(0.30)
+                        raise RuntimeError("fictional db boot failure")
+                    def test_never_runs(self): pass
+                """,
+            test_after_broken="""
+                import unittest
+                class After(unittest.TestCase):
+                    def test_ok(self): pass
+                """)
+        order = ["test_noisy_first", "test_broken_setup", "test_after_broken"]
+        code, ran, per, kept = suite.run_group(tree, order, worker=4, echo=None)
+        self.assertEqual((code, ran), (1, 2))
+        self.assertEqual([per[m][1] for m in order], [1, 0, 1])
+        self.assertGreaterEqual(per["test_noisy_first"][0], 0.25, per)
+        self.assertGreaterEqual(per["test_broken_setup"][0], 0.25, per)
+        self.assertLess(per["test_after_broken"][0], 0.15, per)
+        self.assertTrue(any("ERROR: setUpClass" in line for line in kept), kept)
+
     def test_every_module_is_in_exactly_one_process_of_exactly_one_job(self):
         modules, weights = suite.discover(ROOT), suite.read_weights()
         for n, workers in ((8, 2), (8, 1), (3, 4)):
