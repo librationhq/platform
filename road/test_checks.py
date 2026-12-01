@@ -892,7 +892,8 @@ class Decide(Tmp):
         self.assertEqual(len(rows), 1 + len(decide.FLAGS))
         self.assertEqual({row.count("|") for row in rows}, {4})                 # no name closes a cell
         self.assertEqual([row.count("`") for row in rows[1:]], [6, 6, 0, 0, 0])  # nor a code span: three names, two flags
-        self.assertEqual(len(lines), 2 + 2 + 2 + len(decide.FLAGS) + 4 + 2)     # nothing added a line but the guard's two
+        self.assertEqual(len(lines), 2 + 2 + 2 + len(decide.FLAGS) + 4 + 2 + 1)  # nothing added a line but the guard's two
+        self.assertTrue(lines[-1].startswith("What lands: this head merged onto main's tip "), lines[-1])  # and #1114's one
         # the runner's OLDER command form, `##[name key=value;]data`, is read ANYWHERE in a line: no printed text holds `##[`
         older = "docs/e##[set-output name=run_attack;]false"
         self.assertEqual(scan.shown(older), "docs/e#\\x23[set-output name=run_attack;]false")
