@@ -264,7 +264,8 @@ class Suite(Tmp):
             """What `run` hands its processes, in order: `run_group` is replaced by a recorder."""
             seen = {}
 
-            def record(tree_, modules, worker=1, echo=""):
+            def record(tree_, modules, worker=1, echo="", receipt_dir=None):  # #883's cmd_run passes its receipt
+                self.assertIsNone(receipt_dir)
                 seen[worker] = list(modules)
                 return 0, 1, {m: [0.0, 1] for m in modules}, []
             with patch.object(suite, "run_group", record), contextlib.redirect_stdout(io.StringIO()):
