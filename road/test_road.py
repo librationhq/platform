@@ -339,9 +339,26 @@ class TheMap(unittest.TestCase):
         self.assertEqual(M["trust"], {"widening": False, "widen_after": 40, "narrow_for": 20,
                                       "since": "26aeddcf171f41c6f088bbb0d23c2dc4167eae81"})
         self.assertEqual(tier.LADDER_CLASSES, ("PRODUCT", "TEST"))  # FLOOR and the probes are never on the ladder
-        for r in M["rules"]:  # the reform retires the campaign's instruments, every one
-            if r["class"] == "INSTRUMENT":
-                self.assertTrue(r["retired"], r["glob"])
+        active = [r for r in M["rules"] if r["class"] == "INSTRUMENT" and not r["retired"]]
+        self.assertEqual([r["glob"] for r in active], ["ROUTINE_OPERATIONS.md", "ROUTINE_OPERATIONS.md/**"])
+        for rule in active:
+            self.assertTrue(rule["re"].flags & re.IGNORECASE, rule["glob"])
+
+    def test_routine_operations_always_uses_exact_head_review_and_suite(self):
+        routine = "ROUTINE_OPERATIONS.md"
+        self.assertEqual(tier.classify(routine, M)[0], "INSTRUMENT")
+        widened = {"PRODUCT": "AFTER", "TEST": "AFTER"}
+        for status in ("A", "M", "D"):
+            with self.subTest(status=status):
+                self.assertEqual(needs_of([(status, routine)], trust_states=widened), SA)
+        # Compare policy in memory. The actual checkout has only the canonical root file.
+        for spelling in (routine.lower(), routine.upper(), routine.title()):
+            self.assertEqual(tier.classify(spelling, M)[0], "INSTRUMENT")
+            self.assertEqual(needs_of([("A", spelling + "/notes.md")], trust_states=widened), SA)
+        self.assertEqual(tier.classify(routine + "/AGENTS.md", M)[0], "WALL-LAW")
+        mixed = [("M", routine), ("M", "OPERATIONS.md")]
+        self.assertEqual(needs_of(mixed, trust_states=widened), SAF)
+        self.assertEqual(tier.classify("docs/ROUTINE_OPERATIONS.md", M)[0], "PROSE")
 
     def test_the_widening_of_trust_is_switched_off_as_the_road_lands(self):
         """Locked, like the wall list: the switch of the law's section 5 is OFF in the map as it lands, and a

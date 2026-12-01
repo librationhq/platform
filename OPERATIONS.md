@@ -23,11 +23,16 @@ file. The agent's report is its pull request. It pushes its own branch early: no
 a session's scratch folder. (Where hold-close material is open to it, you push it, after your scan: the law,
 wall 7.)
 
+For an ordinary review, follow the founder's current model and effort ruling for the assigning harness.
+Name the requested model in the brief. Follow `REVIEW.md` for served-model evidence and for the one
+fallback assignment after `CANNOT JUDGE`.
+
 ## How many at once
 
 As many as the machine and the account carry, measured, not guessed: agents write code in their own clones and
 leave the heavy suite to CI. Measured in November 2026 on a 16 GB laptop: five agents at once, two of them with
 a database container. Measure again on a new machine and replace these two numbers and their date.
+As an account's limit nears, finish the reviews and merges in flight first and start no new maker.
 
 ## Your standing acts
 
@@ -49,9 +54,21 @@ a database container. Measure again on a new machine and replace these two numbe
   was asked, runner minutes. You add at most five lines, the open issues marked `wall` first. Bring it to him at
   once when a tripwire fired.
 Nothing else: everything outside those you decide, say, and proceed on, taking the choice that can be undone.
-A question to him carries the options, what each costs, and your ranked recommendation; his answer is kept in
-his own words, takes effect when recorded, and he may strike it after. If he is asked the same kind of question
-twice, the second time is a defect in this page or in the path map: fix it there.
+A question to him carries the options, what each costs, the most ambitious option even when you recommend
+against it, and your ranked recommendation. Record his answer in his own words. It takes effect when recorded,
+and he may strike it after. When the same kind of question reaches him twice, fix the routing in this page or
+the path map if the boundary is wrong, or the routine procedure below if the handoff is wrong.
+
+## Routine operating instructions
+
+Use [ROUTINE_OPERATIONS.md](ROUTINE_OPERATIONS.md) on main for reversible procedures that carry out choices
+already authorized by the law, this page and the reviewer's charge. Changes there go through a pull request
+with the full suite and an independent verdict on the exact head before merge.
+
+The routine file has no authority to change the law, product promises, model or evidence standards, deciding
+checks, approval, publication, access or ownership. Repository protection, spending, credentials and activation
+stay under the existing walls. Propose any reserved change in its keeper-owned source and obtain the required
+approval. Flag a routine instruction that crosses this boundary on its pull request and follow the protected source.
 
 ## The settings the walls rest on (the founder makes them; you only read them)
 
