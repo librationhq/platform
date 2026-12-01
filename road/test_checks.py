@@ -3520,13 +3520,16 @@ class RoadRun(Tmp):
                                  f"{sorted(tree.get('on') or {})}")
         found = tree["jobs"]
         kept = [Kept("GitHub's repository", self.work)]
-        run = tempfile.mkdtemp(dir=self.dir)    # this run's own: its origin and its call log, never another run's
+        run = tempfile.mkdtemp(dir=self.dir)    # this run's own: its origin, never another run's
         origin = os.path.join(run, "origin.git")
         git(self.dir, "clone", "-q", "--mirror", self.work, origin)
         git(origin, "config", "uploadpack.allowFilter", "true"); git(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
         kept.append(Kept("the run's origin", origin))
         tip = git(origin, "rev-parse", "refs/heads/main")
-        log = put(run, "gh-calls.log")
+        log = os.path.join(self.dir, "gh-calls.log")  # made anew for each run: an earlier run's file (or link) is removed
+        if os.path.lexists(log):
+            os.unlink(log)
+        put(self.dir, "gh-calls.log")
         ctx = {"github": {"event_name": event_name, "event": event, "repository": "o/r", "token": "fictional-token"}, "needs": {}}
         ran, refs, raw, here_of, runners, wrote = {}, {}, {}, {}, {}, {}
         answers, programs = dict(self.answers), dict(self.programs)  # held in memory; nothing a step writes is read back
