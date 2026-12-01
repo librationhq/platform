@@ -135,7 +135,24 @@ export type NoticeHold = {
   audience_idx: number
   state: string
 }
-export type TaskHold = { task_id: string; kind: string; opened_at: string }
+/** Issue 844: a notice sealed against a `last_inch_refused` follow-up —
+ *  `holds.py`'s `RefusedNotice`, rendered raw. */
+export type RefusedNotice = {
+  notice_id: string
+  code: string
+  people: number | null
+}
+/** `refused`, `holder` and `basis` are served for every task (empty or null
+ *  for every kind but `last_inch_refused`, issue 844) and OPTIONAL here,
+ *  because other console fixtures type this shape without them. */
+export type TaskHold = {
+  task_id: string
+  kind: string
+  opened_at: string
+  refused?: RefusedNotice[]
+  holder?: string | null
+  basis?: string | null
+}
 /** Ruling 118 (door 4613 A1): a notice holding a card whose protection
  *  reached nobody from resting — `holds.py`'s `RestHold`. Not rendered yet
  *  (its sentences are his to seat); read only so the calm cannot speak over
@@ -787,6 +804,28 @@ function TaskRow(
       <div className="escwho">{t.kind}</div>
       <div className="escmeta">
         <span className="mono">{t.task_id}</span>
+        {/* issue 844: each refused notice and the seat that holds the
+            follow-up, raw and in mono beside the task id, with no words —
+            their sentences are not seated. */}
+        {(t.refused ?? []).map((r) => (
+          <span key={`${r.notice_id} ${r.code}`}>
+            {' · '}<span className="mono">{r.notice_id}</span>
+            {' '}<span className="mono">{r.code}</span>
+            {r.people === null ? null
+              : <>{' '}<span className="mono">{r.people}</span></>}
+          </span>
+        ))}
+        {t.basis
+          ? (
+            <>
+              {' · '}
+              {t.holder
+                ? <><span className="mono">{t.holder}</span>{' '}</>
+                : null}
+              <span className="mono">{t.basis}</span>
+            </>
+          )
+          : null}
         {' · open '}
         <span className="mono">{age(t.opened_at)}</span>
       </div>

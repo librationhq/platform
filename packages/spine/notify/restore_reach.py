@@ -208,10 +208,14 @@ import logging
 
 from psycopg.pq import TransactionStatus
 
+from packages.spine.escalation import open_task
 from packages.spine.notify import owed
 from packages.spine.notify.cascade import OVERRIDES_QUIET
+from packages.spine.notify.living_audience import RECORD_LOCK_TIMEOUT
+from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.send import RESENDS_ON_AMBIGUITY
 from packages.spine.reasons import has_visible_character
+from packages.spine.statespec.model import TERMINALS
 from packages.spine.tenancy import assert_session_tenant
 
 _LOG = logging.getLogger(__name__)
@@ -245,6 +249,32 @@ class UnknownSuppressionReason(ValueError):
     The campus sweep catches only this known refusal shape and returns all
     candidate people on that notice as refused, without guessing a task.
     """
+
+
+#: **THE SWEEP'S REFUSALS, DECLARED ONCE (issue 844).** A notice the campus
+#: sweep refuses names a code from this tuple and nothing else: its signed
+#: audience cannot be read (only for a notice the clock ended); a
+#: suppression word nobody ruled; a need trace that cannot be read; a
+#: person the sealed traces cannot place (`UnclassifiablePerson`). Machine
+#: words, never `restore_reach_tasks` reason words (ruling 273): nothing is
+#: written for a refused person. Each arm takes its code from here, and the
+#: follow-up below is told the same code.
+REFUSAL_CODES = ("signed_audience_unreadable", "unknown_suppression_reason",
+                 "high_need_unreadable", "unclassifiable_person")
+(_UNREADABLE_AUDIENCE, _UNKNOWN_SUPPRESSION, _NEED_UNREADABLE,
+ _UNCLASSIFIABLE) = REFUSAL_CODES
+#: **WHO IS TOLD (issue 844).** Every notice the sweep refuses is a
+#: follow-up of this one kind on its card (`spine.escalation_tasks`), so the
+#: stale lane and the holds read list it, the page lane pages it after
+#: hours, the card reaches no terminal while it is open, and a named human
+#: answers it through the stale route. Its record is the seal the waiting
+#: clocks already use, `report.stale_escalated`.
+REFUSED_KIND = "last_inch_refused"
+_REFUSED_LITERAL = "report.stale_escalated"
+_REFUSED_ACTOR = {"type": "system_job", "ref": "notify.restore_reach"}
+#: The card bases on which the task carries no axis: 0115's
+#: `stale_blocks_terminals` refuses `stale_pending` there.
+_TERMINAL_BASES = frozenset(b.value for b in TERMINALS)
 
 #: The bar canon sets: `gateway-accepted-or-better` (ARCHITECTURE.md:803),
 #: spelled in the rungs 0070/0089 actually built.
@@ -639,7 +669,8 @@ def _obligation_survives(details, member_ref) -> bool:
 
 
 def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
-                     errors: list[dict] | None = None
+                     errors: list[dict] | None = None,
+                     refusals: list[dict] | None = None
                      ) -> list[dict]:
     """WHO IS STILL OWED THIS NOTICE — a read, and only a read.
 
@@ -694,6 +725,14 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
     output; a named-notice call raises. An unreadable need trace also
     refuses its candidates and records a notice-level error. Neither path
     opens a task with an invented person or high-need mark.
+
+    **AND EVERY REFUSED NOTICE IS HANDED ON (issue 844).** `refusals`, when
+    supplied, receives one `{notice_id, code, people}` per notice the sweep
+    refuses on any of `REFUSAL_CODES`'s four arms, where the arm refuses and
+    so before either early return: `people` is how many people the refusal
+    leaves unclassified (its refused rows), None for an unreadable signed
+    audience, which names nobody. It is a separate channel: `errors` and the
+    rows returned are as before, and a named-notice call still raises.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -801,12 +840,15 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                 # trace data. Logs name the notice and bounded error class;
                 # the gated return/DB retain person-grain detail.
                 _LOG.error("signed audience unreadable on expired dispatch "
-                           "%s (code=signed_audience_unreadable, "
-                           "error_type=%s); continuing", nid,
-                           type(exc).__name__)
+                           "%s (code=%s, error_type=%s); continuing", nid,
+                           _UNREADABLE_AUDIENCE, type(exc).__name__)
                 if errors is not None:
                     errors.append({"notice_id": str(nid),
-                                   "code": "signed_audience_unreadable"})
+                                   "code": _UNREADABLE_AUDIENCE})
+                if refusals is not None:
+                    refusals.append({"notice_id": str(nid),
+                                     "code": _UNREADABLE_AUDIENCE,
+                                     "people": None})
                 terminal_unreadable.add(str(nid))
                 continue
             # A member's own declaration revocation removes the last-inch
@@ -910,11 +952,15 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         for nid in sorted(suppression_bad):
             _LOG.error("restore-reach sweep REFUSED notice %s "
                        "(%d candidate person(s), "
-                       "code=unknown_suppression_reason); continuing",
-                       nid, len(owed[nid]))
+                       "code=%s); continuing",
+                       nid, len(owed[nid]), _UNKNOWN_SUPPRESSION)
             if errors is not None:
                 errors.append({"notice_id": nid,
-                               "code": "unknown_suppression_reason"})
+                               "code": _UNKNOWN_SUPPRESSION})
+            if refusals is not None:
+                refusals.append({"notice_id": nid,
+                                 "code": _UNKNOWN_SUPPRESSION,
+                                 "people": len(owed[nid])})
             refused[nid] = (
                 f"notice {nid} has an unknown suppression reason; "
                 "no task was opened")
@@ -958,6 +1004,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                     "the sealed traces cannot classify) and swept the rest "
                     "of the campus", nid, len(exc.member_refs))
                 refused[nid] = str(exc)
+                # every candidate on the notice comes back refused, so that
+                # is the count told (issue 844); never the refs themselves
+                if refusals is not None:
+                    refusals.append({"notice_id": nid,
+                                     "code": _UNCLASSIFIABLE,
+                                     "people": len(refs)})
             except Exception as exc:
                 if notice_id is not None or conn.closed:
                     raise
@@ -967,12 +1019,16 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                 # count the notice, and continue with clean notices.
                 _LOG.error("restore-reach need unreadable on notice %s "
                            "(%d candidate person(s), "
-                           "code=high_need_unreadable, error_type=%s); "
-                           "continuing", nid, len(refs),
+                           "code=%s, error_type=%s); "
+                           "continuing", nid, len(refs), _NEED_UNREADABLE,
                            type(exc).__name__)
                 if errors is not None:
                     errors.append({"notice_id": nid,
-                                   "code": "high_need_unreadable"})
+                                   "code": _NEED_UNREADABLE})
+                if refusals is not None:
+                    refusals.append({"notice_id": nid,
+                                     "code": _NEED_UNREADABLE,
+                                     "people": len(refs)})
                 refused[nid] = (
                     f"notice {nid}'s signed need could not be classified "
                     f"({type(exc).__name__}); no task was opened")
@@ -1185,7 +1241,12 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     are None because the sealed record cannot say — and a caller that treats
     it as a task is writing a value nobody ruled. `errors`, when supplied,
     receives notice-level unreadable signed-audience, need, or suppression
-    refusals; the worker reports their count separately."""
+    refusals; the worker reports their count separately.
+
+    **AND A NOTICE IT REFUSES IS TOLD TO A NAMED HUMAN (issue 844):** one
+    follow-up of `REFUSED_KIND` on its card, by `_tell_refusal`, each refused
+    notice in its own transaction, before the early return. The return and
+    `errors` are unchanged by it."""
     if (not conn.autocommit
             or conn.info.transaction_status != TransactionStatus.IDLE):
         raise ValueError(
@@ -1195,8 +1256,14 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     # seat has left) is named on every call, before the early return below
     # (DD-001; `owed.hold_unheld` never raises).
     owed.hold_unheld(conn, tenant_id=tenant_id, notice_id=notice_id)
+    refusals: list[dict] = []
     unreached = derive_unreached(conn, tenant_id=tenant_id,
-                                 notice_id=notice_id, errors=errors)
+                                 notice_id=notice_id, errors=errors,
+                                 refusals=refusals)
+    # Every refused notice is told to a named human before the early return
+    # below (issue 844): arm (a) alone on a campus returns no row at all.
+    for refusal in refusals:
+        _tell_refusal(conn, tenant_id=tenant_id, **refusal)
     if not unreached:
         return []
     opened = []
@@ -1288,6 +1355,100 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
             opened.append({**u, "opened": row is not None,
                            "task_id": str(row[0]) if row else None})
     return opened
+
+
+def _tell_refusal(conn, *, tenant_id: str, notice_id: str, code: str,
+                  people: int | None) -> None:
+    """A notice the sweep refused, told to a named human (issue 844): a
+    follow-up of `REFUSED_KIND` on its card and its seal, or nothing when
+    the record already says as much.
+
+    **THE ONE RULE.** A seal is written for a (notice, code) when none
+    exists, or when more people are refused than every seal for it already
+    says; an unreadable signed audience (`people` None) seals once. The seal
+    rides the card's open follow-up of this kind, read and locked after the
+    card's lock; with none open a new one is opened with it. So once a named
+    human has answered, a later beat opens nothing for the notices sealed
+    against that answer unless more people are refused than were sealed,
+    and one answer answers every notice sealed against it.
+
+    **THE ORDER AND THE YIELD.** Its own transaction at READ COMMITTED on
+    the sweep's idle autocommit connection; the card then the notice
+    (`lock_notice_parent`, the end's order); then `RECORD_LOCK_TIMEOUT`, so
+    the one wait that can close a cycle (this kind's task, which a named
+    human's answer locks before the card: `escalation.resolve_stale_task`)
+    yields below PostgreSQL's deadlock check and never refuses the human.
+    The card and notice waits stay unbounded: nothing holding them waits on
+    this transaction.
+
+    **A CARD ALREADY TERMINAL UNDER THE LOCK** gets the task with no axis
+    (0115's `stale_blocks_terminals` refuses `stale_pending` there, which
+    would roll back `open_task`'s insert with its axis): the INSERT below is
+    `open_task`'s own columns and conflict clause, and the only writer of
+    `spine.escalation_tasks` outside `escalation.py`. The close is not
+    undone; the open task still holds a reopened card's return, because the
+    engine reads an open task as the escalation axis (`route/apply.py`).
+
+    **NOTHING RAISES INTO THE BEAT.** A transaction that fails or yields is
+    rolled back whole and logged by notice id and code, never a person; the
+    next beat tries again. A connection that closed still raises, as the
+    sweep's other refusals do."""
+    try:
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+            locked = lock_notice_parent(cur, tenant_id=tenant_id,
+                                        notice_id=notice_id)
+            cur.execute("SELECT set_config('lock_timeout', %s, true)",
+                        (RECORD_LOCK_TIMEOUT,))
+            cur.execute(
+                "SELECT count(*), max((payload->>'people')::bigint) "
+                "FROM spine.event_staging WHERE tenant_id = %s "
+                "AND literal = %s AND payload->>'kind' = %s "
+                "AND payload->>'notice_id' = %s AND payload->>'code' = %s",
+                (tenant_id, _REFUSED_LITERAL, REFUSED_KIND, notice_id, code))
+            sealed, most = cur.fetchone()
+            cur.execute(
+                "SELECT task_id FROM spine.escalation_tasks "
+                "WHERE tenant_id = %s AND card_id = %s AND kind = %s "
+                "AND resolved_at IS NULL FOR NO KEY UPDATE",
+                (tenant_id, locked.card_id, REFUSED_KIND))
+            standing = cur.fetchone()
+            if sealed and (people is None
+                           or (most is not None and people <= most)):
+                return
+            if standing is not None:
+                task_id = str(standing[0])
+            elif locked.base in _TERMINAL_BASES:
+                cur.execute(
+                    "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
+                    "kind) VALUES (%s, %s, %s) "
+                    "ON CONFLICT (tenant_id, card_id, kind) "
+                    "  WHERE resolved_at IS NULL DO NOTHING "
+                    "RETURNING task_id",
+                    (tenant_id, locked.card_id, REFUSED_KIND))
+                row = cur.fetchone()
+                task_id = str(row[0]) if row else None
+            else:
+                task_id = open_task(cur, tenant_id=tenant_id,
+                                    card_id=locked.card_id, kind=REFUSED_KIND)
+            if task_id is None:
+                raise LookupError("an open follow-up appeared under the lock")
+            holder, basis = owed.resolve_holder(cur, tenant_id=tenant_id,
+                                                notice_id=notice_id)
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, %s, %s)",
+                (tenant_id, locked.card_id, _REFUSED_LITERAL, json.dumps({
+                    "kind": REFUSED_KIND, "task_id": task_id,
+                    "notice_id": notice_id, "code": code, "people": people,
+                    "holder": holder, "basis": basis,
+                    "_actor": _REFUSED_ACTOR})))
+    except Exception as exc:  # noqa: BLE001 — one notice, never the beat
+        if conn.closed:
+            raise
+        _LOG.error("a refused notice %s (code=%s) was not told to a named "
+                   "human on this beat (error_type=%s); the next beat tries "
+                   "again", notice_id, code, type(exc).__name__)
 
 
 def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,

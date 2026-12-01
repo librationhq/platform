@@ -1086,3 +1086,79 @@ describe('an act answered 401 asks the session seam', () => {
     expect(posts(calls)).toHaveLength(1)
   })
 })
+
+
+// ── issue 844: the follow-up the last-inch sweep opens for people it cannot
+// read or classify names each notice, its code and count, and the seat that
+// holds it, raw and in mono beside the task id, with no words ─────────────
+describe('a last_inch_refused follow-up names its notices and its seat, raw',
+         () => {
+  const REFUSED_TASK = 'cccccccc-0000-4000-8000-000000000844'
+  const FIRST = 'aaaaaaaa-0000-4000-8000-000000000844'
+  const SECOND = 'aaaaaaaa-0000-4000-8000-000000000845'
+  const opened = new Date(Date.now() - 3600000).toISOString()
+
+  function meta(container: HTMLElement, task: string) {
+    const row = [...container.querySelectorAll('.escmeta')].find(
+      (el) => el.textContent!.startsWith(task))
+    expect(row).toBeTruthy()
+    return {
+      text: row!.textContent,
+      monos: [...row!.querySelectorAll('.mono')].map((el) => el.textContent),
+    }
+  }
+
+  it('renders each notice id, code and count, then the holder and basis, '
+     + 'beside the task id and before its age', async () => {
+    const { container } = await withActs(SEAT, [{}, 200], holds({
+      open_tasks: [{
+        task_id: REFUSED_TASK, kind: 'last_inch_refused', opened_at: opened,
+        refused: [
+          { notice_id: FIRST, code: 'signed_audience_unreadable',
+            people: null },
+          { notice_id: SECOND, code: 'unknown_suppression_reason',
+            people: 3 }],
+        holder: 'ops-lead', basis: 'notice_owner',
+      }],
+    }))
+    const { text, monos } = meta(container, REFUSED_TASK)
+    const age = monos[monos.length - 1]
+    expect(monos).toEqual([
+      REFUSED_TASK, FIRST, 'signed_audience_unreadable', SECOND,
+      'unknown_suppression_reason', '3', 'ops-lead', 'notice_owner', age])
+    expect(text).toBe(
+      `${REFUSED_TASK} · ${FIRST} signed_audience_unreadable · ${SECOND} `
+      + `unknown_suppression_reason 3 · ops-lead notice_owner · open ${age}`)
+  })
+
+  it('a follow-up nobody can hold yet shows its basis alone', async () => {
+    const { container } = await withActs(SEAT, [{}, 200], holds({
+      open_tasks: [{
+        task_id: REFUSED_TASK, kind: 'last_inch_refused', opened_at: opened,
+        refused: [{ notice_id: FIRST, code: 'unclassifiable_person',
+                    people: 2 }],
+        holder: null, basis: 'none',
+      }],
+    }))
+    const { text, monos } = meta(container, REFUSED_TASK)
+    const age = monos[monos.length - 1]
+    expect(text).toBe(`${REFUSED_TASK} · ${FIRST} unclassifiable_person 2 `
+                      + `· none · open ${age}`)
+  })
+
+  it('a task of another kind, served with the fields empty or without '
+     + 'them, renders as before', async () => {
+    for (const task of [
+      { task_id: TASK, kind: 'waiting_card', opened_at: opened },
+      { task_id: TASK, kind: 'waiting_card', opened_at: opened,
+        refused: [], holder: null, basis: null }]) {
+      const { container, unmount } = await withActs(
+        SEAT, [{}, 200], holds({ open_tasks: [task] }))
+      const { text, monos } = meta(container, TASK)
+      expect(monos).toEqual([TASK, monos[1]])
+      expect(text).toBe(`${TASK} · open ${monos[1]}`)
+      unmount()
+      vi.restoreAllMocks()
+    }
+  })
+})
