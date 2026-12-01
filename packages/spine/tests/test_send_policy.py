@@ -12,7 +12,7 @@ or the signed audience exceeds the cap — at the claim AND at the wire,
 because an epoch read that blessed a frozen world would be
 presumed-vs-confirmed wearing a fence's clothes.
 
-NOT BUILT (named): the E9.2 SECOND-approval ceremony for an over-cap
+NOT BUILT (named): the second named approval (3_Engineering.md, section 7) for an over-cap
 audience — refusing at the cap is the floor; the distinct re-approval
 surface is unbuilt and the refusal names it. The kill-switch POLICY (who
 throws it, when) stays the founder's — this is storage + honest reads.
@@ -272,7 +272,7 @@ class SendPolicy(unittest.TestCase):
         msg = str(caught.exception)
         self.assertIn("150", msg, "the refusal does not name the cap")
         self.assertIn("second", msg.lower(),
-                      "the refusal does not name E9.2's second approval")
+                      "the refusal does not name the second approval (3_Engineering.md, section 7)")
 
     # ── the door-cure witnesses (Q-22 door P0-1 / P0-2 / P2-2) ──
 

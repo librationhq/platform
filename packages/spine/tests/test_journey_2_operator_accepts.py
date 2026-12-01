@@ -96,12 +96,15 @@ say so (rows of `exchange/CAPABILITY_LEDGER.md`):
 here is a seal of a stub. The SMS wire is the living loop's fake (ruling
 71); nothing left this machine. The anchoring authority is the local
 test-TSA; doors 4506 and 4510 could not verify the verifier's OpenSSL path
-on CI's OpenSSL 3.0.x, and this file drives that same path. The clock is
-mixed on purpose: the story runs at the living loop's `NOW` (07:00 in the
-hall's timezone, after hours by the real window), while the stale and page
-sweeps read the database's `now()`; the routed clock breaches at once only
-because routing sealed its deadline from `NOW`. The work order's packet is
-not in the bundle, only its hash, so the stranger cannot re-derive that it
+on CI's OpenSSL 3.0.x, and this file drives that same path. The story's
+clock is passed to every beat: it starts at the living loop's `NOW` (07:00
+in the hall's timezone, after hours by the real window), routing seals the
+routed clock's deadline from it, and the story then moves its own clock one
+microsecond past that sealed deadline (read from the seal) and keeps it
+there for every later beat, so the breach is the story's own and not a
+gap between two clocks (issue 1055). The routes run on the real clock.
+The work order's packet is not in the bundle, only its hash, so the
+stranger cannot re-derive that it
 came from the route. Privacy is claimed only as far as it is asserted: the
 dispatcher lane, the escalations, the ledger and the export are gated, and
 the page's seal carries no member. The queue, the evidence and the notices stay open by
@@ -316,10 +319,11 @@ class OperatorAccepts(unittest.TestCase):
                 (T1, LEFT, loop.PW))
 
     # ── the worker's clock, and the reads a witness is allowed ──────────
-    def _beat(self, answers=None, wire=None):
+    def _beat(self, answers=None, wire=None, now=NOW):
         """ONE beat of the real worker: the stub model (when the story has
         a card to understand), the fake wire, the local authority, and the
-        campus's REAL window."""
+        campus's REAL window, on the story's clock `now` (`NOW` until the
+        story moves it past the deadline routing sealed)."""
         mind = answers and worker.Understanding(
             call=lambda step, prompt, on_progress: answers(step),
             prompts_for=loop._scripted_prompt,
@@ -329,7 +333,7 @@ class OperatorAccepts(unittest.TestCase):
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
         out = worker.beat(self.conn, tenant_id=T1,
                           adapter=wire or loop.FakeWire(), understanding=mind,
-                          sign=self.sign, window_at=self.window, now=NOW)
+                          sign=self.sign, window_at=self.window, now=now)
         self.assertEqual(out["errors"], {}, out)
         return out
 
@@ -391,11 +395,27 @@ class OperatorAccepts(unittest.TestCase):
         [(wo_id, wo_state, their_ref)] = self._work_orders_of(card)
         self.assertEqual((wo_state, their_ref), ("linked", wo_id))
 
-        # ── ② NOBODY IS ON THE DESK AT 07:00. The same beat's clock opened
-        # a task and its page lane paged the on-call, on the seam channel.
-        self.assertEqual(b1["stale"]["routed_tasks"], 1, b1["stale"])
-        self.assertEqual(b1["page"]["pages_sent"], 1, b1["page"])
-        again = self._beat()
+        # ── ② NOBODY IS ON THE DESK AT 07:00. The story's clock passes the
+        # acknowledgement deadline routing sealed (read from the seal), and
+        # stays past it for every later beat. By that beat a clock has opened
+        # ONE task and the same beat's page lane has paged the on-call ONCE,
+        # on the seam channel: routing's own beat when the sweep compares the
+        # deadline with the database's `now()`, the beat past it when the
+        # sweep compares it with the beat's clock (issue 1055).
+        later = loop.past_the_sealed_ack_deadline(self.conn, card)
+        past = self._beat(now=later)
+        self.assertEqual(
+            sorted(b["stale"]["routed_tasks"] for b in (b1, past)), [0, 1],
+            f"the routed clock was not opened ONCE, by routing's beat or by "
+            f"the beat past the sealed deadline: {b1['stale']} "
+            f"{past['stale']}")
+        [opened] = [b for b in (b1, past) if b["stale"]["routed_tasks"]]
+        self.assertEqual(opened["stale"]["routed_tasks"], 1, opened["stale"])
+        self.assertEqual(opened["page"]["pages_sent"], 1, opened["page"])
+        self.assertEqual(sum(b["page"]["pages_sent"] for b in (b1, past)), 1,
+                         f"the on-call was not paged ONCE: {b1['page']} "
+                         f"{past['page']}")
+        again = self._beat(now=later)
         self.assertEqual((again["workorder"]["drafted"],
                           again["stale"]["routed_tasks"],
                           again["page"]["pages_sent"]), (0, 0, 0),
@@ -572,7 +592,7 @@ class OperatorAccepts(unittest.TestCase):
             cur.execute("SELECT instruction FROM spine.notices WHERE "
                         "tenant_id = %s AND notice_id = %s", (T1, notice))
             self.assertEqual(cur.fetchone()[0], line)
-        self.assertEqual(self._beat()["dispatch"]["armed"], 1)
+        self.assertEqual(self._beat(now=later)["dispatch"]["armed"], 1)
 
         # close · attest-verification · the work finished and vouched for.
         attest = f"/api/console/cards/{card}/attest-verification"
@@ -603,8 +623,8 @@ class OperatorAccepts(unittest.TestCase):
         self._sign_in(DISPATCHER)
         b = self._report("The lights are out in Loop Hall and in the Loop "
                          "Annex next door.")
-        self.assertEqual(self._beat(AMBIGUOUS)["understanding"]["to_a_human"],
-                         1)
+        self.assertEqual(
+            self._beat(AMBIGUOUS, now=later)["understanding"]["to_a_human"], 1)
         self.assertEqual(self._card(b)[0], "triage_review")
         claims = {"issue_class": "utility.electric_power", "entity_ref": HALL,
                   "urgency": "elevated", "safety_adjacent": False,
@@ -617,7 +637,7 @@ class OperatorAccepts(unittest.TestCase):
         self.assertEqual(self.client.post(ratify, json=claims).status_code,
                          200)
         self.assertEqual(self._card(b)[0], "triaged")
-        self.assertEqual(self._beat()["ratified"]["routed"], 1)
+        self.assertEqual(self._beat(now=later)["ratified"]["routed"], 1)
         self.assertEqual(self._card(b), ("active", "owner_assigned"))
         b_notice, _ = self._notice_of(b)
         withdraw = f"/api/console/notices/{b_notice}/withdraw"
@@ -650,7 +670,7 @@ class OperatorAccepts(unittest.TestCase):
         self.assertNotIn(elsewhere, missed.text, "the miss echoes the id")
         self.assertEqual(self.client.post(correct, json=harm).json()[
             "issued_by"], DISPATCHER)
-        self._beat()
+        self._beat(now=later)
         [correction] = self._sealed(card, "correction.issued")
         confess = f"/api/console/cards/{card}/confessions"
         apology = {"correction_event_id": correction,
@@ -670,14 +690,14 @@ class OperatorAccepts(unittest.TestCase):
         self.assertEqual(self.client.post(confess, json=apology).status_code,
                          409)
         reaching = loop.FakeWire()
-        self._beat(wire=reaching)
+        self._beat(wire=reaching, now=later)
         self.assertEqual(reaching.sent, [loop.EP[loop.OKAFOR]])
         self._sign_in(DISPATCHER)
 
         # route · card C: the machine is sure it is the annex, which no seat
         # owns in this graph, so a named human routes it.
         c = self._report("The Loop Annex hallway lights are flickering.")
-        self._beat(ANNEX_ONLY)
+        self._beat(ANNEX_ONLY, now=later)
         self.assertEqual(self._card(c)[0], "routing_exception")
         manual = {"owner_ref": DESK, "reason": "the annex is the hall "
                                                "desk's until it has one"}
@@ -691,7 +711,7 @@ class OperatorAccepts(unittest.TestCase):
         # not-campus · reopen · card D: not the campus's, closed by a name;
         # then the verdict is doubted and the card reopened.
         d = self._report("The bus shelter on the county road has no light.")
-        self._beat(NOT_OURS)
+        self._beat(NOT_OURS, now=later)
         self.assertEqual(self._card(d)[0], "triage_review")
         reopen = {"reason": "the shelter is on campus land after all"}
         self.assertEqual(self.client.post(f"/api/console/cards/{card}/reopen",
@@ -733,7 +753,7 @@ class OperatorAccepts(unittest.TestCase):
                      f"/api/console/cards/{card}/ledger",
                      f"/api/console/cards/{card}/export"):
             self.assertEqual(self.client.get(read).text, flat.text, read)
-        self._beat()
+        self._beat(now=later)
         events = self._skeptic(card, ca_path)
         label = {card: "A", b: "B", c: "C", d: "D"}
         self.assertLessEqual(set(label), {e["card_id"] for e in events})
