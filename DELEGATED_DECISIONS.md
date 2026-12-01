@@ -582,3 +582,66 @@ on-call, who is paged while it can still matter.
 
 **To undo.** Remove the generated lists; the entries of the three earlier changes remain. Any single word can be
 struck alone.
+
+## DD-027 · A notice whose people the machine cannot read is told to a named human, and its card is not closed over them — 1 December 2026
+
+**Question.** The last-inch sweep refuses to invent a person, a reason or a high-need mark when it cannot read who a
+notice was signed for, meets a suppression word it does not know, cannot read a need trace, or finds a person the
+sealed record does not carry (issue 844). It is right to refuse. But then it tells nobody: there is a count in the
+worker's return and a line in its log, no screen names the notice, and a named operator can close the card over
+everyone on it. Who is told, how, and what holds the card?
+
+**Decision.** Every notice the sweep refuses, for any of those four reasons, opens a follow-up on its card of one
+new kind (`last_inch_refused`), through the door the stale clock's follow-ups already use. While it is open the card
+cannot be closed, by a person or by the machine. The stale lane and the holds read list it with the notice, the
+refusal's machine word, the count of people refused where they can be counted, and the seat that DD-001's judgment
+names. A named human answers it through the existing answer. It is recorded with the sealed literal the product
+already has for a follow-up the machine opened; no literal is minted (minting one is the founder's). A second
+refused notice on the same card is named on the same follow-up; more people refused on a notice already answered
+opens a new one. A card a human closed before the sweep refused its notice keeps its close and still gets the
+follow-up. No person, reason word or high-need mark is written for a refused person (ruling 273 stands).
+Three things are NOT in this decision's first change and are owed, each as an issue of its own: a page at any hour
+(the first change pages after hours only, as an open follow-up is paged today; in business hours it is on the
+operator's screen and holds the card, and nobody is paged); a full holding under DD-001, acknowledged and re-named
+when the seat changes; and words of its own on the panel (until drafted words land, the panel's existing words,
+which are a clock's, stand over it with the raw kind, ids, word and count beside them).
+
+**Reasons.** The Card's one question: everyone on such a notice is owed a human's check, and any one of them may be
+high-need; the machine's refusal to guess protects them only if a human is then asked. The follow-up the product
+already has gives the telling, the page and the hold together, with no migration, and lands soonest. The page at any
+hour is the more protective reading of ruling 4 for people whose need nobody can read, so it is owed and not waived;
+it waits only for issue 1066's change to the paging modules.
+
+**Who it protects.** The people on a notice the machine could not read, above all a high-need person among them; the
+operator, who is told instead of closing a card over them unseen.
+
+**To undo.** Remove the opening of the follow-up from the sweep; the refusals are again only counted and logged.
+Follow-ups of this kind already open are answered as any other.
+
+## DD-028 · An emergency reported through the ask door keeps its guidance whatever the record does, and a refused record is said — 1 December 2026
+
+**Question.** When a report through the ask door carries emergency words, her page shows the emergency guidance and
+the server seals that it was shown. The ask door tries that seal only when its own reading of the card says
+`engaged`, and it swallows a refusal and says nothing (issue 1123); the receipt door was cured of the same silence
+under issue 1063. When is the seal tried, what records a refusal, and what does she see when the seal fails in a way
+nobody foresaw?
+
+**Decision.** The seal is tried whenever her page carries the guidance and her report was admitted; the one judge of
+the card's state is the seal's own, not a second reading in the door. A refusal is said once, at error level, in the
+server's log, with the refusal's status and the card, and never her words, her receipt or the report; it writes
+nothing to the record and pages nobody, because a refusal can only come after a named human has recorded an attempt
+and confirmed the handoff, which the record already holds. Whatever the seal does (sealed, refused, a database
+fault, or any other failure) her page is the same page: the guidance, the safety line and her receipt. A failure is
+said at error level by its class and the card, and the card stays unsealed, so the worker's beat pages the on-call
+for it. Both server-rendered doors use one helper for this rule. Its limit: the trace of a refusal is in the
+server's log, which the console does not show.
+
+**Reasons.** "A dropped seal must never cost her the guidance" is already the rule for a database fault; this
+extends it to every way the seal can fail. One judge means no card in a live state is skipped in silence. A page or
+a task for a refused seal would be a false alarm about a case a named human already holds.
+
+**Who it protects.** The person who reports an emergency through the ask door, who sees the guidance every time; the
+on-call, who is paged when the seal did not land; whoever later has to read what happened.
+
+**To undo.** Restore the ask door's own reading of the card's state and its silent handling of a refusal; the
+receipt door keeps issue 1063's cure.
