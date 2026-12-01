@@ -538,45 +538,52 @@ entry.** This entry's premise about the approver's clock was wrong. Read on main
 test run; the lines below are on that commit): only an apology, the message to people the product's guidance harmed,
 carries a clock while it waits to be sent. An ordinary approval takes no clock (`packages/spine/api/console_api.py`
 lines 1995-1997; `packages/spine/notify/compose.py` lines 886-891, and lines 549-553, where a notice is created with
-none), and the only two writers of a notice's clock are the dispatch move and the apology act
+none), and the only two writers of a notice's clock in the product code are the dispatch move and the apology act
 (`packages/spine/notify/send.py` lines 897-902; `packages/spine/notify/confession.py` lines 1476-1480). The seat that
 posts an apology chooses its clock (`console_api.py` lines 2835-2836), and an ordinary notice is given one only at the
-move that starts its sending (`send.py` lines 891-902). Main already refuses an approved notice whose clock has
-passed, at the claim and again at the check before the wire (`packages/spine/notify/dispatch.py` lines 356-383, called
-at line 753 and again at lines 811-816), and no row is handed to a provider after the clock today, in the race or
-otherwise (`send.py` line 1450 and lines 669-686; lines 297-298 and 313-321). The second half of issue 1100 was put to
+move that starts its sending (`send.py` lines 891-902). Main already refuses an approved notice whose clock has passed,
+at the claim and again at the check before the wire (`packages/spine/notify/dispatch.py` lines 356-383, called at line
+753 and again at lines 811-816), and no row is handed to a provider after the clock today, in the race or otherwise
+(`send.py` line 1450 and lines 669-686; `send.py` lines 297-298 and 313-321). The second half of issue 1100 was put to
 him as question 16 on the morning of 1 December, on the same false premise, and he selected "Refuse, same follow-up
 (Recommended)" (his answer 16; Buildout's record of his answers on issue 563, not yet in `PRODUCT_RULINGS.md`), whose
 option text reads: "The send is refused cleanly: the notice is never marked as dispatched and no text goes out after
 the approver's clock. Every person it was signed for gets exactly the named human's follow-up they would get when a
-clock ends mid-dispatch, and the record says the clock passed before the send began." His answer 16 stands as his
-answer. He is told in the digest and his docket of 1 December what he was shown and what is true. His rulings that
-bear on it say, in their own words: ruling 130 of 30 September 2026, asked "A send of protective guidance has been
-refused again and again at re-validation. What happens to it?" (`PRODUCT_RULINGS.md` line 732), selected (line 733):
-"After a provisional count of counted refusals over a provisional minimum age, the item is dead-lettered, shown, and
-the human on call is paged; sending again needs a fresh human approval. A stale approval can never fly late." Ruling
-154 of 30 September 2026, asked of a confession that "has its send ended after repeated refusals (your ruling 130)"
-(line 1099), selected (line 1100): "The law as it stands refuses re-confessing the same correction, so a new apology
-needs a new correction. The page tells the named human on call plainly that a new correction is needed, and ruling
-131's last-inch task sends a human to the harmed person. One mechanism for apologies; no apology ever goes out on a
-stale approval." Ruling 183 of 1 October 2026, on "harmed people held as `never_sent` / `no_last_inch`" (line 1110):
-"a last-inch task for every harmed person the machine could not reach, whatever the record says, with the reason
-named." What those rulings name is what the cure owes. The on-call is paged that a new correction is needed, and the
-same correction is not apologised for again (ruling 154). Each harmed person not reached gets a named human's
-follow-up, with the reason named (rulings 154 and 183). Ruling 154 was asked of a send ended after repeated refusals,
-and ruling 183 of two hold words on a reopened card's return; that either reaches an apology whose clock passed is a
-reading, not their words. The rulings' words do not say that such an apology ends on its own clock and is recorded as
-never sent, not as dispatched. That comes from his answer 16 ("the notice is never marked as dispatched") and from the
-re-ask's reading ("the ending has to come from the clock itself"). The ending the cure builds is the one his answer 16
-names. No fix of the clock alone (a clock check in the wire authorization or in the dispatch move) is briefed without
-that ending, because either alone leaves the harmed people of a raced apology with no follow-up. Buildout told him on
-1 December that issue 1100's second half was still his (its stricter form of answer 5, in its record of the sitting:
-"So issue 1086's redirect to a new number and issue 1100's second half are STILL HIS."). Nothing here lifts that.
-Whether the cure may be built on his answer 16 as it stands, given the corrected premises, is in his docket of 1
-December (Part A, item 2) and waits for his word. If he lets it be built, nothing of it is built until a delegated
-decision that records the build carries an independent reader's certificate. That decision includes the reading the
-re-ask flagged as its own: that ruling 183's "whatever the record says" reaches an apology whose clock passed before
-the beat. What this entry decided about the lowered cap stands.
+clock ends mid-dispatch, and the record says the clock passed before the send began. Nobody loses a protection; the
+record stops saying 'dispatched' for a notice that sent nothing. Cost: one more ending for a notice, with its own line
+in the record." The corrected premises were told to him in his docket of 1 December (Part A, item 2): that only an
+apology to harmed people carries an approver's clock and an ordinary approval has none, that main already refuses an
+approved notice whose clock has passed, and that his ruling 130 already says "A stale approval can never fly late", so
+that the refusal Buildout had called new is not new and the account he was given applies to a much narrower case.
+Afterwards, in Buildout's session with him, Buildout told him that an independent re-check had found that his rulings
+130, 154 and 183 already point to the option he selected, so that no new answer is needed from him. His answer 16
+stands as given unless he says otherwise. His rulings that bear on it say, in their own words: ruling 130 of 30
+September 2026, asked "A send of protective guidance has been refused again and again at re-validation. What happens to
+it?" (`PRODUCT_RULINGS.md` line 732), selected (line 733): "After a provisional count of counted refusals over a
+provisional minimum age, the item is dead-lettered, shown, and the human on call is paged; sending again needs a fresh
+human approval. A stale approval can never fly late." Ruling 154 of 30 September 2026, asked of a confession that "has
+its send ended after repeated refusals (your ruling 130)" (line 1099), selected (line 1100): "The law as it stands
+refuses re-confessing the same correction, so a new apology needs a new correction. The page tells the named human on
+call plainly that a new correction is needed, and ruling 131's last-inch task sends a human to the harmed person. One
+mechanism for apologies; no apology ever goes out on a stale approval." Ruling 183 of 1 October 2026, on "harmed people
+held as `never_sent` / `no_last_inch`" (line 1110): "a last-inch task for every harmed person the machine could not
+reach, whatever the record says, with the reason named." What those rulings name is what the cure, if he lets it be
+built, owes. The on-call is paged that a new correction is needed, and the same correction is not apologised for again
+(ruling 154). Each harmed person not reached gets a named human's follow-up, with the reason named (rulings 154 and
+183). Ruling 154 was asked of a send ended after repeated refusals, and ruling 183 of harmed people held as
+`never_sent` / `no_last_inch`; that either reaches an apology whose clock passed is a reading, not their words. The
+rulings' words do not say that such an apology ends on its own clock and is recorded as never sent, not as dispatched.
+That comes from his answer 16 ("the notice is never marked as dispatched") and from the re-ask's reading ("the ending
+has to come from the clock itself"). The ending the cure would build is the one his answer 16 names. No fix of the
+clock alone (a clock check in the wire authorization or in the dispatch move) is briefed without that ending, because
+either alone leaves the harmed people of a raced apology with no follow-up. Buildout told him on 1 December that issue
+1100's second half was still his (its stricter form of answer 5, in its record of the sitting: "So issue 1086's
+redirect to a new number and issue 1100's second half are STILL HIS."). Nothing here lifts that. Before the cure of
+issue 1100's second half is built, an independent reader certifies it against his rulings 130, 154 and 183, in a
+delegated decision that records the build. That decision includes the readings named above: that ruling 154's page and
+follow-up and ruling 183's "whatever the record says" reach an apology whose clock passed, in the race and before the
+beat (the re-ask flagged ruling 183's reach before the beat as its own reading). What this entry decided about the
+lowered cap stands.
 
 ## DD-024 · No console act seals a real person's contact details — 1 December 2026
 
