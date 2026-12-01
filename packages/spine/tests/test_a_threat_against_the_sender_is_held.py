@@ -1172,6 +1172,10 @@ _STRETCHED_LISTS = (
     "phrase head EN", "phrase word EN", "run EN", "act EN", "act ES",
     "barrier ES", "barrier EN", "barrier EN, E1's clause", "E1 form",
     "E1 form, let go", "E1 be", "E1 person")
+#: The lists read as written, on purpose: a barrier word only ever stops a
+#: window, so a stretched one ("sooo", "queee") never stops one (toward
+#: holding): "The ball hit sooo me" is held, "The ball hit so me" is not.
+_READ_AS_WRITTEN = ("barrier ES", "barrier EN", "barrier EN, E1's clause")
 
 
 def _stretch(template):
@@ -1546,20 +1550,26 @@ class AThreatRule(unittest.TestCase):
 
     def test_4e_every_value_of_every_list_STRETCHED_is_read_as_written(self):  # noqa: E501
         """Round two (S1): a run of three or more of a word's last letter is
-        read as that word by EVERY list the rule reads, the passive's heads,
-        be-forms and subjects, the barrier words and E1's words among them;
-        a table over every value of every list, read from the product."""
+        read as that word by EVERY list the rule reads that can hold a text,
+        the passive's heads, be-forms and subjects and E1's words among
+        them; a table over every value of every list, read from the
+        product. The barrier words are read as written, on purpose: a
+        stretched one never stops a window, so its row is held."""
         rows = _stretch_rows()
         got, want = {}, {}
         for key, (template, held) in rows.items():
             plain, stretched = _stretch(template)
+            alike = key[0] not in _READ_AS_WRITTEN
             got[key] = (tripwire.tripwire_hit(plain),
+                        tripwire.tripwire_hit(stretched),
                         _judged(stretched) == _judged(plain))
-            want[key] = (held, True)
-        self.assertEqual({k: v for k, v in got.items() if v != want[k]}, {},
+            want[key] = (held, held or not alike, alike)
+        self.assertEqual({k: (_stretch(rows[k][0])[1], v)
+                          for k, v in got.items() if v != want[k]}, {},
                          "a word of a list, its last letter stretched, is "
-                         "not read as the word as written (or the row's "
-                         "text as written is not judged as the row says)")
+                         "not read as the word as written, or a stretched "
+                         "barrier word stops a window (or the row's text as "
+                         "written is not judged as the row says)")
         listed = {k[0] for k in rows}
         self.assertEqual(
             listed, set(_STRETCHED_LISTS),
