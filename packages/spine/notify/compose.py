@@ -81,7 +81,8 @@ from packages.spine.notify.locking import lock_notice_parent
 # the guarded reader renders, refusals included (a candidate, a wordless
 # notice, a dirty body all refuse AT THE SIGNATURE).
 from packages.spine.notify.templates import (
-    as_json, render_body, select_and_fill)
+    NoLawfulTemplate, PersonDataInNotice, UnratifiedTemplate, as_json,
+    render_body, select_and_fill)
 from packages.spine.notify.token import commit_fields, snapshot_commitment
 from packages.spine.reasons import has_visible_character
 from packages.spine.statespec.model import Aud, Base, Protect, TERMINALS
@@ -336,8 +337,14 @@ def signing_artifact(conn, *, tenant_id: str, card_id: str, notice_id: str,
     assessment. The ONE derivation `record_approval` seals under its locks and
     the case room's read digests (`reviewed_digest`), so what she is served to
     sign and what the approval compares cannot be two implementations. Raises
-    `rendering_artifact`'s refusals (a notice no one can lawfully word)."""
+    `rendering_artifact`'s refusals (a notice no one can lawfully word).
+
+    It proves the session's tenant ITSELF before it reads FORCE-RLS
+    `spine.impact_snapshots`: it is public, and a session of another tenant
+    would otherwise read "no snapshot" as `None`, the silent zero
+    `tenancy.py` exists to refuse."""
     with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
         cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, harm_correction))
         snap = cur.fetchone()
     if snap is None:
@@ -352,12 +359,14 @@ def reviewed_digest(conn, *, tenant_id: str, card_id: str, notice_id: str,
                     harm_correction: bool) -> str | None:
     """#493: the hex of `artifact_hash` over `signing_artifact`: the digest an
     approval must carry to sign this notice as it stands. `None` where no
-    approval could seal one (no assessment, or no lawful words)."""
+    approval could seal one (no assessment, or no lawful words). Only the
+    template store's refusals of the words become `None`; every other refusal
+    (the tenancy guard's first) is raised, never read as "nothing to sign"."""
     try:
         signing = signing_artifact(conn, tenant_id=tenant_id, card_id=card_id,
                                    notice_id=notice_id,
                                    harm_correction=harm_correction)
-    except ValueError:
+    except (NoLawfulTemplate, UnratifiedTemplate, PersonDataInNotice):
         return None
     return None if signing is None else artifact_hash(signing[1]).hex()
 
