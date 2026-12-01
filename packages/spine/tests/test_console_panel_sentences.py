@@ -341,7 +341,7 @@ def ruled_surfaces() -> list[str]:
 
 
 _PLACEMENT_SUFFIXES = (".tsx", ".jsx", ".ts", ".js", ".mts", ".cts", ".mjs", ".cjs")
-_PLACEMENT_EXCLUDED = (".test.tsx", ".test.ts", ".d.ts", ".d.mts", ".d.cts")
+_PLACEMENT_EXCLUDED = (".test.tsx", ".d.ts", ".d.mts", ".d.cts")
 
 
 def _placement_surfaces() -> list[str]:
@@ -1353,13 +1353,25 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
 
     def test_a_ratified_sentence_cannot_be_planted_on_another_screen(self):
         jsx_space = re.compile(r"""^(?:\{\s*(['"])\s+\1\s*\}\s*)+""")
+        lead_sep = re.compile(r"^[—–·]\s+")
 
         def wording(fragment: str) -> str:
             # A JSX space after a bold lead is immaterial to placement.
             return jsx_space.sub("", fragment)
 
-        allowed = {name: {wording(fragment) for fragment in fragments}
-                   for name, fragments in surface_fragments().items()}
+        def wordings(fragment: str) -> set[str]:
+            base = wording(fragment)
+            forms = {base}
+            stripped = lead_sep.sub("", base)
+            if (stripped != base and "${" not in stripped
+                    and re.search(r"[A-Za-z]{3,}\s+[A-Za-z]", stripped)):
+                forms.add(stripped)
+            return forms
+
+        allowed = {
+            name: {form for fragment in fragments for form in wordings(fragment)}
+            for name, fragments in surface_fragments().items()
+        }
         protected = {fragment for fragments in allowed.values() for fragment in fragments
                      if re.search(r"[A-Za-z]{3,}", fragment)}
         # Existing authored occurrences measured at 13521ff9 on 2026-11-22.
