@@ -961,7 +961,10 @@ class StaleFlagFollowsOpenClocks(la._Campus, unittest.TestCase):
                 xt, xout = self._thread(lambda: self._answer(tx))
                 self.assertTrue(x_park.reached.wait(30))
                 zt, zout = self._thread(self._race_beat)
-                self.assertTrue(z_park.reached.wait(60))
+                self.assertTrue(z_park.reached.wait(60),
+                                "the sweep's opener never reached card Z: "
+                                "the answer on card X holds a card it does "
+                                "not answer for")
                 for name, task, seat in acts:
                     nth = len(answers.calls.get(task, [])) + 1
                     threads[name] = self._thread(
