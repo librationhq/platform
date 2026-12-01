@@ -13,9 +13,16 @@ What these tests hold (`open_appeal`, `_fold_on_a_live_hold`):
 
   * on a card whose overlay is a live hold (the statespec admits no act
     that engages a card from it, on any base: today `engaged` and
-    `contact_attempted`), her identical repeat's fold takes no lock on the
-    card; every other overlay (`none`, `handoff_confirmed`) keeps main's
-    locked read: one table over the statespec's own `Overlay`;
+    `contact_attempted`), her identical repeat through the web door folds
+    with no lock on the card; every other overlay (`none`,
+    `handoff_confirmed`) keeps main's locked read: one table over the
+    statespec's own `Overlay`, and one over every (overlay, base) for the
+    set's computation;
+  * an alarm the drain opens takes main's locked read, as on main: the
+    drain opens several rows in one transaction, and a fold there without
+    the card's lock deadlocked a seat's answer (the attack on this cure,
+    round one); every ordered pair of its rows in one pass, against a
+    seat's answer and a take-over;
   * where no fold is found, the attempt is rolled back whole (its share
     locks on her appeals and its count of the content key) and main's path
     runs in main's order: no deadlock with a seat's answer or take-over,
@@ -438,6 +445,38 @@ class AlarmNeverWaitsOnACardLock(unittest.TestCase):
             "no_reengage": ["contact_attempted", "engaged",
                             "handoff_confirmed"],
             "engage_from_attempted": ["engaged"]})
+
+    def test_T3_an_engaging_act_on_any_one_state_takes_its_overlay_out(self):
+        """Decision 1's "for any base", as a table over every value of the
+        statespec's `Overlay` and every value of its `Base` (both imported,
+        never retyped). For each (overlay, base), a fictional act admitted
+        on that one state alone and moving the card to `engaged` is added to
+        the statespec's actions: the computed set loses that overlay and
+        nothing else; an act that keeps `engaged` engaged changes nothing
+        (a fold on a live hold is not a move to it). Read through
+        `_overlays_no_act_engages`, the function the set is computed by.
+        (The attack on this cure, round one, gap G1: a computation that
+        looked at one base passed T2.)"""
+        from packages.spine import appeal
+        from packages.spine.statespec import model
+        real = model.actions()
+        as_is = appeal._overlays_no_act_engages()
+        self.assertEqual(as_is, appeal._FOLDS_WITHOUT_THE_CARD_LOCK)
+        for overlay in model.Overlay:
+            for base in model.Base:
+                with self.subTest(overlay=overlay.value, base=base.value):
+                    probe = model.Action(
+                        "fictional_probe", "probe",
+                        lambda s, o=overlay, b=base: (s.overlay is o
+                                                      and s.base is b),
+                        lambda s: model._set(s, overlay=model.Overlay.ENGAGED),
+                        overlay_axis=True)
+                    with mock.patch.object(appeal, "actions",
+                                           lambda: real + [probe]):
+                        seen = appeal._overlays_no_act_engages()
+                    self.assertEqual(
+                        seen, as_is if overlay is model.Overlay.ENGAGED
+                        else as_is - {overlay.value})
 
     # ── her identical repeat racing a seat's answer, both orders ─────────
     def test_R1_her_repeat_racing_the_answer_to_her_first_alarm_answer_first(self):
@@ -879,12 +918,19 @@ class AlarmNeverWaitsOnACardLock(unittest.TestCase):
         self.assertEqual(self._card(report["card_id"]),
                          ("engaged", "received"))
 
-    def test_R16_a_queued_repeat_is_folded_by_the_drain_without_waiting(self):
+    def test_R16_a_queued_repeat_is_opened_by_the_drain_under_main_s_locked_read(self):
         """Past the web door's cap her identical repeat on her held card is
         queued (911, no appeal). A second session holds her card's row FOR
         UPDATE; the drain opens her queued repeat inside its own
-        transaction without waiting for it: folded into her first alarm,
-        one emergency, no new act. Red on the base at the wait."""
+        transaction and waits for that holder, as on main (a drain may open
+        several rows in one transaction, so its fold takes her card's lock
+        first: `_fold_on_a_live_hold`'s lock order; the attack on this
+        cure, round one). Once the holder lets go: folded into her first
+        alarm, one emergency, no new act. Green on the base; red when the
+        drain folds without her card's lock.
+        (Round one claimed the drain folded without waiting; the attack
+        showed that fold deadlocks a seat's answer in the arriving member's
+        own drain, so the claim is withdrawn.)"""
         report, alarm, first, _ = self._held()
         self._burst_live(report["report_id"], alarm)
         opened = self._opened_on(report["card_id"])
@@ -908,8 +954,9 @@ class AlarmNeverWaitsOnACardLock(unittest.TestCase):
             waited = _wait_or_done(self.conn, 1, td)
             stuck = td.is_alive()
         [drained] = made._result(self, td, bd)
-        self.assertEqual((waited, stuck), (False, False),
-                         "the drain waited for her card's row lock")
+        self.assertEqual((waited, stuck), (True, True),
+                         "the drain folded her repeat without her card's "
+                         "row lock")
         self.assertEqual((drained.get("appeal_id"), drained.get("collapsed")),
                          (first, True), drained)
         self.assertEqual(self._appeals(report["report_id"]), [first])
@@ -973,43 +1020,142 @@ class AlarmNeverWaitsOnACardLock(unittest.TestCase):
                          "not hers")
 
     def test_R19_her_fold_is_decided_under_the_campus_lock(self):
-        """Her identical repeat, queued past the cap on her held card, is
-        opened by the drain while another member's contest is deciding at
-        the campus (a calm contest of that member's own report, paused
-        inside its transaction, in `_route`, holding the campus's appeal
-        lock and not the web door's, which the drain would defer for). Her
-        fold waits for that lock (one decision at a time, as on main) and
-        then folds into her first alarm: the attempt runs after the
-        campus's lock, never before it. Green on the base."""
+        """Her identical repeat on her held card comes through `POST
+        /api/reports` while another member's contest is deciding at the
+        campus (a calm contest of that member's own report, paused inside
+        its transaction, in `_route`, holding the campus's appeal lock and
+        not the web door's). Her fold waits for that lock (one decision at a
+        time, as on main) and then folds into her first alarm, her reply
+        whole: the attempt runs after the campus's lock, never before it.
+        Green on the base. (Round one drove this through the drain; the
+        drain now takes main's locked read, so the door drives it.)"""
         from packages.spine import appeal
         report, alarm, first, _ = self._held()
-        # theirs first: a report at the web door also drains the queue
         theirs, tag = self._report()
         self._burst_live(report["report_id"], alarm)
-        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 1}):
-            queued = self._contest(report["receipt"], alarm)
-        self.assertEqual(queued["disposition"], "queued")
         pause = made._Pause(appeal._route)
-        drainer, other = self._session(), self._client()
+        hers, other = self._client(), self._client()
         with mock.patch.object(appeal, "_route", pause):
             to, bo = made._run(lambda: self._send(theirs["receipt"],
                                                   made._calm(tag), other))
             self.assertTrue(pause.entered.wait(BOUND),
                             "fixture: the other contest never reached "
                             "`_route`")
-            td, bd = made._run(lambda: damper.drain_overflow(
-                drainer, tenant_id=db_util.TENANT,
-                source_channel="member_web", limit=1))
-            waited = _wait_or_done(self.conn, 1, td)
+            th, bh = made._run(lambda: self._send(report["receipt"], alarm,
+                                                  hers))
+            waited = _wait_or_done(self.conn, 1, th)
             pause.go.set()
-            [drained] = made._result(self, td, bd)
+            reply = made._result(self, th, bh)
             filed = made._result(self, to, bo)
         self.assertTrue(waited, "her fold was decided without the campus's "
-                        "lock, beside another alarm's decision")
+                        "lock, beside another member's decision")
         self.assertEqual(filed.status_code, 200, filed.text)
-        self.assertEqual((drained.get("appeal_id"), drained.get("collapsed")),
-                         (first, True), drained)
+        self.assertEqual(reply.status_code, 200, reply.text)
+        self.assertEqual(reply.json(), self._whole(report, first,
+                                                   appeal.HELD))
         self.assertEqual(self._appeals(report["report_id"]), [first])
+
+    # ── the drain's one transaction: every ordered pair of its rows ──────
+    def test_R20_the_drain_s_one_pass_never_deadlocks_with_a_seat_on_her_card(self):
+        """The attack on this cure, round one, as a family. The web door's
+        drain opens up to three queued rows in the arriving member's ONE
+        transaction (`damper._drain_locked`), so what one row locks is held
+        while the next runs. For each act of a seat that holds her card and
+        then asks for her contest's row (`answer_appeal`, `take_over_appeal`:
+        `_hold_cards`, then `_locked`) and each of two orders of three
+        queued rows (her identical repeat F, her new-words alarm N, a third
+        member's emergency report R: F-N-R and R-N-F, together every
+        ordered pair of two different rows in one pass), the seat's act on
+        her first alarm is held by an injected wait between its two locks;
+        another member's emergency report at the web door then drains the
+        three rows and is seen waiting; the act is let go. Each pass: the
+        other member admitted with 911, the seat's act answered, the
+        database's deadlock count unchanged, the three rows landed, and her
+        contests as main makes them (after an answer her repeat opens its
+        own; after a take-over it folds into her first alarm). Green on the
+        base; red when the drain folds her repeat without her card's
+        lock."""
+        from packages.spine import appeal
+        acts = {
+            "answer": (lambda first, seat: self._seat(
+                f"/api/console/appeals/{first}/answer",
+                {"outcome": "covered", "reason": REASON}, seat, ONCALL),
+                "answered", 3),
+            "take_over": (lambda first, seat: self._seat(
+                f"/api/console/appeals/{first}/take-over",
+                {"reason": "Fictional: the on-call is away."}, seat),
+                "routed", 2)}
+        for act, (run, state, contests) in acts.items():
+            for order in ("FNR", "RNF"):
+                with self.subTest(act=act, order=order):
+                    report, alarm, first, tag = self._held()
+                    self._burst_live(report["report_id"], alarm)
+                    words = {"F": alarm, "N": _new_words(tag),
+                             "R": f"There is a fire in the fictional {tag} "
+                                  "north stair."}
+                    self.assertTrue(tripwire_hit(words["R"]))
+                    with mock.patch.dict(damper.ADMISSION,
+                                         {"unverified_per_window": 1}):
+                        for row in order:
+                            queued = (self._contest(report["receipt"],
+                                                    words[row])
+                                      if row != "R" else self.client.post(
+                                          "/api/reports", json={
+                                              "reporter_ref":
+                                                  f"third-{tag}@example.edu",
+                                              "content_text": words["R"]}
+                                      ).json())
+                            self.assertEqual(queued["disposition"], "queued",
+                                             f"fixture: row {row} was not "
+                                             "queued")
+                    rows = self._rows(
+                        "SELECT overflow_id, payload->>'content_text' FROM "
+                        "spine.intake_overflow WHERE tenant_id = %s AND "
+                        "source_channel = 'member_web' AND "
+                        "drained_at IS NULL ORDER BY enqueued_at",
+                        db_util.TENANT)
+                    self.assertEqual([w for _, w in rows],
+                                     [words[row] for row in order],
+                                     "fixture: the queue holds other rows")
+                    deadlocks = _deadlocks(self.conn)
+                    pause = made._Pause(appeal._locked)
+                    seat, other = self._client(), self._client()
+                    with mock.patch.object(appeal, "_locked", pause):
+                        ts, bs = made._run(lambda: run(first, seat))
+                        self.assertTrue(pause.entered.wait(BOUND),
+                                        "fixture: the act never reached "
+                                        "its appeal lock")
+                        to, bo = made._run(lambda: other.post(
+                            "/api/reports", json={
+                                "reporter_ref":
+                                    f"other-{tag}@example.edu",
+                                "content_text": f"There is smoke in the "
+                                                f"fictional {tag} lab."}))
+                        waited = _wait_or_done(self.conn, 1, to)
+                        pause.go.set()
+                        filed, acted = (made._result(self, to, bo),
+                                        made._result(self, ts, bs))
+                    self.assertTrue(waited, "fixture: the drain did not meet "
+                                    "the seat's act")
+                    self.assertEqual(
+                        (filed.status_code, acted.status_code,
+                         _deadlocks(self.conn) - deadlocks),
+                        (200, 200, 0),
+                        f"{filed.text[:120]!r} {acted.text[:120]!r}")
+                    self.assertEqual((filed.json()["disposition"],
+                                      filed.json()["emergency_redirect"]),
+                                     ("admitted", True), filed.text)
+                    self.assertEqual(self._rows(
+                        "SELECT count(*) FROM spine.intake_overflow WHERE "
+                        "tenant_id = %s AND overflow_id = ANY(%s) AND "
+                        "drained_at IS NOT NULL", db_util.TENANT,
+                        [i for i, _ in rows]), [(3,)],
+                        "the drain did not land its three rows")
+                    self.assertEqual(self._state(first), state)
+                    self.assertEqual(len(self._appeals(report["report_id"])),
+                                     contests)
+                    self.assertEqual(self._card(report["card_id"]),
+                                     ("engaged", "received"))
 
     def test_R17_a_bad_or_foreign_receipt_is_refused_before_any_lock(self):
         """A second session holds her card's row and both campus locks (the
