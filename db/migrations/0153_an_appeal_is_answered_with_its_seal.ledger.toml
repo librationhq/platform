@@ -1,0 +1,12 @@
+# Issue #696: an appeal becomes answered only with its sealed answer. 0153
+# adds a reading function, a guard function and three deferred constraint
+# triggers (on spine.appeals, an INSERT born answered and an UPDATE into
+# answered; on spine.event_staging, an INSERT of an appeal.answered), each
+# made ENABLE ALWAYS by its own statement, so the count is three. It removes,
+# replaces and grants nothing, restates no function and adds no row-level
+# security, so it declares no weakening and no widening. Witnessed by
+# test_appeal_answered_only_with_its_seal.py. The number is taken at the
+# landing; re-key with the migration.
+weakenings = []
+always_triggers = 3
+enable_rls = 0

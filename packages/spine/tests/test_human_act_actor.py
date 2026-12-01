@@ -845,6 +845,52 @@ class HumanActActor(unittest.TestCase):
                 self._card_free_legs(literal)
                 continue
             payload = _HUMAN_ACT_PAYLOADS[literal]
+            if literal == "appeal.answered":
+                # (#696: an `appeal.answered` commits only with the answered
+                # appeal it names, under the human who answered it, so the
+                # no-human leg is the schema's refusal, by the guard's name,
+                # before any fold; the human leg answers a real appeal's row
+                # with its act in one transaction, then folds sealed)
+                with self.subTest(literal=literal, human=False):
+                    card = self._card()
+                    with self.assertRaises(psycopg.errors.CheckViolation) \
+                            as refused:
+                        self._stage(card, literal, payload)
+                    self.assertIn("an_appeal_is_answered_with_its_seal",
+                                  refused.exception.diag.message_primary)
+                    self.assertEqual(
+                        self._q("SELECT count(*) FROM spine.event_staging "
+                                "WHERE tenant_id=%s AND card_id=%s", T,
+                                card)[0][0], 0,
+                        f"{literal} was staged with no human behind it")
+                with self.subTest(literal=literal, human=True):
+                    card = self._card()
+                    aid = self._q(
+                        "INSERT INTO spine.appeals (tenant_id, card_id, "
+                        "opened_by, concerns) VALUES (%s,%s,'tooth-one',"
+                        "'{\"uncovered_claim\": {}}') "
+                        "RETURNING appeal_id::text",
+                        T, card)[0][0]
+                    with self.conn.transaction():
+                        self.conn.execute(
+                            "UPDATE spine.appeals SET state='answered', "
+                            "answer_class=%s, answered_by='dean-rivera' "
+                            "WHERE tenant_id=%s AND appeal_id=%s",
+                            (payload["outcome"], T, aid))
+                        self._stage(card, literal, {
+                            **payload, "appeal_id": aid,
+                            "_actor": {"type": "human",
+                                       "ref": "dean-rivera"}})
+                    self.assertEqual(
+                        fold_staging(self.conn, tenant_id=T),
+                        {"sealed": 1, "quarantined": 0},
+                        f"{literal} was refused WITH its human — the cure has "
+                        f"become a wall in front of the act it exists to "
+                        f"record")
+                    self.assertEqual(
+                        self._sealed(card),
+                        [(literal, "human", "dean-rivera")])
+                continue
             with self.subTest(literal=literal, human=False):
                 card = self._card()
                 self._stage(card, literal, payload)
