@@ -1562,3 +1562,76 @@ Asked whether a future signed export should let its reader verify exactly which 
 
 kept by: `test_attestation_source.py`, `AttestationSource.test_machine_attestation_names_and_verifies_the_source_with_either_fold_timing` and `RideBackSource.test_ride_back_approval_records_and_verifies_the_machine_leaf_source`.
 
+# Rulings of the sitting of 1 December 2026 (given in Buildout's session; recorded on issue 563)
+
+**Ending a notice that is still being sent · 2026-12-01 UTC · issue 563**
+
+Asked: "Today a notice that is still being sent cannot be ended by anyone: the console answers that the honest answer is to wait, and only a campus-wide freeze stops the wire (it ends nothing and opens no follow-up). If the notice is wrong, people keep being texted wrong guidance. This sits beside your safety ruling on ending notices, so it is yours. What should be possible?"
+
+He selected: **"A named human may end it (Recommended)"**: "A signed-in seat may end a notice that is still being sent, with a typed reason. The texts not yet sent are withdrawn as never sent; everyone not proven reached is owed a named human's follow-up, exactly as when a notice's clock ends; the record says who ended it and why. A correction to those already texted is the existing confession path. Cost: a seat can cut off guidance some people still needed, so the follow-up for everyone unreached is not optional."
+
+Not selected: "Only to correct harm"; "Keep waiting".
+
+To be built under issue 1181.
+
+OWED: no test yet.
+
+**Who may close a follow-up · 2026-12-01 UTC · issue 563**
+
+Asked: "Today any signed-in operator can close any person's follow-up (a ruling of yours names 'a signed-in operator' as the gate, and an open issue says closing stays that way), although each follow-up now names one seat that holds it. An audit closed another seat's follow-up with a seat that had no part in it. Who may close a follow-up?"
+
+He selected: **"Holder, or recorded take-over (Recommended)"**: "Only the seat that holds the follow-up closes it. Any other seat must first record taking it over, with a reason, which names the new holder in the record; then it may close. A seat that does neither is refused and nothing is written. Same pattern as pages (only a seat the page was sent to may acknowledge it). Cost: one more step when a colleague covers, and a follow-up nobody holds needs a take-over before it can be closed."
+
+Not selected: "Anyone, but said plainly"; "As today".
+
+To be built under issue 1182.
+
+OWED: no test yet.
+
+**A held notice when the roster replaced her number · 2026-12-01 UTC · issue 563**
+
+Asked: "A notice is waiting to be sent to a member (held for quiet hours or staggering) and the campus roster replaces her phone number meanwhile. My decision DD-022 already stops it going to the OLD number and opens a named human's follow-up for her. Should the notice also go automatically to her NEW number? (Your ruling 7 fixes a row's address when it is signed, so this is yours.)"
+
+He selected: **"Emergency notices only (Recommended)"**: "For a notice in the emergency band, it is sent to her new number at once AND the named human's follow-up is still opened, so that someone confirms she was reached. For every other notice, no automatic send: the follow-up alone, and the human who holds it reaches her. Reason: in an emergency not being reached is the graver harm; elsewhere a wrong or recycled number receiving her personal notice link is the graver one. Cost: an emergency notice and her link can reach a number the roster got wrong."
+
+Not selected: "Never automatically"; "Always to the new number".
+
+To be built under issue 1086.
+
+OWED: no test yet.
+
+**The approver's clock runs out at the instant of sending · 2026-12-01 UTC · issue 563**
+
+Asked: "A named human approves a notice with a clock, after which it is over. If that clock runs out in the instant between the last check and the send, today the notice is still marked as dispatched (no text goes out), then expires, and everyone on it gets the human follow-up your design gives at a clock's end. Closing the race means refusing the send outright, which is a new refusal, so it is yours. What should happen to the people it owed?"
+
+He selected: **"Refuse, same follow-up (Recommended)"**: "The send is refused cleanly: the notice is never marked as dispatched and no text goes out after the approver's clock. Every person it was signed for gets exactly the named human's follow-up they would get when a clock ends mid-dispatch, and the record says the clock passed before the send began. Nobody loses a protection; the record stops saying 'dispatched' for a notice that sent nothing. Cost: one more ending for a notice, with its own line in the record."
+
+Not selected: "Leave it as it is"; "Refuse and ask the approver".
+
+To be built under issue 1100.
+
+OWED: no test yet.
+
+**Her words on a contest of an elevated report · 2026-12-01 UTC · issue 563**
+
+Asked: "The appeals screen for staff is the next journey step. When a member reports something that implicates someone inside the campus's own chain, the report's content is hidden from every staff seat in the queue. But if she then contests a decision on it, her contest's own words are today readable by every seat. On such a contest, who may read her words?"
+
+He selected: **"Only the seat that answers (Recommended)"**: "Her words are shown only to the one seat that holds the contest and must answer it. Every other seat sees only that a contest is waiting, for how long, and who holds it. A seat in the implicated chain is shown nothing and is never made its holder. A seat that takes it over sees her words once it has recorded the take-over with its reason. Her words get nearly the protection of the report they are about, and someone can still read what she says is wrong. Cost: a seat deciding whether to take over cannot read the contest first."
+
+Not selected: "Any seat outside the chain"; "No seat reads them".
+
+To be built under issue 652.
+
+OWED: no test yet.
+
+**The freeze switch · 2026-12-01 UTC · issue 563**
+
+Asked: "The freeze switch (your ruling R2: a named human stops every send on a campus, and lifting is the same ceremony reversed). Two known defects stand on it: an operator types a reason, a colleague freezes or lifts meanwhile, and her screen still sends her act with the old reason. So her lift, written for freeze one, can lift a colleague's newer freeze two. The cure makes the server refuse such an act, which narrows R2, so it is yours. What should happen?"
+
+He selected: **"Refuse the lift, never the stop (Recommended)"**: "A lift names the freeze it was typed for; if another freeze now stands, the server refuses it and shows her the newer freeze and its reason, so a colleague's stop is never lifted by mistake. A stop is never refused: it always freezes at once, and when the situation changed since her reason was typed, the record says so and her screen asks her to confirm or replace the reason afterwards. The stop keeps working under every condition; only the dangerous direction gains a refusal. Cost: a stop can carry a reason typed moments before a colleague's freeze and lift, marked as such in the record."
+
+Not selected: "Refuse both when stale"; "Leave both as they are".
+
+To be built under issue 1180.
+
+OWED: no test yet.
