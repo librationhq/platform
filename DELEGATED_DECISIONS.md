@@ -479,26 +479,37 @@ instead of being counted as told; the stranger, who is not sent another person's
 **To undo.** Let the drive send a waiting row to its frozen address whenever her roster holds any contact for that
 channel.
 
-**Corrected, 1 December 2026, by Buildout. This is not a strike by the founder: it is Buildout's correction of its
-own entry.** This entry misread the founder's ruling 7 of 2 September 2026, which reads (`PRODUCT_RULINGS.md` line
-682): "the roster's word wins at the drive: re-resolve the live contact; none → withhold `no_endpoint` with the
-mint's own seal; the last-inch task opens." The ruling does not keep a waiting row's frozen address as the record of
-what was minted; it re-resolves her live contact at the drive. Buildout's question 15 to him on the morning of
-1 December repeated the misreading. Told so and asked again, he selected "Ruling 7, plus a check (Recommended)" (his answer 26, which
-replaces answer 15; Buildout's record of his answers on issue 563, not yet in `PRODUCT_RULINGS.md`), whose option
-text reads: "Every held notice, in every band, goes to her current contact on the roster at the moment of sending,
-as you ruled on 2 September; nothing goes to the replaced number. Added beside it: for an emergency notice the named
-human's follow-up still opens so that someone confirms she was reached (what you selected this morning), and the
-record says the address changed while the notice waited. Cost: a roster mistake sends her notice and its link to a
-wrong number, which is the same exposure every notice written after the change already has." What this entry decided
-about the replaced address, that nothing is sent to it in any band, the emergency band included, stands, as part of
-his ruling and no longer as a decision of Buildout's. Its sentence that delivering the notice to her new address
-"would reopen the founder's words that the row's frozen address is the record of what was minted" is WITHDRAWN: no
-such words of his exist. With it falls the withholding of such a row as "no endpoint": under ruling 7 a replaced
-address is re-resolved to her current contact, and "no endpoint" is for a roster that holds none. The words this
-entry's reasons give as ruling 7's purpose ("no message to a number the institution says is no longer the person's")
-are not found in `PRODUCT_RULINGS.md`. The change that built this entry (pull request 1146) is rebuilt under issue
-1086 as ruling 7 and his answer 26 say.
+**Corrected, 1 December 2026, by Buildout. This is not a strike by the founder: it is Buildout's correction of its own
+entry.** This entry misread the founder's ruling 7 of 2 September 2026, which reads (`PRODUCT_RULINGS.md` line 682):
+"the roster's word wins at the drive: re-resolve the live contact; none → withhold `no_endpoint` with the mint's own
+seal; the last-inch task opens." The ruling re-resolves her live contact at the drive. The words "the row's frozen
+address stays the record of what was minted" do exist: they are part of the record of that ruling in `FORKS.md`, under
+"**Ruling (2026-09-02, the founder, final).**" (F-011, lines 590-594), which reads: "the mint's own seal; the row's
+frozen address stays the record of what was minted; the last-inch task opens for a named human." They say that the row
+keeps the address it was minted with as its record, while "the roster's word wins at the drive: re-resolve the live
+contact". This entry misread them as forbidding a send to her live contact. Buildout's question 15 to him on the
+morning of 1 December repeated the misreading. Told so and asked again, he selected "Ruling 7, plus a check
+(Recommended)" (his answer 26, which replaces answer 15; Buildout's record of his answers on issue 563, not yet in
+`PRODUCT_RULINGS.md`), whose option text reads: "Every held notice, in every band, goes to her current contact on the
+roster at the moment of sending, as you ruled on 2 September; nothing goes to the replaced number. Added beside it:
+for an emergency notice the named human's follow-up still opens so that someone confirms she was reached (what you
+selected this morning), and the record says the address changed while the notice waited. Cost: a roster mistake sends
+her notice and its link to a wrong number, which is the same exposure every notice written after the change already
+has." What this entry decided about the replaced address, that nothing is sent to it in any band, the emergency band
+included, stands, as part of his ruling and no longer as a decision of Buildout's. Its sentence that delivering the
+notice to her new address "would reopen the founder's words that the row's frozen address is the record of what was
+minted" is WITHDRAWN. The clause "the row's frozen address stays the record of what was minted" is not in
+`PRODUCT_RULINGS.md`. It stands in `FORKS.md`'s account of the ruling (F-011, lines 593-594), and the premise audit of
+1 December reads it as describing the record column, not where a send goes. Delivering the notice to her current
+contact therefore reopens no words of his. With it falls the withholding of such a row as "no endpoint": under ruling
+7 a replaced address is re-resolved to her current contact, and "no endpoint" is for a roster that holds none. The
+words this entry's reasons give as ruling 7's purpose ("no message to a number the institution says is no longer the
+person's") are not found in `PRODUCT_RULINGS.md`; they are the "Buys" of option (A) as it was offered to him
+(`FORKS.md`, F-011, lines 571-572), not words of his ruling. The send to her current contact is built under issue
+1086, and the change that built this entry (pull request 1146) is rebuilt under that issue as ruling 7 and his answer
+26 say. What remains of this entry is his ruling 7 and his answer 26, which only he can change. Its "To undo" no
+longer applies. The member it protects is sent the notice at her current contact; for an emergency notice a named
+human's follow-up also opens, as answer 26 says.
 
 ## DD-023 · A lowered cap stops a send that is under way — 1 December 2026
 
@@ -522,28 +533,50 @@ to the same order.
 
 **To undo.** Read the cap only where main reads it today.
 
-**Corrected, 1 December 2026, by Buildout. This is not a strike by the founder: it is Buildout's correction of its
-own entry.** This entry's premise about the approver's clock was wrong. Read on main `78fac82c` (by reading the
-code, no test run): only an apology, the message to people the product's guidance harmed, carries a clock while it
-waits to be sent, and the seat that posts it chooses that clock; an ordinary approval takes no clock, and an
-ordinary notice is given one only at the move that starts its sending. Main already refuses an approved notice whose
-clock has passed, at the claim and again at the check before the wire, and no row is handed to a provider after the
-clock today, in the race or otherwise. The second half of issue 1100 is therefore not put to the founder: his
-rulings already settle it. Ruling 130 of 30 September 2026 (`PRODUCT_RULINGS.md` line 733): "A stale approval can
-never fly late." Ruling 154 of 30 September 2026 (line 1100): "The law as it stands refuses re-confessing the same
-correction, so a new apology needs a new correction. The page tells the named human on call plainly that a new
-correction is needed, and ruling 131's last-inch task sends a human to the harmed person. One mechanism for
-apologies; no apology ever goes out on a stale approval." Ruling 183 of 1 October 2026 (line 1110): "a last-inch
-task for every harmed person the machine could not reach, whatever the record says, with the reason named." It is
-built as ruled, with the ending those rulings name: an apology whose clock passes before any of it was sent ends on
-its own clock and is recorded as never sent, not as dispatched; the on-call is paged that a new correction is
-needed; each harmed person not reached gets a named human's follow-up under a true reason; and the same correction
-is not apologised for again. No fix of the clock alone (a clock check in the wire authorization or in the dispatch
-move) is briefed without that ending, because either alone leaves the harmed people of a raced apology with no
-follow-up. Where the build goes beyond those rulings' words (the re-ask read ruling 183's "whatever the record says"
-as reaching an apology whose clock passed before the beat, and flagged that reading as its own), it is recorded here
-as a delegated decision with an independent reader's certificate before it lands. What this entry decided about the
-lowered cap stands.
+**Corrected, 1 December 2026, by Buildout. This is not a strike by the founder: it is Buildout's correction of its own
+entry.** This entry's premise about the approver's clock was wrong. Read on main `78fac82c` (by reading the code, no
+test run; the lines below are on that commit): only an apology, the message to people the product's guidance harmed,
+carries a clock while it waits to be sent. An ordinary approval takes no clock (`packages/spine/api/console_api.py`
+lines 1995-1997; `packages/spine/notify/compose.py` lines 886-891, and lines 549-553, where a notice is created with
+none), and the only two writers of a notice's clock are the dispatch move and the apology act
+(`packages/spine/notify/send.py` lines 897-902; `packages/spine/notify/confession.py` lines 1476-1480). The seat that
+posts an apology chooses its clock (`console_api.py` lines 2835-2836), and an ordinary notice is given one only at the
+move that starts its sending (`send.py` lines 891-902). Main already refuses an approved notice whose clock has
+passed, at the claim and again at the check before the wire (`packages/spine/notify/dispatch.py` lines 356-383, called
+at line 753 and again at lines 811-816), and no row is handed to a provider after the clock today, in the race or
+otherwise (`send.py` line 1450 and lines 669-686; lines 297-298 and 313-321). The second half of issue 1100 was put to
+him as question 16 on the morning of 1 December, on the same false premise, and he selected "Refuse, same follow-up
+(Recommended)" (his answer 16; Buildout's record of his answers on issue 563, not yet in `PRODUCT_RULINGS.md`), whose
+option text reads: "The send is refused cleanly: the notice is never marked as dispatched and no text goes out after
+the approver's clock. Every person it was signed for gets exactly the named human's follow-up they would get when a
+clock ends mid-dispatch, and the record says the clock passed before the send began." His answer 16 stands as his
+answer. He is told in the digest and his docket of 1 December what he was shown and what is true. His rulings that
+bear on it say, in their own words: ruling 130 of 30 September 2026, asked "A send of protective guidance has been
+refused again and again at re-validation. What happens to it?" (`PRODUCT_RULINGS.md` line 732), selected (line 733):
+"After a provisional count of counted refusals over a provisional minimum age, the item is dead-lettered, shown, and
+the human on call is paged; sending again needs a fresh human approval. A stale approval can never fly late." Ruling
+154 of 30 September 2026, asked of a confession that "has its send ended after repeated refusals (your ruling 130)"
+(line 1099), selected (line 1100): "The law as it stands refuses re-confessing the same correction, so a new apology
+needs a new correction. The page tells the named human on call plainly that a new correction is needed, and ruling
+131's last-inch task sends a human to the harmed person. One mechanism for apologies; no apology ever goes out on a
+stale approval." Ruling 183 of 1 October 2026, on "harmed people held as `never_sent` / `no_last_inch`" (line 1110):
+"a last-inch task for every harmed person the machine could not reach, whatever the record says, with the reason
+named." What those rulings name is what the cure owes. The on-call is paged that a new correction is needed, and the
+same correction is not apologised for again (ruling 154). Each harmed person not reached gets a named human's
+follow-up, with the reason named (rulings 154 and 183). Ruling 154 was asked of a send ended after repeated refusals,
+and ruling 183 of two hold words on a reopened card's return; that either reaches an apology whose clock passed is a
+reading, not their words. The rulings' words do not say that such an apology ends on its own clock and is recorded as
+never sent, not as dispatched. That comes from his answer 16 ("the notice is never marked as dispatched") and from the
+re-ask's reading ("the ending has to come from the clock itself"). The ending the cure builds is the one his answer 16
+names. No fix of the clock alone (a clock check in the wire authorization or in the dispatch move) is briefed without
+that ending, because either alone leaves the harmed people of a raced apology with no follow-up. Buildout told him on
+1 December that issue 1100's second half was still his (its stricter form of answer 5, in its record of the sitting:
+"So issue 1086's redirect to a new number and issue 1100's second half are STILL HIS."). Nothing here lifts that.
+Whether the cure may be built on his answer 16 as it stands, given the corrected premises, is in his docket of 1
+December (Part A, item 2) and waits for his word. If he lets it be built, nothing of it is built until a delegated
+decision that records the build carries an independent reader's certificate. That decision includes the reading the
+re-ask flagged as its own: that ruling 183's "whatever the record says" reaches an apology whose clock passed before
+the beat. What this entry decided about the lowered cap stands.
 
 ## DD-024 · No console act seals a real person's contact details — 1 December 2026
 
@@ -1581,7 +1614,9 @@ specification also means an overlay added later fails a test until someone decid
 
 **Who it protects.** The member repeating her alarm on a live emergency card, whose 911 line no longer waits on the
 provider call; every other member reporting or contesting at her campus, who no longer waits behind her; and the
-member whose alarm on a released card must engage it again, whose alarm is not raced past the release.
+member whose alarm on a released card may engage it again under the specification's `overlay_reengage`, a decision
+still taken under the card's lock, as on main. Whether her identical repeat within the minute after a release is a new
+emergency is the founder's (the docket's question "Repeat alarm", issue 678) and is not decided here.
 
 **To undo.** Take the card's lock on every overlay again, as on main; or, to return to the 22 November words, skip
 it on `handoff_confirmed` too.
