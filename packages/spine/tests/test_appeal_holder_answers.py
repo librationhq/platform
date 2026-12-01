@@ -340,7 +340,7 @@ class FirstWitness(_Campus):
         mine = self._report("a1-contested")
         self._not_campus(DEAN, mine["card_id"])
         contest = self._contest(mine)
-        before, page = self._written(), self._her_page(mine["receipt"])
+        page, before = self._her_page(mine["receipt"]), self._written()
         r = self._answer(DEAN, contest["appeal_id"],
                          "correctly_not_covered")
         self.assertEqual(
@@ -364,7 +364,7 @@ class FirstWitness(_Campus):
         contest = self._contest(mine)
         self.assertEqual(self._row(contest["appeal_id"])[:2],
                          ("routed", OPS))
-        before, page = self._written(), self._her_page(mine["receipt"])
+        page, before = self._her_page(mine["receipt"]), self._written()
         r = self._answer(OKAFOR, contest["appeal_id"])
         self.assertEqual(
             r.status_code, 403,
@@ -631,9 +631,10 @@ class Contested(_Campus):
         swept = {lit for _n, lits in census.HUMAN_ACTOR_SITES.values()
                  for lit in lits}
         self.assertLessEqual(swept, classified)
+        from packages.spine.appeal import READ_ACCESS_ACTS, ROW_ONLY_SEAT_ACTS
         from packages.spine.console.ledger import MEMBER_ACT_LITERALS
         kinds = sorted(classified - census._CARD_FREE_HUMAN_ACTS
-                       - MEMBER_ACT_LITERALS)
+                       - MEMBER_ACT_LITERALS - READ_ACCESS_ACTS)
         # MEASURED at this change: 29 refusing (28 on the base, and
         # `appeal.routed`), 5 mixed, 2 card-free, 3 hers (the ledger's
         # member acts, #675), so 29 kinds of a seat's act staged on her
@@ -645,13 +646,17 @@ class Contested(_Campus):
         # joined the fold's set, and 3 card-free, since that word is
         # card-less (card_scope's arm) and stands on no report's card; so the
         # kinds staged on her card stay 29 (30 + 5 - 3 - 3); 5, 3 and 2 are
-        # unchanged
-        from packages.spine.appeal import ROW_ONLY_SEAT_ACTS
+        # unchanged.
+        # RE-MEASURED 2026-12-01 (E10.2, #1105): 31 refusing (`access.export_generated`
+        # joined `HUMAN_ACT_LITERALS`) and 6 mixed (`access.member_view` joined
+        # `MIXED_ACTOR_LITERALS`); both are read-only access seals (`READ_ACCESS_ACTS`,
+        # 2 literals) and never contest a seat, so the contested act kinds staged
+        # on her card stay 29 (31 + 6 - 3 - 3 - 2).
         self.assertEqual(
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
-             len(kinds), len(ROW_ONLY_SEAT_ACTS)),
-            (30, 5, 3, 3, 29, 2), "the census moved: count it again")
+             len(READ_ACCESS_ACTS), len(kinds), len(ROW_ONLY_SEAT_ACTS)),
+            (31, 6, 3, 3, 2, 29, 2), "the census moved: count it again")
         self.assertEqual([t for t, _c, _m in ROW_ONLY_SEAT_ACTS],
                          ["spine.escalation_tasks", "spine.assignment_states"])
         self._on_call(OPS)
@@ -665,6 +670,15 @@ class Contested(_Campus):
                 self.assertEqual(self._row(contest["appeal_id"])[1], OKAFOR,
                                  f"a seat's {literal} on her card did not "
                                  "make it contested")
+        # E10.2 read-only export seal on her card does NOT contest the reader.
+        mine = self._report("c10-export-not-contested")
+        self._stage_act(mine["card_id"], "access.export_generated",
+                        census._HUMAN_ACT_PAYLOADS["access.export_generated"],
+                        {"type": "human", "ref": OPS})
+        contest = self._contest(mine)
+        self.assertEqual(self._row(contest["appeal_id"])[1], OPS,
+                         "an export read seal on her card made the reader "
+                         "contested")
 
     def test_C11_the_seat_that_answered_an_escalation_on_her_card_through_the_stale_route(self):  # noqa: E501
         """P3, round two's D1 (the check's F1, BLOCKING): a seat's recorded
@@ -1008,14 +1022,16 @@ class HolderAndTakeOver(_Campus):
                     detail = self._refused(r, 403, "shield_seat", OPS, False)
                     for wrong in ("session", "readable", "answered already"):
                         self.assertNotIn(wrong, detail["message"])
+        self.assertEqual(self._written(), before, "a shield seat's refusal "
+                                                  "wrote")
+        self.assertEqual(self._her_page(mine["receipt"]), page)
+        for shield in SHIELDS:
+            with self.subTest(shield=shield):
                 seen = self._listed(shield, aid)["this_seat"]
                 self.assertEqual(
                     (seen["may_answer"], seen["may_take_over"], seen["code"],
                      seen["message"]),
                     (False, False, "shield_seat", appeal.SHIELD_SEAT))
-        self.assertEqual(self._written(), before, "a shield seat's refusal "
-                                                  "wrote")
-        self.assertEqual(self._her_page(mine["receipt"]), page)
         self.assertEqual(self._answer(OPS, aid).status_code, 200)
 
 
@@ -1331,11 +1347,11 @@ class Races(_Campus):
         page, before = self._her_page(mine["receipt"]), self._written()
         self._refused(self._answer(OPS, aid), 403, "contested", OPS, False)
         self._refused(self._take(OPS, aid), 403, "contested", OPS, False)
+        self.assertEqual(self._written(), before)
+        self.assertEqual(self._her_page(mine["receipt"]), page)
         seen = self._listed(OPS, aid)["this_seat"]
         self.assertEqual((seen["code"], seen["may_take_over"]),
                          ("contested", False))
-        self.assertEqual(self._written(), before)
-        self.assertEqual(self._her_page(mine["receipt"]), page)
         self.assertEqual(self._take(OKAFOR, aid).json()["taken_from"], OPS)
         self.assertEqual(self._answer(OKAFOR, aid).status_code, 200)
 

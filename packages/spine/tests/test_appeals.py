@@ -706,11 +706,13 @@ class Appeals(unittest.TestCase):
         """Door 5064's round-6 A1 (its F1) and A2: the page route's own
         validation, and three refusals it drove, had no witness. Words the
         report door refuses (25,000 characters, blank, a NUL) answer 422
-        with her page unchanged and store nothing. A receipt no key signed
+        with her page unchanged. Only the read of that page is recorded.
+        No refused contest is stored. A receipt no key signed
         is refused before any connection opens; her report id under
         another report's MAC is refused; and an appeal's own receipt
         posted here is refused, byte for byte, and writes nothing."""
         import base64
+        from datetime import datetime, timezone
         from packages.spine.api import app as api
         from packages.spine.api import receipt_door as door
         mine = self._report("page-refusals@example.edu")
@@ -722,18 +724,35 @@ class Appeals(unittest.TestCase):
         page = self.client.get(f"/r/{mine['receipt']}")
 
         def rows():
-            return self._q(
+            counts = self._q(
                 "SELECT (SELECT count(*) FROM spine.appeals WHERE "
-                "tenant_id = %s), (SELECT count(*) FROM spine.event_staging "
-                "WHERE tenant_id = %s), (SELECT count(*) FROM "
-                "spine.intake_overflow WHERE tenant_id = %s)", T1, T1, T1)
+                "tenant_id = %s), (SELECT count(*) FROM "
+                "spine.intake_overflow WHERE tenant_id = %s)", T1, T1)
+            staged = dict(self._q("SELECT staging_id, to_jsonb(s) FROM spine.event_staging s "
+                                  "WHERE tenant_id = %s", T1))
+            return counts, staged
         before = rows()
         for words in ("x" * 25_000, "   ", "A contest\x00with a NUL."):
             r = self.client.post(f"/r/{mine['receipt']}", data={"why": words})
             self.assertEqual((r.status_code, r.content),
                              (422, page.content),
                              "the page route took words the door refuses")
-        self.assertEqual(rows(), before, "a refused contest was stored")
+            after = rows()
+            self.assertEqual(after[0], before[0], "a refused contest was stored")
+            old, new = before[1], after[1]
+            self.assertEqual({key: new.get(key) for key in old}, old)
+            [read] = [new[key] for key in new.keys() - old.keys()]
+            self.assertEqual((read["literal"], read["card_id"], read["folded"]),
+                             ("access.member_view", None, False))
+            payload = dict(read["payload"])
+            self.assertEqual(datetime.fromisoformat(payload.pop("at")).tzinfo, timezone.utc)
+            self.assertEqual(payload, {
+                "scope": "receipt_door", "route": "POST /r/{receipt}",
+                "purpose": "serve the reporter's status after a contest form submission",
+                "seat": None, "subjects": {"report": [mine["report_id"]]}, "count": 1,
+                "_actor": {"type": "system_job", "ref": "receipt_door"},
+            })
+            before = after
 
         def mixed(a, b):
             raw_a = base64.urlsafe_b64decode(a + "=")

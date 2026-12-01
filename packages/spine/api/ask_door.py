@@ -59,7 +59,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
 
-from packages.spine import record_requests, ride_back
+from packages.spine import access, record_requests, ride_back
 from packages.spine.api import receipt_door, session
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.reasons import has_visible_character
@@ -420,15 +420,15 @@ def ask_read(token: str) -> HTMLResponse:
         with _conn(tenant_id) as conn:
             if not record_requests.fictional(conn, tenant_id):
                 return not_here()
-            st = record_requests.her_state(conn, tenant_id=tenant_id,
-                                           token=token)
+            st = record_requests.her_state_with_tie(conn, tenant_id=tenant_id,
+                                                    token=token)
     except psycopg.Error as exc:
         log.warning("ask door: the request read failed (%s)",
                     type(exc).__name__)
         return _unavailable((), None)
     if st is None:
         return refused()
-    short, said = st
+    short, said, tie = st
     key = {"waiting": "N-10", "escalated": "N-11",
            "no_seat": "N-13"}.get(said) or CLASS_SENTENCE[said]
     parts = [_heading(), _reference(short), _d(key)]
@@ -437,7 +437,10 @@ def ask_read(token: str) -> HTMLResponse:
     if key == "N-13":
         # nobody can read her question: the seated line for help now
         parts.append(receipt_door._drafted(ROW_14))
-    return _page(ASK_DRAFTS["N-5"], *parts)
+    page = _page(ASK_DRAFTS["N-5"], *parts)
+    access.seal_page("GET /ask/{token}", tenant_id=tenant_id,
+                     subjects={"record_request": [tie]} if tie else {})
+    return page
 
 
 @router.post("/ask/report", response_class=HTMLResponse,
