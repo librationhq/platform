@@ -2092,3 +2092,36 @@ describe('issue 1111, round two — the closed door is asked again when she come
     expect(count()).toEqual({ focus: 0, visibilitychange: 0 })
   })
 })
+
+
+// ============================================================================
+// ATTACK ON ISSUE 1111, round two (head a1c44520): witnesses that pass on the
+// head. The change says a detail SHOWS when it holds one character outside
+// the C, Z and M classes and the default-ignorables. Every worded detail in
+// its tables holds Latin letters, so a judgment that counted only ASCII
+// letters, or no digits, or no symbols, still passed every one of them.
+// ============================================================================
+const SAID_IN_ANY_SCRIPT: [string, string][] = [
+  ['Greek', 'η πόρτα είναι κλειστή'],
+  ['Arabic', 'الباب مغلق الآن'],
+  ['Devanagari', 'द्वार अभी बंद है'],
+  ['Japanese', '扉は閉まっています'],
+  ['digits alone', '503'],
+  ['an emoji alone', '⚠️'],
+]
+
+describe('attack on issue 1111 round two: witnesses that pass on the head', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it.each(SAID_IN_ANY_SCRIPT.flatMap(([how, detail]) => [
+    [`503, ${how}`, 503, detail, [] as string[], sentence(detail)] as const,
+    [`429, ${how}`, 429, detail, FORM, 'the button'] as const,
+  ]))('%s: the detail is said', async (_row, status, detail, controls, focus) => {
+    const world = signInWorld([() => Promise.resolve(jsonResponse({ detail }, status))])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', detail, 0]], controls, focus })
+  })
+})
