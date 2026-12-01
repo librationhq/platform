@@ -414,12 +414,15 @@ def _file(words: str, base: str) -> HTMLResponse:
             include_in_schema=False)
 def ask_read(token: str) -> HTMLResponse:
     tenant_id = _tenant()
-    if record_requests.hash_of(token) is None:
-        return refused()
     try:
         with _conn(tenant_id) as conn:
+            # (issue 1077) the fictional question first, whatever the link's
+            # shape: the refused page drafts, and on a campus that is not
+            # fictional no draft renders (ruling 201)
             if not record_requests.fictional(conn, tenant_id):
                 return not_here()
+            if record_requests.hash_of(token) is None:
+                return refused()
             st = record_requests.her_state(conn, tenant_id=tenant_id,
                                            token=token)
     except psycopg.Error as exc:
