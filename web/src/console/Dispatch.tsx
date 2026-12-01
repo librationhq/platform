@@ -170,6 +170,15 @@ export function followUpState(f: DispatchFollowUp): FollowUpState | null {
   return null
 }
 
+/** Whether a served retired row carries every declared field (issue 1066),
+ *  as `followUpState` asks of a follow-up: only `card_id` may be null. */
+export function retiredWhole(r: DispatchRetired): boolean {
+  if (typeof r !== 'object' || r === null) return false
+  return isText(r.page_id) && isText(r.subject_kind) &&
+    isText(r.subject_id) && isTextOrNull(r.card_id) &&
+    isText(r.retired_act) && isText(r.retired_by) && isText(r.retired_at)
+}
+
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
  *  shell's whoami. Structurally identical to the siblings' `Seat` and
  *  deliberately NOT imported from one (reaching into a sibling component is
@@ -363,17 +372,23 @@ function AckPageAct(
   const commit = () => once(acknowledge)
   async function acknowledge() {
     setRefused(null)
+    let status = 0
     try {
       // THE BODY IS EMPTY AND THE SERVER FORBIDS MORE (`AckIn`,
       // extra=forbid) — the actor comes from the session or the request
       // is refused.
-      await post(url, {}, 'the acknowledgment was refused', answer)
+      await post(url, {}, 'the acknowledgment was refused', (r) => {
+        status = r.status
+        return answer(r)
+      })
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
       // (issue 1066; issue 547's deferred re-read) re-read, keeping this sentence
-      // while the row stands; a retired page moves to the retired rows.
-      onActed(true)
+      // while the row stands; a retired page moves to the retired rows. Not
+      // after a 401: the session seam was already asked, and the lane answers
+      // only to a witnessed seat.
+      if (status !== 401) onActed(true)
     }
   }
   if (!seat) return <Unsigned act="acknowledge this page" />
@@ -1082,7 +1097,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
         if (pagesCarryManualState && Array.isArray(o.assignments) &&
             Array.isArray(o.follow_ups) &&
             o.follow_ups.every((f) => followUpState(f) !== null) &&
-            Array.isArray(o.retired)) {
+            Array.isArray(o.retired) && o.retired.every(retiredWhole)) {
           setData(o)
         } else {
           // ⚑

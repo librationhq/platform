@@ -14,6 +14,7 @@
  */
 import { fireEvent, render, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
+import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Dispatch, HOLD_MS } from './Dispatch'
@@ -775,6 +776,39 @@ describe('a retired page is told as retired, and waits for nobody', () => {
     expect(container.textContent).toContain('Hold to acknowledge the page')
   })
 
+  it('(b3) under StrictMode (the root the app mounts), a refusal keeps its '
+     + 'sentence through the quiet re-read', async () => {
+    const said = 'This page was not sent to this seat; nothing was written.'
+    const json = (b: unknown, s: number) => new Response(JSON.stringify(b), {
+      status: s, headers: { 'Content-Type': 'application/json' } })
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                       init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      if (init && init.method === 'POST') {
+        return Promise.resolve(json({ detail: said }, 403))
+      }
+      return Promise.resolve(json(lane({ assignments: [] }), 200))
+    }) as typeof fetch)
+    const { container } = render(
+      <StrictMode>
+        <main className="console"><Dispatch seat={SEAT} /></main>
+      </StrictMode>)
+    await waitFor(() =>
+      expect(container.querySelector('.esccard')).toBeTruthy())
+    const gets = () => calls.filter((c) => !c.init || c.init.method !== 'POST')
+    const before = gets().length
+    const btn = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('acknowledge the page'))!
+    fireEvent.pointerDown(btn)
+    // the quiet re-read after the refusal
+    await waitFor(() => expect(gets()).toHaveLength(before + 1),
+                  { timeout: HOLD_MS * 4 })
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(words(container.querySelector('.escact .refused'))).toBe(said)
+    expect(container.textContent).toContain('Hold to acknowledge the page')
+  })
+
   it('(c) a 200 with no retired array answered with no record', async () => {
     const { container } = await withDispatch(
       { pages: [], assignments: [], follow_ups: [] })
@@ -782,5 +816,90 @@ describe('a retired page is told as retired, and waits for nobody', () => {
       expect(container.textContent).toContain(
         'the read answered with no record'))
     expect(container.querySelector('.esccalm')).toBeNull()
+  })
+
+  // (d) the retired list is held to the same contract as the two lists
+  // beside it: a row that is not whole refuses the read whole, never a
+  // crash and never a row with "undefined" in it. Every field of the row
+  // the read declares, missing and null; `card_id` alone may be null.
+  const NO_RECORD = 'the dispatch lane could not be read — the read '
+    + 'answered with no record'
+  const retiredRows = (c: HTMLElement) => [...c.querySelectorAll('.esc')]
+    .filter((r) => words(r.querySelector('.esckick')).startsWith('retired'))
+  async function settled(body: unknown) {
+    const view = await withDispatch(body)
+    await waitFor(() =>
+      expect(view.container.querySelector('section.dispatch')).toBeTruthy())
+    return view.container
+  }
+  it('(d) a null retired row is refused whole', async () => {
+    const c = await settled(
+      lane({ pages: [], assignments: [], retired: [retired(), null as never] }))
+    expect(words(c.querySelector('.escrefused'))).toBe(NO_RECORD)
+    expect(retiredRows(c)).toHaveLength(0)
+    expect(c.querySelector('.esccalm')).toBeNull()
+  })
+  for (const field of Object.keys(retired())) {
+    it(`(d) a retired row without \`${field}\` is refused whole`, async () => {
+      const r: Record<string, unknown> = { ...retired() }
+      delete r[field]
+      const c = await settled(
+        lane({ pages: [], assignments: [], retired: [retired(), r as never] }))
+      expect(words(c.querySelector('.escrefused'))).toBe(NO_RECORD)
+      expect(retiredRows(c)).toHaveLength(0)
+      expect(c.textContent).not.toContain('undefined')
+    })
+    it(`(d) a retired row whose \`${field}\` is null: `
+       + (field === 'card_id' ? 'shown' : 'refused whole'), async () => {
+      const r = { ...retired(), [field]: null }
+      const c = await settled(
+        lane({ pages: [], assignments: [], retired: [r as never] }))
+      if (field === 'card_id') {
+        expect(c.querySelector('.escrefused')).toBeNull()
+        expect(retiredRows(c).map((row) => words(row.querySelector('.esckick'))))
+          .toEqual(['retired · its item was closed by ops-lead'])
+        expect(words(c.querySelector('.esccalm'))).toBe(CALM)
+      } else {
+        expect(words(c.querySelector('.escrefused'))).toBe(NO_RECORD)
+        expect(retiredRows(c)).toHaveLength(0)
+        expect(c.textContent).not.toContain('null')
+      }
+    })
+  }
+
+  it('(e) an acknowledgement answered 401 asks the session seam once and '
+     + 'reads nothing more', async () => {
+    const asked = vi.fn()
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    const json = (b: unknown, s: number) => new Response(JSON.stringify(b), {
+      status: s, headers: { 'Content-Type': 'application/json' } })
+    const ended = { detail: 'this seat has no witnessed session — an '
+      + 'operator must sign in.' }
+    let first = true
+    vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                       init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      if (init && init.method === 'POST') return Promise.resolve(json(ended, 401))
+      // the session has ended: any read after the first is answered 401
+      const body = first ? json(lane({ assignments: [] }), 200) : json(ended, 401)
+      first = false
+      return Promise.resolve(body)
+    }) as typeof fetch)
+    const { container } = render(
+      <SessionEnds.Provider value={asked}>
+        <main className="console"><Dispatch seat={SEAT} /></main>
+      </SessionEnds.Provider>)
+    await waitFor(() => expect(container.querySelector('.esccard')).toBeTruthy())
+    const btn = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('acknowledge the page'))!
+    fireEvent.pointerDown(btn)
+    await waitFor(() => expect(words(container.querySelector('.escact .refused')))
+      .toBe(ended.detail), { timeout: HOLD_MS * 4 })
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(posts(calls)).toHaveLength(1)
+    expect(calls.filter((c) => !c.init || c.init.method !== 'POST'))
+      .toHaveLength(1)
+    expect(words(container.querySelector('.escact .refused'))).toBe(ended.detail)
   })
 })
