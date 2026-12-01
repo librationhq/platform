@@ -351,16 +351,22 @@ def her_state_with_tie(
     return ref(request_id), said, _tie(salt, tenant_id, request_id)
 
 
-def her_state(conn, *, tenant_id: str, token: str) -> tuple[str, str] | None:
+def her_state(
+        conn, *, tenant_id: str, token: str,
+        with_tie: bool = False) -> tuple[str, str] | tuple[str, str, str | None] | None:
     """(short reference, what her page says) for her link on this fictional
     campus, or None for every link that opens nothing. What her page says is
     an answer class, or what is true of who holds her question at this
     moment: `escalated` (N-11) only while an active backup holds it,
     `waiting` (N-10) while an active shield seat can read it, `no_seat`
     (N-13) when none can. Only her own row is read: a request that shares
-    her words with another never reads the other's state (decision B)."""
+    her words with another never reads the other's state (decision B).
+    When `with_tie` is true, returns `(short reference, what her page says,
+    seal_ref or None)`."""
     got = her_state_with_tie(conn, tenant_id=tenant_id, token=token)
-    return None if got is None else (got[0], got[1])
+    if got is None or with_tie:
+        return got
+    return got[0], got[1]
 
 
 # ── the seat's side ─────────────────────────────────────────────────────────

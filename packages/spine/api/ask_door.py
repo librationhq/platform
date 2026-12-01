@@ -429,8 +429,8 @@ def ask_read(token: str) -> HTMLResponse:
                 return not_here()
             if record_requests.hash_of(token) is None:
                 return refused()
-            st = record_requests.her_state_with_tie(conn, tenant_id=tenant_id,
-                                                    token=token)
+            st = record_requests.her_state(conn, tenant_id=tenant_id,
+                                           token=token, with_tie=True)
     except psycopg.Error as exc:
         log.warning("ask door: the request read failed (%s)",
                     type(exc).__name__)
