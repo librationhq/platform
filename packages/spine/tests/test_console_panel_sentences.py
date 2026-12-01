@@ -883,7 +883,8 @@ def _arrow_block(body: str, at: int) -> str:
                 break
             depth -= 1
         elif ch == ";" and not depth:
-            break
+            if not re.match(r"\s*(?:const\b|return\s+<)", body[j + 1:]):
+                break
         j += 1
     return body[at:j]
 
@@ -1011,33 +1012,77 @@ def _has_invisible_wording_char(text: str) -> bool:
     return any(_is_invisible_wording_char(ch) for ch in html.unescape(text))
 
 
+_WRAP_PUNCT = " \t\r\n·—–.:,!;?()[]\"'"
+_JS_LITERAL = re.compile(
+    r"'(?P<sq>(?:[^'\\]|\\.)*)'"
+    r'|"(?P<dq>(?:[^"\\]|\\.)*)"'
+    r"|`(?P<bt>(?:[^`\\]|\\.)*)`"
+)
+
+
+def _clean_phrase(text: str) -> str:
+    return flat(text).strip(_WRAP_PUNCT)
+
+
+def _split_sentences(text: str) -> list[str]:
+    """Split multi-sentence prose on sentence boundaries (`.`, `?`, `!`)."""
+    out: list[str] = []
+    for part in re.split(r"(?<=[.!?])\s+", flat(text)):
+        cleaned = part.strip(_WRAP_PUNCT)
+        if len(re.findall(r"[A-Za-z]+", cleaned)) >= 3:
+            out.append(part.strip())
+            out.append(cleaned)
+    return out
+
+
 def _compact_wording(text: str) -> str:
     decoded = html.unescape(text).translate(_QUOTE_FOLD)
     stripped = "".join(ch for ch in decoded if not _is_invisible_wording_char(ch))
-    return "".join(stripped.split()).casefold()
+    return "".join(stripped.strip(_WRAP_PUNCT).split()).casefold()
 
 
 def _held_phrases(entry: str) -> set[str]:
     """Every whole phrase or sentence held inside `entry`, including strings
     and prose sentences nested inside compound JSX/ternary docket entries."""
     phrases = {entry}
-    if "{" not in entry and not re.search(r"'\s*\+\s*'", entry):
+    cleaned_entry = _clean_phrase(entry)
+    if cleaned_entry and len(re.findall(r"[A-Za-z]+", cleaned_entry)) >= 2:
+        phrases.add(cleaned_entry)
+    if "{" not in entry and not re.search(r"""['"]\s*\+\s*['"]""", entry):
+        phrases.update(_split_sentences(entry))
         return phrases
-    joined = re.sub(r"'\s*\+\s*'", "", entry)
+    joined = re.sub(r'"\s*\+\s*"', "", re.sub(r"'\s*\+\s*'", "", entry))
     if joined != entry:
         phrases.add(joined)
-    for literal in re.findall(r"'([^']+)'", joined):
-        if len(re.findall(r"[A-Za-z]+", literal)) >= 3:
-            phrases.add(literal.strip(" ·"))
-            cleaned = literal.strip(" ·—")
-            if cleaned:
-                phrases.add(cleaned)
+    scannable = _LEXICON_CALL.sub("", joined)
+    for match in _JS_LITERAL.finditer(scannable):
+        if match.group("sq") is not None:
+            lit = match.group("sq")
+        elif match.group("dq") is not None:
+            lit = match.group("dq")
+        else:
+            bt = match.group("bt")
+            if "${" not in bt:
+                lit = bt
+            else:
+                for seg in re.split(r"\$\{[^{}]*\}", bt):
+                    cleaned_seg = _clean_phrase(seg)
+                    if len(re.findall(r"[A-Za-z]+", cleaned_seg)) >= 3:
+                        phrases.add(cleaned_seg)
+                        phrases.update(_split_sentences(seg))
+                continue
+        cleaned = _clean_phrase(lit)
+        if len(re.findall(r"[A-Za-z]+", cleaned)) >= 2:
+            phrases.add(lit.strip(" ·"))
+            phrases.add(cleaned)
+            phrases.update(_split_sentences(lit))
     if "{" in joined:
         for outside in re.split(r"\{[^{}]*\}", joined):
-            for sentence in re.split(r"(?<=\.)\s+", outside):
-                cleaned = sentence.strip()
-                if re.fullmatch(r"[A-Z][^{}<>=]*\.", cleaned) and len(cleaned.split()) >= 4:
-                    phrases.add(cleaned)
+            for sentence in re.split(r"(?<=[.!?])\s+", outside):
+                stripped = sentence.strip()
+                if re.fullmatch(r"[A-Z][^{}<>=]*[.!?]", stripped) and len(stripped.split()) >= 4:
+                    phrases.add(stripped)
+                    phrases.add(_clean_phrase(stripped))
     return phrases
 
 
@@ -1055,8 +1100,14 @@ _COND_TOKENS = re.compile(
 )
 
 
-def _is_pure_condition(expr: str) -> bool:
-    """Return True iff `expr` is a pure boolean condition that cannot produce prose."""
+def _is_pure_condition(expr: str, *, allow_top_or: bool = False) -> bool:
+    """Return True iff `expr` is a pure boolean condition that cannot produce prose.
+
+    In `&& <JSX>` slots, `&&` binds tighter than `||`, so an unparenthesized
+    top-level `||` renders a truthy left-hand value into the DOM instead of
+    guarding the JSX. Only `if (...)` and `? :` slots pass `allow_top_or=True`;
+    parenthesized `(a || b) && <JSX>` remains allowed everywhere.
+    """
     expr = expr.strip()
     if not expr:
         return False
@@ -1082,11 +1133,12 @@ def _is_pure_condition(expr: str) -> bool:
     def peek() -> tuple[str, str] | None:
         return tokens[idx] if idx < len(tokens) else None
 
-    def parse_expr() -> bool:
+    def parse_expr(allow_or: bool = True) -> bool:
         nonlocal idx
         if not parse_term():
             return False
-        while (tok := peek()) is not None and tok[0] == "op" and tok[1] in ("&&", "||"):
+        allowed_ops = ("&&", "||") if allow_or else ("&&",)
+        while (tok := peek()) is not None and tok[0] == "op" and tok[1] in allowed_ops:
             idx += 1
             if not parse_term():
                 return False
@@ -1103,7 +1155,7 @@ def _is_pure_condition(expr: str) -> bool:
             return parse_term()
         if kind == "op" and val == "(":
             idx += 1
-            if not parse_expr():
+            if not parse_expr(allow_or=True):
                 return False
             close = peek()
             if close != ("op", ")"):
@@ -1133,7 +1185,7 @@ def _is_pure_condition(expr: str) -> bool:
             return True
         return False
 
-    return parse_expr() and idx == len(tokens)
+    return parse_expr(allow_or=allow_top_or) and idx == len(tokens)
 
 
 def routine_docket_view(name: str, text: str) -> str:
@@ -1154,13 +1206,57 @@ def routine_docket_view(name: str, text: str) -> str:
         if not entry.startswith(("routine ", "routine_", "{routine === ")) and "'routine " not in entry:
             registered.add(entry)
     held: set[str] = set()
+    held_multi: set[str] = set()
     held_compact: set[str] = set()
     for entry in registered:
         for words in _held_phrases(entry):
-            held.update(_held_keys(words))
-            held_compact.add(_compact_wording(words))
+            keys = _held_keys(words)
+            held.update(keys)
+            for key in keys:
+                stripped_key = key.strip(_WRAP_PUNCT)
+                if len(re.findall(r"[A-Za-z]+", stripped_key)) >= 2:
+                    held_multi.add(stripped_key)
+            compact = _compact_wording(words)
+            if compact:
+                held_compact.add(compact)
 
-    def slot(pattern: str, value: str, *, condition: bool = False, strings: bool = False) -> None:
+    def repeats_held(word: str, allow_live: frozenset[str]) -> bool:
+        keys = _held_keys(word)
+        if allow_live and keys <= allow_live:
+            return False
+        if keys & held:
+            return True
+        candidates = [word, *(_split_sentences(word))]
+        for cand in candidates:
+            cand_keys = _held_keys(cand)
+            if allow_live and cand_keys <= allow_live:
+                continue
+            for key in cand_keys:
+                cleaned = key.strip(_WRAP_PUNCT)
+                if cleaned in held_multi:
+                    return True
+                for phrase in held_multi:
+                    idx = key.find(phrase)
+                    while idx != -1:
+                        before = key[idx - 1] if idx > 0 else " "
+                        after = key[idx + len(phrase)] if idx + len(phrase) < len(key) else " "
+                        if before in _WRAP_PUNCT and after in _WRAP_PUNCT:
+                            return True
+                        idx = key.find(phrase, idx + 1)
+            if _has_invisible_wording_char(cand) and _compact_wording(cand) in held_compact:
+                return True
+        return False
+
+    def slot(
+        pattern: str,
+        value: str,
+        *,
+        condition: bool = False,
+        allow_top_or: bool = False,
+        strings: bool = False,
+        expected: int = 1,
+        allow_live: frozenset[str] = frozenset(),
+    ) -> None:
         nonlocal text
         # Replace only the named capture. Keep both pieces of context,
         # including their JSX, for the next slot and the wording scan.
@@ -1168,7 +1264,7 @@ def routine_docket_view(name: str, text: str) -> str:
             supplied = match["slot"]
             if condition:
                 cond_expr = match.groupdict().get("cond", supplied).strip()
-                if not _is_pure_condition(cond_expr):
+                if not _is_pure_condition(cond_expr, allow_top_or=allow_top_or):
                     return match[0]
             elif flat(supplied) != value:
                 if strings:
@@ -1180,16 +1276,16 @@ def routine_docket_view(name: str, text: str) -> str:
                           if re.search(r"[A-Za-z]{3,}", part)),
                         *(m.group(2) for m in _PROP_LITERAL.finditer(supplied)),
                     ]
-                if any(
-                    (_held_keys(word) & held)
-                    or (_has_invisible_wording_char(word) and _compact_wording(word) in held_compact)
-                    for word in words
-                ):
+                if any(repeats_held(word, allow_live) for word in words):
                     raise AssertionError(f"{name}: a routine position repeats held or seated wording")
             start, end = match.span("slot")
             begin = match.start()
             return match[0][:start - begin] + value + match[0][end - begin:]
-        text = re.sub(pattern, substitute, text)
+        text, count = re.subn(pattern, substitute, text)
+        if count > expected:
+            raise AssertionError(
+                f"{name}: routine slot {value!r} matched {count} times (expected at most {expected})"
+            )
 
     if name == SHELL:
         # S03, S05–S10. S04's campus-provider link stays in the real source.
@@ -1213,13 +1309,14 @@ def routine_docket_view(name: str, text: str) -> str:
                  r'(?P<slot>[^<>{}]+)</p>\s*\)\s*\}\s*\{[^{}<>;]+?' + next_arm,
                  f"routine sign-in {label}")
         # S23–S26. Only a pure boolean condition before an identified JSX
-        # branch is code; ternaries, quotes carrying prose, and any
-        # string-producing expression stay visible to tooth 4.
+        # branch is code; ternaries, quotes carrying prose, unparenthesized
+        # top-level `||` before `&& <JSX>`, and any string-producing
+        # expression stay visible to tooth 4.
         for label, state in (("refusal", "refused"), ("error", "failed")):
             slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*&&\s*\(\s*<p className="refused" role="status">'
                  + f"routine sign-in {label}</p>", f"state === '{state}'", condition=True)
         slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*\?\s*\(\s*<>\s*<p className="refused" role="status">'
-             r'\s*\{retired\}\s*</p>', "state === 'retired'", condition=True)
+             r'\s*\{retired\}\s*</p>', "state === 'retired'", condition=True, allow_top_or=True)
         slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*&&\s*<SignIn\s+onSignedIn=', "seat.at === 'out'", condition=True)
     elif name == "LateDisposition.tsx":
         # L01/04/37: the two bold prefixes. The session and read detail
@@ -1229,7 +1326,7 @@ def routine_docket_view(name: str, text: str) -> str:
                  + re.escape(following), "routine read prefix")
         # L92/93 name these two regions. All the obligations inside remain.
         slot(r'<section className="holds" aria-label="(?P<slot>[^"{}<>]+)"',
-             "routine disposition region")
+             "routine disposition region", expected=2)
         for collection in ("audiences", "work_orders"):
             slot(r'<h3>(?P<slot>[^<>{}]+)</h3>\s*\{data\.' + collection + r'\.length',
                  f"routine {collection} heading")
@@ -1248,7 +1345,8 @@ def routine_docket_view(name: str, text: str) -> str:
         slot(r'\{w\.created_at\}</span>(?P<slot>[^<>{}]+)<span className="mono">\{w\.local_close_causes',
              "routine close causes")
         slot(r"\{w\.local_close_causes\.join\(', '\)\s*\|\|\s*"
-             rf"(?P<slot>{_ROUTINE_STRING.pattern})\}}", "'routine missing causes'", strings=True)
+             rf"(?P<slot>{_ROUTINE_STRING.pattern})\}}", "'routine missing causes'",
+             strings=True, allow_live=frozenset({"not recorded"}))
         # L14/47/72, L16/49/74: pure boolean conditions alone, up to the opening tag.
         for first_words, label in (("Final update still needed;", "final_update"),
                                    ("This audience is still owed.", "unserved")):
@@ -1260,7 +1358,7 @@ def routine_docket_view(name: str, text: str) -> str:
         slot(r'</section>\s*(?P<slot>if\s*\((?P<cond>[^{}<>;:`]+)\)\s*return null;?\s*'
              r'const\s+(?:data\s*=\s*read\.data|\{\s*data\s*\}\s*=\s*read);?)\s*'
              r'return <section className="holds" aria-label="routine disposition region">',
-             "routine_read_context", condition=True)
+             "routine_read_context", condition=True, allow_top_or=True)
     return text
 
 
@@ -1737,6 +1835,26 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
              "Clearing these is not readiness."),
             ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
              "harm correction, not a routine final update"),
+            # Wrapper punctuation, individual sentences from multi-sentence
+            # held entries, empty-quote compound entries, and 2-word held phrases.
+            ("LateDisposition.tsx",
+             '<span>{{w.created_at}}</span>{}<span className="mono">{{w.local_close_causes.join(\', \')}}</span>',
+             ". Every send stops. The ones already held stop too.: "),
+            ("LateDisposition.tsx",
+             '<span>{{a.status}}</span>{}<span className="mono">{{a.dispatch_class}}</span>',
+             ". Hold to stop every send: "),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Asking is free; acting signs your name."),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "Every send stops."),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "harm correction"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "abandoned locally"),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "open task"),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "high need"),
         )
         for name, element, words in examples:
             with self.subTest(surface=name, words=words), self.assertRaisesRegex(AssertionError, "wording"):
@@ -1856,12 +1974,18 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "isUnserved",
             "state === 'refused'",
             'a.final_update === "unavailable"',
+            "!(state === 'sending' || closed) && seat?.at === 'out'",
+            "(a.status || a.x)",
+        ):
+            self.assertTrue(_is_pure_condition(good), good)
+        for good_or in (
             "!read || read.card !== cardId || read.identity !== identity",
             "!read || read.card !== cardId\n      || read.identity !== identity",
             "\n    !read ||\n    read.card !== cardId ||\n    read.identity !== identity\n  ",
-            "!(state === 'sending' || closed) && seat?.at === 'out'",
+            "isRetired || fallback",
         ):
-            self.assertTrue(_is_pure_condition(good), good)
+            self.assertTrue(_is_pure_condition(good_or, allow_top_or=True), good_or)
+            self.assertFalse(_is_pure_condition(good_or), good_or)
         for bad in (
             "cond ? 'Final update sent.' : other",
             "cond || 'Final update sent.'",
@@ -1871,8 +1995,78 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "check('Final update sent.')",
             "('Final update sent.')",
             "cond && 'oops'",
+            "a.status || a.final_update === 'unavailable'",
         ):
             self.assertFalse(_is_pure_condition(bad), bad)
+        # Unparenthesized top-level `||` inside an `&& <JSX>` slot must fail,
+        # while parenthesized `(a || b) && <JSX>` and `if (a || b)` / `a || b ?` pass.
+        or_in_and = plant(
+            late_src,
+            r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*<p>Final update still needed;',
+            0,
+            lambda cond: f"a.status || {cond}",
+        )
+        self.assertNotEqual(
+            LATE_DISPOSITION_PENDING,
+            tuple(human_strings(routine_docket_view("LateDisposition.tsx", or_in_and))),
+        )
+        paren_or_in_and = plant(
+            late_src,
+            r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*<p>Final update still needed;',
+            0,
+            lambda cond: f"(a.status || {cond})",
+        )
+        self.assertEqual(
+            LATE_DISPOSITION_PENDING,
+            tuple(human_strings(routine_docket_view("LateDisposition.tsx", paren_or_in_and))),
+        )
+        or_in_ternary = plant(
+            shell_src,
+            r'\{(?P<slot>[^{}<>;]+?)\s*\?\s*\(\s*<>\s*<p className="refused" role="status">\s*\{retired\}',
+            0,
+            lambda cond: f"{cond} || fallback",
+        )
+        unapproved_or = [
+            s for s in human_strings(routine_docket_view(SHELL, or_in_ternary))
+            if s not in SHELL_DOCKET and s not in allowed.get(SHELL, frozenset())
+        ]
+        self.assertEqual([], unapproved_or)
+        # Lawful semicolons on L03 pass cleanly, while a planted ternary on a
+        # semicolon-terminated L03 still appears in scanned output and fails.
+        semi_late = re.sub(
+            r"(</section>\s*if\s*\([^{}<>;]+\)\s*return null);?(\s*const\s+data\s*=\s*read\.data);?",
+            r"\1;\2;",
+            late_src,
+            count=1,
+        )
+        self.assertEqual(
+            LATE_DISPOSITION_PENDING,
+            tuple(human_strings(routine_docket_view("LateDisposition.tsx", semi_late))),
+        )
+        semi_planted = plant(
+            semi_late,
+            r'</section>\s*if\s*\((?P<slot>[^{}<>;]+)\)\s*return null',
+            0,
+            lambda cond: f"({cond}) || (ready ? 'Card ready.' : false)",
+        )
+        semi_scanned = tuple(human_strings(routine_docket_view("LateDisposition.tsx", semi_planted)))
+        self.assertNotEqual(LATE_DISPOSITION_PENDING, semi_scanned)
+        self.assertTrue(any("Card ready." in s for s in semi_scanned), semi_scanned)
+
+    def test_a_duplicated_released_slot_cannot_smuggle_prose_into_another_region(self):
+        """A released slot pattern may only match its own slot count; replacing
+        a repeated docket label (such as the first `Sends`) with another
+        released `<label htmlFor="op-handle">` must fail loudly."""
+        shell_src = source(SHELL)
+        target = '<span className="k">Sends</span>'
+        self.assertGreaterEqual(shell_src.count(target), 2)
+        smuggled = shell_src.replace(
+            target,
+            '<label htmlFor="op-handle">Every appeal on this campus has been answered.</label>',
+            1,
+        )
+        with self.assertRaisesRegex(AssertionError, "matched 2 times"):
+            routine_docket_view(SHELL, smuggled)
 
     def test_the_SCAN_would_SEE_a_sentence_nobody_ratified(self):
         """**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong
