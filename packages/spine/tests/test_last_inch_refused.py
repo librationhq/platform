@@ -258,12 +258,25 @@ class _Campus(unittest.TestCase):
 
     # ── the record ──────────────────────────────────────────────────────
     def seals(self, notice):
-        """`[(card_id, payload)]` of this kind's seals naming `notice`."""
-        return [(c, p) for c, p in self._q(
-            "SELECT card_id::text, payload FROM spine.event_staging "
-            "WHERE tenant_id = %s AND literal = %s "
-            "AND payload->>'kind' = %s AND payload->>'notice_id' = %s "
-            "ORDER BY staging_seq", (T, LITERAL, KIND, notice))]
+        """`[(card_id, payload)]` of this kind's seals naming `notice`. Each
+        payload's `commitments` (round three) is checked by its properties
+        here and given as its number, so `seal_of` asserts a seal whole:
+        the algorithm's tag and 64 hex characters each, sorted and
+        distinct, None exactly for an unreadable signed audience."""
+        out = []
+        for c, p in self._q(
+                "SELECT card_id::text, payload FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = %s "
+                "AND payload->>'kind' = %s AND payload->>'notice_id' = %s "
+                "ORDER BY staging_seq", (T, LITERAL, KIND, notice)):
+            cs = p["commitments"]
+            if cs is not None:
+                self.assertEqual(cs, sorted(set(cs)))
+                for one in cs:
+                    self.assertRegex(one, r"\Ahmac-sha256-v1:[0-9a-f]{64}\Z")
+            out.append((c, {**p, "commitments": None if cs is None
+                            else len(cs)}))
+        return out
 
     def tasks(self, card, tenant=T):
         """`[(task_id, open, resolved_by)]` of this kind on `card`."""
@@ -294,9 +307,13 @@ class _Campus(unittest.TestCase):
             (T, task))]
 
     def seal_of(self, card, task, notice, code, people, holder=OWNER,
-                basis="notice_owner"):
+                basis="notice_owner", opening=True):
+        """A seal whole. `opening`: it was written in the transaction that
+        opened its follow-up (round three); a rider's is False. Its
+        commitments are as many as `people` (see `seals`)."""
         return (card, {"kind": KIND, "task_id": task, "notice_id": notice,
-                       "code": code, "people": people, "holder": holder,
+                       "code": code, "people": people, "commitments": people,
+                       "opening": opening, "holder": holder,
                        "basis": basis, "_actor": ACTOR})
 
     def held_of(self, task, refused, holder=OWNER, basis="notice_owner"):
@@ -691,15 +708,15 @@ class TheRaces(_Campus):
         return (mock.patch.object(restore_reach, "lock_notice_parent",
                                   at_the_point), held, go)
 
-    def test_a_named_humans_answer_while_a_sweep_holds_the_card_commits_and_the_sweep_yields(
+    def test_a_named_humans_answer_while_a_sweep_holds_the_card_waits_and_reopens_its_seal(
             self):
-        """The sweep holds the card (and the notice) and wants the task; the
-        named human's answer holds the task and wants the card. The sweep
-        yields within `RECORD_LOCK_TIMEOUT`, below PostgreSQL's deadlock
-        check: the answer commits (200), the sweep writes nothing for that
-        notice on that beat and logs it by notice id and code, the close
-        then answers 200, and the next beat opens a new follow-up for the
-        one more person refused since the answer."""
+        """Round three (issue 844): nothing yields. The sweep holds the card
+        (and the notice) and seals one more person against the open
+        follow-up, which it reads with a plain statement; the named human's
+        answer locks the task, then waits for the card inside its reopen.
+        The sweep commits its seal, the answer then reopens it on a new
+        follow-up and commits (200), and the close is refused: nothing is
+        logged as failed, and a next beat writes nothing."""
         card = self.card()
         notice, _p, refs = self.refused(card, "unclassifiable_person", 1,
                                         state="notice_active")
@@ -709,33 +726,28 @@ class TheRaces(_Campus):
         self.ghost(notice)
         patcher, held, go = self._held_sweep(notice, after_lock=True)
         with patcher, ThreadPoolExecutor(max_workers=2) as pool:
-            with self.assertLogs("packages.spine.notify.restore_reach",
-                                 "ERROR") as logged:
-                sweep = pool.submit(self.beat, app)
-                self.assertTrue(held.wait(30))
-                answer = pool.submit(self.answer, task)
-                self.until(self.waited_past_deadlock_check,
-                           "the answer waiting on the held card past the "
-                           "deadlock check")
-                go.set()
-                r = answer.result(timeout=60)
-                sweep.result(timeout=60)
+            sweep = pool.submit(self.beat, app)
+            self.assertTrue(held.wait(30))
+            answer = pool.submit(self.answer, task)
+            self.until(lambda: self.waiting_on(
+                "SELECT base FROM spine.cards") == 1,
+                "the answer waiting on the held card")
+            go.set()
+            r = answer.result(timeout=60)
+            sweep.result(timeout=60)
         self.assertEqual((r.status_code, r.json()),
                          (200, {"resolved": True, "task_id": task}))
-        self.assertEqual(self.tasks(card), [(task, False, APPROVER)])
-        self.assertEqual(len(self.seals(notice)), 1)
-        lines = [ln for ln in logged.output
-                 if notice in ln and "LockNotAvailable" in ln]
-        self.assertEqual(len(lines), 1, logged.output)
-        self.assertIn("code=unclassifiable_person", lines[0])
-        for part in (refs[0], refs[0].rsplit("-", 1)[1], "li844-ghost"):
-            self.assertNotIn(part, "\n".join(logged.output))
-
+        (_t, o1, by), (new, o2, _b) = self.tasks(card)
+        self.assertEqual((_t, o1, by, o2), (task, False, APPROVER, True))
+        self.assertEqual(self.seals(notice), [
+            self.seal_of(card, task, notice, "unclassifiable_person", 1),
+            self.seal_of(card, task, notice, "unclassifiable_person", 2,
+                         opening=False),
+            self.seal_of(card, new, notice, "unclassifiable_person", 2)])
+        self.assertEqual(self.close_card(card).status_code, 409)
         self.beat(app)
-        (old, _o, _b), (new, is_open, _by) = self.tasks(card)
-        self.assertEqual((old, is_open), (task, True))
-        self.assertEqual(self.seals(notice)[1:], [self.seal_of(
-            card, new, notice, "unclassifiable_person", 2)])
+        self.assertEqual(len(self.seals(notice)), 3)
+        self.assertEqual(len(self.tasks(card)), 2)
 
     def test_an_answer_committed_while_a_sweep_waits_is_read_after_the_lock(
             self):
@@ -885,12 +897,13 @@ class TheRecord(_Campus):
         and another owner on the second: the second's seal rides the open
         task at once, the holds read names both and the seat of the notice
         that opened it, and the close is refused. The answer answers the
-        first only (the route takes nothing of what the operator read): the
-        next beat opens a follow-up of the second's own, sealed with its own
-        seat, naming it alone, and seals the first nothing more. A third
-        notice rides that one and is asked again on its own after its
-        answer. The card closes only once every follow-up is answered, and a
-        later beat writes nothing."""
+        first only (the route takes nothing of what the operator read): in
+        its own transaction it opens a follow-up of the second's own (round
+        three), sealed with its own seat, naming it alone, and the next beat
+        seals the first nothing more. A third notice rides that one and is
+        asked again on its own by that one's answer. The card closes only
+        once every follow-up is answered, and a later beat writes
+        nothing."""
         code = "unknown_suppression_reason"
         app = self._app("li844-two")
         card = self.card()
@@ -903,7 +916,7 @@ class TheRecord(_Campus):
         self.assertEqual(self.seals(first), [self.seal_of(
             card, task, first, code, 2)])
         self.assertEqual(self.seals(second), [self.seal_of(
-            card, task, second, code, 1, holder=COLLEAGUE)])
+            card, task, second, code, 1, holder=COLLEAGUE, opening=False)])
         self.assertEqual(self.held(card), [self.held_of(task, [
             (first, code, 2), (second, code, 1)])])
         r = self.close_card(card)
@@ -917,7 +930,8 @@ class TheRecord(_Campus):
         self.assertEqual(self.seals(first), [self.seal_of(
             card, task, first, code, 2)])
         self.assertEqual(self.seals(second), [
-            self.seal_of(card, task, second, code, 1, holder=COLLEAGUE),
+            self.seal_of(card, task, second, code, 1, holder=COLLEAGUE,
+                         opening=False),
             self.seal_of(card, own, second, code, 1, holder=COLLEAGUE)])
         self.assertEqual(self.held(card), [self.held_of(
             own, [(second, code, 1)], holder=COLLEAGUE)])
@@ -928,7 +942,7 @@ class TheRecord(_Campus):
         third, _p3, _r3 = self.refused(card, code, 1)
         self.beat(app)
         self.assertEqual(self.seals(third), [self.seal_of(
-            card, own, third, code, 1)])
+            card, own, third, code, 1, opening=False)])
         self.assertEqual(self.held(card), [self.held_of(
             own, [(second, code, 1), (third, code, 1)], holder=COLLEAGUE)])
         self.assertEqual(self.answer(own).status_code, 200)
@@ -954,10 +968,10 @@ class TheRecord(_Campus):
             self):
         """More people refused while the follow-up is open: a second seal
         rides it and the holds read shows the larger count at once. The
-        answer answers only the count the follow-up was opened for, so the
-        next beat opens a follow-up for the larger count; after that one's
-        answer, the same people again open nothing and more people open a
-        new follow-up. And the same notice refused on another code with the
+        answer answers only the people the follow-up was opened for, so it
+        opens a follow-up for the rider's people itself (round three); after
+        that one's answer, the same people again open nothing and more
+        people open a new follow-up. And the same notice refused on another code with the
         same count is sealed again: the seal is per notice AND code."""
         app = self._app("li844-more")
         card = self.card()
@@ -970,7 +984,8 @@ class TheRecord(_Campus):
         self.assertEqual(self.tasks(card), [(task, True, None)])
         self.assertEqual(self.seals(notice), [
             self.seal_of(card, task, notice, "unclassifiable_person", 1),
-            self.seal_of(card, task, notice, "unclassifiable_person", 2)])
+            self.seal_of(card, task, notice, "unclassifiable_person", 2,
+                         opening=False)])
         self.assertEqual(self.held(card), [self.held_of(
             task, [(notice, "unclassifiable_person", 2)])])
         self.assertEqual(self.answer(task).status_code, 200)
@@ -1006,7 +1021,8 @@ class TheRecord(_Campus):
                 "'endpoint_suppressed',%s)", (T, notice, refs[0], UNRULED))
         self.beat(app)
         self.assertEqual(self.seals(notice)[4:], [self.seal_of(
-            card, new, notice, "unknown_suppression_reason", 3)])
+            card, new, notice, "unknown_suppression_reason", 3,
+            opening=False)])
 
     def test_a_failed_follow_up_is_logged_by_notice_and_code_and_retried(
             self):
@@ -1347,32 +1363,37 @@ class EveryTerminalHolds(_Campus):
 class AnAnswerAnswersWhatItOpened(_Campus):
     """Round one's attack (issue 844): a seal that rode an open follow-up
     could commit after the operator's read, and the stale route takes
-    nothing of what she read. The rule is witnessed as a table over every
-    state a (notice, code)'s seals can be in, swept in ONE beat, and the
-    seal written while her press waits on the task row is driven by locks."""
+    nothing of what she read. Since round three her answer reopens every
+    (notice, code) that rode it, on ONE new follow-up, in its own
+    transaction (`escalation.resolve_stale_task` calls
+    `restore_reach.reopen_riders`). The rule is witnessed as a table over
+    every state a (notice, code)'s seals can be in, swept in ONE beat, and
+    the seal written while her press waits on the card is driven by
+    locks."""
 
     CODE = "unclassifiable_person"
 
     #: Every state a (notice, code)'s seals can be in before a beat, and
     #: what that one beat must write for it: `(which notice, people, on
-    #: which follow-up)`; `"own"` is the row's first follow-up, `"new"` one
+    #: which follow-up, opening)`; `"own"` is the row's first follow-up,
+    #: `"reopened"` the one its answer opened for what rode it, `"new"` one
     #: the beat opens. A rider is a seal that did not open its follow-up.
     RULE = {
-        "never_sealed": [("first", 1, "new")],
+        "never_sealed": [("first", 1, "new", True)],
         "opener_open_same_people": [],
-        "opener_open_more_people": [("first", 2, "own")],
+        "opener_open_more_people": [("first", 2, "own", False)],
         "opener_answered_same_people": [],
-        "opener_answered_more_people": [("first", 2, "new")],
+        "opener_answered_more_people": [("first", 2, "new", True)],
         "rider_open_same_people": [],
-        "rider_answered_same_people": [("first", 2, "new")],
-        "rider_answered_more_people": [("first", 3, "new")],
+        "rider_answered_same_people": [],
+        "rider_answered_more_people": [("first", 3, "reopened", False)],
         "second_notice_rode_open": [],
-        "second_notice_rode_answered": [("second", 1, "new")],
-        "unreadable_audience_rode_answered": [("second", None, "new")],
+        "second_notice_rode_answered": [],
+        "unreadable_audience_rode_answered": [],
     }
     #: What the card's holds read names after that beat: each open
-    #: follow-up (`"own"` or `"new"`), the notices sealed against it with
-    #: their largest count, oldest first, and which notice opened it.
+    #: follow-up, the notices sealed against it with their largest count,
+    #: oldest first, and which notice opened it.
     HELD = {
         "never_sealed": [("new", [("first", 1)], "first")],
         "opener_open_same_people": [("own", [("first", 1)], "first")],
@@ -1380,18 +1401,27 @@ class AnAnswerAnswersWhatItOpened(_Campus):
         "opener_answered_same_people": [],
         "opener_answered_more_people": [("new", [("first", 2)], "first")],
         "rider_open_same_people": [("own", [("first", 2)], "first")],
-        "rider_answered_same_people": [("new", [("first", 2)], "first")],
-        "rider_answered_more_people": [("new", [("first", 3)], "first")],
+        "rider_answered_same_people": [("reopened", [("first", 2)], "first")],
+        "rider_answered_more_people": [
+            ("reopened", [("first", 3)], "first")],
         "second_notice_rode_open": [
             ("own", [("first", 1), ("second", 1)], "first")],
-        "second_notice_rode_answered": [("new", [("second", 1)], "second")],
+        "second_notice_rode_answered": [
+            ("reopened", [("second", 1)], "second")],
         "unreadable_audience_rode_answered": [
-            ("new", [("second", None)], "second")],
+            ("reopened", [("second", None)], "second")],
     }
     ANSWERED = ("opener_answered_same_people", "opener_answered_more_people",
                 "rider_answered_same_people", "rider_answered_more_people",
                 "second_notice_rode_answered",
                 "unreadable_audience_rode_answered")
+    #: What each answer reopened: `(which notice, people)`.
+    REOPENED = {
+        "rider_answered_same_people": ("first", 2),
+        "rider_answered_more_people": ("first", 2),
+        "second_notice_rode_answered": ("second", 1),
+        "unreadable_audience_rode_answered": ("second", None),
+    }
 
     def _code(self, row, which):
         return ("signed_audience_unreadable"
@@ -1402,11 +1432,12 @@ class AnAnswerAnswersWhatItOpened(_Campus):
                 if k in row}
 
     def test_every_state_of_a_notices_seals_in_one_pass(self):
-        """Each row its own card, all swept in ONE beat; after it, each
-        row's seals and follow-ups are asserted whole, and its holds read.
-        Then every open follow-up is answered: each seal that rode one is
-        asked again on a follow-up of its own; once those are answered, a
-        beat writes nothing for any row."""
+        """Each row its own card. The answered rows' answers reopen what
+        rode them (each asserted whole); then all rows are swept in ONE
+        beat, and each row's seals and follow-ups are asserted whole, and
+        its holds read. Then every open follow-up is answered: each that a
+        seal rode is reopened by its answer on a follow-up of its own; once
+        those are answered, a beat writes nothing for any row."""
         self.assertEqual(set(self.HELD), set(self.RULE))
         app = self._app("li844-rule")
         code, live = self.CODE, {"state": "notice_active"}
@@ -1437,7 +1468,25 @@ class AnAnswerAnswersWhatItOpened(_Campus):
         row["holder"]["second"], row["unreadable"] = OWNER, "second"
         self.beat(app)
         for name in self.ANSWERED:
-            self.assertEqual(self.answer(rows[name]["own"]).status_code, 200)
+            row = rows[name]
+            before = self._seals_of_row(row)
+            self.assertEqual(self.answer(row["own"]).status_code, 200)
+            tasks = self.tasks(row["card"])
+            if name not in self.REOPENED:
+                self.assertEqual(tasks, [(row["own"], False, APPROVER)])
+                continue
+            with self.subTest(row=name, step="her answer reopens"):
+                (_o, _o1, _b1), (row["reopened"], is_open, by) = tasks
+                self.assertEqual((is_open, by), (True, None))
+                which, people = self.REOPENED[name]
+                written = {k: s[len(before[k]):]
+                           for k, s in self._seals_of_row(row).items()}
+                want = {k: [] for k in written}
+                want[which] = [self.seal_of(
+                    row["card"], row["reopened"], row[which],
+                    self._code(row, which), people,
+                    holder=row["holder"][which])]
+                self.assertEqual(written, want)
         card = self.card()
         rows["never_sealed"] = {
             "card": card, "own": None, "holder": {"first": OWNER},
@@ -1454,21 +1503,22 @@ class AnAnswerAnswersWhatItOpened(_Campus):
             with self.subTest(row=name):
                 tasks_before, seals_before = before[name]
                 tasks = self.tasks(row["card"])
-                wants_new = any(w == "new" for _k, _p, w in self.RULE[name])
+                wants_new = any(w == "new" for _k, _p, w, _o in
+                                self.RULE[name])
                 self.assertEqual(len(tasks),
                                  len(tasks_before) + int(wants_new))
                 self.assertEqual(tasks[:len(tasks_before)], tasks_before)
-                new = tasks[-1][0] if wants_new else None
                 if wants_new:
+                    row["new"] = tasks[-1][0]
                     self.assertEqual(tasks[-1][1:], (True, None))
                 written = {k: s[len(seals_before[k]):]
                            for k, s in self._seals_of_row(row).items()}
                 want = {k: [] for k in written}
-                for which, people, on in self.RULE[name]:
+                for which, people, on, opening in self.RULE[name]:
                     want[which].append(self.seal_of(
-                        row["card"], new if on == "new" else row["own"],
-                        row[which], self._code(row, which), people,
-                        holder=row["holder"][which]))
+                        row["card"], row[on], row[which],
+                        self._code(row, which), people,
+                        holder=row["holder"][which], opening=opening))
                 self.assertEqual(written, want)
                 # the holds read, whole: the one open follow-up, the notices
                 # sealed against it with their largest count, and the seat
@@ -1476,46 +1526,47 @@ class AnAnswerAnswersWhatItOpened(_Campus):
                 held = []
                 for on, named, opener in self.HELD[name]:
                     held.append(self.held_of(
-                        new if on == "new" else row["own"],
+                        row[on],
                         [(row[w], self._code(row, w), p) for w, p in named],
                         holder=row["holder"][opener]))
                 self.assertEqual(self.held(row["card"]), held)
 
-        # every open follow-up answered: each seal that rode one is asked
-        # again on its own; then nothing more, anywhere
+        # every open follow-up answered: each one a seal rode is reopened by
+        # its answer, on its own; then nothing more, anywhere
         rode_open = {"opener_open_more_people": ("first", 2),
                      "rider_open_same_people": ("first", 2),
-                     "second_notice_rode_open": ("second", 1)}
-        for row in rows.values():
-            for task, is_open, _by in self.tasks(row["card"]):
-                if is_open:
-                    self.assertEqual(self.answer(task).status_code, 200)
-        before = {n: (self.tasks(r["card"]), self._seals_of_row(r))
-                  for n, r in rows.items()}
-        self.beat(app)
+                     "second_notice_rode_open": ("second", 1),
+                     "rider_answered_more_people": ("first", 3)}
         for name, row in rows.items():
-            with self.subTest(row=name, beat="after the answers"):
-                tasks_before, seals_before = before[name]
+            with self.subTest(row=name, step="the last answers"):
+                (open_task,) = [t for t, o, _b in self.tasks(row["card"])
+                                if o] or [None]
+                if open_task is None:
+                    self.assertNotIn(name, rode_open)
+                    continue
+                tasks_before = self.tasks(row["card"])
+                seals_before = self._seals_of_row(row)
+                self.assertEqual(self.answer(open_task).status_code, 200)
                 tasks = self.tasks(row["card"])
                 written = {k: s[len(seals_before[k]):]
                            for k, s in self._seals_of_row(row).items()}
-                if name in rode_open:
-                    which, people = rode_open[name]
-                    self.assertEqual(tasks[:-1], tasks_before)
-                    (new, is_open, _by) = tasks[-1]
-                    self.assertTrue(is_open)
-                    want = {k: [] for k in written}
-                    want[which] = [self.seal_of(
-                        row["card"], new, row[which], code, people,
-                        holder=row["holder"][which])]
-                    self.assertEqual(written, want)
-                    self.assertEqual(self.held(row["card"]), [self.held_of(
-                        new, [(row[which], code, people)],
-                        holder=row["holder"][which])])
-                    self.assertEqual(self.answer(new).status_code, 200)
-                else:
-                    self.assertEqual(tasks, tasks_before)
+                if name not in rode_open:
+                    self.assertEqual(len(tasks), len(tasks_before))
                     self.assertEqual(written, {k: [] for k in written})
+                    continue
+                which, people = rode_open[name]
+                (last, is_open, _by) = tasks[-1]
+                self.assertEqual(len(tasks), len(tasks_before) + 1)
+                self.assertTrue(is_open)
+                want = {k: [] for k in written}
+                want[which] = [self.seal_of(
+                    row["card"], last, row[which], code, people,
+                    holder=row["holder"][which])]
+                self.assertEqual(written, want)
+                self.assertEqual(self.held(row["card"]), [self.held_of(
+                    last, [(row[which], code, people)],
+                    holder=row["holder"][which])])
+                self.assertEqual(self.answer(last).status_code, 200)
         before = {n: (self.tasks(r["card"]), self._seals_of_row(r))
                   for n, r in rows.items()}
         self.beat(app)
@@ -1528,10 +1579,10 @@ class AnAnswerAnswersWhatItOpened(_Campus):
     def test_two_notices_that_rode_one_answered_follow_up_both_go_on_the_next(
             self):
         """One notice opens the follow-up; two more ride it; it is
-        answered. On the next beat one of the two opens a follow-up of its
-        own and the other rides THAT one at once (so the holds read names
-        both while the new follow-up is open), whichever the sweep reaches
-        first; the first notice is sealed nothing more."""
+        answered. The answer opens ONE follow-up naming both riders, in the
+        riders' order, each an opening seal (round three), so the holds
+        read names both at once; the first notice is sealed nothing more,
+        and a next beat writes nothing."""
         code = self.CODE
         app = self._app("li844-two-riders")
         card = self.card()
@@ -1546,23 +1597,28 @@ class AnAnswerAnswersWhatItOpened(_Campus):
         self.assertEqual(self.held(card), [self.held_of(
             task, [(first, code, 1)] + rode)])
         self.assertEqual(self.answer(task).status_code, 200)
-        self.beat(app)
         (_t, _o1, _b1), (new, is_open, _b2) = self.tasks(card)
         self.assertTrue(is_open)
         self.assertEqual(len(self.seals(first)), 1)
         self.assertEqual(
-            [self.seals(n)[1:] for n in riders],
-            [[self.seal_of(card, new, n, code, p)]
+            [self.seals(n) for n in riders],
+            [[self.seal_of(card, task, n, code, p, opening=False),
+              self.seal_of(card, new, n, code, p)]
              for n, p in zip(riders, (1, 2))])
         self.assertEqual(self.held(card), [self.held_of(new, rode)])
+        self.beat(app)
+        self.assertEqual(len(self.tasks(card)), 2)
+        self.assertEqual([len(self.seals(n)) for n in [first] + riders],
+                         [1, 2, 2])
 
-    def test_a_seal_written_while_her_press_waits_on_the_task_is_asked_again(
+    def test_a_seal_written_while_her_press_waits_on_the_card_is_reopened(
             self):
-        """The sweep holds the card and the follow-up's row (it is sealing
-        one more person against it); the named human's answer waits on
-        that row. The sweep commits its seal, then her answer commits
-        (200) over a seal she never read. The next beat opens a follow-up
-        of its own for it, the holds read names it, and the close is
+        """The sweep holds the card and has read the follow-up open (it is
+        sealing one more person against it); the named human's answer
+        locks the follow-up's row and waits on the card inside its reopen
+        (round three: the sweep no longer locks that row). The sweep
+        commits its seal, then her answer reopens it on a follow-up of its
+        own and commits (200); the holds read names it and the close is
         refused."""
         card = self.card()
         notice, _p, _refs = self.refused(card, self.CODE, 1,
@@ -1575,7 +1631,7 @@ class AnAnswerAnswersWhatItOpened(_Campus):
         held, go = threading.Event(), threading.Event()
 
         def at_the_seal(cur, **kw):
-            # called after the follow-up's row is locked, before its seal
+            # called after the follow-up is read open, before its seal
             if kw.get("notice_id") == notice and not held.is_set():
                 held.set()
                 go.wait(30)
@@ -1587,33 +1643,33 @@ class AnAnswerAnswersWhatItOpened(_Campus):
             sweep = pool.submit(self.beat, app)
             self.assertTrue(held.wait(30))
             press = pool.submit(self.answer, task)
-            self.until(lambda: self.waiting_on("UPDATE spine.escalation_"
-                                               "tasks") == 1,
-                       "her answer waiting on the follow-up's row")
+            self.until(lambda: self.waiting_on("SELECT base FROM "
+                                               "spine.cards") == 1,
+                       "her answer waiting on the card")
             go.set()
             sweep.result(timeout=60)
             r = press.result(timeout=60)
         self.assertEqual((r.status_code, r.json()),
                          (200, {"resolved": True, "task_id": task}))
+        (_t, o1, by), (new, is_open, _by) = self.tasks(card)
+        self.assertEqual((_t, o1, by, is_open), (task, False, APPROVER, True))
         self.assertEqual(self.seals(notice), [
             self.seal_of(card, task, notice, self.CODE, 1),
-            self.seal_of(card, task, notice, self.CODE, 2)])
-        self.assertEqual(self.tasks(card), [(task, False, APPROVER)])
-        self.beat(app)
-        (_t, _o, _b), (new, is_open, _by) = self.tasks(card)
-        self.assertTrue(is_open)
-        self.assertEqual(self.seals(notice)[2:], [self.seal_of(
-            card, new, notice, self.CODE, 2)])
+            self.seal_of(card, task, notice, self.CODE, 2, opening=False),
+            self.seal_of(card, new, notice, self.CODE, 2)])
         self.assertEqual(self.held(card), [self.held_of(
             new, [(notice, self.CODE, 2)])])
         self.assertEqual(self.close_card(card).status_code, 409)
+        self.beat(app)
+        self.assertEqual(len(self.seals(notice)), 3)
 
 
 # ── (19): the lock timeout's reach, and the axis on every card base ───────
 class TheLockAndTheBases(_Campus):
 
     def test_the_lock_timeout_does_not_outlive_the_follow_up(self):
-        """The timeout is the follow-up transaction's own: the worker's
+        """The sweep sets no lock timeout of its own since round three (it
+        waits on nothing a named human's answer holds): the worker's
         connection reads the same setting after the beat as before it."""
         app = self._app("li844-timeout")
         before = app.execute("SHOW lock_timeout").fetchone()[0]
@@ -1625,10 +1681,10 @@ class TheLockAndTheBases(_Campus):
                          before)
 
     def test_the_sweep_waits_for_the_card_past_the_lock_timeout(self):
-        """The timeout bounds only the wait on the follow-up's row: a sweep
-        that waits on the card longer than PostgreSQL's deadlock check (and
-        so longer than `RECORD_LOCK_TIMEOUT`) still tells the notice on
-        that beat."""
+        """A sweep that waits on the card longer than PostgreSQL's deadlock
+        check (and so longer than `RECORD_LOCK_TIMEOUT`, which bounded a
+        wait of round two's and bounds nothing since round three) still
+        tells the notice on that beat."""
         card = self.card()
         notice, _p, _r = self.refused(card, "signed_audience_unreadable",
                                       state="dispatch_expired")
