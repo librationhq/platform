@@ -69,7 +69,6 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify import restore_reach  # noqa: E402
-from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_last_inch_refused import (  # noqa: E402
     ACTOR, APPROVER, COLLEAGUE, ESCALATION_409, KIND, LITERAL, NOW, OTHER,
     OWNER, T, UNRULED, _Campus, _phone, _WorkerDied, _Wire, after_hours, business)
@@ -200,10 +199,10 @@ class _ByWho(_Campus):
         return task
 
     def deadlocks(self):
-        with psycopg.connect(db_util.DSN, autocommit=True) as obs:
-            return obs.execute(
-                "SELECT deadlocks FROM pg_stat_database "
-                "WHERE datname = current_database()").fetchone()[0]
+        """The database's deadlock count, read on the owner's connection
+        (`_Campus` builds the database; this class reads only through it)."""
+        return self._q("SELECT deadlocks FROM pg_stat_database "
+                       "WHERE datname = current_database()")[0][0]
 
 
 # ── (W1), (W2): ONE table over the refusal codes, by who is refused now ─────
