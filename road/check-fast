@@ -12,6 +12,7 @@ The optional --base-tests checkout holds the eligible test sources at the merge 
 --history keeps commit and path names only. This check never fetches historical test blobs.
 One line per check with its seconds; exit 0 when none failed, else 1.
 
+  object inventory  compare local object IDs with the restricted inventory when provisioned
   tier            what the change needs, by road/tier.py: printed, never failing
   scan            the change's paths and contents for key shapes (road/scan.py), for wall paths the code-owner
                   file cannot see, for two names in the tree after it that a file system folding letter case
@@ -36,7 +37,7 @@ import argparse, concurrent.futures, json, os, shlex, subprocess, sys, tempfile,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import codeowners, dependencies, expected_failures, scan, suite  # noqa: E402
+import agent_objects, codeowners, dependencies, expected_failures, scan, suite  # noqa: E402
 from codeowners import tier  # noqa: E402
 
 CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 120}
@@ -362,6 +363,10 @@ def main(argv=None):
             verdict, words = "FAIL", f"{type(e).__name__}: {e}"
         failed += verdict == "FAIL"
         print(f"{verdict:<4} {time.monotonic() - started:6.1f}s  {name}: {printable(words)}", flush=True)
+
+    line("object inventory", lambda: agent_objects.sweep(tree))
+    if failed:
+        return 1
 
     try:
         found = change(tree, a.base, a.history)
