@@ -1956,6 +1956,20 @@ describe('issue 1111, round two — the closed door is asked again when she come
     expect({ controls: signInControls(), focus: focusIs() }).toEqual({ controls: FORM, focus })
   })
 
+  it.each([
+    ['the window\'s focus', () => window.dispatchEvent(new Event('focus'))],
+    ['the document becoming visible', () => document.dispatchEvent(new Event('visibilitychange'))],
+  ] as const)('%s alone brings the form back, and sends nothing', async (_event, fire) => {
+    const world = signInWorld([LATCH_503])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    const before = world.calls.length
+    await act(async () => { fire() })
+    expect({ said: refusals(), controls: signInControls(), sent: world.calls.length - before })
+      .toEqual({ said: [], controls: FORM, sent: 0 })
+  })
+
   it('leaving the tab (the document hidden) reopens nothing', async () => {
     const world = signInWorld([LATCH_503])
     await at('/console')
