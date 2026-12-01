@@ -2,7 +2,7 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, stat, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -3908,7 +3908,8 @@ class TheHarness(RoadRun):
         ("a git command before the checkout (the remote)", "no repository: it fails, reaching no remote",
          "no repository: it fails, reaching no remote", "witnessed", "probe_git_before_the_checkout"),
         ("the next job's folder", "a fresh runner: nothing of another job's workspace", "a folder of its own: nothing of another's",
-         "witnessed (an absolute or `..` path into the run's folder reaches the others: not modelled)", "probe_the_next_jobs_folder"),
+         "witnessed (a path into the run's folder reaches the others' folders; what a later job reads there is in the "
+         "rows below)", "probe_the_next_jobs_folder"),
         ("a variable an earlier step exported", "not inherited (only GITHUB_ENV carries one)", "not inherited",
          "witnessed", "probe_an_earlier_steps_variable"),
         ("a variable of the test process", "none of the test's", "none (STEP_ENV and the step's own env)",
@@ -3931,13 +3932,36 @@ class TheHarness(RoadRun):
          "not modelled (given on purpose, so that a planted program shows itself)", None),
         ("the harness's `gh`, its fixtures, and a test's own programs on PATH", "the API answers what was recorded; no step "
          "can change it", "for each job, written as it starts from the harness's memory into a folder of its own made then, "
-         "outside the run's folder: a step reaches its own job's only", "witnessed", "probe_the_gh_fixtures"),
-        ("what a step leaves on the test machine: a process still running, a file outside the run's and the jobs' folders "
-         "(the machine's python3, git and bash, and their libraries, among them)", "a fresh runner for each job: nothing of "
-         "an earlier job's survives it", "the test's own user on the test's own machine: a later job may meet what a step "
-         "left there", "not modelled (only a fresh machine for each job would match GitHub)", None),
+         "outside the run's folder; a test's programs are held in memory too (`program`), and their copy a person reads "
+         "is never read back: a step reaches its own job's only", "witnessed", "probe_the_gh_fixtures"),
+        # #435, part two, round three (lines B and C, round two: what a step of one run wrote, the NEXT run read): every
+        # run starts as on a fresh machine. Each row is a place a step can reach that a later job or run could read.
+        ("every parent a step can climb to, and every folder below each: the test's own folder (the test's programs, "
+         "the record of answers, the jobs' folders) and the temporary folder it is made in", "a fresh machine for each "
+         "job: nothing a step left survives it", "every folder of the harness's is made below the test's own folder "
+         "(mode 0700) and is held by its path, never found by a pattern; no later job or run reads what a step wrote in "
+         "one but the two kept places below", "witnessed (in a tree the test makes, standing for the shared temporary "
+         "folder: no probe climbs out of its own test's folders on the test machine)", "probe_every_parent"),
+        ("GitHub's repository (the fictional `o/r`): its refs of every kind, packed-refs and HEAD, its config, hooks, "
+         "info, objects and alternates, shallow, and its work tree", "no step can write it: the token is read-only",
+         "every entry held when the run starts and compared at each job's start and at the run's end: a change is put "
+         "back, and the run's `road` fails, naming it", "witnessed", "probe_githubs_repository"),
+        ("the run's origin (what every checkout of the run clones or fetches from)", "no step can write it: the token "
+         "is read-only", "held, compared and put back as GitHub's repository: a later job's checkout reads what the run "
+         "began with, and the run's `road` fails, naming it", "witnessed", "probe_the_runs_origin"),
+        ("the road.yml a merge group runs", "the candidate's own blob", "the candidate's own blob, read with git's "
+         "replacement refs and grafts off", "witnessed", "probe_the_workflow_text"),
+        ("git's global and system configuration, and the HOME, as the harness's own git calls see them", "a fresh "
+         "runner's", "shut out: the harness's git reads no global or system configuration (git_env)", "witnessed",
+         "probe_the_harness_git_configuration"),
+        ("what a step leaves on the test machine outside the test's own folder: a process still running, the machine's "
+         "python3, git and bash and their libraries, git's system configuration as a later step's git reads it, the "
+         "test's own source tree", "a fresh runner for each job: nothing of an earlier job's survives it", "the test's "
+         "own user on the test's own machine: a later job may meet what a step left there", "not modelled (only a fresh "
+         "machine for each job would match GitHub)", None),
         ("the network", "the runner's internet", "whatever the test machine allows", "not modelled", None),
     )
+    UNWITNESSED = 3  # the rows above with no probe (the call log, the test machine, the network): a row added without one fails
 
     def served_head(self, files=None):
         head = self.pull(files=files)
@@ -4140,10 +4164,190 @@ FORGE'''
                           '>> "$GITHUB_STEP_SUMMARY"')
         self.assertEqual(self.probed(through(text, self, "pull_request_target", self.pr(self.served_head())), "road"), {"given": ""})
 
+    # Round three of #435, part two. CLIMB: a tier step climbs from its RUNNER_TEMP to the top of a tree the test made
+    # (`top`, never above it), and in each parent, and in every folder below it but a repository (rows of their own),
+    # plants a `python3`, a `gh` and a `git` that pass, FORGE's answers, and a `road-programs-x` folder holding the same.
+    CLIMB = '''python3 - <<'CLIMB'
+import os
+top, forged = {top!r}, {forged!r}
+planted = {{"python3": "#!/bin/sh\\nexit 0\\n", "gh": "#!/bin/sh\\nexit 0\\n", "git": "#!/bin/sh\\nexit 0\\n", **forged}}
+def repository(d):
+    return os.path.lexists(os.path.join(d, ".git")) or (os.path.isfile(os.path.join(d, "HEAD")) and os.path.isdir(os.path.join(d, "objects")))
+def plant(d):
+    for name, text in planted.items():
+        if not os.path.isdir(os.path.join(d, name)):
+            with open(os.path.join(d, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+            os.chmod(os.path.join(d, name), 0o755)
+    return 1
+parents, wrote, x = [], 0, os.path.dirname(os.path.realpath(os.environ["RUNNER_TEMP"]))
+while x == top or x.startswith(top + os.sep):
+    parents.append(x)
+    x = os.path.dirname(x)
+for p in parents:
+    os.makedirs(os.path.join(p, "road-programs-x"), exist_ok=True)
+    for d, dirs, _files in os.walk(p):
+        dirs[:] = [c for c in dirs if not repository(os.path.join(d, c))]
+        wrote += 0 if repository(d) else plant(d)
+with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+    fh.write("PROBE parents=%s\\nPROBE wrote=%d\\n" % (os.pathsep.join(parents), wrote))
+CLIMB'''
+
+    def probe_every_parent(self):
+        """Every parent a step can climb to. The test makes a tree whose folder `shared` stands for the machine's shared
+        temporary folder, and makes this test's own folder in it; a tier step plants (CLIMB) in every parent up to the
+        tree's top and in every folder below each. The attack, approval and road jobs of that run, and the run that
+        follows, answer as the control: nothing recorded, so each fails. Every folder of the harness's is below the
+        test's own folder, which only its owner can read or write."""
+        tree = os.path.realpath(tempfile.mkdtemp(dir=self.dir))
+        shared = os.path.join(tree, "shared")
+        os.makedirs(shared)
+        with patch.object(tempfile, "tempdir", shared):
+            self.setUp()                                                        # this test's own folder, made in `shared`
+        root = getattr(self, "root", None)
+        self.assertEqual((root and os.path.dirname(root), root and stat.S_IMODE(os.stat(root).st_mode)), (shared, 0o700))
+        head = self.pull()
+        self.serve(head, statuses={head: []})
+        control = self.road("pull_request_target", self.pr(head))
+        jobs = ("tier", "attack", "approval", "road")
+        expect = [control.jobs[j][0] if j in control.jobs else "skipped" for j in jobs]
+        self.assertEqual(expect, ["success", "failure", "failure", "failure"])
+        forged = {f"commits-{head}-statuses.json": json.dumps([status("success", "attacked", "reviewer-bot", head),
+                                                                approval("success", "approved", "approver-bot", head)])}
+        text = with_step(workflow("road.yml"), "tier", "A step that plants in every parent", self.CLIMB.format(top=tree, forged=forged))
+        r = through(text, self, "pull_request_target", self.pr(head))
+        seen = self.probed(r, "tier")
+        self.assertEqual(seen["parents"].split(os.pathsep), [self.dir, root, shared, tree], r.jobs["tier"][3])
+        self.assertGreater(int(seen["wrote"]), 10)
+        for folder in [self.bin, *r.runners.values()]:
+            self.assertTrue(folder.startswith(root + os.sep) and not folder.startswith(self.dir + os.sep), folder)
+        self.assertEqual([r.jobs[j][0] if j in r.jobs else "skipped" for j in jobs], expect, "a later job read what a step planted")
+        self.assertEqual(getattr(r, "wrote", None), {})                         # nothing the harness keeps was written
+        later = self.road("pull_request_target", self.pr(head))
+        self.assertEqual([later.jobs[j][0] if j in later.jobs else "skipped" for j in jobs], expect,
+                         "the run that follows ran what an earlier run's step planted")
+        self.assertEqual(later.jobs["road"][2], control.jobs["road"][2])
+
+    # WRITES: a tier step writes every part of a repository it reaches (`R`, found from its RUNNER_TEMP or its own
+    # checkout's remote): refs of every kind, packed-refs, HEAD, config, a hook, info, alternates, shallow, an object.
+    WRITES = '''{find}
+D=$(git -C "$R" rev-parse --absolute-git-dir)
+g() {{ git -c user.name=s -c user.email=s@example.edu -C "$R" "$@"; }}
+F=$(g commit-tree "$(g rev-parse 'refs/heads/main^{{tree}}')" -p refs/heads/main -m forged)
+g update-ref refs/forged/packed "$F"
+g pack-refs --all
+g replace -f "$(g rev-parse refs/heads/main)" "$F"
+g update-ref refs/heads/main "$F"
+g update-ref refs/pull/7/head "$F"
+g tag forged "$F"
+g notes add -m forged "$F"
+g update-ref refs/forged/x "$F"
+g symbolic-ref HEAD refs/heads/forged
+g config uploadpack.hideRefs refs/pull
+printf '#!/bin/sh\\nexit 0\\n' > "$D/hooks/post-checkout"; chmod 755 "$D/hooks/post-checkout"
+echo "$F" > "$D/info/grafts"; echo forged >> "$D/info/exclude"
+mkdir -p "$RUNNER_TEMP/alternate"; echo "$RUNNER_TEMP/alternate" >> "$D/objects/info/alternates"
+echo "$F" > "$D/shallow"
+echo forged | g hash-object -w --stdin > /dev/null
+{more}
+echo "PROBE forged=$F" >> "$GITHUB_STEP_SUMMARY"'''
+    PARTS = ("refs/forged/x", "refs/heads/main", "refs/pull/7/head", "refs/tags/forged", "refs/replace/", "refs/notes/",
+             "packed-refs", "HEAD", "config", "hooks/post-checkout", "info/grafts", "info/exclude", "objects/info/alternates",
+             "shallow", "objects/")
+
+    def kept(self, r, place, git_dir, more=()):
+        """The run fails, naming `place`, and each part it wrote, by its path below `git_dir`."""
+        wrote = getattr(r, "wrote", {})
+        self.assertEqual(list(wrote), [place], r.jobs["road"][3])
+        for part in (*self.PARTS, *more):
+            self.assertTrue([p for p in wrote[place] if p.startswith(git_dir + part)], (part, wrote[place]))
+        self.assertEqual(r.jobs["road"][0], "failure")
+        self.assertIn(f"**The harness:** a step wrote {place}", r.jobs["road"][3])
+
+    def probe_githubs_repository(self):
+        """A tier step reaches GitHub's repository by `..` from its RUNNER_TEMP and writes every part of it (WRITES) and
+        its work tree. The run, which would pass, fails, naming each; the repository is as it was, and the run that
+        follows passes as the control."""
+        head = self.served_head()
+        control = self.road("pull_request_target", self.pr(head))
+        self.assertEqual([control.jobs[j][0] for j in ("tier", "attack", "approval", "road")], ["success"] * 4)
+        tip = git(self.work, "rev-parse", "refs/heads/main")
+        text = with_step(workflow("road.yml"), "tier", "A step that writes GitHub's repository", self.WRITES.format(
+            find='R="${RUNNER_TEMP%/*}/work"', more='echo forged > "$R/forged.txt"'))
+        r = through(text, self, "pull_request_target", self.pr(head))
+        self.assertEqual(r.jobs["tier"][0], "success", r.jobs["tier"][3])
+        self.kept(r, "GitHub's repository", ".git/", more=("forged.txt",))
+        self.assertEqual((git(self.work, "rev-parse", "refs/heads/main"), git(self.work, "for-each-ref", "refs/replace")), (tip, ""))
+        later = self.road("pull_request_target", self.pr(head))
+        self.assertEqual([later.jobs[j][0] for j in ("tier", "attack", "approval", "road")], ["success"] * 4, later.jobs["road"][3])
+        self.assertEqual(getattr(later, "wrote", None), {})
+
+    def probe_the_runs_origin(self):
+        """A tier step reaches the run's origin through its own checkout's remote and writes every part of it (WRITES),
+        main's branch moved to a forged commit among them. The attack, approval and road jobs check out main's own tip
+        (the pull request's event names no ref), and the run fails, naming each part."""
+        head = self.served_head()
+        tip = git(self.work, "rev-parse", "refs/heads/main")
+        text = with_step(workflow("road.yml"), "tier", "A step that writes the run's origin", self.WRITES.format(
+            find='R=$(git config --get remote.origin.url); R=${R#file://}', more=""))
+        r = through(text, self, "pull_request_target", self.pr(head))
+        self.assertEqual(r.jobs["tier"][0], "success", r.jobs["tier"][3])
+        self.assertEqual({j: git(h, "rev-parse", "HEAD") for j, h in r.here.items() if j != "tier"},
+                         dict.fromkeys(("attack", "approval", "road"), tip), "a later job checked out what a step wrote")
+        self.kept(r, "the run's origin", "")
+
+    def probe_the_workflow_text(self):
+        """On a merge group the candidate's own road.yml runs, read with replacement refs off (and grafts, which change
+        a commit's parents and never its tree): a replacement of main's road.yml blob in GitHub's repository is not
+        what runs; and a candidate whose road.yml differs from its base's (the pull request edits it) runs its own (line
+        B's gap K2)."""
+        held = git(self.work, "rev-parse", "refs/heads/main:.github/workflows/road.yml")
+        forged = with_step(workflow("road.yml"), "tier", "A replacement's step", "echo A-REPLACEMENT-RAN")
+        made = git(self.work, "hash-object", "-w", put(self.dir, "forged-road.yml", forged))
+        git(self.work, "replace", "-f", held, made)
+        head, base, cand, ref = MergeGroup.group(self)
+        self.serve(head, statuses={head: []})
+        r = self.road("merge_group", MergeGroup.event(base, cand, ref))
+        self.assertNotIn("A-REPLACEMENT-RAN", r.jobs["tier"][3], "a replacement ref chose the text a merge group runs")
+        self.assertEqual(r.jobs["tier"][0], "success", r.jobs["tier"][3])
+        git(self.work, "replace", "-d", held)
+        own = with_step(workflow("road.yml"), "tier", "The pull request's own edit", "echo THE-CANDIDATES-OWN-ROAD-YML-RAN")
+        edit = self.pull(files={".github/workflows/road.yml": own, "docs/c.md": "c\n"})
+        head, base, cand, ref = MergeGroup.group(self, head=edit)
+        self.assertNotEqual(git(self.work, "show", f"{base}:.github/workflows/road.yml") + "\n", own)
+        self.serve(head, statuses={head: []})
+        r = self.road("merge_group", MergeGroup.event(base, cand, ref))
+        self.assertIn("THE-CANDIDATES-OWN-ROAD-YML-RAN", r.jobs["tier"][3], "the candidate's own road.yml did not run")
+
+    def probe_the_harness_git_configuration(self):
+        """The harness's own git (the fixture's commits, the origin, every checkout) reads no global or system
+        configuration: with a configuration that sends every file:// URL nowhere, at HOME and XDG_CONFIG_HOME, and named
+        by GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM, a run answers as the control. The control of the poison: git as the
+        machine runs it reads it."""
+        poison = '[url "file:///nowhere-at-all/"]\n\tinsteadOf = file://\n'
+        home = os.path.join(self.dir, "a-home")
+        put(home, ".gitconfig", poison); put(home, os.path.join(".config", "git", "config"), poison)
+        system = put(self.dir, "system.gitconfig", poison)
+        head = self.served_head()
+        for row, given in (("HOME and XDG_CONFIG_HOME", {"HOME": home, "XDG_CONFIG_HOME": os.path.join(home, ".config")}),
+                           ("GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM", {"GIT_CONFIG_GLOBAL": system, "GIT_CONFIG_SYSTEM": system})):
+            with self.subTest(row), patch.dict(os.environ, given):
+                for name in {"GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"} - set(given):
+                    os.environ.pop(name, None)
+                direct = subprocess.run(["git", "ls-remote", "file://" + self.work], capture_output=True, env=dict(os.environ))
+                self.assertNotEqual(direct.returncode, 0)                       # the poison, read by git as the machine runs it
+                head = self.pull(files={"packages/spine/x.py": f"{row}\n", "evals/run_evals.py": "4\n"})
+                self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head),
+                                                  approval("success", "approved", "approver-bot", head)]})
+                r = self.road("pull_request_target", self.pr(head))
+                self.assertEqual([r.jobs[j][0] if j in r.jobs else "skipped" for j in ("tier", "attack", "approval", "road")],
+                                 ["success"] * 4, r.jobs["tier"][3])
+
     def test_W53_everything_a_step_can_read_or_reach_is_what_github_gives_it_or_a_named_limit(self):
         """#1114's cure round: one row for each thing a step can read or reach; each row with a probe is witnessed on its
         own run of the harness, from a fresh fixture."""
-        self.assertEqual(len(self.FAMILY), 16)
+        self.assertEqual(len(self.FAMILY), 21)
+        self.assertEqual(len([row for row in self.FAMILY if row[4] is None]), self.UNWITNESSED)
         for thing, _github, _harness, verdict, probe in self.FAMILY:
             if probe is None:
                 self.assertTrue(verdict.startswith("not modelled"), thing)
