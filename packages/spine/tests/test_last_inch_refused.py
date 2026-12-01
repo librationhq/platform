@@ -562,13 +562,27 @@ class EveryRefusalIsTold(_Campus):
                 card = self.card()
                 notice, people, _refs = self.refused(
                     card, code, 3, state="notice_active")
+                # an open escalation of another kind already on the card
+                # (fixture rows, `escalation._open`'s task and axis): the
+                # follow-up is its own task, and the new fields are empty
+                # for the other kind
+                (other,) = self._q(
+                    "INSERT INTO spine.escalation_tasks (tenant_id, card_id,"
+                    " kind, opened_at) VALUES (%s,%s,'notice_draft',"
+                    "now() - interval '1 minute') RETURNING task_id::text, "
+                    "opened_at", (T, card))
+                self._q("UPDATE spine.cards SET stale_pending = true "
+                        "WHERE card_id = %s", (card,))
                 self.beat(app)
                 (task, is_open, _by), = self.tasks(card)
                 self.assertTrue(is_open)
                 self.assertEqual(self.seals(notice), [self.seal_of(
                     card, task, notice, code, 3)])
-                self.assertEqual(self.held(card), [self.held_of(
-                    task, [(notice, code, 3)])])
+                self.assertEqual(self.held(card), [
+                    {"task_id": other[0], "kind": "notice_draft",
+                     "opened_at": other[1], "refused": [], "holder": None,
+                     "basis": None},
+                    self.held_of(task, [(notice, code, 3)])])
                 r = self.close_card(card)
                 self.assertEqual((r.status_code, r.json()),
                                  (409, {"detail": ESCALATION_409}))
@@ -856,60 +870,89 @@ class TheRecord(_Campus):
 
     def test_a_second_notice_rides_the_open_follow_up_and_one_answer_covers_both(
             self):
-        """Two refused notices on one card, the same code, other counts and
-        other owners: the second's seal rides the open task, the holds read
-        names both and the seat of the notice that opened it; the card
-        closes only after the one answer."""
+        """Two refused notices on one card, the same code, a smaller count
+        and another owner on the second: the second's seal rides the open
+        task, the holds read names both and the seat of the notice that
+        opened it; one answer covers both (a later beat writes nothing for
+        either); a third notice refused after the answer opens a new
+        follow-up that names it alone; the card closes only once that is
+        answered too."""
         app = self._app("li844-two")
         card = self.card()
-        first, _p1, _r1 = self.refused(card, "unknown_suppression_reason", 1)
+        first, _p1, _r1 = self.refused(card, "unknown_suppression_reason", 2)
         self.beat(app)
         (task, _o, _b), = self.tasks(card)
         second, _p2, _r2 = self.refused(card, "unknown_suppression_reason",
-                                        2, owner=COLLEAGUE)
+                                        1, owner=COLLEAGUE)
         self.beat(app)
         self.assertEqual(self.tasks(card), [(task, True, None)])
         self.assertEqual(self.seals(first), [self.seal_of(
-            card, task, first, "unknown_suppression_reason", 1)])
+            card, task, first, "unknown_suppression_reason", 2)])
         self.assertEqual(self.seals(second), [self.seal_of(
-            card, task, second, "unknown_suppression_reason", 2,
+            card, task, second, "unknown_suppression_reason", 1,
             holder=COLLEAGUE)])
         self.assertEqual(self.held(card), [self.held_of(task, [
-            (first, "unknown_suppression_reason", 1),
-            (second, "unknown_suppression_reason", 2)])])
+            (first, "unknown_suppression_reason", 2),
+            (second, "unknown_suppression_reason", 1)])])
         r = self.close_card(card)
         self.assertEqual((r.status_code, r.json()),
                          (409, {"detail": ESCALATION_409}))
         self.assertEqual(self.answer(task).status_code, 200)
+        third, _p3, _r3 = self.refused(card, "unknown_suppression_reason", 1)
+        self.beat(app)
+        (_t, _o1, _b1), (later, is_open, _b2) = self.tasks(card)
+        self.assertTrue(is_open)
+        self.assertEqual((len(self.seals(first)), len(self.seals(second))),
+                         (1, 1))
+        self.assertEqual(self.held(card), [self.held_of(later, [
+            (third, "unknown_suppression_reason", 1)])])
+        r = self.close_card(card)
+        self.assertEqual((r.status_code, r.json()),
+                         (409, {"detail": ESCALATION_409}))
+        self.assertEqual(self.answer(later).status_code, 200)
         r = self.close_card(card)
         self.assertEqual(r.status_code, 200, r.text)
         self.beat(app)
-        self.assertEqual(self.tasks(card), [(task, False, APPROVER)])
-        self.assertEqual((len(self.seals(first)), len(self.seals(second))),
-                         (1, 1))
+        self.assertEqual(self.tasks(card), [(task, False, APPROVER),
+                                            (later, False, APPROVER)])
+        self.assertEqual([len(self.seals(n)) for n in (first, second, third)],
+                         [1, 1, 1])
 
     def test_more_people_after_an_answer_open_a_new_follow_up_and_the_same_people_none(
             self):
-        """And a notice refused on another code with the same count is
-        sealed again: the seal is per notice AND code."""
+        """More people refused while the follow-up is open: a second seal
+        rides it and the holds read shows the larger count. After the
+        answer, the same people again open nothing; more people open a new
+        follow-up. And the same notice refused on another code with the same
+        count is sealed again: the seal is per notice AND code."""
         app = self._app("li844-more")
         card = self.card()
         notice, _p, refs = self.refused(card, "unclassifiable_person", 1,
                                         state="notice_active")
         self.beat(app)
         (task, _o, _b), = self.tasks(card)
+        self.ghost(notice, "ghost-one")
+        self.beat(app)
+        self.assertEqual(self.tasks(card), [(task, True, None)])
+        self.assertEqual(self.seals(notice), [
+            self.seal_of(card, task, notice, "unclassifiable_person", 1),
+            self.seal_of(card, task, notice, "unclassifiable_person", 2)])
+        self.assertEqual(self.held(card), [self.held_of(
+            task, [(notice, "unclassifiable_person", 2)])])
         self.assertEqual(self.answer(task).status_code, 200)
         self.beat(app)
         self.assertEqual(self.tasks(card), [(task, False, APPROVER)])
-        self.assertEqual(len(self.seals(notice)), 1)
-        self.ghost(notice)
+        self.assertEqual(len(self.seals(notice)), 2)
+        self.ghost(notice, "ghost-two")
         self.beat(app)
         (_t, _o, _b), (new, is_open, _by) = self.tasks(card)
         self.assertTrue(is_open)
-        self.assertEqual(self.seals(notice)[1:], [self.seal_of(
-            card, new, notice, "unclassifiable_person", 2)])
+        self.assertEqual(self.seals(notice)[2:], [self.seal_of(
+            card, new, notice, "unclassifiable_person", 3)])
+        self.assertEqual(self.held(card), [self.held_of(
+            new, [(notice, "unclassifiable_person", 3)])])
         self.beat(app)
-        self.assertEqual(len(self.seals(notice)), 2)
+        self.assertEqual(len(self.seals(notice)), 3)
         self.assertEqual(len(self.tasks(card)), 2)
         # the same notice and count, now refused on a suppression word
         # nobody ruled (that arm is asked before the need): one person's
@@ -919,8 +962,8 @@ class TheRecord(_Campus):
                 " VALUES (%s,%s,%s,'email','li844-mail@example.edu',"
                 "'endpoint_suppressed',%s)", (T, notice, refs[0], UNRULED))
         self.beat(app)
-        self.assertEqual(self.seals(notice)[2:], [self.seal_of(
-            card, new, notice, "unknown_suppression_reason", 2)])
+        self.assertEqual(self.seals(notice)[3:], [self.seal_of(
+            card, new, notice, "unknown_suppression_reason", 3)])
 
     def test_a_failed_follow_up_is_logged_by_notice_and_code_and_retried(
             self):
