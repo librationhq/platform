@@ -456,3 +456,416 @@ class AcceptanceFloorCoverage(unittest.TestCase):
         )
         self.assertIn("AC-10 OPEN ISSUE", result.stdout)
         self.assertIn("functional CrashReplay.test_K1_killed_BEFORE_the_durable_claim", result.stdout)
+
+    def test_cython_or_builtin_callee_and_venv_helpers_do_not_crash(self):
+        venv_dir = self.tree / ".venv" / "lib" / "site-packages"
+        venv_dir.mkdir(parents=True)
+        (venv_dir / "fake_ext.py").write_text(
+            "def ext_helper():\n"
+            "    return 42\n", encoding="utf-8",
+        )
+        self.source.write_text(
+            "import sys, unittest\n"
+            f"sys.path.insert(0, {str(venv_dir)!r})\n"
+            "import fake_ext\n"
+            "try:\n"
+            "    from psycopg_binary.pq import Conninfo as _CythonTarget\n"
+            "    _CYTHON_FN = _CythonTarget.get_defaults\n"
+            "except Exception:\n"
+            "    _CYTHON_FN = len\n"
+            "class FictionalCase(unittest.TestCase):\n"
+            "    # acceptance-floor: AC-5 measurement\n"
+            "    def test_calls_ext_and_cython(self):\n"
+            "        self.assertEqual(fake_ext.ext_helper(), 42)\n"
+            "        self.assertIsNotNone(_CYTHON_FN)\n"
+            "        _CYTHON_FN([]) if _CYTHON_FN is len else _CYTHON_FN()\n", encoding="utf-8",
+        )
+        result = self.check(closed={577})
+        self.assertEqual(result.returncode, 0, f"{result.stdout}\n{result.stderr}")
+        self.assertIn("AC-5  MEASUREMENT TEST", result.stdout)
+
+    def test_decorated_and_teardown_and_lambda_fixtures_and_run_override_are_refused(self):
+        cases = {
+            "patched_setUp": (
+                "import unittest\n"
+                "from unittest.mock import patch\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    @patch('builtins.len', return_value=1)\n"
+                "    def setUp(self, _):\n"
+                "        self.skipTest('decorated setUp')\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+            ),
+            "patched_setUpClass": (
+                "import unittest\n"
+                "from unittest.mock import patch\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    @classmethod\n"
+                "    @patch('builtins.len', return_value=1)\n"
+                "    def setUpClass(cls, _):\n"
+                "        raise unittest.SkipTest('decorated setUpClass')\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+            ),
+            "patched_setUpModule": (
+                "import unittest\n"
+                "from unittest.mock import patch\n"
+                "@patch('builtins.len', return_value=1)\n"
+                "def setUpModule(_):\n"
+                "    raise unittest.SkipTest('decorated setUpModule')\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+            ),
+            "patched_asyncSetUp": (
+                "import unittest\n"
+                "from unittest.mock import patch\n"
+                "class FictionalCase(unittest.IsolatedAsyncioTestCase):\n"
+                "    @patch('builtins.len', return_value=1)\n"
+                "    async def asyncSetUp(self, _):\n"
+                "        self.skipTest('decorated asyncSetUp')\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    async def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+            ),
+            "tearDown_skip": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    def tearDown(self):\n"
+                "        self.skipTest('tearDown skip')\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+            ),
+            "tearDownClass_skip": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    @classmethod\n"
+                "    def tearDownClass(cls):\n"
+                "        raise unittest.SkipTest('tearDownClass skip')\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+            ),
+            "tearDownModule_skip": (
+                "import unittest\n"
+                "def tearDownModule():\n"
+                "    raise unittest.SkipTest('tearDownModule skip')\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+            ),
+            "asyncTearDown_skip": (
+                "import unittest\n"
+                "class FictionalCase(unittest.IsolatedAsyncioTestCase):\n"
+                "    async def asyncTearDown(self):\n"
+                "        self.skipTest('asyncTearDown skip')\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    async def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+            ),
+            "lambda_setUp_skip": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    setUp = lambda self: self.skipTest('lambda skip')\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+            ),
+            "overridden_run": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    def run(self, result=None):\n"
+                "        return result\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.fail('never runs')\n"
+            ),
+        }
+        for label, body in cases.items():
+            with self.subTest(label):
+                self.source.write_text(body, encoding="utf-8")
+                result = self.check(closed={577})
+                self.assertEqual(result.returncode, 2, f"{label}: {result.stdout}\n{result.stderr}")
+                self.assertIn("skipped test", result.stderr)
+
+    def test_advanced_skip_bypasses_fail_closed(self):
+        cases = {
+            "non_self_param_helper": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    def _gate(case):\n"
+                "        case.skipTest('renamed param')\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(case):\n"
+                "        case._gate()\n"
+            ),
+            "aliased_TestCase_skipTest": (
+                "import unittest\n"
+                "SKIP_FN = unittest.TestCase.skipTest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        SKIP_FN(self, 'aliased skipTest')\n"
+            ),
+            "local_aliased_skipTest": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        fn = self.skipTest\n"
+                "        fn('local alias')\n"
+            ),
+            "local_SkipTest_subclass": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        class LocalPending(unittest.SkipTest):\n"
+                "            pass\n"
+                "        raise LocalPending('subclass')\n"
+            ),
+            "factory_returned_SkipTest": (
+                "import unittest\n"
+                "def _make_exc():\n"
+                "    return unittest.SkipTest('factory')\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        raise _make_exc()\n"
+            ),
+            "two_hop_local_SkipTest_alias": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        a = unittest.SkipTest\n"
+                "        b = a\n"
+                "        raise b('two hops')\n"
+            ),
+            "callable_object_helper_direct": (
+                "import unittest\n"
+                "class Gate:\n"
+                "    def check(self, c):\n"
+                "        c.skipTest('gate check')\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        Gate().check(self)\n"
+            ),
+            "callable_object_helper_call": (
+                "import unittest\n"
+                "class Gate:\n"
+                "    def __call__(self, c):\n"
+                "        c.skipTest('gate call')\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        Gate()(self)\n"
+            ),
+            "prebuilt_skipIf_decorator": (
+                "import unittest\n"
+                "maybe = unittest.skipIf(False, 'later')\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    @maybe\n"
+                "    def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+            ),
+            "wrapper_conditional_skip_decorator": (
+                "import unittest\n"
+                "def cond(fn):\n"
+                "    return unittest.skipIf(False, 'later')(fn)\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    @cond\n"
+                "    def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+            ),
+            "if_class_rebinding": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+                "if True:\n"
+                "    @unittest.skip('rebound class')\n"
+                "    class FictionalCase(unittest.TestCase):\n"
+                "        def test_m(self):\n"
+                "            self.fail()\n"
+            ),
+            "if_method_rebinding": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.assertTrue(True)\n"
+                "    if True:\n"
+                "        test_m = unittest.skip('rebound method')(test_m)\n"
+            ),
+            "addCleanup_skipTest": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.addCleanup(self.skipTest, 'cleanup skip')\n"
+            ),
+            "dynamic_getattr_skip_call": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        getattr(self, 'skip' + 'Test')('dynamic')\n"
+            ),
+        }
+        for label, body in cases.items():
+            with self.subTest(label):
+                self.source.write_text(body, encoding="utf-8")
+                result = self.check(closed={577})
+                self.assertEqual(result.returncode, 2, f"{label}: {result.stdout}\n{result.stderr}")
+
+    def test_unexecuted_generators_async_generators_and_coroutine_wrappers_are_refused(self):
+        cases = {
+            "sync_generator": (
+                "import unittest\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    def test_m(self):\n"
+                "        self.fail('never runs')\n"
+                "        yield\n"
+            ),
+            "patched_sync_generator": (
+                "import unittest\n"
+                "from unittest.mock import patch\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    @patch('builtins.len', return_value=1)\n"
+                "    def test_m(self, _):\n"
+                "        self.fail('never runs')\n"
+                "        yield\n"
+            ),
+            "async_generator": (
+                "import unittest\n"
+                "class FictionalCase(unittest.IsolatedAsyncioTestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    async def test_m(self):\n"
+                "        self.fail('never runs')\n"
+                "        yield\n"
+            ),
+            "coroutine_producing_wraps_decorator": (
+                "import functools, unittest\n"
+                "def as_coro(fn):\n"
+                "    @functools.wraps(fn)\n"
+                "    async def wrapper(self):\n"
+                "        return fn(self)\n"
+                "    return wrapper\n"
+                "class FictionalCase(unittest.TestCase):\n"
+                "    # acceptance-floor: AC-5 measurement\n"
+                "    @as_coro\n"
+                "    def test_m(self):\n"
+                "        self.fail('never runs')\n"
+            ),
+        }
+        for label, body in cases.items():
+            with self.subTest(label):
+                self.source.write_text(body, encoding="utf-8")
+                result = self.check(closed={577})
+                self.assertEqual(result.returncode, 2, f"{label}: {result.stdout}\n{result.stderr}")
+
+    def test_valid_unwrapped_callable_class_and_sync_runner_decorators_are_accepted(self):
+        self.source.write_text(
+            "import asyncio, functools, unittest\n"
+            "def trace_no_wraps(fn):\n"
+            "    def wrapper(self):\n"
+            "        return fn(self)\n"
+            "    return wrapper\n"
+            "class CallableDec:\n"
+            "    def __init__(self, fn):\n"
+            "        self.fn = fn\n"
+            "    def __call__(self, *args, **kwargs):\n"
+            "        return self.fn(*args, **kwargs)\n"
+            "def run_sync(fn):\n"
+            "    @functools.wraps(fn)\n"
+            "    def wrapper(self):\n"
+            "        return asyncio.run(fn(self))\n"
+            "    return wrapper\n"
+            "class FictionalCase(unittest.TestCase):\n"
+            "    # acceptance-floor: AC-5 measurement\n"
+            "    @trace_no_wraps\n"
+            "    def test_no_wraps(self):\n"
+            "        self.assertTrue(True)\n"
+            "    # acceptance-floor: AC-6 measurement\n"
+            "    @CallableDec\n"
+            "    def test_callable_class(self):\n"
+            "        self.assertTrue(True)\n"
+            "    # acceptance-floor: AC-7 measurement\n"
+            "    @run_sync\n"
+            "    async def test_sync_wrapped_async(self):\n"
+            "        self.assertTrue(True)\n", encoding="utf-8",
+        )
+        result = self.check(closed={577, 581, 590})
+        self.assertEqual(result.returncode, 0, f"{result.stdout}\n{result.stderr}")
+        self.assertIn("AC-5  MEASUREMENT TEST", result.stdout)
+        self.assertIn("AC-6  MEASUREMENT TEST", result.stdout)
+        self.assertIn("AC-7  MEASUREMENT TEST", result.stdout)
+
+        # Negative control: decorator without @wraps that skips or drops fn is still refused.
+        for label, dec in (
+            ("unwrapped_skip", "def bad(fn):\n    def w(self): self.skipTest('hidden')\n    return w\n"),
+            ("unwrapped_drop", "def bad(fn):\n    def w(self): return None\n    return w\n"),
+        ):
+            with self.subTest(label):
+                self.source.write_text(
+                    "import unittest\n"
+                    f"{dec}"
+                    "class FictionalCase(unittest.TestCase):\n"
+                    "    # acceptance-floor: AC-5 measurement\n"
+                    "    @bad\n"
+                    "    def test_m(self):\n"
+                    "        self.fail()\n", encoding="utf-8",
+                )
+                bad_res = self.check(closed={577})
+                self.assertEqual(bad_res.returncode, 2, f"{label}: {bad_res.stdout}\n{bad_res.stderr}")
+
+    def test_mixin_class_bare_skipTest_mention_and_import_context_cleanup(self):
+        self.source.write_text(
+            "import unittest\n"
+            "class SharedTests:\n"
+            "    # acceptance-floor: AC-5 measurement\n"
+            "    def test_shared(self):\n"
+            "        self.assertTrue(callable(self.skipTest))\n"
+            "class ConcreteCase(SharedTests, unittest.TestCase):\n"
+            "    pass\n", encoding="utf-8",
+        )
+        result = self.check(closed={577})
+        self.assertEqual(result.returncode, 0, f"{result.stdout}\n{result.stderr}")
+        self.assertIn("AC-5  MEASUREMENT TEST", result.stdout)
+        self.assertIn("measurement ConcreteCase.test_shared", result.stdout)
+
+        # Mixin inherited by a concrete class whose setUp skips must fail closed.
+        self.source.write_text(
+            "import unittest\n"
+            "class SharedTests:\n"
+            "    # acceptance-floor: AC-5 measurement\n"
+            "    def test_shared(self):\n"
+            "        self.assertTrue(True)\n"
+            "class SkippingConcrete(SharedTests, unittest.TestCase):\n"
+            "    def setUp(self):\n"
+            "        self.skipTest('concrete skips')\n", encoding="utf-8",
+        )
+        bad_mixin = self.check(closed={577})
+        self.assertEqual(bad_mixin.returncode, 2, f"{bad_mixin.stdout}\n{bad_mixin.stderr}")
+
+        # _import_context removes newly imported modules even when stashed is empty.
+        from tools import acceptance_coverage as cov
+        marker_mod = "fictional_isolated_temp_mod_1284"
+        (self.tests / f"{marker_mod}.py").write_text("VALUE = 1\n", encoding="utf-8")
+        self.assertNotIn(marker_mod, sys.modules)
+        with cov._import_context(self.tree):
+            __import__(marker_mod)
+            self.assertIn(marker_mod, sys.modules)
+        self.assertNotIn(marker_mod, sys.modules)
