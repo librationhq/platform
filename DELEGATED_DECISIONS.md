@@ -358,3 +358,67 @@ woken for work someone already has. DD-006 stands unchanged; this closes the gap
 person waiting on the work the page is about.
 
 **To undo.** Remove the refusal; a roster may again name any well-formed reference.
+
+## DD-018 · No channel's failure costs another channel its sends, and nobody is worse off than before on any beat — 30 November 2026
+
+**Question.** A started worker that also sends email (issue 502) drives two channels in one beat under one time
+allowance. Two review rounds showed each ordering moves the harm: with emails in turn, a down or stalling email
+provider stopped or delayed the texts; with texts first, a stalling SMS provider left a resident whose only contact
+is email with neither her email nor a human on that beat, where main asks her human at once.
+
+**Decision.** Each channel is driven with its own allowance of the beat, so a provider that is down or slow costs
+only its own channel. And a person whose every remaining leg was left unoffered at the end of a pass has her human
+asked on that beat; the follow-up says her message has not gone out yet, and shows it if it goes out later.
+
+**Reasons.** The Card's one question. An email-only resident is exactly the person a text-first system forgets;
+main, which sends her nothing, at least asks a human at once, and a change that adds a channel must not take that
+from her on any beat.
+
+**Who it protects.** The resident reached by one channel only; and every resident on the channel whose provider is
+healthy.
+
+**To undo.** One shared allowance and a fixed order again, as the first slice was built; the people named above
+then wait.
+
+## DD-019 · The page about her unanswered contest goes to a roster seat that may answer it — 30 November 2026
+
+**Question.** When her contest of a decision stands unanswered, the on-call is paged (issue 730). The page names
+the roster's primary. But the primary may be a seat that may not act on this appeal: a shield seat, or the very
+seat she contests. That seat is then woken for something it must not touch, and the seat that may answer is told
+nothing until the first clock runs out.
+
+**Decision.** The page for an unanswered contest names the roster's primary when the primary may act on that
+appeal; otherwise the backup, when the roster has one and it may act, and the first try goes to the backup; with no
+roster seat that may act, the on-call contact is named as today, so that someone knows the appeal stands. A page
+whose first try went to the backup goes to the manual path at its stale seal: no backup phase is written and the
+barred primary is not paged. "May act" is read by the same function the seat's own appeals list uses; the rule is
+not copied.
+
+**Reasons.** The Card's one question, for her and for the human who must act: the first person woken should be one
+who can answer her. Ruling 302's escalation is kept wherever the primary may act; nothing of ruling 252 moves.
+
+**Who it protects.** The member whose contest waits; the seat she contests, which is not handed her appeal by a
+pager; the backup, woken sooner for work it can do.
+
+**To undo.** Name the primary always, as on main before the change.
+
+## DD-020 · A retired page answers nobody, and one text already begun still goes out — 30 November 2026
+
+**Question.** DD-011 says closing the work beneath a page retires the page, and that nothing more is texted to the
+primary or the backup. DD-006 says a page can be acknowledged by a seat it was sent to, "and the escalated backup
+always can". Building DD-011 (issue 1066) meets both: may the backup acknowledge a page that was retired because
+the work was done, and what of a text whose sending had already begun when the work was closed?
+
+**Decision.** DD-011 governs a retired page: nobody acknowledges it, the escalated backup included; an addressed
+seat that tries is told it was retired by finished work, and nothing is written. And one limit of DD-011 is stated:
+a send whose intent was recorded before the closing committed goes out once and is recorded as it went; nothing is
+sent after it. That is the boundary the page delivery already keeps for an acknowledgement.
+
+**Reasons.** An acknowledgement must mean a human who was told has answered; a page retired by finished work has
+nothing left to answer. A send already begun cannot be recalled truthfully: recording it is honest, pretending it
+did not go is not.
+
+**Who it protects.** The backup, who is not asked to answer for finished work; the record, which never shows an
+acknowledgement nobody needed to give.
+
+**To undo.** Let an addressed seat acknowledge a retired page, and treat the one late text as a defect to chase.

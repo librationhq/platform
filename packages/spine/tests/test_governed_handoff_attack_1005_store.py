@@ -214,7 +214,6 @@ class StoreAttack1005(unittest.TestCase):
                     self.assertEqual(self.accept(fake).status, "unavailable")
 
     # ── FINDING OPEN 3 ────────────────────────────────────────────────────
-    @unittest.expectedFailure
     def test_A1005_3_a_wal_the_enrolled_store_never_wrote_is_not_read_as_the_store(self):
         """FINDING OPEN (handoff_fake.py, `_connect`: the enrolled identity
         is the main file's device and inode; SQLite opens `<path>-wal` and
@@ -236,8 +235,6 @@ class StoreAttack1005(unittest.TestCase):
         foreign rollback journal back into the enrolled file).
         Expected: the planted -wal is refused (`unavailable`) or ignored,
         and the enrolled store keeps its receipt.
-        EXPECTED_FAILURE: #TBD-handoff-fake-sibling-files, the fictional handoff fake refuses or ignores a -wal or -journal beside its enrolled file that its enrolled store did not write, as it refuses a different file at the path
-        EXPECTED_FAILURE_PATH: packages/spine/triage/handoff_fake.py
         """
         self.assertEqual(self.accept().status, "accepted")
         self.assertFalse(os.path.lexists(f"{self.path}-wal"))

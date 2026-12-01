@@ -51,7 +51,7 @@ T1, NOW, HALL = loop.T1, loop.NOW, loop.HALL
 LIFT = "asset-loop-hall-lift"      # inside the first notice's reach
 FAR = "space-loop-far-annex"       # outside it, by construction
 NOOK = "space-loop-hall-nook"      # only at the doubt margin: outside it too
-ONCALL, EP_ONCALL = "dp560-oncall", "+12015550164"
+ONCALL, EP_ONCALL = "r-okafor", "+12015550164"
 IVY, TESS, LEA, REY, JUN = ("dp560-ivy", "dp560-tess", "dp560-lea",
                             "dp560-rey", "dp560-jun")
 FIVE = (IVY, TESS, LEA, REY, JUN)
@@ -271,7 +271,7 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
         self._beat()   # beat 6: TESS's control email to the wire
         cls.pages_before = self._paged()
         # F9's act: the on-call seat acknowledges IVY's correction page
-        self._sign_in()
+        self._sign_in(ONCALL)
         cls.acked = [self.client.post(f"/api/console/pages/{p[0]}/acknowledge",
                                       json={}).json()
                      for p in self._pages(cls.correction, IVY)]
@@ -480,7 +480,7 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
         pages = self._pages(self.correction, IVY)
         self.assertEqual(len(pages), 1, "no page exists to acknowledge")
         self.assertEqual(self.acked, [{"page_id": pages[0][0],
-                                       "acknowledged_by": loop.SEAT}])
+                                       "acknowledged_by": ONCALL}])
         self.assertEqual(len(self._tasks(self.correction, IVY)), 1,
                          "the acknowledgement closed her task")
         tally = confession_reach(self.conn, tenant_id=T1,

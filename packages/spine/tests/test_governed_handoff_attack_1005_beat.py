@@ -26,12 +26,22 @@ the test releases it, so the fake's open stays blocked for as long as the test
 looks. A refusal that answers at once (for example opening the record with
 `O_NONBLOCK`, or refusing a non-regular file before the open) passes both
 tests well inside their bounds. Fictional campus, contact and 555-01xx only.
+
+Round two (head 6ea9d4b7): the finding above is cured (the record is opened
+with O_NONBLOCK); both of its tests pass unedited. FINDING OPEN, as on main:
+a named pipe at the store's `-journal` path makes SQLite's own open wait at
+the fake's first statement, inside the same fence, with the same effect
+through the beat; and every other campus's beat then waits at its last write
+(`UPDATE spine.tenants SET last_beat_at`) behind the fence's SHARE lock on
+`spine.tenants`. Main's handoff_fake.py (113f404f) behaves the same; this
+change neither touches nor reaches it. Its test is an expected failure.
 """
 import errno
 import importlib
 import os
 import threading
 import unittest
+from pathlib import Path
 from uuid import uuid4
 
 from packages.spine.tests import db_util
@@ -43,6 +53,8 @@ from packages.spine.tests import test_governed_handoff_races as races
 BOUND = 10
 #: A whole beat on a fresh card normally ends in a few seconds.
 BEAT_BOUND = 30
+#: Round two: each of the two beats of the sibling-pipe test is given this.
+SIBLING_BOUND = 20
 
 
 def release(pipe):
@@ -53,6 +65,22 @@ def release(pipe):
     except OSError as exc:
         if exc.errno != errno.ENXIO:
             raise
+
+
+def release_and_remove(pipe):
+    """Let a reader blocked on `pipe` go and take the pipe away, so that
+    SQLite, which opens a `-journal` by name, does not meet it again."""
+    if not os.path.lexists(pipe):
+        return
+    try:
+        held = os.open(pipe, os.O_WRONLY | os.O_NONBLOCK)
+    except OSError as exc:
+        if exc.errno != errno.ENXIO:
+            raise
+        held = None
+    os.unlink(pipe)
+    if held is not None:
+        os.close(held)
 
 
 def named_pipe(case):
@@ -164,6 +192,115 @@ class AttackBeat1005TheRecordIsANamedPipe(unittest.TestCase):
         self.assertEqual(seen['episode'], ('manual_required', 'backend_unavailable', True), seen)
         self.assertEqual([p['subject_id'] for p in pages], [episode['episode_id']], seen)
         self.assertEqual(gh.cutc_store(path, db_util.TENANT), ([], {}))
+
+
+
+class AttackBeat1005ASiblingPipeHoldsTheFence(unittest.TestCase):
+    """Round two: a named pipe at the store's `-journal` path (FINDING OPEN)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):
+        gh.handoff_isolated_store_fixture(self)
+
+    def _oncall(self):
+        self.conn.execute('INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) VALUES(%s,%s)',
+                          (db_util.TENANT, 'fictional-handoff-oncall'))
+
+    def _beat(self, tenant, fake, claimant):
+        from packages.spine import worker
+        own = worker._connect(db_util.DSN, tenant)
+        self.addCleanup(own.close)
+        errors = []
+
+        def run():
+            try:
+                worker.beat(own, tenant_id=tenant, adapter=fake, claimant=claimant)
+            except BaseException as exc:  # noqa: BLE001 — reported by the caller, never swallowed
+                errors.append(repr(exc))
+        running = threading.Thread(target=run, daemon=True)
+        running.start()
+        return running, errors
+
+    def test_A1005_3_a_named_pipe_at_the_store_journal_holds_the_fence_and_every_campus_beat(self):
+        """FINDING OPEN (packages/spine/triage/handoff_fake.py, `_connect`:
+        after both identity checks the fake's first statement, `PRAGMA
+        journal_mode`, makes SQLite look for a hot journal and open
+        `<store>-journal` for reading; a named pipe there blocks that open
+        until something writes to it). The fake is asked inside `_enter`'s
+        fence (packages/spine/triage/handoff.py, line 1405), after `_pre`
+        took `spine.tenants` IN SHARE MODE and `_rows` locked the card and
+        the episode. Failure modes: campus 1's beat never returns: its
+        episode reads `queued`, no page, the operator's claim refused, and
+        every later organ of its beat waits; campus 2, with its own healthy
+        store, makes its contact but its beat waits at its last write
+        (`UPDATE spine.tenants SET last_beat_at`, worker.py `_mark_beat`,
+        no lock timeout), so no campus begins another beat. Built: campus 2
+        (its own store, a fresh card, an on-call contact) first, then
+        campus 1's fresh card, store and on-call contact, then a named pipe
+        at campus 1's `-journal`; each campus's real `worker.beat` on its
+        own connection in a thread. Expected: both beats return; campus 1's
+        episode `manual_required/backend_unavailable` with recovery pending
+        and one page bound to it. Role: owner DSN. Real wait: none; the
+        bounds only name how long each beat was given.
+        RED on 6ea9d4b7, and the same with main's handoff_fake.py
+        (113f404f): campus 1's beat is still blocked after 20 s with its
+        episode `queued`, no page and the claim answered 503; campus 2's
+        beat waits at `last_beat_at`.
+        What it does to a person: the person whose handoff reads queued is
+        contacted by nobody and no human is paged; in every other campus
+        the worker stops after its current beat, so pages owed later wait
+        too, until something opens the pipe.
+        """
+        gh.cutc_ratify(self)
+        _, card = gh.cutc_card(self)
+        path, fake = gh.cutc_fake(self)
+        self._oncall()
+        other = gh.GovernedHandoffCutBRemaining._second_tenant(self)
+        with gh.cutc_on(self, other):   # built before the pipe: a campus's INSERT waits behind the fence
+            gh.cutc_ratify(self)
+            _, other_card = gh.cutc_card(self)
+            _, other_fake = gh.cutc_fake(self)
+            self._oncall()
+        journal = Path(f'{path}-journal')
+        os.mkfifo(journal)
+        beats, seen = [], {}
+        try:
+            campus, campus_errors = self._beat(db_util.TENANT, fake, 'fictional-attack-1005-sibling')
+            beats.append(campus)
+            campus.join(SIBLING_BOUND)
+            episode = gh.cutc_episode(self, card)
+            gh.handoff_login(self)
+            claim = self.client.post('/api/console/emergency-handoffs/' + episode['episode_id'] + '/claim',
+                                     json={'request_id': str(uuid4()),
+                                           'reason': 'Fictional named human takes the handoff.'})
+            seen.update(campus_beat_returned=not campus.is_alive(),
+                        episode=(episode['phase'], episode['manual_reason'], episode['recovery_pending']),
+                        pages=len(gh.cutc_pages(self)), claim=claim.status_code)
+            with gh.cutc_on(self, other):
+                second, second_errors = self._beat(other, other_fake, 'fictional-attack-1005-other')
+                beats.append(second)
+                second.join(SIBLING_BOUND)
+                seen.update(other_beat_returned=not second.is_alive(),
+                            other_contacts=len(gh.cutc_governed(self, other_card)))
+        finally:
+            release_and_remove(journal)
+            for running in beats:
+                running.join(SIBLING_BOUND)
+        self.assertTrue(seen['campus_beat_returned'],
+                        f'the beat gave no answer in {SIBLING_BOUND} s, blocked in the fence on a named pipe at the '
+                        f"store's -journal; while it was blocked: {seen}")
+        self.assertTrue(seen['other_beat_returned'],
+                        f"another campus's beat gave no answer in {SIBLING_BOUND} s: {seen}")
+        self.assertEqual((campus_errors, second_errors), ([], []))
+        episode = gh.cutc_episode(self, card)
+        self.assertEqual((episode['phase'], episode['manual_reason'], episode['recovery_pending']),
+                         ('manual_required', 'backend_unavailable', True), seen)
+        self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']], seen)
 
 
 if __name__ == '__main__':
