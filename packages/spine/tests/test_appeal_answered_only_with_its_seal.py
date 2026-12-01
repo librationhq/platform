@@ -590,6 +590,18 @@ class TheGuardHoldsEveryRoute(_Seal):
         # and so a later bare write has nothing to stand on
         self._refused(lambda: self._write(self.conn, aid), aid)
         self._untouched(aid)
+        # an act that matches a row carrying an answer's columns, while the
+        # row is not answered (0004's CHECK binds those columns only once it
+        # is), is refused: the appeal it names must be answered at commit
+        def unanswered():
+            with self.conn.transaction():
+                self.conn.execute(
+                    "UPDATE spine.appeals SET answer_class = 'covered', "
+                    "answered_by = %s WHERE tenant_id = %s AND "
+                    "appeal_id = %s", (ONCALL, T1, aid))
+                self._stage(self.conn, T1, card, self._payload(aid, ONCALL))
+        self._refused(unanswered, aid)
+        self._untouched(aid)
         # an act whose id is not an appeal's names none
         with self.assertRaises(psycopg.errors.CheckViolation) as caught:
             self.conn.execute(STAGE, (T1, card, json.dumps(
@@ -813,53 +825,58 @@ class TheGuardHoldsEveryRoute(_Seal):
         self._write(self.conn, lawful, acts=[(T1, card, self._payload(
             lawful, ONCALL))])
         owner = self._owner(autocommit=False)
+        far = self._card(T2)
+        alone, alone_card = self._appeal("s-act-alone")
+
+        def checked(*setup):
+            """The check run after `setup`'s statements, in one transaction
+            of the owner, always rolled back (an ALTER's lock held past a
+            failed assertion would stop every later statement). Returns
+            what it raised, or None."""
+            try:
+                for statement, params in setup:
+                    owner.execute(statement, params)
+                owner.execute(check)
+            except psycopg.Error as exc:
+                return exc
+            finally:
+                owner.rollback()
+            return None
         with self.subTest(stored="every answer with its one act"):
-            owner.execute(check)
-            owner.rollback()
+            self.assertIsNone(checked())
         with self.subTest(stored="a seat that answered has left since"):
-            owner.execute("UPDATE spine.operators SET active = false WHERE "
-                          "tenant_id = %s AND handle = %s", (T1, ONCALL))
-            owner.execute(check)
-            owner.rollback()
+            self.assertIsNone(checked((
+                "UPDATE spine.operators SET active = false WHERE "
+                "tenant_id = %s AND handle = %s", (T1, ONCALL))))
         with self.subTest(stored="an answered appeal with no act, "
                                  "in another campus"):
-            far = self._card(T2)
-            owner.execute("ALTER TABLE spine.appeals DISABLE TRIGGER "
-                          "an_appeal_born_answered_has_its_seal")
-            owner.execute("SELECT set_config('app.tenant_id', %s, true)",
-                          (T2,))
-            owner.execute(
-                "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
-                "concerns, state, answer_class, answered_by) VALUES (%s, %s, "
-                "'s-far@example.edu', '{\"uncovered_claim\": {}}', "
-                "'answered', 'covered', %s)", (T2, far, T2_SEAT))
-            owner.execute("SELECT set_config('app.tenant_id', %s, true)",
-                          (T1,))
-            with self.assertRaises(psycopg.errors.CheckViolation) as caught:
-                owner.execute(check)
-            owner.rollback()
-            self.assertEqual(caught.exception.diag.message_primary,
-                             _stored(1, 0))
+            refused = checked(
+                ("ALTER TABLE spine.appeals DISABLE TRIGGER "
+                 "an_appeal_born_answered_has_its_seal", None),
+                ("SELECT set_config('app.tenant_id', %s, true)", (T2,)),
+                ("INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
+                 "concerns, state, answer_class, answered_by) VALUES (%s, "
+                 "%s, 's-far@example.edu', '{\"uncovered_claim\": {}}', "
+                 "'answered', 'covered', %s)", (T2, far, T2_SEAT)),
+                ("SELECT set_config('app.tenant_id', %s, true)", (T1,)))
+            self.assertIsInstance(refused, psycopg.errors.CheckViolation)
+            self.assertEqual(refused.diag.message_primary, _stored(1, 0))
         with self.subTest(stored="an act with no answered appeal"):
-            alone, alone_card = self._appeal("s-act-alone")
-            owner.execute("ALTER TABLE spine.event_staging DISABLE TRIGGER "
-                          "a_sealed_answer_has_its_appeal")
-            owner.execute(STAGE, (T1, alone_card, json.dumps(
-                self._payload(alone, ONCALL))))
-            with self.assertRaises(psycopg.errors.CheckViolation) as caught:
-                owner.execute(check)
-            owner.rollback()
-            self.assertEqual(caught.exception.diag.message_primary,
-                             _stored(0, 1))
+            refused = checked(
+                ("ALTER TABLE spine.event_staging DISABLE TRIGGER "
+                 "a_sealed_answer_has_its_appeal", None),
+                (STAGE, (T1, alone_card, json.dumps(
+                    self._payload(alone, ONCALL)))))
+            self.assertIsInstance(refused, psycopg.errors.CheckViolation)
+            self.assertEqual(refused.diag.message_primary, _stored(0, 1))
         with self.subTest(stored="read by a role that cannot read every "
                                  "campus"):
-            owner.execute("SET LOCAL ROLE spine_app")
-            with self.assertRaises(
-                    psycopg.errors.InsufficientPrivilege) as caught:
-                owner.execute(check)
-            owner.rollback()
+            refused = checked(("SET LOCAL ROLE spine_app", None))
+            self.assertIsInstance(refused,
+                                  psycopg.errors.InsufficientPrivilege)
             self.assertIn("row-level security",
-                          caught.exception.diag.message_primary)
+                          refused.diag.message_primary)
+        self._untouched(alone)
         self._answered(lawful, card)
 
 
