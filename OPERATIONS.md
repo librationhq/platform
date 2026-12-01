@@ -34,6 +34,19 @@ a database container. Measure again on a new machine and replace these two numbe
 - **A red main:** your next act is the revert.
 - **The sweeper:** see that it runs (the reviewer's charge says what it takes first); of another lineage
   where there is one. A sweep that is a day overdue comes before new work.
+- **The order of work** (the founder's answer of 1 December 2026), after the acts above: the two critical
+  journeys to completion and proof on one main commit before anything else (the appeals screen, issue 652; what
+  was tried for each person on a follow-up; the holder's acknowledgement and its page; a way back for text and
+  queued reporters). At most three changes in flight outside them, life-safety findings excepted; other
+  findings are filed with their evidence and wait. Then the remaining outcomes by the ledger, then the
+  obligations before real use.
+- **The checkout receipt**, until it retires: before a landing, the side-kick confirms that the run which
+  decided it tested exactly the tree that lands. When the side-kick has posted nothing anywhere for 20 minutes
+  and has not answered a reminder sent at minute 10 (the trigger is mechanical, not your choice), the other
+  programme's side-kick gives it; only if that one is silent too, an independent stand-in whose script was
+  re-qualified and attacked by agents other than you. Never for a change with a migration, a floor test, a wall
+  path or an approval tier: those wait. You build the machine version (each test job publishes which commit and
+  tree it tested; the landing script reads that), so that the receipt can be retired by the founder's word.
 - **The weekly page:** `road/weekly.py` writes it from GitHub and exits 1 when a tripwire fired.
 - **The monthly attack on the walls** (the law, section 9): you start it; nothing else does. A flag on an issue
   or a pull request is yours to answer before that work merges, or to bring to the founder: one that names the
@@ -42,7 +55,8 @@ a database container. Measure again on a new machine and replace these two numbe
 ## What reaches the founder
 
 - A wall (the law, section 2): one framed decision, your recommendation first.
-- A change that three rounds did not settle, or a reviewer's finding still disputed after one answer: the same.
+- A reviewer's finding still disputed after one answer: the same. (A change that three rounds did not settle goes
+  to the approver seat, on your proposal: `REVIEW.md`, Rounds.)
 - The weekly page: what merged, what was reverted, which landings still wait for their attack, how often he
   was asked, runner minutes. You add at most five lines, the open issues marked `wall` first. Bring it to him at
   once when a tripwire fired.

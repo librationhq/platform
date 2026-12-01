@@ -103,7 +103,9 @@ review on; the checks `road` and `checks` required, from GitHub Actions only; sq
 binding administrators; the agents' App with no right to administer, to push a workflow file, to start a
 workflow or to set a variable. One found otherwise is a wall failing open.
 
-A wall whose mechanism fails open is repaired before any other work. A new wall is added only by the founder.
+A wall whose mechanism fails open is repaired. While the repair waits, landings continue under a recorded guard
+(what the hole could let through, checked at every merge and posted on its pull request) and only changes that
+touch that wall wait (the founder's ruling of 24 November 2026). A new wall is added only by the founder.
 
 ## 3. The road to main
 
@@ -159,10 +161,18 @@ it hands back, its rounds, the sweeper. This section holds what binds everyone e
 - **A finding is a failing test** in the change; three kinds that no run can show are written instead (the
   charge names them). The maker's cure is to make it pass.
 - **A defect that does not block stays in the tree** as a test marked an expected failure. The mark names what
-  it waits for and the paths likely to bring it about; a change that touches those paths, claims that condition,
-  or makes it reachable by any road, makes the test pass or brings the founder the decision. A search for the
-  mark lists them all; a test that starts passing must lose its mark. OWED: the line in the fast checks that
-  names the marks a change touches.
+  it waits for, the paths likely to bring it about and a real open issue. A change that touches those paths,
+  claims that condition, or makes it reachable by any road, makes the test pass, or lands with the mark standing
+  under the founder's standing decision of 1 December 2026, or brings him the decision. It lands under that
+  decision only when all of these hold: its independent reviewer ran the marked test on the exact head and it
+  still fails for its own reason; the reviewer's probe drove the mark's condition through every door the change
+  adds or alters (a probe that reaches the defect by a new road blocks); the description names the mark, and
+  the mark's issue gets a line. No change lands that way past a life-safety mark: its cure is the change itself
+  or lands first. At a mark's second touch its cure is charged as the next change in that file, and a third
+  change touching it waits until that cure is in flight. Marks on the two critical journeys (`OPERATIONS.md`)
+  are cured first. The daily digest carries the count of standing marks and a date for zero, before real use.
+  A search for the mark lists them all; a test that starts passing must lose its mark. The fast checks name the
+  Python marks a change touches, as a note; OWED: the web marks, which they do not read (#1165).
 - **The verdict is the reviewer's**, and a limit the change declares is never a shield. It is a status on the
   exact commit, posted by the reviewer's identity (`road/attack_identity.toml`): closed until the founder names
   it. If he allows any agent's token to post it, keeping maker and reviewer apart rests on the orchestrator,

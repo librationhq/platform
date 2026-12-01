@@ -43,7 +43,8 @@ real past finding):
   promise of the law's section 7, or a breach of a wall. OPEN: real, but under a condition nobody has said we
   support (say which: a second worker, a larger table, a provider not wired), or a fault that was there before
   the change and that it neither touches nor makes reachable. An OPEN defect does not block: its test stays
-  marked as an expected failure, and the mark names what it waits for and the paths that would bring it about.
+  marked as an expected failure, and the mark names what it waits for, the paths that would bring it about and
+  a real open issue.
   Your verdict is BLOCK only if at least one defect is BLOCKING.
 - A limit the change declares is context, never a shield. It is a finding when it breaks a wall, a promise, or
   what the issue says done looks like; otherwise say you saw it and go on.
@@ -71,8 +72,12 @@ edit is what makes `road` judge again. For a BLOCK do it yourself, at once; for 
 ## Rounds
 
 The same reviewer returns for the cure: round two reads only what changed since round one and runs your own
-tests again; say of each earlier defect whether it is cured. After round three, stop: write one paragraph on why
-the change does not converge, and recommend splitting it or one decision for the founder.
+tests again; say of each earlier defect whether it is cured. After round three, stop: write what remains, what
+you did not run, and why the change does not converge. The orchestrator proposes; the approver seat
+(`APPROVAL.md`), which neither made, attacked nor orchestrated the change, chooses on the pull request within
+thirty minutes between a fourth round, a split and a redesign. A fourth round is allowed only when every
+remaining blocking finding has one named cure, and it is a full fresh attack on the head composed with main, by
+a reviewer who judged no earlier round. A block in it ends the change: split or redesign. Never a fifth round.
 
 ## The sweeper
 
@@ -95,7 +100,7 @@ what narrows trust.
 | a migration | does it apply on a database that holds the previous one's rows; is it reversible or expand-contract? | schema defects found at landing |
 | a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? | never weaken a check to pass |
 | a guard, a scan or a parser is changed | can the input itself cause a pass, a skip or a default that admits? reach the behaviour from outside the guard | two readers once cleared a complete bypass of the checker they were reading |
-| a path named in an expected-failure mark, or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder | a deferred defect must not outlive its reason |
+| a path named in an expected-failure mark, or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, the law's section 4 says when the mark may stand: run the marked test on the exact head, and probe its condition through every door the change adds or alters; a probe that reaches the defect by a new road blocks | a deferred defect must not outlive its reason |
 | the change claims "every", "all" or "never" | count it over the whole population | claims true of the sample and false of the rest |
 | words about safety, consent, rights or a promise that a member reads | is it the founder's ratified wording, unchanged? | his words are his |
 

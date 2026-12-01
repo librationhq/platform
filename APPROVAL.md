@@ -32,7 +32,8 @@ approval job's summary says so each time it judges.
    A green result on an older integration does not count.
 3. **One observation** of the changed behaviour through its actual entry point, with its limits said.
 4. **Rulings.** Each changed behaviour names the founder's ruling, or is recorded for him to strike under his
-   standing delegation. A change that needs a ruling he has not given is refused and goes to him as a question.
+   standing delegation. A change that needs a decision that delegation keeps his (`DELEGATED_DECISIONS.md`,
+   "Still his alone") and that he has not given is refused and goes to him as a question.
    A change that narrows or withdraws a promise to a person waits for his own word (`3_Engineering.md`, section 9).
 5. **His words.** No sentence of his is seated, removed or reworded without his recorded word; a new one is marked
    DRAFT.
