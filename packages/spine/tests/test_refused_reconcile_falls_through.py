@@ -139,23 +139,26 @@ def _reinstall_0130(conn):
 
 class Wire:
     """One seam, SMS or email, whose transport dies after the bytes left on
-    the first send to each endpoint. The second send to an endpoint is lost
-    again (`fate` "lost") or taken ("taken"). Its message list answers only
+    the first send to each endpoint (unless it is in `took`, whose sends
+    are all taken). The second send to an endpoint is lost again (`fate`
+    "lost") or taken ("taken"). Its message list answers only
     for sends to the endpoints in `answers` (hers), and only while
     `listing`; with `raises`, asking about hers raises instead. `on_ask`,
     when set, runs once, at the first question of a beat."""
 
     wire = "fake"
 
-    def __init__(self, fate, answers=(), *, raises=False, listing=True):
-        self.fate, self.answers = fate, set(answers)
+    def __init__(self, fate, answers=(), *, raises=False, listing=True,
+                 took=()):
+        self.fate, self.answers, self.took = fate, set(answers), set(took)
         self.raises, self.listing, self.on_ask = raises, listing, None
         self.sent, self.to, self.asked = [], {}, []
 
     def send(self, *, endpoint, body, client_ref, subject=None):
         self.sent.append(endpoint)
         self.to[client_ref] = endpoint
-        if self.fate == "taken" and self.sent.count(endpoint) > 1:
+        if endpoint in self.took or (self.fate == "taken"
+                                     and self.sent.count(endpoint) > 1):
             return f"SENT-{uuid.uuid4().hex}"
         raise SendAmbiguous("the transport died after the bytes left")
 
@@ -759,21 +762,24 @@ class TheCountAndTheLine(_Campus, unittest.TestCase):
         _reinstall_0130(cls.conn)
 
     def test_C1_counts_per_outcome_whole_lines_and_whole_sentences(self):
-        """Three SMS-only people on one notice, all ambiguous: Ann's list
-        answers and she is past the window; Bea's answers and she is inside
-        it; Cy's never answers and he is past it (both ages seated, as
-        AC-10's `_age` seats them; Ann is first in the pass). Counted per
+        """Four SMS-only people on one notice. Three are ambiguous: Ann's
+        list answers and she is past the window; Bea's answers and she is
+        inside it; Cy's never answers and he is past it (both ages seated,
+        as AC-10's `_age` seats them; Ann is first in the pass). Dee's text
+        was taken (`dispatched`) and her list answers too: she is in another
+        state and must be neither asked about nor moved. Counted per
         outcome: two refusals AND their roads, and Cy's resend. Each refusal
         is one whole ERROR line naming its delivery and the guard's own
         sentence; Ann's resend says the fall-through's sentence, Cy's says
-        today's, and neither carries a fragment the last inch reads."""
-        ann, bea, cy = (f"rf-{n}-{wf._letters()}" for n in ("ann", "bea",
-                                                             "cy"))
+        today's, and Ann's carries no fragment the last inch reads."""
+        ann, bea, cy, dee = (f"rf-{n}-{wf._letters()}"
+                             for n in ("ann", "bea", "cy", "dee"))
         notice, phones = self._drafted("urgent", {
             ann: {"email": False}, bea: {"email": False},
-            cy: {"email": False}})
+            cy: {"email": False}, dee: {"email": False}})
         self._approve(notice)
-        wire = Wire("lost", answers={phones[ann], phones[bea]})
+        wire = Wire("lost", answers={phones[ann], phones[bea], phones[dee]},
+                    took={phones[dee]})
         walk = Walk(sms=wire, mail=None)
         s0 = self._db_now() - timedelta(minutes=45)
         first = self._beat_at(walk, s0)["dispatch"]["reconcile"]
@@ -785,6 +791,7 @@ class TheCountAndTheLine(_Campus, unittest.TestCase):
             ids = dict(cur.fetchall())
         zero = dict.fromkeys(first, 0)
         self.assertEqual(first, {**zero, "refused_other": 2, "waiting": 3})
+        dee_was = self._reading(notice, dee, "sms", wire, phones[dee], s0)
         w = send_mod.RECONCILIATION_WINDOW
         with self.conn.cursor() as cur:
             for who, by in ((ann, w + timedelta(minutes=2)),
@@ -806,13 +813,22 @@ class TheCountAndTheLine(_Campus, unittest.TestCase):
                          sorted(_refused_line(ids[who], said[who])
                                 for who in (ann, bea)))
         card = self._card(notice)
-        self.assertEqual(
-            {who: self._resends(card, ids[who]) for who in (ann, bea, cy)},
-            {ann: [_fallen_detail()], bea: [], cy: [_todays_detail()]})
+        resends = {who: self._resends(card, ids[who])
+                   for who in (ann, bea, cy, dee)}
+        self.assertEqual(resends, {ann: [_fallen_detail()], bea: [],
+                                   cy: [_todays_detail()], dee: []})
         for mark in (*restore_reach._ENDING_MARKS,
                      restore_reach._SIBLING_CANCEL_MARK):
-            self.assertNotIn(mark, _fallen_detail())
-        for who in (ann, bea, cy):
+            self.assertNotIn(mark, resends[ann][0])
+        row = ("state", "attempts", "receipt", "accepted", "updated", "sent")
+        dee_is = self._reading(notice, dee, "sms", wire, phones[dee], s0)[1]
+        self.assertEqual({k: dee_is[k] for k in row},
+                         {k: dee_was[1][k] for k in row})
+        self.assertEqual((dee_is["state"], dee_is["receipt"]),
+                         ("dispatched", "SENT"))
+        self.assertNotIn(ids[dee], wire.asked,
+                         "the list was asked about a row not ambiguous")
+        for who in (ann, bea, cy, dee):
             digits = phones[who][-10:]
             self.assertFalse([m for m in logged.output if digits in m],
                              "a person's number reached the log")
