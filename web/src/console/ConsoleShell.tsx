@@ -186,7 +186,8 @@ const OIDC_START = '/api/console/session/oidc/start'
 // are fictional. An operator signs in against the seeded directory; the server
 // mints the signed session (session.py). The whoami surface above does not
 // change when the campus crosses to its IdP — and neither does this form's
-// job: it either signs a seat in, or it says the door it fronts has retired.
+// job: ~~it either signs a seat in, or it says the door it fronts has
+// retired.~~ (issue 1111: it also says the server's own refusal, below.)
 //
 // **THE 410 BRANCH IS THE ONLY THING ARC-η ADDED HERE, AND IT EXISTS BECAUSE
 // THE ALTERNATIVE WAS A LIE.** When `SPINE_OIDC_*` is configured the server
@@ -195,6 +196,24 @@ const OIDC_START = '/api/console/session/oidc/start'
 // again." forever — a dead end, and an instruction to retry a door that is
 // closed for good. The server's own sentence is rendered VERBATIM (it names
 // the ruling and the door that replaced this one) beside a link to it.
+//
+// **ISSUE 1111: THE SAME LIE HAD A SECOND DOOR, THE LATCH'S 503.** A campus
+// that declared single sign-on required (`SPINE_OIDC_REQUIRED`) and then lost
+// one provider setting is refused every password sign-in, on purpose, with a
+// 503 and one sentence (`session.py::_OIDC_MISCONFIGURED`): sign-in is
+// unavailable until an administrator completes the configuration. That answer
+// fell into `!r.ok` too, and she was told to try again. Now any refusal that is
+// not a 401 or a 410 and carries a sentence (a string `detail` with a visible
+// character) is said VERBATIM, as text; no words of the console's own stand in
+// for it. On the 503 the form is WITHDRAWN and NO crossing link is offered:
+// under the latch `oidc/start` answers the same 503, so either one would be a
+// door the server has closed. Focus moves to the sentence, unless she had
+// already moved it out of this card (to the safety line's telephone link, say)
+// while the answer came: there it stays (the shell's own guard below is the
+// precedent). Any other status that carries a sentence (a 429, say) keeps the
+// form, because she may try again. A refusal with no sentence (a body that is
+// not JSON, a validation 422's LIST, `null`, an empty or invisible string) and
+// a fetch that never reached the server keep main's generic failure.
 function SignIn(
   { onSignedIn, ended = false }: { onSignedIn: () => void; ended?: boolean },
 ) {
@@ -216,9 +235,26 @@ function SignIn(
   const [handle, setHandle] = useState('')
   const [password, setPassword] = useState('')
   const [retired, setRetired] = useState('')
+  // The server's own sentence for a refusal that is neither a 401 nor a 410
+  // (issue 1111): `told` keeps the form, `closed` (the latch's 503) withdraws
+  // it.
+  const [refusal, setRefusal] = useState('')
   const [state, setState] = useState<
-    'idle' | 'sending' | 'refused' | 'failed' | 'retired'
+    'idle' | 'sending' | 'refused' | 'failed' | 'retired' | 'told' | 'closed'
   >('idle')
+  const closed = state === 'closed'
+  const telling = closed || state === 'told'
+  const cardRef = useRef<HTMLElement | null>(null)
+  const refusalRef = useRef<HTMLParagraphElement | null>(null)
+  useEffect(() => {
+    if (!closed) return
+    // Where SHE put her focus while the answer came is hers to keep: only a
+    // focus still in this card, or lost with the withdrawn form (the page
+    // then answers `body`), moves.
+    const at = document.activeElement
+    if (at && at !== document.body && !cardRef.current?.contains(at)) return
+    refusalRef.current?.focus()
+  }, [closed])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -244,7 +280,14 @@ function SignIn(
         setState('retired')
         return
       }
-      if (!r.ok) throw new Error(r.statusText)
+      if (!r.ok) {
+        const body = ((await r.json().catch(() => ({}))) || {}) as { detail?: unknown }
+        const spoken = typeof body.detail === 'string' ? body.detail : ''
+        if (!hasVisibleCharacter(spoken)) throw new Error(r.statusText)
+        setRefusal(spoken)
+        setState(r.status === 503 ? 'closed' : 'told')
+        return
+      }
       onSignedIn()
     } catch {
       setState('failed')
@@ -252,7 +295,7 @@ function SignIn(
   }
 
   return (
-    <section className="card signin" aria-label="Operator sign-in">
+    <section className="card signin" aria-label="Operator sign-in" ref={cardRef}>
       <h3>Sign in to the console</h3>
       {ended && (
         <p className="refused" role="alert" tabIndex={-1} ref={endedRef}>
@@ -267,6 +310,11 @@ function SignIn(
       {state === 'failed' && (
         <p className="refused" role="status">
           The sign-in could not be sent. Please try again.
+        </p>
+      )}
+      {telling && (
+        <p className="refused" role="status" tabIndex={-1} ref={refusalRef}>
+          {refusal}
         </p>
       )}
       {state === 'retired' ? (
@@ -284,6 +332,8 @@ function SignIn(
           </a>
         </>
       ) : (
+        <>
+        {!closed && (
         <form onSubmit={submit}>
           <label htmlFor="op-handle">Operator handle</label>
           <input
@@ -310,6 +360,8 @@ function SignIn(
             {state === 'sending' ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+        )}
+        </>
       )}
     </section>
   )
