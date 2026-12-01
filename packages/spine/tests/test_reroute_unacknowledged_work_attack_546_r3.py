@@ -24,21 +24,32 @@ way of running: two console requests at once in one process):
 
 The test holds the state open by construction: the first act's transaction
 is begun and is held, by an injected wait, before it asks for the card's
-lock; the second act runs whole; then the first goes on. Fictional campus
-only; every clock is passed in.
+lock; the second act runs whole; then the first goes on.
+
+WITNESS GAP (not a finding; `WitnessGapTest`, which passes at the head): the
+move is one transaction, seal and draft together. With the notice update
+moved after the transaction (its own autocommit statement), the change's own
+witness stays green; this module's gap test, which stops the move at the
+draft's row lock and reads the card from another connection, goes red.
+
+Fictional campus only; every clock is passed in.
 """
 import contextlib
 import pathlib
 import sys
 import threading
+import time
 import unittest
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+import psycopg  # noqa: E402
+
 from packages.spine.intake import damper  # noqa: E402
 from packages.spine.route import apply as route_apply  # noqa: E402
 from packages.spine.route.resolve import _release_in_force  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
 # A module, never its class: a TestCase bound to a name in this module would
 # be collected and run here too.
@@ -203,6 +214,84 @@ class TwoReroutesAtOnceTest(unittest.TestCase):
                                 json={"owner_ref": other, "reason": REASON})
             self.assertNotEqual(r.json().get("detail"), SAME_DESK, r.text)
             self.assertEqual(r.status_code, 200, r.text)
+
+
+class WitnessGapTest(unittest.TestCase):
+    """Not a finding: the head keeps the rule below, and the change's own
+    tests stay green when it is broken. Kept here as the test that kills
+    that break."""
+
+    def test_gap_1_no_reader_sees_the_new_seal_beside_a_draft_on_the_old_desk(
+            self):
+        """The change claims the move is ONE transaction: the seal and the
+        draft's desk land together. A third connection holds the draft's
+        row lock, so the desk change stops at its notice update; a reader
+        on its own connection then sees the card whole on one desk, old or
+        new, never the new seal beside a draft naming the old desk."""
+        with _campus() as w:
+            d = w._client()
+            card = w._routed_card(
+                "The lamp at Loop Hall's library steps is out.",
+                "attack546-r3-gap1@example.edu")
+            [draft] = list(w._notices(d, card))
+
+            def seen():
+                with w.conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT payload->>'owner_ref' FROM "
+                        "spine.event_staging WHERE tenant_id = %s AND "
+                        "card_id = %s AND literal = 'route.resolved' ORDER "
+                        "BY created_at DESC, staging_seq DESC LIMIT 1",
+                        (T1, card))
+                    [(seal,)] = cur.fetchall()
+                    cur.execute("SELECT owner_ref FROM spine.notices WHERE "
+                                "tenant_id = %s AND notice_id = %s",
+                                (T1, draft))
+                    [(notice,)] = cur.fetchall()
+                return seal, notice
+
+            answers = {}
+
+            def move():
+                answers["move"] = d.post(
+                    f"/api/console/cards/{card}/reroute",
+                    json={"owner_ref": DESK_B, "reason": REASON})
+
+            with psycopg.connect(db_util.DSN) as holder:
+                with holder.cursor() as cur:
+                    cur.execute("SELECT 1 FROM spine.notices WHERE "
+                                "tenant_id = %s AND notice_id = %s "
+                                "FOR UPDATE", (T1, draft))
+                act = threading.Thread(target=move)
+                act.start()
+                try:
+                    self.assertTrue(_a_backend_waits_on_a_lock(w),
+                                    "the desk change never reached the "
+                                    "draft's row")
+                    between = seen()
+                finally:
+                    holder.rollback()
+                    act.join(120)
+            self.assertEqual(answers["move"].status_code, 200,
+                             answers["move"].text)
+            self.assertIn(between, {(DESK, DESK), (DESK_B, DESK_B)},
+                          "a reader saw the new seal beside a draft naming "
+                          "the old desk")
+            self.assertEqual(seen(), (DESK_B, DESK_B))
+
+
+def _a_backend_waits_on_a_lock(w, timeout=60):
+    """Whether, within `timeout` seconds, some backend of this database waits
+    on a lock: a bounded read of a condition, never a sleep past a race."""
+    deadline = time.monotonic() + timeout
+    with w.conn.cursor() as cur:
+        while time.monotonic() < deadline:
+            cur.execute("SELECT count(*) FROM pg_stat_activity WHERE "
+                        "wait_event_type = 'Lock' AND state = 'active'")
+            if cur.fetchone()[0]:
+                return True
+            time.sleep(0.05)
+    return False
 
 
 if __name__ == "__main__":
