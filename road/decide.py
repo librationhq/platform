@@ -93,10 +93,12 @@ The first condition that fails is the one printed, as one routine line, exit 1, 
   B8  Main's map: road/path_map.toml at M (`git show`), loaded from a file in the runner's temporary folder, never
       the checkout's (at G that is the entry ahead's own map). Unreadable: the could-not-compute line.
   B9  THE ROAD UNDER A GROUP IS MAIN'S: each commit the walk passed, its own diff from its parent (no renames), each
-      path classed by main's map; a path of WALL-RULE, WALL-CHECKS or WALL-LAW, or a name the map cannot judge,
-      refuses, naming the commit and each path through `shown` (a name it cannot judge by its place). So road/ at G
-      is main's own road/, unless an entry ahead edits a program it imports or the workflow (their limits: they run
-      their own B9).
+      path weighed by main's map (road/tier.py `measure`, whose needs hold every wall the path stands at, in any
+      letter case). What refuses is derived from the map, never listed here: a path whose change asks for an approval
+      (tier.ASKED: the founder's or an approver's), a path no rule of the map names, or a name the map cannot judge.
+      The refusal names the commit and each path through `shown` (a founder's path by its rule, a name the map cannot
+      judge by its place). So road/ at G is main's own road/, unless an entry ahead edits a program it imports or the
+      workflow (their limits: they run their own B9).
   B10 H, fetched by its id.
   B11 `merged_tree(repo, G, H)`, part one's, gives C's tree (a conflict: the merge line; an error: could not compute).
   B12 RULE 1 ON A GROUP: `what_lands(repo, G, H)` itself, with the group's words: one merge base, and every path G to
@@ -172,7 +174,6 @@ QUEUE_REF = re.compile(r"(?:refs/heads/)?gh-readonly-queue/main/pr-([1-9][0-9]*)
 LOGIN = re.compile(r"[A-Za-z0-9-]+(?:\[bot\])?")
 HEX40 = re.compile(r"[0-9a-f]{40}")
 DEPTH = 2  # B7: the build concurrency (3) less one
-ROAD = ("WALL-RULE", "WALL-CHECKS", "WALL-LAW")  # B9: the classes of the road
 LEFT = "This pull request has left the merge queue: "
 NONE_COUNTS = ("No status on its head can count while this holds, so it cannot pass a group: do not enqueue it again until "
                "that changes.")
@@ -213,8 +214,9 @@ SAY = {
              "expected to build the group again on the new tip: if the pull request does not reappear in the queue, "
              "enqueue it again. Otherwise " + _SETTINGS[0].lower() + _SETTINGS[1:],
     "ahead": "Refused: pull request #{n}'s group is built on an entry ahead of it in the queue that has not landed and "
-             "changes the road (`{c}`: {paths}), so it would be judged by programs that are not main's. Remove it from the "
-             "queue if it is still there, and enqueue it again once that entry has landed.",
+             "changes the road (`{c}`: {paths}): each is a path main's map, read at main's tip, asks an approval for, names "
+             "by no rule, or cannot judge, and a group is judged only on a base where every such path is main's. Remove it "
+             "from the queue if it is still there, and enqueue it again once that entry has landed.",
     "uncomputed": "Refused: what pull request #{n}'s group would land could not be computed ({why}): nothing about the "
                   "change was judged. Report it on #435 with this run.",
     "fetch": "Refused: pull request #{n}'s head {h}, as GitHub's record names it, could not be fetched by its id: nothing "
@@ -523,17 +525,21 @@ def _mains_map(tip):
 
 
 def _road_changed(parent, commit, m):
-    """B9: -> the paths of the commit's own diff that main's map `m` classes as the road, as they are shown, and each
-    name it cannot judge by its place; [] when none."""
+    """B9: -> the paths of the commit's own diff that main's map `m` keeps out of a group's base, as they are shown: each
+    path whose change asks for an approval, the founder's or an approver's (`measure`'s needs, which hold every wall
+    the path stands at: a workflow whose name a founder's glob also matches asks for him), each path no rule names
+    (`measure` gives it no rule), a founder's path by its rule, and each name it cannot judge by its place; [] when
+    none. Which paths refuse is read from what each asks, never from a list of classes: a class the map adds later is
+    weighed by its own row of road/tier.py's NEEDS."""
     changes, named = tier.read_changes_git(parent, commit, "."), []
     for k, (_status, path) in enumerate(changes, 1):
         try:
-            klass = tier.measure(path, m)[0]
+            klass, rule, needs = tier.measure(path, m)
         except tier.PortableNameError:  # a name it cannot judge, or one a clone cannot write
             named.append(f"path {k} of {len(changes)} of that commit")
             continue
-        if klass in ROAD:
-            named.append(f"`{shown(path)}`")
+        if rule is None or set(needs) & set(tier.ASKED):
+            named.append(f"`<founder's path: {shown(rule['glob'])}>`" if klass == "WALL-FOUNDER" else f"`{shown(path)}`")
     return named
 
 
