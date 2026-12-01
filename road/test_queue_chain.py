@@ -297,6 +297,8 @@ class TheBinding(Chain):
                 ("road/suite.py", {"road/suite.py": "x\n"}, ["road/suite.py"]),
                 ("road/suite_weights.tsv", {"road/suite_weights.tsv": "x\n"}, ["road/suite_weights.tsv"]),
                 ("road.yml", {".github/workflows/road.yml": "name: road\n"}, [".github/workflows/road.yml"]),
+                ("road.yml's copy, as the founder pastes it", {"road/proposed-road.yml.txt": "name: road\n"},
+                 ["road/proposed-road.yml.txt"]),
                 ("a new workflow", {".github/workflows/x.yml": "name: x\n"}, [".github/workflows/x.yml"]),
                 ("a check of .github/", {".github/rehearsal/x.md": "x\n"}, [".github/rehearsal/x.md"]),
                 ("a .gitattributes", {"docs/.gitattributes": "* -text\n"}, ["docs/.gitattributes"]),
