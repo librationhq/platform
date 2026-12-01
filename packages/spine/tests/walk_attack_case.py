@@ -173,7 +173,9 @@ class Breaks(ReadsTheResult):
     SOUND = {
         "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
-        "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
+        "1.5b": "NOT BUILT #636",
+        # (#635, part two: ~~"4c": "NOT BUILT #635"~~: 4c gives a handling
+        # answer and is no longer marked, so a sound walk walks it)
         # (#483, EX1's cure: ~~"5.2": "NOT BUILT #483"~~: an expired
         # dispatch leaves its follow-ups, so a sound walk walks 5.2, which
         # is no longer marked)

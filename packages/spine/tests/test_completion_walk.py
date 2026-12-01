@@ -13,8 +13,9 @@ the mark. The result never says so: a marked step that passes prints FAILED,
 "passed without its issue's change: find out why", because a pass the walk
 did not expect may have another cause (a login that can become the owner
 passes #464's step, and passed #510's before it landed). A step that fails with no owning issue is
-not marked. Four marks cannot
-flip on their issue's landing alone (R4 #486, R5 #619, 4c #635, F #461):
+not marked. Three marks cannot
+flip on their issue's landing alone (R4 #486, R5 #619, F #461; #635, part
+two: ~~4c #635~~, re-pinned to a handling answer and no longer marked):
 each says so in its mark and its row, and names what the change that lands
 its issue must update in the step.
 
@@ -115,6 +116,9 @@ from html.parser import HTMLParser
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
+# (#635, part two) the walk's one import of `appeal`: the codes of the answers
+# to a contested handling (`HANDLING_OUTCOMES`), never a word
+from packages.spine import appeal
 from packages.spine import worker
 from packages.spine.api import receipt_door as door
 from packages.spine.tests import db_util
@@ -311,6 +315,19 @@ def page_words(html):
     reader.close()
     reader._end()
     return reader.texts
+
+
+def word_runs(*texts, n=3):
+    """Every run of `n` words in `texts`, each text apart, in lower case and
+    with punctuation dropped: a reason a seat typed is on a page when any
+    run of its words is, so a part of it, or the whole of it in other case
+    or punctuation, is found as surely as the whole (#635, part two)."""
+    runs = []
+    for text in texts:
+        words = re.findall(r"[a-z0-9]+", text.lower())
+        runs += [" ".join(words[i:i + n])
+                 for i in range(len(words) - n + 1)]
+    return runs
 
 
 def _chain(exc):
@@ -528,12 +545,15 @@ STEPS = {
         "answer is true of the state it leaves (the approver's read), or the "
         "step FAILED"),
     "test_87_the_answer_to_her_contest_is_true_of_what_she_contested": (
-        "4c", "appeal: the seat the product routed her contest to answers it "
-        "(today's only answers speak of a notice); her page, as served, "
-        "shows an answer, and the answer says nothing about a notice she "
-        "never contested. This step cannot flip on #635's landing alone: "
-        "the change that lands #635 must have it give one of the answers "
-        "#635 defines for a contested handling"),
+        "4c", "appeal: the seat the product routed her contest of card A's "
+        "close to answers it \"the handling stands\" (handling_stands, one "
+        "of the two answers #635 defines for a contested handling) through "
+        "the console's answer route (200, in its own name); the dispatcher's "
+        "list no longer holds it open; her page, as served to her receipt, "
+        "shows that answer in the walk's copies of the hand's drafts, says "
+        "nothing about a notice she never contested, holds one contest and "
+        "no part of the reason the seat typed; the walk's copies are keyed "
+        "by the product's own answer codes"),
     "test_88_a_second_contest_is_filed_and_listed": (
         "4b.1", "appeal: the witness contests card B's handling through her "
         "receipt page; every seat the routing order names, and the "
@@ -556,11 +576,12 @@ STEPS = {
         "answer; her page, as served, shows her contest held"),
     "test_89b_the_seat_that_holds_it_answers_and_her_page_shows_it": (
         "4b.2", "appeal: the seat that holds B's contest, one she does not "
-        "contest, answers it through the console's answer route (200, in its "
-        "own name); the dispatcher's list no longer holds it open; her page, "
-        "as served to her receipt, shows that answer, in the walk's copies of "
-        "today's drafts (whether that answer is true of a contested handling "
-        "is #635's, step 4c)"),
+        "contest, answers it \"the handling was wrong\" (handling_was_wrong, "
+        "the other answer #635 defines for a contested handling) through the "
+        "console's answer route (200, in its own name); the dispatcher's "
+        "list no longer holds it open; her page, as served to her receipt, "
+        "shows that answer in the walk's copies of the hand's drafts, as "
+        "step 4c checks its own"),
     "test_90_the_apology_is_in_flight_when_its_expiry_passes": (
         "5.2a", "notice: the approver corrects D's approval, the dispatcher "
         "confesses with a 20 s expiry; the stand-in carrier holds the "
@@ -2371,31 +2392,77 @@ class CompletionWalk(unittest.TestCase):
     @unittest.expectedFailure
     def test_87_the_answer_to_her_contest_is_true_of_what_she_contested(self):
         """EXPECTED_FAILURE: #635 the answer to a contested handling is true of it; this step cannot flip on #635's landing alone: the change that lands #635 must have this step give one of the answers #635 defines for a contested handling and remove this mark.
-        (Pins today's answer route and today's word `covered`, given by the
-        seat the product routed her contest to; #635 names the answers a
-        seat may give to a contested handling, and its change gives one of
-        them here. Before the promise, her page must show that an answer was
-        given: that is checked loudly, outside the mark.)
+        (#635, part two: ~~Pins today's answer route and today's word
+        `covered`~~. Her contest is of the close of card A, which stands
+        resolved and was never reopened, so the seat the product routed her
+        contest to answers it "the handling stands" (`handling_stands`), one
+        of the two answers #635 defines for a contested handling, with a
+        reason true of that answer. Its reply and her page are checked by
+        `handling_answered`, outside any promise: her page shows that answer
+        in the walk's copies of the hand's drafts, and nothing about a
+        notice she never contested.)
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         """
         receipt, appeal_id, holder = self.need("a_receipt", "a_appeal",
                                                "a_holder")
-        answer = self.seat(holder).post(
+        self.handling_answered(
+            holder, appeal_id, receipt, "handling_stands",
+            "A second technician rechecked the opener; the attested repair "
+            "still holds.", "her page does not show the answer given")
+
+    def handling_answered(self, holder, appeal_id, receipt, outcome, reason,
+                          missing):
+        """(#635, part two) The seat that holds her contest of how her
+        report was handled answers it `outcome`, with `reason`, through the
+        console's answer route in its own session. Then, outside every
+        promise and in this order: the reply is true of the state it leaves
+        (`answer_left`), and is 200 and exactly the answer given, by that
+        seat; her page, as served to her receipt, shows an answer in her
+        contest (`missing` is the message that check, and the whole
+        contest's, fail with); no sentence about a notice is anywhere on
+        her page, and her contest says no "notice"; exactly one paragraph of
+        her page is a contest, and it is the walk's copy of her contest
+        held, then that answer's pair (`walk_case.DRAFT_ANSWERED_HANDLING`),
+        then the mark; no run of three words of the reason the seat typed is
+        on her page (ruling 263); and the walk's copies are keyed by the
+        product's own codes (`appeal.HANDLING_OUTCOMES`, the walk's one
+        import of `appeal`: a code, never a word), so an answer added later
+        fails here until someone decides its row. Every failure prints her
+        contest as served."""
+        answered = self.seat(holder).post(
             f"/api/console/appeals/{appeal_id}/answer",
-            json={"outcome": "covered",
-                  "reason": "the desk reopened the work at the west door"})
-        self.assertEqual(answer.status_code, 200, answer.text)
+            json={"outcome": outcome, "reason": reason})
         said = self.page(receipt)
-        [contest] = [p for p in said if p.startswith(case.DRAFT_HELD)]
-        self.assertIn(case.DRAFT_ANSWERED_LEAD, contest,
-                      "her page does not show the answer given")
-        about_a_notice = [s for s in case.DRAFT_ABOUT_A_NOTICE
-                          if s in contest] + (
-            ["the word 'notice'"] if "notice" in contest.lower() else [])
-        self.promise("#635", not about_a_notice,
-                     f"her contest was of the close of her report; the "
-                     f"answer on her page speaks of a notice: {contest!r}")
+        contests = [p for p in said if p.startswith(case.DRAFT_UNHELD)]
+        served = f"her contest as served: {contests!r}"
+        self.answer_left(answered, appeal_id, f"{holder}'s answer")
+        self.assertEqual(answered.status_code, 200,
+                         f"{answered.text[:300]}; {served}")
+        self.assertEqual(answered.json(), {"appeal_id": appeal_id,
+                                           "outcome": outcome,
+                                           "answered_by": holder},
+                         f"the reply is not the answer given; {served}")
+        self.assertTrue(any(case.DRAFT_ANSWERED_LEAD in p for p in contests),
+                        f"{missing}; {served}")
+        about = [s for s in case.DRAFT_ABOUT_A_NOTICE
+                 if any(s in p for p in said)]
+        self.assertEqual(about, [], f"her contest was of how her report was "
+                         f"handled; her page answers her about a notice; "
+                         f"{served}")
+        self.assertNotIn("notice", " ".join(contests).lower(),
+                         f"her contest speaks of a notice; {served}")
+        self.assertEqual(contests, [
+            f"{case.DRAFT_HELD} {case.DRAFT_ANSWERED_HANDLING[outcome]} "
+            f"{case.DRAFT_MARK}"], f"{missing}; {served}")
+        leaked = sorted(set(word_runs(reason)) & set(word_runs(*said)))
+        self.assertEqual(leaked, [], f"her page shows the reason a seat "
+                         f"typed; {served}")
+        self.assertEqual(sorted(case.DRAFT_ANSWERED_HANDLING),
+                         sorted(appeal.HANDLING_OUTCOMES),
+                         f"the walk holds no row for an answer the product "
+                         f"gives to a contested handling, or one it no "
+                         f"longer gives; {served}")
 
     def appeals_as(self, seat):
         """The open appeals as `seat`'s own signed-in session reads them
@@ -2570,22 +2637,19 @@ class CompletionWalk(unittest.TestCase):
     def test_89b_the_seat_that_holds_it_answers_and_her_page_shows_it(self):
         appeal_id, receipt, holder = self.need("b_appeal", "b_receipt",
                                                "b_holder")
-        answered = self.seat(holder).post(
-            f"/api/console/appeals/{appeal_id}/answer",
-            json={"outcome": "covered",
-                  "reason": "a second look at the handling of card B"})
-        self.answer_left(answered, appeal_id, f"{holder}'s answer")
-        self.assertEqual(answered.status_code, 200, answered.text)
-        self.assertEqual(answered.json(), {"appeal_id": appeal_id,
-                                           "outcome": "covered",
-                                           "answered_by": holder})
         # her page, as served to her receipt, shows the answer the seat
-        # gave, in the walk's copies of today's drafts (whether that answer
-        # is true of a contested handling is #635's, step 4c)
-        shown = (f"{case.DRAFT_HELD} {case.DRAFT_ANSWERED_COVERED} "
-                 f"{case.DRAFT_ABOUT_A_NOTICE[0]} {case.DRAFT_MARK}")
-        self.assertIn(shown, self.page(receipt), "her page does not show "
-                      "the answer the seat that holds her contest gave")
+        # gave, in the walk's copies of the hand's drafts (#635, part two:
+        # ~~"covered", in today's drafts; whether that answer is true of a
+        # contested handling is #635's, step 4c~~: her contest is of how
+        # card B was handled, and card B is active, so the seat that holds
+        # it answers "the handling was wrong", the other of the two answers
+        # #635 defines for a contested handling; step 4c gives "the handling
+        # stands", so the two steps between them give each)
+        self.handling_answered(
+            holder, appeal_id, receipt, "handling_was_wrong",
+            "A second look found the work on card B was routed before "
+            "anyone checked it.", "her page does not show the answer the "
+            "seat that holds her contest gave")
 
     def test_90_the_apology_is_in_flight_when_its_expiry_passes(self):
         card, notice = self.need("d_card", "d_notice")
