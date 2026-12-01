@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
+"""road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py, evals/check_pins.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+from pathlib import Path
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -97,6 +98,104 @@ class Tmp(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.dir = os.path.realpath(self._tmp.name)
+
+
+class CanonicalDocumentPresence(Tmp):
+    def setUp(self):
+        super().setUp()
+        spec = importlib.util.spec_from_file_location("check_pins", os.path.join(ROOT, "evals", "check_pins.py"))
+        self.pins = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.pins)
+        self.document = "A fictional document.\n"
+        digest = hashlib.sha256(self.document.encode()).hexdigest()
+        self.pins.VISION_SHA256 = digest
+        self.pins.FLOORS_SHA256 = digest
+        self.files = {
+            "README.md": True, "ARCHITECTURE.md": True, "DECISIONS.md": True, "3_Engineering.md": True,
+            "1_Vision.md": True, "exchange/MERGED_FLOORS_PROPOSAL.md": True,
+            "GROUNDWORK.md": False, "FORKS.md": False,
+        }
+        for path in self.files:
+            put(self.dir, path, self.document)
+        # Any separately pinned floor sources must keep the repository's exact bytes.
+        for path in getattr(self.pins, "FLOOR_SOURCE_PINS", ()):
+            shutil.copyfile(os.path.join(ROOT, path), os.path.join(self.dir, path))
+
+    def check(self):
+        output = io.StringIO()
+        with contextlib.chdir(self.dir), contextlib.redirect_stdout(output):
+            status = self.pins.main()
+        return status, output.getvalue()
+
+    def test_document_presence_for_deletion_and_rename(self):
+        self.assertEqual(self.check()[0], 0)
+        for name, required in self.files.items():
+            original = os.path.join(self.dir, name)
+            for operation in ("delete", "rename"):
+                with self.subTest(name=name, operation=operation):
+                    if operation == "delete":
+                        os.remove(original)
+                    else:
+                        os.rename(original, original + ".moved")
+                    status, output = self.check()
+                    put(self.dir, name, self.document)
+                    self.assertEqual(status, int(required), output)
+                    if required:
+                        self.assertIn(name, output)
+
+    def test_vision_and_ratified_floors_bytes_are_pinned(self):
+        for name, label in (("1_Vision.md", "vision pin"), ("exchange/MERGED_FLOORS_PROPOSAL.md", "floors pin")):
+            with self.subTest(name=name):
+                put(self.dir, name, self.document + "An edit.\n")
+                status, output = self.check()
+                put(self.dir, name, self.document)
+                self.assertEqual(status, 1)
+                self.assertIn(f"{label}: ✗ MISMATCH", output)
+
+
+class CanonPins(Tmp):
+    def test_each_recovered_floor_source_requires_its_exact_bytes(self):
+        root, tree = Path(ROOT), Path(self.dir)
+        (tree / "exchange").mkdir()
+        for name in ("README.md", "GROUNDWORK.md", "ARCHITECTURE.md", "DECISIONS.md",
+                     "FORKS.md", "1_Vision.md", "3_Engineering.md", "exchange/MERGED_FLOORS_PROPOSAL.md"):
+            (tree / name).symlink_to(root / name)
+        sources = (
+            "exchange/FLOOR-ENUMERATIONS.md",
+            "exchange/DERIVED-FLOORS-PACKET-r2.md",
+            "exchange/AC-14-DERIVED-SPECIFICATION-r3.md",
+        )
+        for name in sources:
+            shutil.copyfile(root / name, tree / name)
+
+        def check():
+            return subprocess.run([sys.executable, root / "evals/check_pins.py"], cwd=tree,
+                                  capture_output=True, text=True)
+
+        intact = check()
+        self.assertEqual(intact.returncode, 0, intact.stdout + intact.stderr)
+        for name in sources:
+            path = tree / name
+            original = path.read_bytes()
+            self.assertIn(b"\n", original)
+            for change, replacement in (("missing", None), ("invalid bytes", b"\xff"),
+                                        ("changed line ending", original.replace(b"\n", b"\r\n", 1))):
+                with self.subTest(source=name, change=change):
+                    if replacement is None:
+                        path.unlink()
+                    else:
+                        path.write_bytes(replacement)
+                    result = check()
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn(name, result.stdout)
+            with self.subTest(source=name, change="symlink to the intact source"):
+                path.unlink()
+                path.symlink_to(root / name)
+                result = check()
+                path.unlink()
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(name, result.stdout)
+            path.write_bytes(original)
 
 
 class Suite(Tmp):
