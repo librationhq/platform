@@ -1981,24 +1981,26 @@ def _said_html(said: "_Said") -> str:
     return words
 
 
-#: The notice page's three headers, which the ride-back ask's page and its
-#: answer keep: the capability rides in the URL path.
-_PAGE_HEADERS = {"Referrer-Policy": "no-referrer",
-                 "X-Content-Type-Options": "nosniff",
-                 "Cache-Control": "no-store"}
-#: The notice page's own headers since #833 (its 200 responses only; the
-#: 404 and the ride-back page are unchanged): the three above, plus a policy
-#: under which the page runs nothing and loads nothing (its only styles are
-#: inline attributes), a refusal to be framed (a framing page could set a
-#: forged "newer instruction" beside her genuine notice), and no indexing (a
-#: forwarded link posted in public must not make the words searchable).
+from packages.spine.api.ask_door import HEADERS as _ASK_DOOR_HEADERS  # noqa: E402,E501
+
+#: The six headers of every HTML page a link that is its own key opens (issue
+#: 1112): the ride-back ask's page and its thanks, her receipt's pages and
+#: the contest's answers, `_appeal`'s refusal and the email opt-out's pages.
+#: One policy with the ask door's, by copy (`ask_door.HEADERS`): no referrer
+#: (the capability rides in the URL path), no sniffing, no cache, a page
+#: that runs nothing and loads nothing and whose forms post only to this
+#: origin, never framed (a framing page could set forged instructions beside
+#: her genuine page, or over its buttons), and never indexed (a forwarded
+#: link posted in public must not put her page in front of strangers).
+_PAGE_HEADERS = dict(_ASK_DOOR_HEADERS)
+#: The notice page's own headers since #833 (its 200 responses only; its
+#: miss is unchanged): the six above, except that the page posts no form at
+#: all (`form-action 'none'`).
 _NOTICE_PAGE_HEADERS = {
     **_PAGE_HEADERS,
     "Content-Security-Policy": ("default-src 'none'; style-src "
                                 "'unsafe-inline'; base-uri 'none'; "
-                                "form-action 'none'; frame-ancestors 'none'"),
-    "X-Frame-Options": "DENY",
-    "X-Robots-Tag": "noindex, nofollow, noarchive"}
+                                "form-action 'none'; frame-ancestors 'none'")}
 
 
 @app.post("/n/{token}/{word}", response_class=HTMLResponse)
@@ -2083,7 +2085,9 @@ def _email_stop(token: str, *, record: bool) -> None:
 def _email_stop_html(title: str, *lines: str, button: bool) -> HTMLResponse:
     """The opt-out's page, the notice page's shape: server-rendered, no
     script, no address and no person on it (a forwarded email forwards the
-    link), and the capability kept out of any Referer."""
+    link), with the six page headers (`_PAGE_HEADERS`, issue 1112): the
+    capability kept out of any Referer, the page never framed or indexed,
+    and its form posting only to this origin."""
     return HTMLResponse(
         "<!doctype html><html lang=en><meta charset=utf-8>"
         "<meta name=viewport content='width=device-width,initial-scale=1'>"
@@ -2094,9 +2098,7 @@ def _email_stop_html(title: str, *lines: str, button: bool) -> HTMLResponse:
         + ("<form method=post><button type=submit>Stop routine email"
            "</button></form>" if button else "")
         + "<p>If this is an emergency, call 911.</p></body></html>",
-        headers={"Referrer-Policy": "no-referrer",
-                 "X-Content-Type-Options": "nosniff",
-                 "Cache-Control": "no-store"})
+        headers=dict(_PAGE_HEADERS))
 
 
 @app.get("/stop-email/{token}", response_class=HTMLResponse)
