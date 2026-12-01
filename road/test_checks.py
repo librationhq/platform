@@ -2,8 +2,8 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
-from unittest.mock import patch
+import contextlib, csv, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+from unittest.mock import mock_open, patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -169,6 +169,17 @@ class Suite(Tmp):
         self.assertEqual(suite.read_weights()["test_new"], 5.0)  # the mean of its two measurements
         self.assertEqual(len(suite.read_weights()), len(checked_in.splitlines()) - 2 + 1)
 
+    def test_weight_refresh_preserves_a_whole_measurement_until_both_parts_are_present(self):
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", f"{suite.HANDOFF}\t350.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        first = put(self.dir, "ladder.log", f"{suite.MARK}\t{suite.LADDER}\t125.2\t1\n")
+        second = put(self.dir, "rest.log", f"{suite.MARK}\t{suite.REMAINDER}\t201.3\t90\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            suite.cmd_weights(None, [first])
+            self.assertEqual(suite.read_weights(), {suite.HANDOFF: 350.0})
+            suite.cmd_weights(None, [first, second])
+            self.assertEqual(suite.read_weights(), {suite.HANDOFF: 326.5})
+
     def test_a_group_runs_in_one_process_and_every_module_is_timed(self):
         tree = self.make(
             test_slow="""
@@ -210,11 +221,76 @@ class Suite(Tmp):
         self.assertRaises(SystemExit, suite.job, "9/8")
         self.assertRaises(SystemExit, suite.job, "0/8")
 
+    def test_long_ladder_and_cadence_run_in_distinct_jobs_without_changing_discovery(self):
+        module = "test_governed_handoff"
+        cls = "GovernedHandoffCutCDiscoveryAndLadder"
+        ladder = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
+        cadence = "test_C_W24_a_clean_refusal_keeps_the_cadence"
+        fixture = f"""
+            import os, unittest
+            class {cls}(unittest.TestCase):
+                def setUp(self):
+                    self.assertNotEqual(os.getenv("FAIL_HANDOFF_CASE"), self._testMethodName)
+                def {ladder}(self): pass
+                def {cadence}(self): pass
+                def test_future_witness(self): pass
+        """
+        tree = self.make(**{module: fixture}, test_a="import unittest\nclass A(unittest.TestCase):\n def test_a(self): pass",
+                         test_b="import unittest\nclass B(unittest.TestCase):\n def test_b(self): pass",
+                         test_c="import unittest\nclass C(unittest.TestCase):\n def test_c(self): pass")
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
+            f"{module}\t360.0\ntest_a\t250.0\ntest_b\t210.0\ntest_c\t200.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        # Qualify the lightweight fixture for this test, just as the measured source was qualified.
+        digest = hashlib.sha256(textwrap.dedent(fixture).encode()).hexdigest()
+        self.enterContext(patch.object(suite, "HANDOFF_SHA256", digest))
+
+        def run_jobs():
+            results = []
+            for job in ("1/2", "2/2"):
+                with contextlib.redirect_stdout(io.StringIO()) as said:
+                    code = suite.cmd_run(tree, job, workers=2)
+                results.append((code, said.getvalue()))
+            return results
+
+        result = run_jobs()
+        self.assertEqual([code for code, _ in result], [0, 0])
+        self.assertNotEqual([ladder + " (" in said for _, said in result],
+                            [cadence + " (" in said for _, said in result])
+        output = "".join(said for _, said in result)
+        self.assertEqual(sum(int(m) for m in re.findall(r"ROAD-SUITE .*?modules=(\d+)", output)), 4)
+        for method in (ladder, cadence, "test_future_witness", "test_a", "test_b", "test_c"):
+            self.assertEqual(output.count(method + " ("), 1, method)
+        for method in (ladder, cadence):
+            name = f"{suite.PKG}.{module}.{cls}.{method}"
+            public = subprocess.run([sys.executable, "-m", "unittest", name], cwd=tree, capture_output=True)
+            self.assertEqual(public.returncode, 0, public.stderr)
+        for method in (ladder, "test_future_witness"):
+            with patch.dict(os.environ, FAIL_HANDOFF_CASE=method):
+                result = run_jobs()
+            self.assertEqual(sorted(code for code, _ in result), [0, 1])
+            self.assertIn("FAIL: " + method, "".join(said for _, said in result))
+
+        # A tree with an ordinary custom discovery hook or a renamed ladder keeps its whole-module deal.
+        for alternate in (fixture + "\n            def load_tests(loader, tests, pattern): return tests\n",
+                          fixture.replace(ladder, "test_renamed")):
+            self.make(**{module: alternate})
+            groups = suite.deal(suite.discover(tree), suite.read_weights(), 4)
+            got = [g for k in (1, 2) for g in suite.job_groups(suite.discover(tree), suite.read_weights(),
+                                                              k, 2, 2, tree=tree)]
+            self.assertEqual(got, groups)
+
     def test_every_module_is_in_exactly_one_process_of_exactly_one_job(self):
         modules, weights = suite.discover(ROOT), suite.read_weights()
         for n, workers in ((8, 2), (8, 1), (3, 4)):
-            jobs = [suite.job_groups(modules, weights, k, n, workers) for k in range(1, n + 1)]  # as cmd_run takes them
-            self.assertEqual(sorted(m for j in jobs for g in j for m in g), modules, (n, workers))
+            jobs = [suite.job_groups(modules, weights, k, n, workers, tree=ROOT) for k in range(1, n + 1)]
+            selections = [m for job in jobs for group in job for m in group]
+            if suite.LADDER in selections:
+                self.assertEqual(selections.count(suite.LADDER), 1)
+                self.assertEqual(selections.count(suite.REMAINDER), 1)
+                selections.remove(suite.LADDER)
+                selections[selections.index(suite.REMAINDER)] = suite.HANDOFF
+            self.assertEqual(sorted(selections), modules, (n, workers))
             self.assertTrue(all(len(j) == workers for j in jobs))
 
     def test_the_database_image_is_read_from_the_test_helper(self):
@@ -253,6 +329,16 @@ class Scan(Tmp):
         self.assertEqual(found, ["key shape at a/b.txt:2", "key shape at commit message 2:1"])
         self.assertNotIn(KEY, " ".join(found))
 
+    def test_a_file_open_error_is_a_scan_finding(self):
+        put(self.dir, "notes.txt", "fictional notes\n")
+        changes = [("M", "notes.txt")]
+        with patch.object(scan, "open", create=True, side_effect=PermissionError("fictional open error")):
+            self.assertEqual(scan.scan_change(self.dir, changes),
+                             ["could not read file contents (changed path 1 of 1)"])
+        with patch.object(scan, "open", create=True, side_effect=RuntimeError("fictional program error")):
+            with self.assertRaisesRegex(RuntimeError, "fictional program error"):
+                scan.scan_change(self.dir, changes)
+
     def test_only_a_path_the_caller_calls_his_is_left_unopened(self):
         put(self.dir, "sheets/x.md", KEY)
         for path in ("sheets/x.md", "exchange/founder-lane/q.md", "x/THE_DOSSIER.md", "a\nsheets/x"):
@@ -269,6 +355,49 @@ class Scan(Tmp):
         put(self.dir, "real.txt", KEY)
         os.symlink("real.txt", os.path.join(self.dir, "link.txt"))
         self.assertEqual(scan.scan_change(self.dir, [("A", "link.txt")]), [])
+
+    def test_a_link_target_is_scanned_without_following_the_link(self):
+        account = "fictional-home" + "-case-475"
+        windows_separator = chr(92)
+        cure = " (use a relative path or an environment variable)"
+        targets = (
+            ("macOS", "/".join(("", "Users", account, "notes.txt")), "home-directory path"),
+            ("Linux", "/".join(("", "home", account, "notes.txt")), "home-directory path"),
+            ("Windows", windows_separator.join(("C:", "Users", account, "notes.txt")), "home-directory path"),
+            ("key", f"secrets/{KEY}/notes.txt", "key shape"),
+        )
+        for kind, target, expected_class in targets:
+            with self.subTest(kind=kind):
+                rel = f"links/{kind}.link"
+                os.makedirs(os.path.join(self.dir, "links"), exist_ok=True)
+                os.symlink(target, os.path.join(self.dir, rel))
+                found = scan.scan_change(self.dir, [("A", rel)])
+                joined = " ".join(found)
+                self.assertNotIn(account, joined)
+                self.assertNotIn(KEY, joined)
+                expected = (f"home-directory path at the link target of {rel!r}:1{cure}"
+                            if expected_class == "home-directory path"
+                            else f"key shape at the link target of {rel!r}:1")
+                self.assertEqual(found, [expected])
+        # Control character in a link target is also reported.
+        ctrl_rel = "links/ctrl.link"
+        os.symlink("notes\x07target", os.path.join(self.dir, ctrl_rel))
+        self.assertEqual(scan.scan_change(self.dir, [("A", ctrl_rel)]),
+                         [f"control character in the link target of {ctrl_rel!r}"])
+        # When the link's own filename also holds a home path, both name and target redact the filename.
+        bad_name = "/".join(("links", "path=", "Users", account, "l"))
+        os.makedirs(os.path.join(self.dir, os.path.dirname(bad_name)), exist_ok=True)
+        os.symlink("/".join(("", "Users", account, "notes.txt")), os.path.join(self.dir, bad_name))
+        found = scan.scan_change(self.dir, [("A", bad_name)])
+        self.assertNotIn(account, " ".join(found))
+        self.assertEqual(found, [
+            f"home-directory path at the name of changed path 1 of 1:1{cure}",
+            f"home-directory path at the link target of changed path 1 of 1:1{cure}",
+        ])
+        # An OSError from os.readlink is a finding by changed-path ordinal.
+        with patch.object(scan.os, "readlink", side_effect=PermissionError("fictional link error")):
+            self.assertEqual(scan.scan_change(self.dir, [("A", "links/macOS.link")]),
+                             ["could not read link target (changed path 1 of 1)"])
 
 
 class CodeOwners(Tmp):
@@ -1838,6 +1967,172 @@ class Fast(Tmp):
         verdict, words = fast.check_scan(self.dir, (base, [("A", "agents.override.md")], []))  # a twin in another case
         self.assertEqual(verdict, "FAIL"); self.assertIn("cannot see (letter case): 'agents.override.md'", words)
 
+    def test_vendor_keys_fail_the_fast_scan_without_showing_the_value(self):
+        base = self.repo()
+        # Repeated dummy blocks make these fictional. Assemble the shapes only inside the test.
+        openai_short = "a_" * 29 + "T3BlbkFJ" + "B-" * 29
+        openai_long = "a_" * 37 + "T3BlbkFJ" + "B-" * 37
+        anthropic_body = "a_-" * 31 + "AA"
+        cases = {
+            "OpenAI project": "sk-proj-" + openai_long,
+            "OpenAI project (shorter)": "sk-proj-" + openai_short,
+            "OpenAI service account": "sk-svcacct-" + openai_short,
+            "OpenAI service account (alternate prefix)": "sk-service-" + openai_short,
+            "OpenAI admin": "sk-admin-" + openai_short,
+            "Anthropic API": "sk-ant-api03-" + anthropic_body,
+            "Anthropic admin": "sk-ant-admin01-" + anthropic_body,
+            "Claude Code setup token": "sk-ant-oat01-" + anthropic_body,
+        }
+        for kind, key in cases.items():
+            with self.subTest(kind=kind):
+                put(self.dir, "kept.md", f"plain text\nkey = {key!r}\n")
+                verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md")], [f"token: {key}"]))
+                self.assertFalse(key in words, "the finding exposed the matched value")
+                self.assertEqual((verdict, words), ("FAIL", "key shape at kept.md:2; key shape at commit message 1:1"))
+
+    def test_vendor_names_and_placeholders_pass_the_fast_scan(self):
+        base = self.repo()
+        text = ("OpenAI project keys begin with sk-proj-.\n"
+                "Use sk-svcacct-example or sk-service-example for documentation.\n"
+                "Anthropic: sk-ant-api03-, sk-ant-admin01-, sk-ant-oat01-example.\n"
+                "Set OPENAI_API_KEY, ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN.\n"
+                "An example without key structure: sk-proj-" + "ab_-" * 39 + "\n")
+        put(self.dir, "kept.md", text)
+        self.assertEqual(fast.check_scan(self.dir, (base, [("M", "kept.md")], [])),
+                         ("ok", "1 changed paths, 0 messages: clean"))
+
+    def test_a_key_shape_in_a_path_is_redacted_from_every_finding(self):
+        base = self.repo()
+        name = f"{KEY}.txt"
+        put(self.dir, name, KEY)
+        for path, expected in (
+            (name, "key shape at the name of '[redacted].txt':1; key shape at [redacted].txt:1"),
+            (f"Road/{name}", ("key shape at the name of 'Road/[redacted].txt':1; "
+                              "a wall path the code-owner file cannot see (letter case): 'Road/[redacted].txt'")),
+        ):
+            with self.subTest(expected=expected):
+                verdict, words = fast.check_scan(self.dir, (base, [("A", path)], []))
+                self.assertFalse(KEY in words, "the finding exposed the matched value")
+                self.assertEqual((verdict, words), ("FAIL", expected))
+
+    def test_a_vendor_key_and_a_home_path_in_the_same_name_hide_both_values(self):
+        base = self.repo()
+        key = "sk-ant-api03-" + "a_-" * 31 + "AA"
+        account = "fictional-home" + "-case-441"
+        home_path = "/".join(("", "Users", account))
+        name = "Road/path=" + home_path + "/" + key + ".txt"
+        put(self.dir, name, key + " " + home_path)
+        verdict, words = fast.check_scan(self.dir, (base, [("A", name)], []))
+        self.assertFalse(key in words or account in words, "a finding exposed a matched value")
+        self.assertEqual((verdict, words), (
+            "FAIL", "key shape at the name of changed path 1 of 1:1; "
+                    "home-directory path at the name of changed path 1 of 1:1 (use a relative path or an environment variable); "
+                    "key shape at changed path 1 of 1:1; "
+                    "home-directory path at changed path 1 of 1:1 (use a relative path or an environment variable); "
+                    "a wall path the code-owner file cannot see (letter case): '[redacted home-directory path]'"))
+    def test_home_directory_paths_fail_the_fast_scan_without_showing_the_value(self):
+        base = self.repo()
+        account = "fictional-home" + "-case-475"
+        windows_separator = chr(92)
+        mac_path = "/".join(("", "Users", account, "example.txt"))
+        linux_path = "/".join(("", "home", account, "example.txt"))
+        cases = {
+            "macOS": mac_path,
+            "Linux": linux_path,
+            "Windows": windows_separator.join(("D:", "Users", account + " With Space", "example.txt")),
+            "Windows JSON": (windows_separator * 2).join(("d:", "users", account, "example.txt")),
+            "local file URI": "file://localhost" + mac_path,
+            "Windows file URI": "/".join(("file://", "D:", "Users", account, "example.txt")),
+        }
+        cure = " (use a relative path or an environment variable)"
+        for kind, home_path in cases.items():
+            for context, message_format in (
+                ('path = "{}"', 'path: {}'),
+                ('Reference file “{}”.', 'Reference file “{}”.'),
+                ('|Example file|{}|', '|Example file|{}|'),
+            ):
+                with self.subTest(kind=kind, context=context):
+                    line = context.format(home_path)
+                    put(self.dir, "kept.md", f"plain text\n{line}\n")
+                    message = message_format.format(home_path)
+                    verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md")], [message]))
+                    self.assertFalse(account in words, "the finding exposed the account value")
+                    self.assertEqual((verdict, words), ("FAIL", f"home-directory path at kept.md:2{cure}; "
+                                                               f"home-directory path at commit message 1:1{cure}"))
+                    for text in (line, message):
+                        self.assertTrue(fast.printable(text) == "[redacted home-directory path]",
+                                        "the printed text was not masked")
+
+    def test_home_directory_parents_and_relative_paths_pass_the_fast_scan(self):
+        base = self.repo()
+        roots = ("/" + "Users/", "/" + "home/")
+        account = "fictional-home" + "-case-475"
+        near_neighbors = (
+            *roots, roots[1] + "../etc", roots[0] + "./", '$HOME/example.txt', '~/example.txt',
+            'docs' + roots[0] + account + '/example.txt', '.' + roots[0] + account + '/example.txt',
+            'https://example.edu' + roots[1] + account,
+            'https://[2001:db8::1]' + roots[1] + account, 'D:' + roots[0],
+        )
+        put(self.dir, "kept.md", "\n".join(near_neighbors))
+        self.assertEqual(fast.check_scan(self.dir, (base, [("M", "kept.md")], [])),
+                         ("ok", "1 changed paths, 0 messages: clean"))
+        for text in near_neighbors:
+            self.assertEqual(fast.printable(text), text)
+
+    def test_a_home_directory_path_in_a_changed_name_is_never_shown(self):
+        base = self.repo()
+        account = "fictional-home" + "-case-475"
+        name = "/".join(("Road", "path=", "Users", account, "example.txt"))
+        put(self.dir, name, KEY)
+        verdict, words = fast.check_scan(self.dir, (base, [("A", name)], []))
+        self.assertFalse(account in words, "a finding exposed the account value")
+        self.assertEqual((verdict, words), (
+            "FAIL", "home-directory path at the name of changed path 1 of 1:1 (use a relative path or an environment variable); "
+                    "key shape at changed path 1 of 1:1; "
+                    "a wall path the code-owner file cannot see (letter case): '[redacted home-directory path]'"))
+
+    def test_public_runner_account_passes_while_lookalikes_and_tracked_tree_are_checked(self):
+        base = self.repo()
+        runner = "libration-ci"
+        allowed = (
+            "/".join(("", "Users", runner)),
+            "/".join(("", "Users", runner, "stage-macos.sh")),
+            "/".join(("", "Users", runner, ".libration-runner")),
+            "HOME=" + "/".join(("", "Users", runner)),
+        )
+        put(self.dir, "kept.md", "\n".join(allowed) + "\n")
+        self.assertEqual(fast.check_scan(self.dir, (base, [("M", "kept.md")], [])),
+                         ("ok", "1 changed paths, 0 messages: clean"))
+        for text in allowed:
+            self.assertEqual(fast.printable(text), text)
+
+        windows_separator = chr(92)
+        other_account = "fictional-home" + "-case-475"
+        refused = (
+            ("hyphen suffix", "/".join(("", "Users", runner + "-alice", "x.txt"))),
+            ("digit suffix", "/".join(("", "Users", runner + "2", "x.txt"))),
+            ("dot suffix", "/".join(("", "Users", runner + ".bak", "x.txt"))),
+            ("different case", "/".join(("", "Users", "Libration-ci", "x.txt"))),
+            ("Linux home", "/".join(("", "home", runner, "x.txt"))),
+            ("Windows home", windows_separator.join(("C:", "Users", runner, "x.txt"))),
+            ("mixed line", "/".join(("", "Users", runner, "a")) + " " + "/".join(("", "Users", other_account, "b"))),
+        )
+        for label, line in refused:
+            with self.subTest(case=label):
+                put(self.dir, "kept.md", line + "\n")
+                verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md")], []))
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn("home-directory path at kept.md:1", words)
+                self.assertNotIn(other_account, words)
+
+        listed = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, check=True, env=own_env())
+        tracked = sorted({os.fsdecode(p) for p in listed.stdout.split(b"\0") if p})
+        root_head = git(ROOT, "rev-parse", "HEAD")
+        changes = [("M", p) for p in tracked
+                   if os.path.isfile(os.path.join(ROOT, p)) and not os.path.islink(os.path.join(ROOT, p))]
+        self.assertGreater(len(changes), 100)
+        verdict, words = fast.check_scan(ROOT, (root_head, changes, []))
+        self.assertEqual(verdict, "ok", words)
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
         folders' names is nobody's wall (not the map's, the code-owner file's or the sparse list's): it is checked
@@ -2119,6 +2414,27 @@ class Fast(Tmp):
                 code, checks, _ = self.run_fast(tree)
                 self.assertEqual(checks["dependency locks"], "FAIL")
                 self.assertEqual(code, 1)
+
+    def test_check_fast_reports_read_errors_by_changed_path_ordinal(self):
+        tree = self.made_tree()
+        unreadable = put(tree, "notes.txt", "fictional notes\n")
+        commit(tree, "fictional inventory", **{"intro.txt": "fictional introduction\n", "result.txt": KEY})
+        blocked_file = mock_open()
+        blocked_file.return_value.read.side_effect = OSError(5, "fictional read error", "fictional details.txt")
+
+        def open_for_scan(path, *args, **kwargs):
+            if path == unreadable:
+                return blocked_file(path, *args, **kwargs)
+            return open(path, *args, **kwargs)
+
+        for history in ([], ["--history", tree]):
+            with self.subTest(using_history=bool(history)), contextlib.redirect_stdout(io.StringIO()) as out:
+                with patch.object(scan, "open", create=True, side_effect=open_for_scan):
+                    self.assertEqual(fast.main(["--tree", tree, *history]), 1)
+                line = next(line for line in out.getvalue().splitlines() if "  scan: " in line)
+                self.assertTrue(line.startswith("FAIL"))
+                self.assertEqual(line.split("  scan: ", 1)[1],
+                                 "could not read file contents (changed path 2 of 3); key shape at result.txt:1")
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
@@ -2510,6 +2826,16 @@ class Workflows(Tmp):
             result = subprocess.run([sys.executable, os.path.join(HERE, witness)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_runner_product_guest_ext4_import(self):
+        witness = os.path.join(HERE, "runner/guest-image/test_recipe.py")
+        result = subprocess.run([sys.executable, witness,
+                                 "ImageRecipeTests.test_filesystem_preflight_verifies_the_imported_utf8_path",
+                                 "ImageRecipeTests.test_hosted_linux_round_trips_a_utf8_guest_path_in_ext4"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        if sys.platform == "linux" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+            self.assertIn("Pass 5: Checking group summary information", result.stdout)
+
     def test_runner_product_guest_build_waits_for_exact_selection(self):
         text = workflow("runner-guest-image.yml")
         trigger = text.split('\n"on":\n', 1)[1].split("\n\n", 1)[0]
@@ -2846,6 +3172,142 @@ class Workflows(Tmp):
 
 
 
+class WeeklyChangeCounts(Tmp):
+    """Drive the weekly report on fictional GitHub responses and saved readings."""
+
+    def files(self, statuses, cursor=None):
+        return {"nodes": [{"changeType": status} for status in statuses],
+                "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}
+
+    def pr(self, number, additions, deletions, statuses, *, cursor=None, changed_files=None):
+        return {"number": number, "title": f"Change {number}", "bodyText": "",
+                "createdAt": "2026-01-05T00:00:00Z", "mergedAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-01-06T00:00:00Z", "headRefName": f"change-{number}",
+                "headRefOid": f"{number:040x}", "mergeCommit": None,
+                "commits": {"totalCount": 0, "nodes": []}, "reviews": {"nodes": []},
+                "additions": additions, "deletions": deletions,
+                "changedFiles": len(statuses) if changed_files is None else changed_files,
+                "files": self.files(statuses, cursor)}
+
+    def github(self, prs, *, next_prs=None, next_files=None, runs=()):
+        def read(args, what):
+            if args[0].startswith("repos/example/work/actions/runs?"):
+                return {"total_count": len(runs), "workflow_runs": list(runs)}
+            if args[0].startswith("repos/example/work/commits?sha=main&until="):
+                return []
+            if what == "daily functional schedule on default main":
+                return {"data": {"repository": {"defaultBranchRef": {"name": "main", "target": {
+                    "oid": SHA, "history": {"nodes": [], "pageInfo": {"hasNextPage": False}}}}, "object": None}}}
+            self.assertEqual(args[:2], ["graphql", "-f"])
+            query = args[2]
+            if "pullRequests(first:50" in query:
+                for field in ("additions", "deletions", "changedFiles", "files(first:100)", "changeType"):
+                    self.assertIn(field, query)
+                nodes = next_prs if 'after:"pr-page"' in query else prs
+                cursor = "pr-page" if next_prs is not None and nodes is prs else None
+                data = {"pullRequests": {"nodes": nodes, "pageInfo": {
+                    "hasNextPage": cursor is not None, "endCursor": cursor}}}
+            elif 'pullRequest(number:1)' in query and 'after:"file-page"' in query:
+                data = {"pullRequest": {"files": next_files}}
+            elif "fragment C on Commit" in query:
+                data = {}
+            else:
+                self.fail(f"unexpected GitHub request: {what}")
+            return {"data": {"repository": data}}
+
+        return read
+
+    def report(self, *args):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(weekly.main(["--end", "2026-01-12", "--out", self.dir, *args]), 0)
+        with open(os.path.join(self.dir, "weekly-2026-01-05.tsv"), encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh, delimiter="\t"))
+        return output.getvalue(), rows
+
+    def test_change_counts_for_two_prs_across_pr_and_file_pages(self):
+        first_file_page = ["ADDED", "DELETED", "RENAMED", "COPIED"] + ["MODIFIED"] * 96
+        prs = [self.pr(1, 107, 52, first_file_page, cursor="file-page", changed_files=102)]
+        next_prs = [self.pr(2, 9, 1, ["DELETED", "DELETED", "MODIFIED"])]
+        next_files = self.files(["ADDED", "DELETED"])
+        capture = os.path.join(self.dir, "reading.json")
+        with patch.multiple(weekly, REPO="example/work", gh=self.github(
+                prs, next_prs=next_prs, next_files=next_files)):
+            page, rows = self.report("--data", capture)
+        with patch.object(weekly, "gh", side_effect=AssertionError("replay made a GitHub call")):
+            self.assertEqual(self.report("--from", capture), (page, rows))
+
+        fields = ("number", "lines_added", "lines_removed", "files_added", "files_removed")
+        self.assertEqual([tuple(row.get(field) for field in fields) for row in rows],
+                         [("1", "107", "52", "2", "2"), ("2", "9", "1", "0", "2")])
+        self.assertRegex(page, r"(?m)^lines added / removed +116 / 53$")
+        self.assertRegex(page, r"(?m)^files added / removed +2 / 4$")
+        landing = next(line.split() for line in page.splitlines() if line.startswith("  #2 "))
+        self.assertEqual(landing, ["#2", "24.0", "0", "0", "0", "9", "1", "0", "2", "-"])
+        self.assertEqual(page.count("(limit "), 6)
+
+    def test_full_table_keeps_thirteenth_landing_and_page_points_to_it(self):
+        prs = [self.pr(n, n, 0, ["ADDED"]) for n in range(1, 14)]
+        with patch.multiple(weekly, REPO="example/work", gh=self.github(prs)):
+            page, rows = self.report()
+        self.assertRegex(page, r"(?m)^lines added / removed +91 / 0$")
+        self.assertRegex(page, r"(?m)^files added / removed +13 / 0$")
+        self.assertNotRegex(page, r"(?m)^  #13\s")
+        self.assertIn("--out DIR writes all 13 landings to weekly-2026-01-05.tsv", page)
+        self.assertLess(len(page.rstrip().splitlines()), 60)
+        self.assertEqual([(row["number"], row.get("lines_added")) for row in rows],
+                         [(str(n), str(n)) for n in range(1, 14)])
+
+    def test_a_busy_week_stays_within_the_page_budget(self):
+        prs = [self.pr(n, n, n, ["MODIFIED"]) for n in range(1, 14)]
+        runs = [{"id": n, "name": f"fictional-{n}", "event": "pull_request",
+                 "head_branch": "change-1", "head_sha": SHA, "conclusion": "success",
+                 "created_at": "2026-01-05T00:00:00Z", "updated_at": "2026-01-05T00:05:00Z"}
+                for n in range(7)]
+        with patch.multiple(weekly, REPO="example/work", gh=self.github(prs, runs=runs)):
+            data = weekly.fetch(weekly.T("2026-01-05T00:00:00Z"), weekly.T("2026-01-12T00:00:00Z"))
+        data["read_at"] = "2026-01-12T10:00:00Z"
+        capture = put(self.dir, "reading.json", json.dumps(data))
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            code = weekly.main(["--end", "2026-01-12", "--functional-since", "2026-01-05", "--from", capture])
+        page = output.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("and 1 more workflow", page)
+        self.assertIn("functional checks overdue", page)
+        self.assertIn("2026-01-05 missing", page)
+        self.assertRegex(page, r"(?m)^lines added / removed +91 / 91$")
+        self.assertLess(len(page.rstrip().splitlines()), 60)
+
+    def test_incomplete_file_inventory_is_a_read_error(self):
+        conditions = [
+            (self.pr(1, 20, 5, ["ADDED"], changed_files=2), None),
+            (self.pr(1, 20, 5, ["ADDED"], cursor="file-page", changed_files=2),
+             self.files(["DELETED"], "file-page")),
+        ]
+        for pr, next_files in conditions:
+            with self.subTest(next_files=next_files), patch.multiple(
+                    weekly, REPO="example/work", gh=self.github([pr], next_files=next_files)):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = weekly.main(["--end", "2026-01-12"])
+                self.assertEqual(code, 2)
+                self.assertIn("complete file list for pull request #1", err.getvalue())
+                self.assertEqual(out.getvalue(), "")
+
+    def test_saved_reading_without_change_counts_still_reports_with_unknown_totals(self):
+        capture = os.path.join(self.dir, "reading.json")
+        prs = [self.pr(1, 0, 0, [])]
+        with patch.multiple(weekly, REPO="example/work", gh=self.github(prs)):
+            data = weekly.fetch(weekly.T("2026-01-05T00:00:00Z"), weekly.T("2026-01-12T00:00:00Z"))
+        for field in ("lines_added", "lines_removed", "files_added", "files_removed"):
+            data["prs"][0].pop(field, None)
+        put(self.dir, "reading.json", json.dumps(data))
+        with patch.object(weekly, "gh", side_effect=AssertionError("saved readings make no call")):
+            page, _ = self.report("--from", capture)
+        self.assertRegex(page, r"(?m)^lines added / removed +n/a / n/a$")
+        self.assertRegex(page, r"(?m)^files added / removed +n/a / n/a$")
+
+
 class Weekly(unittest.TestCase):
     """The page counts deferred tests from merged source and still replays saved input offline."""
 
@@ -2896,5 +3358,146 @@ class Weekly(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout[-400:] + done.stderr[-400:])
         self.assertIn("self-test: OK", done.stdout)
 
+class WeeklyComputeCredit(Tmp):
+    def snapshot(self, **fields):
+        return {"kind": "github-included-compute-credit-usd", "billing_account": "example-billing",
+                "billing_month": "2026-06", "as_of": "2026-06-01T10:00:00Z",
+                "used_usd": "80.00", "included_usd": "100.00", **fields}
+
+    def reading(self, **fields):
+        return {"repo": "example/work", "read_at": "2026-06-01T11:00:00Z", "runs_from": "2026-05-01",
+                "calls": 0, "prs": [], "runs": [], "commits": {}, **fields}
+
+    def report(self, snapshot=None, *, end="2026-06-01", read_at="2026-06-01T11:00:00Z",
+               weeks=1, days=7, reading_fields=None):
+        reading = put(self.dir, "reading.json", json.dumps(
+            self.reading(read_at=read_at, **(reading_fields or {}))))
+        args = ["--from", reading, "--end", end, "--days", str(days), "--weeks", str(weeks)]
+        if snapshot is not None:
+            credit = put(self.dir, "credit.json", json.dumps(snapshot))
+            args += ["--compute-credit", credit]
+        return subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "weekly.py"), *args],
+                              capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+
+    def credit_lines(self, report):
+        return [line for line in report.stdout.splitlines() if "monthly included compute credit" in line]
+
+    def test_alert_is_inclusive_and_accepts_monday_after_month_rollover(self):
+        for used, code, status in [("79.90", 0, "quiet"), ("80.00", 1, "FIRED"), ("83.00", 1, "FIRED")]:
+            with self.subTest(used=used):
+                report = self.report(self.snapshot(used_usd=used))
+                self.assertEqual(report.returncode, code, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("2026-06, billing account example-billing, as of 2026-06-01T10:00:00Z", line)
+                self.assertIn(f"${used} of $100.00 used", line)
+                self.assertTrue(line.endswith(status), line)
+
+    def test_fractional_allowance_compares_unrounded_values(self):
+        for used, code, state in (("0.999999999999", 0, "quiet"), ("1.00", 1, "FIRED")):
+            with self.subTest(used=used):
+                report = self.report(self.snapshot(used_usd=used, included_usd="1.25"))
+                self.assertEqual(report.returncode, code, report.stderr)
+                line, = self.credit_lines(report)
+                self.assertTrue(line.endswith(state), line)
+
+    def test_missing_owner_snapshot_is_unknown_for_old_offline_readings(self):
+        report = self.report()
+        self.assertEqual(report.returncode, 0, report.stderr)
+        line, = self.credit_lines(report)
+        self.assertIn("unknown", line)
+        self.assertIn("--compute-credit", line)
+
+    def test_stale_snapshot_flags_unknown_and_preserves_an_observed_threshold(self):
+        for used, code in [("79.90", 0), ("83.00", 1)]:
+            with self.subTest(used=used):
+                report = self.report(self.snapshot(used_usd=used, as_of="2026-06-06T10:00:00Z"),
+                                     end="2026-06-08", read_at="2026-06-08T11:00:00Z")
+                self.assertEqual(report.returncode, code, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("unknown", line)
+                self.assertIn("stale", line)
+                self.assertEqual("FIRED" in line, code == 1)
+
+    def test_wrong_units_future_and_invalid_amounts_are_unknown(self):
+        for fields in [{"kind": "runner-minutes"}, {"as_of": "2026-06-01T11:00:01Z"},
+                       {"billing_month": "2026-05"}, {"used_usd": "NaN"}, {"included_usd": "0"}]:
+            with self.subTest(fields=fields):
+                report = self.report(self.snapshot(**fields))
+                self.assertEqual(report.returncode, 0, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("unknown", line)
+                self.assertNotIn("quiet", line)
+
+    def test_later_owner_snapshot_does_not_supply_an_earlier_week(self):
+        report = self.report(self.snapshot(), weeks=2)
+        self.assertEqual(report.returncode, 1, report.stdout + report.stderr)
+        old, latest = self.credit_lines(report)
+        self.assertIn("2026-05", old)
+        self.assertIn("unknown", old)
+        self.assertTrue(latest.endswith("FIRED"), latest)
+        archived = self.report(self.snapshot(billing_month="2026-05", as_of="2026-06-01T00:00:00Z"),
+                               read_at="2026-06-08T11:00:00Z")
+        self.assertEqual(archived.returncode, 1, archived.stdout + archived.stderr)
+        line, = self.credit_lines(archived)
+        self.assertIn("2026-05, billing account example-billing", line)
+        self.assertTrue(line.endswith("FIRED"), line)
+
+
+    def test_a_disabled_schedule_and_an_overdue_slot_keep_their_exact_results(self):
+        started = "2026-06-01T03:37:00Z"
+        fields = {"runs_through": "2026-06-03", "expected_failure_counts": {"2026-06-03": 3},
+                  "functional_activation": {"path": ".github/workflows/daily-functional.yml",
+                                            "default_branch": "main", "state": "interrupted",
+                                            "workflow_created_at": started, "landing_merged_at": started,
+                                            "active_from": started}}
+        report = self.report(self.snapshot(as_of="2026-06-02T23:00:00Z"),
+                             end="2026-06-03", read_at="2026-06-03T11:00:00Z",
+                             days=1, reading_fields=fields)
+        self.assertEqual(report.returncode, 1, report.stderr)
+        self.assertIn("interrupted on main (Actions workflow disabled)", report.stdout)
+        self.assertIn("functional checks overdue: 1 (limit 0): FIRED", report.stdout)
+        self.assertIn("test methods marked expected failure at week end  3", report.stdout)
+        line, = self.credit_lines(report)
+        self.assertTrue(line.endswith("FIRED"), line)
+
+    def test_legacy_run_coverage_can_be_unknown_while_the_credit_alert_fires(self):
+        report = self.report(self.snapshot(as_of="2026-06-02T23:00:00Z"),
+                             end="2026-06-03", read_at="2026-06-03T11:00:00Z",
+                             days=1, reading_fields={"functional_since": "2026-06-01"})
+        self.assertEqual(report.returncode, 2, report.stderr)
+        self.assertIn("2026-06-01 run evidence unavailable", report.stdout)
+        self.assertNotIn("functional checks overdue", report.stdout)
+        self.assertIn("unavailable in saved data", report.stdout)
+        line, = self.credit_lines(report)
+        self.assertTrue(line.endswith("FIRED"), line)
+
+    def test_replay_uses_the_same_owner_file_without_storing_it_in_github_data(self):
+        data = self.reading(read_at="2026-06-03T11:00:00Z", runs_through="2026-06-03")
+        file = os.path.join(self.dir, "saved.json")
+        credit = put(self.dir, "credit.json", json.dumps(self.snapshot(as_of="2026-06-02T23:00:00Z")))
+        args = ["--end", "2026-06-03", "--days", "1"]
+        with (patch.object(weekly, "fetch", return_value=dict(data)),
+              patch.object(weekly, "fetch_expected_failure_counts", return_value={"2026-06-03": 4}),
+              patch.object(weekly, "gh", side_effect=AssertionError("unexpected API request")),
+              patch.object(weekly, "CALLS", 0), contextlib.redirect_stdout(io.StringIO()) as live):
+            self.assertEqual(weekly.main([*args, "--data", file, "--functional-since", "2026-06-01",
+                                          "--compute-credit", credit]), 1)
+        with open(file, encoding="utf-8") as saved_file:
+            saved = json.load(saved_file)
+        self.assertEqual(saved, {**data, "functional_since": "2026-06-01",
+                                 "expected_failure_counts": {"2026-06-03": 4}})
+        with (patch.object(weekly, "gh", side_effect=AssertionError("replay is offline")),
+              contextlib.redirect_stdout(io.StringIO()) as replay):
+            self.assertEqual(weekly.main([*args, "--from", file, "--compute-credit", credit]), 1)
+        self.assertEqual(replay.getvalue(), live.getvalue())
+        with (patch.object(weekly, "gh", side_effect=AssertionError("replay is offline")),
+              contextlib.redirect_stdout(io.StringIO()) as no_aggregate):
+            self.assertEqual(weekly.main([*args, "--from", file]), 1)
+        self.assertIn("functional checks overdue: 1 (limit 0): FIRED", no_aggregate.getvalue())
+        self.assertIn("unknown (supply an owner reading with --compute-credit)", no_aggregate.getvalue())
+
+
 if __name__ == "__main__":
+    sys.path.insert(0, ROOT)
+    from road.test_handoff_shared_suite import SharedDiscovery
     unittest.main()

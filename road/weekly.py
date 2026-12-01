@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""road/weekly.py: the road, measured for one week from GitHub alone. One page, under 60 lines; exit 1 if a
-tripwire fired (2 if GitHub could not be read).
+"""road/weekly.py: the road, measured for one week. One page under 60 lines.
+Exit 1 if a tripwire fired or 2 if required GitHub evidence could not be read.
 
     weekly.py                          the last whole week (Monday to Sunday, UTC)
     weekly.py --end 2026-11-16         the week that ends before that day (00:00 UTC)
     weekly.py --weeks 4 --out DIR      four weeks, oldest first; each page (and its table of landings) kept in DIR
     weekly.py --data FILE              also keep what was read, cut down to the fields used (no person's login)
     weekly.py --from FILE              compute from such a file: no call
+    weekly.py --compute-credit FILE    add the billing owner's dated, account-wide compute credit reading
     weekly.py --functional-since YYYY-MM-DD  explicit first active UTC day for historical readings
     weekly.py --self-test              the arithmetic and the tripwires on a small made-up week: no call
 
-WHAT IS READ (reads only; `gh api`): merged pull requests and their commits and reviews (a GraphQL query);
+WHAT IS READ (reads only; `gh api`): merged pull requests and their commits, reviews and changed files (GraphQL);
 workflow runs by creation date (REST list); the jobs and commit statuses of the runs' commits (GraphQL queries,
-40 commits a call); the test source on main as each week ended (distinct blobs in batches). No call per pull
-request and none per run.
+40 commits a call); the test source on main as each week ended (distinct blobs in batches). Extra file pages
+are read for landings with more than 100 changed files. No call per run.
 
 DEFINITIONS
   landing            a pull request merged into main inside the week (by its merge time)
+  lines and files    lines are GitHub's additions and deletions for each pull request. Files count only change
+                     types ADDED and DELETED. Weekly totals sum the landings. Old readings may lack these counts
   hours              from the pull request's opening to its merge
   commits after      commits of the pull request, as merged, dated after its opening (a commit that a force-push
                      replaced is not seen)
@@ -52,6 +55,7 @@ DEFINITIONS
 Standard library only. A fresh reading uses the road's Python 3.12 toolchain.
 Saved input and --self-test also run on Python 3.9 or newer."""
 import argparse, datetime, hashlib, json, os, re, statistics, subprocess, sys
+from decimal import Decimal
 
 # ---- THE TRIPWIRES (root's first values). A tripwire fires when its number is OVER its limit. ----
 TRIPWIRES = {
@@ -70,6 +74,25 @@ FUNCTIONAL_JOB = "functional-checks"
 FUNCTIONAL_UTC = datetime.time(3, 37, tzinfo=datetime.timezone.utc)
 ONE_DAY = datetime.timedelta(days=1)
 LEAD_DAYS = 14                                  # runs older than this before the first week are not read
+FILE_PAGE = "pageInfo{hasNextPage endCursor} nodes{changeType}"
+
+COMPUTE_CREDIT_LIMIT = 80
+CREDIT_SNAPSHOT_HELP = """The owner supplies the billing account's total included compute credit and
+credit used month to date in USD. This includes eligible Actions and cloud
+sandbox compute or memory. Runner minutes and billed overages are separate.
+
+Run road/weekly.py --compute-credit FILE. Example owner file
+  {"kind": "github-included-compute-credit-usd", "billing_account": "example-billing",
+   "billing_month": "2026-06", "as_of": "2026-06-01T10:00:00Z",
+   "used_usd": "83.00", "included_usd": "100.00"}
+
+Take the reading before running the report. Pass the same file again when using --from.
+The latest full week uses the billing month and time of the GitHub reading.
+Earlier or custom pages use the end of the covered dates as the cutoff and
+the billing month immediately before it. Billing months start at midnight UTC.
+The owner reading must be at or before that page's cutoff and within 24 hours to show
+current utilization. An older reading from the same month still alerts if it reached 80%.
+"""
 
 REPO = os.environ.get("ENACT_REPO", "librationhq/platform")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -135,6 +158,27 @@ def key(title):
     return hashlib.sha256(re.sub(r"\W+", " ", title or "").strip().lower().encode()).hexdigest()[:16]
 
 
+def file_counts(owner, name, pr):
+    number, files = pr["number"], pr["files"]
+    statuses, cursors = [], set()
+    while files is not None and files["nodes"] is not None:
+        statuses.extend(n["changeType"] for n in files["nodes"] if n is not None)
+        page = files["pageInfo"]
+        if not page["hasNextPage"]:
+            if len(statuses) == pr["changedFiles"]:
+                return statuses.count("ADDED"), statuses.count("DELETED")
+            break
+        cursor = page["endCursor"]
+        if not cursor or cursor in cursors:
+            break
+        cursors.add(cursor)
+        q = ('query{repository(owner:"%s",name:"%s"){pullRequest(number:%d){files(first:100, after:%s){%s}}}}'
+             % (owner, name, number, json.dumps(cursor), FILE_PAGE))
+        next_pr = graphql(q, f"changed files of pull request #{number}")["repository"]["pullRequest"]
+        files = next_pr["files"] if next_pr else None
+    raise RuntimeError(f"GitHub did not return a complete file list for pull request #{number}")
+
+
 def fetch(start, end):
     """Everything the pages need for [start, end), cut down to the fields used. No person's login is kept."""
     owner, name = REPO.split("/")
@@ -143,13 +187,14 @@ def fetch(start, end):
         q = ('query{repository(owner:"%s",name:"%s"){pullRequests(first:50%s,states:MERGED,baseRefName:"main",'
              'orderBy:{field:UPDATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{number title bodyText '
              'createdAt mergedAt updatedAt headRefName headRefOid mergeCommit{oid} '
+             'additions deletions changedFiles files(first:100){%s} '
              'commits(first:100){totalCount nodes{commit{oid committedDate}}} '
              'reviews(first:40){nodes{state author{__typename ... on Bot{login}}}}}}}}'
-             % (owner, name, ', after:"%s"' % after if after else ""))
+             % (owner, name, ', after:"%s"' % after if after else "", FILE_PAGE))
         page = graphql(q, f"merged pull requests, page {len(prs) // 50 + 1}")["repository"]["pullRequests"]
         for n in page["nodes"]:
             m = re.match(r'Revert "(.*)"\s*$', n["title"] or "")
-            prs.append({
+            pr = {
                 "number": n["number"], "created": n["createdAt"], "merged": n["mergedAt"], "branch": n["headRefName"],
                 "head": n["headRefOid"], "merge_commit": (n["mergeCommit"] or {}).get("oid"),
                 "title_key": key(n["title"]),             # a digest: titles are compared, never kept or printed
@@ -158,7 +203,12 @@ def fetch(start, end):
                 "commits": [(c["commit"]["oid"], c["commit"]["committedDate"]) for c in n["commits"]["nodes"]],
                 "commit_count": n["commits"]["totalCount"],
                 "reviews": [(r["state"], (r["author"] or {}).get("__typename"), (r["author"] or {}).get("login"))
-                            for r in n["reviews"]["nodes"]]})
+                            for r in n["reviews"]["nodes"]]}
+            if start <= T(n["mergedAt"]) < end:
+                files_added, files_removed = file_counts(owner, name, n)
+                pr.update(lines_added=n["additions"], lines_removed=n["deletions"],
+                          files_added=files_added, files_removed=files_removed)
+            prs.append(pr)
         last = page["nodes"][-1]["updatedAt"] if page["nodes"] else None
         if not page["pageInfo"]["hasNextPage"] or not last or T(last) < start - ATTACK_DUE:
             break
@@ -377,6 +427,57 @@ def functional_start(data, explicit_date):
 
 # ---------------------------------------------------------------- computing
 
+def read_compute_credit(path):
+    if path is None:
+        return None, "supply an owner reading with --compute-credit"
+    try:
+        with open(path, encoding="utf-8") as fh:
+            entry = json.load(fh)
+        account, month = entry["billing_account"], entry["billing_month"]
+        as_of = T(entry["as_of"])
+        money = [entry["used_usd"], entry["included_usd"]]
+        if (entry["kind"] != "github-included-compute-credit-usd"
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,79}", account)
+                or not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", month)
+                or as_of is None
+                or not all(re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,12})?", amount) for amount in money)):
+            return None, "incompatible owner reading"
+        used, included = map(Decimal, money)
+        if included == 0:
+            return None, "owner reading has no positive included credit"
+        return (account, month, as_of, used, included), None
+    except (OSError, ValueError, TypeError, KeyError):
+        return None, "unreadable or incompatible owner reading"
+
+
+def compute_credit_tripwire(credit, start, end, read_at):
+    read_monday = read_at.replace(hour=0, minute=0, second=0) - datetime.timedelta(days=read_at.weekday())
+    latest_week = end == read_monday and end - start == datetime.timedelta(days=7)
+    cutoff = read_at if latest_week else min(end, read_at)
+    month = f"{read_at if latest_week else end - datetime.timedelta(seconds=1):%Y-%m}"
+    limit = COMPUTE_CREDIT_LIMIT
+    label = f"monthly included compute credit ({month}, alert at {limit}%)"
+    snapshot, reason = credit
+    if snapshot is None:
+        return f"{label}: unknown ({reason})", False
+
+    account, snapshot_month, as_of, used, included = snapshot
+    if snapshot_month != month:
+        return f"{label}: unknown (owner reading is for {snapshot_month})", False
+    # A closed month's total can be dated at the instant its credit resets.
+    at_past_cutoff = not latest_week and as_of == end
+    if as_of > cutoff or (f"{as_of:%Y-%m}" != month and not at_past_cutoff):
+        return f"{label}: unknown (owner reading is outside the reporting cutoff or billing month)", False
+
+    label = f"monthly included compute credit ({month}, billing account {account}, as of {as_of:%Y-%m-%dT%H:%M:%SZ})"
+    amount = f"${used:f} of ${included:f} used"
+    fired = used * 100 >= included * limit
+    if cutoff - as_of > datetime.timedelta(days=1):
+        stale = f"{label}: unknown current usage (stale owner reading, {amount})"
+        return (f"{stale}. Last reading reached {limit}%: FIRED" if fired else stale), fired
+    return f"{label}: {amount} (alert at {limit}%): {'FIRED' if fired else 'quiet'}", fired
+
+
 def minutes(a, b):
     if not a or not b:
         return 0.0
@@ -486,7 +587,8 @@ def functional_week(data, start, end, explicit_date):
     return line, wire, bool(unavailable)
 
 
-def week(data, start, end, functional_since=None):
+def week(data, start, end, functional_since=None,
+         credit=(None, "supply an owner reading with --compute-credit")):
     """-> (the page's lines, the table's rows, tripwires fired, unknown daily evidence)"""
     prs, runs = data["prs"], data["runs"]
     landings = sorted((p for p in prs if start <= T(p["merged"]) < end), key=lambda p: github_instant(p["merged"]))
@@ -545,16 +647,25 @@ def week(data, start, end, functional_since=None):
             "overdue": attack and not attacked and (read_at, read_tail) >= github_instant(p["merged"], ATTACK_DUE),
             "founder": any(s == "APPROVED" and typ == "User" for s, typ, _ in p["reviews"]),
             "reverted": bool(later),
-            "revert_minutes": min((minutes(p["merged"], q["merged"]) for q in later), default=None)})
+            "revert_minutes": min((minutes(p["merged"], q["merged"]) for q in later), default=None),
+            "lines_added": p.get("lines_added"), "lines_removed": p.get("lines_removed"),
+            "files_added": p.get("files_added"), "files_removed": p.get("files_removed")})
     in_week = [r for r in runs if start <= T(r["created"]) < end]
     total_min = sum(m for r in in_week for _, m in cost[r["id"]])
     stray_min = sum(m for r in in_week if owner[r["id"]] is None for _, m in cost[r["id"]])
     n = len(rows)
     num = lambda x, d=1: "n/a" if x is None else f"{x:,.{d}f}"
     deferred = data.get("expected_failure_counts", {}).get(end.date().isoformat(), "unavailable in saved data")
+
+    def change_total(field):
+        counts = [r[field] for r in rows]
+        return "n/a" if None in counts else f"{sum(counts):,}"
+
     L = [f"THE ROAD, WEEK {start.date()} to {(end - datetime.timedelta(days=1)).date()} (Monday to Sunday, UTC)   {data['repo']}",
-         f"from GitHub alone, read {data['read_at']}; definitions: road/weekly.py, first lines", "",
+         f"GitHub data read {data['read_at']}. Definitions in road/weekly.py.", "",
          f"landings (pull requests merged into main)      {n}",
+         f"lines added / removed                          {change_total('lines_added')} / {change_total('lines_removed')}",
+         f"files added / removed                          {change_total('files_added')} / {change_total('files_removed')}",
          f"hours from opened to merged                    median {num(med([r['hours'] for r in rows]))}   p90 {num(p90([r['hours'] for r in rows]))}",
          f"commits after opening, per landing             median {num(med([r['commits_after'] for r in rows]), 0)}   most {num(max([r['commits_after'] for r in rows], default=None), 0)}",
          f"workflow runs on the landings                  {sum(r['runs'] for r in rows)}   ({num(sum(r['runs'] for r in rows) / n if n else None)} a landing)",
@@ -602,16 +713,23 @@ def week(data, start, end, functional_since=None):
         wires.append((what, count, 0, None))
         if details:
             L.append(f"  {details}")
-    fired = 0
+    credit_line, credit_fired = compute_credit_tripwire(credit, start, end, read_at)
+    L.append(credit_line)
+    fired = int(credit_fired)
     L += ["", "TRIPWIRES (fires when over its limit)"]
     for i, (what, value, limit, empty) in enumerate(wires, 1):
         state = f"not evaluated: {empty}" if value is None else ("FIRED" if value > limit else "quiet")
         fired += state == "FIRED"
         L.append(f"  {i}. {what}: {num(value, 2) if isinstance(value, float) else value if value is not None else '-'} (limit {limit}): {state}")
-    L += ["", f"THE COSTLIEST LANDINGS ({min(n, 12)} of {n})   pull request  hours  commits after  runs  runner-min  marks"]
+    L += ["", f"THE COSTLIEST LANDINGS ({min(n, 12)} of {n})   pull request  hours  commits after  runs  runner-min"
+          "  lines added  lines removed  files added  files removed  marks"]
     for r in sorted(rows, key=lambda r: -r["runner_min"])[:12]:
         marks = "".join(k for k, f in (("S", "suite"), ("A", "attack"), ("F", "founder"), ("N", "overdue"), ("R", "reverted")) if r[f]) or "-"
-        L.append(f"  #{r['number']:<6} {r['hours']:>8.1f} {r['commits_after']:>6} {r['runs']:>6} {r['runner_min']:>9.0f}   {marks}")
+        L.append(f"  #{r['number']:<6} {r['hours']:>8.1f} {r['commits_after']:>6} {r['runs']:>6} {r['runner_min']:>9.0f}"
+                 f"  {num(r['lines_added'], 0):>11}  {num(r['lines_removed'], 0):>13}"
+                 f"  {num(r['files_added'], 0):>11}  {num(r['files_removed'], 0):>13}  {marks}")
+    if n > 12:
+        L.append(f"  --out DIR writes all {n} landings to weekly-{start.date()}.tsv")
     L += ["  marks: S the new suite ran, A needed attack, F needed him, N no attack success a day after the merge, R reverted later",
           f"notes: of this week's runs, {unread} whose jobs GitHub did not show are counted by the run's own clock and {reruns} "
           f"were re-run (only the last attempt's jobs are counted); runs before {data['runs_from']} are not read"]
@@ -686,10 +804,13 @@ def self_test():
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description="Report weekly GitHub activity and the included compute credit alert.",
+                                 epilog=CREDIT_SNAPSHOT_HELP,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--end"); ap.add_argument("--days", type=int, default=7); ap.add_argument("--weeks", type=int, default=1)
     ap.add_argument("--out"); ap.add_argument("--data"); ap.add_argument("--from", dest="source")
     ap.add_argument("--functional-since", type=datetime.date.fromisoformat, metavar="YYYY-MM-DD")
+    ap.add_argument("--compute-credit", metavar="FILE", help="include the billing owner's account-wide reading")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
@@ -728,10 +849,11 @@ def main(argv=None):
         return 2
     any_fired = 0
     unknown_daily_evidence = False
+    credit = read_compute_credit(a.compute_credit)
     for i in range(a.weeks - 1, -1, -1):
         start, stop = end - (i + 1) * span, end - i * span
         try:
-            lines, rows, fired, unknown = week(data, start, stop, functional_since)
+            lines, rows, fired, unknown = week(data, start, stop, functional_since, credit)
         except ValueError as error:
             print(f"weekly.py: {error}", file=sys.stderr)
             return 2

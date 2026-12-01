@@ -4,9 +4,11 @@ import hashlib
 import gzip
 import io
 import json
+import os
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -31,6 +33,31 @@ class ImageRecipeTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory(dir=Path.cwd())
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
+
+    def test_filesystem_preflight_verifies_the_imported_utf8_path(self):
+        def execute(*args, **kwargs):
+            if "-d" in args:
+                with tarfile.open(args[-2]) as archive:
+                    member, = archive.getmembers()
+                    self.assertFalse(member.name.isascii())
+                    self.assertEqual((member.uid, member.gid, member.mode), (1000, 1000, 0o600))
+                self.assertEqual(args[:3], ("/usr/bin/env", "LC_ALL=C.UTF-8", "mke2fs"))
+                stat_path.append("stat /" + member.name)
+            elif args[0] == "debugfs":
+                self.assertEqual(args[2], stat_path[0])
+                return subprocess.CompletedProcess(args, 0, stdout="Mode:  0600   User: 1000   Group: 1000")
+            else:
+                self.assertEqual(args[:2], ("e2fsck", "-fn"))
+
+        stat_path = []
+        recipe.filesystem_preflight(self.folder, execute)
+        self.assertEqual(list(self.folder.iterdir()), [])
+
+    @unittest.skipUnless(sys.platform == "linux" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted",
+                         "requires the hosted Ubuntu fast job's libarchive-enabled e2fsprogs")
+    def test_hosted_linux_round_trips_a_utf8_guest_path_in_ext4(self):
+        recipe.filesystem_preflight(self.folder)
+        self.assertEqual(list(self.folder.iterdir()), [])
 
     def test_libatomic_is_requested_only_for_the_node_workload(self):
         for kind in ("guest", "workload"):
