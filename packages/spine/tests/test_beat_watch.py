@@ -41,6 +41,20 @@ def fixture_config(state, socket_path):
                             max_attempts=4, alert_unavailable=True))
 
 
+def journal_rows(state_dir, seconds):
+    """An observer's SQLite journal (a file in the test's own folder, not the
+    spine database), read in one statement: its identity and every event, with
+    a lock wait of `seconds`."""
+    path = (Path(state_dir) / 'journal.sqlite').resolve()
+    conn = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, isolation_level=None,
+                           timeout=max(seconds, 0.001))
+    try:
+        return conn.execute('SELECT (SELECT data FROM identity), (SELECT json_group_array('
+                            'json_array(sequence, kind, data)) FROM events)').fetchone()
+    finally:
+        conn.close()
+
+
 class ProcessFixture:
     def setUp(self):
         self.children = []
@@ -114,20 +128,13 @@ class ProcessFixture:
     def recorded(self, seconds, state):
         """The journal as export materializes it, read in one statement, so the
         read lock is held for one step and never across parsing."""
-        path = (Path(self.config['state_dir']) / 'journal.sqlite').resolve()
-        conn = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, isolation_level=None,
-                               timeout=max(seconds, 0.001))
         try:
-            identity, rows = conn.execute(
-                'SELECT (SELECT data FROM identity), (SELECT json_group_array('
-                'json_array(sequence, kind, data)) FROM events)').fetchone()
+            identity, rows = journal_rows(self.config['state_dir'], seconds)
         except sqlite3.OperationalError as exc:
             if 'locked' not in str(exc):
                 raise
             self.fail('finite observation budget elapsed before %s: the journal stayed locked (%s)'
                       % (state, exc))
-        finally:
-            conn.close()
         events = sorted((dict(sequence=n, kind=k, data=json.loads(d)) for n, k, d in json.loads(rows)),
                         key=lambda event: event['sequence'])
         return json.loads(canonical(materialize(json.loads(identity), events)))
