@@ -140,8 +140,8 @@ from packages.spine.notify.cascade import plan_channels
 # a second thing that can drift from what the approver actually signed.
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
-    NOTICE_IN_FORCE, NOTICE_OPEN_FOR_HANDOFF, NOTICE_UNEXPIRED, EpochStale,
-    claim_for_send, proceed_to_wire, verify_hold_epoch)
+    CAP_ADMITS, NOTICE_IN_FORCE, NOTICE_OPEN_FOR_HANDOFF, NOTICE_UNEXPIRED,
+    EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch)
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
@@ -266,11 +266,24 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     (`dispatch.NOTICE_OPEN_FOR_HANDOFF`). So the expiry sweeper and a wire
     handoff are serialized: either the handoff lands first and its row is
     `sending` when the notice ends, or the end lands first and nothing more
-    is handed to a wire."""
+    is handed to a wire.
+
+    **AND THE CAP RIDES IT TOO (#1100 part A; DD-023).** The same move lands
+    only while E9.2's cap admits the audience the notice's approval signed
+    (`dispatch.CAP_ADMITS`, the fence's own rule), so a cap an operator
+    lowers in the middle of a fan-out stops the next person's send and the
+    rest stay `queued`, as a freeze leaves them; `verify_hold_epoch` refuses
+    their resume until the cap admits the send again. The leg is its own
+    fragment, beside the freeze legs and never inside them (the console's
+    "Sends" posture lifts that literal out of this file), and its refusal
+    names the cap (`CAP_STOPPED`), never the freeze."""
     stamp = "%(clock)s" if send_clock is not None else "now()"
     since, read_attempts = observed_attempt or (None, None)
-    freeze_legs = ""
+    freeze_legs = cap_leg = ""
     if to == "sending":
+        cap_leg = (" AND EXISTS (SELECT 1 FROM spine.notices n "
+                   "WHERE n.tenant_id = %(t)s AND n.notice_id = %(n)s "
+                   "AND " + CAP_ADMITS + ")")
         freeze_legs = (
             " AND NOT COALESCE((SELECT (p.value->>'frozen')::boolean "
             "FROM spine.send_policy p "
@@ -310,6 +323,8 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                  " WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
                  "AND state = %(expect)s").replace("{stamp}", stamp)
                 + freeze_legs
+                # #1100 part A: and by the cap its approval was signed under.
+                + cap_leg
                 # THE HANDOFF IS FENCED BY ITS NOTICE (#483): under the
                 # parent lock taken above, the row moves to `sending` only
                 # while its own notice has not ended and its expiry has not
@@ -337,6 +352,15 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                     still = cur.fetchone()
                     if still and still[0] == "queued":
                         from packages.spine.notify.dispatch import EpochStale
+                        # #1100 part A: the cap names itself; every other
+                        # stop keeps the sentence it had.
+                        cur.execute("SELECT " + CAP_ADMITS + " FROM "
+                                    "spine.notices n WHERE n.tenant_id = %s "
+                                    "AND n.notice_id = %s",
+                                    (tenant_id, notice_id))
+                        admits = cur.fetchone()
+                        if admits is not None and admits[0] is False:
+                            raise EpochStale(CAP_STOPPED)
                         raise EpochStale(
                             "the send FREEZE engaged mid-loop: this and "
                             "every remaining recipient stays honestly "
@@ -664,6 +688,17 @@ NOT_ATTEMPTED_PAST_BOUND = ("not attempted: the provider could not be reached "
 HANDOFF_CLOSED = ("the notice ended or reached its own expiry (#483) before "
                   "this row's turn: no wire was asked and nothing was handed "
                   "over; its end withdraws the queued rows")
+
+
+#: THE REFUSAL A ROW'S HAND-OVER EARNS when E9.2's cap no longer admits the
+#: audience its notice's approval signed (#1100 part A; DD-023): the cap was
+#: lowered under the send, or its row is missing or malformed. Its own
+#: sentence, never the freeze's. No value is ever in it.
+CAP_STOPPED = ("the blast-radius cap no longer admits this send (E9.2): it "
+               "was lowered below the signed audience, or its row is missing "
+               "or malformed. This and every remaining recipient stays "
+               "honestly queued, and the send resumes only once the cap "
+               "admits it again")
 
 
 def _turn_is_open(conn, *, tenant_id, notice_id) -> None:
