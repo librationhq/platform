@@ -44,11 +44,16 @@
 // rows that render the same text read the same (issue 1128): the twins below
 // are allowed to share, and nothing here tells them apart.
 //
-// Ways it can fail, each driven below: row two references row one's headline,
-// or an id is keyed by list position; a parent request's control points into
+// Ways it can fail, each driven below: row two references row one's headline;
+// an id is keyed by list position (the first row of every list dropped at
+// once: each control that stands keeps its ids), or by a field rows share
+// (two live notices on one audience slot; two cards' audiences, each from 0,
+// in one document); a parent request's control points into
 // its folded child; one identity shown on two screens (one card on Dispatch and
 // Holds, one notice in the case room and in Holds, a page whose subject is a
-// Holds task) yields one id twice; after an act lands and the re-read drops
+// Holds task) yields one id twice; an exempt control rendered by a changed
+// component (the overlay row's acts, the assign form, Cancel) gains a name or
+// a description; after an act lands and the re-read drops
 // that row, the next row's controls name the wrong row; a text box labelled by
 // itself, so her typed words become its name; ages and "ack due" moving with
 // the wall clock (the time is fixed, and holds advance on fake timers switched
@@ -62,7 +67,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CardNotice } from './CaseRoom'
 import type { DispatchAssignment, DispatchFollowUp, DispatchPage, OpenDispatch } from './Dispatch'
 import type { Escalation } from './Escalations'
-import { HOLD_MS } from './Holds'
+import { HOLD_MS, Holds } from './Holds'
 import type { CardHolds } from './Holds'
 import type { Quarantined } from './Quarantine'
 import { router } from '../router'
@@ -216,8 +221,10 @@ function cardHolds(): CardHolds {
     card_id: CARD, overlay: 'contact_attempted',
     live_overlays: ['contact_attempted', 'engaged'],
     unserved: [{ audience_idx: 0, status: 'unserved' }, { audience_idx: 1, status: 'unserved' }],
+    // two live notices on ONE audience slot: an id keyed by the slot, not
+    // the notice, would repeat
     in_flight: [{ notice_id: LIVE_1, audience_idx: 2, state: 'notice_active' },
-                { notice_id: LIVE_2, audience_idx: 3, state: 'notice_active' }],
+                { notice_id: LIVE_2, audience_idx: 2, state: 'notice_active' }],
     open_tasks: [{ task_id: TASK_1, kind: 'waiting_card', opened_at: AT },
                  { task_id: TASK_2, kind: 'waiting_card', opened_at: AT }],
     correction_holds: [], rest_holds: [], sms_only: true, attempt_open: true,
@@ -285,17 +292,24 @@ function world(who: typeof SHIELD = SHIELD) {
 
 const RECORD_REQUESTS = 'section[aria-label="Record requests"]'
 
+/** Mount the shell over the world, and wait until each screen shows the first
+ *  row its read serves (and every request, for a shield seat). */
 async function open(w: ReturnType<typeof world>) {
   window.history.replaceState({}, '', `/console?card=${CARD}`)
   router.update({ history: createMemoryHistory({ initialEntries: ['/console'] }) })
   const view = render(<RouterProvider router={router} />)
+  const r = w.reads
+  const articles = r.requests.requests.reduce((n, q) => n + 1 + (q.folded as unknown[]).length, 0)
   await waitFor(() => {
-    for (const id of [`walk-${ESC_1}`, `put-${Q_1}`, `manual-outcome-${PAGE_1}`,
-                      `reseat-${THEIRS_2}`, `hold-task-${TASK_2}`, `why-${DRAFT_1}`]) {
+    for (const id of [`walk-${r.escalations[0].task_id}`, `put-${r.quarantined[0].quarantine_id}`,
+                      `manual-outcome-${r.dispatch.pages[0].page_id}`,
+                      `reseat-${r.dispatch.assignments[r.dispatch.assignments.length - 1].assignment_id}`,
+                      `hold-task-${r.holds.open_tasks[r.holds.open_tasks.length - 1].task_id}`,
+                      `why-${DRAFT_1}`]) {
       expect(document.querySelector(`[id="${id}"]`), id).toBeTruthy()
     }
     if (w.who.handle === SHIELD.handle) {
-      expect(document.querySelectorAll(`${RECORD_REQUESTS} article`)).toHaveLength(4)
+      expect(document.querySelectorAll(`${RECORD_REQUESTS} article`)).toHaveLength(articles)
     }
   }, { timeout: 10000 })
   return view
@@ -447,8 +461,9 @@ const KINDS: Kind[] = [
  *  when the control was read (`undefined`: no element has that id). */
 type Entry = Heard & { label: string; exempt: string | null; row: Element | null; kind: Kind | null
   refs: Array<[string, Element | null | undefined]>
-  /** as main has it: no `aria-labelledby`, and a hold described by its
-   *  weight-note alone */
+  /** as main has it: no `aria-labelledby`; a hold has no id of its own and
+   *  is described by its weight-note alone; any other control has no
+   *  `aria-describedby` */
   asOnMain: boolean
   /** a box named by itself or by an element holding it: testing library's
    *  computation then falls back to the box's own label, where a browser
@@ -482,9 +497,10 @@ function entries(room: Room, heard: Heard[]): Entry[] {
              selfNamed: (h.el.getAttribute('aria-labelledby') || '').split(/\s+/)
                .map((id) => (id === '' ? null : document.getElementById(id)))
                .some((t) => t !== null && t.contains(h.el)),
-             asOnMain: !h.el.hasAttribute('aria-labelledby') && (!h.el.classList.contains('signhold')
-               || (refs(h.el).length === 1
-                   && document.getElementById(refs(h.el)[0])!.classList.contains('wnote'))) }
+             asOnMain: !h.el.hasAttribute('aria-labelledby') && (h.el.classList.contains('signhold')
+               ? !h.el.hasAttribute('id') && refs(h.el).length === 1
+                 && document.getElementById(refs(h.el)[0])!.classList.contains('wnote')
+               : !h.el.hasAttribute('aria-describedby')) }
   })
 }
 
@@ -585,8 +601,8 @@ function ready() {
     const value = [...(s as HTMLSelectElement).options].map((o) => o.value).filter(Boolean)[0]
     fireEvent.change(s, { target: { value } })
   }
-  for (const id of [PAGE_1, PAGE_2]) {
-    fireEvent.change(document.querySelector(`[id="manual-outcome-${id}"]`)!, { target: { value: 'reached' } })
+  for (const s of document.querySelectorAll('select[id^="manual-outcome-"]')) {
+    fireEvent.change(s, { target: { value: 'reached' } })
   }
 }
 
@@ -665,6 +681,101 @@ describe('issue 1090: every control in a row is named by the row it acts on', ()
     const kinds = new Set(all.filter((e) => e.kind !== null).map((e) => e.kind!.kind))
     expect([...kinds].sort()).toEqual(
       KINDS.filter((k) => k.acts && !k.shield).map((k) => k.kind).sort())
+  }, 60000)
+
+  it('a row keeps its own ids when an earlier row leaves: the first row of every list '
+     + 'dropped at once, each control that stands keeps its id and its references', async () => {
+    // A control is matched across the two readings by its role, name and
+    // description; a pair that reads alike (the twins) is not matched. The
+    // second reading is a fresh mount, so React's own `useId` ids (on main
+    // already: a record request's weight-notes, the ledger cutoff), which a
+    // mounted row keeps, are read as one class; every other id must be equal.
+    const useId = (v: string | null) => (v || '').split(/\s+/)
+      .map((t) => (/^_r_/.test(t) ? '<useId>' : t)).join(' ')
+    const wiring = (all: Entry[]) => {
+      const by = new Map<string, Array<{ kind: string | null; wired: string; what: string }>>()
+      for (const e of all) {
+        const k = `${e.role}|${e.name}|${e.description}`
+        by.set(k, [...(by.get(k) || []), { kind: e.kind && e.kind.kind, what: what(e),
+          wired: ['id', 'aria-labelledby', 'aria-describedby']
+            .map((a) => `${a}=${useId(e.el.getAttribute(a))}`).join(' ') }])
+      }
+      return new Map([...by].filter(([, es]) => es.length === 1).map(([k, [e]]) => [k, e]))
+    }
+    const w = world()
+    await open(w)
+    ready()
+    const before = table({ shield: true })
+    expect(before.failures).toEqual([])
+    const was = wiring(before.all)
+    cleanup()
+    const r = w.reads
+    const firsts = new Set([r.dispatch.assignments.find((a) => a.assignee_ref === SHIELD.handle)!,
+      r.dispatch.assignments.find((a) => a.assignee_ref !== SHIELD.handle)!])
+    w.reads = { ...r,
+      escalations: r.escalations.slice(1), quarantined: r.quarantined.slice(1),
+      dispatch: { pages: r.dispatch.pages.slice(1), follow_ups: r.dispatch.follow_ups.slice(1),
+                  assignments: r.dispatch.assignments.filter((a) => !firsts.has(a)) },
+      requests: { ...r.requests, requests: r.requests.requests.slice(1),
+                  floods: r.requests.floods.slice(1) },
+      holds: { ...r.holds, unserved: r.holds.unserved.slice(1),
+               in_flight: r.holds.in_flight.slice(1), open_tasks: r.holds.open_tasks.slice(1) } }
+    await open(w)
+    ready()
+    const after = table({ shield: true, min: 1 })
+    expect(after.failures).toEqual([])
+    const moved: string[] = []
+    const matched = new Set<string>()
+    for (const [k, now] of wiring(after.all)) {
+      const then = was.get(k)
+      if (then === undefined) continue
+      if (now.kind !== null) matched.add(now.kind)
+      if (then.wired !== now.wired) moved.push(`${now.what}: was ${then.wired}, now ${now.wired}`)
+    }
+    expect(moved).toEqual([])
+    // the comparison read a standing row of every kind with an act
+    expect([...matched].sort()).toEqual(KINDS.filter((k) => k.acts).map((k) => k.kind).sort())
+    expect(w.posts).toEqual([])
+  }, 60000)
+
+  it("two cards' holds in one document: no id repeats, and each control's references "
+     + 'resolve inside its own row', async () => {
+    const holdsOf = (card: string, notice: string, task: string): CardHolds => ({
+      ...cardHolds(), card_id: card,
+      in_flight: [{ notice_id: notice, audience_idx: 2, state: 'notice_active' }],
+      open_tasks: [{ task_id: task, kind: 'waiting_card', opened_at: AT }] })
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      const body = url.endsWith(`/cards/${CARD}/holds`) ? holdsOf(CARD, LIVE_1, TASK_1)
+        : url.endsWith(`/cards/${CARD_2}/holds`) ? holdsOf(CARD_2, LIVE_2, TASK_2) : null
+      return Promise.resolve(body ? json(body) : json({ detail: `this world serves no ${url}` }, 404))
+    })
+    render(<main className="console"><Holds cardId={CARD} seat={SHIELD} /><Holds cardId={CARD_2} seat={SHIELD} /></main>)
+    await waitFor(() => {
+      for (const id of [`hold-task-${TASK_1}`, `hold-task-${TASK_2}`]) {
+        expect(document.querySelector(`[id="${id}"]`), id).toBeTruthy()
+      }
+    }, { timeout: 10000 })
+    const audiences = [...document.querySelectorAll(`${HOLDS} .esc`)]
+      .filter((row) => /^audience /.test(part(row, '.escwho')))
+    expect(audiences).toHaveLength(4)
+    expect(repeatedIds()).toEqual([])
+    const astray: string[] = []
+    let read = 0
+    for (const row of document.querySelectorAll(`${HOLDS} .esc`)) {
+      if (kickerIs(row, 'emergency overlay · the hold is live')) continue
+      for (const el of row.querySelectorAll('button, input, select, textarea')) {
+        const ids = refs(el)
+        if (ids.length > 0) read += 1
+        for (const id of ids) {
+          const target = document.getElementById(id)
+          if (target === null || target.closest('.esc') !== row) astray.push(`${text(el)} ${el.id}: ${id}`)
+        }
+      }
+    }
+    expect(astray).toEqual([])
+    // both cards' audiences, notices and clocks were read: two controls each
+    expect(read).toBe(2 * (2 + 1 + 1) * 2)
   }, 60000)
 })
 
