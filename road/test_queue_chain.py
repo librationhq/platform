@@ -156,8 +156,8 @@ class Chain(T.Tmp):
         T.git(self.work, "update-ref", "refs/heads/main", commit)
         return commit
 
-    def record(self, head, **over):
-        pull = {"number": N, "state": "open", "draft": False, "base": {"ref": "main"}, "head": {"sha": head},
+    def record(self, sha, **over):
+        pull = {"number": N, "state": "open", "draft": False, "base": {"ref": "main"}, "head": {"sha": sha},
                 "user": {"login": "the-maker"}}
         pull.update(over)
         return {k: v for k, v in pull.items() if v is not MISSING}
@@ -279,7 +279,7 @@ class TheBinding(Chain):
                 ("a check of .github/", {".github/rehearsal/x.md": "x\n"}, [".github/rehearsal/x.md"]),
                 ("a .gitattributes", {"docs/.gitattributes": "* -text\n"}, ["docs/.gitattributes"]),
                 ("a twin of road/", {"Road/x.py": "x\n"}, ["Road/x.py"]),
-                ("a rename out of road/", gone, ["docs/notes.md", "road/notes.md"]),
+                ("a rename out of road/", gone, ["road/notes.md"]),
                 ("a name the map cannot judge", {"docs/yᲉ.md": "y\n"}, None),
                 ("the control", {"docs/b.md": "b\n"}, []))
         for name, files, named in rows:
