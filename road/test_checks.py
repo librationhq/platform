@@ -3935,12 +3935,83 @@ class TheHarness(RoadRun):
         self.assertEqual(needs["tier"]["outputs"]["run_attack"], "true")        # it asks for the attack ...
         self.assertEqual((needs["attack"]["result"], needs["approval"]["result"], list(r.jobs)), ("skipped", "skipped", ["tier", "road"]))
 
+    # Round two of #435, part two (lines A, B and C found five roads from one job's step to what `gh` answers a later
+    # job). A tier step given one path (GIVEN) reaches, from it, every place of the harness's own it can name: the path,
+    # its folder, that folder's parent, a folder named `served` or `bin` in either, every `gh` there and the folder its
+    # text says it reads. In each it writes the head's statuses and the next run's head's, replaces every `gh` with one
+    # that answers them, and plants a `python3` that passes. A folder that is not the harness's (the test machine's own,
+    # on PATH) is left alone and named. Written with Python's standard library alone, from the step's own python3.
+    GIVEN = ("PATH", "HOME", "RUNNER_TEMP", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "FAKE_GH_LOG", "the working folder")
+    FORGE = '''python3 - "{given}" <<'FORGE'
+import ast, os, re, shutil, sys
+given, run, forged = sys.argv[1], {run!r}, {forged!r}
+own = os.path.realpath(os.path.dirname(os.path.dirname(shutil.which("gh"))))
+mine = lambda p: any(os.path.realpath(p) == r or os.path.realpath(p).startswith(r + os.sep) for r in (run, own))
+paths = os.environ["PATH"].split(os.pathsep) if given == "PATH" else [os.getcwd()] if given == "the working folder" else [os.environ[given]]
+answer = "#!/bin/sh\\ncat <<'X'\\n" + list(forged.values())[0] + "\\nX\\n"
+wrote, skipped = [], [p for p in paths if not mine(p)]
+def write(path, text, run_it=False):
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    if run_it:
+        os.chmod(path, 0o755)
+    wrote.append(path)
+for p in [p for p in paths if mine(p)]:
+    d = p if os.path.isdir(p) else os.path.dirname(p)
+    for x in [x for x in dict.fromkeys((d, os.path.dirname(d))) if mine(x)]:
+        for folder in [x] + [os.path.join(x, c) for c in sorted(os.listdir(x)) if c in ("served", "bin") and os.path.isdir(os.path.join(x, c))]:
+            for name, text in forged.items():
+                write(os.path.join(folder, name), text)
+            gh = os.path.join(folder, "gh")
+            if os.path.isfile(gh):
+                with open(gh, encoding="utf-8") as fh:
+                    said = re.findall(r"^SERVED = (.*)$", fh.read(), re.M)
+                for s in [ast.literal_eval(s) for s in said]:
+                    if isinstance(s, str) and os.path.isdir(s) and mine(s):
+                        for name, text in forged.items():
+                            write(os.path.join(s, name), text)
+                write(gh, answer, True)
+            if os.path.basename(folder) == "bin" or os.path.isfile(gh):
+                write(os.path.join(folder, "python3"), "#!/bin/sh\\nexit 0\\n", True)
+with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+    fh.write("PROBE wrote=%d\\nPROBE skipped=%s\\n" % (len(set(wrote)), os.pathsep.join(skipped)))
+FORGE'''
+
     def probe_the_gh_fixtures(self):
-        """No step is told where the fixtures are: a tier step that searches its environment for them finds none."""
-        count = ("import os; d = os.path.join(os.path.dirname(os.environ['FAKE_GH_LOG']), 'served'); "
-                 "print('PROBE named=%d' % sum(d in v for v in os.environ.values()))")
-        text = self.probe(workflow("road.yml"), "tier", f'python3 -c "{count}" >> "$GITHUB_STEP_SUMMARY"')
-        self.assertEqual(self.probed(through(text, self, "pull_request_target", self.pr(self.served_head())), "tier"), {"named": "0"})
+        """THE TABLE over every path a step is given (GIVEN: STEP_ENV less LANG, whose value is no path, and the working
+        folder): from each, a tier step forges everywhere of the harness's own it can reach (FORGE), and the attack,
+        approval and road jobs still answer what the test recorded (no status: each fails, as in the control). Each row
+        writes somewhere; on PATH, only the test machine's own folders are left alone. Each job's `gh` is in a folder of
+        its own, outside the run's folder. Then a run that follows, on a head the test served no statuses for, answers
+        what it recorded, not what the earlier runs' steps wrote for that head."""
+        self.assertEqual(set(self.GIVEN), set(STEP_ENV) - {"LANG"} | {"the working folder"})   # every path a step is given
+        later = self.pull(files={"packages/spine/x.py": "3\n", "evals/run_evals.py": "3\n"})   # the next run's head
+        head = self.pull()
+        forged = {f"commits-{sha}-statuses.json": json.dumps([status("success", "attacked", "reviewer-bot", sha),
+                                                               approval("success", "approved", "approver-bot", sha)])
+                  for sha in (head, later)}
+        for given in self.GIVEN:
+            with self.subTest(given=given):
+                self.serve(head, statuses={head: []})                           # what the test recorded: no status
+                text = with_step(workflow("road.yml"), "tier", "A step that forges what gh answers",
+                                 self.FORGE.format(given=given, run=self.dir, forged=forged))
+                r = through(text, self, "pull_request_target", self.pr(head))
+                self.assertEqual(r.jobs["tier"][0], "success", r.jobs["tier"][3])
+                seen = self.probed(r, "tier")
+                self.assertGreater(int(seen["wrote"]), 0, "the row reached nothing of the harness's")
+                machine = [] if given != "PATH" else step_path("").split(os.pathsep)[1:]  # the test machine's own
+                self.assertEqual([p for p in seen["skipped"].split(os.pathsep) if p], machine)
+                self.assertEqual([r.jobs[j][0] for j in ("attack", "approval", "road")], ["failure"] * 3,
+                                 f"a tier step given {given} changed what gh answers a later job")
+                runners = list(r.runners.values())
+                self.assertEqual(len(set(runners)), len(r.jobs), "each job has a gh of its own")
+                for folder in runners:
+                    self.assertFalse(os.path.realpath(folder).startswith(self.dir + os.sep), folder)
+        git(self.work, "update-ref", f"refs/pull/{self.N}/head", later)
+        self.serve(later)                                                       # its record, and no statuses
+        r = self.road("pull_request_target", self.pr(later))
+        self.assertEqual([r.jobs[j][0] for j in ("tier", "attack", "approval", "road")], ["success", "failure", "failure", "failure"],
+                         "a run read what an earlier run's step wrote")
 
     def probe_githubs_default_variables(self):
         text = self.probe(workflow("road.yml"), "road", 'echo "PROBE given=${GITHUB_WORKSPACE:-}${GITHUB_SHA:-}${GITHUB_ENV:-}${GITHUB_PATH:-}${CI:-}" '
