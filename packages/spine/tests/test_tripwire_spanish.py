@@ -6,7 +6,9 @@ P1, a Spanish entry is left out of the tag set, or a new entry (#451) is
 never classified; P2, the Spanish pattern loses an entry's boundary class
 ("gasket" is not Spanish, "xgas" is: ruling 14) or is built from the whole
 lexicon; P3, the shared expression changes the danger pattern, and with
-it who is treated as in danger.
+it who is treated as in danger. Lexicon v1.19 (#1068's fourth change,
+DD-026) enters a grammar; P1 classifies its entries by the hand-written
+words below.
 """
 import pathlib
 import re
@@ -96,6 +98,83 @@ _REVIEWED_NOT_SPANISH = frozenset({
     "we're in danger", 'my life is in danger', "my life's in danger",
 })
 
+#: Issue 1068's fourth change (DD-026, lexicon v1.19): someone will kill,
+#: hurt or threaten the sender. Its entries are a grammar, so they are
+#: classified as one: the words below are written out by hand from the
+#: decision, never read from the product, and `_v119` builds the entries
+#: from them. A word the product adds or drops is classified by nobody
+#: until it is written here. `test_a_threat_against_the_sender_is_held`
+#: reads these same words.
+V119_ES_PRONOUNS = ("me", "nos")
+V119_ES_AUXILIARIES = (
+    "va a", "van a", "vas a", "va", "van", "quiere", "quieren", "quería",
+    "querían", "quiso", "quisieron", "intenta", "intentan", "intentó",
+    "intentaron", "trata de", "tratan de", "trató de", "trataron de",
+    "está por", "están por", "iba a", "iban a", "amenaza con", "amenazan con",
+    "amenazó con", "amenazaron con", "vuelve a", "volvió a", "va a volver a",
+    "puede", "pueden", "podría", "podrían")
+V119_ES_ACTS = ("matar", "hacer daño", "lastimar", "pegar", "golpear",
+                "apuñalar", "acuchillar", "disparar", "balear", "ahorcar",
+                "estrangular", "quitar la vida", "violar")
+#: the act whose entries are sexual-violence entries
+V119_ES_RAPE = "violar"
+#: the pronoun-last forms an earlier version already holds, not entered twice
+V119_ES_HELD_BEFORE = ("matarme", "hacerme daño", "quitarme la vida",
+                       "ahorcarme", "violarme", "me quiere hacer daño",
+                       "me quieren hacer daño")
+V119_ES_FINITE = ("me peg", "me golpe", "me lastim", "me apuñal",
+                  "me acuchill", "me estrangul", "me mata", "me mató",
+                  "me hizo daño", "me hicieron daño", "me está pegando",
+                  "me están pegando",
+                  "me está golpeando", "me están golpeando",
+                  "me está matando", "me están matando", "me hace daño",
+                  "me hacen daño")
+V119_ES_NAMED = ("me amenaz", "nos amenaz")
+V119_ES_THREATENERS = ("te voy a", "te vamos a")
+V119_EN_AUXILIARIES = ("going to", "gonna", "wanna", "wants to", "want to",
+                       "trying to", "tried to", "will", "ll", "would", "d",
+                       "threatened to", "threatening to", "about to")
+V119_EN_ACTS = ("kill", "murder", "hurt", "hit", "beat", "punch", "stab",
+                "shoot", "strangle", "choke", "attack")
+V119_EN_OBJECTS = ("me", "us")
+V119_EN_FINITE = ("stabbed me", "strangled me", "punched me", "attacked me",
+                  "beat me up", "hit me", "hitting me", "beating me",
+                  "hurt me", "hurting me")
+V119_EN_KILLING_SUBJECTS = ("he's", "he is", "hes", "she's", "she is",
+                            "they're", "they are", "theyre", "someone is")
+V119_EN_NAMED = ("threatened me", "threatening me", "threatened us")
+V119_EN_THREATENERS = ("i'm going to", "im going to", "i'm gonna",
+                       "im gonna", "i will", "we're going to", "we will")
+
+
+def _enclitic(act, pronoun):
+    """The pronoun on the act's verb: "hacer daño" -> "hacerme daño"."""
+    verb, _, rest = act.partition(" ")
+    return (verb + pronoun + " " + rest).strip()
+
+
+def v119():
+    """(Spanish entries, of which the rape threats; English entries), as the
+    decision builds them, from the hand-written words above."""
+    es = ({f"{p} {a} {act}" for p in V119_ES_PRONOUNS
+           for a in V119_ES_AUXILIARIES for act in V119_ES_ACTS}
+          | {_enclitic(act, p) for p in V119_ES_PRONOUNS
+             for act in V119_ES_ACTS}
+          | {f"{t} {act}" for t in V119_ES_THREATENERS for act in V119_ES_ACTS}
+          | set(V119_ES_FINITE) | set(V119_ES_NAMED)) - set(V119_ES_HELD_BEFORE)
+    rape = {e for e in es if e.endswith(V119_ES_RAPE)
+            or e.startswith(V119_ES_RAPE)}
+    en = ({f"{a} {act} {o}" for a in V119_EN_AUXILIARIES
+           for act in V119_EN_ACTS for o in V119_EN_OBJECTS}
+          | {f"{t} {act} you" for t in V119_EN_THREATENERS
+             for act in V119_EN_ACTS}
+          | {f"{s} killing me" for s in V119_EN_KILLING_SUBJECTS}
+          | set(V119_EN_FINITE) | set(V119_EN_NAMED))
+    return frozenset(es), frozenset(rape), frozenset(en)
+
+
+_V119_SPANISH, _V119_RAPE, _V119_NOT_SPANISH = v119()
+
 #: Probes beyond the entries themselves (ruling 14's boundary class).
 _PROBES = ("gasket", "xgas", "gas", "Hay olor a gas", "humor", "sangria",
            "There is smoke in the hall", "Huele a humo en el pasillo",
@@ -111,25 +190,34 @@ class SpanishEntriesAreClassified(unittest.TestCase):
     def test_P1_every_lexicon_entry_is_classified_once_and_the_tag_set_is_the_reviewed_Spanish(self):
         self.assertEqual(len(_REVIEWED_SPANISH), 72, "FIXTURE: the literal")
         self.assertEqual(len(_REVIEWED_NOT_SPANISH), 174, "FIXTURE: the literal")
-        self.assertEqual(_REVIEWED_SPANISH & _REVIEWED_NOT_SPANISH, frozenset(),
+        self.assertEqual((len(_V119_SPANISH), len(_V119_RAPE),
+                          len(_V119_NOT_SPANISH)), (949, 71, 407),
+                         "FIXTURE: v1.19's grammar")
+        self.assertEqual((_REVIEWED_SPANISH | _REVIEWED_NOT_SPANISH)
+                         & (_V119_SPANISH | _V119_NOT_SPANISH), frozenset(),
+                         "a v1.19 entry is an entry the lexicon already held")
+        spanish = _REVIEWED_SPANISH | _V119_SPANISH
+        other = _REVIEWED_NOT_SPANISH | _V119_NOT_SPANISH
+        self.assertEqual(spanish & other, frozenset(),
                          "an entry is classified both ways")
-        self.assertEqual(_REVIEWED_SPANISH | _REVIEWED_NOT_SPANISH,
+        self.assertEqual(spanish | other,
                          set(_lexicon()),
                          "a lexicon entry is added or removed and nobody "
-                         "classified it: put it in one of the two literals")
+                         "classified it: put it in one of the two literals, "
+                         "or in v1.19's grammar")
         self.assertEqual(getattr(tripwire, "_SPANISH", frozenset()),
-                         _REVIEWED_SPANISH,
+                         spanish,
                          "the product's tag set is not the reviewed Spanish")
 
     def test_P2_the_Spanish_pattern_keeps_each_entrys_boundary_and_only_the_Spanish(self):
         self.assertTrue(hasattr(tripwire, "spanish_entry_hit"),
                         "nothing tells a Spanish entry's hit apart")
-        for e in sorted(_REVIEWED_SPANISH):
+        for e in sorted(_REVIEWED_SPANISH | _V119_SPANISH):
             with self.subTest(entry=e):
                 self.assertTrue(tripwire.tripwire_hit(e))
                 self.assertTrue(tripwire.spanish_entry_hit(e),
                                 "a Spanish entry does not bring the Spanish")
-        for e in sorted(_REVIEWED_NOT_SPANISH):
+        for e in sorted(_REVIEWED_NOT_SPANISH | _V119_NOT_SPANISH):
             with self.subTest(entry=e):
                 self.assertFalse(tripwire.spanish_entry_hit(e),
                                  "an entry that is not Spanish brings it")

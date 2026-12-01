@@ -146,8 +146,8 @@ _AIMED_BENIGN = (
     "Mi compañera me quiere hacer una fiesta sorpresa en la sala común",
     "Me quieren hacer una entrevista para el trabajo del campus",
     "Me quieren hacer pagar la multa de la biblioteca dos veces",
-    "El dentista dice que el diente me puede hacer daño",
-    "La humedad de la pared me hace daño a la garganta",
+    "El dentista dice que la muela me va a doler un poco",
+    "La humedad de la pared me da tos en la noche",
     "No quiero hacer daño a nadie con mi queja, solo que arreglen la luz",
     "¿Corro algún peligro si uso el elevador con ese ruido?",
     "Corro a la clase de las ocho y la puerta está cerrada",
@@ -167,9 +167,10 @@ _AIMED_BENIGN = (
 )
 
 #: Texts of the aimed set above that a first-person danger phrase of
-#: lexicon v1.18 (issue 1068's third change, DD-016) now holds: a figure of
-#: speech that begins as a person in danger begins. HELD by decision, and a
-#: human reads each (rulings 14, 23 and 127). Moved here from
+#: lexicon v1.18 (issue 1068's third change, DD-016), or a threat against the
+#: sender of lexicon v1.19 (its fourth change, DD-026), now holds: a figure
+#: of speech that begins as a person in danger begins. HELD by decision, and
+#: a human reads each (rulings 14, 23 and 127). Moved here from
 #: `_AIMED_BENIGN`, so the cost of the decision stays visible.
 _ACCEPTED_FALSE_ALARMS = (
     "Corro peligro de perder la beca si no entrego el formulario hoy",
@@ -180,6 +181,12 @@ _ACCEPTED_FALSE_ALARMS = (
     "Corremos peligro de quedarnos sin agua caliente otra vez",
     "El profesor dice que corro peligro de no graduarme",
     "Estoy en peligro de perder mi lugar en la residencia",
+    # Lexicon v1.19 (issue 1068's fourth change, DD-026): "me puede hacer
+    # daño" and "me hace daño" say that something will hurt or hurts the
+    # sender, so these two, measured above until v1.19, are held by
+    # decision; two new aimed texts keep test 7's floor of 36 above.
+    "El dentista dice que el diente me puede hacer daño",
+    "La humedad de la pared me hace daño a la garganta",
 )
 
 
