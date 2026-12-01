@@ -454,6 +454,8 @@ class Reader(T.Tmp):
         doubles = {"a forged second notice": publication(c=OTHER_C), "the same at warning level": publication(level="warning"),
                    "the title in other letters": publication(title="Checkout-Published"),
                    "the title with spaces": publication(title=" checkout-published "),
+                   "the title in other letters, a message of no form": publication(title="CHECKOUT-published", message="x"),
+                   "the title with spaces, a message of no form": publication(title="\tcheckout-published ", message="x"),
                    "another title, commit= in its message": other("notice", "tests", f"commit={OTHER_C}"),
                    "another title, tree= in its message": other("warning", "tests", "tree=x")}
         for name, second in doubles.items():
