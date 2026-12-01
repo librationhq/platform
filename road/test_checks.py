@@ -2785,8 +2785,8 @@ def exactly_its_keys(text):
     return tree
 
 
-# #1114 (D14 of #435): the fixture's folder is baked into the harness's own `gh` by RoadRun.setUp (SERVED, written above
-# this text), never given to a step: a step cannot change what `gh` answers a later job.
+# #1114 (D14 of #435, round two): each job's own `gh`, written by RoadRun.road as the job starts (SERVED, above this text,
+# is that job's own folder of answers, written then from the harness's memory): a step changes only its own job's.
 FAKE_GH = '''import json, os, re, sys
 args = sys.argv[1:]
 with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as fh:
@@ -3273,7 +3273,8 @@ class RoadRun(Tmp):
     the whole history, which may fetch by id later; any other is a clone at depth 1 of main alone, whose remote is then
     made unreachable. Each `run:` step is written to a file in RUNNER_TEMP and run as `bash -e <file>`, GitHub's command
     for a step that names no shell, in an environment of STEP_ENV and the step's own `env:` alone (a fresh, empty HOME).
-    A `gh` of the test's own, first on PATH, serves fixtures, records every call and refuses every write. setup-python
+    A `gh` of the test's own, first on PATH, serves fixtures, records every call and refuses every write: each job's is
+    its own, written with its answers from the harness's memory as the job starts, outside the run's folder. setup-python
     is a no-op: steps run under the test's python3. Not modelled: the Python version, `sparse-checkout` (the work tree
     is whole), `fetch-depth: 0` beyond "the whole history", GitHub's expression functions beyond `expression`'s."""
     N = 7
@@ -3289,9 +3290,11 @@ class RoadRun(Tmp):
         shutil.copytree(road, os.path.join(self.work, "road"))
         commit(self.work, "the road (#1)")
         self.base = commit(self.work, "main moves after the cut (#2)", **{"docs/a.md": "a\n"})
-        self.served, self.bin = os.path.join(self.dir, "served"), os.path.join(self.dir, "bin")
-        os.makedirs(self.served); put(self.bin, "gh", f"#!{sys.executable}\nSERVED = {self.served!r}\n" + FAKE_GH)
-        os.chmod(os.path.join(self.bin, "gh"), 0o755)
+        self.answers = {}       # what `gh` answers, by fixture name (`serve`): held here, in memory, never read from a file
+        self.served = os.path.join(self.dir, "served")  # a copy of the answers for a person reading a run: never read back
+        os.makedirs(self.served)
+        self.bin = tempfile.mkdtemp(prefix="road-programs-")  # programs a test puts first on PATH (a spy), outside the run's
+        self.addCleanup(shutil.rmtree, self.bin, True)        # folder: read into memory when each run starts
         self.overlay = {}       # {path: text} written over each job's checkout once it is made (an identity mode, a program)
         self.after_step = None  # f(job, step index, checkout), called after each `run:` step that ran
 
@@ -3308,9 +3311,11 @@ class RoadRun(Tmp):
         and commits' statuses."""
         pull = {"number": self.N, "state": "open", "base": {"ref": "main"}, "head": {"sha": sha}, "user": {"login": login},
                 **record}
-        put(self.served, f"pulls-{self.N}.json", json.dumps({k: v for k, v in pull.items() if v is not None}))
-        for sha, listed in dict(statuses).items():
-            put(self.served, f"commits-{sha}-statuses.json", json.dumps(listed))
+        answers = {f"pulls-{self.N}.json": json.dumps({k: v for k, v in pull.items() if v is not None}),
+                   **{f"commits-{sha}-statuses.json": json.dumps(listed) for sha, listed in dict(statuses).items()}}
+        for name, text in answers.items():
+            self.answers[name] = text
+            put(self.served, name, text)
 
     def pr(self, head, login="the-maker"):
         """GitHub's pull_request_target event of pull request N at `head`: `base.sha` is the cut, where it left main."""
@@ -3343,7 +3348,27 @@ class RoadRun(Tmp):
         tip = git(origin, "rev-parse", "refs/heads/main")
         log = put(self.dir, "gh-calls.log")
         ctx = {"github": {"event_name": event_name, "event": event, "repository": "o/r", "token": "fictional-token"}, "needs": {}}
-        ran, refs, raw, here_of = {}, {}, {}, {}
+        ran, refs, raw, here_of, runners = {}, {}, {}, {}, {}
+        answers, programs = dict(self.answers), {}  # read once, before any step runs; nothing a step writes is read back
+        for name in sorted(os.listdir(self.bin)):
+            with open(os.path.join(self.bin, name), "rb") as fh:
+                programs[name] = fh.read()
+
+        def runner(name):
+            """The job's own `gh`, what it answers and the test's programs, written from memory as the job starts into a
+            folder made then, outside the run's folder: no step of an earlier job was given a path into it, and a step of
+            this one reaches only its own job's (on GitHub a step may change its own runner). -> its PATH folder."""
+            folder = runners[name] = tempfile.mkdtemp(prefix=f"road-{name}-")
+            self.addCleanup(shutil.rmtree, folder, True)
+            bin_, served = os.path.join(folder, "bin"), os.path.join(folder, "served")
+            os.makedirs(bin_); os.makedirs(served)
+            for fixture, text in answers.items():
+                put(served, fixture, text)
+            for program, data in {**programs, "gh": f"#!{sys.executable}\nSERVED = {served!r}\n{FAKE_GH}".encode()}.items():
+                with open(os.path.join(bin_, program), "wb") as fh:
+                    fh.write(data)
+                os.chmod(os.path.join(bin_, program), 0o755)
+            return bin_
 
         def checkout(name, step):
             keeps = (step.get("with") or {}).get("persist-credentials") != "false"
@@ -3364,7 +3389,7 @@ class RoadRun(Tmp):
         def job(name):
             # a job starts in an empty folder of the run, as GitHub's in its empty workspace; its checkout replaces it
             here, said, out_log, result, ctx["steps"] = tempfile.mkdtemp(dir=self.dir), [], [], "success", {}
-            temp, raw[name] = tempfile.mkdtemp(dir=self.dir), []
+            temp, raw[name], gh_dir = tempfile.mkdtemp(dir=self.dir), [], runner(name)
             for n, f in enumerate(found[name]["steps"]):
                 if f.get("uses", "").startswith("actions/checkout@"):
                     here = here_of[name] = checkout(name, f)
@@ -3373,7 +3398,7 @@ class RoadRun(Tmp):
                     continue
                 out, summary = put(temp, "out"), put(temp, "summary")
                 given = {k: text_of(v, ctx, k) for k, v in (f.get("env") or {}).items()}
-                env = {"PATH": step_path(self.bin), "HOME": tempfile.mkdtemp(dir=self.dir), "RUNNER_TEMP": temp,
+                env = {"PATH": step_path(gh_dir), "HOME": tempfile.mkdtemp(dir=self.dir), "RUNNER_TEMP": temp,
                        "GITHUB_OUTPUT": out, "GITHUB_STEP_SUMMARY": summary, "LANG": "C.UTF-8",
                        "FAKE_GH_LOG": log, **given}
                 assert set(env) - set(given) == set(STEP_ENV), sorted(env)
@@ -3402,7 +3427,7 @@ class RoadRun(Tmp):
         with open(log, encoding="utf-8") as fh:
             calls = [json.loads(l) if l.startswith("[") else l.strip() for l in fh]
         after = {j: (git(h, "for-each-ref"), git(h, "ls-files", "-s")) for j, h in here_of.items()}
-        return types.SimpleNamespace(jobs=ran, refs=refs, calls=calls, raw=raw, here=here_of, after=after)
+        return types.SimpleNamespace(jobs=ran, refs=refs, calls=calls, raw=raw, here=here_of, after=after, runners=runners)
 
 
 REFUSED = "refused"
@@ -3734,7 +3759,7 @@ class TheHarness(RoadRun):
         seen = {m.group(1): m.group(2) for m in (re.fullmatch(r'declare -x ([A-Za-z_][A-Za-z0-9_]*)(?:="(.*)")?', l) for l in listed)}
         self.assertEqual(len(seen), len(listed), listed)
         self.assertEqual(set(seen), set(STEP_ENV) | set(BASH_OWN))              # the list, whole
-        self.assertEqual((seen["PATH"], seen["LANG"]), (step_path(self.bin), "C.UTF-8"))
+        self.assertEqual((seen["PATH"], seen["LANG"]), (step_path(os.path.join(r.runners["road"], "bin")), "C.UTF-8"))
         rest = summary.split("END\n", 1)[1].split("### ", 1)[0].splitlines()   # the second step's, before the verdict's
         self.assertEqual((len(rest), rest[0][:5], rest[-1]), (2, "HOME=", sys.version), summary)  # `ls -A` of HOME: nothing
         homes = (seen["HOME"], rest[0].split("=", 1)[1])
@@ -3802,8 +3827,8 @@ class TheHarness(RoadRun):
          "probe_home"),
         ("the temporary folder", "RUNNER_TEMP emptied for each job; the runner's own /tmp", "RUNNER_TEMP fresh for each job; no TMPDIR",
          "witnessed (/tmp is the test machine's, shared by the harness's jobs: not modelled)", "probe_the_temporary_folder"),
-        ("PATH", "the runner image's PATH, GitHub's own `gh`", "the harness's `gh`, then the folders of the test's python3, git, bash",
-         "witnessed (a program in those folders that the image lacks: not modelled)", "probe_path"),
+        ("PATH", "the runner image's PATH, GitHub's own `gh`", "the job's own `gh` (and a test's own programs), then the folders "
+         "of the test's python3, git, bash", "witnessed (a program in those folders that the image lacks: not modelled)", "probe_path"),
         ("a skipped job's result and outputs", "`skipped`, no outputs", "`skipped`, no outputs", "witnessed", "probe_a_skipped_job"),
         ("a failed job's result and outputs", "`failure`, the outputs its steps wrote; the jobs that need it skipped",
          "the same", "witnessed", "probe_a_failed_job"),
@@ -3813,8 +3838,13 @@ class TheHarness(RoadRun):
         ("the harness's `gh` call log (FAKE_GH_LOG)", "nothing: a job cannot read another job's API calls",
          "a file of the run every step can read and write: the road job can read the other jobs' calls",
          "not modelled (given on purpose, so that a planted program shows itself)", None),
-        ("the harness's `gh` fixtures", "the API answers what was recorded; no step can change it",
-         "a folder baked into the harness's `gh`, named to no step", "witnessed", "probe_the_gh_fixtures"),
+        ("the harness's `gh`, its fixtures, and a test's own programs on PATH", "the API answers what was recorded; no step "
+         "can change it", "for each job, written as it starts from the harness's memory into a folder of its own made then, "
+         "outside the run's folder: a step reaches its own job's only", "witnessed", "probe_the_gh_fixtures"),
+        ("what a step leaves on the test machine: a process still running, a file outside the run's and the jobs' folders "
+         "(the machine's python3, git and bash, and their libraries, among them)", "a fresh runner for each job: nothing of "
+         "an earlier job's survives it", "the test's own user on the test's own machine: a later job may meet what a step "
+         "left there", "not modelled (only a fresh machine for each job would match GitHub)", None),
         ("the network", "the runner's internet", "whatever the test machine allows", "not modelled", None),
     )
 
@@ -3915,7 +3945,7 @@ class TheHarness(RoadRun):
             text = self.probe(workflow("road.yml"), "road", 'echo "PROBE gh=$(command -v gh)" >> "$GITHUB_STEP_SUMMARY"\n'
                               'if command -v road-sentinel > /dev/null; then echo "PROBE sentinel=found" >> "$GITHUB_STEP_SUMMARY"; fi')
             r = through(text, self, "pull_request_target", self.pr(self.served_head()))
-        self.assertEqual(self.probed(r, "road"), {"gh": os.path.join(self.bin, "gh")})
+        self.assertEqual(self.probed(r, "road"), {"gh": os.path.join(r.runners["road"], "bin", "gh")})
 
     def probe_a_skipped_job(self):
         head = self.served_head(files={"docs/b.md": "b\n"})                         # documents only: attack and approval not asked
@@ -4021,7 +4051,7 @@ FORGE'''
     def test_W53_everything_a_step_can_read_or_reach_is_what_github_gives_it_or_a_named_limit(self):
         """#1114's cure round: one row for each thing a step can read or reach; each row with a probe is witnessed on its
         own run of the harness, from a fresh fixture."""
-        self.assertEqual(len(self.FAMILY), 15)
+        self.assertEqual(len(self.FAMILY), 16)
         for thing, _github, _harness, verdict, probe in self.FAMILY:
             if probe is None:
                 self.assertTrue(verdict.startswith("not modelled"), thing)
