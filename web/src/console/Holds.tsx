@@ -807,7 +807,7 @@ function TaskRow(
         {/* issue 844: each refused notice and the seat that holds the
             follow-up, raw and in mono beside the task id, with no words —
             their sentences are not seated. */}
-        {(t.refused ?? []).map((r) => (
+        {t.refused?.map((r) => (
           <span key={`${r.notice_id} ${r.code}`}>
             {' · '}<span className="mono">{r.notice_id}</span>
             {' '}<span className="mono">{r.code}</span>
