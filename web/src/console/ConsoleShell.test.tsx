@@ -1469,6 +1469,7 @@ function focusIs(): string {
   const at = document.activeElement
   if (!at || at === document.body) return 'nowhere'
   if (at.matches('.signin button')) return 'the button'
+  if (at.matches('.signin #op-handle')) return 'the handle field'
   if (at.matches('.signin [role="status"]')) return `the sentence: ${at.textContent}`
   if (at.matches('.signin [role="alert"]')) return 'the ended alert'
   if (at.matches('a[href^="tel:"]')) return `the telephone link ${at.getAttribute('href')}`
@@ -1779,5 +1780,281 @@ describe('attack on issue 1111: witnesses that pass on the head', () => {
     await answered(world, 1)
     expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
       said: [['status', GATEWAY, 0]], controls: FORM, focus: 'the button' })
+  })
+})
+
+
+// ============================================================================
+// ISSUE 1111, ROUND TWO — the cure of the two findings above.
+// ============================================================================
+/** Every code point of one Unicode class, read from the engine's own property
+ *  tables: all of them in the Basic Multilingual Plane, and the first and last
+ *  of each supplementary plane that has any (the supplementary planes hold
+ *  hundreds of thousands of unassigned and private-use points). `within`
+ *  narrows to one block's range. */
+function membersOf(property: RegExp, within: [number, number] = [0, 0x10ffff]): number[] {
+  const out: number[] = []
+  for (let plane = 0; plane <= 16; plane++) {
+    const lo = Math.max(plane * 0x10000, within[0])
+    const hi = Math.min(plane * 0x10000 + 0xffff, within[1])
+    const found: number[] = []
+    for (let cp = lo; cp <= hi; cp++) {
+      if (property.test(String.fromCodePoint(cp))) found.push(cp)
+    }
+    if (plane === 0) out.push(...found)
+    else if (found.length) out.push(found[0], found[found.length - 1])
+  }
+  return out
+}
+/** One string of code points. Surrogates are placed LOW first, so no high one
+ *  is ever followed by a low one and every surrogate stays alone. */
+function stringOf(points: number[]): string {
+  const lone = (cp: number) => cp >= 0xd800 && cp <= 0xdfff
+  const lows = points.filter((cp) => cp >= 0xdc00 && cp <= 0xdfff)
+  const highs = points.filter((cp) => cp >= 0xd800 && cp <= 0xdbff)
+  return [...lows, ...highs].map((cp) => String.fromCharCode(cp)).join('')
+    + points.filter((cp) => !lone(cp)).map((cp) => String.fromCodePoint(cp)).join('')
+}
+const DI = /\p{Default_Ignorable_Code_Point}/u
+/** The kinds of "no words", each read from Unicode's own properties: one row
+ *  per general category that puts nothing on the page by itself, the
+ *  default-ignorables block by block, every default-ignorable, and mixtures. */
+const NO_WORDS: [string, number[]][] = [
+  ['every control (Cc)', membersOf(/\p{Cc}/u)],
+  ['every format character (Cf)', membersOf(/\p{Cf}/u)],
+  ['every unassigned code point (Cn)', membersOf(/\p{Cn}/u)],
+  ['every private-use code point (Co)', membersOf(/\p{Co}/u)],
+  ['every surrogate, each alone (Cs)', membersOf(/\p{Cs}/u)],
+  ['every space separator (Zs)', membersOf(/\p{Zs}/u)],
+  ['every line separator (Zl)', membersOf(/\p{Zl}/u)],
+  ['every paragraph separator (Zp)', membersOf(/\p{Zp}/u)],
+  ['every nonspacing mark, alone (Mn)', membersOf(/\p{Mn}/u)],
+  ['every spacing mark, alone (Mc)', membersOf(/\p{Mc}/u)],
+  ['every enclosing mark, alone (Me)', membersOf(/\p{Me}/u)],
+  ['default-ignorables of Combining Diacritical Marks', membersOf(DI, [0x0300, 0x036f])],
+  ['default-ignorables of Hangul Jamo', membersOf(DI, [0x1100, 0x11ff])],
+  ['default-ignorables of Khmer', membersOf(DI, [0x1780, 0x17ff])],
+  ['default-ignorables of Mongolian', membersOf(DI, [0x1800, 0x18af])],
+  ['default-ignorables of General Punctuation', membersOf(DI, [0x2000, 0x206f])],
+  ['default-ignorables of Hangul Compatibility Jamo', membersOf(DI, [0x3130, 0x318f])],
+  ['default-ignorables of Variation Selectors', membersOf(DI, [0xfe00, 0xfe0f])],
+  ['default-ignorables of Arabic Presentation Forms-B', membersOf(DI, [0xfe70, 0xfeff])],
+  ['default-ignorables of Halfwidth and Fullwidth Forms', membersOf(DI, [0xff00, 0xffef])],
+  ['default-ignorables of Tags', membersOf(DI, [0xe0000, 0xe007f])],
+  ['default-ignorables of Variation Selectors Supplement', membersOf(DI, [0xe0100, 0xe01ef])],
+  ['every default-ignorable', membersOf(DI)],
+  ['a mark on a Hangul filler', [0x3164, 0x0301]],
+  ['one of each kind, mixed', [0x0007, 0x200b, 0x0378, 0xe000, 0xdc00, 0x3000, 0x2028,
+    0x2029, 0x0301, 0x0903, 0x20dd, 0x3164, 0xfe0f, 0x115f, 0xffa0, 0x034f]],
+  ['spaces, fillers and selectors, as a server might pad them',
+   [0x20, 0x3164, 0x20, 0xfe0f, 0x034f, 0xa0, 0x2060, 0x3000]],
+]
+
+describe('issue 1111, round two — a detail of nothing that shows is no sentence', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it('every kind of "no words" is read from the properties, and none is empty', () => {
+    expect(NO_WORDS.filter(([, points]) => points.length === 0).map(([kind]) => kind))
+      .toEqual([])
+    expect(new Set(NO_WORDS.map(([kind]) => kind)).size).toBe(NO_WORDS.length)
+  })
+
+  it.each(NO_WORDS.flatMap(([kind, points]) =>
+    [503, 429].map((status) => [`${status}, ${kind}`, status, stringOf(points)] as const)))(
+    '%s: the generic failure, and the form stays', async (_row, status, detail) => {
+      const world = signInWorld([() => Promise.resolve(jsonResponse({ detail }, status))])
+      await at('/console')
+      await signIn()
+      await answered(world, 1)
+      expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+        said: [['status', NOT_SENT, 0]], controls: FORM, focus: 'the button' })
+    })
+
+  // The other side of the line: words among the invisibles are still said.
+  const WORDED = 'the fictional door is closed​ — café ㅤstaff, see the administrator️'
+  it.each([
+    [503, [], sentence(WORDED)],
+    [429, FORM, 'the button'],
+  ] as const)('%s with words among marks and ignorables: those words are said', async (status, controls, focus) => {
+    const world = signInWorld([() => Promise.resolve(jsonResponse({ detail: WORDED }, status))])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', WORDED, 0]], controls, focus })
+  })
+})
+
+/** She comes back to the tab: the window's focus, then the document visible. */
+async function backToTheTab() {
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await act(async () => {})
+}
+const LATCH_503 = () => Promise.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503))
+
+describe('issue 1111, round two — the closed door is asked again when she comes back', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it('the door still closed: coming back sends nothing, her press is told again and closed again',
+     async () => {
+    const world = signInWorld([LATCH_503, LATCH_503])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect(focusIs()).toBe(sentence(LATCH_REFUSAL))
+    const before = world.calls.length
+    await backToTheTab()
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs(),
+             sent: world.calls.length - before })
+      .toEqual({ said: [], controls: FORM, focus: 'the handle field', sent: 0 })
+    await backToTheTab()
+    expect(world.calls.length - before).toBe(0)
+    await signIn()
+    await answered(world, 2)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', LATCH_REFUSAL, 0]], controls: [], focus: sentence(LATCH_REFUSAL) })
+    const again = world.calls.length
+    await backToTheTab()
+    expect(signInControls()).toEqual(FORM)
+    expect(world.calls.length - again).toBe(0)
+    expect(world.calls.filter((u) => u.endsWith('/session/login'))).toHaveLength(2)
+    expect(whoamis(world)).toBe(1)
+  })
+
+  it('the door opened while she was away: her press signs her in', async () => {
+    const world = signInWorld([LATCH_503, () => Promise.resolve(jsonResponse(OPERATOR))])
+    const view = await at('/console')
+    await signIn()
+    await answered(world, 1)
+    await backToTheTab()
+    await signIn()
+    await answered(world, 2)
+    await waitFor(() => expect(view.container.querySelector('.console .mast .meta')!
+      .textContent).toBe(OPERATOR.seat))
+    expect(document.querySelector('.signin')).toBeNull()
+    expect(whoamis(world)).toBe(2)
+  })
+
+  it.each([
+    ['on the sentence, in the card', () => screen.getByRole('status').focus(), 'the handle field'],
+    ['nowhere', () => (document.activeElement as HTMLElement | null)?.blur(), 'the handle field'],
+    ['on the safety line\'s telephone link',
+     () => screen.getByRole('note', { name: 'Emergency guidance' })
+       .querySelector<HTMLAnchorElement>('a[href="tel:555-0199"]')!.focus(),
+     'the telephone link tel:555-0199'],
+  ] as const)('her focus %s when she comes back: it ends where the row says',
+                async (_where, put, focus) => {
+    const world = signInWorld([LATCH_503])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    put()
+    await backToTheTab()
+    expect({ controls: signInControls(), focus: focusIs() }).toEqual({ controls: FORM, focus })
+  })
+
+  it('leaving the tab (the document hidden) reopens nothing', async () => {
+    const world = signInWorld([LATCH_503])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    const was = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    try {
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect({ said: refusals(), controls: signInControls() })
+        .toEqual({ said: [['status', LATCH_REFUSAL, 0]], controls: [] })
+    } finally {
+      if (was) Object.defineProperty(document, 'visibilityState', was)
+      else delete (document as unknown as Record<string, unknown>).visibilityState
+    }
+  })
+
+  it.each([
+    ['a 429 with a sentence', () => Promise.resolve(jsonResponse({ detail: SLOWED }, 429)),
+     [['status', SLOWED, 0]], FORM],
+    ['a 401', () => Promise.resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
+     [['status', ANTI_ORACLE, 0]], FORM],
+    ['a 500 with a text body', () => Promise.resolve(new Response('Internal Server Error', { status: 500 })),
+     [['status', NOT_SENT, 0]], FORM],
+    ['a 410 with the server\'s sentence', () => Promise.resolve(jsonResponse({ detail: RETIREMENT }, 410)),
+     [['status', RETIREMENT, 0]], CROSSING],
+  ] as const)('%s: coming back to the tab changes nothing and sends nothing',
+              async (_row, answer, said, controls) => {
+    const world = signInWorld([answer])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    const focus = focusIs()
+    const before = world.calls.length
+    await backToTheTab()
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs(),
+             sent: world.calls.length - before })
+      .toEqual({ said, controls, focus, sent: 0 })
+  })
+
+  /** The `focus` and `visibilitychange` listeners standing on the window and
+   *  the document: every add since this call, less the matching removes. */
+  function listenerCount() {
+    const targets = [window, document].map((on) =>
+      [vi.spyOn(on, 'addEventListener'), vi.spyOn(on, 'removeEventListener')] as const)
+    const standing = (type: string) => targets.reduce((n, [add, remove]) => {
+      const removed = remove.mock.calls.filter(([t]) => t === type).map(([, fn]) => fn)
+      return n + add.mock.calls.filter(([t]) => t === type).filter(([, fn]) => {
+        const at = removed.indexOf(fn)
+        if (at !== -1) removed.splice(at, 1)
+        return at === -1
+      }).length
+    }, 0)
+    return () => ({ focus: standing('focus'), visibilitychange: standing('visibilitychange') })
+  }
+
+  it('no listener outlives a closed card: removed on reopening, on unmount, and once she is in',
+     async () => {
+    const count = listenerCount()
+    const world = signInWorld([LATCH_503, LATCH_503, () => Promise.resolve(jsonResponse(OPERATOR))])
+    const view = await at('/console')
+    const resting = count()
+    await signIn()
+    await answered(world, 1)
+    const closedOnce = count()
+    await backToTheTab()
+    const reopened = count()
+    await signIn()
+    await answered(world, 2)
+    const closedTwice = count()
+    await backToTheTab()
+    await signIn()
+    await answered(world, 3)
+    await waitFor(() => expect(view.container.querySelector('.console .mast .meta')!
+      .textContent).toBe(OPERATOR.seat))
+    const seated = count()
+    view.unmount()
+    const gone = count()
+    expect({ resting, closedOnce, reopened, closedTwice, seated, gone }).toEqual({
+      resting,
+      closedOnce: { focus: resting.focus + 1, visibilitychange: resting.visibilitychange + 1 },
+      reopened: resting,
+      closedTwice: { focus: resting.focus + 1, visibilitychange: resting.visibilitychange + 1 },
+      // the shell's own pair for a seated session, and nothing of the card's
+      seated: { focus: resting.focus + 1, visibilitychange: resting.visibilitychange + 1 },
+      gone: { focus: 0, visibilitychange: 0 },
+    })
+  })
+
+  it('a card closed and then unmounted leaves no listener behind', async () => {
+    const count = listenerCount()
+    const world = signInWorld([LATCH_503])
+    const view = await at('/console')
+    const resting = count()
+    await signIn()
+    await answered(world, 1)
+    expect(count()).toEqual(
+      { focus: resting.focus + 1, visibilitychange: resting.visibilitychange + 1 })
+    view.unmount()
+    expect(count()).toEqual({ focus: 0, visibilitychange: 0 })
   })
 })
