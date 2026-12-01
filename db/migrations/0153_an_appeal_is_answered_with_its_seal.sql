@@ -119,20 +119,23 @@ DECLARE
     acts_unmatched bigint;
 BEGIN
     PERFORM pg_catalog.set_config('row_security', 'off', true);
-    SELECT count(*) INTO rows_unmatched
-      FROM spine.appeals a
-     WHERE a.state = 'answered'
-       AND NOT spine.an_answer_has_its_one_seal(a.tenant_id, a.appeal_id);
-    SELECT count(*) INTO acts_unmatched
-      FROM spine.event_staging s
-     WHERE s.literal = 'appeal.answered'
-       AND NOT EXISTS (
-           SELECT 1 FROM spine.appeals a
-            WHERE a.tenant_id = s.tenant_id
-              AND a.appeal_id::text = s.payload->>'appeal_id'
-              AND a.state = 'answered'
-              AND spine.an_answer_has_its_one_seal(a.tenant_id,
-                                                   a.appeal_id));
+    rows_unmatched := (
+        SELECT count(*)
+          FROM spine.appeals a
+         WHERE a.state = 'answered'
+           AND NOT spine.an_answer_has_its_one_seal(a.tenant_id,
+                                                    a.appeal_id));
+    acts_unmatched := (
+        SELECT count(*)
+          FROM spine.event_staging s
+         WHERE s.literal = 'appeal.answered'
+           AND NOT EXISTS (
+               SELECT 1 FROM spine.appeals a
+                WHERE a.tenant_id = s.tenant_id
+                  AND a.appeal_id::text = s.payload->>'appeal_id'
+                  AND a.state = 'answered'
+                  AND spine.an_answer_has_its_one_seal(a.tenant_id,
+                                                       a.appeal_id)));
     IF rows_unmatched > 0 OR acts_unmatched > 0 THEN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = format(
             '0153 does not apply over these records: %s answered appeals '
