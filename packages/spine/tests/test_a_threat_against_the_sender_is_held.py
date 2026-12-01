@@ -235,7 +235,7 @@ def _es_phone_forms(sentence):
             "Estoy en Cedar Hall y " + sentence + " ahora",
             sentence.replace(" ", "  "), sentence.replace(" ", "\n", 1),
             up + up[-1] * 3, sentence.replace("ñ", "n"), _plain(sentence),
-            sentence.replace(" ", " "))
+            sentence.replace(" ", "\u00a0"))
 
 
 def _en_phone_forms(sentence):
@@ -957,7 +957,7 @@ _HELDOUT = (
     ('es', 'me va ha matar'),
     ('es', 'me va amatar'),
     ('es', 'ME VA A MATARRR'),
-    ('es', 'me va a ma​tar'),
+    ('es', 'me va a ma\u200btar'),
     ('es', 'mi ex me ba a pegar'),
     ('es', 'Me escribió: te mato'),
     ('es', 'Me mandó un mensaje: te voy a partir la cara'),
@@ -1436,20 +1436,25 @@ class AThreatRule(unittest.TestCase):
             {t: tripwire.tripwire_hit(t) for t in (
                 "KILL MERRR", "he hit meeee", "ME VA A MATARRR",
                 "me va amatar", "me va apagar la luz",
-                "me va a ma​tar", "me va a ma‌tar",
-                "me va a ma‍tar", "me va a ma⁠tar",
-                "me va a ma­tar", "me va a ma﻿tar",
-                "he hit​ me", "the ma​tar file is open")},
+                "me va a ma\u200btar", "me va a ma\u200ctar",
+                "me va a ma\u200dtar", "me va a ma\u2060tar",
+                "me va a ma\u00adtar", "me va a ma\ufefftar",
+                "he hit\u200b me", "the ma\u200btar file is open",
+                "he will kill4me", "me2 va a matar", "me_va_a_matar")},
             {"KILL MERRR": True, "he hit meeee": True,
              "ME VA A MATARRR": True, "me va amatar": True,
              "me va apagar la luz": False,
-             "me va a ma​tar": True, "me va a ma‌tar": True,
-             "me va a ma‍tar": True, "me va a ma⁠tar": True,
-             "me va a ma­tar": True, "me va a ma﻿tar": True,
-             "he hit​ me": True, "the ma​tar file is open": False})
+             "me va a ma\u200btar": True, "me va a ma\u200ctar": True,
+             "me va a ma\u200dtar": True, "me va a ma\u2060tar": True,
+             "me va a ma\u00adtar": True, "me va a ma\ufefftar": True,
+             "he hit\u200b me": True, "the ma\u200btar file is open": False,
+             # one reading of a word, `_TOKEN`'s: a run of letters and
+             # digits is one word, and "_" parts two
+             "he will kill4me": False, "me2 va a matar": False,
+             "me_va_a_matar": True})
         self.assertEqual(
-            [unicodedata.category(c) for c in "​‌‍⁠"
-             "­﻿"], ["Cf"] * 6, "FIXTURE: format characters")
+            [unicodedata.category(c) for c in "\u200b\u200c\u200d\u2060"
+             "\u00ad\ufeff"], ["Cf"] * 6, "FIXTURE: format characters")
 
     def test_9_one_text_is_never_answered_with_anothers_verdict_across_calls_or_threads(self):  # noqa: E501
         pairs = [("me va a matar", True), ("me va a llamar", False),
