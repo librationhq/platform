@@ -288,12 +288,14 @@ def tier_flags(repo, base, head, tree=None, *, require_probe_enrollment=False):
     compared, nothing is checked out. Trust is read at `base` itself (the caller names main's tip), not at the
     merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout whose
     test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
-    if require_probe_enrollment:
+    try:
         base, head, start = _span(repo, base, head)
+    except Exception as e:  # could not compute: the full weight
+        return dict(FULL), {"line": f"the tier could not be computed ({type(e).__name__}: {e}): "
+                                    "the change carries the full weight", "reasons": {}}
+    if require_probe_enrollment:
         _require_probe_enrollment(repo, base, head, start)
     try:
-        if not require_probe_enrollment:
-            base, head, start = _span(repo, base, head)
         done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--base", start, "--head", head,
                                "--trust-at", base, *(["--tree", os.path.abspath(tree)] if tree else [])],
                               cwd=repo, capture_output=True, text=True)

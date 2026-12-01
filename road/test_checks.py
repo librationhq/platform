@@ -1895,6 +1895,7 @@ class PortablePathAdoption(Tmp):
         scan.assert_not_called()
 
     def test_unavailable_inventory_stops_test_source_discovery(self):
+        git(self.dir, "init", "-q", "-b", "main")
         stdout = io.StringIO()
         with patch.object(fast, "change", side_effect=RuntimeError("Git could not list the changed tracked files")), \
                 patch.object(fast.suite, "oracle_rows", side_effect=AssertionError("read test inputs")) as read, \
@@ -1904,6 +1905,7 @@ class PortablePathAdoption(Tmp):
         read.assert_not_called()
 
     def test_blocking_inventory_stops_before_candidate_reads(self):
+        git(self.dir, "init", "-q", "-b", "main")
         changes = [("M", "notes/first.md"), ("A", "notes/second.md")]
         finding = [[path for _status, path in changes]]
         stdout = io.StringIO()
@@ -1927,6 +1929,7 @@ class PortablePathAdoption(Tmp):
             self.assertNotIn(path, output)
 
     def test_unsupported_tree_metadata_stops_test_source_discovery(self):
+        git(self.dir, "init", "-q", "-b", "main")
         name = "notes/reserved-\u0378.md"
         stdout = io.StringIO()
         with patch.object(fast, "change", return_value=("fictional-tree", [], [])), \
@@ -1940,6 +1943,7 @@ class PortablePathAdoption(Tmp):
 
     def test_a_path_over_the_bound_stops_before_test_discovery(self):
         """#747: refused at the inventory, by position, before any test input is read."""
+        git(self.dir, "init", "-q", "-b", "main")
         long = a_path_of(513)
         for label, changes, tree in (("a changed path", [("A", long)], {long}), ("the proposed tree", [], {"notes/x.md", long})):
             stdout = io.StringIO()
