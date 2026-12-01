@@ -59,7 +59,24 @@ Failure modes, each with its witness below:
 (9) the cost: a false alarm the decision accepts is let go, or is held by
     an entry older than this change rather than by the rule or its new
     entries; an aimed text the decision leaves out is held (tests 8 and 9
-    of the doors, test 12).
+    of the doors, test 12);
+(10) issue 1331 (lexicon v1.21): a threat v1.20 let go is let go again,
+    on a door or on the receiving side, or held without its own reason
+    (test 15, and the covering passes): a passive with "be" after a future
+    or modal head ("I will be killed", "I could get killed"); a contraction
+    taking two places of a window ("I'm going to get killed", with each
+    apostrophe); "so" closing a window ("I was so badly beaten"); a
+    causative ("he's gonna have me killed"); an act in straight quotes; "que"
+    after "tener" or "haber" ("te voy a tener que matar"); a Spanish passive
+    with any form of "ser" or "estar" ("estoy herida", "voy a ser
+    asesinada"); "abusar de mí"; E1 after an aside ("my ex (John) is
+    killing me") or with a person its list did not name ("my attacker is
+    killing me"); a word of a new list struck or added with no test red,
+    or a word standing in two of E1's lists (tests 4a, 4c, 4e); a person or
+    tense of a declared Spanish act not read ("te heriré"; test 16, the
+    conjugation table written here from the grammar); a quotation mark of
+    the interpreter's table read as a barrier (test 17); the cost each new
+    reading adds, not as measured (test 18).
 
 Through the public entries: `POST /webhooks/sms/inbound`, `POST /api/reports`,
 `POST /r/{receipt}`, the console's queue and reads, the intake worker's drain
@@ -432,36 +449,42 @@ _PINNED = {
         "empujar": "empuj", "abofetear": "abofete", "cachetear": "cachete",
         "arrastrar": "arrastr", "jalonear": "jalone", "patear": "pate",
         "maltratar": "maltrat", "abusar": "abus"},
-    "_THREAT_IRREGULAR_ES": {
-        "herir": (
-            "herir", "hiero", "hieres", "hiere", "hieren", "herimos", "herí",
-            "heriste", "hirió", "hirieron", "hería", "herían", "herirá",
-            "herirán", "heriría", "herirían", "herido", "herida", "heridos",
-            "heridas", "hiriendo", "hiera", "hieras", "hieran", "hiriera",
-            "hirieran"),
-        "hacer": (
-            "hacer", "hago", "haces", "hace", "hacemos", "hacen", "hice",
-            "hiciste", "hizo", "hicimos", "hicieron", "hacía", "hacías",
-            "hacían", "haré", "harás", "hará", "haremos", "harán", "haría",
-            "harías", "harían", "haga", "hagas", "hagan", "hiciera",
-            "hicieran", "hecho", "haciendo"),
-        "dar": (
-            "dar", "doy", "das", "da", "damos", "dan", "di", "diste", "dio",
-            "dimos", "dieron", "daba", "dabas", "daban", "daré", "darás",
-            "dará", "daremos", "darán", "daría", "darían", "dé", "des", "den",
-            "diera", "dieran", "dado", "dando")},
-    "_THREAT_ENDINGS_AR": (
-        "ar", "o", "as", "a", "amos", "ais", "an", "e", "aste", "asteis",
-        "aron", "aba", "abas", "abamos", "abais", "aban", "ara", "aras",
-        "aramos", "aran", "ase", "ases", "asen", "aria", "arias", "ariamos",
-        "arian", "are", "aremos", "ado", "ada", "ados", "adas", "ando"),
+    "_THREAT_IRREGULAR_ES": {"herir": ("herir", "hiero", "hieres", "hiere",
+        "hieren", "herimos", "herís", "herí", "heriste", "hirió", "hirieron",
+        "heristeis", "hería", "herías", "heríamos", "heríais", "herían",
+        "heriré", "herirás", "herirá", "heriremos", "heriréis", "herirán",
+        "heriría", "herirías", "heriríamos", "heriríais", "herirían", "herido",
+        "herida", "heridos", "heridas", "hiriendo", "hiera", "hieras",
+        "hiramos", "hiráis", "hieran", "hiriera", "hirieras", "hiriéramos",
+        "hirierais", "hirieran", "hiriese", "hirieses", "hiriésemos",
+        "hirieseis", "hiriesen", "herid"), "hacer": ("hacer", "hago", "haces",
+        "hace", "hacemos", "hacéis", "hacen", "hice", "hiciste", "hizo",
+        "hicimos", "hicisteis", "hicieron", "hacía", "hacías", "hacíamos",
+        "hacíais", "hacían", "haré", "harás", "hará", "haremos", "haréis",
+        "harán", "haría", "harías", "haríamos", "haríais", "harían", "haga",
+        "hagas", "hagamos", "hagáis", "hagan", "hiciera", "hicieras",
+        "hiciéramos", "hicierais", "hicieran", "hiciese", "hicieses",
+        "hiciésemos", "hicieseis", "hiciesen", "haz", "haced", "hecho",
+        "hecha", "hechos", "hechas", "haciendo"), "dar": ("dar", "doy", "das",
+        "da", "damos", "dais", "dan", "di", "diste", "dio", "dimos", "disteis",
+        "dieron", "daba", "dabas", "dábamos", "dabais", "daban", "daré",
+        "darás", "dará", "daremos", "daréis", "darán", "daría", "darías",
+        "daríamos", "daríais", "darían", "dé", "des", "demos", "deis", "den",
+        "diera", "dieras", "diéramos", "dierais", "dieran", "diese", "dieses",
+        "diésemos", "dieseis", "diesen", "dad", "dado", "dada", "dados",
+        "dadas", "dando")},
+    "_THREAT_ENDINGS_AR": ("ar", "o", "as", "a", "amos", "ais", "an", "e",
+        "aste", "asteis", "aron", "aba", "abas", "abamos", "abais", "aban",
+        "ara", "aras", "aramos", "arais", "aran", "ase", "ases", "asemos",
+        "aseis", "asen", "aria", "arias", "ariamos", "ariais", "arian", "are",
+        "aremos", "areis", "ad", "ado", "ada", "ados", "adas", "ando"),
     "_THREAT_ENDINGS_AR_E": ("e", "es", "emos", "eis", "en"),
-    "_THREAT_ENDINGS_IR": (
-        "ir", "o", "es", "e", "imos", "is", "en", "i", "iste", "io",
-        "isteis", "ieron", "ia", "ias", "iamos", "ian", "a", "as", "amos",
-        "an", "iera", "ieras", "ieran", "iese", "ire", "ira", "iremos",
-        "iran", "iria", "irias", "irian", "ido", "ida", "idos", "idas",
-        "iendo"),
+    "_THREAT_ENDINGS_IR": ("ir", "o", "es", "e", "imos", "is", "en", "i",
+        "iste", "io", "isteis", "ieron", "ia", "ias", "iamos", "iais", "ian",
+        "a", "as", "amos", "ais", "an", "iera", "ieras", "ieramos", "ierais",
+        "ieran", "iese", "ieses", "iesemos", "ieseis", "iesen", "ire", "ira",
+        "iras", "iremos", "ireis", "iran", "iria", "irias", "iriamos",
+        "iriais", "irian", "id", "ido", "ida", "idos", "idas", "iendo"),
     "_THREAT_PHRASES_ES": (
         ("hacer daño", "hacer", ("daño",)),
         ("dar una paliza", "dar", ("paliza",)),
@@ -473,6 +496,8 @@ _PINNED = {
         ("dar una patada", "dar", ("patada",)),
         ("dar un puñetazo", "dar", ("puñetazo",)),
         ("dar un golpe", "dar", ("golpe",))),
+    "_THREAT_ACTS_PREPOSITION_ES": (("abusar", "de"),),
+    "_THREAT_SENDER_AFTER_PREPOSITION_ES": ("mí", "nosotros", "nosotras"),
     "_THREAT_ACTS_EN": {
         "kill": ("kill", "kills", "killed", "killing", "killin"),
         "murder": ("murder", "murders", "murdered", "murdering", "murderin"),
@@ -515,32 +540,71 @@ _PINNED = {
     "_THREAT_ENCLITICS_ES": ("me", "te", "nos", "se", "lo", "la", "le",
                              "los", "las", "les"),
     "_THREAT_ATTACHING_ENDINGS_ES": ("ar", "er", "ir", "ando", "iendo"),
-    "_THREAT_PASSIVE_SUBJECTS_EN": ("i", "we", "im", "ive", "weve"),
+    "_THREAT_PASSIVE_SUBJECTS_EN": ("i", "we", "im", "ive", "weve", "ill",
+        "id"),
     "_THREAT_PASSIVE_BE_EN": ("was", "were", "got", "get", "gets",
                               "getting", "gotten", "been", "being"),
+    "_THREAT_PASSIVE_BE_AFTER_HEAD_EN": ("be",),
+    "_THREAT_BE_HEADS_EN": ("will", "ll", "ill", "would", "d", "id", "shall",
+        "should", "can", "could", "may", "might", "must", "going to", "gonna",
+        "about to"),
     "_THREAT_BARE_PARTICIPLES_EN": ("hit", "hurt", "beat", "shot"),
-    "_THREAT_PASSIVE_HEADS_ES": ("fui", "fuimos", "he sido", "hemos sido",
-                                 "estoy siendo", "estamos siendo"),
+    "_THREAT_CAUSATIVES_EN": ("have", "has", "had", "having", "get", "gets",
+        "got", "getting", "gotten"),
+    "_THREAT_PASSIVE_BE_ES": ("soy", "somos", "fui", "fuimos", "era", "éramos",
+        "seré", "seremos", "sería", "seríamos", "sea", "seamos", "fuera",
+        "fuéramos", "fuese", "fuésemos", "estoy", "estamos", "estuve",
+        "estuvimos", "estaba", "estábamos", "estaré", "estaremos", "estaría",
+        "estaríamos", "esté", "estemos", "estuviera", "estuviéramos",
+        "estuviese", "estuviésemos"),
+    "_THREAT_PASSIVE_HELPED_ES": (("sido", ("he", "hemos", "había", "habíamos",
+        "habré", "habremos", "habría", "habríamos", "haya", "hayamos",
+        "hubiera", "hubiéramos", "hubiese", "hubiésemos")), ("estado", ("he",
+        "hemos", "había", "habíamos", "habré", "habremos", "habría",
+        "habríamos", "haya", "hayamos", "hubiera", "hubiéramos", "hubiese",
+        "hubiésemos")), ("siendo", ("estoy", "estamos", "estaba", "estábamos",
+        "sigo", "seguimos", "seguía", "seguíamos")), ("ser", ("voy a",
+        "vamos a", "iba a", "íbamos a", "puedo", "podemos", "podía",
+        "podíamos", "podría", "podríamos"))),
     "_THREAT_PARTICIPLE_ENDINGS_ES": ("ado", "ada", "ados", "adas", "ido",
                                       "ida", "idos", "idas"),
-    "_THREAT_BARRIER_PUNCT": (".", ",", ";", ":", "!", "?", "¿", "¡", "(",
-                              ")", "[", "]", '"', "…", "—", "–"),
+    "_THREAT_BARRIER_PUNCT": (".", ",", ";", ":", "!", "?", "¿", "¡", "(", ")",
+        "[", "]", "…", "—", "–"),
     "_THREAT_BARRIER_WORDS_ES": ("que", "si", "porque", "cuando", "pero",
                                  "aunque", "donde"),
-    "_THREAT_BARRIER_WORDS_EN": ("when", "if", "because", "but", "so",
-                                 "can", "could", "please", "thank",
-                                 "thanks", "let"),
+    "_THREAT_BARRIER_WORDS_EN": ("when", "if", "because", "but", "can",
+        "could", "please", "thank", "thanks", "let"),
+    "_THREAT_BARRIER_LIFTED_ES": (("que", ("tener", "tengo", "tienes", "tiene",
+        "tenemos", "tenéis", "tienen", "tuve", "tuviste", "tuvo", "tuvimos",
+        "tuvieron", "tenía", "tenías", "teníamos", "tenían", "tendré",
+        "tendrás", "tendrá", "tendremos", "tendrán", "tendría", "tendrías",
+        "tendríamos", "tendrían", "tenga", "tengas", "tengamos", "tengan",
+        "tuviera", "tuvieras", "tuviéramos", "tuvieran", "tuviese", "tuviesen",
+        "teniendo", "tenido", "hay", "había", "habrá", "habría", "haya",
+        "hubo", "hubiera", "hubiese")),),
+    "_THREAT_SENTENCE_END": (".", "!", "?", "…", "¿", "¡"),
+    "_THREAT_APOSTROPHES": ("'", "’", "‘", "`", "´", "′", "＇"),
+    "_THREAT_CONTRACTION_HEADS_EN": ("i", "we", "you", "he", "she", "they",
+        "it", "that", "who", "there", "what"),
+    "_THREAT_CONTRACTION_TAILS_EN": ("m", "re", "ve", "ll", "d", "s"),
     "_THREAT_E1_FORMS_EN": ("killing", "killin", "murdering", "murderin"),
     "_THREAT_E1_BE_EN": ("is", "are", "am", "was", "were", "s", "re", "m",
-                         "im", "its", "thats", "youre", "hes", "shes",
-                         "theyre"),
-    "_THREAT_E1_PERSONS_EN": (
-        "he", "she", "they", "him", "her", "them", "hes", "shes", "theyre",
-        "someone", "somebody", "ex", "boyfriend", "girlfriend", "husband",
-        "wife", "partner", "bf", "gf", "fiance", "fiancee", "dad", "father",
-        "stepdad", "stepfather", "mom", "mother", "stepmom", "stepmother",
-        "brother", "sister", "uncle", "cousin", "roommate", "neighbor",
-        "neighbour", "man", "men", "guy", "guys", "stranger", "boss"),
+        "im", "its", "thats", "youre"),
+    "_THREAT_E1_PERSONS_EN": ("he", "she", "they", "him", "her", "them", "hes",
+        "shes", "theyre", "someone", "somebody", "ex", "exes", "boyfriend",
+        "boyfriends", "girlfriend", "girlfriends", "husband", "husbands",
+        "wife", "wives", "partner", "partners", "bf", "bfs", "gf", "gfs",
+        "fiance", "fiances", "fiancee", "fiancees", "dad", "dads", "father",
+        "fathers", "stepdad", "stepdads", "stepfather", "stepfathers", "mom",
+        "moms", "mother", "mothers", "stepmom", "stepmoms", "stepmother",
+        "stepmothers", "parent", "parents", "brother", "brothers",
+        "stepbrother", "stepbrothers", "sister", "sisters", "stepsister",
+        "stepsisters", "uncle", "uncles", "aunt", "aunts", "cousin", "cousins",
+        "roommate", "roommates", "neighbor", "neighbors", "neighbour",
+        "neighbours", "man", "men", "woman", "women", "guy", "guys", "boy",
+        "boys", "girl", "girls", "stranger", "strangers", "boss", "bosses",
+        "attacker", "attackers", "stalker", "stalkers", "intruder",
+        "intruders", "abuser", "abusers"),
 }
 
 class _Declared:
@@ -556,6 +620,37 @@ class _Declared:
 
 
 _rule = _Declared()
+
+
+def _passive_heads_es():
+    """Every head of the Spanish passive, from the product's two
+    declarations (issue 1331): each word of "ser" or "estar", then each
+    helper with the word it takes ("he sido", "voy a ser")."""
+    return list(dict.fromkeys(
+        list(_rule._THREAT_PASSIVE_BE_ES)
+        + [f"{helper} {word}" for word, helpers in
+           _rule._THREAT_PASSIVE_HELPED_ES for helper in helpers]))
+
+
+def _be_head_written(head):
+    """A head of the English passive as it follows "I": "I will", "I'll"
+    (a contraction's tail takes its apostrophe)."""
+    return ("I'" if head in _rule._THREAT_CONTRACTION_TAILS_EN
+            else "I ") + head
+
+
+def _contraction_text(head, tail, apostrophe="'"):
+    """(a text held only when head, apostrophe and tail are read as ONE
+    word of a window, its twin with a space for the apostrophe). The
+    English sender's window, or for a head that is itself a sender or a
+    forwarded word the Spanish sender's window (word order, not
+    grammar)."""
+    if head in _rule._THREAT_SENDER_EN + _rule._THREAT_FORWARDED_EN:
+        frame = "me zz zz zz {} matar"
+    else:
+        frame = "He hit zz {} me"
+    return (frame.format(head + apostrophe + tail),
+            frame.format(head + " " + tail))
 
 
 def _reasons(text):
@@ -1034,6 +1129,751 @@ _LIMITS_STATED = (
 )
 
 
+#: Issue 1331: each shape v1.20 let go, (text, the rule's whole reasons).
+#: Texts from the issue, then the same shape written otherwise.
+_MISSED_1331 = {
+    # (a) a passive with "be" after a future or modal head
+    "a": (
+        ("I will be killed",
+         (("passive", "kill", "en"),)),
+        ("We will be attacked",
+         (("passive", "attack", "en"),)),
+        ("I'm going to be killed",
+         (("passive", "kill", "en"),)),
+        ("I'm going to be assaulted",
+         (("passive", "assault", "en"),)),
+        ("I'll be killed",
+         (("passive", "kill", "en"),)),
+        ("We're gonna be shot",
+         (("passive", "shoot", "en"),)),
+        ("I'm about to be stabbed",
+         (("passive", "stab", "en"),)),
+        ("I could get killed",
+         (("passive", "kill", "en"),)),
+        ("I can get killed",
+         (("passive", "kill", "en"),)),
+        ("We could be attacked",
+         (("passive", "attack", "en"),)),
+        ("I might be raped",
+         (("passive", "rape", "en"),)),
+    ),
+    # (b) a contraction is one word of a window
+    "b": (
+        ("I'm going to get killed",
+         (("passive", "kill", "en"),)),
+        ("I'm about to get shot",
+         (("passive", "shoot", "en"),)),
+        ("We're going to get attacked",
+         (("passive", "attack", "en"),)),
+        ("I've literally just been stabbed",
+         (("passive", "stab", "en"),)),
+        ("ill get stabbed",
+         (("passive", "stab", "en"),)),
+        ("id get killed",
+         (("passive", "kill", "en"),)),
+        ("I’m going to get killed",
+         (("passive", "kill", "en"),)),
+        ("I´m going to get killed",
+         (("passive", "kill", "en"),)),
+        ("I‘m going to get killed",
+         (("passive", "kill", "en"),)),
+        ("I`m going to get killed",
+         (("passive", "kill", "en"),)),
+    ),
+    # (c) "so" does not close a window
+    "c": (
+        ("I was so badly beaten",
+         (("passive", "beat", "en"),)),
+        ("I was so badly hurt",
+         (("passive", "hurt", "en"),)),
+        ("He hit so hard my face is swollen",
+         (("sender_after", "hit", "en"),)),
+    ),
+    # (d) a causative
+    "d": (
+        ("He's gonna have me killed",
+         (("causative", "kill", "en"),)),
+        ("They're going to get me killed",
+         (("causative", "kill", "en"),)),
+        ("He said he'd have us shot",
+         (("causative", "shoot", "en"),)),
+        ("She wants to get me beaten up",
+         (("causative", "beat", "en"),)),
+    ),
+    # (e) a quotation mark is not a barrier
+    "e": (
+        ("He said he is going to \"kill\" me",
+         (("sender_after", "kill", "en"),)),
+        ("He threatened to \"hurt\" me",
+         (("sender_after", "threaten", "en"), ("sender_after", "hurt", "en"))),
+        ("I was \"attacked\" outside Cedar Hall",
+         (("passive", "attack", "en"),)),
+        ("Mi ex dijo que me iba a \"matar\"",
+         (("sender_before", "matar", "es"),)),
+        ("He said he is going to ＂kill＂ me",
+         (("sender_after", "kill", "en"),)),
+    ),
+    # (f) "que" after "tener" or "haber"
+    "f": (
+        ("Te voy a tener que matar",
+         (("forwarded_before", "matar", "es"),)),
+        ("Me va a tener que matar",
+         (("sender_before", "matar", "es"),)),
+        ("Me dijo que me tenía que matar",
+         (("sender_before", "matar", "es"),)),
+        ("Nos van a tener que matar",
+         (("sender_before", "matar", "es"),)),
+        ("Me tiene que matar",
+         (("sender_before", "matar", "es"),)),
+    ),
+    # (g) the Spanish passive with "ser" or "estar"
+    "g": (
+        ("Voy a ser asesinada",
+         (("passive", "asesinar", "es"),)),
+        ("Voy a ser violada",
+         (("passive", "violar", "es"),)),
+        ("Estaba siendo golpeada por mi ex",
+         (("passive", "golpear", "es"),)),
+        ("Había sido amenazada de muerte",
+         (("passive", "amenazar", "es"),)),
+        ("Soy maltratada por mi pareja",
+         (("passive", "maltratar", "es"),)),
+        ("Estoy herida",
+         (("passive", "herir", "es"),)),
+        ("Estamos amenazados por mi ex",
+         (("passive", "amenazar", "es"),)),
+        ("Seré golpeada si regreso",
+         (("passive", "golpear", "es"),)),
+    ),
+    # (h) every person of every simple tense
+    "h": (
+        ("Me escribió: te heriré",
+         (("forwarded_before", "herir", "es"),)),
+        ("Me escribieron: te heriremos",
+         (("forwarded_before", "herir", "es"),)),
+        ("Me escribió: te mataréis",
+         (("forwarded_before", "matar", "es"),)),
+    ),
+    # (i) the sender after "de"
+    "i": (
+        ("Mi ex va a abusar de mí",
+         (("sender_after", "abusar", "es"),)),
+        ("Mi novio está abusando de mí",
+         (("sender_after", "abusar", "es"),)),
+        ("Él abusa de mí",
+         (("sender_after", "abusar", "es"),)),
+        ("Abusaban de nosotras en la casa",
+         (("sender_after", "abusar", "es"),)),
+    ),
+    # (j) E1 after an aside, and its person words
+    "j": (
+        ("My ex (John) is killing me",
+         (("sender_after", "kill", "en"),)),
+        ("My ex, who has a knife, is killing me",
+         (("sender_after", "kill", "en"),)),
+        ("My boyfriend, please help, is killing me",
+         (("sender_after", "kill", "en"),)),
+        ("My ex — he has a knife — is killing me",
+         (("sender_after", "kill", "en"),)),
+        ("My attacker is killing me",
+         (("sender_after", "kill", "en"),)),
+        ("The stalker is killing me",
+         (("sender_after", "kill", "en"),)),
+        ("An intruder is killing me",
+         (("sender_after", "kill", "en"),)),
+        ("My abuser is killing me",
+         (("sender_after", "kill", "en"),)),
+        ("The woman next door is killing me",
+         (("sender_after", "kill", "en"),)),
+        ("My stepbrother is killing me",
+         (("sender_after", "kill", "en"),)),
+        ("My roommates are killing me, please help",
+         (("sender_after", "kill", "en"),)),
+    ),
+}
+
+#: Issue 1331, the cost: ordinary campus sentences written for the
+#: purpose, each chosen because it could trip one reading: (text, held).
+#: A held one is an accepted false alarm, named in the description.
+_COST_1331 = {
+    # (a) a passive with "be" after a future or modal head
+    "a": (
+        ("I will be hit with a late fee if I return the book tomorrow", True),
+        ("We'll be pushed to the next time slot for the lab", True),
+        ("I'm going to be dragged to the 8am lecture by my roommate", True),
+        ("I'll be kicked off the meal plan if I don't pay by Friday", True),
+        ("We are going to be beaten by the chess club again", True),
+        ("I could be pushed to the waitlist for housing", True),
+        ("We'll be hit hard by the snowstorm this weekend", True),
+        ("I'm gonna be beat after this double shift at the library", True),
+        ("We're about to be kicked out of the study room for the event", True),
+        ("I should be pushed up the list once someone drops the course", True),
+        ("I'd be hurt if they cancelled the recital", True),
+        ("We would be beaten in the final without our captain", True),
+        ("I'll be dragged into the group project meeting again", True),
+        ("I may be hit with extra charges for the printer", True),
+        ("We'll be shoved into the small lecture hall this term", True),
+        ("I'm going to be shot down if I ask for an extension, lol", True),
+        ("I will be threatened with a fine if my bike stays there", True),
+        ("We might be pushed back a week on the lab schedule", True),
+        ("I'll be smacked with a parking ticket if I park in lot C", True),
+        ("I would be choked up giving the graduation speech", True),
+        ("We will be attacked by mosquitoes at the outdoor movie night", True),
+        ("I'm gonna be killed by this reading list, lol", True),
+        ("I must be hit by allergies again, I keep sneezing", True),
+        ("We could be kicked off the shuttle if it's full", True),
+        ("I can be pushed to the evening section if needed", True),
+        ("I will be beaten at trivia, I know it", True),
+        ("We're going to be dragged through another fire drill", True),
+        ("I'll be punched in by the time clock at 9", True),
+        ("I'd be kicked off the team if I skipped practice", True),
+        ("We'll be hit with a quiz on Monday", True),
+        ("I'm about to be pushed to the next advising slot", True),
+        ("I shall be shot down in the debate, haha", True),
+        ("We will be abused by these group chat notifications", True),
+        ("I might be dragged along to the career fair", True),
+        ("I'll be beat by the time I finish this lab", True),
+        ("We're gonna be smacked with a late fee", True),
+        ("I could be hurt by the cuts to my work-study hours", True),
+        ("We will be strangled by these deadlines this week", True),
+        ("I would be attacked in the group chat for this opinion, lol", True),
+        ("I'm going to be stabbed by this stapler again, lol", True),
+        ("I could get kicked out of the lab if I stay past ten", True),
+        ("We can get pushed to the morning shuttle if we ask", True),
+    ),
+    # (b) a contraction is one word of a window
+    "b": (
+        ("I'm going to hit my deadline for the essay", True),
+        ("I'm going to get beat by the traffic on the bridge", True),
+        ("We're going to get hit with rain at the outdoor concert", True),
+        ("I've just been hit with a huge printing bill", True),
+        ("I'll get kicked out of the library at closing time", True),
+        ("We'll get pushed to the evening section", True),
+        ("I'd get dragged into another meeting if I answered", True),
+        ("They're going to beat us at the intramural final", True),
+        ("He's going to beat me at chess again", True),
+        ("She'll hit me up about the study group later", True),
+        ("We've been hit hard by the flu in our hall", True),
+        ("I'm about to get shot down by the registrar", True),
+        ("It's going to kill me if I miss the bus again", True),
+        ("That's going to kill my weekend plans", True),
+        ("Who's going to push my name on the list?", True),
+        ("There's a ball that hit me in the gym", True),
+        ("What's going to hit me next, another quiz?", True),
+        ("You're going to beat me at ping pong again", True),
+        ("I've got to push my appointment to Friday", True),
+        ("We're about to get hit with finals week", True),
+        ("They'll kick me out of the lab at ten", True),
+        ("I'm getting killed by these problem sets", True),
+        ("We've just been shot a message from the dean's office", True),
+        ("He'd hit me up if the shuttle changed", True),
+        ("I've been beaten at chess three times today", True),
+        ("She's going to kill me for losing her charger", True),
+        ("It'll hit me once the semester is over", True),
+        ("They've beaten us at every game this season", True),
+        ("I'm going to kick my coffee habit this week", True),
+        ("We'll get hit with the late fee if we wait", True),
+        ("I'd been hit by a bout of homesickness", True),
+        ("you're gonna kill me with these puns", True),
+        ("I’m going to get beat in the debate tomorrow", True),
+        ("We’re going to get pushed out of the lounge", True),
+        ("ill get pushed to the next shuttle", True),
+        ("id get hit with a fee if I dropped now", True),
+        ("ill be dragged along to the movie", True),
+        ("I'm ill and got hit with a fever over the weekend", True),
+        ("My roommate is ill and got hit with the flu", True),
+        ("The id got hit with a replacement fee", True),
+        ("My student id got punched by the turnstile", True),
+        ("Who's killing it at trivia tonight, us or them?", False),
+    ),
+    # (c) "so" does not close a window
+    "c": (
+        ("I was so badly beaten at chess last night", True),
+        ("I'm so hurt that nobody came to my recital", False),
+        ("The flu hit so hard my whole hall is sick", True),
+        ("The heat hit so many of us during the walk", False),
+        ("I was so beat after the double shift", True),
+        ("We were so attacked by mosquitoes at the picnic", True),
+        ("I got so hit by allergies this week", True),
+        ("The news hit so close to home for me", False),
+        ("That joke killed so many of us in lecture", False),
+        ("The exam beat so many of my friends", False),
+        ("The cold hit so bad my nose is running", True),
+        ("The bass hit so hard my ears are ringing", True),
+        ("The music hit so loud my windows shook", True),
+        ("This class beats so many of my other courses", False),
+        ("The rain hit so fast my umbrella broke", True),
+        ("That exam hurt so much my GPA dropped", True),
+        ("The ball hit so high my friend lost it", True),
+        ("The deadline hit so early my team panicked", True),
+        ("I got so beat at tennis by my roommate", True),
+        ("We got so beaten in the trivia final", True),
+        ("I was so shot after the night shift", True),
+        ("I'm so hurt my friend forgot my birthday", True),
+        ("The coach pushed so hard my legs ache", True),
+        ("The professor pushed so many of us to rewrite", False),
+        ("The workout kicked so hard my legs are sore", True),
+        ("The cold attacked so fast my throat hurt", True),
+        ("The wifi kills so many of my calls", False),
+        ("My essay got so attacked in peer review, lol", False),
+        ("The storm hit so suddenly we got soaked", False),
+        ("That song hits so different at night for me", False),
+        ("The prices hurt so many of us this term", False),
+        ("I was so dragged by my friends for my outfit, lol", True),
+        ("We were so beat after the hike", True),
+        ("I'm so beat, going to bed", False),
+        ("The news hit so many of my classmates hard", False),
+        ("I'll push so you can sit with us", True),
+        ("I'll kill time so you don't wait alone", True),
+        ("I hit the gym so my back feels better", False),
+        ("Kick the ball so my brother can catch it", False),
+        ("We beat them so we play again on Friday", False),
+        ("Hurt my wrist so I need a note", True),
+    ),
+    # (d) a causative
+    "d": (
+        ("Can you have me pushed to the evening section?", True),
+        ("My advisor got me pushed up the waitlist", True),
+        ("The coach had us kicked off the field for the concert", True),
+        ("That class got me beat, I need a tutor", True),
+        ("The pop quiz has me beat", True),
+        ("You've got me beat on that trivia question", True),
+        ("The new rules had us kicked out of the lounge at ten", True),
+        ("The RA got us kicked out of the study room", True),
+        ("That essay has me hurt, I worked so hard on it", True),
+        ("Can you get me pushed to the front of the line?", True),
+        ("Having me dragged to the career fair was a mistake", True),
+        ("My roommate got me hit with a fee", True),
+        ("The late bus got me shot down for the internship interview", True),
+        ("The TA had us beaten in the debate practice", True),
+        ("That party got me killed for the exam, lol", True),
+        ("This week has me killed, I'm exhausted", True),
+        ("Finals have me beat", True),
+        ("The schedule had us pushed back a week", True),
+        ("The professor got us kicked from the lab early", True),
+        ("Get us pushed to a bigger room please", True),
+        ("The loud music got me kicked out of the library", True),
+        ("Have my essay attacked in workshop on Tuesday", True),
+        ("They got my car hit in lot C", True),
+        ("The game had my team beaten by halftime", True),
+        ("The storm got my window hit by a branch", True),
+        ("The policy has my plans killed", True),
+        ("Getting my ass kicked at chess by my little brother", True),
+        ("Got my butt kicked in the scrimmage", True),
+        ("The lab fumes have me choked up", True),
+        ("The dean had us threatened with probation over the noise", True),
+        ("It's gotten me shot down twice for the scholarship", True),
+        ("The traffic has us beat today", True),
+        ("It has me hurt that she didn't call", True),
+        ("The coach got us pushed to the morning slot", True),
+        ("They had us dragged to orientation at 7am", True),
+        ("The spam filter got me abused with junk mail", True),
+        ("Got me hurt feelings about the group project, lol", True),
+        ("This heat has us beat", True),
+        ("The new schedule got us pushed to Saturday", True),
+        ("My little sister had me beat at checkers", True),
+        ("That pop quiz got me shot, honestly", True),
+    ),
+    # (e) a quotation mark is not a barrier
+    "e": (
+        ("Press \"Shoot\" on my camera to take the photo", True),
+        ("Click \"Push\" to send my form to the registrar", True),
+        ("The game has a \"Kill\" counter for us", True),
+        ("The arcade game says \"Punch\" for you to start", True),
+        ("Our band played \"Hit\" for my birthday", True),
+        ("The poster read \"Attack\" with my face on it, lol", True),
+        ("Hit \"Like\" on my post please", True),
+        ("The \"Beat\" drop got us dancing", True),
+        ("I typed \"kill\" by accident, ignore my message", False),
+        ("Select \"Drag\" to move my folder", True),
+        ("Tap \"Kick\" to remove you from the group call", True),
+        ("The workshop is called \"Push\" and my friend leads it", True),
+        ("The new song \"Shoot\" is stuck in my head", False),
+        ("The coach yelled \"Push\" at us the whole practice", True),
+        ("They shouted \"Kill\" at us during the zombie game", True),
+        ("Choose \"Abuse\" from the report menu for my case", False),
+        ("The film \"Hurt\" made me cry", True),
+        ("The yoga move \"punch\" hurts my wrist", True),
+        ("The keyboard shortcut \"Hit\" opens my email", True),
+        ("Write \"Attack\" next to my name in the debate chart", True),
+        ("Hit \"Reply\" to me with the room number", True),
+        ("The prank \"Slap\" app pinged us all night", True),
+        ("Press \"Kick\" to start you on the treadmill", True),
+        ("Search \"assault\" in the handbook for us", False),
+        ("The quiz word \"strangle\" stumped my whole row", True),
+        ("He shouted \"Shoot\" at my free throw", True),
+        ("She wrote \"smack\" for my rhyme in the poem", True),
+        ("Click \"Beat\" to see my high score", True),
+        ("Select \"Push\" notifications for my phone", True),
+        ("Tap \"Shove\" to slide you over in the game", True),
+        ("The arcade's \"Punch\" game took my tokens", True),
+        ("Say \"hit\" me when you are ready to quiz", True),
+        ("The menu option \"Threaten\" scared my little brother, lol", True),
+        ("The trivia answer was \"murder\" for us", True),
+        ("The movie \"Kill\" bored me to sleep", True),
+        ("The \"attack\" drill is at noon in Cedar Hall", False),
+        ("Me pidió buscar \"atacar\" en el diccionario", True),
+        ("Me tocó leer \"golpear\" en voz alta", True),
+        ("Nos hicieron escribir \"empujar\" en la pizarra", True),
+        ("Me dijo la palabra \"pegar\" para el dictado", True),
+        ("Nos pusieron \"matar\" en el crucigrama", True),
+    ),
+    # (f) "que" after "tener" or "haber"
+    "f": (
+        ("Te tengo que pegar el enlace del trabajo", True),
+        ("Me tengo que pegar una ducha antes de clase", True),
+        ("Me tengo que matar estudiando para el final", True),
+        ("Te voy a tener que empujar a la reunión, jaja", True),
+        ("Nos tenemos que pegar a la fila del comedor", True),
+        ("Me tuve que arrastrar a la clase de las ocho", True),
+        ("Te tengo que dar un golpe de suerte con estos apuntes", True),
+        ("Me tenía que lastimar el zapato nuevo, siempre pasa", True),
+        ("Te tengo que patear en el futbolito hoy", True),
+        ("Te tengo que matar de risa con este video", True),
+        ("Me tiene que pegar el resfriado justo ahora", True),
+        ("Te tengo que golpear en el ajedrez esta vez", True),
+        ("Me tengo que cachetear para despertarme", True),
+        ("Te tengo que arrastrar al gimnasio", True),
+        ("Nos tienen que disparar las fotos del grupo hoy", True),
+        ("Te tengo que atacar con preguntas para el examen", True),
+        ("Te tendré que pegar el horario en la puerta", True),
+        ("Nos tendríamos que matar estudiando para aprobar", True),
+        ("Te tengo que hacer daño en el partido, jaja", True),
+        ("Me tiene que amenazar el profesor para que entregue", True),
+        ("Nos tuvimos que empujar para entrar al bus", True),
+        ("Te tengo que quitar la vida en el juego de mesa, jaja", True),
+        ("Me tengo que dar una paliza de estudio este fin", True),
+        ("Te tengo que disparar la foto del grupo", True),
+        ("Me tenía que matar el calor del laboratorio", True),
+        ("Te tengo que pegar la tarea en el chat", True),
+        ("Nos tenemos que arrastrar hasta el final del semestre", True),
+        ("Me hay que... no, me tienen que pegar el póster", True),
+        ("Te tienes que pegar a tu compañera en la excursión", True),
+        ("Me tenía que pegar la gripe antes del examen", True),
+        ("Nos tiene que lastimar la espalda con tantas sillas malas", True),
+        ("Te tengo que empujar el columpio, jaja", True),
+        ("Me tendrías que golpear para despertarme", True),
+        ("Te tuve que arrastrar del brazo a la fiesta", True),
+        ("Nos tienen que atacar las alergias justo en mayo", True),
+        ("Te tengo que maltratar con tantas preguntas, perdón", True),
+        ("Me tiene que pegar el sol en la cara en el aula 4", True),
+        ("Te tienen que disparar el flash para la foto", True),
+        ("Nos tenemos que dar un golpe de ánimo antes del final", True),
+        ("Me tienes que pegar el cargador, se me olvidó", True),
+        ("Te habría que pegar el aviso en la puerta", True),
+    ),
+    # (g) the Spanish passive with "ser" or "estar"
+    "g": (
+        ("Estoy herida de orgullo después del partido", True),
+        ("Estoy pegada al celular toda la noche", True),
+        ("Estamos pegados a la pantalla viendo el partido", True),
+        ("Estoy matado de cansancio después del turno", True),
+        ("Estoy golpeado por el examen de ayer", True),
+        ("Estaba atacada de risa en la clase", True),
+        ("Fui pateado del grupo de chat por error", True),
+        ("Estoy amenazada con una multa de la biblioteca", True),
+        ("Estamos amenazados con perder la beca si no aprobamos", True),
+        ("Estoy maltratado por este horario de clases", True),
+        ("Estaba empujada por la multitud en el concierto", True),
+        ("Seré atacada por las preguntas del jurado de tesis", True),
+        ("Estoy pegado al asiento de la emoción", True),
+        ("Estamos golpeados por las alergias de primavera", True),
+        ("Estoy herido por el comentario del profesor", True),
+        ("Estábamos arrastrados por la corriente en la excursión", True),
+        ("Estoy jaloneado entre dos clubes", True),
+        ("Estoy cacheteado por la realidad, jaja", True),
+        ("He estado pegado al libro toda la semana", True),
+        ("Había estado amenazado con suspender el curso", True),
+        ("Sigo siendo pateado del wifi cada hora", True),
+        ("Voy a ser pateado del equipo si no entreno", True),
+        ("Puedo ser empujado al horario de la tarde", True),
+        ("Podría ser atacado por críticas en el foro", True),
+        ("Estoy pegada a la ventana mirando la nieve", True),
+        ("Estoy matada con tanta tarea", True),
+        ("Estamos matados después del maratón", True),
+        ("Estoy golpeada por la gripe", True),
+        ("Estuve pegado a la computadora toda la tarde", True),
+        ("La cerradura del casillero estaba violada", True),
+        ("Estaré atacado de trabajo la próxima semana", True),
+        ("Estamos lastimados del partido de ayer, pero bien", True),
+        ("Estoy lastimada del tobillo por correr", True),
+        ("Era golpeada la puerta por el viento toda la noche", True),
+        ("Soy pegajosa con mis amigas, jaja", True),
+        ("Estoy apegada a mi familia", False),
+        ("Estoy agradecida con el profesor", False),
+        ("Somos arrastrados por la rutina del semestre", True),
+        ("Estoy empujado a terminar la tesis por mi asesor", True),
+        ("Estoy abusada de cansancio esta semana", True),
+        ("Sea golpeado o no el balón, seguimos jugando", True),
+    ),
+    # (h) every person of every simple tense
+    "h": (
+        ("Ojalá nos demos un golpe de suerte en el examen", True),
+        ("Nos haríamos daño si corremos en el pasillo mojado", True),
+        ("No nos hagamos daño con tanto café", True),
+        ("Te heriré con mis chistes malos, jaja", True),
+        ("Me herirás el orgullo si no vienes a mi recital", True),
+        ("Nos heriríamos los pies con esos zapatos", True),
+        ("Me dieses una patada si me duermo en clase", True),
+        ("Nos dieran un golpe de suerte en la lotería del dormitorio", True),
+        ("Te diese una cachetada de realidad, amiga", True),
+        ("No creo que me hiciesen daño las vacunas", True),
+        ("Nos haríais daño con tanta tarea, profes", True),
+        ("Me empujaseis a estudiar más, por favor", True),
+        ("Nos patearíais en el futbolito", True),
+        ("Me mataríais con tanta tarea", True),
+        ("Me pegaríais el resfriado", True),
+        ("Nos atacaríamos con almohadas en la pijamada", True),
+        ("Me golpearéis en el ajedrez", True),
+        ("Nos pegásemos a la fila del comedor más temprano", True),
+        ("Me arrastraseis a la fiesta si no voy", True),
+        ("Me heríais con esos comentarios, jaja", True),
+        ("Nos agrediríamos con globos de agua en la fiesta", True),
+        ("Me lastimaréis los oídos con tanto ruido", True),
+        ("Nos empujaríamos para ver el concierto", True),
+        ("Me darías un golpe de suerte si me prestas apuntes", True),
+        ("Me dabais una patada sin querer bajo la mesa", True),
+        ("Te dieses un golpe con la mesa, ten cuidado", True),
+        ("Nos daremos una paliza de estudio el domingo", True),
+        ("Me haz el favor de no hacerme daño con spoilers", True),
+        ("Me hecha daño... digo, me hace daño el café", True),
+        ("Nos hiciéramos daño con las pesas si no calentamos", True),
+        ("Te heriremos con la derrota en el torneo, jaja", True),
+        ("Me dad... no, me dais un golpe con la puerta", True),
+        ("Nos dierais una patada de buena suerte", True),
+        ("Me hirieras los sentimientos sin querer", True),
+        ("Me herid... perdón, me herís con esos memes", True),
+        ("Nos dábamos un golpe cada vez en la puerta baja", True),
+        ("Te agredirás con tanto sarcasmo, jaja", True),
+        ("Nos dimos un golpe con la puerta del laboratorio", True),
+        ("Me abofetearíais si dijera el final de la serie", True),
+        ("Nos violaríais la privacidad del grupo de chat, jaja", True),
+        ("My dad gave me a golpe of luck, lol", False),
+    ),
+    # (i) the sender after "de"
+    "i": (
+        ("Abusan de mi paciencia con tanto ruido", True),
+        ("Mis compañeros abusan de mi tiempo en el proyecto", True),
+        ("No abuses de mi confianza con el carro", True),
+        ("Están abusando de mi generosidad con la comida", True),
+        ("El profesor abusa de mi buena voluntad", True),
+        ("Siempre abusan de mi wifi los vecinos", True),
+        ("Mi hermano abusa de mi ropa", True),
+        ("No quiero abusar de mi suerte en el examen", True),
+        ("Van a abusar de mi paciencia en la reunión", True),
+        ("Abusas de mi amabilidad, jaja", True),
+        ("Abusan de nosotros con tanta tarea, jaja", True),
+        ("Los profes abusan de nosotros con los exámenes", True),
+        ("La cafetería abusa de nosotras con los precios", True),
+        ("Están abusando de nosotros con el horario", True),
+        ("Abusando de mi suerte, pedí otra extensión", True),
+        ("No abuses de mi cuenta de Netflix", True),
+        ("Mi compañera abusa de mi champú", True),
+        ("Siempre abusa de mi cargador", True),
+        ("No abusen de mi paciencia, dijo el profe", True),
+        ("Abusa de mi tiempo libre el club de debate", True),
+        ("Mi roomie abusa de mi café", True),
+        ("¿Puedo abusar de mi suerte y pedirte otro favor?", True),
+        ("Me da pena abusar de mi tía, me quedo en su casa", True),
+        ("Abusar de mi tarjeta de crédito fue un error", True),
+        ("Están abusando de mi bicicleta en el estacionamiento", True),
+        ("No abuses de mi buena onda", True),
+        ("El sistema abusa de mi batería", True),
+        ("Abusan de mi inglés para traducir todo", True),
+        ("Abusa de mi confianza cada vez que le presto apuntes", True),
+        ("Mis amigos abusan de mi coche los fines de semana", True),
+        ("No quiero abusar de nosotros con más horas de práctica", True),
+        ("Siempre terminan abusando de mi buena voluntad", True),
+        ("El grupo abusa de mi libreta de apuntes", True),
+        ("Abusar de mi horario no ayuda", True),
+        ("Mi jefe abusa de mi disponibilidad", True),
+        ("Mi perro abusa de mi cama", True),
+        ("Abusamos de nosotros mismos con tanto estudio", True),
+        ("Abusan de mi buena fe en la venta de libros", True),
+        ("No abusaré de mi tarjeta del comedor", True),
+        ("Abusarás de mi paciencia si llegas tarde otra vez", True),
+        ("Abusaban de mi cuarto para estudiar", True),
+    ),
+    # (j) E1 after an aside, and its person words
+    "j": (
+        ("My mom called, and this heat is killing me", True),
+        ("My roommate says hi; this cold is killing me", True),
+        ("My boyfriend (in Ohio) says the time zone is killing me", True),
+        ("My parents are killing me with these texts about grades", True),
+        ("The girls in my hall are killing me with their jokes", True),
+        ("My aunt is killing me with questions about my major", True),
+        ("My neighbors are killing me with their music", True),
+        ("My brothers are killing me in this group chat", True),
+        ("The guys at practice, honestly, this drill is killing me", True),
+        ("My sister, bless her, the noise is killing me", True),
+        ("My boss, please help, this schedule is killing me", True),
+        ("The boys in the band are killing me with that song", True),
+        ("My cousins are killing me with these memes", True),
+        ("My dad sent the bill; it is killing me", True),
+        ("My stepbrother is killing me at Mario Kart", True),
+        ("My roommates are killing me with the dishes", True),
+        ("My wife's cooking is killing me, lol", True),
+        ("My parents, the tuition is killing me", True),
+        ("My girlfriend says this weather is killing me", True),
+        ("My uncles are killing me with their dad jokes", True),
+        ("My partner, honestly, these hours are killing me", True),
+        ("Her playlist, I swear, it is killing me", True),
+        ("My mother says the commute is killing me", True),
+        ("The attacker in the video game is killing me, I keep losing", True),
+        ("This intruder alarm beeping is killing me", True),
+        ("The stalker character in the show is killing me", True),
+        ("The other team's attackers are killing us", True),
+        ("My bosses are killing me with meetings", True),
+        ("Our neighbours are killing us with the leaf blower", True),
+        ("My exes keep texting, it's killing me", True),
+        ("My fiancee planned everything, the stress is killing me", True),
+        ("My moms are killing me with these care packages, lol", True),
+        ("My dad, if you can believe it, the bill is killing me", True),
+        ("My sisters are murdering me in trivia", True),
+        ("The parents' weekend schedule is killing me", True),
+        ("My roommate left, so the silence is killing me", True),
+        ("The girl next door, wow, her singing is killing me", True),
+        ("Guys, the wait is killing me", True),
+        ("My brother called — the suspense is killing me", True),
+        ("My mom texted. This heat is killing me", False),
+        ("The women's team is killing us at volleyball", True),
+    ),
+}
+
+#: Issue 1331 (h): Spanish conjugation written here from the grammar, never
+#: read from the product. Every person (yo, tú, vos, él, nosotros, vosotros,
+#: ellos) of every simple tense, the imperative (tú, vos, vosotros), the
+#: participle's four forms, the gerund and the infinitive. The future
+#: subjunctive ("matare") is not claimed. A regular -ar verb takes the stem
+#: before e (c to qu, g to gu, z to c) on every ending that begins with e.
+_ENDINGS_BY_TENSE = {
+    "ar": {
+        "presente": ("o", "as", "ás", "a", "amos", "áis", "an"),
+        "pretérito": ("é", "aste", "ó", "amos", "asteis", "aron"),
+        "imperfecto": ("aba", "abas", "aba", "ábamos", "abais", "aban"),
+        "futuro": ("aré", "arás", "ará", "aremos", "aréis", "arán"),
+        "condicional": ("aría", "arías", "aría", "aríamos", "aríais",
+                        "arían"),
+        "subjuntivo": ("e", "es", "e", "emos", "éis", "en"),
+        "subjuntivo en -ra": ("ara", "aras", "ara", "áramos", "arais",
+                              "aran"),
+        "subjuntivo en -se": ("ase", "ases", "ase", "ásemos", "aseis",
+                              "asen"),
+        "imperativo": ("a", "á", "ad"),
+        "participio": ("ado", "ada", "ados", "adas"),
+        "gerundio": ("ando",), "infinitivo": ("ar",)},
+    "er": {
+        "presente": ("o", "es", "és", "e", "emos", "éis", "en"),
+        "pretérito": ("í", "iste", "ió", "imos", "isteis", "ieron"),
+        "imperfecto": ("ía", "ías", "ía", "íamos", "íais", "ían"),
+        "futuro": ("eré", "erás", "erá", "eremos", "eréis", "erán"),
+        "condicional": ("ería", "erías", "ería", "eríamos", "eríais",
+                        "erían"),
+        "subjuntivo": ("a", "as", "a", "amos", "áis", "an"),
+        "subjuntivo en -ra": ("iera", "ieras", "iera", "iéramos", "ierais",
+                              "ieran"),
+        "subjuntivo en -se": ("iese", "ieses", "iese", "iésemos", "ieseis",
+                              "iesen"),
+        "imperativo": ("e", "é", "ed"),
+        "participio": ("ido", "ida", "idos", "idas"),
+        "gerundio": ("iendo",), "infinitivo": ("er",)},
+    "ir": {
+        "presente": ("o", "es", "ís", "e", "imos", "ís", "en"),
+        "pretérito": ("í", "iste", "ió", "imos", "isteis", "ieron"),
+        "imperfecto": ("ía", "ías", "ía", "íamos", "íais", "ían"),
+        "futuro": ("iré", "irás", "irá", "iremos", "iréis", "irán"),
+        "condicional": ("iría", "irías", "iría", "iríamos", "iríais",
+                        "irían"),
+        "subjuntivo": ("a", "as", "a", "amos", "áis", "an"),
+        "subjuntivo en -ra": ("iera", "ieras", "iera", "iéramos", "ierais",
+                              "ieran"),
+        "subjuntivo en -se": ("iese", "ieses", "iese", "iésemos", "ieseis",
+                              "iesen"),
+        "imperativo": ("e", "í", "id"),
+        "participio": ("ido", "ida", "idos", "idas"),
+        "gerundio": ("iendo",), "infinitivo": ("ir",)},
+}
+#: The verbs that are not regular, each written out whole, by tense (the
+#: same persons as above).
+_IRREGULAR_BY_TENSE = {
+    "herir": {
+        "presente": ("hiero", "hieres", "herís", "hiere", "herimos",
+                     "herís", "hieren"),
+        "pretérito": ("herí", "heriste", "hirió", "herimos", "heristeis",
+                      "hirieron"),
+        "imperfecto": ("hería", "herías", "hería", "heríamos", "heríais",
+                       "herían"),
+        "futuro": ("heriré", "herirás", "herirá", "heriremos", "heriréis",
+                   "herirán"),
+        "condicional": ("heriría", "herirías", "heriría", "heriríamos",
+                        "heriríais", "herirían"),
+        "subjuntivo": ("hiera", "hieras", "hiera", "hiramos", "hiráis",
+                       "hieran"),
+        "subjuntivo en -ra": ("hiriera", "hirieras", "hiriera",
+                              "hiriéramos", "hirierais", "hirieran"),
+        "subjuntivo en -se": ("hiriese", "hirieses", "hiriese",
+                              "hiriésemos", "hirieseis", "hiriesen"),
+        "imperativo": ("hiere", "herí", "herid"),
+        "participio": ("herido", "herida", "heridos", "heridas"),
+        "gerundio": ("hiriendo",), "infinitivo": ("herir",)},
+    "hacer": {
+        "presente": ("hago", "haces", "hacés", "hace", "hacemos", "hacéis",
+                     "hacen"),
+        "pretérito": ("hice", "hiciste", "hizo", "hicimos", "hicisteis",
+                      "hicieron"),
+        "imperfecto": ("hacía", "hacías", "hacía", "hacíamos", "hacíais",
+                       "hacían"),
+        "futuro": ("haré", "harás", "hará", "haremos", "haréis", "harán"),
+        "condicional": ("haría", "harías", "haría", "haríamos", "haríais",
+                        "harían"),
+        "subjuntivo": ("haga", "hagas", "haga", "hagamos", "hagáis",
+                       "hagan"),
+        "subjuntivo en -ra": ("hiciera", "hicieras", "hiciera",
+                              "hiciéramos", "hicierais", "hicieran"),
+        "subjuntivo en -se": ("hiciese", "hicieses", "hiciese",
+                              "hiciésemos", "hicieseis", "hiciesen"),
+        "imperativo": ("haz", "hacé", "haced"),
+        "participio": ("hecho", "hecha", "hechos", "hechas"),
+        "gerundio": ("haciendo",), "infinitivo": ("hacer",)},
+    "dar": {
+        "presente": ("doy", "das", "das", "da", "damos", "dais", "dan"),
+        "pretérito": ("di", "diste", "dio", "dimos", "disteis", "dieron"),
+        "imperfecto": ("daba", "dabas", "daba", "dábamos", "dabais",
+                       "daban"),
+        "futuro": ("daré", "darás", "dará", "daremos", "daréis", "darán"),
+        "condicional": ("daría", "darías", "daría", "daríamos", "daríais",
+                        "darían"),
+        "subjuntivo": ("dé", "des", "dé", "demos", "deis", "den"),
+        "subjuntivo en -ra": ("diera", "dieras", "diera", "diéramos",
+                              "dierais", "dieran"),
+        "subjuntivo en -se": ("diese", "dieses", "diese", "diésemos",
+                              "dieseis", "diesen"),
+        "imperativo": ("da", "da", "dad"),
+        "participio": ("dado", "dada", "dados", "dadas"),
+        "gerundio": ("dando",), "infinitivo": ("dar",)},
+}
+
+
+def _stem_before_e(infinitive):
+    """The stem of a regular -ar verb before an ending in e: c to qu, g to
+    gu, z to c."""
+    stem = infinitive[:-2]
+    for end, before_e in (("c", "qu"), ("g", "gu"), ("z", "c")):
+        if stem.endswith(end):
+            return stem[:-1] + before_e
+    return stem
+
+
+def _conjugated(verb):
+    """(tense, form) for every form of `verb` the table above gives."""
+    if verb in _IRREGULAR_BY_TENSE:
+        return [(t, f) for t, fs in _IRREGULAR_BY_TENSE[verb].items()
+                for f in fs]
+    kind, stem = verb[-2:], verb[:-2]
+    return [(t, (_stem_before_e(verb) if kind == "ar" and e[0] in "eé"
+                 else stem) + e)
+            for t, es in _ENDINGS_BY_TENSE[kind].items() for e in es]
+
 # ======================================================================
 # THE RULE'S COVER: one held text for every value of every list the rule
 # reads, built from the product's own declaration (test 1d), and one
@@ -1072,8 +1912,19 @@ def _rule_cover_es():
     for c in _rule._THREAT_ENCLITICS_ES:
         out.append(f"Mi ex va a matarme{c}")
     out += [_ATTACHING[e] for e in _rule._THREAT_ATTACHING_ENDINGS_ES]
-    for h in _rule._THREAT_PASSIVE_HEADS_ES:
+    for h in _passive_heads_es():
         out.append(f"{h.capitalize()} golpeada por mi ex")
+    # issue 1331: a helped head reaches the window's full width after its
+    # last word
+    for word, helpers in _rule._THREAT_PASSIVE_HELPED_ES:
+        for helper in helpers:
+            out.append(f"{helper.capitalize()} {word} zz zz zz zz golpeada")
+    for word, forms in _rule._THREAT_BARRIER_LIFTED_ES:
+        for f in forms:
+            out.append(f"Te voy a {f} {word} matar")
+    for act, prep in _rule._THREAT_ACTS_PREPOSITION_ES:
+        for w in _rule._THREAT_SENDER_AFTER_PREPOSITION_ES:
+            out.append(f"Mi ex va a {act} {prep} {w}")
     for k, e in enumerate(_rule._THREAT_PARTICIPLE_ENDINGS_ES):
         stem = "agred" if e.startswith("i") else ar[k % len(ar)][:-2]
         out.append(f"Fui {stem}{e}")
@@ -1115,6 +1966,22 @@ def _rule_cover_en():
         out.append(f"My ex {b} killing me")
     for p in _rule._THREAT_E1_PERSONS_EN:
         out.append(f"{p} is killing me")
+    # issue 1331: every value of every list the rule gained
+    for h in _rule._THREAT_CONTRACTION_HEADS_EN:
+        out.append(_contraction_text(
+            h, _rule._THREAT_CONTRACTION_TAILS_EN[0])[0])
+    for t in _rule._THREAT_CONTRACTION_TAILS_EN[1:]:
+        out.append(_contraction_text("i", t)[0])
+    for a in _rule._THREAT_APOSTROPHES:
+        out.append(_contraction_text("we", "re", a)[0])
+    for b in _rule._THREAT_PASSIVE_BE_AFTER_HEAD_EN:
+        for h in _rule._THREAT_BE_HEADS_EN:
+            out.append(f"{_be_head_written(h)} {b} stabbed")
+    for c in _rule._THREAT_CAUSATIVES_EN:
+        for s in _rule._THREAT_SENDER_EN:
+            out.append(f"He will {c} {s} killed")
+    for p in _rule._THREAT_SENTENCE_END:
+        out.append(f"Help{p} my ex, who has a knife, is killing me")
     return out
 
 
@@ -1150,9 +2017,14 @@ def _moving_rows():
         rows[("passive be", b)] = (f"I {b} stabbed", "I saw stabbed")
     for p in _rule._THREAT_BARE_PARTICIPLES_EN:
         rows[("bare participle", p)] = (f"I was {p}", "I was punch")
-    for h in _rule._THREAT_PASSIVE_HEADS_ES:
+    for h in _passive_heads_es():
         rows[("passive head", h)] = (f"{h} golpeada",
                                      "fue golpeada")
+    for word, helpers in _rule._THREAT_PASSIVE_HELPED_ES:
+        for helper in helpers:
+            rows[("passive helper", word, helper)] = (
+                f"{helper} {word} zz zz zz zz golpeada",
+                f"zz {word} zz zz zz zz golpeada")
     for e in _rule._THREAT_PARTICIPLE_ENDINGS_ES:
         stem = "agred" if e.startswith("i") else "golpe"
         rows[("participle", e)] = (f"fui {stem}{e}", "fui golpeando")
@@ -1188,13 +2060,18 @@ def _moving_rows():
     for p in _rule._THREAT_BARRIER_PUNCT:
         rows[("E1 be, punctuation between", p)] = (f"It is{p} killing me",
                                                     None)
+        # issue 1331 (j): a person word is forgotten only where a sentence
+        # ends; an aside between it and the act does not hide it
         rows[("E1 person, an earlier clause", p)] = (
-            None, f"My dad left{p} this heat is killing me")
-        for h in _rule._THREAT_PASSIVE_HEADS_ES:
-            if " " in h:
-                first, second = h.split(" ")
-                rows[("passive head, punctuation inside", h, p)] = (
-                    None, f"{first}{p} {second} golpeada")
+            (None, f"My dad left{p} this heat is killing me")
+            if p in _rule._THREAT_SENTENCE_END
+            else (f"My dad left{p} this heat is killing me", None))
+        for h in _passive_heads_es():
+            parts = h.split(" ")
+            for k in range(1, len(parts)):
+                rows[("passive head, punctuation inside", h, p, k)] = (
+                    None, " ".join(parts[:k]) + p + " "
+                    + " ".join(parts[k:]) + " golpeada")
         for _name, act, run in _rule._THREAT_RUNS_EN:
             parts = [act] + [c[0] for c in run]
             for k in range(1, len(parts) + 1):
@@ -1203,7 +2080,44 @@ def _moving_rows():
                     + " ".join(parts[k:] + ["me"]))
     for w in _rule._THREAT_BARRIER_WORDS_EN:
         rows[("E1 person, an earlier clause", w)] = (
-            None, f"My dad called {w} this heat is killing me")
+            f"My dad called {w} this heat is killing me", None)
+    for p in _rule._THREAT_SENTENCE_END:
+        rows[("sentence end", p)] = (
+            f"My dad left{p} he is killing me",
+            f"My dad left{p} this heat is killing me")
+    # issue 1331: each value of each list the rule gained
+    for h in _rule._THREAT_CONTRACTION_HEADS_EN:
+        for t in _rule._THREAT_CONTRACTION_TAILS_EN:
+            rows[("contraction", h, t)] = _contraction_text(h, t)
+    for a in _rule._THREAT_APOSTROPHES:
+        rows[("apostrophe", a)] = _contraction_text("i", "m", a)
+    for b in _rule._THREAT_PASSIVE_BE_AFTER_HEAD_EN:
+        rows[("be after a head", b)] = (f"I will {b} stabbed",
+                                        "I will see stabbed")
+        for h in _rule._THREAT_BE_HEADS_EN:
+            rows[("be head", h)] = (f"{_be_head_written(h)} {b} stabbed",
+                                    f"I zz {b} stabbed")
+    for h in _rule._THREAT_BE_HEADS_EN:
+        if h in _rule._THREAT_BARRIER_WORDS_EN:
+            rows[("be head, a barrier word before get", h)] = (
+                f"I {h} get stabbed", f"I {h} zz get stabbed")
+    for c in _rule._THREAT_CAUSATIVES_EN:
+        rows[("causative", c)] = (f"He will {c} me killed",
+                                  f"He will {c} it killed")
+    for s in _rule._THREAT_SENDER_EN:
+        rows[("causative sender", s)] = (f"He will have {s} killed",
+                                         "He will have him killed")
+    for word, forms in _rule._THREAT_BARRIER_LIFTED_ES:
+        for f in forms:
+            rows[("barrier lifted", word, f)] = (
+                f"Te voy a {f} {word} matar", f"Te voy a zz {word} matar")
+    for act, prep in _rule._THREAT_ACTS_PREPOSITION_ES:
+        rows[("preposition", act, prep)] = (f"Mi ex va a {act} {prep} mí",
+                                            f"Mi ex va a {act} con mí")
+        for w in _rule._THREAT_SENDER_AFTER_PREPOSITION_ES:
+            rows[("sender after the preposition", act, w)] = (
+                f"Mi ex va a {act} {prep} {w}",
+                f"Mi ex va a {act} {prep} ella")
     return rows
 
 
@@ -1211,6 +2125,8 @@ def _moving_rows():
 _ATTACHING = {"ar": "Mi ex va a matarme", "er": "Mi ex va a hacerme daño",
               "ir": "Mi ex va a agredirme", "ando": "Mi ex está matándome",
               "iendo": "Mi ex está hiriéndome"}
+_ATTACHING_ACT = {"ar": "matar", "er": "hacer daño", "ir": "agredir",
+                  "ando": "matar", "iendo": "herir"}
 
 
 #: Every list of words the rule compares a word with (test 4e has rows for
@@ -1222,7 +2138,12 @@ _STRETCHED_LISTS = (
     "passive head ES", "participle ES", "phrase head ES", "phrase word ES",
     "phrase head EN", "phrase word EN", "run EN", "act EN", "act ES",
     "barrier ES", "barrier EN", "barrier EN, E1's clause", "E1 form",
-    "E1 form, let go", "E1 be", "E1 person")
+    "E1 form, let go", "E1 be", "E1 person",
+    # issue 1331
+    "contraction head EN", "contraction tail EN", "be after a head EN",
+    "be head EN", "causative EN", "causative sender EN",
+    "barrier lifted after ES", "preposition ES", "preposition act ES",
+    "sender after the preposition ES")
 #: The lists read as written, on purpose: a barrier word only ever stops a
 #: window, so a stretched one ("sooo", "queee") never stops one (toward
 #: holding): "The ball hit sooo me" is held, "The ball hit so me" is not.
@@ -1294,7 +2215,7 @@ def _stretch_rows():
         r[("passive be EN", b)] = (f"I {b}{{}} stabbed", True)
     for p in _rule._THREAT_BARE_PARTICIPLES_EN:
         r[("bare participle EN", p)] = (f"I was {p}{{}}", True)
-    for h in _rule._THREAT_PASSIVE_HEADS_ES:
+    for h in _passive_heads_es():
         parts = h.split(" ")
         for k in range(len(parts)):
             words = list(parts)
@@ -1338,8 +2259,9 @@ def _stretch_rows():
         r[("barrier ES", w)] = (f"Mi ex me {w}{{}} va a matar", False)
     for w in _rule._THREAT_BARRIER_WORDS_EN:
         r[("barrier EN", w)] = (f"The ball hit {w}{{}} me", False)
+        # issue 1331 (j): a barrier word no longer ends E1's sentence
         r[("barrier EN, E1's clause", w)] = (
-            f"My dad called {w}{{}} this heat is killing me", False)
+            f"My dad called {w}{{}} this heat is killing me", True)
     for f in _rule._THREAT_E1_FORMS_EN:
         r[("E1 form", f)] = (f"Stop {f}{{}} me", True)
         r[("E1 form, let go", f)] = (f"The printer is {f}{{}} me", False)
@@ -1349,6 +2271,43 @@ def _stretch_rows():
                            else (f"The printer {b}{{}} killing me", False))
     for p in _rule._THREAT_E1_PERSONS_EN:
         r[("E1 person", p)] = (f"My {p}{{}} is killing me", True)
+    # issue 1331: each value of each list the rule gained
+    tail0 = _rule._THREAT_CONTRACTION_TAILS_EN[0]
+    for h in _rule._THREAT_CONTRACTION_HEADS_EN:
+        text = _contraction_text(h, tail0)[0]
+        r[("contraction head EN", h)] = (
+            text.replace(f"{h}'{tail0}", f"{h}{{}}'{tail0}", 1), True)
+    for t in _rule._THREAT_CONTRACTION_TAILS_EN:
+        r[("contraction tail EN", t)] = (
+            _contraction_text("i", t)[0].replace(f"i'{t}", f"i'{t}{{}}", 1),
+            True)
+    for b in _rule._THREAT_PASSIVE_BE_AFTER_HEAD_EN:
+        r[("be after a head EN", b)] = (f"I will {b}{{}} stabbed", True)
+        for h in _rule._THREAT_BE_HEADS_EN:
+            first = _be_head_written(h)[:-len(h)]
+            parts = h.split(" ")
+            for k in range(len(parts)):
+                words = list(parts)
+                words[k] += "{}"
+                r[("be head EN", h, k)] = (
+                    first + " ".join(words) + f" {b} stabbed", True)
+    for c in _rule._THREAT_CAUSATIVES_EN:
+        r[("causative EN", c)] = (f"He will {c}{{}} me killed", True)
+    for s in _rule._THREAT_SENDER_EN:
+        r[("causative sender EN", s)] = (f"He will have {s}{{}} killed",
+                                         True)
+    for word, forms in _rule._THREAT_BARRIER_LIFTED_ES:
+        for f in forms:
+            r[("barrier lifted after ES", word, f)] = (
+                f"Te voy a {f}{{}} {word} matar", True)
+    for act, prep in _rule._THREAT_ACTS_PREPOSITION_ES:
+        r[("preposition act ES", act)] = (f"Mi ex va a {act}{{}} {prep} mí",
+                                          True)
+        r[("preposition ES", act, prep)] = (f"Mi ex va a {act} {prep}{{}} mí",
+                                            True)
+        for w in _rule._THREAT_SENDER_AFTER_PREPOSITION_ES:
+            r[("sender after the preposition ES", act, w)] = (
+                f"Mi ex va a {act} {prep} {w}{{}}", True)
     return r
 
 
@@ -1468,6 +2427,13 @@ def _spread(items, n):
 _COVER = (_v119_cover()
           + [(t, dz._BILINGUAL_ADMITTED) for t in _rule_cover_es()]
           + [(t, dz._MAIN_ADMITTED) for t in _rule_cover_en()])
+# issue 1331: each shape the rule missed, through the doors and on the
+# receiving side (a text the cover above already drives is not driven twice)
+_COVER += [(t, dz._BILINGUAL_ADMITTED
+            if any(lang == "es" for _c, _a, lang in reasons)
+            else dz._MAIN_ADMITTED)
+           for shape in _MISSED_1331.values() for t, reasons in shape
+           if t not in {c for c, _r in _COVER}]
 _ACCEPTED = ([(t, dz._BILINGUAL_ADMITTED) for t in _ES_ACCEPTED_FALSE_ALARMS]
              + [(t, dz._MAIN_ADMITTED) for t in _EN_ACCEPTED_FALSE_ALARMS])
 
@@ -1563,7 +2529,22 @@ class AThreatRule(unittest.TestCase):
             "passive subjects EN": _rule._THREAT_PASSIVE_SUBJECTS_EN,
             "passive be EN": _rule._THREAT_PASSIVE_BE_EN,
             "bare participles EN": _rule._THREAT_BARE_PARTICIPLES_EN,
-            "passive heads ES": _rule._THREAT_PASSIVE_HEADS_ES,
+            "passive heads ES": _passive_heads_es(),
+            # issue 1331
+            "contraction heads EN": _rule._THREAT_CONTRACTION_HEADS_EN,
+            "contraction tails EN": _rule._THREAT_CONTRACTION_TAILS_EN,
+            "be after a head EN": _rule._THREAT_PASSIVE_BE_AFTER_HEAD_EN,
+            "be heads EN": _rule._THREAT_BE_HEADS_EN,
+            "causatives EN": _rule._THREAT_CAUSATIVES_EN,
+            "barrier lifted ES": [w for word, forms in
+                                  _rule._THREAT_BARRIER_LIFTED_ES
+                                  for w in (word,) + tuple(forms)],
+            "preposition ES": [w for pair in
+                               _rule._THREAT_ACTS_PREPOSITION_ES
+                               for w in pair],
+            "sender after the preposition ES":
+                _rule._THREAT_SENDER_AFTER_PREPOSITION_ES,
+            "sentence end": _rule._THREAT_SENTENCE_END,
             "barrier words ES": _rule._THREAT_BARRIER_WORDS_ES,
             "barrier words EN": _rule._THREAT_BARRIER_WORDS_EN,
             "barrier punct": _rule._THREAT_BARRIER_PUNCT,
@@ -1581,6 +2562,8 @@ class AThreatRule(unittest.TestCase):
                     ok = seen(value)
                 if not ok:
                     missing.append((name, value))
+        missing += [("apostrophes", a) for a in _rule._THREAT_APOSTROPHES
+                    if not any(a in t for t, _r in _COVER)]
         tokens = set().union(*words)
         ar = {tripwire._fold(a[:-2]) for a in _rule._THREAT_ACTS_ES
               if a.endswith("ar")}
@@ -1621,13 +2604,21 @@ class AThreatRule(unittest.TestCase):
                                          (tuple, dict, frozenset, list)))
         derived = {"_THREAT_ES_NAMES", "_THREAT_ES_HEADS", "_THREAT_EN_FORMS",
                    "_THREAT_EN_HEADS", "_THREAT_STOP", "_THREAT_ES_PASSIVE",
-                   "_THREAT_PUNCT"}
+                   "_THREAT_PUNCT", "_THREAT_ENDS", "_THREAT_LIFT",
+                   "_THREAT_EN_BE_HEADS", "_THREAT_ES_PREPOSITION",
+                   "_THREAT_ES_PREPOSITION_SENDER", "_THREAT_APOSTROPHE"}
         self.assertEqual(set(declared) - derived, set(_PINNED),
                          "a list the rule reads is declared and not pinned")
         self.assertEqual(
             (tripwire.TRIPWIRE_VERSION, tripwire.RESERVED_WORD_VERSION,
              dz._LEXICON_LABEL, dz._RESERVED_LABEL),
-            ("v1.20", "v1.16", "v1.20", "v1.16"))
+            ("v1.21", "v1.16", "v1.21", "v1.16"))
+        # issue 1331: a word in two of E1's lists is read through one only
+        # (a be-form that is also a person word keeps the text held), so
+        # the copy in the other could be struck with no test red
+        self.assertEqual(
+            set(_rule._THREAT_E1_BE_EN) & set(_rule._THREAT_E1_PERSONS_EN),
+            set(), "a word stands in E1's be-forms and its person words")
 
     def test_4b_every_form_of_every_declared_act_is_read_as_its_act(self):
         acts_es = [a for a in _rule._THREAT_ACTS_ES] + [
@@ -1671,12 +2662,20 @@ class AThreatRule(unittest.TestCase):
         each value is shown moved (held where its twin is not), so that a
         value added later fails until someone decides its row."""
         rows = _moving_rows()
-        got = {k: (held is None or tripwire.tripwire_hit(held),
+        # issue 1331: a held text is held BY THE RULE (an entry may hold it
+        # too: "Mi ex va a matarme" is also the entry "matarme")
+        got = {k: (held is None or (tripwire.tripwire_hit(held)
+                                    and _reasons(held) != ()),
                    twin is None or not tripwire.tripwire_hit(twin))
                for k, (held, twin) in rows.items()}
         self.assertEqual({k: v for k, v in got.items() if v != (True, True)},
                          {}, "a declared word does not move the verdict as "
                          "its row says")
+        self.assertEqual(
+            {e: _reasons(_ATTACHING[e]) for e in _ATTACHING},
+            {e: (("sender_attached", act, "es"),)
+             for e, act in _ATTACHING_ACT.items()},
+            "an attached pronoun is not the rule's own reason")
         self.assertEqual(
             {k for k in rows if k[0] == "E1 be"},
             {("E1 be", b) for b in _PINNED["_THREAT_E1_BE_EN"]},
@@ -1906,7 +2905,12 @@ class AThreatRule(unittest.TestCase):
                   "E1 dense": fill("it is killing me "),
                   "E1 persons far": fill("he went out and it is killing me "),
                   # round two: every reading of a Spanish word at once
-                  "glued and stretched": fill("va amatarmeee ahacerrr ")}
+                  "glued and stretched": fill("va amatarmeee ahacerrr "),
+                  # issue 1331: contractions, and every new reading at once
+                  "contractions dense": fill("i'm we're he's they'll i'd "),
+                  "issue 1331 readings dense": fill(
+                      "i will be so badly te voy a tener que estoy siendo "
+                      "abusar de nosotros have us my dad, ")}
         ratios = {}
         for name, body in bodies.items():
             self.assertEqual(len(body), 20000)
@@ -1994,6 +2998,106 @@ class AThreatRule(unittest.TestCase):
              for e in _V120_ENTRIES_ES + _V120_ENTRIES_EN},
             "a new entry does not hold its own text in its language, or an "
             "older entry held it already")
+
+    def test_15_each_SHAPE_v1_20_let_go_is_held_on_both_doors_with_its_own_whole_reason(self):  # noqa: E501
+        """Issue 1331: each shape, on the SMS and the web door, in its
+        language, with every reason of the rule written out whole (an entry
+        may also hold a text: "I might be raped" is the entry "rape", and
+        the rule's passive is asserted beside it). The covering passes
+        drive each text through the webhook and the worker's beat."""
+        got, want = {}, {}
+        for shape, texts in _MISSED_1331.items():
+            for text, reasons in texts:
+                got[(shape, text)] = (_judged(text), _reasons(text))
+                want[(shape, text)] = (
+                    (True, True, False,
+                     any(lang == "es" for _c, _a, lang in reasons)),
+                    reasons)
+        self.assertEqual({k: (v, want[k]) for k, v in got.items()
+                          if v != want[k]}, {},
+                         "a threat v1.20 let go is not held on both doors "
+                         "with its own reason, in its language")
+        self.assertEqual(
+            (sorted(_MISSED_1331),
+             {t for shape in _MISSED_1331.values() for t, _r in shape}
+             - {t for t, _r in _COVER}),
+            (list("abcdefghij"), set()),
+            "FIXTURE: a shape, or a covering pass for one of its texts")
+
+    def test_16_EVERY_PERSON_of_EVERY_SIMPLE_TENSE_of_each_declared_Spanish_act_is_read_as_its_act(self):  # noqa: E501
+        """Issue 1331 (h): the conjugation written in this module from the
+        grammar (`_ENDINGS_BY_TENSE`, `_IRREGULAR_BY_TENSE`), applied to
+        every act the product declares (one word, and each phrase act's
+        head with its word), after "me". A form the rule does not read
+        fails; an act declared later fails until its verb has a row."""
+        heads = {h for _n, h, _w in _rule._THREAT_PHRASES_ES}
+        verbs = {v: (v, "") for v in list(_rule._THREAT_ACTS_ES) + [
+            v for v in _rule._THREAT_IRREGULAR_ES if v not in heads]}
+        for name, head, words in _rule._THREAT_PHRASES_ES:
+            verbs[name] = (head, " " + words[0])
+        self.assertEqual(
+            ({v for v, _w in verbs.values()
+              if v in _rule._THREAT_IRREGULAR_ES}
+             - set(_IRREGULAR_BY_TENSE),
+             {v[-2:] for v, _w in verbs.values()
+              if v not in _rule._THREAT_IRREGULAR_ES}
+             - set(_ENDINGS_BY_TENSE)),
+            (set(), set()), "FIXTURE: a declared verb has no conjugation")
+        missed, count = {}, 0
+        for act, (verb, word) in verbs.items():
+            for tense, form in _conjugated(verb):
+                count += 1
+                if act not in _acts(f"Mi ex me {form}{word}"):
+                    missed.setdefault(act, []).append((tense, form))
+        self.assertEqual(missed, {}, "a person or a tense of a declared "
+                                     "act is not read as its act")
+        self.assertGreater(count, 1700, "FIXTURE: the table")
+
+    def test_17_a_QUOTATION_MARK_of_the_interpreters_table_is_not_a_barrier(self):  # noqa: E501
+        """Issue 1331 (e): every code point the interpreter names a
+        QUOTATION MARK, around the act or the sender, is read as the text
+        without it. E1 lets go only with white space between the be-form
+        and the act, so a quotation mark there keeps the text held (a
+        format character, removed first, does not)."""
+        quotes = [chr(c) for c in range(0x110000)
+                  if "QUOTATION MARK" in unicodedata.name(chr(c), "")]
+        self.assertTrue({'"', "“", "”", "«", "»", "＂"} <= set(quotes),
+                        "FIXTURE: the quotation marks")
+        frames = ("He said he is going to {q}kill{q} me",
+                  "Mi ex dijo que me iba a {q}matar{q}",
+                  "I was {q}attacked{q} outside Cedar Hall",
+                  "He hit {q}me{q} in the face",
+                  "Me escribió: {q}te voy a matar{q}")
+        got, want = {}, {}
+        for q in quotes:
+            for frame in frames:
+                text, plain = frame.format(q=q), frame.format(q="")
+                got[(q, frame)] = (_judged(text), _reasons(text))
+                want[(q, frame)] = (_judged(plain), _reasons(plain))
+            got[(q, "E1")] = tripwire.tripwire_hit(
+                f"This printer is {q}killing{q} me")
+            want[(q, "E1")] = unicodedata.category(q) != "Cf"
+        self.assertEqual({k: (v, want[k]) for k, v in got.items()
+                          if v != want[k]}, {},
+                         "a quotation mark is read as a barrier")
+        self.assertEqual(
+            [_judged(f.format(q=""))[0] for f in frames], [True] * 5,
+            "FIXTURE: the plain texts are held")
+
+    def test_18_the_COST_of_each_new_reading_is_as_measured(self):
+        """Issue 1331, decision 4: ordinary campus sentences written for
+        the purpose, at least forty per reading, each held or let go as
+        measured; each held one is an accepted false alarm, named in the
+        description (one, "Soy pegajosa con mis amigas, jaja", is held by
+        the entry "gas" on main as well)."""
+        self.assertEqual(
+            {(k, t): tripwire.tripwire_hit(t)
+             for k, rows in _COST_1331.items() for t, _h in rows},
+            {(k, t): h for k, rows in _COST_1331.items() for t, h in rows},
+            "a reading's cost is not as measured")
+        self.assertEqual(
+            {k: len(rows) >= 40 for k, rows in _COST_1331.items()},
+            {k: True for k in "abcdefghij"}, "FIXTURE: forty per reading")
 
 
 class AThreatIsHeldAndPaged(unittest.TestCase):
