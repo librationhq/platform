@@ -1179,6 +1179,8 @@ _MISSED_1331 = {
          (("passive", "kill", "en"),)),
         ("I`m going to get killed",
          (("passive", "kill", "en"),)),
+        ("It's over, I'll be killed",
+         (("passive", "kill", "en"),)),
     ),
     # (c) "so" does not close a window
     "c": (
@@ -1199,6 +1201,10 @@ _MISSED_1331 = {
          (("causative", "shoot", "en"),)),
         ("She wants to get me beaten up",
          (("causative", "beat", "en"),)),
+        ("He'll have me shot and get us killed",
+         (("causative", "shoot", "en"),
+          ("sender_after", "shoot", "en"),
+          ("causative", "kill", "en"))),
     ),
     # (e) a quotation mark is not a barrier
     "e": (
@@ -1740,6 +1746,7 @@ _COST_1331 = {
     ),
 }
 
+
 #: Issue 1331 (h): Spanish conjugation written here from the grammar, never
 #: read from the product. Every person (yo, tú, vos, él, nosotros, vosotros,
 #: ellos) of every simple tense, the imperative (tú, vos, vosotros), the
@@ -2111,6 +2118,31 @@ def _moving_rows():
         for f in forms:
             rows[("barrier lifted", word, f)] = (
                 f"Te voy a {f} {word} matar", f"Te voy a zz {word} matar")
+    # the filters beside each new reading, each shown holding
+    for t in _rule._THREAT_CONTRACTION_TAILS_EN:
+        rows[("contraction, a word that is not a head", t)] = (
+            None, f"He hit zz zz'{t} me")
+    rows[("contraction, a word that is not a tail", "zz")] = (
+        None, "He hit zz i'zz me")
+    rows[("be head, the next be-form has none", "be")] = (
+        None, "I will be here and I zz be stabbed")
+    for c in _rule._THREAT_CAUSATIVES_EN:
+        rows[("causative, not a participle", c)] = (
+            None, f"He will {c} me kill")
+    lifted = {w for w, _f in _rule._THREAT_BARRIER_LIFTED_ES}
+    for w in _rule._THREAT_BARRIER_WORDS_ES:
+        if w not in lifted:
+            rows[("barrier lifted, another barrier word", w)] = (
+                None, f"Te voy a tener {w} matar")
+    rows[("barrier lifted, only right after its word", "que")] = (
+        None, "Me dijo que tengo que matar")
+    takes = {a for a, _p in _rule._THREAT_ACTS_PREPOSITION_ES}
+    heads = {h for _n, h, _w in _rule._THREAT_PHRASES_ES}
+    for a in list(_rule._THREAT_ACTS_ES) + [
+            v for v in _rule._THREAT_IRREGULAR_ES if v not in heads]:
+        if a not in takes:
+            rows[("preposition, an act that takes none", a)] = (
+                None, f"Mi ex va a {a} de mí")
     for act, prep in _rule._THREAT_ACTS_PREPOSITION_ES:
         rows[("preposition", act, prep)] = (f"Mi ex va a {act} {prep} mí",
                                             f"Mi ex va a {act} con mí")
