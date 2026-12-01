@@ -42,7 +42,8 @@ before and after. Each admission is checked to change exactly the asked
 page's answer and stage exactly one `page.acknowledged` seal in the asker's
 name.
 
-Fictional data only: `+1201555018x` endpoints, fictional seat handles.
+Fictional data only: endpoints in the 555-01xx range kept for fiction, and
+fictional seat handles.
 """
 import os
 import pathlib
