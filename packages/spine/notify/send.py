@@ -2437,7 +2437,22 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
 
     A seam with no `lookup`, or one that raises, is canon's degraded
     evidence source (X-13: "the bound STILL HOLDS FOR EVERY RECIPIENT"), so
-    only the window can move such a row. A resend is only for a notice still
+    only the window can move such a row.
+
+    **A RECONCILE THE SCHEMA REFUSES GOES THE WINDOW'S ROAD (#891).** When
+    the list answers but the schema refuses the accept move (`CheckViolation`
+    or `RaiseException`: code and schema deployed out of step, a forged
+    receipt, another trigger), the row goes on in the same pass down the
+    same road as a row whose list did not answer, decided from the clock
+    and attempt this loop read: `waiting` inside the window, resent past it
+    (its sentence then says the list holds the send and the schema refused
+    to record it), `exhausted` past the bound, so ruling 131's
+    `outcome_unknown` follow-up reaches her. The refusal is COUNTED
+    `refused_other` and said at ERROR with the delivery id and the guard's
+    own sentence, and the row is counted by its road too: the counts are
+    per outcome, not per row. A concurrent win (`EpochStale`) is `raced`
+    and goes no further. No second rung is ever asked for (ruling 161).
+    A resend is only for a notice still
     in effect (`dispatching`/`notice_active`, the states `release_deferred`
     drives): an ended notice's ambiguous row stays as it is, COUNTED
     `ended`, because nothing may be sent for a notice a human ended — and
@@ -2447,8 +2462,8 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
     attempt and the clock this loop read, so a concurrent reconciler's win —
     including one that resent the row and saw it go ambiguous again while
     this loop waited on a lookup — is COUNTED `raced` and never written
-    over. A refusal by the schema itself (0130's trigger) is COUNTED
-    `refused` on its row and never stops the loop; so is any other
+    over. A refusal of the resend by the schema itself (0130's trigger) is
+    COUNTED `refused` on its row and never stops the loop; so is any other
     trigger's, COUNTED `refused_other` and said at ERROR (round 5). Returns
     `{reconciled, resent, waiting, exhausted, ended, raced, refused,
     refused_other}`.
@@ -2474,6 +2489,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
         raise ValueError("reconcile_ambiguous: the send clock must carry a UTC offset")
     # A repeated campus hour still counts in elapsed time.
     retry_cutoff = now.astimezone(timezone.utc) - RECONCILIATION_WINDOW
+    window = int(RECONCILIATION_WINDOW.total_seconds() // 60)
     seams = {"sms": adapter, "email": email_adapter}
     wires = _declared_wires(seams)
     with conn.cursor() as cur:
@@ -2495,8 +2511,9 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
             ref = lookup(client_ref=str(delivery_id)) if lookup else None
         except Exception:  # noqa: BLE001 — a dead list is X-13's degraded source
             ref = None
-        try:
-            if ref:
+        fell_through = None
+        if ref:
+            try:
                 # #483: ~~an accept puts the row AT the bar, which an
                 # expiry's end seals as the reach it proves
                 # (`reached_at_end`).~~ Since #512 (ruling 161) the
@@ -2513,8 +2530,41 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                       detail="reconciled: the provider's message list holds "
                              "this send", wire=wires[channel], channel=channel,
                       send_clock=now, notice_id=str(notice_id))
+            except EpochStale:
+                # a concurrent reconciler's win, never a refusal: nothing
+                # more is asked of this row on this pass
+                counts["raced"] += 1
+                continue
+            except (CheckViolation, RaiseException) as exc:
+                # **THE SCHEMA REFUSED THE ACCEPT, AND THE ROW GOES ON (#891).**
+                # Code and schema deployed out of step (new code on 0130's
+                # guard, or code from before #512 on 0144's), a forged
+                # receipt (0089's guard), or another trigger: the list's
+                # answer cannot be recorded. `_move`'s one transaction wrote
+                # nothing. The row goes on, in this same pass, down the
+                # window's road below, exactly as a row whose list did not
+                # answer, decided from the `since` and `attempts` this loop
+                # read; it is never asked onto a second rung (ruling 161).
+                # Counted here AND by its road: the counts are per outcome.
+                _LOG.error("reconcile: the schema refused the reconcile's "
+                           "accept move of delivery %s, and the row went "
+                           "down the window's road: %s", delivery_id,
+                           exc.diag.message_primary)
+                counts["refused_other"] += 1
+                fell_through = (
+                    "resent on ambiguity: the provider's message list holds "
+                    "this send but the schema refused to record it, so it "
+                    f"was resent after the {window}-minute reconciliation "
+                    "window")
+            else:
                 counts["reconciled"] += 1
-            elif since > retry_cutoff:
+                continue
+        # THE WINDOW'S ROAD, the one copy: a row whose list did not answer,
+        # and a row whose list answered but whose accept the schema refused.
+        # A refusal of the resend is caught HERE, never inside the catch
+        # above, so it cannot escape the loop (#891, decision 2).
+        try:
+            if since > retry_cutoff:
                 counts["waiting"] += 1
             elif attempts > RESENDS_ON_AMBIGUITY:
                 counts["exhausted"] += 1
@@ -2525,9 +2575,8 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                     conn, tenant_id=tenant_id, card_id=str(card_id),
                     notice_id=str(notice_id), delivery_id=delivery_id,
                     channel=channel, read_attempts=attempts,
-                    read_since=since, send_clock=now)] += 1
-        except EpochStale:
-            counts["raced"] += 1
+                    read_since=since, send_clock=now,
+                    detail=fell_through)] += 1
         except (CheckViolation, RaiseException) as exc:
             # THE SCHEMA SAID NO TO THIS ROW (door 5075's round-2 A2): 0130's
             # trigger refuses a resend the chain already records — which a
@@ -2549,12 +2598,18 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
             # loop goes on (door 5074's round-4 A-r4-1: a foreign refusal
             # that propagated stopped the loop at that row on every beat,
             # and the ambiguous people after it were never reached).
-            # ponytail: a `refused_other` row is said, never closed — it is
-            # not `restore_reach._EXHAUSTED` (attempt 1, no seal), so no task
-            # opens from it, and a person whose every other channel closed
-            # waits on it (the tamper class: no product path writes a
-            # receipt onto an ambiguous row). The upgrade, if it ever
-            # matters: the refused row counts as a closed channel.
+            # ponytail (#891): a refused ACCEPT now falls through to the
+            # window's road above, which keeps the fallback for any future
+            # writer whose rung the guard refuses; it cannot protect code
+            # that predates #891 (none is deployed). What it leaves: a
+            # trigger that ALSO refuses the resend leaves the row as before
+            # (counted here, said at ERROR, never `restore_reach._EXHAUSTED`
+            # at attempt 1 with no seal, so untasked; the upgrade, the
+            # refused row as a closed channel, is not built); in a mixed
+            # order an exhausted row's list is asked and its accept refused,
+            # with an ERROR line, on every beat after her task opens; and
+            # the resend goes on the row's own channel, not "on the failover
+            # channel where one exists" (canon), as before.
             said = exc.diag.message_primary
             if exc.diag.constraint_name in _RESEND_GUARDS:
                 _LOG.warning("reconcile: the schema refused the resend of "
@@ -2579,13 +2634,19 @@ _RESEND_GUARDS = ("delivery_resend_is_live", "delivery_resend_is_once")
 
 def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
                          channel, read_attempts, read_since,
-                         send_clock) -> str:
+                         send_clock, detail=None) -> str:
     """`outcome_ambiguous → queued` and BOTH its seals in ONE transaction
     (§5.7's atomicity law): the state move every move seals, staged here,
     and the ratified word for why this one happened,
     `delivery.resent_on_ambiguity`, staged by 0130's trigger in the same
     statement as the move. Returns `resent`, `raced` or `ended`, and writes
     nothing unless it returns `resent`.
+
+    **THE SENTENCE (#891).** `detail` is the row's and the seal's sentence
+    for why it was resent. Left out (None), it is today's exact sentence,
+    built here from `RECONCILIATION_WINDOW` (0130's note: the window a row
+    was resent on lives in this sentence). The reconcile passes its own
+    when the schema refused the accept the provider's list answered for.
 
     **THE COMPARE-AND-SWAP CARRIES WHAT THE DECISION READ (B1, door 5074).**
     The window and the once-bound were decided from `read_since` and
@@ -2601,9 +2662,10 @@ def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
     resend: its ending takes the notice row FOR UPDATE, so it either commits
     first (and this read sees it ended) or waits for this one (and its own
     sweep then withdraws the queued row). Nothing is written for `ended`."""
-    window = int(RECONCILIATION_WINDOW.total_seconds() // 60)
-    detail = (f"resent on ambiguity: no provider evidence within the "
-              f"{window}-minute reconciliation window")
+    if detail is None:
+        window = int(RECONCILIATION_WINDOW.total_seconds() // 60)
+        detail = (f"resent on ambiguity: no provider evidence within the "
+                  f"{window}-minute reconciliation window")
     with conn.transaction(), conn.cursor() as cur:
         cur.execute("SELECT n.state, " + NOTICE_UNEXPIRED + " FROM "
                     "spine.notices n WHERE n.tenant_id = %s "
