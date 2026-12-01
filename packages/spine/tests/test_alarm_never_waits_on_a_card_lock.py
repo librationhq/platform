@@ -135,9 +135,10 @@ class _Raises:
         return self.real(*args, **kwargs)
 
 
-class _Base(unittest.TestCase):
-    """One class database (`start_db`); #669's helpers, borrowed by name so
-    none of its tests runs twice."""
+class AlarmNeverWaitsOnACardLock(unittest.TestCase):
+    """The rule, its table, and the races. One class database
+    (`start_db`); #669's helpers, borrowed by name so none of its tests
+    runs twice."""
 
     @classmethod
     def setUpClass(cls):
@@ -258,10 +259,6 @@ class _Base(unittest.TestCase):
             db_util.TENANT, f"appeal:{report['report_id']}",
             content_key(words))
         return seen
-
-
-class AlarmNeverWaitsOnACardLock(_Base):
-    """The rule, its table, and the races."""
 
     # ── decision 5: one table over the statespec's `Overlay` ─────────────
     def _engaged_received(self):
