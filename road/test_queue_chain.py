@@ -419,8 +419,20 @@ class TheBinding(Chain):
         tree = subprocess.run(["git", "-C", self.work, "-c", "merge.directoryRenames=true", "merge-tree", "--write-tree", tip, head],
                               capture_output=True, text=True, env=T.own_env()).stdout.split("\n")[0]
         cand = T.git(self.work, "commit-tree", tree, "-p", tip, "-m", f"the change (#{N})")   # a candidate that renames it
-        r = self.bind(tip, cand, self.record(head), env={"GIT_CONFIG_GLOBAL": config})
+        log, spy = os.path.join(self.dir, "git.log"), os.path.join(self.dir, "spy")   # a `git` that records each merge
+        T.put(spy, "git", f"#!{sys.executable}\nimport json, os, sys\nif 'merge-tree' in sys.argv:\n    with open({log!r}, 'a') as fh:\n"
+                          "        fh.write(json.dumps([sys.argv[1:], {k: v for k, v in os.environ.items() if k.startswith('GIT_CONFIG')}]) + '\\n')\n"
+                          f"os.execv({shutil.which('git')!r}, [{shutil.which('git')!r}] + sys.argv[1:])\n")
+        os.chmod(os.path.join(spy, "git"), 0o755)
+        r = self.bind(tip, cand, self.record(head), env={"GIT_CONFIG_GLOBAL": config, "PATH": spy + os.pathsep + os.environ["PATH"]})
         self.refused(r, "merge", h=head, b=tip)
+        with open(log, encoding="utf-8") as fh:
+            merges = [json.loads(l) for l in fh]
+        self.assertTrue(merges)                                                 # every merge the binding ran is part one's
+        for args, env in merges:
+            self.assertEqual((args[-5:-2], args[:6], env), (["merge-tree", "--write-tree", "--no-messages"],
+                             ["-C", ".", "-c", "merge.renames=true", "-c", "merge.directoryRenames=conflict"],
+                             {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"}))
         done = subprocess.run([sys.executable, os.path.join("road", "decide.py"), "plan", "--event", "pull_request_target",
                                "--base", "HEAD", "--head", head], cwd=r.here, capture_output=True, text=True,
                               env=dict(T.own_env(), GIT_CONFIG_GLOBAL=config))
@@ -484,12 +496,12 @@ class TheBinding(Chain):
                 ("the programs before main", dict(base=self.m0, cand=cand, pull=self.record(head), at=self.cut, nomain=True),
                  ("programs", {"p": self.cut, "b": self.m0})),
                 ("main fetched before the parents", dict(base=self.m0, cand=two, pull=self.record(head), nomain=True), ("nomain", {"b": self.m0})),
-                ("the parents before the chain", dict(base=self.m0, cand=two, pull=self.record(head)), ("parents", {"p": 2})),
+                ("the parents before the chain", dict(base=self.m0, cand=two, pull=self.record(head)), ("parents", {"p": 2}), behind),
                 ("the chain before the road", dict(base=a1, cand=on_road, pull=self.record(head)), ("chain", {"b": a1, "m": behind})),
                 ("the road before the fetch", dict(base=a1, cand=on_road, pull=self.record("e" * 40)), ("ahead", {"c": a1, "paths": "`road/notes.md`"})))
-        for name, kw, (key, values) in rows:
+        for name, kw, (key, values), *tip in rows:
             with self.subTest(name):
-                self.main_at(behind if key == "chain" else self.m0)
+                self.main_at(tip[0] if tip else behind if key == "chain" else self.m0)
                 self.refused(self.bind(**kw), key, **values)
         self.main_at(self.m0)
 
