@@ -422,3 +422,31 @@ did not go is not.
 acknowledgement nobody needed to give.
 
 **To undo.** Let an addressed seat acknowledge a retired page, and treat the one late text as a defect to chase.
+
+## DD-021 · A read of the standing emergency handoff says what the next emergency would get — 1 December 2026
+
+**Question.** A campus ratifies a standing emergency handoff so that, when someone reports an emergency, the system
+itself tries the campus's emergency contacts. The console's read of that artifact says `effective_status: "valid"`
+while the runtime refuses the same artifact and sends every emergency to the manual path with no automated attempt:
+after the person who ratified it is deactivated, after a newer campus graph release is ratified, and for an artifact
+whose mode is a human relay (issue 1075, found by Buildout Side-Kick on main with fictional data). What must the
+read say?
+
+**Decision.** The read says what an emergency arriving now would get because of this artifact. It says `valid` only
+when the runtime would make an automated attempt. Otherwise it names the runtime's own reason, word for word, in a
+new field `runtime_reason`, and `effective_status` is never `valid`: it keeps its three existing words where they
+apply (`revoked`, `expired`, `owner_unavailable`) and otherwise carries the runtime's own code. The read and the
+runtime are held together by one table of tests over every reason the runtime declares. Nothing about what an
+emergency gets is changed. The design contract of the governed handoff (contract 4650) lists four status words;
+this adds to them and removes none, and the contract's file stays as the record it is.
+
+**Reasons.** An operator checks this read to learn whether the campus's emergency ladder is armed. "Valid" over a
+ladder that will not fire is the most dangerous thing it can say: nobody repairs what they are told is working.
+The runtime's refusals are right and stay; the read was judged by a shorter rule than the runtime's.
+
+**Who it protects.** The next person who reports an emergency on that campus, because the operator who could have
+had the handoff ratified again is told in time that it will not fire; and the operator, who is not misled by the
+system's own status.
+
+**To undo.** Return the read to its four words and remove `runtime_reason`; it then says `valid` again in the
+states above.
