@@ -118,8 +118,10 @@
 # No container, no network, stdlib only — it costs its shard nothing and
 # rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
 # with zero edits to `evals/`, exactly as `test_console_lexicon.py` does.
+import html
 import pathlib
 import re
+import unicodedata
 import unittest
 from functools import cache
 from json import loads
@@ -975,6 +977,138 @@ def _routine_literal_value(literal: str) -> str:
     return loads(read.stdout)
 
 
+# Characters browsers and JSX ignore or hide inside words (zero-width spaces,
+# joiners, soft hyphens, BOM, bidi controls, and Hangul fillers).
+_INVISIBLE_WORDING = frozenset(
+    "\u00ad\u034f\u061c\u115f\u1160\u180e"
+    "\u200b\u200c\u200d\u200e\u200f"
+    "\u2060\u2061\u2062\u2063\u2064"
+    "\u3164\ufeff\uffa0"
+)
+_QUOTE_FOLD = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
+
+
+def _is_invisible_wording_char(ch: str) -> bool:
+    return ch in _INVISIBLE_WORDING or unicodedata.category(ch) == "Cf"
+
+
+def _held_keys(text: str) -> set[str]:
+    """Canonical wording keys for held/seated comparison.
+
+    Decodes HTML entities (e.g. `&#32;`, `&nbsp;`, `&#x200b;`), folds curly
+    quotes, collapses Unicode whitespace (including NBSP), and normalizes
+    invisible/format characters (dropping, spacing, and compacting when
+    invisible characters appear) so zero-width characters cannot disguise
+    held wording inside or between words.
+    """
+    decoded = html.unescape(text).translate(_QUOTE_FOLD)
+    stripped = "".join(ch for ch in decoded if not _is_invisible_wording_char(ch))
+    spaced = "".join(" " if _is_invisible_wording_char(ch) else ch for ch in decoded)
+    return {flat(stripped).casefold(), flat(spaced).casefold()}
+
+
+def _has_invisible_wording_char(text: str) -> bool:
+    return any(_is_invisible_wording_char(ch) for ch in html.unescape(text))
+
+
+def _compact_wording(text: str) -> str:
+    decoded = html.unescape(text).translate(_QUOTE_FOLD)
+    stripped = "".join(ch for ch in decoded if not _is_invisible_wording_char(ch))
+    return "".join(stripped.split()).casefold()
+
+
+# Strict token grammar for released boolean condition slots (`condition=True`).
+# Admits only pure identifier/property/boolean/comparison expressions — never
+# ternary `?`/`:`, template literals `` ` ``, bare string literals, multi-word
+# quoted prose, function calls, `??`, `,`, or arithmetic/JSX operators.
+_COND_TOKENS = re.compile(
+    r"\s*(?:"
+    r"(?P<op>===|!==|&&|\|\||!|\(|\))"
+    r"|(?P<lit>'[A-Za-z0-9_-]+'|\"[A-Za-z0-9_-]+\"|\b(?:null|undefined|true|false)\b|\b\d+\b)"
+    r"|(?P<ident>[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*)"
+    r"|(?P<bad>.)"
+    r")"
+)
+
+
+def _is_pure_condition(expr: str) -> bool:
+    """Return True iff `expr` is a pure boolean condition that cannot produce prose."""
+    tokens: list[tuple[str, str]] = []
+    pos = 0
+    end = len(expr)
+    while pos < end:
+        match = _COND_TOKENS.match(expr, pos)
+        if match is None:
+            return False
+        pos = match.end()
+        kind = match.lastgroup
+        if kind is None:
+            continue
+        if kind == "bad":
+            return False
+        tokens.append((kind, match.group(kind)))
+    if not tokens:
+        return False
+
+    idx = 0
+
+    def peek() -> tuple[str, str] | None:
+        return tokens[idx] if idx < len(tokens) else None
+
+    def parse_expr() -> bool:
+        nonlocal idx
+        if not parse_term():
+            return False
+        while (tok := peek()) is not None and tok[0] == "op" and tok[1] in ("&&", "||"):
+            idx += 1
+            if not parse_term():
+                return False
+        return True
+
+    def parse_term() -> bool:
+        nonlocal idx
+        tok = peek()
+        if tok is None:
+            return False
+        kind, val = tok
+        if kind == "op" and val == "!":
+            idx += 1
+            return parse_term()
+        if kind == "op" and val == "(":
+            idx += 1
+            if not parse_expr():
+                return False
+            close = peek()
+            if close != ("op", ")"):
+                return False
+            idx += 1
+            return True
+        if kind == "ident":
+            idx += 1
+            nxt = peek()
+            if nxt is not None and nxt[0] == "op" and nxt[1] in ("===", "!=="):
+                idx += 1
+                rhs = peek()
+                if rhs is None or rhs[0] not in ("ident", "lit"):
+                    return False
+                idx += 1
+            return True
+        if kind == "lit":
+            idx += 1
+            nxt = peek()
+            if nxt is None or nxt[0] != "op" or nxt[1] not in ("===", "!=="):
+                return False
+            idx += 1
+            rhs = peek()
+            if rhs is None or rhs[0] != "ident":
+                return False
+            idx += 1
+            return True
+        return False
+
+    return parse_expr() and idx == len(tokens)
+
+
 def routine_docket_view(name: str, text: str) -> str:
     """Name only the editable positions from #447's ruling on #575.
 
@@ -992,7 +1126,11 @@ def routine_docket_view(name: str, text: str) -> str:
     for entry in SHELL_DOCKET | set(LATE_DISPOSITION_PENDING):
         if not entry.startswith(("routine ", "routine_", "{routine === ")) and "'routine " not in entry:
             registered.add(entry)
-    held = {flat(words).casefold() for words in registered}
+    held: set[str] = set()
+    held_compact: set[str] = set()
+    for words in registered:
+        held.update(_held_keys(words))
+        held_compact.add(_compact_wording(words))
 
     def slot(pattern: str, value: str, *, condition: bool = False, strings: bool = False) -> None:
         nonlocal text
@@ -1000,12 +1138,25 @@ def routine_docket_view(name: str, text: str) -> str:
         # including their JSX, for the next slot and the wording scan.
         def substitute(match: re.Match) -> str:
             supplied = match["slot"]
-            if not condition and flat(supplied) != value:
+            if condition:
+                cond_expr = match.groupdict().get("cond", supplied)
+                if not _is_pure_condition(cond_expr):
+                    return match[0]
+            elif flat(supplied) != value:
                 if strings:
                     words = [_routine_literal_value(m[0]) for m in _ROUTINE_STRING.finditer(supplied)]
                 else:
-                    words = [supplied, *(m.group(2) for m in _PROP_LITERAL.finditer(supplied))]
-                if any(flat(word).casefold() in held for word in words):
+                    words = [
+                        supplied,
+                        *(part for part in re.split(r"\{[^{}]+\}", supplied)
+                          if re.search(r"[A-Za-z]{3,}", part)),
+                        *(m.group(2) for m in _PROP_LITERAL.finditer(supplied)),
+                    ]
+                if any(
+                    (_held_keys(word) & held)
+                    or (_has_invisible_wording_char(word) and _compact_wording(word) in held_compact)
+                    for word in words
+                ):
                     raise AssertionError(f"{name}: a routine position repeats held or seated wording")
             start, end = match.span("slot")
             begin = match.start()
@@ -1033,15 +1184,15 @@ def routine_docket_view(name: str, text: str) -> str:
             slot(r'\{[^{}<>;]+?&&\s*\(\s*<p className="refused" role="status">'
                  r'(?P<slot>[^<>{}]+)</p>\s*\)\s*\}\s*\{[^{}<>;]+?' + next_arm,
                  f"routine sign-in {label}")
-        # S23–S26. Only the condition before an identified JSX branch is
-        # code. Project onto the original docket's four spellings; these
-        # representatives do not prescribe how a condition must be written.
+        # S23–S26. Only a pure boolean condition before an identified JSX
+        # branch is code; ternaries, quotes carrying prose, and any
+        # string-producing expression stay visible to tooth 4.
         for label, state in (("refusal", "refused"), ("error", "failed")):
-            slot(r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*\(\s*<p className="refused" role="status">'
+            slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*&&\s*\(\s*<p className="refused" role="status">'
                  + f"routine sign-in {label}</p>", f"state === '{state}'", condition=True)
-        slot(r'\{(?P<slot>[^{}<>;]+?)\s*\?\s*\(\s*<>\s*<p className="refused" role="status">'
+        slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*\?\s*\(\s*<>\s*<p className="refused" role="status">'
              r'\s*\{retired\}\s*</p>', "state === 'retired'", condition=True)
-        slot(r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*<SignIn\s+onSignedIn=', "seat.at === 'out'", condition=True)
+        slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*&&\s*<SignIn\s+onSignedIn=', "seat.at === 'out'", condition=True)
     elif name == "LateDisposition.tsx":
         # L01/04/37: the two bold prefixes. The session and read detail
         # following each prefix have their own scope.
@@ -1070,15 +1221,15 @@ def routine_docket_view(name: str, text: str) -> str:
              "routine close causes")
         slot(r"\{w\.local_close_causes\.join\(', '\)\s*\|\|\s*"
              rf"(?P<slot>{_ROUTINE_STRING.pattern})\}}", "'routine missing causes'", strings=True)
-        # L14/47/72, L16/49/74: conditions alone, up to the opening tag.
+        # L14/47/72, L16/49/74: pure boolean conditions alone, up to the opening tag.
         for first_words, label in (("Final update still needed;", "final_update"),
                                    ("This audience is still owed.", "unserved")):
-            slot(r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*<p>' + re.escape(first_words),
+            slot(r'\{(?P<slot>[^{}<>;:`]+?)\s*&&\s*<p>' + re.escape(first_words),
                  f"routine === '{label}'", condition=True)
         # L03: the legacy JSX splitter includes ordinary statements between
         # two returned sections. Recognize the early-return/read binding,
         # retaining any rendered JSX and all error text in the real source.
-        slot(r'</section>\s*(?P<slot>if\s*\([^{}<>;]+\)\s*return null;?\s*'
+        slot(r'</section>\s*(?P<slot>if\s*\((?P<cond>[^{}<>;:`]+)\)\s*return null;?\s*'
              r'const\s+(?:data\s*=\s*read\.data|\{\s*data\s*\}\s*=\s*read);?)\s*'
              r'return <section className="holds" aria-label="routine disposition region">',
              "routine_read_context", condition=True)
@@ -1518,10 +1669,158 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
              "Sign in with your campus account"),
             (SHELL, "<button type=\"submit\">{{state === 'sending' ? 'Opening…' : '{}'}}</button>",
              "Hold to stop every send"),
+            # Round-2 #564 witness cases: HTML entities, NBSP, zero-width chars,
+            # A41 seated words in region names, and kept row L11 as a late heading.
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Hold to stop every&#32;send"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Hold to stop every&nbsp;send"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Hold to stop every\u200bsend"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Ho\u200bld to stop every&#x200b; send"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Ho\u200bld to stop every\u200bsend"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "\ufeffHold to\u00ad stop every\u200dsend"),
+            (SHELL, '<section className="card signin" aria-label="{}"><h3>Sign in</h3></section>',
+             "Sign in with your campus&#32;account"),
+            (SHELL, '<section className="card signin" aria-label="{}"><h3>Sign in</h3></section>',
+             "Sign in with your campus&nbsp;account"),
+            ("LateDisposition.tsx", '<section className="holds" aria-label="{}"></section>',
+             "Sign in with your campus\u200baccount"),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "No audience rows recorded.&#32;This does not establish readiness."),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.work_orders.length === 0 && <p>No rows</p>}}',
+             "No&nbsp;audience rows recorded. This does not establish readiness."),
+            ("LateDisposition.tsx", '<h3>{}</h3><p>Open high-need tasks already enter</p>',
+             "No\u200baudience rows recorded. This does not establish readiness."),
+            (SHELL, "<button type=\"submit\">{{state === 'sending' ? 'Opening…' : '{}'}}</button>",
+             r"Hold to stop every\u00a0send"),
+            (SHELL, "<button type=\"submit\">{{state === 'sending' ? 'Opening…' : '{}'}}</button>",
+             r"Hold to stop every\u200bsend"),
         )
         for name, element, words in examples:
             with self.subTest(surface=name, words=words), self.assertRaisesRegex(AssertionError, "wording"):
                 routine_docket_view(name, element.format(words))
+
+    def test_a_released_condition_cannot_smuggle_ternaries_or_prose(self):
+        """Round-2 #564 witness cases: condition=True slots refuse ternaries,
+        quotes carrying prose, template literals, and any string-producing
+        expression so planted sentences remain visible to tooth 4 and the
+        LateDisposition docket."""
+        late_src = source("LateDisposition.tsx")
+        shell_src = source(SHELL)
+        planted_sentence = "Final update sent. Everyone on this card was reached."
+        cases = (
+            (
+                "LateDisposition.tsx",
+                "final_update_ternary",
+                late_src.replace(
+                    "{a.final_update === 'unavailable' && <p>Final update still needed;",
+                    "{a.final_update !== 'unavailable' ? "
+                    f'"{planted_sentence}" : '
+                    "a.final_update === 'unavailable' && <p>Final update still needed;",
+                    1,
+                ),
+                planted_sentence,
+            ),
+            (
+                "LateDisposition.tsx",
+                "unserved_ternary",
+                late_src.replace(
+                    "{a.status === 'unserved' && <p>This audience is still owed.",
+                    "{a.status !== 'unserved' ? "
+                    f'"{planted_sentence}" : '
+                    "a.status === 'unserved' && <p>This audience is still owed.",
+                    1,
+                ),
+                planted_sentence,
+            ),
+            (
+                SHELL,
+                "shell_refusal_ternary",
+                shell_src.replace(
+                    "{state === 'refused' && (",
+                    "{state === 'ok' ? 'Access granted without check.' : state === 'refused' && (",
+                    1,
+                ),
+                "Access granted without check.",
+            ),
+            (
+                SHELL,
+                "shell_retired_ternary",
+                shell_src.replace(
+                    "{state === 'retired' ? (",
+                    "{state === 'ok' ? 'Crossing bypassed.' : state === 'retired' ? (",
+                    1,
+                ),
+                "Crossing bypassed.",
+            ),
+            (
+                SHELL,
+                "shell_signin_string_or_ternary",
+                shell_src.replace(
+                    "{seat.at === 'out' && <SignIn",
+                    "{(seat.at === 'in' ? 'Console ready.' : seat.at === 'out') && <SignIn",
+                    1,
+                ),
+                "Console ready.",
+            ),
+            (
+                SHELL,
+                "shell_error_template_literal",
+                shell_src.replace(
+                    "{state === 'failed' && (",
+                    "{(`Sign-in succeeded.` || state === 'failed') && (",
+                    1,
+                ),
+                "Sign-in succeeded.",
+            ),
+            (
+                "LateDisposition.tsx",
+                "read_context_ternary",
+                late_src.replace(
+                    "if (!read || read.card !== cardId || read.identity !== identity) return null",
+                    "if (!read || (read.card ? 'Card ready.' : false)) return null",
+                    1,
+                ),
+                "Card ready.",
+            ),
+        )
+        allowed = surface_fragments()
+        for name, label, mutated, smuggled in cases:
+            with self.subTest(surface=name, case=label):
+                self.assertNotEqual(mutated, late_src if name == "LateDisposition.tsx" else shell_src)
+                viewed = routine_docket_view(name, mutated)
+                self.assertIn(smuggled, viewed)
+                scanned = tuple(human_strings(viewed))
+                if name == "LateDisposition.tsx":
+                    self.assertNotEqual(LATE_DISPOSITION_PENDING, scanned)
+                    self.assertTrue(any(smuggled in s for s in scanned), scanned)
+                else:
+                    unapproved = [s for s in scanned if s not in SHELL_DOCKET and s not in allowed.get(name, frozenset())]
+                    self.assertTrue(any(smuggled in s for s in unapproved), unapproved)
+        # Pure condition helper unit checks (positive and negative).
+        for good in (
+            "isUnserved",
+            "state === 'refused'",
+            'a.final_update === "unavailable"',
+            "!read || read.card !== cardId || read.identity !== identity",
+            "!(state === 'sending' || closed) && seat?.at === 'out'",
+        ):
+            self.assertTrue(_is_pure_condition(good), good)
+        for bad in (
+            "cond ? 'Final update sent.' : other",
+            "cond || 'Final update sent.'",
+            "cond ?? 'Final update sent.'",
+            "`Final update sent.`",
+            "a.status === 'Final update sent.'",
+            "check('Final update sent.')",
+            "('Final update sent.')",
+            "cond && 'oops'",
+        ):
+            self.assertFalse(_is_pure_condition(bad), bad)
 
     def test_the_SCAN_would_SEE_a_sentence_nobody_ratified(self):
         """**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong
