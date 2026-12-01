@@ -88,7 +88,11 @@ import unicodedata
 # false alarm kept by decision, the rule above, and rulings 14, 23 and 127.
 # v1.17's measured reason for leaving the four out is withdrawn, not
 # forgotten.
-TRIPWIRE_VERSION = "v1.18"
+# v1.21 (2026-12-01) — a lexicon version (#1203): compatibility capitals now
+# fold to lower case, so FIRE in mathematical bold or squared capitals is
+# held as FIRE is (the note above `_fold`). v1.19 and v1.20 are skipped:
+# #1068's unlanded fifth change already uses them.
+TRIPWIRE_VERSION = "v1.21"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -470,9 +474,14 @@ _SEXUAL_VIOLENCE_STEMS = [
 # and the 11 above cover the four reserved words, not HELP; with HELP the
 # outlined capitals read differently are 14. Same directions as above;
 # still OPEN, still his.
+# **APPENDED 2026-12-01 (#1203, label v1.21):** compatibility capitals now
+# fold to lower case: the lowering runs after NFKD and the mark strip, so a
+# capital that appears only on decomposition (U+1D405, U+1F135) is lowered
+# too; the 26 OUTLINED LATIN CAPITALs do so on 16.0.0 only, so the shipping
+# interpreter holds more.
 def _fold(text: str) -> str:
-    norm = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
-    return "".join(c for c in norm if not unicodedata.combining(c))
+    norm = unicodedata.normalize("NFKD", text.replace("’", "'"))
+    return "".join(c for c in norm if not unicodedata.combining(c)).lower()
 
 
 # **`\b` IS THE FOURTH TABLE-READING LEG OF THIS LANE, AND ON THIS ONE

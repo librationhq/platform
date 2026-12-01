@@ -102,7 +102,7 @@ _BILINGUAL_QUEUED = (_MAIN_QUEUED + "\n" + _ES_REDIRECT + " " + _ES_QUEUED
                      + " " + _MARK)
 
 #: The labels a held text seals: the lexicon's moves, the rule's does not.
-_LEXICON_LABEL = "v1.18"
+_LEXICON_LABEL = "v1.21"
 _RESERVED_LABEL = "v1.16"
 
 _ES_DANGER = ("estoy en peligro", "estamos en peligro", "corro peligro",

@@ -545,10 +545,10 @@ _RESERVED_WORD_CASES = (
     ("member_sms", "๙๑๑", True),
     ("member_sms", "​SOS​", True),
     ("member_sms", "SOS️", True),
-    # HELD — a fold that leaves a CAPITAL (door 4784's A2): a squared and a
-    # mathematical letter have no lowercase mapping, so `_fold`'s `.lower()`
-    # passes them and NFKD then yields "S" and "O" — the word only through
-    # `reserved_word_hit`'s `.casefold()`, on 15.0.0 and 16.0.0 alike
+    # HELD — a squared and a mathematical capital (door 4784's A2): neither
+    # has a lowercase mapping, but NFKD yields "S" and "O" and `_fold` lowers
+    # after NFKD (#1203, label v1.21), so the word is "sos", on 15.0.0 and
+    # 16.0.0 alike
     ("member_sms", "\U0001F142\U0001F13E\U0001F142", True),
     ("member_sms", "\U0001D412\U0001D40E\U0001D412", True),
     # HELD — 911 or SOS standing apart anywhere; false alarms he accepted
@@ -1514,7 +1514,7 @@ class GravePhrasesAreHeldAndPaged(unittest.TestCase):
         for key, card in cards.items():
             staged = self._received(card)
             self.assertEqual(staged["tripwire"],
-                             {"version": "v1.18", "hit": key in held}, key)
+                             {"version": "v1.21", "hit": key in held}, key)
             sealed = json.dumps(staged)
             for word in ("self_harm", "self-harm", "sexual", "suicid"):
                 self.assertNotIn(word, sealed, f"{key}: the seal names the class")
@@ -1571,7 +1571,7 @@ class GravePhrasesAreHeldAndPaged(unittest.TestCase):
         self.assertEqual(
             {key: chain[0]["payload"]["tripwire"]
              for key, chain in chains.items()},
-            {key: {"version": "v1.18", "hit": key in held} for key in cards})
+            {key: {"version": "v1.21", "hit": key in held} for key in cards})
 
 
 if __name__ == "__main__":
