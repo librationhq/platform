@@ -365,9 +365,10 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     `legs` are `(member_ref, channel, endpoint)` triples. `endpoint` is
     None at the MINT — no address has been chosen yet, so the member's
     live contact row supplies it — and is the ROW'S OWN at the DRIVE: the
-    bytes go to that address, so that is the address whose STOP is asked
-    (a roster sync may have moved the live contact since the mint; the
-    row it left behind did not move). Returns `{(member_ref, channel):
+    bytes would go to that address, so that is the address whose STOP is
+    asked, and the address compared with her live contact (a roster sync
+    may have moved the live contact since the mint; the row it left behind
+    did not move). Returns `{(member_ref, channel):
     (endpoint, why)}`, `why` one of `declaration_revoked` / `no_endpoint`
     / `opted_out` / None (send).
 
@@ -392,8 +393,20 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     live contact is re-resolved: a member with none left on that channel
     (the roster withdrew it while the row was held) answers `no_endpoint`,
     as at the mint, so the row's old address is never handed to a wire and
-    the last inch is owed. A STOP on the row's own address still answers
-    `opted_out` while a live contact remains (the roster-moved corner).
+    the last inch is owed. **AND A REPLACED ADDRESS IS WITHDRAWN TOO (#1086;
+    DD-022).** When her live contact on that channel, on this campus, is a
+    DIFFERENT address from the row's own (compared byte for byte, as the
+    STOP store compares it: a re-mirror, a STOP, a START or a STOP ALL
+    re-inserts the SAME address and is no move; another letter case or
+    format is another address), the row goes to no wire in ANY class, the
+    emergency band and a confession included. Its word is the one this
+    function already gives such a row where it withholds it —
+    `declaration_revoked`, then `opted_out` for a STOP on the row's own
+    address (the roster-moved corner) or her live contact opted out on a
+    class that honours it — and otherwise `no_endpoint`, so the last inch
+    is owed. A row with no address of its own is answered as before.
+    Nothing is sent to her new address: redirecting is the founder's
+    question (DD-022).
 
     **WHY THE DRIVE ASKS AGAIN.** `_drive_queued` used to hand every due
     row to the seam with no consent read of its own — the mint's answer,
@@ -410,7 +423,11 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     loop that drives the rows, at the drive exactly as at the mint: a
     STOP that lands between this read and a later row's send is the same
     window the mint has always had, and the next pass that meets the row
-    — there is none for a sent row — is not a cure for it.
+    — there is none for a sent row — is not a cure for it. A roster move
+    committed in that window is the same window (#1086's limit): a later
+    row of the same pass is driven on the read taken before the loop. And
+    a text withheld here does not re-base her email's stagger behind it
+    (the mint does, #905): her email still waits out its clock.
 
     THE EMERGENCY CARVE-OUT'S BAND (Q-38, RATIFIED 2026-08-08 EXACTLY AS
     BUILT — five classes, no code change): a consent opt-out is
@@ -472,16 +489,21 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     resolved = {}
     for m, ch, endpoint in legs:
         live_endpoint, opted_out = contacts.get((m, ch), (None, None))
+        replaced = False
         if at_drive and live_endpoint is None:
             endpoint = None   # #488: no live contact left → `no_endpoint`
+        elif at_drive and endpoint is not None and endpoint != live_endpoint:
+            # #1086 (DD-022): her live contact on this channel is another
+            # address, compared byte for byte; the row's own is no longer hers.
+            replaced = True
         resolved[(m, ch)] = (endpoint if endpoint is not None
-                             else live_endpoint, opted_out)
+                             else live_endpoint, opted_out, replaced)
     # Q-37: the endpoint's OWN opt-out, keyed by endpoint not member.
     # This is where an UNMATCHED STOP lives — member_contacts may say
     # opted_out=false (a roster sync that never saw the STOP) or know
     # no member at all, and this is what still stops the send. Loaded
     # for exactly the endpoints this notice might use.
-    endpoints = sorted({e for e, _ in resolved.values() if e})
+    endpoints = sorted({e for e, _, _ in resolved.values() if e})
     suppressed_endpoints = set()
     if endpoints:
         cur.execute(
@@ -493,7 +515,7 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     emergency_override = not harm_correction and (
         safety_adjacent or urgency in ("urgent", "critical"))
     out = {}
-    for (m, ch), (endpoint, opted_out) in resolved.items():
+    for (m, ch), (endpoint, opted_out, replaced) in resolved.items():
         if m in withdrawn:
             # the member's own withdrawal — recorded per person per
             # channel, with its reason, exactly like a consent opt-out.
@@ -513,6 +535,13 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
             # last-inch task. The apology is not dropped; it is handed to
             # a named human.
             why = "opted_out"
+        elif replaced:
+            # #1086 (DD-022, extending ruling 7): the roster replaced the
+            # row's address while it waited. A row main would send goes to
+            # no wire, in ANY class: the carve-out answers whether she may
+            # silence an evacuation, not whether a stranger should receive
+            # hers. `no_endpoint`, the word the last inch reads as owed.
+            why = "no_endpoint"
         else:
             # opted_out AND emergency_override → SEND. Canon
             # (ARCHITECTURE.md:833): the FCC school ruling exempts the
@@ -1281,8 +1310,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     The class is read off the notice row in the same SELECT as the
     signed words, so the carve-out at the drive is the carve-out at the
     mint: an emergency's NULL-clock row still reaches a STOPped endpoint
-    on a resume; a harm_correction's does not, and survives into the
-    last-inch queue. A row whose channel has no seam on this pass is read
+    on a resume while that endpoint is still her live address (#1086); a
+    harm_correction's does not, and survives into the last-inch queue. A row whose channel has no seam on this pass is read
     with the others but never withheld — it is not driven, and the pass
     that drives it decides.
 
