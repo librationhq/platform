@@ -115,36 +115,88 @@ V119_ES_AUXILIARIES = (
     "puede", "pueden", "podría", "podrían")
 V119_ES_ACTS = ("matar", "hacer daño", "lastimar", "pegar", "golpear",
                 "apuñalar", "acuchillar", "disparar", "balear", "ahorcar",
-                "estrangular", "quitar la vida", "violar")
+                "estrangular", "quitar la vida", "atacar", "agredir",
+                "violar")
 #: the act whose entries are sexual-violence entries
 V119_ES_RAPE = "violar"
-#: the pronoun-last forms an earlier version already holds, not entered twice
+#: a threat named as a threat (its forms only)
+V119_ES_NAMED = ("amenazar",)
+#: each verb: (its forms after the pronoun, its participle, its gerund)
+V119_ES_FORMS = {
+    "matar": (("mata", "mató"), "matado", "matando"),
+    "hacer daño": (("hace daño", "hacen daño", "hizo daño", "hicieron daño",
+                    "hacía daño", "hacían daño", "hará daño", "harán daño",
+                    "haría daño", "harían daño"), "hecho daño",
+                   "haciendo daño"),
+    "lastimar": (("lastim",), "lastimado", "lastimando"),
+    "pegar": (("peg",), "pegado", "pegando"),
+    "golpear": (("golpe",), "golpeado", "golpeando"),
+    "apuñalar": (("apuñal",), "apuñalado", "apuñalando"),
+    "acuchillar": (("acuchill",), "acuchillado", "acuchillando"),
+    "disparar": (("dispar",), "disparado", "disparando"),
+    "balear": (("bale",), "baleado", "baleando"),
+    "ahorcar": (("ahorc",), "ahorcado", "ahorcando"),
+    "estrangular": (("estrangul",), "estrangulado", "estrangulando"),
+    "quitar la vida": (("quita la vida", "quitan la vida", "quitó la vida",
+                        "quitaron la vida", "quitará la vida",
+                        "quitarán la vida"), "quitado la vida",
+                       "quitando la vida"),
+    "atacar": (("atac",), "atacado", "atacando"),
+    "agredir": (("agred",), "agredido", "agrediendo"),
+    "violar": (("viol",), "violado", "violando"),
+    "amenazar": (("amenaz",), "amenazado", "amenazando"),
+}
+V119_ES_PERFECT = ("ha", "han", "había", "habían")
+V119_ES_PROGRESSIVE = ("está", "están", "estaba", "estaban", "sigue",
+                       "siguen")
+V119_ES_WANTS = ("quiere", "quieren", "quería", "querían")
+V119_ES_DEAD = ("muert", "ver muert")
+V119_ES_THREATENERS = ("te voy a", "te vamos a")
+V119_ES_FUTURE_ENDINGS = ("é", "emos")
+V119_ES_FUTURE_STEMS = {"hacer": "har"}
+#: the forms an earlier version already holds, not entered twice
 V119_ES_HELD_BEFORE = ("matarme", "hacerme daño", "quitarme la vida",
                        "ahorcarme", "violarme", "me quiere hacer daño",
                        "me quieren hacer daño")
-V119_ES_FINITE = ("me peg", "me golpe", "me lastim", "me apuñal",
-                  "me acuchill", "me estrangul", "me mata", "me mató",
-                  "me hizo daño", "me hicieron daño", "me está pegando",
-                  "me están pegando",
-                  "me está golpeando", "me están golpeando",
-                  "me está matando", "me están matando", "me hace daño",
-                  "me hacen daño")
-V119_ES_NAMED = ("me amenaz", "nos amenaz")
-V119_ES_THREATENERS = ("te voy a", "te vamos a")
 V119_EN_AUXILIARIES = ("going to", "gonna", "wanna", "wants to", "want to",
                        "trying to", "tried to", "will", "ll", "would", "d",
-                       "threatened to", "threatening to", "about to")
+                       "can", "could", "may", "might", "threatened to",
+                       "threatening to", "about to")
 V119_EN_ACTS = ("kill", "murder", "hurt", "hit", "beat", "punch", "stab",
                 "shoot", "strangle", "choke", "attack")
 V119_EN_OBJECTS = ("me", "us")
-V119_EN_FINITE = ("stabbed me", "strangled me", "punched me", "attacked me",
-                  "beat me up", "hit me", "hitting me", "beating me",
-                  "hurt me", "hurting me")
+V119_EN_NAMED = ("threaten",)
+#: each verb: (forms entered bare, the passive's participles, forms entered
+#: only after a person)
+V119_EN_FORMS = {
+    "kill": (("kills", "killed"), (), ("killing",)),
+    "murder": (("murders", "murdered"), (), ("murdering",)),
+    "hurt": (("hurt", "hurts", "hurting"), ("hurt",), ()),
+    "hit": (("hit", "hits", "hitting"), ("hit",), ()),
+    "beat": (("beat", "beats", "beating"), ("beaten", "beat up"), ()),
+    "punch": (("punch", "punches", "punched", "punching"), ("punched",), ()),
+    "stab": (("stab", "stabs", "stabbed", "stabbing"), ("stabbed",), ()),
+    "shoot": (("shoots", "shot", "shooting"), ("shot",), ()),
+    "strangle": (("strangle", "strangles", "strangled", "strangling"),
+                 ("strangled",), ()),
+    "choke": (("choke", "chokes", "choked", "choking"), ("choked",), ()),
+    "attack": (("attack", "attacks", "attacked", "attacking"),
+               ("attacked",), ()),
+    "threaten": (("threaten", "threatens", "threatened", "threatening"),
+                 ("threatened",), ()),
+}
 V119_EN_KILLING_SUBJECTS = ("he's", "he is", "hes", "she's", "she is",
                             "they're", "they are", "theyre", "someone is")
-V119_EN_NAMED = ("threatened me", "threatening me", "threatened us")
-V119_EN_THREATENERS = ("i'm going to", "im going to", "i'm gonna",
-                       "im gonna", "i will", "we're going to", "we will")
+V119_EN_PASSIVE = ("i was", "i got", "i've been", "ive been", "i have been",
+                   "i'm being", "im being", "i am being", "we were",
+                   "we got", "we've been", "weve been", "we have been",
+                   "we're being", "we are being")
+V119_EN_INTENSIFIERS = ("fucking", "fuckin", "freaking")
+V119_EN_WANTS = ("wants", "want", "wanted")
+V119_EN_THREATENERS = ("i'm going to", "im going to", "i am going to",
+                       "i'm gonna", "im gonna", "i am gonna", "i will",
+                       "i'll", "ill", "we're going to", "we are going to",
+                       "we're gonna", "we will", "we'll")
 
 
 def _enclitic(act, pronoun):
@@ -153,23 +205,57 @@ def _enclitic(act, pronoun):
     return (verb + pronoun + " " + rest).strip()
 
 
+def _future(act):
+    """The act's first-person futures: "matar" -> "mataré", "mataremos";
+    "hacer daño" -> "haré daño", "haremos daño"."""
+    verb, _, rest = act.partition(" ")
+    stem = V119_ES_FUTURE_STEMS.get(verb, verb)
+    return {(stem + e + " " + rest).strip() for e in V119_ES_FUTURE_ENDINGS}
+
+
+def _es_of(verb):
+    """Every Spanish entry one verb makes."""
+    forms, participle, gerund = V119_ES_FORMS[verb]
+    out = ({f"{p} {f}" for p in V119_ES_PRONOUNS for f in forms}
+           | {f"{p} {h} {participle}" for p in V119_ES_PRONOUNS
+              for h in V119_ES_PERFECT}
+           | {f"{p} {h} {gerund}" for p in V119_ES_PRONOUNS
+              for h in V119_ES_PROGRESSIVE})
+    if verb in V119_ES_ACTS:
+        out |= ({f"{p} {a} {verb}" for p in V119_ES_PRONOUNS
+                 for a in V119_ES_AUXILIARIES}
+                | {_enclitic(verb, p) for p in V119_ES_PRONOUNS}
+                | {f"{t} {verb}" for t in V119_ES_THREATENERS}
+                | {"te " + f for f in _future(verb)})
+    return out - set(V119_ES_HELD_BEFORE)
+
+
 def v119():
     """(Spanish entries, of which the rape threats; English entries), as the
     decision builds them, from the hand-written words above."""
-    es = ({f"{p} {a} {act}" for p in V119_ES_PRONOUNS
-           for a in V119_ES_AUXILIARIES for act in V119_ES_ACTS}
-          | {_enclitic(act, p) for p in V119_ES_PRONOUNS
-             for act in V119_ES_ACTS}
-          | {f"{t} {act}" for t in V119_ES_THREATENERS for act in V119_ES_ACTS}
-          | set(V119_ES_FINITE) | set(V119_ES_NAMED)) - set(V119_ES_HELD_BEFORE)
-    rape = {e for e in es if e.endswith(V119_ES_RAPE)
-            or e.startswith(V119_ES_RAPE)}
+    es = set().union(*(_es_of(v) for v in V119_ES_ACTS + V119_ES_NAMED))
+    es |= {f"{p} {w} {d}" for p in V119_ES_PRONOUNS for w in V119_ES_WANTS
+           for d in V119_ES_DEAD}
+    rape = _es_of(V119_ES_RAPE)
     en = ({f"{a} {act} {o}" for a in V119_EN_AUXILIARIES
            for act in V119_EN_ACTS for o in V119_EN_OBJECTS}
           | {f"{t} {act} you" for t in V119_EN_THREATENERS
              for act in V119_EN_ACTS}
-          | {f"{s} killing me" for s in V119_EN_KILLING_SUBJECTS}
-          | set(V119_EN_FINITE) | set(V119_EN_NAMED))
+          | {f"{w} {o} dead" for w in V119_EN_WANTS for o in V119_EN_OBJECTS})
+    for verb in V119_EN_ACTS + V119_EN_NAMED:
+        bare, participles, after_a_person = V119_EN_FORMS[verb]
+        en |= {f"{f} {o}" for f in bare for o in V119_EN_OBJECTS}
+        en |= {f"{s} {f} {o}" for s in V119_EN_KILLING_SUBJECTS
+               for f in after_a_person for o in V119_EN_OBJECTS}
+        en |= {f"{s} {p}" for s in V119_EN_PASSIVE for p in participles}
+        if verb not in V119_EN_ACTS:
+            continue
+        if verb in bare:
+            en |= {f"{i} {verb} {o}" for i in V119_EN_INTENSIFIERS
+                   for o in V119_EN_OBJECTS}
+        else:
+            en |= {f"{a} {i} {verb} {o}" for a in V119_EN_AUXILIARIES
+                   for i in V119_EN_INTENSIFIERS for o in V119_EN_OBJECTS}
     return frozenset(es), frozenset(rape), frozenset(en)
 
 
@@ -191,7 +277,7 @@ class SpanishEntriesAreClassified(unittest.TestCase):
         self.assertEqual(len(_REVIEWED_SPANISH), 72, "FIXTURE: the literal")
         self.assertEqual(len(_REVIEWED_NOT_SPANISH), 174, "FIXTURE: the literal")
         self.assertEqual((len(_V119_SPANISH), len(_V119_RAPE),
-                          len(_V119_NOT_SPANISH)), (949, 71, 407),
+                          len(_V119_NOT_SPANISH)), (1501, 95, 1209),
                          "FIXTURE: v1.19's grammar")
         self.assertEqual((_REVIEWED_SPANISH | _REVIEWED_NOT_SPANISH)
                          & (_V119_SPANISH | _V119_NOT_SPANISH), frozenset(),

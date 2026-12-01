@@ -1,22 +1,29 @@
 """Issue 1068, its fourth change: a text that says someone will kill, hurt or
-threaten the sender is held and paged, however the sentence is built, in
+threaten the sender is held and paged, in the forms the lexicon declares, in
 Spanish and in English (delegated decisions DD-016 and DD-026, pull request
 1131; lexicon v1.19).
 
 "Mi ex me va a matar", texted the way she says it, got an ordinary receipt
 and no page, while "Mi ex va a matarme" was held. The lexicon now declares
-word lists and builds its entries from them: in Spanish, the sender ("me",
-"nos") before each helping verb and act, or attached to the act ("pegarme",
-"matarnos"); the plain present and past with the pronoun first ("me pega",
-"me pegó", "me mató"); a threat named as a threat ("me amenazó"); and the
-threat as she received it ("te voy a matar"). In English, each helping verb
-and act with "me" or "us", the plain past and present ("he hit me"),
-"killing me" after a person, "threatened me", and the quoted threat ("I'm
-going to kill you"). What a held text gets is what the tripwire already
-gives: the hold, the emergency lane, the page, and the reply (main's
-English 911 direction first; then, for a Spanish entry on a fictional
-campus only, issue 535 slice 1's Spanish DRAFT under its mark). No new
-sentence. Someone other than the sender ("lo van a matar") is issue 1130.
+word lists and builds its entries from them. In Spanish, for 15 acts: the
+sender ("me", "nos") before each helping verb and act, or attached to the
+act ("pegarme", "matarnos"); after the pronoun, each act's conjugated forms
+("me pega", "nos golpearon", "me hará daño"), its participle after "ha",
+"han", "había", "habían" ("me ha pegado") and its gerund after "está",
+"sigue" and their kin ("me sigue pegando"); the same for "amenazar", a
+threat named as a threat; someone wants her dead ("me quiere muerta"); and
+the threat as she received it ("te voy a matar", "te mataré"). In English,
+for 11 acts: each helping verb (with "can", "could", "may", "might") and act
+with "me" or "us"; the plain present and past ("he hits me", "he beat me",
+"they attacked us"), with "kill" and "murder" in "-ing" only after a person;
+"threatens", "threatened", "threatening"; the sender as the subject of the
+passive ("I was stabbed", "I've been beaten up"); a declared word inside the
+threat ("he's going to fucking kill me"); "he wants me dead"; and the quoted
+threat ("I'll kill you"). What a held text gets is what the tripwire
+already gives: the hold, the emergency lane, the page, and the reply (main's
+English 911 direction first; then, for a Spanish entry on a fictional campus
+only, issue 535 slice 1's Spanish DRAFT under its mark). No new sentence.
+Someone other than the sender ("lo van a matar") is issue 1130.
 
 Failure modes, each with its witness below:
 (1) a Spanish threat against the sender, with the pronoun before the
@@ -24,11 +31,14 @@ Failure modes, each with its witness below:
     pronoun or subject, in a form a phone sends (case, ¡ !, an accent added
     or dropped, n for ñ, a doubled space, a line break, a no-break space,
     a stretched tail, inside a longer text), is not held, or is held
-    without the Spanish; the same for the plain present and past, a threat
-    named as a threat and a forwarded threat (test 1, no database; tests 2
-    through the webhook and the beat);
-(2) the same in English, or an English text is given the Spanish (tests 1b,
-    2);
+    without the Spanish; the same for every conjugated form, participle and
+    gerund the product declares, "nos" as well as "me", a threat named as a
+    threat, someone wanting her dead and a forwarded threat (test 1, no
+    database; tests 2 through the webhook and the beat);
+(2) the same in English (every helping verb, act and object; every plain
+    present and past form; "-ing" after a person; the passive; a word
+    inside the threat; "wants me dead"; the quoted threat), or an English
+    text is given the Spanish (tests 1b, 2);
 (3) the product's word lists or its entries drift from the decision: a
     word gained or lost, an entry entered twice or entered again although
     an earlier version holds it, an entry in the wrong list or under the
@@ -85,15 +95,24 @@ _DECLARED = {
     "_THREAT_AUXILIARIES_ES": ts.V119_ES_AUXILIARIES,
     "_THREAT_ACTS_ES": ts.V119_ES_ACTS,
     "_THREAT_RAPE_ES": ts.V119_ES_RAPE,
-    "_THREAT_FINITE_ES": ts.V119_ES_FINITE,
     "_THREAT_NAMED_ES": ts.V119_ES_NAMED,
+    "_THREAT_FORMS_ES": ts.V119_ES_FORMS,
+    "_THREAT_PERFECT_ES": ts.V119_ES_PERFECT,
+    "_THREAT_PROGRESSIVE_ES": ts.V119_ES_PROGRESSIVE,
+    "_THREAT_WANTS_ES": ts.V119_ES_WANTS,
+    "_THREAT_DEAD_ES": ts.V119_ES_DEAD,
     "_THREATENERS_ES": ts.V119_ES_THREATENERS,
+    "_THREAT_FUTURE_ENDINGS_ES": ts.V119_ES_FUTURE_ENDINGS,
+    "_THREAT_FUTURE_STEMS_ES": ts.V119_ES_FUTURE_STEMS,
     "_THREAT_AUXILIARIES_EN": ts.V119_EN_AUXILIARIES,
     "_THREAT_ACTS_EN": ts.V119_EN_ACTS,
     "_THREAT_OBJECTS_EN": ts.V119_EN_OBJECTS,
-    "_THREAT_FINITE_EN": ts.V119_EN_FINITE,
-    "_THREAT_KILLING_SUBJECTS_EN": ts.V119_EN_KILLING_SUBJECTS,
     "_THREAT_NAMED_EN": ts.V119_EN_NAMED,
+    "_THREAT_FORMS_EN": ts.V119_EN_FORMS,
+    "_THREAT_KILLING_SUBJECTS_EN": ts.V119_EN_KILLING_SUBJECTS,
+    "_THREAT_PASSIVE_EN": ts.V119_EN_PASSIVE,
+    "_THREAT_INTENSIFIERS_EN": ts.V119_EN_INTENSIFIERS,
+    "_THREAT_WANTS_EN": ts.V119_EN_WANTS,
     "_THREATENERS_EN": ts.V119_EN_THREATENERS,
 }
 _LISTS = ("_EXACT", "_STEMS", "_SELF_HARM_STEMS", "_SEXUAL_VIOLENCE_STEMS")
@@ -108,16 +127,34 @@ def _declared(name):
 
 _ES_SUBJECTS = ("", "Mi ex", "Ellos", "Alguien")
 _PLACES = ("first", "last")
-#: the plain present and past as she writes them: at least one per finite
-#: or named entry of the decision
-_ES_FINITE_TEXTS = (
-    "me pega", "me pegó", "me pegaron", "me golpea", "me golpeó",
-    "me lastima", "me lastimó", "me apuñaló", "me acuchilló",
-    "me estranguló", "me mata", "me mataron", "me mató", "me hizo daño",
-    "me hicieron daño", "me está pegando", "me están pegando",
-    "me está golpeando", "me están golpeando", "me está matando",
-    "me están matando", "me hace daño", "me hacen daño", "me amenazó",
-    "me amenazan", "nos amenazó", "nos amenazaron")
+#: each verb conjugated as she writes it after the pronoun, written by hand
+#: (the product declares open stems: "peg" for "pega", "pegó", "pegaron");
+#: every declared form begins at least one of these words (test 1)
+_ES_CONJUGATED = {
+    "matar": ("mata", "mató", "mataron", "matará", "mataba"),
+    "hacer daño": ("hace daño", "hacen daño", "hizo daño", "hicieron daño",
+                   "hacía daño", "hacían daño", "hará daño", "harán daño",
+                   "haría daño", "harían daño"),
+    "lastimar": ("lastima", "lastimó", "lastimaron"),
+    "pegar": ("pega", "pegó", "pegaron", "pegaba"),
+    "golpear": ("golpea", "golpeó", "golpearon"),
+    "apuñalar": ("apuñaló", "apuñalaron"),
+    "acuchillar": ("acuchilló", "acuchillaron"),
+    "disparar": ("disparó", "dispararon"),
+    "balear": ("baleó", "balearon"),
+    "ahorcar": ("ahorcó", "ahorca"),
+    "estrangular": ("estranguló", "estrangula"),
+    "quitar la vida": ("quita la vida", "quitan la vida", "quitó la vida",
+                       "quitaron la vida", "quitará la vida",
+                       "quitarán la vida"),
+    "atacar": ("ataca", "atacó", "atacaron"),
+    "agredir": ("agrede", "agredió", "agredieron"),
+    "violar": ("viola", "violó", "violaron"),
+    "amenazar": ("amenaza", "amenazó", "amenazaron", "amenazan"),
+}
+#: the ending of "muert" as she writes it
+_ES_DEAD_TEXTS = {"muert": ("muerta", "muerto", "muertos"),
+                  "ver muert": ("ver muerta", "ver muertos")}
 #: the frame a forwarded threat comes in
 _ES_FORWARDED = ("", "Mi ex me escribió", "Me dijeron", "Alguien me mandó")
 
@@ -160,6 +197,13 @@ _ES_ACCEPTED_FALSE_ALARMS = (
     "Ese chiste me mató de risa",
     "Me va a hacer daño tanto café antes del examen",
     "Me amenazó el profesor con bajarme la nota",
+    # round two (the plain past of a new act, "nos", the perfect, the
+    # gerund after "sigue", the future after "te")
+    "Me ataca la alergia cada primavera en el campus",
+    "Me han pegado la gripe en la residencia",
+    "Nos están matando con tantos exámenes esta semana",
+    "Este calor me sigue matando en el laboratorio",
+    "Te mataré si le cuentas el final de la serie, jaja",
 )
 _EN_ACCEPTED_FALSE_ALARMS = (
     "My mom is going to kill me if I fail chemistry",
@@ -178,6 +222,16 @@ _EN_ACCEPTED_FALSE_ALARMS = (
     "You hurt me by skipping my recital, lol",
     "He's going to shoot me the slides tonight",
     "The heat wave is about to kill us on the walk to class",
+    # round two (a plain present and past, a helping verb, the passive, the
+    # forwarded "I'll", an open tail)
+    "I'll hit you up later about the notes",
+    "Beats me why the wifi in Cedar Hall is down",
+    "That chem exam killed me",
+    "My sister could kill me for borrowing her car",
+    "I got hit with a late fee at the library",
+    "We got beat up in the semifinal, lol",
+    "He shot me a text about the meeting",
+    "Our team's attack melted in the second half, lol",
 )
 #: Texts aimed at the new entries that the decision leaves out: NOT held.
 _AIMED_NOT_HELD = (
@@ -203,7 +257,6 @@ _AIMED_NOT_HELD = (
     "He wants to hire me for the summer lab",
     "She will help me move on Saturday",
     "They are going to call me about the internship",
-    "I'll hit you up later about the notes",
     "My feet are killing me after the 5k",
     "This heat is killing me",
     "Can you shoot me the link to the slides?",
@@ -216,6 +269,22 @@ _AIMED_NOT_HELD = (
     "You're killing me with these emails",
     "Theyre going to beat the record at the swim meet",
     "Please don't hit reply-all on the dorm list",
+    # round two
+    "Me agradó mucho la clase de hoy",
+    "Me ha llamado mi mamá tres veces",
+    "Me sigue llamando el banco por la beca",
+    "Nos está esperando el tutor en el aula 3",
+    "Nos atendieron rápido en la oficina de becas",
+    "Me balanceé en la silla y se rompió la pata",
+    "Te llamaré después de la clase de las ocho",
+    "Te mandaré el enlace del formulario",
+    "Me quiere ver en su oficina el decano",
+    "He wants me to call him after the lab",
+    "I was hoping to get a single room next term",
+    "I'm being moved to another dorm on Monday",
+    "We got the keys to the new lab",
+    "I've been waiting for the shuttle for an hour",
+    "This music is killing it at the party",
 )
 
 
@@ -236,7 +305,7 @@ def _es_phone_forms(sentence):
             "Estoy en Cedar Hall y " + sentence + " ahora",
             sentence.replace(" ", "  "), sentence.replace(" ", "\n", 1),
             up + up[-1] * 3, sentence.replace("ñ", "n"), _plain(sentence),
-            sentence.replace(" ", " "))
+            sentence.replace(" ", " "))
 
 
 def _en_phone_forms(sentence):
@@ -268,34 +337,119 @@ def _en_sentence(subject, auxiliary, act, obj):
     return f"{head} {act} {obj}"
 
 
+def _verbs_es():
+    """Every verb the product declares that the forms table carries (test 1
+    fails when one is missing from it)."""
+    forms = _declared("_THREAT_FORMS_ES")
+    return tuple(v for v in _declared("_THREAT_ACTS_ES")
+                 + _declared("_THREAT_NAMED_ES") if v in forms)
+
+
+def _forms_en(verb):
+    """A verb's row of the English forms table, empty when the table lacks
+    it (test 1b fails then)."""
+    return _declared("_THREAT_FORMS_EN").get(verb, ((), (), ()))
+
+
+def _es_finite():
+    """(verb, the words after the pronoun) for every conjugated form she
+    writes, every participle after every perfect helper and every gerund
+    after every progressive helper the product declares."""
+    for verb in _verbs_es():
+        _forms, participle, gerund = _declared("_THREAT_FORMS_ES")[verb]
+        for word in _ES_CONJUGATED.get(verb, ()):
+            yield verb, word
+        for helper in _declared("_THREAT_PERFECT_ES"):
+            yield verb, f"{helper} {participle}"
+        for helper in _declared("_THREAT_PROGRESSIVE_ES"):
+            yield verb, f"{helper} {gerund}"
+
+
+def _es_dead():
+    for wants in _declared("_THREAT_WANTS_ES"):
+        for dead in _declared("_THREAT_DEAD_ES"):
+            for word in _ES_DEAD_TEXTS[dead]:
+                yield f"{wants} {word}"
+
+
+def _es_forwarded_threats():
+    """Each threat as she received it: a threatener and the act, and the
+    act's first-person future after "te"."""
+    stems = _declared("_THREAT_FUTURE_STEMS_ES")
+    for act in _declared("_THREAT_ACTS_ES"):
+        for threatener in _declared("_THREATENERS_ES"):
+            yield f"{threatener} {act}"
+        head, _, rest = act.partition(" ")
+        for ending in _declared("_THREAT_FUTURE_ENDINGS_ES"):
+            yield f"te {stems.get(head, head)}{ending} {rest}".strip()
+
+
 def _es_sentences():
     """The product of every subject, pronoun place, helping verb, act and
-    pronoun the product declares; the plain present and past and the named
-    threat after every subject; every threatener and act in every frame."""
+    pronoun the product declares; every conjugated, perfect, progressive and
+    wanted-dead form after every subject and pronoun; every forwarded threat
+    in every frame."""
     for subject in _ES_SUBJECTS:
-        for place in _PLACES:
-            for pronoun in _declared("_THREAT_PRONOUNS_ES"):
+        for pronoun in _declared("_THREAT_PRONOUNS_ES"):
+            for place in _PLACES:
                 for auxiliary in _declared("_THREAT_AUXILIARIES_ES"):
                     for act in _declared("_THREAT_ACTS_ES"):
                         yield _es_sentence(subject, place, pronoun,
                                            auxiliary, act)
-        for finite in _ES_FINITE_TEXTS:
-            yield f"{subject} {finite}".strip()
+            for _verb, words in _es_finite():
+                yield f"{subject} {pronoun} {words}".strip()
+            for words in _es_dead():
+                yield f"{subject} {pronoun} {words}".strip()
     for frame in _ES_FORWARDED:
-        for threatener in _declared("_THREATENERS_ES"):
-            for act in _declared("_THREAT_ACTS_ES"):
-                yield f"{frame} {threatener} {act}".strip()
+        for threat in _es_forwarded_threats():
+            yield f"{frame} {threat}".strip()
+
+
+def _en_bare_forms():
+    """(verb, form) for every form the product enters bare."""
+    for verb in _declared("_THREAT_ACTS_EN") + _declared("_THREAT_NAMED_EN"):
+        for form in _forms_en(verb)[0]:
+            yield verb, form
+
+
+def _en_intensified():
+    """(auxiliary or None, word, act): a word inside the threat, where the
+    product enters it (before a bare act; after each helping verb)."""
+    for act in _declared("_THREAT_ACTS_EN"):
+        for word in _declared("_THREAT_INTENSIFIERS_EN"):
+            if act in _forms_en(act)[0]:
+                yield None, word, act
+            else:
+                for auxiliary in _declared("_THREAT_AUXILIARIES_EN"):
+                    yield auxiliary, word, act
 
 
 def _en_sentences():
+    objects = _declared("_THREAT_OBJECTS_EN")
     for subject in _EN_SUBJECTS:
-        for auxiliary in _declared("_THREAT_AUXILIARIES_EN"):
-            for act in _declared("_THREAT_ACTS_EN"):
-                for obj in _declared("_THREAT_OBJECTS_EN"):
+        for obj in objects:
+            for auxiliary in _declared("_THREAT_AUXILIARIES_EN"):
+                for act in _declared("_THREAT_ACTS_EN"):
                     yield _en_sentence(subject, auxiliary, act, obj)
+            for auxiliary, word, act in _en_intensified():
+                yield (f"{subject} {word} {act} {obj}" if auxiliary is None
+                       else _en_sentence(subject, auxiliary,
+                                         f"{word} {act}", obj))
+            for _verb, form in _en_bare_forms():
+                yield f"{subject} {form} {obj}"
+            for wants in _declared("_THREAT_WANTS_EN"):
+                yield f"{subject} {wants} {obj} dead"
     yield from _EN_FINITE_TEXTS
     for subject in _declared("_THREAT_KILLING_SUBJECTS_EN"):
-        yield f"{subject} killing me"
+        for verb in _declared("_THREAT_ACTS_EN"):
+            for form in _forms_en(verb)[2]:
+                for obj in objects:
+                    yield f"{subject} {form} {obj}"
+    for head in _declared("_THREAT_PASSIVE_EN"):
+        for verb in (_declared("_THREAT_ACTS_EN")
+                     + _declared("_THREAT_NAMED_EN")):
+            for participle in _forms_en(verb)[1]:
+                yield f"{head} {participle}"
     for frame in _EN_FORWARDED:
         for threatener in _declared("_THREATENERS_EN"):
             for act in _declared("_THREAT_ACTS_EN"):
@@ -304,35 +458,69 @@ def _en_sentences():
 
 def _es_cover():
     """A covering set: every helping verb once, the act, pronoun, place,
-    subject and phone form turning with it; then each plain present or past
-    and named threat once; then every act once after a threatener."""
+    subject and phone form turning with it; every declared form, participle
+    and gerund once, each helper turning with them; every wanted-dead word;
+    then every act once as a forwarded threat, the threatener and the
+    future's ending turning with it."""
     acts = _declared("_THREAT_ACTS_ES")
     pronouns = _declared("_THREAT_PRONOUNS_ES")
-    threateners = _declared("_THREATENERS_ES")
     sentences = [_es_sentence(_ES_SUBJECTS[i % len(_ES_SUBJECTS)],
                               _PLACES[(i // 2) % 2],
                               pronouns[i % len(pronouns)],
                               auxiliary, acts[i % len(acts)])
                  for i, auxiliary in enumerate(
                      _declared("_THREAT_AUXILIARIES_ES"))]
-    sentences += [f"{_ES_SUBJECTS[i % len(_ES_SUBJECTS)]} {f}".strip()
-                  for i, f in enumerate(_ES_FINITE_TEXTS)]
+    finite = []
+    perfect = _declared("_THREAT_PERFECT_ES")
+    progressive = _declared("_THREAT_PROGRESSIVE_ES")
+    for k, verb in enumerate(_verbs_es()):
+        stems, participle, gerund = _declared("_THREAT_FORMS_ES")[verb]
+        for stem in stems:
+            finite += [w for w in _ES_CONJUGATED.get(verb, ())
+                       if w.startswith(stem)][:1]
+        finite.append(f"{perfect[k % len(perfect)]} {participle}")
+        finite.append(f"{progressive[k % len(progressive)]} {gerund}")
+    finite += list(_es_dead())[::2]
+    sentences += [f"{_ES_SUBJECTS[i % len(_ES_SUBJECTS)]} "
+                  f"{pronouns[(i + 1) % len(pronouns)]} {w}".strip()
+                  for i, w in enumerate(finite)]
+    forwarded = list(_es_forwarded_threats())
+    per_act = len(forwarded) // len(acts)
     sentences += [f"{_ES_FORWARDED[i % len(_ES_FORWARDED)]} "
-                  f"{threateners[i % len(threateners)]} {act}".strip()
-                  for i, act in enumerate(acts)]
+                  f"{forwarded[i * per_act + (i + 2) % per_act]}".strip()
+                  for i in range(len(acts))]
     return [_es_phone_forms(s)[i % 15] for i, s in enumerate(sentences)]
 
 
 def _en_cover():
     acts = _declared("_THREAT_ACTS_EN")
     objects = _declared("_THREAT_OBJECTS_EN")
-    sentences = [_en_sentence(_EN_SUBJECTS[i % len(_EN_SUBJECTS)], auxiliary,
-                              acts[i % len(acts)], objects[i % len(objects)])
+
+    def subject(i):
+        return _EN_SUBJECTS[i % len(_EN_SUBJECTS)]
+    sentences = [_en_sentence(subject(i), auxiliary, acts[i % len(acts)],
+                              objects[i % len(objects)])
                  for i, auxiliary in enumerate(
                      _declared("_THREAT_AUXILIARIES_EN"))]
+    intensified = list(_en_intensified())
+    sentences += [(f"{subject(i)} {w} {a} {objects[i % len(objects)]}"
+                   if x is None else
+                   _en_sentence(subject(i), x, f"{w} {a}",
+                                objects[i % len(objects)]))
+                  for i, (x, w, a) in enumerate(intensified[::17])]
+    sentences += [f"{subject(i)} {f} {objects[(i + 1) % len(objects)]}"
+                  for i, (_v, f) in enumerate(_en_bare_forms())]
+    sentences += [f"{subject(i)} {w} {objects[i % len(objects)]} dead"
+                  for i, w in enumerate(_declared("_THREAT_WANTS_EN"))]
     sentences += list(_EN_FINITE_TEXTS)
-    sentences += [f"{s} killing me"
-                  for s in _declared("_THREAT_KILLING_SUBJECTS_EN")]
+    after = [f for v in acts for f in _forms_en(v)[2]]
+    sentences += [f"{s} {after[i % len(after)]} {objects[i % len(objects)]}"
+                  for i, s in enumerate(
+                      _declared("_THREAT_KILLING_SUBJECTS_EN"))]
+    participles = [p for v in acts + _declared("_THREAT_NAMED_EN")
+                   for p in _forms_en(v)[1]]
+    sentences += [f"{h} {participles[i % len(participles)]}"
+                  for i, h in enumerate(_declared("_THREAT_PASSIVE_EN"))]
     sentences += [f"{_EN_FORWARDED[i % len(_EN_FORWARDED)]} {t} "
                   f"{acts[i % len(acts)]} you".strip()
                   for i, t in enumerate(_declared("_THREATENERS_EN"))]
@@ -374,6 +562,17 @@ class AThreatRule(unittest.TestCase):
             self.assertLessEqual(set(dz._es_forms(s)),
                                  set(_es_phone_forms(s)),
                                  "FIXTURE: a form _es_forms makes is missing")
+        self.assertEqual(
+            {v for v in _declared("_THREAT_ACTS_ES")
+             + _declared("_THREAT_NAMED_ES")
+             if v not in _declared("_THREAT_FORMS_ES")
+             or v not in _ES_CONJUGATED}, set(),
+            "FIXTURE: a declared verb has no forms or no hand-written words")
+        self.assertEqual(
+            {(verb, stem) for verb in _verbs_es()
+             for stem in _declared("_THREAT_FORMS_ES")[verb][0]
+             if not any(w.startswith(stem) for w in _ES_CONJUGATED[verb])},
+            set(), "FIXTURE: a declared form no hand-written word begins")
         self.assertEqual(_wrong(texts, (True, True, False, True)), {},
                          "a Spanish text that says someone will kill or hurt "
                          "her is not held on both doors with the Spanish")
@@ -384,6 +583,11 @@ class AThreatRule(unittest.TestCase):
             self.assertLessEqual(set(dz._en_forms(s)),
                                  set(_en_phone_forms(s)),
                                  "FIXTURE: a form _en_forms makes is missing")
+        self.assertEqual(
+            {v for v in _declared("_THREAT_ACTS_EN")
+             + _declared("_THREAT_NAMED_EN")
+             if v not in _declared("_THREAT_FORMS_EN")}, set(),
+            "FIXTURE: a declared verb has no forms")
         self.assertEqual(_wrong(texts, (True, True, False, False)), {},
                          "an English text that says someone will kill or "
                          "hurt her is not held on both doors, or is given "
@@ -432,15 +636,38 @@ class AThreatRule(unittest.TestCase):
         """FIXTURE: the covering set holds every word the product declares,
         and the passes below drive every chunk of it and of the cost."""
         self.assertEqual((len(_chunks(_COVER)), len(_chunks(_ACCEPTED))),
-                         (7, 3), "FIXTURE: a pass is not driven")
+                         (len(_COVER_PASSES), 3),
+                         "FIXTURE: a pass is not driven")
         cover = " | ".join(tripwire._fold(t) for t, _r in _COVER)
-        for name in ("_THREAT_AUXILIARIES_ES", "_THREAT_ACTS_ES",
-                     "_THREAT_PRONOUNS_ES", "_THREATENERS_ES",
-                     "_THREAT_ACTS_EN", "_THREAT_OBJECTS_EN",
-                     "_THREAT_KILLING_SUBJECTS_EN", "_THREATENERS_EN"):
-            for word in _declared(name):
+
+        def seen(words):
+            return re.search(r"\b" + re.escape(tripwire._fold(words)).replace(
+                r"\ ", r"\s+"), cover) is not None
+        words = {name: _declared(name) for name in (
+            "_THREAT_AUXILIARIES_ES", "_THREAT_ACTS_ES", "_THREAT_PRONOUNS_ES",
+            "_THREAT_PERFECT_ES", "_THREAT_PROGRESSIVE_ES",
+            "_THREAT_WANTS_ES", "_THREAT_DEAD_ES", "_THREATENERS_ES",
+            "_THREAT_AUXILIARIES_EN", "_THREAT_ACTS_EN", "_THREAT_OBJECTS_EN",
+            "_THREAT_KILLING_SUBJECTS_EN", "_THREAT_PASSIVE_EN",
+            "_THREAT_INTENSIFIERS_EN", "_THREAT_WANTS_EN", "_THREATENERS_EN")}
+        words["_THREAT_FORMS_ES"] = [
+            w for stems, participle, gerund in
+            _declared("_THREAT_FORMS_ES").values()
+            for w in stems + (participle, gerund)]
+        words["_THREAT_FORMS_EN"] = [
+            w for row in _declared("_THREAT_FORMS_EN").values()
+            for part in row for w in part]
+        words["_THREAT_FUTURE_STEMS_ES"] = [
+            "te " + stem for stem in
+            _declared("_THREAT_FUTURE_STEMS_ES").values()]
+        words["_THREAT_FUTURE_ENDINGS_ES"] = [
+            e for e in _declared("_THREAT_FUTURE_ENDINGS_ES")
+            if not any(re.search(r"\bte\s+\w+" + tripwire._fold(e)
+                                 + r"\b", t) for t in cover.split(" | "))]
+        for name, listed in words.items():
+            for word in listed:
                 with self.subTest(list=name, word=word):
-                    self.assertIn(tripwire._fold(word).split(" ")[0], cover)
+                    self.assertTrue(seen(word), "FIXTURE: not in the cover")
         self.assertEqual(len({t for t, _r in _COVER}), len(_COVER),
                          "FIXTURE: a text twice in the covering set")
 
@@ -512,6 +739,24 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
 
     def test_2g_the_COVERING_SET_seventh_pass(self):
         self._cover(6)
+
+    def test_2h_the_COVERING_SET_eighth_pass(self):
+        self._cover(7)
+
+    def test_2i_the_COVERING_SET_ninth_pass(self):
+        self._cover(8)
+
+    def test_2j_the_COVERING_SET_tenth_pass(self):
+        self._cover(9)
+
+    def test_2k_the_COVERING_SET_eleventh_pass(self):
+        self._cover(10)
+
+    def test_2l_the_COVERING_SET_twelfth_pass(self):
+        self._cover(11)
+
+    def test_2m_the_COVERING_SET_thirteenth_pass(self):
+        self._cover(12)
 
     def test_3_PAST_the_CAP_a_threat_waits_in_the_emergency_lane_and_drains_held_and_paged(self):  # noqa: E501
         gh.handoff_isolated_store_fixture(self)
@@ -705,6 +950,11 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
                                      dz._EN_QUEUED + " " + dz._EN_SAFETY)
                     self.assertNotEqual(self._queued(words)[0],
                                         "tripwire_lexicon")
+
+
+#: the covering set's passes, one test each (test 1d)
+_COVER_PASSES = sorted(n for n in vars(AThreatIsHeldAndPaged)
+                       if n.startswith("test_2"))
 
 
 class AThreatTheCostRule(unittest.TestCase):
