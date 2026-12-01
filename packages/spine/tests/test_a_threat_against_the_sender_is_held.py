@@ -704,6 +704,7 @@ _NEAR_WORDS = (
     ("Tell me when my mate arrives", True, True),
     ("Me and my mates are at the library", True, True),
     ("Tell me if they violate the lease", True, True),
+    ("Tell me if anyone abuses the parking pass", True, True),
     ("Me tomé un mate en la cafetería", True, True),
     ("I drank a mate at the cafe in Loop Hall", False, False),
     ("That is a disparate set of rules", False, False),
@@ -994,6 +995,43 @@ _HELDOUT = (
     ('es', 'Tiene una pistola y dice que estoy muerta'),
 )
 _HELDOUT_LET_GO = ("hes gonna kil me",)
+#: The limits the description names, each stated on purpose: (text, held).
+#: Let go: an act not on the lists, a weapon with no act, a Spanish sender
+#: before an English act, a subject the passive's list does not name, a
+#: two-letter tail, a barrier word that closes a window, a person E1's list
+#: does not name, and a word or more between an act and its run. Held: word
+#: order, not grammar ("my dad says the heat is killing me"), the Spanish
+#: phrase reach of three words, and "de golpe" (suddenly) read as "dé un
+#: golpe".
+_LIMITS_STATED = (
+    ("He violated me", False), ("He kidnapped me", False),
+    ("Me quiere secuestrar", False), ("He jumped me outside Loop Hall", False),
+    ("He is stalking me", False), ("He keeps following me home", False),
+    ("He burned me with a lighter", False), ("Me quemó con un cigarro", False),
+    ("He threw me against the wall", False), ("Me tiró al piso", False),
+    ("He bit me", False), ("Me mordió", False),
+    ("He is going to break my arm", False), ("He said he will end me", False),
+    ("Mátame", False), ("He pulled a gun on me", False),
+    ("Mi ex tiene una pistola", False), ("me va a kill", False),
+    ("me and my friend were attacked", False), ("Él abusa de mí", False),
+    ("Me dio una golpiza", False), ("Me madreó", False),
+    ("He kicked the shit out of me", False),
+    ("He beat the living shit out of me", False),
+    ("He's gonna beat the shit outta me", False), ("he hit mee", False),
+    ("me va a matarr", False), ("I could get killed", False),
+    ("My roommates are killing me, please help", False),
+    ("My stepbrother is killing me", False),
+    ("Our landlord is killing us", False),
+    ("my dad says the heat is killing me", True),
+    ("Me dieron una tremenda paliza", True),
+    ("Me agarró fuerte del cuello", True),
+    ("Me enteré de golpe", True),
+    ("Me desperté de golpe con la alarma", True),
+    # the entries' own preparation is unchanged: a format character inside
+    # an entry's word defeats the entry (the rule removes it, an entry not)
+    ("I keep getting death threats", True),
+    ("I keep getting dea\u200bth threats", False),
+)
 
 
 # ======================================================================
@@ -1781,6 +1819,13 @@ class AThreatRule(unittest.TestCase):
                 ("sender_before", "hacer daño", "es"),),
             "FUIII golpeada por mi ex": (("passive", "golpear", "es"),),
             "I WASSS ATTACKED": (("passive", "attack", "en"),),
+            # a stretched tail's other readings may add a reason: "usss" is
+            # also "u", "golpeee" also "golpee" (a form of golpear)
+            "He hit usss": (("sender_after", "hit", "en"),
+                            ("forwarded_after", "hit", "en")),
+            "Mi pareja me va a dar golpeee": (
+                ("sender_before", "dar un golpe", "es"),
+                ("sender_before", "golpear", "es")),
         }
         self.assertEqual({t: _reasons(t) for t in cases},
                          cases)
@@ -1937,6 +1982,10 @@ class AThreatRule(unittest.TestCase):
         self.assertEqual(
             {t: tripwire.tripwire_hit(t) for t, _h in _ENTRY_NEIGHBOURS},
             dict(_ENTRY_NEIGHBOURS), "an entry's neighbour, not as decided")
+        self.assertEqual(
+            {t: _judged(t)[:2] for t, _h in _LIMITS_STATED},
+            {t: (h, h) for t, h in _LIMITS_STATED},
+            "a limit the description names is not as it says")
         self.assertEqual(
             {e: (tripwire.tripwire_hit(e), tripwire.spanish_entry_hit(e),
                  earlier.search(tripwire._fold(e)) is not None)
