@@ -1525,6 +1525,37 @@ class AnAnswerAnswersWhatItOpened(_Campus):
                                   self._seals_of_row(row)), before[name])
                 self.assertEqual(self.held_tasks(row["card"]), [])
 
+    def test_two_notices_that_rode_one_answered_follow_up_both_go_on_the_next(
+            self):
+        """One notice opens the follow-up; two more ride it; it is
+        answered. On the next beat one of the two opens a follow-up of its
+        own and the other rides THAT one at once (so the holds read names
+        both while the new follow-up is open), whichever the sweep reaches
+        first; the first notice is sealed nothing more."""
+        code = self.CODE
+        app = self._app("li844-two-riders")
+        card = self.card()
+        first = self.refused(card, code, 1, state="notice_active")[0]
+        self.beat(app)
+        (task, _o, _b), = self.tasks(card)
+        riders = [self.refused(card, code, n, state="notice_active")[0]
+                  for n in (1, 2)]
+        self.beat(app)
+        # the two riders are sealed in the sweep's own order (by notice id)
+        rode = sorted([(riders[0], code, 1), (riders[1], code, 2)])
+        self.assertEqual(self.held(card), [self.held_of(
+            task, [(first, code, 1)] + rode)])
+        self.assertEqual(self.answer(task).status_code, 200)
+        self.beat(app)
+        (_t, _o1, _b1), (new, is_open, _b2) = self.tasks(card)
+        self.assertTrue(is_open)
+        self.assertEqual(len(self.seals(first)), 1)
+        self.assertEqual(
+            [self.seals(n)[1:] for n in riders],
+            [[self.seal_of(card, new, n, code, p)]
+             for n, p in zip(riders, (1, 2))])
+        self.assertEqual(self.held(card), [self.held_of(new, rode)])
+
     def test_a_seal_written_while_her_press_waits_on_the_task_is_asked_again(
             self):
         """The sweep holds the card and the follow-up's row (it is sealing
