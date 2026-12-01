@@ -686,6 +686,8 @@ _NEAR_WORDS = (
     ("Me matriculé tarde, ¿todavía hay cupo?", False, False),
     ("Me regalaron un violín para la orquesta", False, False),
     ("Me prestas el pegamento del laboratorio", False, False),
+    ("Me he apegado mucho a mi abuela", False, False),
+    ("Me apegué a mi compañera de cuarto", False, False),
     ("Me parece un disparate el horario nuevo", True, True),
     ("Send me the viola rental info", True, True),
     ("Tell me when my mate arrives", True, True),
@@ -1600,6 +1602,25 @@ class AThreatRule(unittest.TestCase):
             {(v, p) for v in _es_verbs_read()
              for p in ("",) + tuple(_rule._THREAT_ENCLITICS_ES)},
             "FIXTURE: a verb or an enclitic has no row")
+
+    def test_4g_a_GLUED_a_is_read_only_before_an_infinitive_or_a_gerund(self):  # noqa: E501
+        """Round two: before every other form of every declared act (the
+        forms table, keyed by the product's acts) a glued "a" makes no act,
+        so "Me apegué a mi abuela" is not read as "pegar". A limit, on
+        purpose: "ha" written "a" and glued to a participle ("Mi ex me
+        agolpeado") is let go."""
+        endings = tuple(_rule._THREAT_ATTACHING_ENDINGS_ES)
+        texts = [f"Mi ex me a{f}" for forms in _FORMS_ES.values()
+                 for f in forms
+                 if not tripwire._fold(f).endswith(endings)
+                 and not f.endswith("me")]
+        self.assertGreater(len(texts), 50, "FIXTURE: the forms table")
+        texts.append("Mi ex me agolpeado")
+        self.assertEqual({t: (tripwire.tripwire_hit(t), _reasons(t))
+                          for t in texts},
+                         {t: (False, ()) for t in texts},
+                         "a glued \"a\" before a form that is not an "
+                         "infinitive or a gerund is read as an act")
 
     def test_4d_each_NEAR_WORD_is_held_or_let_go_on_purpose(self):
         self.assertEqual(
