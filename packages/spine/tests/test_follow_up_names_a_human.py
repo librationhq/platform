@@ -76,6 +76,7 @@ from packages.spine.notify import restore_reach  # noqa: E402
 from packages.spine.route import resolve as route_resolve  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import walk_case as case  # noqa: E402
 from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
 from packages.spine.window import assemble_window  # noqa: E402
@@ -521,7 +522,9 @@ class _Road(_Campus):
             self.assertEqual(r.status_code, 200, r.text)
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people who use this entrance must be told"})
+            json={"reason": "the people who use this entrance must be told",
+                  # #493: the digest her read above served
+                  "reviewed_digest": n["reviewed_digest"]})
         self.assertEqual(r.status_code, 200, r.text)
 
         def in_the_carriers_hands():
@@ -801,7 +804,9 @@ class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
         notice = str(d["notice_id"])
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects the hall"})
+            json={"reason": "the outage affects the hall",
+                  "reviewed_digest": shown_digest(self.client(APPROVER),
+                                                  notice)})
         self.assertEqual(r.status_code, 200, r.text)
         fold_staging(self.conn, tenant_id=T)
         (approved,) = self._q(
@@ -1183,7 +1188,9 @@ class NamingRunsWhenNobodyIsUnreached(_Campus):
             owner_ref=DUTY, now=NOW, urgency="elevated")["notice_id"])
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects the hall"})
+            json={"reason": "the outage affects the hall",
+                  "reviewed_digest": shown_digest(self.client(APPROVER),
+                                                  notice)})
         self.assertEqual(r.status_code, 200, r.text)
         out = worker.beat(app, tenant_id=T, adapter=_Wire(),
                           email_adapter=_Wire(), now=NOW,
