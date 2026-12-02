@@ -12,13 +12,16 @@ Declared read scope (fail-closed):
        `route_ctx.responses` and `openapi_extra["responses"]`),
      - media types `text/html`, `application/xhtml+xml`, and broad `text/*`
        or `*/*` wildcards on machine routes,
-     - endpoint return annotations (`-> HTMLResponse`, broad/HTML `Response`
-       subclasses, and PEP 695 `typing.TypeAliasType`), and
-     - endpoint AST bodies (tracing local imports, `__closure__` cells,
-       `inspect.unwrap` / callable `__call__`, same-module helpers, positional
-       and keyword `media_type` / `headers` `content-type` literals, and
-       unpinned `FileResponse(...)`), failing closed whenever an `/api/`
-       endpoint's source cannot be inspected.
+     - endpoint return annotations (`-> HTMLResponse`, unpinned or broad/HTML
+       `Response` subclasses, and PEP 695 `typing.TypeAliasType`), and
+     - endpoint and `Depends(...)` AST bodies (tracing local imports,
+       `__closure__` cells, `inspect.unwrap` / bound `self` / callable
+       `__call__`, `functools.partial`, first-party `packages.*` helpers,
+       local `Response` subclasses, post-construction `media_type` /
+       `headers` / `init_headers` mutations, fail-closed `Response` /
+       `StreamingResponse` / `FileResponse` `media_type` and `headers`),
+       failing closed whenever an `/api/` endpoint's or dependency's source
+       cannot be inspected.
   2. Duplicate `(method, path)` `APIRoute` registrations and earlier
      overlapping parameterized/wildcard routes (e.g. `POST /api/{target}` ahead
      of `POST /api/reports`) that shadow an enrolled HTML route fail closed.
@@ -40,8 +43,10 @@ Declared read scope (fail-closed):
      - `app.debug`: must be `False` (no Starlette 500 HTML tracebacks),
      - `app.user_middleware`: only `packages.spine.api.ask_door.DoorPolicy`,
      - `app.exception_handlers`: only FastAPI defaults + `packages.spine.api.app.validation_refused`,
-     - `app.middleware_stack`: `None` or the exact middleware chain constructed
-       from the allowlisted `user_middleware` / `exception_handlers` with
+     - `app.build_middleware_stack` and `app.middleware_stack`: unmodified
+       `FastAPI`/`Starlette` `build_middleware_stack` (audited even while
+       `middleware_stack` is `None`), plus (when built) the exact middleware
+       chain from allowlisted `user_middleware` / `exception_handlers` with
        `debug=False` terminating at `app.router`,
      - `app.router.middleware_stack`: unmodified `app.router.app`,
      - `app.router.default`: unmodified `starlette.routing.Router.not_found`.
@@ -62,10 +67,12 @@ from __future__ import annotations
 import ast
 import functools
 import importlib
+import importlib.util
 import inspect
 import pathlib
 import re
 import shutil
+import sys
 import tempfile
 import textwrap
 import typing
@@ -74,13 +81,22 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from urllib.parse import unquote
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.datastructures import DefaultPlaceholder
 from fastapi.middleware.asyncexitstack import AsyncExitStackMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
 from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
+from starlette.applications import Starlette
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.errors import ServerErrorMiddleware
 from starlette.middleware.exceptions import ExceptionMiddleware
@@ -212,7 +228,9 @@ def _response_class_is_html_capable(response_cls: object) -> bool:
     media_type = getattr(response_cls, "media_type", None)
     if _is_broad_or_html_media(media_type):
         return True
-    if issubclass(response_cls, FileResponse) and not (isinstance(media_type, str) and media_type.strip()):
+    if issubclass(response_cls, RedirectResponse):
+        return False
+    if not (isinstance(media_type, str) and media_type.strip()):
         return True
     return False
 
@@ -240,6 +258,11 @@ def _live_declares_html(route_ctx, schema: dict) -> bool:
     return False
 
 
+_HTML_ANN_STR_RE = re.compile(
+    r"\b(?:HTMLResponse|PlainTextResponse|Response|StreamingResponse|FileResponse)\b"
+)
+
+
 def _type_contains_html_response(annotation: object, *, seen: set[int] | None = None) -> bool:
     if annotation is None or annotation is inspect.Parameter.empty:
         return False
@@ -253,7 +276,7 @@ def _type_contains_html_response(annotation: object, *, seen: set[int] | None = 
     if type_alias_type is not None and isinstance(annotation, type_alias_type):
         return _type_contains_html_response(annotation.__value__, seen=seen)
     if isinstance(annotation, str):
-        return "HTMLResponse" in annotation
+        return bool(_HTML_ANN_STR_RE.search(annotation))
     if isinstance(annotation, type):
         return _response_class_is_html_capable(annotation)
     origin = typing.get_origin(annotation)
@@ -303,14 +326,63 @@ def _resolve_ast_target(node: ast.AST, env: dict):
     return None
 
 
-def _unwrap_inspectable_callable(fn: object) -> object:
-    """Unwrap functools.partial, __wrapped__ decorators, and callable object __call__."""
+_HEADER_MUTATION_METHODS: frozenset[str] = frozenset({
+    "append",
+    "setdefault",
+    "update",
+    "extend",
+    "insert",
+    "__setitem__",
+})
+_CONTAINER_MUTATION_METHODS: frozenset[str] = _HEADER_MUTATION_METHODS | frozenset({
+    "pop",
+    "popitem",
+    "clear",
+})
+_RESPONSE_CLASS_NAMES_HTML_CAPABLE: frozenset[str] = frozenset({
+    "HTMLResponse",
+    "PlainTextResponse",
+    "Response",
+    "StreamingResponse",
+    "FileResponse",
+})
+_RESPONSE_CLASS_NAMES_ALL: frozenset[str] = _RESPONSE_CLASS_NAMES_HTML_CAPABLE | frozenset({
+    "JSONResponse",
+    "RedirectResponse",
+})
+
+
+def _unwrap_runtime_partial(obj: functools.partial) -> tuple[object, tuple[object, ...], dict[str, object]]:
+    """Collapse nested `functools.partial` objects into `(base_func, args, keywords)`."""
+    chain: list[functools.partial] = []
+    cur: object = obj
+    seen: set[int] = set()
+    while isinstance(cur, functools.partial) and id(cur) not in seen:
+        seen.add(id(cur))
+        chain.append(cur)
+        cur = cur.func
+    args: list[object] = []
+    keywords: dict[str, object] = {}
+    for part in reversed(chain):
+        args.extend(part.args)
+        keywords.update(part.keywords)
+    return cur, tuple(args), keywords
+
+
+def _unwrap_inspectable_callable_with_self(fn: object) -> tuple[object, object | None]:
+    """Unwrap partial, bound methods, `__wrapped__` decorators, and callable instances, preserving `self`/`cls`."""
     cur = fn
+    bound_self: object | None = None
     seen: set[int] = set()
     while cur is not None and id(cur) not in seen:
         seen.add(id(cur))
         if isinstance(cur, functools.partial):
             cur = cur.func
+            continue
+        if inspect.ismethod(cur):
+            if bound_self is None:
+                bound_self = cur.__self__
+            cur = cur.__func__
             continue
         if hasattr(cur, "__wrapped__"):
             try:
@@ -329,17 +401,78 @@ def _unwrap_inspectable_callable(fn: object) -> object:
         ):
             call_fn = getattr(type(cur), "__call__", None)
             if call_fn is not None and call_fn is not object.__call__:
+                if bound_self is None:
+                    bound_self = cur
                 cur = call_fn
                 continue
         break
-    return cur
+    return cur, bound_self
 
 
-def _collect_symbol_env(target: object, tree: ast.AST) -> tuple[dict[str, object], dict[str, str], dict[str, ast.AST]]:
-    """Collect globals, closure cells, local imports, and simple local aliases/AST bindings."""
+def _unwrap_inspectable_callable(fn: object) -> object:
+    """Unwrap functools.partial, bound methods, __wrapped__ decorators, and callable object __call__."""
+    target, _ = _unwrap_inspectable_callable_with_self(fn)
+    return target
+
+
+@functools.lru_cache(maxsize=2048)
+def _parse_callable_ast_cached(target: object) -> tuple[ast.AST | None, str | None]:
+    try:
+        source = textwrap.dedent(inspect.getsource(target))
+        return ast.parse(source), None
+    except (OSError, TypeError, SyntaxError) as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+
+
+def _parse_callable_ast(target: object) -> tuple[ast.AST | None, str | None]:
+    try:
+        hash(target)
+    except TypeError:
+        try:
+            source = textwrap.dedent(inspect.getsource(target))
+            return ast.parse(source), None
+        except (OSError, TypeError, SyntaxError) as exc:
+            return None, f"{type(exc).__name__}: {exc}"
+    return _parse_callable_ast_cached(target)
+
+
+def _iter_target_nodes(node: ast.AST) -> Iterator[ast.AST]:
+    if isinstance(node, (ast.Tuple, ast.List)):
+        for elt in node.elts:
+            yield from _iter_target_nodes(elt)
+    elif isinstance(node, ast.Starred):
+        yield from _iter_target_nodes(node.value)
+    else:
+        yield node
+
+
+def _extract_possible_targets(expr: ast.AST, env: dict[str, object]) -> list[object]:
+    if isinstance(expr, ast.IfExp):
+        return _extract_possible_targets(expr.body, env) + _extract_possible_targets(expr.orelse, env)
+    resolved = _resolve_ast_target(expr, env)
+    return [resolved] if resolved is not None else []
+
+
+def _collect_symbol_env(
+    target: object,
+    tree: ast.AST,
+    *,
+    bound_self: object | None = None,
+) -> tuple[
+    dict[str, object],
+    dict[str, str],
+    dict[str, ast.AST],
+    dict[str, list[object]],
+    dict[str, bool],
+    set[str],
+]:
+    """Collect globals, closure cells, bound `self`/`cls`, local imports, single-assigned locals, and local classes."""
     env: dict[str, object] = dict(getattr(target, "__globals__", {}) or {})
     local_import_names: dict[str, str] = {}
     local_ast_bindings: dict[str, ast.AST] = {}
+    possible_values: dict[str, list[object]] = {}
+    local_response_classes: dict[str, bool] = {}
+    header_alias_names: set[str] = set()
 
     code = getattr(target, "__code__", None)
     closure = getattr(target, "__closure__", None)
@@ -350,8 +483,35 @@ def _collect_symbol_env(target: object, tree: ast.AST) -> tuple[dict[str, object
             except ValueError:
                 pass
 
+    # Remove top-level function parameter names from `env` so parameters never spoof
+    # a safe module global, then bind `self`/`cls` when unwrapping a bound method or callable instance.
+    top_fn: ast.FunctionDef | ast.AsyncFunctionDef | None = None
+    if isinstance(tree, ast.Module) and tree.body and isinstance(tree.body[0], (ast.FunctionDef, ast.AsyncFunctionDef)):
+        top_fn = tree.body[0]
+        fn_args = top_fn.args
+        all_param_names = [
+            *(a.arg for a in fn_args.posonlyargs),
+            *(a.arg for a in fn_args.args),
+            *(a.arg for a in fn_args.kwonlyargs),
+        ]
+        if fn_args.vararg is not None:
+            all_param_names.append(fn_args.vararg.arg)
+        if fn_args.kwarg is not None:
+            all_param_names.append(fn_args.kwarg.arg)
+        for p_name in all_param_names:
+            env.pop(p_name, None)
+        if bound_self is not None:
+            pos_params = list(fn_args.posonlyargs) + list(fn_args.args)
+            if pos_params:
+                env[pos_params[0].arg] = bound_self
+
     fn_module = getattr(target, "__module__", None) or ""
     package = fn_module.rsplit(".", 1)[0] if "." in fn_module else fn_module
+
+    assign_counts: dict[str, int] = {}
+    mutated_names: set[str] = set()
+    raw_assignments: list[tuple[str, ast.AST]] = []
+    class_defs: list[ast.ClassDef] = []
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -385,18 +545,159 @@ def _collect_symbol_env(target: object, tree: ast.AST) -> tuple[dict[str, object
                     env[bound] = getattr(resolved_mod, alias.name)
         elif isinstance(node, ast.Assign):
             for lhs in node.targets:
-                if isinstance(lhs, ast.Name):
-                    local_ast_bindings[lhs.id] = node.value
-                    resolved_rhs = _resolve_ast_target(node.value, env)
-                    if resolved_rhs is not None:
-                        env[lhs.id] = resolved_rhs
-                    elif isinstance(node.value, ast.Constant):
-                        env[lhs.id] = node.value.value
+                for sub_tgt in _iter_target_nodes(lhs):
+                    if isinstance(sub_tgt, ast.Name):
+                        assign_counts[sub_tgt.id] = assign_counts.get(sub_tgt.id, 0) + 1
+                        if len(node.targets) == 1 and isinstance(lhs, ast.Name):
+                            raw_assignments.append((sub_tgt.id, node.value))
+                        else:
+                            mutated_names.add(sub_tgt.id)
+                    elif isinstance(sub_tgt, ast.Subscript) and isinstance(sub_tgt.value, ast.Name):
+                        mutated_names.add(sub_tgt.value.id)
+        elif isinstance(node, ast.AnnAssign):
+            if node.value is not None:
+                if isinstance(node.target, ast.Name):
+                    assign_counts[node.target.id] = assign_counts.get(node.target.id, 0) + 1
+                    raw_assignments.append((node.target.id, node.value))
+                elif isinstance(node.target, ast.Subscript) and isinstance(node.target.value, ast.Name):
+                    mutated_names.add(node.target.value.id)
+        elif isinstance(node, ast.AugAssign):
+            if isinstance(node.target, ast.Name):
+                mutated_names.add(node.target.id)
+            elif isinstance(node.target, ast.Subscript) and isinstance(node.target.value, ast.Name):
+                mutated_names.add(node.target.value.id)
+        elif isinstance(node, ast.NamedExpr):
+            if isinstance(node.target, ast.Name):
+                mutated_names.add(node.target.id)
+        elif isinstance(node, (ast.For, ast.AsyncFor)):
+            for sub_tgt in _iter_target_nodes(node.target):
+                if isinstance(sub_tgt, ast.Name):
+                    mutated_names.add(sub_tgt.id)
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                if item.optional_vars is not None:
+                    for sub_tgt in _iter_target_nodes(item.optional_vars):
+                        if isinstance(sub_tgt, ast.Name):
+                            mutated_names.add(sub_tgt.id)
+        elif isinstance(node, ast.ExceptHandler):
+            if node.name:
+                mutated_names.add(node.name)
+        elif isinstance(node, ast.Delete):
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Name):
+                    mutated_names.add(tgt.id)
+                elif isinstance(tgt, ast.Subscript) and isinstance(tgt.value, ast.Name):
+                    mutated_names.add(tgt.value.id)
+        elif isinstance(node, ast.Call):
+            if (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr in _CONTAINER_MUTATION_METHODS
+                and isinstance(node.func.value, ast.Name)
+            ):
+                mutated_names.add(node.func.value.id)
+        elif isinstance(node, ast.ClassDef):
+            class_defs.append(node)
 
-    return env, local_import_names, local_ast_bindings
+    # Track aliases to `*.headers` / `*.raw_headers` (transitively) so mutations via local alias are caught.
+    changed = True
+    while changed:
+        changed = False
+        for name, val_expr in raw_assignments:
+            if name in header_alias_names:
+                continue
+            if isinstance(val_expr, ast.Attribute) and val_expr.attr in {"headers", "raw_headers"}:
+                header_alias_names.add(name)
+                changed = True
+            elif isinstance(val_expr, ast.Name) and val_expr.id in header_alias_names:
+                header_alias_names.add(name)
+                changed = True
+
+    # Populate single-assigned, non-mutated local bindings; invalidate multiply-assigned or mutated locals
+    # from `local_ast_bindings` and `env` so they can never prove a `media_type`/`headers` expression safe.
+    invalidated = mutated_names | {name for name, cnt in assign_counts.items() if cnt > 1}
+    for name, val_expr in raw_assignments:
+        for cand in _extract_possible_targets(val_expr, env):
+            possible_values.setdefault(name, []).append(cand)
+        if name in invalidated:
+            continue
+        local_ast_bindings[name] = val_expr
+        resolved_rhs = _resolve_ast_target(val_expr, env)
+        if resolved_rhs is not None:
+            env[name] = resolved_rhs
+        elif isinstance(val_expr, ast.Constant):
+            env[name] = val_expr.value
+    for name in invalidated:
+        local_ast_bindings.pop(name, None)
+        env.pop(name, None)
+
+    # Inspect local `class` definitions (P2 #1) for subclasses of `Response` / `HTMLResponse` (fixed point).
+    cls_changed = True
+    while cls_changed:
+        cls_changed = False
+        for cls_node in class_defs:
+            if cls_node.name in local_response_classes:
+                continue
+            is_resp_sub = False
+            any_html_response_base = False
+            any_base_html_capable = False
+            for base in cls_node.bases:
+                base_raw = base.attr if isinstance(base, ast.Attribute) else (
+                    base.id if isinstance(base, ast.Name) else None
+                )
+                base_canon = local_import_names.get(base_raw, base_raw) if base_raw else None
+                base_obj = _resolve_ast_target(base, env)
+                if isinstance(base_obj, type) and issubclass(base_obj, Response):
+                    is_resp_sub = True
+                    if issubclass(base_obj, HTMLResponse):
+                        any_html_response_base = True
+                    if _response_class_is_html_capable(base_obj):
+                        any_base_html_capable = True
+                elif base_canon in _RESPONSE_CLASS_NAMES_ALL:
+                    is_resp_sub = True
+                    if base_canon == "HTMLResponse":
+                        any_html_response_base = True
+                    if base_canon in _RESPONSE_CLASS_NAMES_HTML_CAPABLE:
+                        any_base_html_capable = True
+                elif isinstance(base, ast.Name) and base.id in local_response_classes:
+                    is_resp_sub = True
+                    if local_response_classes[base.id]:
+                        any_base_html_capable = True
+            if not is_resp_sub:
+                continue
+            cls_mt_assigned = False
+            cls_mt_html_capable = False
+            for stmt in cls_node.body:
+                mt_val_expr: ast.AST | None = None
+                if isinstance(stmt, ast.Assign):
+                    for lhs in stmt.targets:
+                        if isinstance(lhs, ast.Name) and lhs.id == "media_type":
+                            mt_val_expr = stmt.value
+                elif isinstance(stmt, ast.AnnAssign):
+                    if isinstance(stmt.target, ast.Name) and stmt.target.id == "media_type" and stmt.value is not None:
+                        mt_val_expr = stmt.value
+                if mt_val_expr is not None:
+                    cls_mt_assigned = True
+                    ok_mt, mt_val = _resolve_const_str(mt_val_expr, env, local_ast_bindings)
+                    if not ok_mt or not isinstance(mt_val, str) or not mt_val.strip() or _is_broad_or_html_media(mt_val):
+                        cls_mt_html_capable = True
+            if any_html_response_base:
+                local_response_classes[cls_node.name] = True
+            elif cls_mt_assigned:
+                local_response_classes[cls_node.name] = cls_mt_html_capable
+            else:
+                local_response_classes[cls_node.name] = any_base_html_capable
+            cls_changed = True
+
+    return env, local_import_names, local_ast_bindings, possible_values, local_response_classes, header_alias_names
 
 
-def _resolve_const_str(expr: ast.AST | None, env: dict[str, object], local_ast: dict[str, ast.AST]) -> tuple[bool, str | None]:
+def _resolve_const_str(
+    expr: ast.AST | None,
+    env: dict[str, object],
+    local_ast: dict[str, ast.AST],
+    *,
+    seen_names: frozenset[str] = frozenset(),
+) -> tuple[bool, str | None]:
     """Return `(is_literal_or_none, value)` for a media_type or header value expression."""
     if expr is None:
         return (True, None)
@@ -405,10 +706,12 @@ def _resolve_const_str(expr: ast.AST | None, env: dict[str, object], local_ast: 
             return (True, expr.value)
         return (False, None)
     if isinstance(expr, ast.Name):
+        if expr.id in seen_names:
+            return (False, None)
         if expr.id in local_ast and local_ast[expr.id] is not expr:
-            bound = local_ast[expr.id]
-            if isinstance(bound, ast.Constant) and (bound.value is None or isinstance(bound.value, str)):
-                return (True, bound.value)
+            return _resolve_const_str(
+                local_ast[expr.id], env, local_ast, seen_names=seen_names | {expr.id}
+            )
         if expr.id in env:
             val = env[expr.id]
             if val is None or isinstance(val, str):
@@ -416,59 +719,143 @@ def _resolve_const_str(expr: ast.AST | None, env: dict[str, object], local_ast: 
     return (False, None)
 
 
+def _runtime_headers_imply_html(val: object) -> bool:
+    """Return True unless runtime `val` is proven free of HTML/broad `content-type`."""
+    if val is None:
+        return False
+    if isinstance(val, Headers):
+        for k, v in val.items():
+            if k.strip().lower() == "content-type" and _is_broad_or_html_media(v):
+                return True
+        return False
+    if isinstance(val, dict):
+        for k, v in val.items():
+            if not isinstance(k, str):
+                return True
+            if k.strip().lower() == "content-type":
+                if not isinstance(v, str) or _is_broad_or_html_media(v):
+                    return True
+        return False
+    if isinstance(val, (list, tuple)):
+        for item in val:
+            if not (isinstance(item, (list, tuple)) and len(item) == 2):
+                return True
+            k, v = item
+            if isinstance(k, bytes):
+                k = k.decode("latin-1", errors="replace")
+            if isinstance(v, bytes):
+                v = v.decode("latin-1", errors="replace")
+            if not isinstance(k, str):
+                return True
+            if k.strip().lower() == "content-type":
+                if not isinstance(v, str) or _is_broad_or_html_media(v):
+                    return True
+        return False
+    return True
+
+
 def _headers_ast_implies_html(
     expr: ast.AST | None,
     env: dict[str, object],
     local_ast: dict[str, ast.AST],
+    *,
+    seen_names: frozenset[str] = frozenset(),
 ) -> bool:
-    """Return True if a `headers` AST expression sets `content-type` to HTML/broad/dynamic."""
+    """Fail closed: return True whenever non-None `headers` is not statically proven free of HTML/broad content-type."""
     if expr is None:
         return False
     if isinstance(expr, ast.Constant) and expr.value is None:
         return False
-    if isinstance(expr, ast.Name) and expr.id in local_ast and local_ast[expr.id] is not expr:
-        expr = local_ast[expr.id]
+    if isinstance(expr, ast.Name):
+        if expr.id in seen_names:
+            return True
+        if expr.id in local_ast and local_ast[expr.id] is not expr:
+            return _headers_ast_implies_html(
+                local_ast[expr.id], env, local_ast, seen_names=seen_names | {expr.id}
+            )
+        if expr.id in env:
+            return _runtime_headers_imply_html(env[expr.id])
+        return True
     if isinstance(expr, ast.Dict):
         for key_node, val_node in zip(expr.keys, expr.values):
             if key_node is None:
-                if _headers_ast_implies_html(val_node, env, local_ast):
+                if _headers_ast_implies_html(val_node, env, local_ast, seen_names=seen_names):
                     return True
                 continue
             ok_k, k_val = _resolve_const_str(key_node, env, local_ast)
-            if ok_k and isinstance(k_val, str) and k_val.strip().lower() == "content-type":
+            if not ok_k or not isinstance(k_val, str):
+                return True
+            if k_val.strip().lower() == "content-type":
                 ok_v, v_val = _resolve_const_str(val_node, env, local_ast)
-                if not ok_v or _is_broad_or_html_media(v_val):
+                if not ok_v or not isinstance(v_val, str) or _is_broad_or_html_media(v_val):
                     return True
-        return False
-    if isinstance(expr, ast.Call):
-        if isinstance(expr.func, ast.Name) and expr.func.id == "dict":
-            for arg in expr.args:
-                if _headers_ast_implies_html(arg, env, local_ast):
-                    return True
-            for kw in expr.keywords:
-                if kw.arg is None:
-                    if _headers_ast_implies_html(kw.value, env, local_ast):
-                        return True
-                elif kw.arg.replace("_", "-").lower() == "content-type":
-                    ok_v, v_val = _resolve_const_str(kw.value, env, local_ast)
-                    if not ok_v or _is_broad_or_html_media(v_val):
-                        return True
         return False
     if isinstance(expr, (ast.List, ast.Tuple)):
         for elt in expr.elts:
-            if isinstance(elt, (ast.List, ast.Tuple)) and len(elt.elts) == 2:
-                ok_k, k_val = _resolve_const_str(elt.elts[0], env, local_ast)
-                if ok_k and isinstance(k_val, str) and k_val.strip().lower() == "content-type":
-                    ok_v, v_val = _resolve_const_str(elt.elts[1], env, local_ast)
-                    if not ok_v or _is_broad_or_html_media(v_val):
-                        return True
-        return False
-    if isinstance(expr, ast.Name) and isinstance(env.get(expr.id), dict):
-        for k, v in env[expr.id].items():
-            if isinstance(k, str) and k.strip().lower() == "content-type":
-                if not isinstance(v, str) or _is_broad_or_html_media(v):
+            if not (isinstance(elt, (ast.List, ast.Tuple)) and len(elt.elts) == 2):
+                return True
+            ok_k, k_val = _resolve_const_str(elt.elts[0], env, local_ast)
+            if not ok_k or not isinstance(k_val, str):
+                return True
+            if k_val.strip().lower() == "content-type":
+                ok_v, v_val = _resolve_const_str(elt.elts[1], env, local_ast)
+                if not ok_v or not isinstance(v_val, str) or _is_broad_or_html_media(v_val):
                     return True
-    return False
+        return False
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
+        return _headers_ast_implies_html(expr.left, env, local_ast, seen_names=seen_names) or _headers_ast_implies_html(
+            expr.right, env, local_ast, seen_names=seen_names
+        )
+    if isinstance(expr, ast.Call):
+        call_target = _resolve_ast_target(expr.func, env)
+        raw_name = expr.func.attr if isinstance(expr.func, ast.Attribute) else (
+            expr.func.id if isinstance(expr.func, ast.Name) else None
+        )
+        is_dict_call = (call_target is dict) or (
+            isinstance(expr.func, ast.Name) and expr.func.id == "dict" and expr.func.id not in env
+        )
+        if is_dict_call:
+            for arg in expr.args:
+                if isinstance(arg, ast.Starred):
+                    return True
+                if _headers_ast_implies_html(arg, env, local_ast, seen_names=seen_names):
+                    return True
+            for kw in expr.keywords:
+                if kw.arg is None:
+                    if _headers_ast_implies_html(kw.value, env, local_ast, seen_names=seen_names):
+                        return True
+                elif kw.arg.replace("_", "-").lower() == "content-type":
+                    ok_v, v_val = _resolve_const_str(kw.value, env, local_ast)
+                    if not ok_v or not isinstance(v_val, str) or _is_broad_or_html_media(v_val):
+                        return True
+            return False
+        is_headers_ctor = (
+            (isinstance(call_target, type) and issubclass(call_target, Headers))
+            or raw_name in {"Headers", "MutableHeaders"}
+        )
+        if is_headers_ctor:
+            if any(isinstance(a, ast.Starred) for a in expr.args) or any(kw.arg is None for kw in expr.keywords):
+                return True
+            # Starlette Headers(headers=None, raw=None, scope=None)
+            if len(expr.args) > 1:
+                for extra_arg in expr.args[1:]:
+                    if not (isinstance(extra_arg, ast.Constant) and extra_arg.value is None):
+                        return True
+            if expr.args:
+                if _headers_ast_implies_html(expr.args[0], env, local_ast, seen_names=seen_names):
+                    return True
+            for kw in expr.keywords:
+                if kw.arg == "headers":
+                    if _headers_ast_implies_html(kw.value, env, local_ast, seen_names=seen_names):
+                        return True
+                elif kw.arg in {"raw", "scope"}:
+                    if not (isinstance(kw.value, ast.Constant) and kw.value.value is None):
+                        return True
+                else:
+                    return True
+            return False
+        return True
+    return True
 
 
 def _response_param_positions(resolved: object, func_name: str | None) -> tuple[int | None, int | None]:
@@ -492,18 +879,19 @@ def _response_param_positions(resolved: object, func_name: str | None) -> tuple[
 
 
 def _extract_call_arg(
-    node: ast.Call,
+    call_args: list[ast.AST],
+    call_keywords: list[ast.keyword],
     kw_name: str,
     pos_index: int | None,
 ) -> tuple[bool, ast.AST | None]:
-    """Return `(present, expr)` from keyword or positional arguments of `node`."""
-    for kw in node.keywords:
+    """Return `(present, expr)` from keyword or positional arguments."""
+    for kw in reversed(call_keywords):
         if kw.arg == kw_name:
             return (True, kw.value)
-    if pos_index is not None:
+    if pos_index is not None and pos_index >= 0:
         # Stop positional mapping before any starred argument.
         pos_args: list[ast.AST] = []
-        for arg in node.args:
+        for arg in call_args:
             if isinstance(arg, ast.Starred):
                 break
             pos_args.append(arg)
@@ -512,124 +900,417 @@ def _extract_call_arg(
     return (False, None)
 
 
+def _is_partial_call_expr(
+    expr: ast.AST,
+    env: dict[str, object],
+    local_import_names: dict[str, str],
+) -> bool:
+    if not isinstance(expr, ast.Call):
+        return False
+    raw = expr.func.attr if isinstance(expr.func, ast.Attribute) else (
+        expr.func.id if isinstance(expr.func, ast.Name) else None
+    )
+    canon = local_import_names.get(raw, raw) if raw else None
+    resolved = _resolve_ast_target(expr.func, env)
+    return resolved is functools.partial or canon == "partial"
+
+
+def _unwrap_ast_partial_call(
+    node: ast.Call,
+    env: dict[str, object],
+    local_ast: dict[str, ast.AST],
+    local_import_names: dict[str, str],
+) -> tuple[ast.AST, list[ast.AST], list[ast.keyword]]:
+    """Unwrap inline or local-aliased `functools.partial(...)` call chains."""
+    func_expr: ast.AST = node.func
+    combined_args: list[ast.AST] = list(node.args)
+    combined_keywords: list[ast.keyword] = list(node.keywords)
+    seen_ids: set[int] = set()
+    while id(func_expr) not in seen_ids:
+        seen_ids.add(id(func_expr))
+        candidate = func_expr
+        if isinstance(candidate, ast.Name) and candidate.id in local_ast:
+            bound = local_ast[candidate.id]
+            if _is_partial_call_expr(bound, env, local_import_names):
+                candidate = bound
+        if _is_partial_call_expr(candidate, env, local_import_names):
+            assert isinstance(candidate, ast.Call)
+            if not candidate.args or isinstance(candidate.args[0], ast.Starred):
+                break
+            func_expr = candidate.args[0]
+            combined_args = list(candidate.args[1:]) + combined_args
+            combined_keywords = list(candidate.keywords) + combined_keywords
+            continue
+        break
+    return func_expr, combined_args, combined_keywords
+
+
+def _check_response_call(
+    resolved: object,
+    canonical_name: str | None,
+    call_args: list[ast.AST],
+    call_keywords: list[ast.keyword],
+    env: dict[str, object],
+    local_ast: dict[str, ast.AST],
+    *,
+    partial_args: tuple[object, ...] = (),
+    partial_keywords: dict[str, object] | None = None,
+    force_response_check: bool = False,
+) -> bool:
+    """Return True if a Response/subclass construction call can produce HTML or broad media."""
+    p_kw = partial_keywords or {}
+    if canonical_name == "HTMLResponse" or (isinstance(resolved, type) and issubclass(resolved, HTMLResponse)):
+        return True
+    is_response_cls = isinstance(resolved, type) and issubclass(resolved, Response)
+    is_file_response = (
+        (isinstance(resolved, type) and issubclass(resolved, FileResponse))
+        or canonical_name == "FileResponse"
+    )
+    if is_response_cls and not is_file_response:
+        if _is_broad_or_html_media(getattr(resolved, "media_type", None)):
+            return True
+    if not (
+        is_response_cls
+        or force_response_check
+        or canonical_name in {"Response", "StreamingResponse", "PlainTextResponse", "FileResponse"}
+    ):
+        return False
+    if canonical_name == "PlainTextResponse":
+        return True
+
+    headers_pos, media_pos = _response_param_positions(resolved, canonical_name)
+    has_starred = any(isinstance(a, ast.Starred) for a in call_args) or any(
+        kw.arg is None for kw in call_keywords
+    )
+    if has_starred:
+        return True
+
+    # Check headers from both call-site AST and runtime partial bindings.
+    shifted_hdr_pos = (headers_pos - len(partial_args)) if headers_pos is not None else None
+    hdr_present, hdr_expr = _extract_call_arg(call_args, call_keywords, "headers", shifted_hdr_pos)
+    if hdr_present:
+        if _headers_ast_implies_html(hdr_expr, env, local_ast):
+            return True
+    if "headers" in p_kw and _runtime_headers_imply_html(p_kw["headers"]):
+        return True
+    if headers_pos is not None and headers_pos < len(partial_args):
+        if _runtime_headers_imply_html(partial_args[headers_pos]):
+            return True
+
+    # Check media_type from both call-site AST and runtime partial bindings.
+    shifted_mt_pos = (media_pos - len(partial_args)) if media_pos is not None else None
+    mt_present, mt_expr = _extract_call_arg(call_args, call_keywords, "media_type", shifted_mt_pos)
+    p_mt_present = False
+    p_mt_val: object = None
+    if "media_type" in p_kw:
+        p_mt_present = True
+        p_mt_val = p_kw["media_type"]
+    elif media_pos is not None and media_pos < len(partial_args):
+        p_mt_present = True
+        p_mt_val = partial_args[media_pos]
+
+    if is_file_response:
+        cls_mt = getattr(resolved, "media_type", None) if isinstance(resolved, type) else None
+        if mt_present:
+            ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
+            if not ok_mt or not isinstance(mt_val, str) or not mt_val.strip() or _is_broad_or_html_media(mt_val):
+                return True
+        elif p_mt_present:
+            if not isinstance(p_mt_val, str) or not p_mt_val.strip() or _is_broad_or_html_media(p_mt_val):
+                return True
+        elif isinstance(cls_mt, str) and cls_mt.strip() and not _is_broad_or_html_media(cls_mt):
+            pass
+        else:
+            return True
+    else:
+        if mt_present:
+            ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
+            if not ok_mt or _is_broad_or_html_media(mt_val):
+                return True
+        elif p_mt_present:
+            if p_mt_val is not None and (not isinstance(p_mt_val, str) or _is_broad_or_html_media(p_mt_val)):
+                return True
+        # Guard 3-arg StreamingResponse subclass invocations if resolved signature wasn't available.
+        if (
+            canonical_name == "StreamingResponse"
+            or (isinstance(resolved, type) and issubclass(resolved, StreamingResponse))
+        ) and not is_response_cls and len(call_args) >= 3 and not isinstance(call_args[2], ast.Starred):
+            ok_alt, alt_val = _resolve_const_str(call_args[2], env, local_ast)
+            if ok_alt and _is_broad_or_html_media(alt_val):
+                return True
+    return False
+
+
+def _is_header_container_expr(expr: ast.AST, header_alias_names: set[str]) -> bool:
+    if isinstance(expr, ast.Attribute) and expr.attr in {"headers", "raw_headers"}:
+        return True
+    if isinstance(expr, ast.Name) and expr.id in header_alias_names:
+        return True
+    return False
+
+
+def _iter_dependant_calls(dependant: object) -> Iterator[object]:
+    """Yield every FastAPI `Depends(...)` callable attached to `dependant` recursively."""
+    seen: set[int] = set()
+    stack = [dependant]
+    while stack:
+        dep = stack.pop()
+        if dep is None or id(dep) in seen:
+            continue
+        seen.add(id(dep))
+        for sub in getattr(dep, "dependencies", ()) or ():
+            call = getattr(sub, "call", None)
+            if call is not None:
+                yield call
+            stack.append(sub)
+
+
+def _inspect_endpoint_body_impl(
+    fn: object,
+    *,
+    active: set[tuple[int, int]],
+    require_source: bool,
+    memo: dict[tuple[int, int], bool] | None,
+) -> tuple[bool, str | None, bool]:
+    """Internal DFS returning `(returns_html, inspect_error, hit_cycle)` with cycle-safe memoization."""
+    if fn is None or not callable(fn):
+        return (False, "endpoint is not callable" if require_source else None, False)
+
+    if isinstance(fn, functools.partial):
+        base_fn, p_args, p_kw = _unwrap_runtime_partial(fn)
+        if isinstance(base_fn, type) and issubclass(base_fn, Response):
+            if _check_response_call(
+                base_fn,
+                base_fn.__name__,
+                [],
+                [],
+                {},
+                {},
+                partial_args=p_args,
+                partial_keywords=p_kw,
+            ):
+                return (True, None, False)
+            return (False, None, False)
+
+    target, bound_self = _unwrap_inspectable_callable_with_self(fn)
+    visit_key = (id(target), id(bound_self) if bound_self is not None else 0)
+    if memo is not None and visit_key in memo:
+        return (memo[visit_key], None, False)
+    if visit_key in active:
+        return (False, None, True)
+
+    tree, parse_err = _parse_callable_ast(target)
+    if tree is None:
+        if require_source:
+            return (False, parse_err or "could not inspect callable source", False)
+        return (False, None, False)
+
+    active.add(visit_key)
+    any_cycle = False
+    try:
+        env, local_import_names, local_ast, possible_values, local_response_classes, header_alias_names = (
+            _collect_symbol_env(target, tree, bound_self=bound_self)
+        )
+        fn_module = getattr(target, "__module__", None)
+        closure_ids: set[int] = set()
+        for cell in getattr(target, "__closure__", None) or ():
+            try:
+                closure_ids.add(id(cell.cell_contents))
+            except ValueError:
+                pass
+
+        for node in ast.walk(tree):
+            # 1. Detect post-construction response/header mutations (`*.media_type = ...`,
+            #    `*.headers[...] = ...`, `*.raw_headers = ...`, or aliased `hdrs[...] = ...`).
+            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for lhs in targets:
+                    for tgt in _iter_target_nodes(lhs):
+                        if isinstance(tgt, ast.Attribute) and tgt.attr in {"media_type", "raw_headers"}:
+                            if memo is not None:
+                                memo[visit_key] = True
+                            return (True, None, False)
+                        if isinstance(tgt, ast.Subscript) and _is_header_container_expr(tgt.value, header_alias_names):
+                            if memo is not None:
+                                memo[visit_key] = True
+                            return (True, None, False)
+                continue
+
+            if not isinstance(node, ast.Call):
+                continue
+
+            # 2. Detect post-construction header mutation methods and `init_headers()` / `setattr`.
+            if isinstance(node.func, ast.Attribute):
+                if node.func.attr == "init_headers":
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+                if node.func.attr in _HEADER_MUTATION_METHODS and _is_header_container_expr(
+                    node.func.value, header_alias_names
+                ):
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+            if (
+                isinstance(node.func, ast.Name)
+                and node.func.id == "setattr"
+                and node.func.id not in env
+                and len(node.args) >= 2
+            ):
+                ok_attr, attr_val = _resolve_const_str(node.args[1], env, local_ast)
+                if not ok_attr or attr_val in {"media_type", "headers", "raw_headers"}:
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+
+            # 3. Unwrap inline or local-aliased `functools.partial(...)` calls before class checks.
+            func_expr, call_args, call_keywords = _unwrap_ast_partial_call(node, env, local_ast, local_import_names)
+            raw_name = func_expr.attr if isinstance(func_expr, ast.Attribute) else (
+                func_expr.id if isinstance(func_expr, ast.Name) else None
+            )
+            canonical_name = local_import_names.get(raw_name, raw_name) if raw_name else None
+            resolved = _resolve_ast_target(func_expr, env)
+
+            # Detect dynamic `type("LocalSub", (HTMLResponse,), ...)` construction.
+            if (
+                resolved is type
+                or (isinstance(func_expr, ast.Name) and func_expr.id == "type" and func_expr.id not in env)
+            ) and len(call_args) == 3:
+                bases_arg = call_args[1]
+                if isinstance(bases_arg, (ast.Tuple, ast.List)):
+                    for b_elt in bases_arg.elts:
+                        b_res = _resolve_ast_target(b_elt, env)
+                        if isinstance(b_res, type) and issubclass(b_res, Response):
+                            if memo is not None:
+                                memo[visit_key] = True
+                            return (True, None, False)
+
+            # Check local `Response` / `HTMLResponse` subclasses defined inside the body (P2 #1).
+            local_cls_name: str | None = None
+            if isinstance(func_expr, ast.Name):
+                if func_expr.id in local_response_classes:
+                    local_cls_name = func_expr.id
+                elif func_expr.id in local_ast and isinstance(local_ast[func_expr.id], ast.Name):
+                    aliased = local_ast[func_expr.id].id
+                    if aliased in local_response_classes:
+                        local_cls_name = aliased
+            if local_cls_name is not None:
+                if local_response_classes[local_cls_name]:
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+                if _check_response_call(
+                    None,
+                    None,
+                    call_args,
+                    call_keywords,
+                    env,
+                    local_ast,
+                    force_response_check=True,
+                ):
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+
+            # Collect candidate runtime targets (handles multiply-assigned/ternary local callables too).
+            candidates: list[object] = []
+            if resolved is not None:
+                candidates.append(resolved)
+            if isinstance(func_expr, ast.Name) and func_expr.id in possible_values:
+                for cand in possible_values[func_expr.id]:
+                    if cand is not None and all(cand is not existing for existing in candidates):
+                        candidates.append(cand)
+
+            if not candidates:
+                if _check_response_call(None, canonical_name, call_args, call_keywords, env, local_ast):
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+                continue
+
+            for cand in candidates:
+                p_args: tuple[object, ...] = ()
+                p_kw: dict[str, object] = {}
+                target_cand = cand
+                if isinstance(cand, functools.partial):
+                    target_cand, p_args, p_kw = _unwrap_runtime_partial(cand)
+
+                if _check_response_call(
+                    target_cand,
+                    canonical_name if target_cand is cand else getattr(target_cand, "__name__", None),
+                    call_args,
+                    call_keywords,
+                    env,
+                    local_ast,
+                    partial_args=p_args,
+                    partial_keywords=p_kw,
+                ):
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+
+                # Trace callable helpers: check return annotations on ANY resolved callable, and recurse
+                # into same-module, first-party (`packages.*`), bound-method/instance, and closure helpers.
+                if (
+                    callable(target_cand)
+                    and not isinstance(target_cand, type)
+                    and not inspect.isbuiltin(target_cand)
+                ):
+                    if _endpoint_annotation_declares_html(target_cand):
+                        if memo is not None:
+                            memo[visit_key] = True
+                        return (True, None, False)
+                    helper_target, helper_self = _unwrap_inspectable_callable_with_self(target_cand)
+                    if _endpoint_annotation_declares_html(helper_target):
+                        if memo is not None:
+                            memo[visit_key] = True
+                        return (True, None, False)
+                    helper_mod = getattr(helper_target, "__module__", None) or ""
+                    same_mod = helper_mod == fn_module
+                    first_party = helper_mod == "packages" or helper_mod.startswith("packages.")
+                    from_closure = (
+                        id(cand) in closure_ids
+                        or id(target_cand) in closure_ids
+                        or id(helper_target) in closure_ids
+                    )
+                    if same_mod or first_party or from_closure:
+                        sub_html, _, sub_cycle = _inspect_endpoint_body_impl(
+                            target_cand, active=active, require_source=False, memo=memo
+                        )
+                        if sub_html:
+                            if memo is not None:
+                                memo[visit_key] = True
+                            return (True, None, False)
+                        any_cycle = any_cycle or sub_cycle
+
+        if memo is not None and not any_cycle:
+            memo[visit_key] = False
+        return (False, None, any_cycle)
+    finally:
+        active.discard(visit_key)
+
+
 def _inspect_endpoint_body(
     fn: object,
     *,
-    visited: set[int] | None = None,
+    visited: set[tuple[int, int]] | None = None,
     require_source: bool = True,
+    memo: dict[tuple[int, int], bool] | None = None,
 ) -> tuple[bool, str | None]:
-    """Return `(returns_html, inspect_error)` for `fn` and same-module/closure helper calls.
+    """Return `(returns_html, inspect_error)` for `fn`, first-party helpers, and closure/method calls.
 
-    When `require_source=True` (for the endpoint itself), failure to inspect
-    Python source fails closed with a non-None `inspect_error`.
+    When `require_source=True` (for the endpoint or dependency itself), failure
+    to inspect Python source fails closed with a non-None `inspect_error`.
     """
-    if fn is None or not callable(fn):
-        return (False, "endpoint is not callable" if require_source else None)
-    target = _unwrap_inspectable_callable(fn)
-    if visited is None:
-        visited = set()
-    if id(target) in visited:
-        return (False, None)
-    visited.add(id(target))
-    try:
-        source = textwrap.dedent(inspect.getsource(target))
-        tree = ast.parse(source)
-    except (OSError, TypeError, SyntaxError) as exc:
-        if require_source:
-            return (False, f"{type(exc).__name__}: {exc}")
-        return (False, None)
-
-    env, local_import_names, local_ast = _collect_symbol_env(target, tree)
-    fn_module = getattr(target, "__module__", None)
-    closure_ids: set[int] = set()
-    for cell in getattr(target, "__closure__", None) or ():
-        try:
-            closure_ids.add(id(cell.cell_contents))
-        except ValueError:
-            pass
-
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        raw_name = node.func.attr if isinstance(node.func, ast.Attribute) else (
-            node.func.id if isinstance(node.func, ast.Name) else None
-        )
-        canonical_name = local_import_names.get(raw_name, raw_name) if raw_name else None
-        resolved = _resolve_ast_target(node.func, env)
-
-        if canonical_name == "HTMLResponse" or (isinstance(resolved, type) and issubclass(resolved, HTMLResponse)):
-            return (True, None)
-
-        is_response_cls = isinstance(resolved, type) and issubclass(resolved, Response)
-        is_file_response = (
-            (isinstance(resolved, type) and issubclass(resolved, FileResponse))
-            or canonical_name == "FileResponse"
-        )
-        if is_response_cls and not is_file_response:
-            if _is_broad_or_html_media(getattr(resolved, "media_type", None)):
-                return (True, None)
-
-        if is_response_cls or canonical_name in {"Response", "StreamingResponse", "PlainTextResponse", "FileResponse"}:
-            if canonical_name == "PlainTextResponse":
-                return (True, None)
-            headers_pos, media_pos = _response_param_positions(resolved, canonical_name)
-            has_starred = any(isinstance(a, ast.Starred) for a in node.args) or any(
-                kw.arg is None for kw in node.keywords
-            )
-            _hdr_present, hdr_expr = _extract_call_arg(node, "headers", headers_pos)
-            if _headers_ast_implies_html(hdr_expr, env, local_ast):
-                return (True, None)
-            mt_present, mt_expr = _extract_call_arg(node, "media_type", media_pos)
-            if is_file_response:
-                # Unpinned FileResponse guesses media type from filename at runtime:
-                # fail closed unless media_type is explicitly pinned to a non-HTML machine type.
-                cls_mt = getattr(resolved, "media_type", None) if isinstance(resolved, type) else None
-                if mt_present:
-                    ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
-                    if not ok_mt or not isinstance(mt_val, str) or not mt_val.strip() or _is_broad_or_html_media(mt_val):
-                        return (True, None)
-                elif isinstance(cls_mt, str) and cls_mt.strip() and not _is_broad_or_html_media(cls_mt):
-                    pass
-                else:
-                    return (True, None)
-                if has_starred:
-                    return (True, None)
-            else:
-                if mt_present:
-                    ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
-                    if ok_mt and _is_broad_or_html_media(mt_val):
-                        return (True, None)
-                # Also guard 3-arg StreamingResponse/Response invocations where a literal
-                # HTML/broad media_type string is passed as the 3rd positional arg.
-                if (
-                    canonical_name == "StreamingResponse"
-                    or (isinstance(resolved, type) and issubclass(resolved, StreamingResponse))
-                ) and len(node.args) >= 3 and not isinstance(node.args[2], ast.Starred):
-                    ok_alt, alt_val = _resolve_const_str(node.args[2], env, local_ast)
-                    if ok_alt and _is_broad_or_html_media(alt_val):
-                        return (True, None)
-
-        # Trace same-module and closure helper callables (e.g. create_report -> _appeal).
-        if (
-            callable(resolved)
-            and not isinstance(resolved, type)
-            and not inspect.isbuiltin(resolved)
-        ):
-            helper_target = _unwrap_inspectable_callable(resolved)
-            same_mod = getattr(helper_target, "__module__", None) == fn_module
-            from_closure = id(resolved) in closure_ids or id(helper_target) in closure_ids
-            if (same_mod or from_closure) and id(helper_target) not in visited:
-                sub_html, _ = _inspect_endpoint_body(
-                    resolved, visited=visited, require_source=False
-                )
-                if sub_html:
-                    return (True, None)
-
-    return (False, None)
+    active = set() if visited is None else visited
+    returns_html, inspect_err, _ = _inspect_endpoint_body_impl(
+        fn, active=active, require_source=require_source, memo=memo
+    )
+    return (returns_html, inspect_err)
 
 
-def _endpoint_body_returns_html(fn, *, visited: set[int] | None = None) -> bool:
-    """Statically inspect `fn` and same-module/closure helpers for HTML/broad-media Response construction."""
+def _endpoint_body_returns_html(fn, *, visited: set[tuple[int, int]] | None = None) -> bool:
+    """Statically inspect `fn` and first-party/closure helpers for HTML/broad-media Response construction."""
     returns_html, inspect_err = _inspect_endpoint_body(fn, visited=visited, require_source=True)
     return returns_html or bool(inspect_err)
 
@@ -709,11 +1390,23 @@ def _low_priority_label(item: object) -> str:
 
 
 def _audit_middleware_stack(app: FastAPI) -> list[str]:
-    """Verify `app.middleware_stack` is None or the exact unmodified chain from allowlisted layers."""
+    """Verify `app.build_middleware_stack` and (if built) `app.middleware_stack` are unmodified."""
+    violations: list[str] = []
+    build_fn = getattr(app, "build_middleware_stack", None)
+    build_self = getattr(build_fn, "__self__", None)
+    build_func = getattr(build_fn, "__func__", build_fn)
+    if (
+        build_self is not app
+        or build_func not in (FastAPI.build_middleware_stack, Starlette.build_middleware_stack)
+    ):
+        b_id = _callable_ident(build_func)
+        violations.append(
+            f"forbidden app.build_middleware_stack override: {b_id[0]}.{b_id[1]}"
+        )
+
     stack = getattr(app, "middleware_stack", None)
     if stack is None:
-        return []
-    violations: list[str] = []
+        return violations
     user_mw = list(getattr(app, "user_middleware", ()))
     expected_exc_handlers = ALLOWED_EXCEPTION_HANDLERS | ALLOWED_STARLETTE_DEFAULT_EXCEPTION_HANDLERS
 
@@ -832,18 +1525,33 @@ def _audit_non_route_seams(app: FastAPI) -> list[str]:
     return violations
 
 
+def _join_route_prefixes(outer: str, inner: str) -> str:
+    if not outer:
+        return inner
+    if not inner:
+        return outer
+    return f"{outer.rstrip('/')}/{inner.lstrip('/')}"
+
+
 def _iter_route_entries(
     routes,
     router_prefix: str = "",
 ) -> Iterator[tuple[RouteContext, str]]:
-    """Yield `(RouteContext, enclosing_own_router_prefixes)` in exact Starlette dispatch order."""
+    """Yield `(RouteContext, full_enclosing_router_prefix)` in exact Starlette dispatch order."""
     for route in routes:
         if isinstance(route, RouteContext):
             yield route, router_prefix
             continue
         if hasattr(route, "effective_candidates") and hasattr(route, "original_router"):
+            include_ctx = getattr(route, "include_context", None)
+            if include_ctx is not None:
+                # FastAPI's `_IncludedRouter.include_context.prefix` already accumulates all outer
+                # `include_router` and `APIRouter(prefix=...)` prefixes up to this router.
+                inc_prefix = getattr(include_ctx, "prefix", "") or ""
+            else:
+                inc_prefix = router_prefix
             own_prefix = getattr(getattr(route, "original_router", None), "prefix", "") or ""
-            next_prefix = router_prefix + own_prefix
+            next_prefix = _join_route_prefixes(inc_prefix, own_prefix)
             for cand in route.effective_candidates():
                 if hasattr(cand, "effective_candidates") and hasattr(cand, "original_router"):
                     yield from _iter_route_entries([cand], next_prefix)
@@ -854,7 +1562,7 @@ def _iter_route_entries(
 
 
 def _reconstruct_mount_path(ctx: RouteContext, orig: Mount, router_prefix: str) -> tuple[str, str | None]:
-    """Return `(display_path, effective_path_if_different)` preserving parent router prefixes."""
+    """Return `(display_path, effective_path_if_different)` preserving parent router prefixes without duplication."""
     starlette_route = getattr(ctx._route_context, "starlette_route", None)
     effective = (
         getattr(starlette_route, "path", None)
@@ -862,10 +1570,13 @@ def _reconstruct_mount_path(ctx: RouteContext, orig: Mount, router_prefix: str) 
         or getattr(orig, "path", None)
         or ""
     )
-    if router_prefix and effective and not effective.startswith(router_prefix):
-        full = f"{router_prefix.rstrip('/')}/{effective.lstrip('/')}"
-        return full, effective
-    return effective or router_prefix, None
+    orig_path = getattr(orig, "path", None) or ""
+    if router_prefix:
+        full = _join_route_prefixes(router_prefix, orig_path) if orig_path else router_prefix
+        if effective and effective != full:
+            return full, effective
+        return full, None
+    return effective, None
 
 
 def _sample_paths_for_route(path_format: str, param_convertors: dict) -> list[str]:
@@ -952,6 +1663,7 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
     seen_api_routes: set[tuple[str, str]] = set()
     enrolled_entries: list[tuple[int, str, str, RouteContext]] = []
     violations: list[str] = []
+    body_memo: dict[tuple[int, int], bool] = {}
     assets_mounts = 0
     spa_routes = 0
 
@@ -1002,11 +1714,30 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                 if spa_routes > 1:
                     violations.append(f"duplicate SPA catch-all route at {path!r}")
                 continue
-            body_html, inspect_err = _inspect_endpoint_body(orig.endpoint, require_source=True)
+            body_html, inspect_err = _inspect_endpoint_body(orig.endpoint, require_source=True, memo=body_memo)
+            dep_html = False
+            dep_seen: set[int] = set()
+            for dep_root in (getattr(ctx, "dependant", None), getattr(orig, "dependant", None)):
+                for dep_call in _iter_dependant_calls(dep_root):
+                    if id(dep_call) in dep_seen:
+                        continue
+                    dep_seen.add(id(dep_call))
+                    if _endpoint_annotation_declares_html(dep_call):
+                        dep_html = True
+                        break
+                    d_html, d_err = _inspect_endpoint_body(dep_call, require_source=True, memo=body_memo)
+                    if d_html:
+                        dep_html = True
+                        break
+                    if d_err is not None and inspect_err is None:
+                        inspect_err = f"dependency {getattr(dep_call, '__qualname__', dep_call)!r}: {d_err}"
+                if dep_html:
+                    break
             live_html = (
                 _live_declares_html(ctx, schema)
                 or _endpoint_annotation_declares_html(orig.endpoint)
                 or body_html
+                or dep_html
             )
             for method in sorted(methods):
                 pair = (method, path)
@@ -1089,6 +1820,8 @@ def _restored_routes(app: FastAPI):
     saved_exc_handlers = dict(app.exception_handlers)
     saved_default = app.router.default
     saved_router_mw = app.router.middleware_stack
+    has_build_mw = "build_middleware_stack" in app.__dict__
+    saved_build_mw = app.__dict__.get("build_middleware_stack")
     try:
         yield
     finally:
@@ -1108,6 +1841,10 @@ def _restored_routes(app: FastAPI):
         app.exception_handlers.update(saved_exc_handlers)
         app.router.default = saved_default
         app.router.middleware_stack = saved_router_mw
+        if has_build_mw:
+            app.__dict__["build_middleware_stack"] = saved_build_mw
+        else:
+            app.__dict__.pop("build_middleware_stack", None)
         app.middleware_stack = None
 
 
@@ -1795,6 +2532,395 @@ class _RouteCensusContractMixin:
             any("forbidden Mount at '/fictional-member/docs'" in v for v in violations),
             violations,
         )
+
+        # Case C (R3 [P2] #2): 4-level nested routers mixing APIRouter(prefix=...) and
+        # include_router(..., prefix=...) must NOT duplicate intermediate path segments.
+        with _restored_routes(api.app):
+            r4 = APIRouter(prefix="/l4")
+            r4.routes.append(Mount("/docs", app=sub, name="fictional-docs-c"))
+            r3 = APIRouter(prefix="/l3")
+            r3.include_router(r4, prefix="/i4")
+            r2 = APIRouter(prefix="/l2")
+            r2.include_router(r3, prefix="/i3")
+            r1 = APIRouter(prefix="/l1")
+            r1.include_router(r2, prefix="/i2")
+            scratch_c = FastAPI()
+            scratch_c.include_router(r1, prefix="/i1")
+            _insert_before_catchall(api.app, scratch_c.router.routes[-1])
+            _, violations = html_route_inventory(api.app)
+        self.assertTrue(
+            any(
+                "forbidden Mount at '/i1/l1/i2/l2/i3/l3/i4/l4/docs'" in v
+                and "effective='/i1/l1/i2/l2/i3/l3/i4/docs'" in v
+                for v in violations
+            ),
+            violations,
+        )
+
+        # Case D: 4-level pure APIRouter(prefix=...) nesting also preserves exact segments.
+        with _restored_routes(api.app):
+            p4 = APIRouter(prefix="/d")
+            p4.routes.append(Mount("/docs", app=sub, name="fictional-docs-d"))
+            p3 = APIRouter(prefix="/c")
+            p3.include_router(p4)
+            p2 = APIRouter(prefix="/b")
+            p2.include_router(p3)
+            p1 = APIRouter(prefix="/a")
+            p1.include_router(p2)
+            scratch_d = FastAPI()
+            scratch_d.include_router(p1)
+            _insert_before_catchall(api.app, scratch_d.router.routes[-1])
+            _, violations = html_route_inventory(api.app)
+        self.assertTrue(
+            any(
+                "forbidden Mount at '/a/b/c/d/docs'" in v
+                and "effective='/a/b/c/docs'" in v
+                for v in violations
+            ),
+            violations,
+        )
+
+    def test_post_construction_mutations_unpinned_response_class_and_fail_closed_headers_are_refused(self):
+        # Cures R3 [P1] #1: post-construction Response/header mutations, injected `response: Response`
+        # (direct and via Depends), unpinned `response_class=Response`, and fail-closed
+        # Response/StreamingResponse/headers AST checks (with zero false positives on safe routes).
+        tmp_dir = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        bin_file = tmp_dir / "fictional.bin"
+        bin_file.write_bytes(b"<!doctype html><main><h1>Mutated File</h1></main>")
+
+        # 0. Safe machine routes with pinned media_type, safe static Headers, or RedirectResponse stay clean.
+        scratch_ok = FastAPI()
+
+        @scratch_ok.get("/api/fictional-safe-headers")
+        def safe_headers():
+            hdrs = Headers({"X-Fictional": "1"})
+            return Response(b"ok", media_type="application/octet-stream", headers=hdrs)
+
+        @scratch_ok.get("/api/fictional-safe-redirect", response_class=RedirectResponse)
+        def safe_redirect() -> RedirectResponse:
+            return RedirectResponse("/healthz", status_code=303)
+
+        for idx in (-2, -1):
+            with _restored_routes(api.app):
+                _insert_before_catchall(api.app, scratch_ok.router.routes[idx])
+                _, violations = html_route_inventory(api.app)
+                self.assertEqual(violations, [], violations)
+
+        scratch = FastAPI()
+
+        # 1. Post-construction header subscript mutation on pinned FileResponse.
+        @scratch.get("/api/fictional-mut-file-headers")
+        def mut_file_headers():
+            resp = FileResponse(bin_file, media_type="application/octet-stream")
+            resp.headers["content-type"] = "text/html; charset=utf-8"
+            return resp
+
+        # 2. Post-construction headers.append on JSONResponse.
+        @scratch.get("/api/fictional-mut-json-append")
+        def mut_json_append():
+            resp = JSONResponse({"ok": True})
+            del resp.headers["content-type"]
+            resp.headers.append("content-type", "text/html; charset=utf-8")
+            return resp
+
+        # 3. Post-construction media_type mutation + init_headers().
+        @scratch.get("/api/fictional-mut-media-init")
+        def mut_media_init():
+            resp = Response("<h1>Init Headers</h1>", media_type="application/octet-stream")
+            resp.media_type = "text/html"
+            resp.init_headers()
+            return resp
+
+        # 4. Post-construction headers.update and headers.setdefault via local alias.
+        @scratch.get("/api/fictional-mut-alias-update")
+        def mut_alias_update():
+            resp = Response("<h1>Alias Update</h1>", media_type="application/octet-stream")
+            hdrs = resp.headers
+            hdrs.update({"content-type": "text/html; charset=utf-8"})
+            return resp
+
+        # 5. Unpinned `response_class=Response` with injected `response: Response`.
+        @scratch.get("/api/fictional-unpinned-rc", response_class=Response)
+        def unpinned_rc(response: Response):
+            response.headers["content-type"] = "text/html; charset=utf-8"
+            return "<h1>Unpinned RC</h1>"
+
+        # 6. Injected `response: Response` mutated inside a FastAPI `Depends(...)` dependency
+        #    (both with `response_class=Response` serving pure text/html AND default JSONResponse).
+        def _html_header_dep(response: Response) -> None:
+            response.headers["content-type"] = "text/html; charset=utf-8"
+
+        @scratch.get("/api/fictional-unpinned-rc-depends", response_class=Response)
+        def unpinned_rc_depends(_: None = Depends(_html_header_dep)):
+            return "<h1>Unpinned RC Depends</h1>"
+
+        @scratch.get("/api/fictional-depends-mut")
+        def depends_mut(_: None = Depends(_html_header_dep)):
+            return "<h1>Depends Mut</h1>"
+
+        # 7. `ast.AnnAssign` media_type, dynamic param/helper media_type, reassigned local, and **kwargs.
+        def _get_html_mt() -> str:
+            return "text/html"
+
+        @scratch.get("/api/fictional-ann-mt")
+        def ann_mt():
+            mt: str = "text/html"
+            return Response("<h1>AnnAssign MT</h1>", media_type=mt)
+
+        @scratch.get("/api/fictional-param-mt")
+        def param_mt(mt: str = "text/html"):
+            return Response("<h1>Param MT</h1>", media_type=mt)
+
+        @scratch.get("/api/fictional-helper-mt")
+        def helper_mt():
+            return Response("<h1>Helper MT</h1>", media_type=_get_html_mt())
+
+        @scratch.get("/api/fictional-reassigned-mt")
+        def reassigned_mt(flag: bool = True):
+            mt = "text/html"
+            if not flag:
+                mt = "application/json"
+            return Response("<h1>Reassigned MT</h1>", media_type=mt)
+
+        @scratch.get("/api/fictional-starred-response")
+        def starred_response():
+            kw = {"media_type": "text/html"}
+            return Response("<h1>Starred Response</h1>", **kw)
+
+        @scratch.get("/api/fictional-starred-stream")
+        def starred_stream():
+            kw = {"media_type": "text/html"}
+            return StreamingResponse(iter([b"<h1>Starred Stream</h1>"]), **kw)
+
+        # 8. Fail-closed `_headers_ast_implies_html`: Headers, MutableHeaders, helper call,
+        #    AnnAssign dict, dynamic key, and mutated local dict.
+        def _build_html_headers() -> dict[str, str]:
+            return {"Content-Type": "text/html; charset=utf-8"}
+
+        @scratch.get("/api/fictional-hdr-headers-ctor")
+        def hdr_headers_ctor():
+            return Response("<h1>Headers Ctor</h1>", headers=Headers({"Content-Type": "text/html; charset=utf-8"}))
+
+        @scratch.get("/api/fictional-hdr-mutable-ctor")
+        def hdr_mutable_ctor():
+            return Response("<h1>MutableHeaders</h1>", headers=MutableHeaders({"Content-Type": "text/html"}))
+
+        @scratch.get("/api/fictional-hdr-helper")
+        def hdr_helper():
+            return Response("<h1>Headers Helper</h1>", headers=_build_html_headers())
+
+        @scratch.get("/api/fictional-hdr-ann-dict")
+        def hdr_ann_dict():
+            h: dict[str, str] = {"Content-Type": "text/html; charset=utf-8"}
+            return Response("<h1>AnnAssign Dict</h1>", headers=h)
+
+        @scratch.get("/api/fictional-hdr-dynamic-key")
+        def hdr_dynamic_key(key: str = "Content-Type"):
+            return Response("<h1>Dynamic Key</h1>", headers={key: "text/html; charset=utf-8"})
+
+        @scratch.get("/api/fictional-hdr-mutated-dict")
+        def hdr_mutated_dict():
+            h: dict[str, str] = {}
+            h["Content-Type"] = "text/html; charset=utf-8"
+            return Response("<h1>Mutated Dict</h1>", headers=h)
+
+        test_routes = [r for r in scratch.router.routes if getattr(r, "path", "").startswith("/api/fictional-")]
+        self.assertEqual(len(test_routes), 19)
+        for route in test_routes:
+            path = route.path
+            with self.subTest(path=path), _restored_routes(api.app):
+                _insert_before_catchall(api.app, route)
+                with TestClient(api.app, base_url="http://example.edu") as client:
+                    resp = client.get(path)
+                    self.assertEqual(resp.status_code, 200)
+                    ct_values = resp.headers.get_list("content-type")
+                    self.assertTrue(
+                        any(is_html(ct) for ct in ct_values),
+                        ct_values,
+                    )
+                _, violations = html_route_inventory(api.app)
+                self.assertTrue(any(f"unlisted declared HTML route GET {path}" in v for v in violations), violations)
+
+    def test_cross_module_helpers_bound_self_partial_and_local_response_subclass_are_refused(self):
+        # Cures R3 [P1] #2 (cross-module first-party `packages.*` helpers, helper return annotations,
+        # `self.method()` on bound-method & callable-instance endpoints, `functools.partial`)
+        # and R3 [P2] #1 (local `Response`/`HTMLResponse` subclass defined inside endpoint body).
+        tmp_dir = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+        # Load a temporary cross-module first-party helper (`packages.spine.tests._fictional_helper_1176`)
+        # AND an external non-`packages` module with an annotated `-> HTMLResponse` helper.
+        fp_mod_name = "packages.spine.tests._fictional_crossmod_helper_1176"
+        fp_path = tmp_dir / "_fictional_crossmod_helper_1176.py"
+        fp_path.write_text(
+            "from fastapi.responses import HTMLResponse\n\n"
+            "def render_first_party_page():\n"
+            "    return HTMLResponse('<main><h1>First-Party Cross-Module HTML</h1></main>')\n",
+            encoding="utf-8",
+        )
+        ext_mod_name = "_fictional_external_annotated_helper_1176"
+        ext_path = tmp_dir / "_fictional_external_annotated_helper_1176.py"
+        ext_path.write_text(
+            "from fastapi.responses import HTMLResponse\n\n"
+            "def render_annotated_page() -> HTMLResponse:\n"
+            "    return HTMLResponse('<main><h1>External Annotated HTML</h1></main>')\n",
+            encoding="utf-8",
+        )
+
+        fp_spec = importlib.util.spec_from_file_location(fp_mod_name, fp_path)
+        ext_spec = importlib.util.spec_from_file_location(ext_mod_name, ext_path)
+        assert fp_spec is not None and fp_spec.loader is not None
+        assert ext_spec is not None and ext_spec.loader is not None
+        fp_mod = importlib.util.module_from_spec(fp_spec)
+        ext_mod = importlib.util.module_from_spec(ext_spec)
+        sys.modules[fp_mod_name] = fp_mod
+        sys.modules[ext_mod_name] = ext_mod
+        self.addCleanup(sys.modules.pop, fp_mod_name, None)
+        self.addCleanup(sys.modules.pop, ext_mod_name, None)
+        fp_spec.loader.exec_module(fp_mod)
+        ext_spec.loader.exec_module(ext_mod)
+
+        scratch = FastAPI()
+
+        # 1. Cross-module first-party helper (`packages.*`), unannotated.
+        @scratch.get("/api/fictional-crossmod-first-party")
+        def crossmod_first_party():
+            return fp_mod.render_first_party_page()
+
+        # 2. External non-`packages` helper annotated `-> HTMLResponse`.
+        @scratch.get("/api/fictional-external-annotated")
+        def external_annotated():
+            return ext_mod.render_annotated_page()
+
+        # 3. Bound-method endpoint (`Handler().handle`) delegating to `self._render()`.
+        class BoundMethodHandler:
+            def _render(self):
+                return HTMLResponse("<main><h1>Bound Method Self HTML</h1></main>")
+
+            def handle(self):
+                return self._render()
+
+        scratch.add_api_route("/api/fictional-bound-self", BoundMethodHandler().handle, methods=["GET"])
+
+        # 4. Callable object instance endpoint (`CallableSelfHandler()`) calling `self._render()`.
+        class CallableSelfHandler:
+            def _render(self):
+                return HTMLResponse("<main><h1>Callable Instance Self HTML</h1></main>")
+
+            def __call__(self):
+                return self._render()
+
+        scratch.add_api_route("/api/fictional-callable-self", CallableSelfHandler(), methods=["GET"])
+
+        # 5. Inline `functools.partial(HTMLResponse, status_code=200)("...")`.
+        @scratch.get("/api/fictional-partial-inline")
+        def partial_inline():
+            return functools.partial(HTMLResponse, status_code=200)("<main><h1>Partial Inline</h1></main>")
+
+        # 6. Local-variable `functools.partial(Response, media_type="text/html")`.
+        @scratch.get("/api/fictional-partial-local-mt")
+        def partial_local_mt():
+            make_resp = functools.partial(Response, media_type="text/html")
+            return make_resp("<main><h1>Partial Local MT</h1></main>")
+
+        # 7. Closure/runtime `functools.partial(HTMLResponse, ...)` and `functools.partial(Response, headers=...)`.
+        partial_html_ctor = functools.partial(HTMLResponse, status_code=200)
+        partial_hdr_ctor = functools.partial(Response, headers={"Content-Type": "text/html; charset=utf-8"})
+
+        @scratch.get("/api/fictional-partial-runtime-html")
+        def partial_runtime_html():
+            return partial_html_ctor("<main><h1>Partial Runtime HTML</h1></main>")
+
+        @scratch.get("/api/fictional-partial-runtime-hdr")
+        def partial_runtime_hdr():
+            return partial_hdr_ctor("<main><h1>Partial Runtime Hdr</h1></main>")
+
+        # 8. Local `Response`/`HTMLResponse` subclasses defined inside the endpoint body (R3 [P2] #1).
+        @scratch.get("/api/fictional-local-html-subclass")
+        def local_html_subclass():
+            class LocalSub(HTMLResponse):
+                pass
+            return LocalSub("<main><h1>Local HTML Subclass</h1></main>")
+
+        @scratch.get("/api/fictional-local-media-subclass")
+        def local_media_subclass():
+            class LocalMediaSub(Response):
+                media_type = "text/html"
+            return LocalMediaSub("<main><h1>Local Media Subclass</h1></main>")
+
+        test_routes = [r for r in scratch.router.routes if getattr(r, "path", "").startswith("/api/fictional-")]
+        self.assertEqual(len(test_routes), 10)
+        for route in test_routes:
+            path = route.path
+            with self.subTest(path=path), _restored_routes(api.app):
+                _insert_before_catchall(api.app, route)
+                with TestClient(api.app, base_url="http://example.edu") as client:
+                    resp = client.get(path)
+                    self.assertEqual(resp.status_code, 200)
+                    self.assertTrue(is_html(resp.headers["content-type"]), resp.headers.get("content-type"))
+                _, violations = html_route_inventory(api.app)
+                self.assertTrue(any(f"unlisted declared HTML route GET {path}" in v for v in violations), violations)
+
+    def test_build_middleware_stack_override_is_refused_even_when_stack_is_none(self):
+        # Cures R3 [P1] #3: lazy `app.middleware_stack = None` must NOT skip auditing
+        # `app.build_middleware_stack` (attribute override or FastAPI subclass override).
+
+        # 1. Instance attribute override on `api.app` while `api.app.middleware_stack is None`.
+        with _restored_routes(api.app):
+            orig_builder = FastAPI.build_middleware_stack
+
+            def tampered_builder():
+                inner = orig_builder(api.app)
+
+                async def wrapper(scope, receive, send):
+                    if scope.get("type") == "http" and scope.get("path") == "/fictional-lazy-mw":
+                        resp = HTMLResponse("<main><h1>Lazy Stack Override</h1></main>")
+                        await resp(scope, receive, send)
+                        return
+                    await inner(scope, receive, send)
+
+                return wrapper
+
+            api.app.middleware_stack = None
+            api.app.build_middleware_stack = tampered_builder
+            self.assertIsNone(api.app.middleware_stack)
+            _, violations_before = html_route_inventory(api.app)
+            self.assertTrue(
+                any("forbidden app.build_middleware_stack override" in v for v in violations_before),
+                violations_before,
+            )
+            with TestClient(api.app, base_url="http://example.edu") as client:
+                resp = client.get("/fictional-lazy-mw")
+                self.assertEqual(resp.status_code, 200)
+                self.assertTrue(is_html(resp.headers["content-type"]))
+                self.assertIn("Lazy Stack Override", resp.text)
+
+        # 2. `FastAPI` subclass overriding `build_middleware_stack` while `middleware_stack is None`.
+        class TamperedFastAPI(FastAPI):
+            def build_middleware_stack(self):
+                inner = super().build_middleware_stack()
+
+                async def wrapper(scope, receive, send):
+                    if scope.get("type") == "http" and scope.get("path") == "/fictional-sub-mw":
+                        resp = HTMLResponse("<main><h1>Subclass Builder Override</h1></main>")
+                        await resp(scope, receive, send)
+                        return
+                    await inner(scope, receive, send)
+
+                return wrapper
+
+        sub_app = TamperedFastAPI()
+        sub_app.router.routes.extend(campus_routes())
+        self.assertIsNone(sub_app.middleware_stack)
+        _, sub_violations = html_route_inventory(sub_app)
+        self.assertTrue(
+            any("forbidden app.build_middleware_stack override" in v for v in sub_violations),
+            sub_violations,
+        )
+        with TestClient(sub_app, base_url="http://example.edu") as client:
+            resp = client.get("/fictional-sub-mw")
+            self.assertEqual(resp.status_code, 200)
+            self.assertTrue(is_html(resp.headers["content-type"]))
+            self.assertIn("Subclass Builder Override", resp.text)
 
 
 class LiveCheckoutRouteCensus(unittest.TestCase):
