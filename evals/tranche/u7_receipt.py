@@ -23,7 +23,10 @@ _INSTANT = re.compile(
 _ANNOTATION = re.compile(rf"(?:\s+\(\s*({_BASE_ZONE})\s*\)|\s+({_BASE_ZONE}))$", re.I | re.ASCII)
 _BARE_UTC_Z_END = re.compile(r"(?:UTC|Z)$", re.I | re.ASCII)
 _UTC_OFFSET = re.compile(rf"UTC\s*{_OFFSET}$", re.I | re.ASCII)
-_BAD_ZONE = r"(?:UTC|Z)\s*[+−-]\s*\d+(?::\d+)*(?=$|[\s,/=)\]}]|:(?!\d))"
+_BAD_ZONE = (
+    rf"(?!Z\s+{_OFFSET}(?=$|[\s,/]))"
+    rf"(?:UTC|Z)\s*[+−-]+(?:\s*\d+(?:[.:]\d+)*)?(?=$|[\s,/=)\]}}]|:(?!\d))"
+)
 _CLOCK_LABEL = re.compile(r"(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
 _QUOTED = r"""(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')"""
 # Quoted values and complete timestamps are single tokens, including their
@@ -40,7 +43,7 @@ _TOKEN = re.compile(
     rf"(?P<quoted>{_QUOTED})|(?P<unclosed>['\"][\s\S]*)|"
     rf"""(?P<word>{_COMPOUND_NAME})(?=$|[\s,:=/'"])|"""
     rf"(?P<assign>(?:\s*[:=])+)|(?P<separator>[,/])|"
-    rf"(?P<other>(?:{_DATE}T|\d{{1,2}}:\d|[+−-]\d{{1,2}}:\d)(?:[^\s,/({{[:='\"]|:(?=\d))*|[^\s,/({{[:='\"]+)",
+    rf"(?P<other>(?:{_DATE}T|\d{{1,2}}:\d|[+−-]+\d{{1,2}}:\d)(?:[^\s,/({{[:='\"]|:(?=\d))*|[^\s,/({{[:='\"]+)",
     re.I | re.ASCII,
 )
 _JSON = json.JSONDecoder(object_pairs_hook=list)  # preserves duplicate keys
@@ -170,7 +173,12 @@ def _tokens(text):
                 prev_ok = (
                     pos == 0
                     or _is_delim(text[pos - 1])
-                    or (bool(tokens) and tokens[-1][0] == "word" and tokens[-1][1].lower() in _LABELS)
+                    or (
+                        bool(tokens)
+                        and tokens[-1][0] == "word"
+                        and tokens[-1][1].lower() in _LABELS
+                        and not (len(tokens) >= 2 and tokens[-2][0] in ("key", "opaque_key", "assign"))
+                    )
                 )
                 next_ok = end == len(text) or _is_delim(text[end])
                 if not prev_ok or not next_ok:
@@ -186,7 +194,12 @@ def _tokens(text):
                 prev_ok = (
                     pos == 0
                     or _is_delim(text[pos - 1])
-                    or (bool(tokens) and tokens[-1][0] == "word" and tokens[-1][1].lower() in _LABELS)
+                    or (
+                        bool(tokens)
+                        and tokens[-1][0] == "word"
+                        and tokens[-1][1].lower() in _LABELS
+                        and not (len(tokens) >= 2 and tokens[-2][0] in ("key", "opaque_key", "assign"))
+                    )
                 )
                 if not prev_ok and tokens:
                     tokens.pop()
@@ -278,6 +291,63 @@ def _clock(text):
         return set(), True
 
 
+def _is_bad_zone_continuation(tok):
+    return (
+        (tok[0] == "other" and tok[1][:1] in "+−-")
+        or (tok[0] == "unknown" and tok[1].startswith("("))
+    )
+
+
+def _is_bad_zone_pair(tokens, idx):
+    return (
+        idx + 1 < len(tokens)
+        and tokens[idx][0] == "word"
+        and tokens[idx][1].upper() in ("UTC", "Z")
+        and _is_bad_zone_continuation(tokens[idx + 1])
+        and (idx + 2 >= len(tokens) or tokens[idx + 2][0] != "assign")
+    )
+
+
+def _is_well_formed_zone(tokens, idx):
+    if idx >= len(tokens):
+        return False
+    if idx + 1 < len(tokens) and tokens[idx + 1][0] == "assign":
+        return False
+    tok_kind, tok_raw = tokens[idx]
+    if tok_kind == "annotation":
+        return True
+    if tok_kind == "word" and tok_raw.upper() in ("UTC", "Z"):
+        return not _is_bad_zone_pair(tokens, idx)
+    return False
+
+
+def _bad_zone_tail_end(tokens, start):
+    """If `tokens[start:]` begins with unread malformed zone fragment(s)
+    followed by a well-formed zone/offset before any separator or assignment,
+    return the index past that entire zone tail; otherwise return None."""
+    j = start
+    saw_bad = False
+    saw_zone_after_bad = False
+    while j < len(tokens):
+        if _is_bad_zone_pair(tokens, j):
+            saw_bad = True
+            j += 2
+            continue
+        if j + 1 < len(tokens) and tokens[j + 1][0] == "assign":
+            break
+        tok_kind, tok_raw = tokens[j]
+        if tok_kind == "unknown" or (tok_kind == "other" and tok_raw[:1] in "+−-"):
+            saw_bad = True
+            j += 1
+            continue
+        if saw_bad and _is_well_formed_zone(tokens, j):
+            saw_zone_after_bad = True
+            j += 1
+            continue
+        break
+    return j if saw_zone_after_bad else None
+
+
 class _Receipt:
     def __init__(self, channels):
         self.vocabulary = frozenset(channels)
@@ -336,6 +406,12 @@ class _Receipt:
                 i += 1
                 label = ""
                 explicit_key = True
+            elif _is_bad_zone_pair(tokens, i - 1):
+                i += 1
+                self.partial = True
+                if clocks_only:
+                    in_unsupported = True
+                continue
             elif kind in ("word", "quoted"):
                 # A quoted identifier can name a field here. Once a field
                 # is waiting for a value, the same quoted spelling is literal.
@@ -379,7 +455,13 @@ class _Receipt:
             # A zone annotation belongs to its clock, including a quoted
             # clock or an opaque value bound by an unsupported label.
             orig_raw = raw
-            while i < len(tokens):
+            attach_zone = (
+                kind != "quoted"
+                or label is not None
+                or clocks_only
+                or bool(_CLOCK_LABEL.search(_strip_quotes(raw)))
+            )
+            while attach_zone and i < len(tokens):
                 tok_kind, tok_raw = tokens[i]
                 nxt = tokens[i + 1] if i + 1 < len(tokens) else None
                 if nxt is not None and nxt[0] == "assign":
@@ -387,15 +469,26 @@ class _Receipt:
                 if tok_kind == "annotation":
                     pass
                 elif tok_kind == "word" and tok_raw.upper() in ("UTC", "Z"):
-                    if nxt is not None and (
-                        (nxt[0] == "other" and nxt[1][:1] in "+−-")
-                        or (nxt[0] == "unknown" and nxt[1].startswith("("))
-                    ):
+                    if nxt is not None and _is_bad_zone_continuation(nxt):
                         break
                 else:
                     break
                 raw += " " + tok_raw
                 i += 1
+            is_clock_value = (
+                kind not in ("unknown", "unclosed")
+                and (
+                    label in _CLOCK_LABELS
+                    or (label is None and (clocks_only or (kind == "quoted" and bool(_CLOCK_LABEL.search(_strip_quotes(orig_raw))))))
+                )
+            )
+            bad_tail = _bad_zone_tail_end(tokens, i) if is_clock_value else None
+            if bad_tail is not None:
+                i = bad_tail
+                self.partial = True
+                if clocks_only:
+                    in_unsupported = True
+                continue
             if kind in ("other", "unknown", "unclosed"):
                 self.partial = True
                 if clocks_only:
