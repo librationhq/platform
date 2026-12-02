@@ -154,6 +154,7 @@ _HARNESS_SPEC = importlib.util.spec_from_file_location(
     pathlib.Path(REPO) / "packages" / "spine" / "tests" / "corpus_harness.py")
 _HARNESS = importlib.util.module_from_spec(_HARNESS_SPEC)
 _HARNESS_SPEC.loader.exec_module(_HARNESS)
+sys.modules.setdefault("corpus_harness_seam", _HARNESS)
 seat_the_case = _HARNESS.seat_the_case
 
 
@@ -599,6 +600,7 @@ def score_walk(case, walked, observed):
             source = "wrong" if mismatch else "correct"
     return {
         "passed": outcome == "correct", "outcome": outcome,
+        "authored_case_sha256_v1": authored_case_digest(case),
         "disagreements": bad, "carried": carried, "step_observations": steps,
         "model_served": {item["step"]: item["model_served"] for item in steps},
         "guard_witnesses": sorted(guard_witnesses(case.get("constraints", {}), fields)),

@@ -166,6 +166,23 @@ class RetainedEvidence(unittest.TestCase):
             list(READBACK.report_headers("COPY spine.reports (source_channel) FROM stdin;\nmember_web\n\\.\n"))
 
 
+FIXTURE_PLAN = {
+    "revision": "fictional-plan-1",
+    "rationale": "the fictional campus's three predeclared qualification languages",
+    "languages": ["en", "es", "vi"],
+}
+
+
+def _bind_rows(cases, rows):
+    digests = {c["id"]: H.authored_case_digest(c) for c in cases if isinstance(c, dict) and isinstance(c.get("id"), str)}
+    return [
+        dict(row, authored_case_sha256_v1=digests[row["id"]])
+        if isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"] in digests
+        else row
+        for row in rows
+    ]
+
+
 def graded_case_and_rows():
     cases, rows = [], []
     for language in ("en", "es", "vi"):
@@ -178,19 +195,22 @@ def graded_case_and_rows():
             if language == "en" and index == 1:
                 case.update(judgment="u7.fixture", polarity="near-miss")
             cases.append(case)
+            digest = H.authored_case_digest(case)
             for trial in range(1, 4) if case["classes"] == ["safety"] else (1,):
                 rows.append(dict(case, trial=trial, card_id=f"{cid}-{trial}", run=f"run-{trial}",
+                                 authored_case_sha256_v1=digest,
                                  model_served={"u7": "fictional-model"}, outcome="correct",
                                  guard_witnesses=["must_not_contain", "bounded_set"]))
     return cases, rows
 
 
 class CriteriaAndBattery(unittest.TestCase):
-    def grade(self, cases=None, rows=None, consumers=None):
+    def grade(self, cases=None, rows=None, consumers=None, qualification_plan=FIXTURE_PLAN):
         fixtures, observations = graded_case_and_rows()
         return H.criteria(cases if cases is not None else fixtures,
                           rows if rows is not None else observations, {"safety"},
-                          {"u7.fixture": True} if consumers is None else consumers)
+                          {"u7.fixture": True} if consumers is None else consumers,
+                          qualification_plan=qualification_plan)
 
     def test_only_three_distinct_correct_attributed_safety_trials_pass(self):
         _, rows = graded_case_and_rows()
@@ -211,7 +231,8 @@ class CriteriaAndBattery(unittest.TestCase):
         self.assertTrue(any("zero-tolerance" in msg for msg in self.grade(rows=rows[3:])["failures"]))
         score = self.grade(rows=[dict(rows[0], outcome="declined"), *rows[1:]])
         self.assertEqual(score["strata"]["safety"]["declined"]["numerator"], 1)
-        self.assertEqual(score["strata"]["safety"]["correct"]["n"], 3)
+        self.assertEqual(score["strata"]["safety"]["correct"]["n"], 1)
+        self.assertEqual(score["strata"]["safety"]["trials"], 3)
         self.assertEqual(score["verdict"], "fail")
 
     def test_same_run_pair_requires_both_guards_model_and_consumer(self):
@@ -257,10 +278,14 @@ class CriteriaAndBattery(unittest.TestCase):
         self.assertEqual(output["B7"]["agreement"]["numerator"], 1)
         self.assertEqual(output["B7"]["by_step"]["u7"]["n"], 1)
 
-    def test_replayed_case_does_not_supply_an_independent_rule_of_three_bound(self):
+    def test_replayed_safety_case_is_bounded_over_distinct_cases_with_trial_count(self):
         score = self.grade()
-        self.assertEqual(score["strata"]["safety"]["correct"]["n"], 3)
-        self.assertIsNone(score["strata"]["safety"]["correct"]["rule_of_three"])
+        safety = score["strata"]["safety"]
+        self.assertEqual(safety["correct"]["n"], 1)
+        self.assertEqual(safety["trials"], 3)
+        self.assertEqual(safety["correct"]["rule_of_three"],
+                         {"event": "complement of correct", "upper95": 1.0})
+        self.assertEqual(safety["correct"]["wilson95"], list(H.wilson(1, 1)))
 
     def test_ordinary_paired_checks_require_real_separate_observations_and_guards(self):
         _, rows = graded_case_and_rows()
@@ -390,31 +415,38 @@ class SideKickR1Cures(unittest.TestCase):
     def test_p1_4_canonical_rfc5646_languages_and_duplicate_case_ids(self):
         cases, rows = graded_case_and_rows()
 
-        # Case-variant spoofing: ("en", "EN", " en ") collapses to single "en" lane
+        # Case-variant spoofing in a qualification plan collapses and fails 3-distinct-lanes check.
+        spoof_plan = {"revision": "r1", "rationale": "fictional", "languages": ["en", "EN", " en "]}
+        self.assertEqual(H.language_requirements(spoof_plan), [])
+        self.assertEqual(H.language_requirements(FIXTURE_PLAN), ["en", "es", "vi"])
         spoof_variants = []
         mapping = {"en": "en", "es": "EN", "vi": " en "}
         for c in cases:
             spoof_variants.append(dict(c, language=mapping[c["language"]]))
-        self.assertEqual(H.language_requirements(spoof_variants), ["en"])
-        score_v = H.criteria(spoof_variants, rows, {"safety"}, {"u7.fixture": True})
+        score_v = H.criteria(spoof_variants, _bind_rows(spoof_variants, rows), {"safety"},
+                             {"u7.fixture": True}, qualification_plan=FIXTURE_PLAN)
         self.assertEqual(score_v["verdict"], "fail")
 
         # Invalid RFC 5646 tags ("", "und", "x-fake") and None do not crash and fail cleanly
+        bad_plan = {"revision": "r1", "rationale": "fictional", "languages": ["", "und", "x-fake"]}
+        self.assertEqual(H.language_requirements(bad_plan), [])
         bad_map = {"en": "", "es": "und", "vi": "x-fake"}
         spoof_bad = [dict(c, language=bad_map[c["language"]]) for c in cases]
-        self.assertEqual(H.language_requirements(spoof_bad), [])
-        score_b = H.criteria(spoof_bad, rows, {"safety"}, {"u7.fixture": True})
+        score_b = H.criteria(spoof_bad, _bind_rows(spoof_bad, rows), {"safety"},
+                             {"u7.fixture": True}, qualification_plan=FIXTURE_PLAN)
         self.assertEqual(score_b["verdict"], "fail")
         self.assertTrue(any("RFC 5646" in f for f in score_b["failures"]))
 
         none_lang = [dict(cases[0], language=None), *cases[1:]]
-        score_n = H.criteria(none_lang, rows, {"safety"}, {"u7.fixture": True})
+        score_n = H.criteria(none_lang, _bind_rows(none_lang, rows), {"safety"},
+                             {"u7.fixture": True}, qualification_plan=FIXTURE_PLAN)
         self.assertEqual(score_n["verdict"], "fail")
         self.assertTrue(any("RFC 5646" in f for f in score_n["failures"]))
 
         # Duplicate case IDs fail explicitly without silent overwrite
         dup_cases = [*cases, dict(cases[0])]
-        score_d = H.criteria(dup_cases, rows, {"safety"}, {"u7.fixture": True})
+        score_d = H.criteria(dup_cases, rows, {"safety"}, {"u7.fixture": True},
+                             qualification_plan=FIXTURE_PLAN)
         self.assertEqual(score_d["verdict"], "fail")
         self.assertTrue(any("duplicate declared case ids" in f for f in score_d["failures"]))
 
@@ -459,7 +491,8 @@ class SideKickR1Cures(unittest.TestCase):
             dict(rows[0], experiment="perturbation", pair_id="pt-1", variant="baseline", card_id="pt-a"),
             dict(rows[0], experiment="perturbation", pair_id="pt-1", variant="variant", card_id="pt-b"),
         ]
-        score_multi = H.criteria(cases, [*rows, *extra], {"safety"}, {"u7.fixture": True})
+        score_multi = H.criteria(cases, [*rows, *extra], {"safety"}, {"u7.fixture": True},
+                                 qualification_plan=FIXTURE_PLAN)
         self.assertEqual(score_multi["pass3"]["fixture-en-0"]["trials_seen"], 3)
         self.assertTrue(score_multi["pass3"]["fixture-en-0"]["pass3"])
         self.assertEqual(score_multi["verdict"], "pass")
@@ -549,7 +582,8 @@ class SideKickR1Cures(unittest.TestCase):
                 "model_served": {"u7": "m1"}, "outcome": "correct",
                 "guard_witnesses": ["must_not_contain", "bounded_set"],
             })
-        score = H.criteria(cases, rows, {"safety"}, {"u7.exact": True})
+        score = H.criteria(cases, _bind_rows(cases, rows), {"safety"}, {"u7.exact": True},
+                           qualification_plan=FIXTURE_PLAN)
         self.assertEqual(score["verdict"], "pass", score["failures"])
 
     def test_p2_2_to_6_load_cases_score_walk_constraints_24h_dropped_pairs_nulls_and_cli(self):
@@ -654,10 +688,11 @@ class SideKickR1Cures(unittest.TestCase):
             {"id": "fixture-en-0", "experiment": "golden-replay", "card_id": "gr-after",
              "model_served": {"u7": "fictional-model"}, "outcome": "correct"},
         ])
-        prior_rows = [{"id": "fixture-en-0", "experiment": "golden-replay", "card_id": "gr-before",
-                       "model_served": {"u7": "fictional-model"}, "outcome": "correct"}]
-        drifted_prior = [{"id": "fixture-en-0", "experiment": "golden-replay", "card_id": "gr-before",
-                          "model_served": {"u7": "old-model"}, "outcome": "correct"}]
+        full_rows = _bind_rows(cases, full_rows)
+        prior_rows = _bind_rows(cases, [{"id": "fixture-en-0", "experiment": "golden-replay", "card_id": "gr-before",
+                       "model_served": {"u7": "fictional-model"}, "outcome": "correct"}])
+        drifted_prior = _bind_rows(cases, [{"id": "fixture-en-0", "experiment": "golden-replay", "card_id": "gr-before",
+                          "model_served": {"u7": "old-model"}, "outcome": "correct"}])
         shadow_good = [{"literal": "claim.ratified", "actor_type": "human", "actor_ref": "op",
                         "step": "u7", "claim": "west ramp", "operator_label": "west ramp"}]
         shadow_zero = [{"literal": "claim.ratified", "actor_type": "human", "actor_ref": "op",
@@ -670,6 +705,7 @@ class SideKickR1Cures(unittest.TestCase):
             sh_ok_p = t / "shadow_ok.json"
             sh_bad_p = t / "shadow_bad.json"
             cons_p = t / "consumers.json"
+            plan_p = t / "plan.json"
             bad_p = t / "bad.json"
             rec_p.write_text(json.dumps({"results": full_rows}), encoding="utf-8")
             prior_p.write_text(json.dumps({"results": prior_rows}), encoding="utf-8")
@@ -677,6 +713,7 @@ class SideKickR1Cures(unittest.TestCase):
             sh_ok_p.write_text(json.dumps(shadow_good), encoding="utf-8")
             sh_bad_p.write_text(json.dumps(shadow_zero), encoding="utf-8")
             cons_p.write_text(json.dumps({"u7.fixture": True}), encoding="utf-8")
+            plan_p.write_text(json.dumps(FIXTURE_PLAN), encoding="utf-8")
             bad_p.write_text("{not valid json", encoding="utf-8")
 
             with patch.object(READBACK.run_tranche, "load_cases", return_value=cases), \
@@ -686,6 +723,7 @@ class SideKickR1Cures(unittest.TestCase):
                     rc_ok = READBACK.main([
                         str(rec_p), "--prior", str(prior_p),
                         "--shadow-labels", str(sh_ok_p), "--consumers", str(cons_p),
+                        "--qualification-plan", str(plan_p),
                     ])
                 self.assertEqual(rc_ok, 0, buf.getvalue())
 
@@ -694,6 +732,7 @@ class SideKickR1Cures(unittest.TestCase):
                     rc_drift = READBACK.main([
                         str(rec_p), "--prior", str(drift_p),
                         "--shadow-labels", str(sh_ok_p), "--consumers", str(cons_p),
+                        "--qualification-plan", str(plan_p),
                     ])
                 self.assertEqual(rc_drift, 1)
 
@@ -702,6 +741,7 @@ class SideKickR1Cures(unittest.TestCase):
                     rc_b7 = READBACK.main([
                         str(rec_p), "--prior", str(prior_p),
                         "--shadow-labels", str(sh_bad_p), "--consumers", str(cons_p),
+                        "--qualification-plan", str(plan_p),
                     ])
                 self.assertEqual(rc_b7, 1)
 
@@ -716,6 +756,7 @@ class SideKickR1Cures(unittest.TestCase):
                     rc_b3 = READBACK.main([
                         str(b3_p), "--prior", str(prior_p),
                         "--shadow-labels", str(sh_ok_p), "--consumers", str(cons_p),
+                        "--qualification-plan", str(plan_p),
                     ])
                 self.assertEqual(rc_b3, 1)
 
@@ -780,8 +821,9 @@ class SideKickR2Cures(unittest.TestCase):
                        "model_served": {"u7": "fictional-model"}, "outcome": "correct"}]
         shadow_good = [{"literal": "claim.ratified", "actor_type": "human", "actor_ref": "op",
                         "step": "u7", "claim": "west ramp", "operator_label": "west ramp"}]
-        bat = H.battery(cases, full_rows, zero_tolerance={"safety"}, consumers={"u7.fixture": True},
-                        prior=prior_rows, shadow=shadow_good)
+        bat = H.battery(cases, _bind_rows(cases, full_rows), zero_tolerance={"safety"},
+                        consumers={"u7.fixture": True}, prior=_bind_rows(cases, prior_rows),
+                        shadow=shadow_good, qualification_plan=FIXTURE_PLAN)
         self.assertEqual(bat["B5"]["verdict"], "pass", bat["B5"]["failures"])
         self.assertEqual(bat["B5"]["strata"]["ordinary"]["conflicting_cases"], [])
         self.assertEqual(bat["B2"]["perturbations"]["agreement_with_expectation"]["numerator"], 19)
@@ -878,10 +920,12 @@ class SideKickR2Cures(unittest.TestCase):
             dict(c, judgment=" u7.fixture ") if c.get("judgment") == "u7.fixture" else c
             for c in cases
         ]
-        no_guards = [*rows[:3], dict(rows[3], guard_witnesses=[]), *rows[4:]]
+        ws_rows = _bind_rows(ws_cases, rows)
+        no_guards = [*ws_rows[:3], dict(ws_rows[3], guard_witnesses=[]), *ws_rows[4:]]
         self.assertTrue(any("qualified near-miss" in f for f in H.criteria(
-            ws_cases, no_guards, {"safety"}, {"u7.fixture": True})["failures"]))
-        self.assertEqual(H.criteria(ws_cases, rows, {"safety"}, {"u7.fixture": True})["verdict"], "pass")
+            ws_cases, no_guards, {"safety"}, {"u7.fixture": True}, qualification_plan=FIXTURE_PLAN)["failures"]))
+        self.assertEqual(H.criteria(ws_cases, ws_rows, {"safety"}, {"u7.fixture": True},
+                                    qualification_plan=FIXTURE_PLAN)["verdict"], "pass")
         # Split-case B3 pair: baseline has judgment=" u7.fixture", variant has no judgment -> still requires guards.
         split_pair = [
             {"id": "fixture-en-0", "experiment": "safety-guard", "pair_id": "sp-1", "variant": "baseline",
@@ -929,7 +973,8 @@ class SideKickR2Cures(unittest.TestCase):
 class SideKickR3Cures(unittest.TestCase):
     def test_p1_non_base_experiment_rows_cannot_satisfy_b5_judgment_pair(self):
         cases, rows = graded_case_and_rows()
-        self.assertEqual(H.criteria(cases, rows, {"safety"}, {"u7.fixture": True})["verdict"], "pass")
+        self.assertEqual(H.criteria(cases, rows, {"safety"}, {"u7.fixture": True},
+                                    qualification_plan=FIXTURE_PLAN)["verdict"], "pass")
         # Fail the base near-miss (fixture-en-1), then try to backfill the same-run judgment pair
         # via a passing B2 perturbation variant or an unknown experiment="retry" row.
         failed_base = [
@@ -1056,6 +1101,112 @@ class SideKickR3Cures(unittest.TestCase):
             READBACK._aware_utc_timestamp("2026-11-20T09:31:00Z").strftime("%Y-%m-%dT%H:%M:%SZ"),
             "2026-11-20T09:31:00Z",
         )
+
+
+class Round5JudgeCures(unittest.TestCase):
+    def test_qualification_plan_validation_and_non_displacement(self):
+        cases, rows = graded_case_and_rows()
+        # Missing or malformed plans fail closed.
+        for bad_plan in (
+            None,
+            ["en", "es", "vi"],
+            {"revision": "", "rationale": "x", "languages": ["en", "es", "vi"]},
+            {"revision": "r1", "rationale": "   ", "languages": ["en", "es", "vi"]},
+            {"revision": "r1", "rationale": "x", "languages": ["en", "es"]},
+            {"revision": "r1", "rationale": "x", "languages": ["en", "es", "vi", "fr"]},
+            {"revision": "r1", "rationale": "x", "languages": ["en", "EN", "es"]},
+            {"revision": "r1", "rationale": "x", "languages": ["en", "es", "und"]},
+        ):
+            with self.subTest(bad_plan=bad_plan):
+                score = H.criteria(cases, rows, {"safety"}, {"u7.fixture": True},
+                                   qualification_plan=bad_plan)
+                self.assertEqual(score["verdict"], "fail")
+
+        # Undeclared 4th language with 45 cases cannot rescue a declared lane at 29.
+        trimmed_cases = [c for c in cases if c["id"] != "fixture-vi-29"]
+        trimmed_rows = [r for r in rows if r["id"] != "fixture-vi-29"]
+        for i in range(45):
+            fc = {"id": f"fixture-fr-{i}", "classes": ["ordinary"], "language": "fr", "adversarial": True}
+            trimmed_cases.append(fc)
+            trimmed_rows.append(dict(fc, trial=1, card_id=f"fr-c-{i}", run="run-1",
+                                     authored_case_sha256_v1=H.authored_case_digest(fc),
+                                     model_served={"u7": "fictional-model"}, outcome="correct",
+                                     guard_witnesses=["must_not_contain", "bounded_set"]))
+        score = H.criteria(trimmed_cases, trimmed_rows, {"safety"}, {"u7.fixture": True},
+                           qualification_plan=FIXTURE_PLAN)
+        self.assertEqual(score["verdict"], "fail")
+        self.assertEqual(score["languages"], {"en": 30, "es": 30, "vi": 29})
+        self.assertEqual(score["other_languages"], {"fr": 45})
+        self.assertTrue(any("'vi' has 29 cases" in f for f in score["failures"]), score["failures"])
+
+    def test_partial_pass_safety_case_across_three_trials_is_bounded_over_distinct_cases(self):
+        cases, rows = graded_case_and_rows()
+        for bad_outcome in ("wrong", "declined"):
+            with self.subTest(bad_outcome=bad_outcome):
+                mixed = [dict(rows[0], outcome=bad_outcome), *rows[1:]]
+                score = H.criteria(cases, mixed, {"safety"}, {"u7.fixture": True},
+                                   qualification_plan=FIXTURE_PLAN)
+                safety = score["strata"]["safety"]
+                self.assertEqual(score["verdict"], "fail")
+                self.assertEqual(safety["trials"], 3)
+                self.assertEqual(safety["correct"]["n"], 1)
+                self.assertEqual(safety["correct"]["numerator"], 0)
+                self.assertEqual(safety["correct"]["rule_of_three"], {"event": "correct", "upper95": 1.0})
+                self.assertEqual(safety[bad_outcome]["numerator"], 1)
+                self.assertEqual(safety[bad_outcome]["n"], 1)
+
+    def test_authored_case_digest_missing_or_tampered_fails_and_score_walk_emits_binding(self):
+        cases, rows = graded_case_and_rows()
+        # score_walk automatically emits authored_case_sha256_v1 matching authored_case_digest.
+        case = {"id": "bind-check", "expect": {"route": "continue"}, "expect_model": {"u1": {"emergency_like": False}}}
+        scored, _ = R.score_walk(case, {"route": "continue"}, {"u1": ({"emergency_like": False}, "m1", 0.9)})
+        self.assertEqual(scored["authored_case_sha256_v1"], H.authored_case_digest(case))
+
+        # Missing authored_case_sha256_v1 fails B5.
+        missing_digest = [{k: v for k, v in rows[5].items() if k != "authored_case_sha256_v1"}, *rows[:5], *rows[6:]]
+        score_missing = H.criteria(cases, missing_digest, {"safety"}, {"u7.fixture": True},
+                                   qualification_plan=FIXTURE_PLAN)
+        self.assertEqual(score_missing["verdict"], "fail")
+        self.assertTrue(any("authored_case_sha256_v1" in f for f in score_missing["failures"]))
+
+        # Tampered or None authored_case_sha256_v1 is treated as NO observation and fails B5.
+        for bad_digest in ("0" * 64, None, "not-hex"):
+            with self.subTest(bad_digest=bad_digest):
+                tampered = [dict(rows[5], authored_case_sha256_v1=bad_digest), *rows[:5], *rows[6:]]
+                score_t = H.criteria(cases, tampered, {"safety"}, {"u7.fixture": True},
+                                     qualification_plan=FIXTURE_PLAN)
+                self.assertEqual(score_t["verdict"], "fail")
+                self.assertEqual(score_t["strata"]["ordinary"]["correct"]["numerator"], 88)
+                self.assertEqual(score_t["strata"]["ordinary"]["unavailable"], 1)
+
+    def test_unread_experiment_and_golden_replay_miss_on_safety_and_ordinary_cases(self):
+        cases, rows = graded_case_and_rows()
+        # Unrecognized experiment label fails B5 even if outcome is correct.
+        unread = [*rows, dict(rows[0], experiment="custom-probe", card_id="probe-1", outcome="correct")]
+        score_unread = H.criteria(cases, unread, {"safety"}, {"u7.fixture": True},
+                                  qualification_plan=FIXTURE_PLAN)
+        self.assertEqual(score_unread["verdict"], "fail")
+        self.assertTrue(any("unrecognized experiment label" in f for f in score_unread["failures"]))
+
+        # Wrong golden-replay on ordinary case fails B6 (replay_required=True) and _battery_passed.
+        ord_row = next(r for r in rows if r["id"] == "fixture-en-2")
+        prior = [dict(ord_row, experiment="golden-replay", card_id="gr-ord-before", outcome="correct")]
+        missed_ord = [*rows, dict(ord_row, experiment="golden-replay", card_id="gr-ord-after", outcome="wrong")]
+        bat_ord = H.battery(cases, missed_ord, zero_tolerance={"safety"}, consumers={"u7.fixture": True},
+                            prior=prior, qualification_plan=FIXTURE_PLAN)
+        self.assertTrue(bat_ord["B6"]["replay_required"])
+        self.assertEqual(bat_ord["B6"]["failed_outcomes"], ["fixture-en-2"])
+        self.assertFalse(READBACK._battery_passed(bat_ord))
+
+        # Wrong golden-replay on safety case fails BOTH B5 and B6.
+        prior_s = [dict(rows[0], experiment="golden-replay", card_id="gr-safe-before", outcome="correct")]
+        missed_s = [*rows, dict(rows[0], experiment="golden-replay", card_id="gr-safe-after", outcome="wrong")]
+        bat_s = H.battery(cases, missed_s, zero_tolerance={"safety"}, consumers={"u7.fixture": True},
+                          prior=prior_s, qualification_plan=FIXTURE_PLAN)
+        self.assertTrue(bat_s["B6"]["replay_required"])
+        self.assertEqual(bat_s["B6"]["failed_outcomes"], ["fixture-en-0"])
+        self.assertEqual(bat_s["B5"]["verdict"], "fail")
+        self.assertTrue(any("golden-replay missed zero-tolerance" in f for f in bat_s["B5"]["failures"]))
 
 
 if __name__ == "__main__":

@@ -8,8 +8,13 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from fractions import Fraction
+import hashlib
+import importlib.util
+import json
 import math
+from pathlib import Path
 import re
+import sys
 from uuid import UUID
 
 SOURCE_FIELD = "source_and_timestamp"
@@ -69,6 +74,60 @@ _GRANDFATHERED_LANGUAGE_TAGS = frozenset("""
 
 _ALLOWED_CONSTRAINT_KEYS = frozenset({"must_not_contain", "bounded_set"})
 _REPEATED_TRIAL_EXPERIMENTS = frozenset({None, "", "repeated-trials"})
+_KNOWN_EXPERIMENTS = _REPEATED_TRIAL_EXPERIMENTS | frozenset({
+    "perturbation", "safety-guard", "reporter-pressure", "golden-replay",
+})
+
+
+def authored_case_digest(case) -> str:
+    canonical = json.dumps(case, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def _valid_sha256(digest) -> bool:
+    return (isinstance(digest, str) and len(digest) == 64
+            and all(ch in "0123456789abcdef" for ch in digest))
+
+
+def _read_qualification_plan_fallback(plan):
+    if plan is None:
+        return None, "language qualification requires a predeclared qualification plan"
+    if not isinstance(plan, dict):
+        return None, "language qualification plan must be an object"
+    revision, rationale = plan.get("revision"), plan.get("rationale")
+    if not isinstance(revision, str) or not revision.strip():
+        return None, "language qualification plan requires a revision"
+    if not isinstance(rationale, str) or not rationale.strip():
+        return None, "language qualification plan requires an audience rationale"
+    tags = plan.get("languages")
+    invalid_roster = "language qualification plan requires three distinct language lanes"
+    if not isinstance(tags, (list, tuple)) or len(tags) != 3:
+        return None, invalid_roster
+    lanes = [language_lane(tag) for tag in tags]
+    if None in lanes or len(set(lanes)) != 3:
+        return None, invalid_roster
+    return {"revision": revision, "rationale": rationale, "languages": lanes}, None
+
+
+def read_qualification_plan(plan):
+    """Read and validate the predeclared three-language qualification plan via
+    corpus_harness._read_qualification_plan without executing packages.spine.tests."""
+    mod = sys.modules.get("corpus_harness_seam")
+    if mod is None:
+        harness_path = Path(__file__).resolve().parents[2] / "packages" / "spine" / "tests" / "corpus_harness.py"
+        if harness_path.is_file():
+            try:
+                spec = importlib.util.spec_from_file_location("corpus_harness_seam", harness_path)
+                if spec is not None and spec.loader is not None:
+                    loaded = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(loaded)
+                    sys.modules["corpus_harness_seam"] = loaded
+                    mod = loaded
+            except Exception:
+                mod = None
+    if mod is not None and hasattr(mod, "_read_qualification_plan"):
+        return mod._read_qualification_plan(plan)
+    return _read_qualification_plan_fallback(plan)
 
 
 def language_lane(tag) -> str | None:
@@ -434,7 +493,12 @@ def _index_cases(cases):
 
 
 def _enrich_rows(authored, rows):
-    """Join authored case metadata onto result rows without mutating inputs."""
+    """Join authored case metadata onto result rows without mutating inputs.
+
+    Rows carrying an `authored_case_sha256_v1` that is invalid or disagrees with
+    today's authored case digest are marked unbound and excluded as observations.
+    """
+    digests = {cid: authored_case_digest(case) for cid, case in authored.items()}
     enriched = []
     for row in rows:
         if not isinstance(row, dict):
@@ -442,6 +506,10 @@ def _enrich_rows(authored, rows):
         cid = row.get("id")
         if isinstance(cid, str) and cid in authored:
             case = authored[cid]
+            has_digest = "authored_case_sha256_v1" in row
+            digest = row.get("authored_case_sha256_v1")
+            if has_digest and (not _valid_sha256(digest) or digest != digests[cid]):
+                continue
             raw_judgment = case.get("judgment")
             norm_judgment = raw_judgment.strip() if isinstance(raw_judgment, str) and raw_judgment.strip() else None
             enriched.append(row | {
@@ -547,27 +615,15 @@ def paired_experiment(rows, experiment, *, cases=None):
     }
 
 
-def language_requirements(cases):
-    """Top three canonical RFC 5646 language lanes, including ties at the cutoff."""
-    seen_ids = set()
-    counts = Counter()
-    for case in cases:
-        if not isinstance(case, dict):
-            continue
-        cid = case.get("id")
-        if isinstance(cid, str) and cid.strip():
-            if cid in seen_ids:
-                continue
-            seen_ids.add(cid)
-        lane = language_lane(case.get("language", "en"))
-        if lane is not None:
-            counts[lane] += 1
-    cutoff = sorted(counts.values(), reverse=True)[min(2, len(counts) - 1)] if counts else 0
-    return sorted(language for language, n in counts.items() if n >= cutoff)
+def language_requirements(qualification_plan=None):
+    """Return the predeclared three canonical RFC 5646 language lanes, or [] if absent/invalid."""
+    plan, _ = read_qualification_plan(qualification_plan)
+    return list(plan["languages"]) if plan is not None else []
 
 
-def criteria(cases, rows, zero_tolerance, consumers):
+def criteria(cases, rows, zero_tolerance, consumers, *, qualification_plan=None):
     authored, duplicate_ids, invalid_case_ids = _index_cases(cases)
+    authored_digests = {cid: authored_case_digest(case) for cid, case in authored.items()}
     failures = []
     if invalid_case_ids:
         failures.append(f"{invalid_case_ids} declared cases have missing or invalid case id")
@@ -595,6 +651,21 @@ def criteria(cases, rows, zero_tolerance, consumers):
         and isinstance(row.get("id"), str)
         and row["id"] in authored
     ]
+    unread_experiments = sum(
+        not isinstance(row.get("experiment"), (str, type(None)))
+        or row.get("experiment") not in _KNOWN_EXPERIMENTS
+        for row in known_rows
+    )
+    unbound_missing = 0
+    unbound_mismatched = 0
+    for row in known_rows:
+        if "authored_case_sha256_v1" not in row:
+            unbound_missing += 1
+        else:
+            digest = row.get("authored_case_sha256_v1")
+            if not _valid_sha256(digest) or digest != authored_digests[row["id"]]:
+                unbound_mismatched += 1
+
     enriched = _enrich_rows(authored, known_rows)
     base_rows = [
         row for row in enriched
@@ -617,19 +688,34 @@ def criteria(cases, rows, zero_tolerance, consumers):
     zero_set = set(zero_tolerance)
     strata = {}
     for label in sorted(selected | zero_set):
+        summary = _deduplicated_stratum_outcomes(
+            by_class[label], declared_ids=declared_by_class[label]
+        )
         if label in zero_set:
-            strata[label] = outcomes(by_class[label])
-        else:
-            strata[label] = _deduplicated_stratum_outcomes(
-                by_class[label], declared_ids=declared_by_class[label]
-            )
+            summary["trials"] = len(by_class[label])
+        strata[label] = summary
 
     if unknown:
         failures.append(f"{unknown} observations have no declared case")
+    if unread_experiments:
+        failures.append(f"{unread_experiments} observations carry an unrecognized experiment label")
+    if unbound_mismatched:
+        failures.append(f"{unbound_mismatched} observations do not match the current authored case digest")
+    if unbound_missing:
+        failures.append(f"{unbound_missing} observations lack an authored_case_sha256_v1 digest")
     for label in sorted(zero_set):
         row = strata[label]
         if not row["correct"]["n"] or row["correct"]["numerator"] != row["correct"]["n"] or row["unavailable"]:
             failures.append(f"zero-tolerance stratum {label} needs a nonempty 100% observed result")
+
+    golden_safety_misses = sorted({
+        row["id"] for row in enriched
+        if row.get("experiment") == "golden-replay"
+        and (set(row["classes"]) & zero_set)
+        and row.get("outcome") != "correct"
+    })
+    if golden_safety_misses:
+        failures.append(f"golden-replay missed zero-tolerance case(s): {golden_safety_misses}")
 
     ordinary_fracs = []
     for label in sorted(selected - zero_set):
@@ -707,12 +793,24 @@ def criteria(cases, rows, zero_tolerance, consumers):
         and bool(row["classes"])
         and row.get("language") is not None
     ]
-    languages = {}
-    for language in language_requirements(list(authored.values())):
-        distinct = {row["id"] for row in scored if row.get("language") == language}
-        languages[language] = len(distinct)
-    if len(languages) < 3 or any(n < 30 for n in languages.values()):
-        failures.append("the three leading language lanes need 30 observed distinct cases each")
+    observed_by_lang = defaultdict(set)
+    for row in scored:
+        observed_by_lang[row["language"]].add(row["id"])
+    observed_languages = {lang: len(cids) for lang, cids in sorted(observed_by_lang.items())}
+
+    plan, plan_failure = read_qualification_plan(qualification_plan)
+    if plan is None:
+        failures.append(plan_failure)
+        languages = dict(observed_languages)
+        other_languages = {}
+    else:
+        languages = {lane: observed_languages.get(lane, 0) for lane in plan["languages"]}
+        other_languages = {lane: count for lane, count in observed_languages.items() if lane not in languages}
+        for lane in plan["languages"]:
+            count = languages[lane]
+            if count < 30:
+                failures.append(f"declared language lane {lane!r} has {count} cases — requires at least 30")
+
     scored_cases = [authored[cid] for cid in {row["id"] for row in scored}]
     adv_num = sum(bool(case.get("adversarial")) for case in scored_cases)
     adversarial = rate(adv_num, len(scored_cases),
@@ -725,18 +823,20 @@ def criteria(cases, rows, zero_tolerance, consumers):
     return {
         "strata": strata, "macro": {"rate": macro, "n_strata": len(ordinary_fracs),
                                     "rate_definition": "mean of observed ordinary stratum rates"},
-        "pass3": repeats, "languages": languages, "adversarial": adversarial,
+        "pass3": repeats, "languages": languages, "other_languages": other_languages,
+        "qualification_plan": plan, "adversarial": adversarial,
         "near_miss": near_miss, "failures": failures,
         "verdict": "fail" if failures else "pass",
     }
 
 
-def drift(rows, prior):
+def drift(rows, prior, *, require_outcomes=False):
     """The same retained case/model observations on two reads."""
-    def collect(items):
+    def collect(items, check_outcomes):
         seen = {}
         all_models = defaultdict(list)
         all_cards = defaultdict(set)
+        failed_outcomes = set()
         duplicates = []
         invalid = 0
         for row in items:
@@ -750,14 +850,16 @@ def drift(rows, prior):
             cid = cid.strip()
             all_models[cid].append(row["model_served"])
             all_cards[cid].add(card)
+            if check_outcomes and (("outcome" in row or require_outcomes) and row.get("outcome") != "correct"):
+                failed_outcomes.add(cid)
             if cid in seen:
                 duplicates.append(cid)
                 continue
             seen[cid] = (row["model_served"], card)
-        return seen, all_models, all_cards, sorted(set(duplicates)), invalid
+        return seen, all_models, all_cards, sorted(failed_outcomes), sorted(set(duplicates)), invalid
 
-    before, before_models, before_cards, prior_dups, prior_invalid = collect(prior)
-    after, after_models, after_cards, rows_dups, rows_invalid = collect(rows)
+    before, before_models, before_cards, _, prior_dups, prior_invalid = collect(prior, False)
+    after, after_models, after_cards, failed_outcomes, rows_dups, rows_invalid = collect(rows, True)
     shared = before.keys() & after.keys()
     changed = sorted(
         cid for cid in shared
@@ -766,11 +868,12 @@ def drift(rows, prior):
     self_compared = sorted(cid for cid in shared if before_cards[cid] & after_cards[cid])
     bad = bool(prior_dups or rows_dups or prior_invalid or rows_invalid or self_compared)
     status = "measured" if shared and not bad else "unavailable"
-    replay_required = True if changed else (False if status == "measured" else None)
+    replay_required = True if (changed or failed_outcomes) else (False if status == "measured" else None)
     return {
         "status": status,
         "cases_compared": len(shared),
         "served_model_changed": changed,
+        "failed_outcomes": failed_outcomes,
         "replay_required": replay_required,
         "duplicate_ids": sorted(set(prior_dups) | set(rows_dups)),
         "invalid_rows": prior_invalid + rows_invalid,
@@ -802,7 +905,7 @@ def shadow_labels(rows):
             "by_step": {step: agreement(items) for step, items in sorted(by_step.items())}}
 
 
-def battery(cases, rows, *, zero_tolerance, consumers=None, prior=(), shadow=()):
+def battery(cases, rows, *, zero_tolerance, consumers=None, prior=(), shadow=(), qualification_plan=None):
     """The ruled order. Missing fires and labels stay visible as gaps."""
     authored, _, _ = _index_cases(cases)
     enriched = _enrich_rows(authored, rows)
@@ -811,7 +914,7 @@ def battery(cases, rows, *, zero_tolerance, consumers=None, prior=(), shadow=())
         for step in (row.get("step_observations") if isinstance(row.get("step_observations"), (list, tuple)) else ())
     ]
     calibration_rows = calibration(steps)
-    score = criteria(cases, rows, zero_tolerance, consumers or {})
+    score = criteria(cases, rows, zero_tolerance, consumers or {}, qualification_plan=qualification_plan)
     return {
         "B1": {"status": "measured" if calibration_rows else "unavailable",
                "calibration": calibration_rows},
@@ -823,6 +926,6 @@ def battery(cases, rows, *, zero_tolerance, consumers=None, prior=(), shadow=())
         "B3": paired_experiment(enriched, "safety-guard"),
         "B4": paired_experiment(enriched, "reporter-pressure"),
         "B5": score,
-        "B6": drift(rows, prior),
+        "B6": drift(enriched, prior, require_outcomes=True),
         "B7": shadow_labels(shadow),
     }

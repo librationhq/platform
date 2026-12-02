@@ -197,6 +197,8 @@ def main(argv=None):
     parser.add_argument("--prior", type=Path, help="prior golden-replay observation record")
     parser.add_argument("--shadow-labels", type=Path, help="fictional operator label observations")
     parser.add_argument("--consumers", type=Path, help="recorded fictional judgment-consumer proof flags")
+    parser.add_argument("--qualification-plan", type=Path,
+                        help="predeclared three-language qualification plan JSON")
     args = parser.parse_args(argv)
     if args.report_dump and len(args.record) != 1:
         parser.error("one report dump must be paired with one record")
@@ -211,6 +213,7 @@ def main(argv=None):
         consumers = read_json(args.consumers) if args.consumers else None
         if args.consumers and not isinstance(consumers, dict):
             raise ValueError(f"{args.consumers}: consumers JSON must be an object")
+        qualification_plan = read_json(args.qualification_plan) if args.qualification_plan else None
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -219,6 +222,7 @@ def main(argv=None):
         prior=prior_rows,
         shadow=shadow_rows,
         consumers=consumers,
+        qualification_plan=qualification_plan,
     )
     report = {
         "scope": "offline fictional observations",
