@@ -39,7 +39,10 @@ class WorkerNoticeClock(unittest.TestCase):
             # #873: the resume asks the epoch, then the words, before it
             # resumes; both are dispatch boundaries, stubbed like their siblings
             verify_hold_epoch=DEFAULT, check_sendable=DEFAULT,
-            record_unsendable=DEFAULT))
+            record_unsendable=DEFAULT,
+            # #945: the organ activates a resumed notice after the one
+            # order; a dispatch boundary, stubbed like its siblings
+            _activate=DEFAULT))
         for name, value in {
             "_arm_approved": 1, "_pending_items": [OUTBOX], "run_send": {"accepted": 1},
             "mark_ambiguous": 1, "reconcile_ambiguous": {"waiting": 1}, "release_deferred": [],
@@ -57,6 +60,8 @@ class WorkerNoticeClock(unittest.TestCase):
             self.assertEqual(self.organs[name].call_count, 1, name)
             self.assertIs(self.organs[name].call_args.kwargs["send_clock"], SEND_TIME, name)
         self.assertIs(self.organs["reconcile_ambiguous"].call_args.kwargs["now"], SEND_TIME)
+        # #945: the resumed notice is activated once, after the order; the move reads no send clock.
+        self.organs["_activate"].assert_called_once_with(self.conn, tenant_id=TENANT, notice_id=NOTICE)
         self.assertEqual(self.cur.execute.call_args.args[1],
                          (TENANT, SEND_TIME, worker.SEND_UNKNOWN_SECONDS))
         self.organs["_sweep"].assert_called_once_with(self.conn, tenant_id=TENANT, now=DOMAIN_TIME)

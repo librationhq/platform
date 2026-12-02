@@ -33,7 +33,14 @@ THE WAYS IT CAN FAIL, NAMED BEFORE THE CODE (each is a test below; a property ma
               F13 an ordinary row past the bound under load failed or tasked (guard, test_14);
   its notice  F14 another notice's words, class, consent answer, withdrawn set, page link or card reused (test_15);
   need        F15 an unclassifiable notice not ordered first, writing for someone, or naming a person (test_16);
-              F16 a database error taken for an unclassifiable notice (test_17).
+              F16 a database error taken for an unclassifiable notice: a timeout, a lost connection (test_17);
+  round one   F17 a notice the beat minted or resumed and did not finish (its words, its epoch, a freeze or its own
+                  expiry mid-drive, the worker's death in the wire) activated, so its clock ends it `expired` and
+                  hands nobody to a human; or one it did finish left `dispatching` (test_18, test_20);
+              F18 one notice whose need cannot be read (a typed refusal, or a trace value the database cannot cast)
+                  keeping another notice's people from their texts, in any order of the two (test_19);
+              F19 a words refusal that does not stop its notice; a declared person's email row out of the first
+                  group; a row due exactly at the send clock left out (the attacker's witness gaps: test_21-23).
 The campus filter is not witnessed here: the application's role reads one campus by row-level security, so a
 dropped `tenant_id` leg is invisible to any beat this module can run (the pull request says so).
 
@@ -78,6 +85,8 @@ FREEZE_REFUSAL = ("release refused: the send FREEZE engaged mid-loop: this and e
                   "honestly queued for `resume_send` after the thaw — or the notice ended or reached its own expiry "
                   "(#483), and no wire handoff occurred; its end withdraws the queued rows")
 US = timedelta(microseconds=1)
+#: The test windows of one campus day: 30 minutes each from 09:00 to 19:00, the hours `setUpClass` proves daytime.
+DAY_SLOTS = 20
 
 #: THE DECIDED TABLE: each value of the notices' class, as `(urgency, safety_adjacent, harm_correction)`, and the
 #: group the one order puts its rows in (1 first). The urgencies are read from 0075's CHECK, plus NULL; a correction
@@ -217,8 +226,8 @@ class OneSendingQueue(unittest.TestCase):
         local = wc.db_now(cls.conn).astimezone(cls.tz)
         cls.day = (local + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
         cls.slots = itertools.count()
-        for hour in range(9, 19):   # every window this module walks is daytime on the campus clock
-            at = cls.day.replace(hour=hour)
+        for minutes in range(0, 30 * DAY_SLOTS, 5):   # every window this module walks is daytime on the campus clock
+            at = cls.day + timedelta(minutes=minutes)
             [plan] = plan_channels(urgency="routine", safety_adjacent=False, channels=["sms"], now=at,
                                    **cls.planning)
             assert plan.deferred_until is None, f"the campus's quiet hours cover {at}: the fixture needs daytime"
@@ -241,9 +250,12 @@ class OneSendingQueue(unittest.TestCase):
         """A daytime stretch of the campus's own clock, 30 minutes a span, never shared by two tests; whatever the
         test leaves due is sent at its end, so that no test's rows wait in the next test's queue."""
         k = next(self.slots)
+        if k % DAY_SLOTS + span > DAY_SLOTS:   # never across the campus's evening: the next day's morning
+            while k % DAY_SLOTS:
+                k = next(self.slots)
         for _ in range(span - 1):
             next(self.slots)
-        start = (self.day + timedelta(minutes=30 * k)).astimezone(timezone.utc)
+        start = (self.day + timedelta(days=k // DAY_SLOTS, minutes=30 * (k % DAY_SLOTS))).astimezone(timezone.utc)
         self.addCleanup(self.drain, start + timedelta(minutes=30 * span - 1), True)
         return start
 
@@ -377,6 +389,17 @@ class OneSendingQueue(unittest.TestCase):
         sms, mail = self.free(email)
         worker.beat(self.app, tenant_id=T1, adapter=sms, email_adapter=mail, now=wc.NOW, send_clock=at,
                     send_budget=SendBudget(10 ** 9, clock=sms.clock))
+
+    def retire(self, notice):
+        """Housekeeping: a notice a test leaves refused (its words, so it stays `dispatching` and alarms on every
+        beat) is ended by its own clock, so that its alarm never reaches another test's beats. Twice: a notice a
+        failed test left approved is minted by the first beat. Not asserted."""
+        for _ in range(2):
+            self._q("UPDATE spine.notices SET expiry = %s WHERE tenant_id = %s AND notice_id = %s "
+                    "AND state IN ('dispatching','notice_active')", (wc.NOW - timedelta(days=1), T1, notice))
+            sms, _ = self.free()
+            worker.beat(self.app, tenant_id=T1, adapter=sms, now=wc.NOW, send_clock=wc.db_now(self.conn),
+                        send_budget=SendBudget(SEND_BUDGET_SECONDS, clock=sms.clock))
 
     def texted(self, ledger):
         """The ledger as `[(notice, recipient, channel)]`, each text told by the delivery row it was handed (pages to
@@ -877,35 +900,252 @@ class OneSendingQueue(unittest.TestCase):
         self.drain(t + timedelta(minutes=6))
 
     def test_17_a_database_error_reading_need_is_no_refusal(self):
-        """F16. The need read raises a database error (the one fault no public entry can provoke at that read, so it
-        is raised there). Property: the organ reports the error and hands nothing to a wire; it is never taken for an
-        unclassifiable notice."""
+        """F16. The need read raises a database error that is no refusal: a timeout, and a lost connection (faults no
+        public entry can provoke at that read, so each is raised there). Property: the organ reports the error and
+        hands nothing to a wire; neither is taken for an unclassifiable notice (round one's F2 cure catches only the
+        refusals of the data, `DataError`)."""
         from packages.spine.notify import restore_reach
+        for broken in (psycopg.errors.QueryCanceled("canceling statement due to statement timeout"),
+                       psycopg.OperationalError("server closed the connection unexpectedly")):
+            with self.subTest(error=type(broken).__name__):
+                t = self.window()
+                n, r = self.one()
+                self.mint(t, n)
+                sms, email, _, ledger = self.wires()
+                with mock.patch.object(restore_reach, "_high_need", side_effect=broken):
+                    out = worker.beat(self.app, tenant_id=T1, adapter=sms, now=wc.NOW,
+                                      send_clock=t + timedelta(minutes=1),
+                                      send_budget=SendBudget(SEND_BUDGET_SECONDS, clock=sms.clock))
+                self.assertIn(type(broken).__name__, out["errors"].get("dispatch", ""), out["errors"])
+                self.assertEqual(self.texted(ledger), [])
+                self.assertEqual(self.rows(n)[(r, "sms")][0], "queued")
+                self.drain(t + timedelta(minutes=2))
+
+    def unreadable_flag(self, n):
+        """A newer sealed snapshot of notice `n`'s card whose first trace carries a need flag that is not a boolean
+        (a shape this repository does not write; `test_restore_reach`'s `fexbadbool`), so that the approval signs it."""
+        [(card,)] = self._q("SELECT card_id::text FROM spine.notices WHERE tenant_id = %s AND notice_id = %s", (T1, n))
+        self.assertEqual(self._q(
+            "INSERT INTO spine.impact_snapshots (tenant_id, card_id, criteria_version, graph_release_ref, "
+            "memberships_digest, threshold_versions, recipient_count, inclusion_traces, harm_correction, seeds) "
+            "SELECT tenant_id, card_id, criteria_version, graph_release_ref, memberships_digest, threshold_versions, "
+            "recipient_count, jsonb_set(inclusion_traces, '{0,high_need}', '\"unreadable\"'::jsonb), "
+            "harm_correction, seeds FROM spine.impact_snapshots WHERE tenant_id = %s AND card_id = %s "
+            "AND NOT harm_correction", (T1, card)), 1)
+
+    def test_19_an_unreadable_need_is_scoped_to_its_notice_for_every_ordered_pair_in_one_pass(self):
+        """Round one's F2, cured as a family. The need read has three answers for a notice: readable (C); a trace value
+        the database cannot cast, here a need flag that is not a boolean (B, a `DataError` at the read); a row for
+        someone the sealed snapshot never signed (T, `UnclassifiablePerson`). Seven urgent notices of one resident
+        each, approved in the order of their ids (the order the read walks them) and minted on one beat; by that order
+        they are C B C T B T C, so every ordered pair of different answers meets next to each other in ONE pass.
+        Property: the pass reads every notice; every B and T notice is ordered first and named by its id, and nobody
+        on it is tasked or named; every resident of every notice, C, B and T, is texted, in the one order."""
+        from packages.spine.notify import restore_reach
+        pattern = "CBCTBTC"
         t = self.window()
-        n, r = self.one()
-        self.mint(t, n)
+        made = sorted(self.one() for _ in pattern)
+        kind = {n: k for (n, _), k in zip(made, pattern)}
+        for n, _ in made:
+            if kind[n] == "B":
+                self.unreadable_flag(n)
+        self.mint(t, *(n for n, _ in made))
+        ghosts = {}
+        for n, _ in made:
+            if kind[n] == "T":
+                ghosts[n] = f"ghost-{wc.letters()}"
+                self._q("INSERT INTO spine.delivery_projections (tenant_id, notice_id, recipient_ref, channel, "
+                        "endpoint, state, created_at, updated_at) VALUES (%s,%s,%s,'sms',%s,'queued',%s,%s)",
+                        (T1, n, ghosts[n], next(self.numbers), t, t))
         sms, email, _, ledger = self.wires()
-        broken = psycopg.errors.QueryCanceled("canceling statement due to statement timeout")
-        with mock.patch.object(restore_reach, "_high_need", side_effect=broken):
-            out = worker.beat(self.app, tenant_id=T1, adapter=sms, now=wc.NOW,
-                              send_clock=t + timedelta(minutes=1),
-                              send_budget=SendBudget(SEND_BUDGET_SECONDS, clock=sms.clock))
-        self.assertIn("QueryCanceled", out["errors"].get("dispatch", ""), out["errors"])
-        self.assertEqual(self.texted(ledger), [])
-        self.assertEqual(self.rows(n)[(r, "sms")][0], "queued")
-        self.drain(t + timedelta(minutes=2))
+        # The order's own reads, told from the follow-up sweep's (which reads the need too) by when they happen.
+        real_order, real_need, inside, walked = send._due_order, restore_reach._high_need, [], []
+
+        def order(*a, **kw):
+            inside.append(True)
+            try:
+                return real_order(*a, **kw)
+            finally:
+                inside.pop()
+
+        def need(cur, tenant_id, notice_id, owed):
+            if inside:
+                walked.append(notice_id)
+            return real_need(cur, tenant_id, notice_id, owed)
+        with mock.patch.object(send, "_due_order", order), mock.patch.object(restore_reach, "_high_need", need):
+            whole = worker.beat(self.app, tenant_id=T1, adapter=sms, now=wc.NOW, send_clock=t + timedelta(minutes=1),
+                                send_budget=SendBudget(SEND_BUDGET_SECONDS, clock=sms.clock))
+        self.assertNotIn("dispatch", whole["errors"], whole["errors"])
+        out = whole["dispatch"]
+        self.assertEqual([n for n in walked if n in kind], [n for n, _ in made],
+                         "precondition: the pass did not walk the pattern")
+        self.assertEqual(self.texted(ledger), [(n, r, "sms") for n, r in made if kind[n] != "C"]
+                         + [(n, r, "sms") for n, r in made if kind[n] == "C"])
+        for n, _ in made:
+            self.assertEqual(self.entry(out, n, "released").get("need_unclassifiable"),
+                             True if kind[n] != "C" else None, kind[n])
+            self.assertEqual(wc.tasks(self.conn, n), {})
+        text = repr(whole)
+        for who in [*ghosts.values(), *(r for _, r in made)]:
+            self.assertNotIn(who, text)
+
+    def test_20_a_notice_the_beat_does_not_finish_stays_dispatching_and_its_clock_hands_its_people_to_a_human(self):
+        """Round one's F1, cured as a family: a table over every way this beat can leave a notice it minted or resumed
+        unfinished, and the ways it finishes one. `y`, an urgent notice of a declared resident (`yh`) and two ordinary
+        ones (`ya`, `yb`), comes to the order minted on the beat or resumed there (a direct caller died inside its
+        wire before anything was written); `x`, an older notice of one declared resident (`xh`), goes first. The beat
+        stops `y` by: its words (a seal from before signed words), its epoch (its approval revoked while `xh`'s wire
+        opens), a freeze or its own expiry while `ya`'s wire opens (`yh` already texted), or the worker's death inside
+        `ya`'s wire. Property: `y` stays `dispatching`; when its clock ends, it ends `dispatch_expired` and every one
+        of its residents not texted has an open follow-up under that reason, the high-need one included. And where
+        the beat only ran out of budget, or found the wire dead, `y` is `notice_active`, as after main's drive."""
+        unfinished = {("minted", "words"): ["xh"], ("minted", "epoch"): ["xh"], ("minted", "freeze"): ["xh", "yh"],
+                      ("minted", "expiry"): ["xh", "yh"], ("minted", "killed"): ["xh", "yh"],
+                      ("resumed", "freeze"): ["xh", "yh"], ("resumed", "expiry"): ["xh", "yh"],
+                      ("resumed", "killed"): ["xh", "yh"]}
+        finished = [("minted", "budget"), ("minted", "dead"), ("resumed", "budget"), ("resumed", "dead")]
+        for (way, stop) in [*unfinished, *finished]:
+            with self.subTest(way=way, stop=stop):
+                self.one_row_of_the_table(way, stop, unfinished.get((way, stop)))
+
+    def one_row_of_the_table(self, way, stop, want):
+        """`test_20`'s row: `want` is who is texted when the beat does not finish `y`, None when it does."""
+        t = self.window()
+        notice, card, ref = self.draft({"x": ("urgent", False), "y": ("urgent", False)}, {
+            "xh": {"in": {"x": "declared"}}, "yh": {"in": {"y": "declared"}},
+            "ya": {"in": {"y": "member"}}, "yb": {"in": {"y": "member"}}})
+        x, y = notice["x"], notice["y"]
+        at = None
+        try:
+            self.mint(t, x)
+            if stop == "words":
+                self.legacy(y, card["y"])
+            else:
+                approve(self.client, y)
+            if way == "minted":
+                at = t + timedelta(minutes=1)
+            else:
+                self.assertGreaterEqual(worker._arm_approved(self.app, tenant_id=T1), 1)
+                [(item,)] = self._q("SELECT outbox_id::text FROM spine.outbox WHERE tenant_id = %s "
+                                    "AND payload_ref->>'notice_id' = %s", (T1, y))
+
+                def die(_):
+                    raise Killed("the worker died inside its wire")
+                with self.assertRaises(Killed):
+                    send.run_send(self.app, tenant_id=T1, outbox_id=item, claimant="queue-dying",
+                                  adapter=TwoPhase(Clock(), [], on_open=die), send_clock=t)
+                self.assertEqual(self.state(y), "dispatching", "precondition: the notice was stranded")
+                at = t + timedelta(seconds=send.SEND_UNKNOWN_SECONDS + 1)
+            first, frozen = self.row_id(x, ref["xh"]), []
+
+            def turn(client_ref):   # `ya`'s row, read when the wire opens (a minted notice's rows are born then)
+                return client_ref == self.row_id(y, ref["ya"])
+
+            def act(client_ref):
+                if stop == "epoch" and client_ref == first:
+                    self.revoke(y)
+                elif stop == "freeze" and turn(client_ref):
+                    wc.sign_in(self.client)
+                    r = self.client.post("/api/console/send-posture/freeze",
+                                         json={"reason": "the carrier is failing; stop every send"})
+                    self.assertEqual(r.status_code, 200, r.text)
+                    frozen.append(True)
+                elif stop == "expiry" and turn(client_ref):
+                    self._q("UPDATE spine.notices SET expiry = %s WHERE tenant_id = %s AND notice_id = %s",
+                            (wc.NOW - timedelta(days=1), T1, y))
+                elif stop == "killed" and turn(client_ref):
+                    raise Killed("the worker died inside its wire")
+            clock, ledger = Clock(), []
+            wire = TwoPhase(clock, ledger, on_open=act, dead=(stop == "dead"))
+            budget = SendBudget(0 if stop == "budget" else SEND_BUDGET_SECONDS, clock=clock)
+            try:
+                if stop == "killed":
+                    with self.assertRaises(Killed):
+                        worker.beat(self.app, tenant_id=T1, adapter=wire, now=wc.NOW, send_clock=at,
+                                    send_budget=budget)
+                else:
+                    worker.beat(self.app, tenant_id=T1, adapter=wire, now=wc.NOW, send_clock=at,
+                                send_budget=budget)
+            finally:
+                if frozen:
+                    wc.sign_in(self.client)
+                    r = self.client.post("/api/console/send-posture/freeze/lift",
+                                         json={"reason": "the carrier is back"})
+                    self.assertEqual(r.status_code, 200, r.text)
+            if want is None:
+                self.assertEqual(self.state(y), "notice_active")
+                return
+            self.assertEqual(self.texted(ledger), [(x if k == "xh" else y, ref[k], "sms") for k in want])
+            self.assertEqual(self.state(y), "dispatching", "the beat activated a notice it did not finish")
+            self._q("UPDATE spine.notices SET expiry = %s WHERE tenant_id = %s AND notice_id = %s "
+                    "AND state = 'dispatching'", (wc.NOW - timedelta(days=1), T1, y))
+            free, _ = self.free()
+            worker.beat(self.app, tenant_id=T1, adapter=free, now=wc.NOW,
+                        send_clock=at + timedelta(seconds=send.SEND_UNKNOWN_SECONDS + 1),
+                        send_budget=SendBudget(SEND_BUDGET_SECONDS, clock=free.clock))
+            self.assertEqual(self.state(y), "dispatch_expired")
+            tasks = wc.tasks(self.conn, y)
+            for k in ("yh", "ya", "yb"):
+                if k not in want:
+                    self.assertIn(("dispatch_expired", True), tasks.get(ref[k], []), f"{k}: {tasks}")
+        finally:
+            self.retire(y)
+            if at is not None:
+                self.drain(at + timedelta(minutes=5))
+
+    # ── the attacker's witness gaps of round one (B03, B08, B11) ─────────
+    def test_21_a_words_refusal_stops_its_notice_and_the_rest_of_the_order_is_driven(self):
+        """A notice whose words are refused, of a declared resident (so its rows come first) and an ordinary one,
+        approved beside a sendable urgent notice approved after it; one beat. Property: the sendable notice's resident
+        is texted, and the organ's alarm names the refused notice (its refusal stops its own rows for the beat)."""
+        t = self.window()
+        notice, card, ref = self.draft({"r": ("urgent", False), "s": ("urgent", False)}, {
+            "rh": {"in": {"r": "declared"}}, "ro": {"in": {"r": "member"}}, "sp": {"in": {"s": "member"}}})
+        self.legacy(notice["r"], card["r"])
+        self.addCleanup(self.retire, notice["r"])
+        approve(self.client, notice["s"])
+        sms, email, _, ledger = self.wires()
+        out = worker.beat(self.app, tenant_id=T1, adapter=sms, now=wc.NOW, send_clock=t,
+                          send_budget=SendBudget(SEND_BUDGET_SECONDS, clock=sms.clock))
+        self.assertEqual(self.texted(ledger), [(notice["s"], ref["sp"], "sms")], out["errors"])
+        self.assertIn(f"notice {notice['r']!r} (legacy)", out["errors"].get("dispatch", ""))
+
+    def test_22_every_channel_of_a_declared_person_is_in_the_first_group(self):
+        """R3 A on every channel. An older ROUTINE notice whose declared resident has only an email address; a newer
+        URGENT notice whose ordinary resident has only a phone. Property: her email goes first."""
+        t = self.window()
+        notice, _, ref = self.draft({"old": ("routine", False), "new": ("urgent", False)}, {
+            "he": {"in": {"old": "declared"}, "sms": False, "email": True},
+            "np": {"in": {"new": "member"}}})
+        self.mint(t + timedelta(minutes=1), notice["old"], email=True)
+        self.mint(t + timedelta(minutes=2), notice["new"], email=True)
+        sms, email, _, ledger = self.wires()
+        self.beat(t + timedelta(minutes=5), sms, email)
+        self.assertEqual(self.texted(ledger), [(notice["old"], ref["he"], "email"), (notice["new"], ref["np"], "sms")])
+        self.drain(t + timedelta(minutes=6), email=True)
+
+    def test_23_a_held_row_is_driven_at_the_instant_its_hold_ends(self):
+        """A routine notice minted in quiet hours, held to the window's end D. Property: a beat whose send clock is
+        exactly D texts her (the order reads a row due AT the send clock)."""
+        night = (self.day + timedelta(hours=14, minutes=30)).astimezone(timezone.utc)
+        held, rh = self.one("routine")
+        self.mint(night, held)
+        [(due,)] = self._q("SELECT deferred_until FROM spine.delivery_projections WHERE tenant_id = %s "
+                           "AND notice_id = %s", (T1, held))
+        [plan] = plan_channels(urgency="routine", safety_adjacent=False, channels=["sms"], now=night,
+                               **self.planning)
+        self.assertEqual(due, plan.deferred_until, "the fixture's routine notice was not held for quiet hours")
+        sms, email, _, ledger = self.wires()
+        self.beat(due, sms)
+        self.assertEqual(self.texted(ledger), [(held, rh, "sms")])
+        self.drain(due + timedelta(minutes=1))
 
     # ── the report and the alarm ─────────────────────────────────────────
-    def test_18_a_notice_minted_on_the_beat_whose_words_are_refused_keeps_one_entry_and_the_alarm(self):
-        """#873's alarm stays. A notice whose approval carries no signed words (a seal from before them: the
-        INSERT-only store holds one only as an inserted row, `test_refused_seal_holds_nobody_back`'s shape) is minted
-        on the beat. Property: its one entry is its `dispatched` one, carrying the refusal's kind; it is not also in
-        `released`; the organ's alarm names it, and nobody."""
+    def legacy(self, n, c):
+        """Notice `n` (card `c`) approved by a seal from before signed words: the INSERT-only store holds one only as
+        an inserted row (`test_refused_seal_holds_nobody_back`'s shape)."""
         from packages.spine.notify.compose import NEWEST_SNAPSHOT, rendering_artifact
         from packages.spine.notify.token import snapshot_commitment
-        t = self.window()
-        notice, card, ref = self.draft({"h": ("urgent", False)}, {"p": {"in": {"h": "member"}}})
-        n, c = notice["h"], card["h"]
         [(snap, _)] = self._q(NEWEST_SNAPSHOT, (T1, c, False))
         art = rendering_artifact(self.conn, tenant_id=T1, snapshot_id=str(snap), notice_id=n)
         legacy = {k: art[k] for k in ("snapshot_id", "recipient_count", "criteria_version", "criteria_trace",
@@ -917,6 +1157,20 @@ class OneSendingQueue(unittest.TestCase):
              snapshot_commitment(self.conn, tenant_id=T1, snapshot_id=str(snap))))
         self.assertEqual(self._q("UPDATE spine.notices SET state = 'approved', approval_id = %s WHERE tenant_id = %s "
                                  "AND notice_id = %s AND state = 'draft'", (approval, T1, n)), 1)
+
+    def test_18_a_notice_whose_words_are_refused_is_refused_at_the_mint_and_keeps_the_alarm(self):
+        """#873's alarm stays, and the mint refuses as the drive always did (round one's F1: the mint without its
+        drive's head left such a notice `notice_active`). A notice whose approval carries no signed words is approved;
+        one beat. Property: the mint refuses it with the wire's own sentence, under `refused` (never a `dispatched`
+        entry); the order meets its due rows and records the refusal once (`released`: `words_refused`); the notice
+        stays `dispatching`; the organ's alarm names it, and nobody; nothing is texted."""
+        t = self.window()
+        notice, card, ref = self.draft({"h": ("urgent", False)}, {"p": {"in": {"h": "member"}}})
+        n, c = notice["h"], card["h"]
+        self.legacy(n, c)
+        self.addCleanup(self.retire, n)
+        with self.assertRaises(send.Unsendable) as why:
+            send.check_sendable(self.conn, tenant_id=T1, notice_id=n)
         sms, email, _, ledger = self.wires()
         out = worker.beat(self.app, tenant_id=T1, adapter=sms, now=wc.NOW, send_clock=t,
                           send_budget=SendBudget(SEND_BUDGET_SECONDS, clock=sms.clock))
@@ -924,10 +1178,14 @@ class OneSendingQueue(unittest.TestCase):
                          "the wire refused 1 notice(s) whose words cannot be sent, recorded on each one's rows; "
                          f"every other notice was driven: notice {n!r} (legacy)")
         self.assertNotIn(ref["p"], repr(out["errors"]))
-        self.assertEqual(self.entry(out["dispatch"], n, "dispatched"), {
-            "notice_id": n, "accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0, "withheld": 0,
-            "suppressed": 0, "deferred": 0, "withdrawn": 0, "words_refused": "legacy"})
-        self.assertEqual([e for e in out["dispatch"]["released"] if e["notice_id"] == n], [])
+        [(item,)] = self._q("SELECT outbox_id::text FROM spine.outbox WHERE tenant_id = %s "
+                            "AND payload_ref->>'notice_id' = %s", (T1, n))
+        report = out["dispatch"]
+        self.assertEqual([e for e in report["dispatched"] if e.get("notice_id") == n], [])
+        self.assertEqual([e for e in report["refused"] if e.get("outbox_id") == item],
+                         [{"outbox_id": item, "error": f"ValueError: {why.exception}"}])
+        self.assertEqual(self.entry(report, n, "released"), {"notice_id": n, "words_refused": "legacy"})
+        self.assertEqual(self.state(n), "dispatching")
         self.assertEqual(self.texted(ledger), [])
 
 

@@ -131,7 +131,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from psycopg.errors import CheckViolation, RaiseException
+from psycopg.errors import CheckViolation, DataError, RaiseException
 
 from packages.spine.notify.cascade import is_held_class, plan_channels
 # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
@@ -759,8 +759,17 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     driven in the beat's one order (`release_deferred`), with every other
     due row. With it, this does everything it does without it, in the same
     statements and the same order (the fence, the mint, consent at the mint,
-    the counts and the activation) except the drive: the driven counts are
-    zero here, and the worker adds what the order drove for this notice."""
+    the counts), except two things. The drive is handed no row
+    (`rows=[]`): its head still asks the signed words, as the drive does
+    before any row, so a notice whose words are refused raises here exactly
+    as it does without the keyword and stays `dispatching`; the driven
+    counts are zero, and the worker adds what the order drove for this
+    notice. And the notice is NOT activated here (#945, round one's F1): it
+    stays `dispatching` until the order has driven its rows on this beat,
+    and the worker activates it then, unless the order refused it, as this
+    activates only after its own drive. A notice nobody could finish is
+    thus still the dispatch-expiry sweep's to end `dispatch_expired`, with
+    every signed person it did not reach handed to a human (#483)."""
     send_clock = send_clock or wall_clock()
     # N2c (door 4457 A2): the seams answer BEFORE the fence — a refused
     # pass leaves the item `pending`, the notice `approved`, no row
@@ -996,15 +1005,16 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                              if her_plan[m][ch].deferred_until is not None
                              else None, send_clock, send_clock))
 
-    # ④b the wire — the shared loop `resume_send` re-enters. #945: not here
-    # when the worker mints, which drives these rows in its one order.
+    # ④b the wire — the shared loop `resume_send` re-enters. #945: when the
+    # worker mints, the drive is handed no row (its head still asks the
+    # signed words, as here without the keyword); the worker drives these
+    # rows in its one order.
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=card_id,
                            notice_id=notice_id,
                            adapters={"sms": adapter,
                                      "email": email_adapter},
-                           send_clock=send_clock, budget=budget) if drive \
-        else {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0,
-              "withheld": 0}
+                           send_clock=send_clock, budget=budget,
+                           **({} if drive else {"rows": []}))
     with conn.cursor() as cur:
         # **THE BELT, RE-CUT FOR CHANNEL MULTIPLICITY.** The old line
         # subtracted ROW outcomes from a PEOPLE total — one person on two
@@ -1032,7 +1042,9 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             (tenant_id, notice_id, send_clock))
         counts["deferred"] = cur.fetchone()[0]
     counts["withdrawn"] = len(withdrawn)
-    _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
+    if drive:
+        # #945: with the keyword, the worker activates after its one order.
+        _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     return {"notice_id": str(notice_id), **counts}
 
 
@@ -1620,9 +1632,12 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     fresh outbox item), never around it. The drive runs on `send_clock`,
     or on `wall_clock()` read once when a direct caller passes none.
 
-    `drive=False` (#945, the worker's resume): the epoch is verified and the
-    notice activated, and its rows are left to the beat's one order
-    (`release_deferred`), which drives them on the same beat."""
+    `drive=False` (#945, the worker's resume): the epoch is verified and
+    nothing else is done. The notice stays `dispatching`; its rows are left
+    to the beat's one order (`release_deferred`), which drives them on the
+    same beat, and the worker activates it after the order, unless the
+    order refused it, as this activates only after its own drive (round
+    one's F1)."""
     send_clock = send_clock or wall_clock()
     # N2c (door 4457 A2): the seams first, before anything is read.
     _declared_wires({"sms": adapter, "email": email_adapter})
@@ -1653,7 +1668,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
                                      "email": email_adapter},
                            send_clock=send_clock, budget=budget) if drive \
         else {}
-    _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
+    if drive:
+        _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     # **NO FALSE ZEROS (the door's P3).** ~~A resumer never re-computes
     # suppression — the dispatch transaction already recorded it per
     # person — so it OMITS those keys~~ — AMENDED 2026-09-02 (D-24 /
@@ -1869,9 +1885,10 @@ def _due_order(conn, *, tenant_id, send_clock) -> tuple[list, list]:
       1. Every row of a declared high-need person (`restore_reach._high_need`,
          the sealed traces' own flag) and every row of a correction
          (`harm_correction`: its audience is the harmed people it names).
-         A notice whose need cannot be read (`UnclassifiablePerson`, caught
-         by its type: a database error is no refusal) has all its rows here,
-         and nothing is written for anyone.
+         A notice whose need cannot be read (`UnclassifiablePerson`, or a
+         trace value the read cannot cast, `DataError`; each caught by its
+         type: any other database error is no refusal) has all its rows
+         here, and nothing is written for anyone.
       2. Urgent work: every row of a notice whose class the quiet-hours
          planner never holds (`cascade.is_held_class`: urgent, critical,
          elevated, safety-adjacent, and an unclassified notice); and every
@@ -1916,7 +1933,21 @@ def _due_order(conn, *, tenant_id, send_clock) -> tuple[list, list]:
                 continue
             try:
                 first[notice_id] = _high_need(cur, tenant_id, notice_id, refs)
-            except UnclassifiablePerson:
+            except (UnclassifiablePerson, DataError):
+                # **AN UNREADABLE NEED IS SCOPED TO ITS NOTICE (#945, round
+                # one's F2).** Two shapes this repository does not write
+                # make the sealed need unreadable: a person the traces
+                # cannot place (`UnclassifiablePerson`), and a trace value
+                # the read cannot cast (a need flag that is not a boolean,
+                # a reason ref that is not a uuid), which the database
+                # refuses as a `DataError` before `_high_need` can type
+                # it. Both put that notice's rows first and write nothing;
+                # neither keeps another notice's people from their texts
+                # (`restore_reach`'s campus sweep isolates the same shape
+                # per notice). Caught by TYPE: a lost connection, a timeout
+                # or any other database error is no refusal and raises.
+                # The connection is the worker's autocommit one (its
+                # law), so a refused read leaves nothing to roll back.
                 first[notice_id] = None
                 unclassified.append(notice_id)
 
