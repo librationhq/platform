@@ -1,0 +1,8 @@
+# Issue #813's cure: her contest keeps the seats it was routed past. 0154 adds
+# one column to spine.appeals (contested_at_routing), its own write-once guard
+# (one ENABLE ALWAYS trigger), and one index on spine.events by card. It
+# removes, replaces and gives no privilege on anything, so it declares no
+# weakening; it enables no row-level security.
+weakenings = []
+always_triggers = 1
+enable_rls = 0
