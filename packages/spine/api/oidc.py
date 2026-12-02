@@ -103,9 +103,19 @@ _SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
 #: Redirects are not followed. A discovery or JWKS URL that answers with a 302
 #: is either misconfigured or pointing us somewhere we did not agree to go, and
 #: silently following it is how a trusted fetch becomes an untrusted one.
+#:
+#: The handler answers every redirect status ITSELF, and its answer is "not
+#: mine": the opener then raises `HTTPError` carrying the provider's answer,
+#: which `_fetch` closes. It never reads `Location`. The standard library's
+#: own handler parses `Location` before deciding anything, and one it cannot
+#: parse raises `ValueError` there with the answer still open.
+#: (`redirect_request` stays refused too, in case a status ever reaches it.)
+_REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 _OPENER = urllib.request.build_opener(type(
     "_NoRedirect", (urllib.request.HTTPRedirectHandler,),
-    {"redirect_request": lambda *_a, **_kw: None})())
+    {"redirect_request": lambda *_a, **_kw: None,
+     **{f"http_error_{status}": lambda *_a, **_kw: None
+        for status in _REDIRECT_STATUSES}})())
 
 
 class IssuerMismatch(ValueError):
@@ -226,17 +236,21 @@ def _fetch(url: str, *, data: bytes | None = None,
            headers: dict[str, str] | None = None) -> dict:
     """One request, one JSON document, bounded and un-redirected.
 
-    **EVERY ANSWER IS CLOSED HERE, ON EVERY PATH.** A 2xx is closed by the
-    `with` once its bounded body is read, whatever that body turns out to be.
-    An error status (a refused code, a provider having a bad minute, a
-    redirect we will not follow) does not come back at all: the opener RAISES
-    `HTTPError`, and that error carries the provider's answer, still open.
-    Nobody reads its body (the callback logs the error and refuses flatly), so
-    it is closed before it is re-raised, unchanged: the same object, type,
-    status and message the caller and its log saw before. Left open, it was a
-    connection per failed sign-in waiting on the garbage collector. A timeout
-    leaves nothing to close: the opener closes its own connection when no
-    answer comes, and one that stalls mid-body is inside the `with`.
+    **THE ANSWERS CLOSED HERE, BY THE CODE.** Left open, each was a
+    connection per failed sign-in waiting on the garbage collector.
+
+    - A 2xx: closed by the `with`, whatever its body turns out to be, one
+      over the size bound included.
+    - An error status, which includes every redirect status (301, 302, 303,
+      307, 308) whatever its `Location` says (`_OPENER` above): the opener
+      RAISES `HTTPError` carrying the provider's answer, still open. It is
+      closed here and re-raised: the caller and its log see the same type,
+      status and text as before.
+    - A timeout: no answer object exists, so there is nothing to close.
+
+    Not claimed: an exception raised inside the opener by a handler this
+    module does not own, while an answer is open. Any error other than
+    `HTTPError` passes through untouched.
     """
     _assert_reachable(url)
     req = urllib.request.Request(url, data=data, headers=headers or {},
