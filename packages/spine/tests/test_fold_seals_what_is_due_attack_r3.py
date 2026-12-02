@@ -306,7 +306,7 @@ class TheRestatedGuardsCheck(unittest.TestCase):
         its renumbering unseen; it reads only `CREATE ... FUNCTION` in
         uppercase (`_DEFINES_GUARD`, no `re.I`). PROPERTY: T1 fails when a
         third migration defines the guard, in any spelling SQL accepts.
-        EXPECTED_FAILURE: #TBD-t1-reads-one-spelling, T1 finds every migration that defines spine.eh_episode_guard whatever its keywords' case, quoting or spacing
+        EXPECTED_FAILURE: #1189, t1 reads one spelling, T1 finds every migration that defines spine.eh_episode_guard whatever its keywords' case, quoting or spacing
         EXPECTED_FAILURE_PATH: packages/spine/tests/test_fold_seals_what_is_due.py
         """
         source = due.MIGRATIONS

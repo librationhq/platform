@@ -17,6 +17,7 @@ import psycopg
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import _actor, _card_is_elevated, commit_action
+from packages.spine.verification import walk_facts
 from packages.spine.workorder.contract import (
     CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
     DIVERGENT_STATUS, FOREIGN_STATUS, POLLABLE_STATES, Refused,
@@ -28,7 +29,10 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
     content.
 
     Sources, all of them shield-safe by construction: the sealed
-    `route.*` payload (entities, graph release) and the reports'
+    `route.*` payload (entities, graph release) — the WALK's seal, read by
+    `verification.py::walk_facts`, never the newest routing seal, which
+    after a human's override is the override's and carries none of the
+    walk's facts (issue 1094) — and the reports'
     NON-content columns (priority, received_at, count). `reporter_ref`
     and `content_text` are never selected — and the byte witnesses
     prove the composed packet carries neither even when both hold
@@ -45,13 +49,7 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
     uses — one shared reader, not a second opinion."""
     elevated = _card_is_elevated(conn, tenant_id, card_id)
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
-            "AND card_id = %s AND literal IN ('route.resolved', "
-            "'route.exception') ORDER BY created_at DESC LIMIT 1",
-            (tenant_id, card_id))
-        row = cur.fetchone()
-        route = row[0] if row else {}
+        walk = walk_facts(cur, tenant_id, card_id)
         cur.execute(
             "SELECT to_char(min(received_at) AT TIME ZONE 'UTC', "
             "        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), count(*), "
@@ -93,8 +91,8 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
     # was reported — `unresolved_count` is an integer, and an integer
     # cannot carry a name — and learns WHAT it was from the card,
     # inside the shield, where reporter-adjacent text belongs.
-    unresolved = len(route.get("unknown_entities", []))
-    locations = tuple(route.get("reached", []))
+    unresolved = len(walk.unknown_entities or []) if walk else 0
+    locations = tuple(walk.reached) if walk else ()
     if elevated:
         # 0-or-1: WHETHER anything was unrecognised, never how much.
         # `report_count` is withheld here because even metadata
@@ -108,7 +106,7 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
     return RedactedPacketView(
         card_id=card_id, locations=locations, priority=priority,
         received_at=received_at, report_count=count,
-        graph_release=route.get("graph_release"), elevated=False,
+        graph_release=walk.graph_release if walk else None, elevated=False,
         unresolved_count=unresolved)
 
 
