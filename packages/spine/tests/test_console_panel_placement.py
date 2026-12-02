@@ -798,6 +798,179 @@ class PanelPlacement(unittest.TestCase):
                 self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
                 self.check_panel("repeats wording ruled for another surface")
 
+    def test_inline_component_tags_memo_and_tag_expressions_are_refused(self):
+        cases = {
+            "createElement inline arrow component": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => "
+                "createElement(() => createElement('p', null, 'Why this notice, in your words'), null)\n"
+            ),
+            "jsx inline arrow component": (
+                "import { jsx } from 'react/jsx-runtime'\n"
+                "export const E = () => "
+                "jsx(() => <p>{'Why this notice, ' + 'in your words'}</p>, {})\n"
+            ),
+            "createElement comma tag expression": (
+                "import { createElement } from 'react'\n"
+                "export function E() {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return createElement((setRefused('the read answered with ' + 'no record'), 'p'), null, 'ok')\n"
+                "}\n"
+            ),
+            "createElement memo inline component": (
+                "import { createElement, memo } from 'react'\n"
+                "export const E = () => "
+                "createElement(memo(() => createElement('p', null, 'Why this notice, in your words')), null)\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(case=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+    def test_reflect_apply_and_chained_bind_invocations_are_refused(self):
+        cases = {
+            "Reflect.apply createElement": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => "
+                "Reflect.apply(createElement, null, ['p', null, 'Why this notice, in your words'])\n"
+            ),
+            "Reflect.apply setRefused": (
+                "export function E() {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <button onClick={() => Reflect.apply(setRefused, null, ['the read answered with no record'])}>Retry</button>\n"
+                "}\n"
+            ),
+            "Reflect.apply Error": (
+                "export function fail() { "
+                "throw Reflect.apply(Error, null, ['Why this notice, in your words']) }\n"
+            ),
+            "createElement.bind chained call": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => "
+                "createElement.bind(null, 'p', null)('Why this notice, in your words')\n"
+            ),
+            "createElement double bind chained call": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => "
+                "createElement.bind(null, 'p').bind(null, null)('Why this notice, in your words')\n"
+            ),
+            "setRefused.bind chained call": (
+                "export function E() {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <button onClick={() => setRefused.bind(null)('the read answered with no record')}>Retry</button>\n"
+                "}\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(case=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+    def test_none_display_children_portals_head_title_and_shell_setters_are_refused(self):
+        cases = {
+            "datalist child ref handler": (
+                "export function E() {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <datalist><span ref={() => setRefused('the read answered with ' + 'no record')} /></datalist>\n"
+                "}\n"
+            ),
+            "datalist createPortal": (
+                "import { createPortal } from 'react-dom'\n"
+                "export const E = () => "
+                "<datalist>{createPortal(<p>{'the read answered with ' + 'no record'}</p>, document.body)}</datalist>\n"
+            ),
+            "head hoisted title": (
+                "export const E = () => "
+                "<head><title>{'Why this notice, ' + 'in your words'}</title></head>\n"
+            ),
+            "setRefusal": (
+                "export function E() {\n"
+                "  const [, setRefusal] = useState('')\n"
+                "  return <button onClick={() => setRefusal('the read answered with no record')}>Retry</button>\n"
+                "}\n"
+            ),
+            "setRetired": (
+                "export function E() {\n"
+                "  const [, setRetired] = useState('')\n"
+                "  return <button onClick={() => setRetired('the read answered with no record')}>Retry</button>\n"
+                "}\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(case=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+    def test_string_call_invalid_tag_spreads_object_helpers_conditional_tags_and_ruby(self):
+        cases = {
+            "String.call extraVisited": (
+                "export function E() {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <p>{String.call(setRefused('the read answered with ' + 'no record'), 'ok')}</p>\n"
+                "}\n"
+            ),
+            "createElement spread args": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => "
+                "createElement(...['p', null, 'Why this notice, in your words'])\n"
+            ),
+            "jsxs spread children": (
+                "import { jsxs } from 'react/jsx-runtime'\n"
+                "export const E = () => "
+                "jsxs('p', { children: [...['the read answered with ', 'no record']] })\n"
+            ),
+            "Object.assign spread args": (
+                "export const E = () => "
+                "<section {...Object.assign(...[{}, { title: 'Why this notice, in your words' }])}>x</section>\n"
+            ),
+            "new Error spread args": (
+                "export function fail() { "
+                "throw new Error(...['Why this notice, in your words']) }\n"
+            ),
+            "Object.fromEntries props": (
+                "export const E = () => "
+                "<section {...Object.fromEntries([['title', 'Why this notice, in your words']])}>x</section>\n"
+            ),
+            "Object.fromEntries dangerouslySetInnerHTML": (
+                "export const E = () => "
+                "<div dangerouslySetInnerHTML={Object.fromEntries([['__html', '<p>Why this notice, <strong>in your words</strong></p>']])} />\n"
+            ),
+            "Object.defineProperty value": (
+                "export const E = () => "
+                "<section {...Object.defineProperty({}, 'title', { value: 'Why this notice, in your words' })}>x</section>\n"
+            ),
+            "Object.defineProperty getter": (
+                "export const E = () => "
+                "<div dangerouslySetInnerHTML={Object.defineProperty({}, '__html', { get() { return '<p>Why this notice, <strong>in your words</strong></p>' } })} />\n"
+            ),
+            "conditional inline tag join": (
+                "import { createElement } from 'react'\n"
+                "export const E = ({ f }: { f: boolean }) => "
+                "<p>the read answered with {createElement(f ? 'strong' : 'em', null, 'no record')}</p>\n"
+            ),
+            "ruby inline join": (
+                "export const E = () => "
+                "<p>the read answered with <ruby>no record</ruby></p>\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(case=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+        # Invalid HTML tag names passed to a non-DOM createElement helper must not crash jsdom.
+        self.new_screen(
+            "fixtures/Example.tsx",
+            "export const E = (builder: any) => builder.createElement('not a valid html tag!', null, 'Queue overview')\n",
+            dated=False,
+        )
+        self.check_panel()
+
 
 if __name__ == "__main__":
     unittest.main()
