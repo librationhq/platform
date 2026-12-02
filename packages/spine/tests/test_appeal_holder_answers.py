@@ -653,6 +653,10 @@ class Contested(_Campus):
         # 2 literals) and never contest a seat, so the contested act kinds staged
         # on her card stay 29 (31 + 6 - 3 - 3 - 2).
         self.assertEqual(
+            READ_ACCESS_ACTS,
+            frozenset({"access.export_generated", "access.member_view"}),
+            "READ_ACCESS_ACTS must contain only the two E10.2 read-only seals")
+        self.assertEqual(
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
              len(READ_ACCESS_ACTS), len(kinds), len(ROW_ONLY_SEAT_ACTS)),
@@ -670,15 +674,17 @@ class Contested(_Campus):
                 self.assertEqual(self._row(contest["appeal_id"])[1], OKAFOR,
                                  f"a seat's {literal} on her card did not "
                                  "make it contested")
-        # E10.2 read-only export seal on her card does NOT contest the reader.
-        mine = self._report("c10-export-not-contested")
-        self._stage_act(mine["card_id"], "access.export_generated",
-                        census._HUMAN_ACT_PAYLOADS["access.export_generated"],
-                        {"type": "human", "ref": OPS})
-        contest = self._contest(mine)
-        self.assertEqual(self._row(contest["appeal_id"])[1], OPS,
-                         "an export read seal on her card made the reader "
-                         "contested")
+        # Both E10.2 read-only access seals on her card do NOT contest the reader.
+        for literal in sorted(READ_ACCESS_ACTS):
+            with self.subTest(read_access_literal=literal):
+                mine = self._report(f"c10-not-contested-{literal}")
+                self._stage_act(mine["card_id"], literal,
+                                census._HUMAN_ACT_PAYLOADS.get(literal, {}),
+                                {"type": "human", "ref": OPS})
+                contest = self._contest(mine)
+                self.assertEqual(self._row(contest["appeal_id"])[1], OPS,
+                                 f"a read-only {literal} seal on her card "
+                                 "made the reader contested")
 
     def test_C11_the_seat_that_answered_an_escalation_on_her_card_through_the_stale_route(self):  # noqa: E501
         """P3, round two's D1 (the check's F1, BLOCKING): a seat's recorded

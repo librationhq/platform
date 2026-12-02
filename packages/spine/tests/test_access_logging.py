@@ -150,36 +150,38 @@ class AccessLogging(unittest.TestCase):
         checkpoint_card(conn, tenant_id=tenant, card_id=card,
                         sign=local_tsa_signer(self.tsa_dir))
 
-    def _task(self):
-        """An open restore-reach task naming MEMBER: the real assess →
+    def _task(self, member_ref=MEMBER, tenant=T1, release=RELEASE,
+              node_id="space-al-1", approver_ref=SEAT):
+        """An open restore-reach task naming `member_ref`: the real assess →
         approve path, one undelivered email row, then the opener."""
         with self.conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
-                        "(%s,'triaged') RETURNING card_id", (T1,))
+                        "(%s,'triaged') RETURNING card_id", (tenant,))
             card = str(cur.fetchone()[0])
             cur.execute(
                 "INSERT INTO spine.memberships (tenant_id, member_ref, "
                 "entity_ref, relation, valid_from, source, as_of, "
-                "mirrored_at) VALUES (%s,%s,'space-al-1','residence',%s,"
+                "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
                 "'sis.housing',%s,%s) ON CONFLICT DO NOTHING",
-                (T1, MEMBER, NOW - timedelta(days=30),
+                (tenant, member_ref, node_id, NOW - timedelta(days=30),
                  NOW - timedelta(hours=1), NOW))
-        drafted = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
-                                   entities=["space-al-1"],
+        drafted = assess_and_draft(self.conn, tenant_id=tenant, card_id=card,
+                                   entities=[node_id],
                                    owner_ref="ops-lead", now=NOW)
         notice = drafted["notice_id"]
-        record_approval(self.conn, tenant_id=T1, notice_id=notice,
-                        approver_ref=SEAT, reason="the outage affects it")
+        record_approval(self.conn, tenant_id=tenant, notice_id=notice,
+                        approver_ref=approver_ref,
+                        reason="the outage affects it")
         token = self._q(
             "INSERT INTO spine.delivery_projections (tenant_id, notice_id, "
             "recipient_ref, channel, endpoint, state, accepted_at) VALUES "
             "(%s,%s,%s,'email','al@example.edu','dispatched',"
             "now() - interval '61 minutes') RETURNING page_token",
-            T1, notice, MEMBER)[0][0]
-        opened = open_restore_reach_tasks(self.conn, tenant_id=T1,
+            tenant, notice, member_ref, tenant=tenant)[0][0]
+        opened = open_restore_reach_tasks(self.conn, tenant_id=tenant,
                                           notice_id=notice)
-        task = next(t for t in opened if t["member_ref"] == MEMBER)
+        task = next(t for t in opened if t["member_ref"] == member_ref)
         return card, notice, task["task_id"], str(token)
 
     # ── the census's drivers: one per person_data route ─────────────────
@@ -196,16 +198,16 @@ class AccessLogging(unittest.TestCase):
             rep = self._report()
             card = rep["card_id"]
         if route == "GET /api/console/escalations":
-            self._task()
+            _card, notice, task, _t = self._task()
             self._sign_in()
             return lambda: c.get("/api/console/escalations"), None, {
-                "member_ref": [MEMBER]}
+                "task": [task], "notice": [notice]}
         if route == "POST /api/console/escalations/{task_id}/resolve":
-            _card, _n, task, _t = self._task()
+            _card, notice, task, _t = self._task()
             self._sign_in()
             return lambda: c.post(f"/api/console/escalations/{task}/resolve",
                           json={"reason": "reached by phone"}), None, {
-                "task": [task], "member_ref": [MEMBER]}
+                "task": [task], "notice": [notice]}
         if route == "GET /api/console/cards/{card_id}/ledger":
             self._sign_in()
             return (lambda: c.get(f"/api/console/cards/{card}/ledger"), None,
@@ -574,6 +576,137 @@ class AccessLogging(unittest.TestCase):
         [row] = self._new_access(before)
         self.assertEqual(row[1], "access.member_view")
         self.assertEqual(row[3]["subjects"]["task"], [task])
+
+    def test_schema_valid_member_refs_seal_without_deadlock_omission_or_raw_staging(self):
+        """Schema-valid member_ref tokens (10-digit 2-9, slashes, leading
+        underscore, 555-01xx) never deadlock /escalations or /resolve, never
+        drop out of subjects/count, and never stage raw member_ref values."""
+        from packages.spine.pii import addresses_a_person
+        ten_digit = "23456" + "78901"
+        fictional_phone = "555-0142"
+        self._sign_in(self.lenient)
+        for member_ref in (ten_digit, "sis/42", "_mem42", fictional_phone):
+            with self.subTest(member_ref=member_ref):
+                _card, notice, task, _token = self._task(member_ref=member_ref)
+                before_get = self._access_ids()
+                listed = self.lenient.get("/api/console/escalations")
+                self.assertEqual(listed.status_code, 200, listed.text)
+                self.assertIn(task, {e["task_id"] for e in listed.json()["escalations"]})
+                [(_sid, lit, row_card, payload)] = self._new_access(before_get)
+                self.assertEqual((lit, row_card), (access.MEMBER_VIEW, None))
+                self.assertIn(task, payload["subjects"].get("task", ()))
+                self.assertIn(notice, payload["subjects"].get("notice", ()))
+                self.assertNotIn("member_ref", payload["subjects"])
+                self.assertEqual(payload["count"],
+                                 sum(len(v) for v in payload["subjects"].values()))
+                self.assertGreaterEqual(payload["count"], 2)
+                raw = json.dumps(payload)
+                self.assertNotIn(member_ref, raw)
+                self.assertFalse(addresses_a_person(raw))
+
+                before_post = self._access_ids()
+                resolved = self.lenient.post(
+                    f"/api/console/escalations/{task}/resolve",
+                    json={"reason": "reached by manual campus check"})
+                self.assertEqual(resolved.status_code, 200, resolved.text)
+                self.assertEqual(resolved.json()["task_id"], task)
+                [(_sid, lit, row_card, payload)] = self._new_access(before_post)
+                self.assertEqual((lit, row_card), (access.MEMBER_VIEW, None))
+                self.assertEqual(payload["subjects"],
+                                 {"notice": [notice], "task": [task]})
+                self.assertEqual(payload["count"], 2)
+                raw = json.dumps(payload)
+                self.assertNotIn(member_ref, raw)
+                self.assertFalse(addresses_a_person(raw))
+
+    def test_ten_digit_operator_handle_seals_across_all_ten_console_person_data_routes(self):
+        """A schema-valid 10-digit operator.handle starting 2-9 does not
+        false-positive against pii.PHONE on any console person-data route."""
+        from packages.spine import record_requests
+        tp1 = "00000000-0000-4000-8000-0000000067a2"
+        num_seat = "23456" + "78901"
+        rel = "access-logging-tp1/v1"
+        ontology = self._q(
+            "SELECT release_id FROM spine.ontology_types "
+            "WHERE kind='edge' LIMIT 1")[0][0]
+        self._q(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+            "synthetic) VALUES (%s,'access-p1-num','Access Numeric Seat College',"
+            "true) ON CONFLICT DO NOTHING", tp1, tenant=tp1)
+        self._q(
+            "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+            "password_hash) VALUES (%s,%s,'Numeric Seat',"
+            "crypt(%s,gen_salt('bf'))) ON CONFLICT DO NOTHING",
+            tp1, num_seat, PW, tenant=tp1)
+        self._q(
+            "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, "
+            "granted_by) VALUES (%s,%s,'shield_officer',NULL,'hand:test') "
+            "ON CONFLICT DO NOTHING", tp1, num_seat, tenant=tp1)
+        self._q(
+            "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+            "ratified_at, note) VALUES (%s,'graph','founder (fixture)',"
+            "'2026-08-11','numeric seat fixture') ON CONFLICT DO NOTHING",
+            rel, tenant=tp1)
+        self._q(
+            "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+            "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
+            "ON CONFLICT DO NOTHING",
+            tp1, rel, ontology,
+            '{"source":"synthetic fixture","ingestion_run":"tp1"}',
+            tenant=tp1)
+        self._q(
+            "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+            "ontology_release, node_id, node_type, label, epistemic_class, "
+            "provenance) VALUES (%s,%s,%s,'space-tp1-1','space','TP1 Hall',"
+            "'asserted_fact','{\"source_document\":\"plan.pdf\"}') "
+            "ON CONFLICT DO NOTHING",
+            tp1, rel, ontology, tenant=tp1)
+
+        os.environ["SPINE_TENANT_ID"] = tp1
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
+        rep = self.client.post("/api/reports", json={
+            "reporter_ref": CONTACT,
+            "content_text": f"The TP1 Hall lights are out {WORDS} "
+                            f"(lamp {next(_LAMP)})."})
+        self.assertEqual(rep.json()["disposition"], "admitted", rep.text)
+        rep_data = rep.json()
+        card = rep_data["card_id"]
+        self._anchor(card, tenant=tp1)
+        self.client.post(f"/r/{rep_data['receipt']}",
+                         data={"why": "The fix did not hold."})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tp1,))
+        record_requests.file_request(
+            self.conn, tenant_id=tp1,
+            words=f"What does TP1 hold {WORDS}?", tripwire=False)
+        _tcard, _notice, task, _tok = self._task(
+            member_ref="tp1-member-1", tenant=tp1, release=rel,
+            node_id="space-tp1-1", approver_ref=num_seat)
+
+        when = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+        console_routes = sorted(
+            r for r in access._SEAL if " /api/console/" in r)
+        self.assertEqual(len(console_routes), 10, console_routes)
+        self._sign_in(self.lenient, handle=num_seat)
+        for route in console_routes:
+            method, template = route.split(" ", 1)
+            path = (template.replace("{card_id}", card)
+                    .replace("{task_id}", task))
+            kwargs = {}
+            if route.endswith("/as-recorded"):
+                kwargs["params"] = {"recorded_before": when}
+            if method == "POST":
+                kwargs["json"] = {"reason": "reached by manual check"}
+            with self.subTest(route=route):
+                before = self._access_ids(tenant=tp1)
+                r = getattr(self.lenient, method.lower())(path, **kwargs)
+                self.assertEqual(r.status_code, 200, f"{route}: {r.text}")
+                rows = self._new_access(before, tenant=tp1)
+                self.assertEqual(len(rows), 1, route)
+                _sid, _lit, _rc, payload = rows[0]
+                self.assertEqual(payload["seat"], num_seat, route)
+                self.assertEqual(payload["_actor"],
+                                 {"type": "human", "ref": num_seat}, route)
 
 
 if __name__ == "__main__":

@@ -277,3 +277,85 @@ class AccessRecords(unittest.TestCase):
             self.assertEqual(payload["route"], expected_route)
             self.assertEqual(payload["seat"], HANDLE)
             self.assertEqual(payload["_actor"], {"type": "human", "ref": HANDLE})
+
+    def test_member_ref_is_never_sealed_and_task_notice_ids_record_every_escalation(self):
+        ten_digit = "23456" + "78901"
+        fictional_phone = "555-0142"
+        for member_ref in (ten_digit, "sis/42", "_mem42", fictional_phone):
+            with self.subTest(member_ref=member_ref):
+                served = {"escalations": [{
+                    "task_id": PAGE,
+                    "notice_id": REPORT,
+                    "member_ref": member_ref,
+                }]}
+                found = access.subjects_of(served)
+                self.assertEqual(found, {"notice": [REPORT], "task": [PAGE]})
+                self.assertNotIn("member_ref", found)
+                self.cursor.execute.reset_mock()
+                seat = MagicMock(handle=HANDLE)
+                access.seal(self.cursor, "GET /api/console/escalations",
+                            tenant_id=TENANT, seat=seat, served=served)
+                [(_t, _c, lit, body)] = self.staged(self.cursor)
+                self.assertEqual(lit, access.MEMBER_VIEW)
+                self.assertNotIn(member_ref, body)
+                payload = json.loads(body)
+                self.assertEqual(payload["subjects"],
+                                 {"notice": [REPORT], "task": [PAGE]})
+                self.assertEqual(payload["count"], 2)
+
+        with self.assertRaises(access.Refused):
+            access.stage(
+                self.cursor, tenant_id=TENANT, literal=access.MEMBER_VIEW,
+                card_id=None, actor={"type": "human", "ref": HANDLE},
+                payload={
+                    "scope": "console.escalations",
+                    "route": "GET /api/console/escalations",
+                    "purpose": "work the unreached people's restore-reach tasks",
+                    "seat": HANDLE,
+                    "subjects": {"member_ref": [fictional_phone]},
+                    "count": 1,
+                    "at": datetime.now(timezone.utc).isoformat(),
+                })
+
+    def test_numeric_operator_handle_seals_without_phone_false_positive_while_non_seat_pii_refuses(self):
+        ten_digit = "23456" + "78901"
+        for seat_handle in (ten_digit, f"seat-{ten_digit}"):
+            with self.subTest(seat_handle=seat_handle):
+                self.cursor.execute.reset_mock()
+                access.seal(self.cursor, "GET /api/console/cards/{card_id}/ledger",
+                            tenant_id=TENANT, seat=MagicMock(handle=seat_handle),
+                            subjects={"card": [CARD]})
+                [(_t, _c, lit, body)] = self.staged(self.cursor)
+                self.assertEqual(lit, access.MEMBER_VIEW)
+                payload = json.loads(body)
+                self.assertEqual(payload["seat"], seat_handle)
+                self.assertEqual(payload["_actor"],
+                                 {"type": "human", "ref": seat_handle})
+
+        # Non-seat PII, mismatched actor ref, whitespace seat, and real email seat stay refused.
+        for label, seat_val, actor, extra_subjects in (
+            ("phone_in_subjects", HANDLE, {"type": "human", "ref": HANDLE},
+             {"card": [ten_digit]}),
+            ("mismatched_actor_phone", HANDLE, {"type": "human", "ref": ten_digit},
+             {"card": [CARD]}),
+            ("whitespace_seat", f"seat {ten_digit}",
+             {"type": "human", "ref": f"seat {ten_digit}"}, {"card": [CARD]}),
+            ("real_email_seat", "ops@" + "realcampus.org",
+             {"type": "human", "ref": "ops@" + "realcampus.org"},
+             {"card": [CARD]}),
+        ):
+            with self.subTest(refused=label):
+                with self.assertRaises(access.Refused):
+                    access.stage(
+                        self.cursor, tenant_id=TENANT,
+                        literal=access.MEMBER_VIEW, card_id=None,
+                        actor=actor,
+                        payload={
+                            "scope": "console.card_ledger",
+                            "route": "GET /api/console/cards/{card_id}/ledger",
+                            "purpose": "read one card's sealed record",
+                            "seat": seat_val,
+                            "subjects": extra_subjects,
+                            "count": 1,
+                            "at": datetime.now(timezone.utc).isoformat(),
+                        })

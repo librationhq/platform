@@ -38,12 +38,15 @@ nothing. Redisplaying the holder's existing status still records that read.
 
 **REFS ONLY (D8).** The payload is `scope`, `route`, `purpose`, `seat`,
 `subjects`, `count`, `at` (the export adds `tenant`, `events`, `as_of`), and
-the actor rides in `_actor` for the fold to lift out. Subjects are ids by
-kind; a `member_ref` appears only where the response itself serves one.
-Never a person's words, media or contact, never an `actor_ref` copied from a
-served row, never a header, address or user agent. `stage` refuses a
-subject that is not id-shaped and any payload `pii.non_fictional_pii` flags,
-before anything is written.
+the actor rides in `_actor` for the fold to lift out. Subjects are internal
+record ids by kind (never a raw `member_ref` — restore-reach reads record
+their served `task_id` and `notice_id` UUIDs instead, so no member-shaped
+identifier or contact-like token is ever sealed). Never a person's words,
+media or contact, never an `actor_ref` copied from a served row, never a
+header, address or user agent. `stage` refuses a subject that is not
+id-shaped, a seat that is not a valid operator handle (`0092`'s
+`^[!-~]{1,64}$`), and any non-seat field (or email-shaped seat)
+`pii.non_fictional_pii` flags, before anything is written.
 
 **ACTORS (D7).** A witnessed operator's read seals `{human, handle}` from
 `require_operator` (including `/queue` and `/evidence` since #534/#920); an
@@ -75,14 +78,19 @@ _EXTRA = {MEMBER_VIEW: frozenset(), EXPORT: frozenset({"tenant", "events",
 _COMMON = frozenset({"scope", "route", "purpose", "seat", "subjects",
                      "count", "at"})
 #: Response keys that name a subject, and the kind each one is filed under.
+#: `member_ref` is deliberately excluded: restore-reach reads carry internal
+#: `task_id` and `notice_id` UUIDs instead so schema-valid member refs
+#: (`^[!-~]{1,64}$`, including 10-digit IDs, slashes, leading underscores, or
+#: `555-01xx` tokens) are never sealed verbatim, omitted, or tripped by PII.
 _KINDS = {"card_id": "card", "report_id": "report", "task_id": "task",
           "appeal_id": "appeal", "notice_id": "notice", "page_id": "page",
           "assignment_id": "assignment", "episode_id": "episode",
           "artifact_id": "artifact", "quarantine_id": "quarantine",
-          "seal_ref": "record_request",
-          "member_ref": "member_ref"}
+          "seal_ref": "record_request"}
 #: An id: no space, no `@`, no `+`, so words and contacts are refused.
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+#: A directory operator handle (`0092`'s `operators_handle_is_a_name` CHECK).
+_HANDLE = re.compile(r"[!-~]{1,64}")
 
 PERSON_DATA = "person_data"
 OWN_RATIFIED_SEAL = "own_ratified_seal"
@@ -336,6 +344,10 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
         raise Refused("an access seal names its scope")
     if set(payload) != _COMMON | _EXTRA[literal]:
         raise Refused("the payload keys are not the access seal's keys")
+    seat = payload["seat"]
+    if seat is not None and not (isinstance(seat, str)
+                                 and _HANDLE.fullmatch(seat)):
+        raise Refused("an access seal seat must be a valid operator handle")
     subjects = payload["subjects"]
     if not isinstance(subjects, dict) or not set(subjects) <= set(
             _KINDS.values()):
@@ -344,9 +356,23 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
         for value in ids:
             if not (isinstance(value, str) and _ID.fullmatch(value)):
                 raise Refused("a subject is not id-shaped")
-    body = json.dumps({**payload, "_actor": actor})
-    if non_fictional_pii(body):
+    # 0092 admits any ^[!-~]{1,64}$ operator handle (including numeric campus
+    # seat IDs such as 10-digit runs starting 2-9 that false-positive against
+    # pii.PHONE). Scan all non-seat fields and any mismatched actor ref in
+    # full, while still refusing real emails in the seat handle itself.
+    non_seat_payload = {k: v for k, v in payload.items() if k != "seat"}
+    non_seat_actor = (
+        {k: v for k, v in actor.items() if k != "ref"}
+        if (isinstance(seat, str)
+            and actor.get("type") == "human"
+            and actor.get("ref") == seat)
+        else actor)
+    if non_fictional_pii(json.dumps({**non_seat_payload,
+                                     "_actor": non_seat_actor})):
         raise Refused("the seal carries non-fictional person-data")
+    if isinstance(seat, str) and "email" in non_fictional_pii(seat):
+        raise Refused("the seal carries non-fictional person-data")
+    body = json.dumps({**payload, "_actor": actor})
     try:
         assert_session_tenant(cur, tenant_id)
     except ValueError:
