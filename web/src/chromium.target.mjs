@@ -69,8 +69,10 @@ export function findChromium(env = process.env, { versionDeadlineMs: passed } = 
   const commands = configured ? [configured] : [...cached, 'google-chrome', 'chromium', 'chromium-browser']
   const checks = []
   for (const command of commands) {
+    // At the limit Node closes the check's pipes and kills its process. SIGKILL, because a process may ignore
+    // SIGTERM, and spawnSync then waits for an exit that does not come. Processes the check started are not stopped.
     const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: versionDeadlineMs,
-      env: { PATH: env.PATH } })
+      killSignal: 'SIGKILL', env: { PATH: env.PATH } })
     if (result.error?.code === 'ENOENT') continue
     const version = !result.error && result.status === 0 && result.stdout.match(versionPattern)?.[0]
     if (version) return { required, command, version }
