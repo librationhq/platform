@@ -1475,7 +1475,7 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
         )
         self.assertEqual(
-            u7_receipt.recognize(f'received: {STAMP} UTC: "-05:00"foo', CHANNELS),
+            u7_receipt.recognize(f'received: {STAMP} UTC: "via"foo', CHANNELS),
             {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
         )
 
@@ -1999,6 +1999,133 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
         ):
             with self.subTest(safe_p2_3=safe_p2_3):
                 obs = u7_receipt.recognize(safe_p2_3, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+
+    def test_round16_glued_zone_symmetry_zspace_empty_assign_space_tz_arrays_and_angle_zones(self):
+        # Side-Kick R15 [P1] #1: _is_zone_glued forward & reverse glued zone symmetry (plain, quote, wrap, opaque_key).
+        for glued_case in (
+            f"received: {STAMP} / (-05:00)via",
+            f'received: {STAMP} / -05:00"via"',
+            f'received: {STAMP} / "-05:00"via',
+            f"received: {STAMP} / [-05:00]via",
+            f"received: {STAMP} / {{-05:00}}via",
+            f'received: {STAMP} / (-05:00)"via"',
+            f'received: {STAMP} / UTC"via"',
+            f'received: {STAMP} / EST"via"',
+            f'{{"received": "{STAMP}, (-05:00)via"}}',
+            f'{{"received": "{STAMP}"}} / (-05:00)via',
+            f"received: {STAMP} (-05:00)via:",
+            f"received: {STAMP} (-05:00)via: -04:00",
+            f"received: {STAMP} / (via)-05:00",
+            f'received: {STAMP} / "via"-05:00',
+            f"received: {STAMP} / [via]-05:00",
+            f"received: {STAMP} / {{via}}-05:00",
+        ):
+            with self.subTest(glued=glued_case):
+                self.assertEqual(
+                    u7_receipt.recognize(glued_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R15 [P1] #2: consistent _ZSPACE_CHARS stripping across empty wrappers, peeling, IANA, and TZ=.
+        for zspace_r16_case in (
+            f"received: {STAMP} / (\u00a0) -05:00",
+            f'{{"received": "{STAMP}, (\u00a0) -05:00"}}',
+            f"received: {STAMP} / (\u200b) -05:00",
+            f"received: {STAMP} / [\u200b] -05:00",
+            f"received: {STAMP} / {{\u200b}} -05:00",
+            f'received: {STAMP} "\u200b" -05:00',
+            f'received: {STAMP} "\u200b(-05:00)"',
+            f'received: {STAMP} "(-05:00)\u200b"',
+            f'received: {STAMP} ["\u200b(-05:00)"]',
+            f"received: {STAMP} / \u200b(-05:00)",
+            f'received: {STAMP} / \u200b"-05:00"',
+            f"received: {STAMP} / (\u200b(-05:00)\u200b)",
+            f"received: {STAMP} America\u00a0/New_York",
+            f"received: {STAMP} America\u200b/New_York",
+            f"received: {STAMP} \u00a0TZ=-05:00",
+            f"received: {STAMP} \u200bTZ=-05:00",
+            f"received: {STAMP} TZ\u00a0=-05:00",
+            f"received: {STAMP} TZ\u200b=-05:00",
+        ):
+            with self.subTest(zspace_r16=zspace_r16_case):
+                self.assertEqual(
+                    u7_receipt.recognize(zspace_r16_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R15 [P1] #3: bare assign and empty {}/[]/() + assign before a zone tail.
+        for empty_assign_case in (
+            f"received: {STAMP} / : -05:00",
+            f"received: {STAMP} / = -05:00",
+            f'{{"received": "{STAMP}, : -05:00"}}',
+            f'{{"received": "{STAMP}, = -05:00"}}',
+            f"received: {STAMP} {{}} : -05:00",
+            f"received: {STAMP} [] : -05:00",
+            f"received: {STAMP} {{}} = -05:00",
+            f"received: {STAMP} [] = -05:00",
+            f"received: {STAMP} / {{}} : -05:00",
+            f"received: {STAMP} / [] : -05:00",
+            f"received: {STAMP} / () : -05:00",
+        ):
+            with self.subTest(empty_assign=empty_assign_case):
+                self.assertEqual(
+                    u7_receipt.recognize(empty_assign_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R15 [P1] #4: space-separated TZ/timezone meta-keys and zone arrays containing empty wrappers.
+        for space_tz_array_case in (
+            f"received: {STAMP} TZ -05:00",
+            f"received: {STAMP} tz America/New_York",
+            f"received: {STAMP} timezone -05:00",
+            f"received: {STAMP} timezone America/New_York",
+            f'received: {STAMP} "TZ" -05:00',
+            f'received: {STAMP} ["", "-05:00"]',
+            f'received: {STAMP} ["-05:00", ""]',
+            f'received: {STAMP} [[], "-05:00"]',
+            f'received: {STAMP} / ["", "-05:00"]',
+        ):
+            with self.subTest(space_tz_array=space_tz_array_case):
+                self.assertEqual(
+                    u7_receipt.recognize(space_tz_array_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R15 [P2] polish: angle-bracketed named zones and colon-without-sign offset tails.
+        for p2_polish_case in (
+            f"received: {STAMP} <UTC>",
+            f"received: {STAMP} <EST>",
+            f"received: {STAMP} <GMT-5>",
+            f"received: {STAMP} <EST5EDT>",
+            f"received: {STAMP} <America/New_York>",
+            f"received: {STAMP} <America/New_York> / (via)",
+            f"received: {STAMP} <UTC-05:00>",
+            f"received: {STAMP} UTC:05:00",
+            f"received: {STAMP} EST:05:00",
+            f"received: {STAMP} America/New_York:05:00",
+        ):
+            with self.subTest(p2_polish=p2_polish_case):
+                self.assertEqual(
+                    u7_receipt.recognize(p2_polish_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Safe controls preserved: (via), TZ member_web, <redacted>, STAMP / {}, and empty arrays.
+        for safe_r16 in (
+            f"received: {STAMP} / (via)",
+            f"received: {STAMP} TZ member_web",
+            f"received: {STAMP} <redacted>",
+            f"received: {STAMP} / {{}}",
+            f'received: {STAMP} [""]',
+            f"received: {STAMP} [[]]",
+            f"received: {STAMP} / : member_web",
+            f"received: {STAMP} {{}} : member_web",
+            f"received: {STAMP} via: 05:00",
+        ):
+            with self.subTest(safe_r16=safe_r16):
+                obs = u7_receipt.recognize(safe_r16, CHANNELS)
                 self.assertEqual(obs["instants"], [STAMP], obs)
                 self.assertFalse(obs["invalid"], obs)
 
