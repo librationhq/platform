@@ -3028,6 +3028,92 @@ class PanelPlacement(unittest.TestCase):
                 self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in CLI: {res.stdout}")
                 self.assertIn("unsupported", res.stderr)
 
+    def test_r13_cyclic_swap_no_oom_and_lowercase_export_container_aliases(self):
+        """Pin Round 13 [P1] cyclic frontier termination and [P2] lowercase export alias traversal."""
+        phrase = "Why this notice, in your words"
+        safe_cyclic_cases = {
+            "R13-P1 cyclic swap useState initial": (
+                "import { useState } from 'react'\n"
+                "export function Example() {\n"
+                "  let a: any = { label: 'a' }\n"
+                "  let b: any = { label: 'b' }\n"
+                "  a = b\n"
+                "  b = a\n"
+                "  const [m] = useState(a.label)\n"
+                "  return <p>{m}</p>\n"
+                "}\n"
+            ),
+            "R13-P1 cyclic swap state setter": (
+                "import { useState } from 'react'\n"
+                "export function Example() {\n"
+                "  let a: any = { label: 'a' }\n"
+                "  let b: any = { label: 'b' }\n"
+                "  a = b\n"
+                "  b = a\n"
+                "  const [m, setM] = useState('')\n"
+                "  return <button onClick={() => setM(a.label)}>{m}</button>\n"
+                "}\n"
+            ),
+            "R13-P2 cyclic lowercase export guard": (
+                "let a: any\n"
+                "let b: any\n"
+                "a = b\n"
+                "b = a\n"
+                "export const loop = a\n"
+            ),
+        }
+        for label, body in safe_cyclic_cases.items():
+            with self.subTest(r13_safe_cyclic=label):
+                res_s = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertEqual(res_s.returncode, 0, f"{label} failed in --stream: {res_s.stderr}")
+                self.assertEqual(json.loads(res_s.stdout), {"fixtures/Example.tsx": {}})
+                res_c = self._run_reader_cli({"fixtures/Example.tsx": body})
+                self.assertEqual(res_c.returncode, 0, f"{label} failed in CLI: {res_c.stderr}")
+                self.assertEqual(json.loads(res_c.stdout), {"fixtures/Example.tsx": {}})
+
+        cyclic_callable_fail = (
+            "import { useState } from 'react'\n"
+            "export function Example() {\n"
+            f"  let a: any = {{ fn: () => '{phrase}' }}\n"
+            "  let b: any = a\n"
+            "  a = b\n"
+            "  const [m] = useState(a.fn)\n"
+            "  return <p>{m}</p>\n"
+            "}\n"
+        )
+        for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+            with self.subTest(r13_cyclic_callable=mode):
+                res = runner({"fixtures/Example.tsx": cyclic_callable_fail})
+                self.assertNotEqual(res.returncode, 0, f"cyclic callable unexpectedly passed in {mode}: {res.stdout}")
+                self.assertIn("unsupported", res.stderr)
+
+        lowercase_alias_cases = {
+            "R13-P2 lowercase export local alias": (
+                f"const reg = {{ Body: () => '{phrase}' }}\n"
+                "export const registry = reg\n"
+            ),
+            "R13-P2 lowercase export conditional alias": (
+                f"const reg = {{ Body: () => '{phrase}' }}\n"
+                "export const registry = true ? reg : { Body: () => 'ok' }\n"
+            ),
+            "R13-P2 lowercase export logical-and array alias": (
+                f"const reg = [() => '{phrase}']\n"
+                "export const panels = true && reg\n"
+            ),
+            "R13-P2 lowercase export nullish-coalescing alias": (
+                f"const reg = {{ Body: () => '{phrase}' }}\n"
+                "export const registry = null ?? reg\n"
+            ),
+        }
+        for label, body in lowercase_alias_cases.items():
+            with self.subTest(r13_lowercase_export=label):
+                res_s = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertEqual(res_s.returncode, 0, f"{label} failed in --stream: {res_s.stderr}")
+                self.assertEqual(json.loads(res_s.stdout)["fixtures/Example.tsx"].get(phrase), 1)
+                res_c = self._run_reader_cli({"fixtures/Example.tsx": body})
+                self.assertEqual(res_c.returncode, 0, f"{label} failed in CLI: {res_c.stderr}")
+                self.assertEqual(json.loads(res_c.stdout), json.loads(res_s.stdout))
+
 
 if __name__ == "__main__":
     unittest.main()

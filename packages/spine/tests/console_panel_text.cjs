@@ -4232,11 +4232,20 @@ function scan(file, text) {
         for (let stepIdx = 0; stepIdx < path.length; stepIdx++) {
           const step = path[stepIdx]
           const nextFrontier = []
+          const stepSeen = new Set(frontier)
+          const nextSeen = new Set()
+          const pushNext = (node) => {
+            if (node && !nextSeen.has(node)) {
+              nextSeen.add(node)
+              nextFrontier.push(node)
+            }
+          }
           for (const cur of frontier) {
             const uCur = unwrapExpression(cur)
             if (ts.isIdentifier(uCur) && componentDefs.has(uCur.text)) {
               for (const aliasDef of componentDefs.get(uCur.text)) {
-                if (!seen.has(aliasDef)) {
+                if (!seen.has(aliasDef) && !stepSeen.has(aliasDef)) {
+                  stepSeen.add(aliasDef)
                   frontier.push(aliasDef)
                 }
               }
@@ -4246,7 +4255,7 @@ function scan(file, text) {
                 const idx = Number(step)
                 const exp = expandArrayElements(uCur.elements, [])
                 if (exp.hasDynamic) return true
-                if (exp.elements[idx]) nextFrontier.push(exp.elements[idx])
+                if (exp.elements[idx]) pushNext(exp.elements[idx])
               } else {
                 for (const el of uCur.elements) {
                   if (ts.isSpreadElement(el) || exprContainsCallable(el)) return true
@@ -4254,14 +4263,14 @@ function scan(file, text) {
               }
             } else if (step !== undefined) {
               const mem = resolveStaticMemberOnDef(uCur, step)
-              if (mem) nextFrontier.push(mem)
+              if (mem) pushNext(mem)
             } else if (exprContainsCallable(uCur)) {
               return true
             }
           }
           if (stepIdx === 0 && step !== undefined) {
             for (const rhs of staticMemberDefs.get(`${root.text}.${step}`) ?? []) {
-              nextFrontier.push(rhs)
+              pushNext(rhs)
             }
           }
           frontier = nextFrontier
@@ -5791,11 +5800,39 @@ function scan(file, text) {
           inspectExportedNode(target, false, expName, false)
         }
       } else {
-        for (const target of targets) {
+        const inspectLowercaseExportTarget = (target, seenTargets = new Set()) => {
           const uT = unwrapExpression(target)
+          if (!uT || seenTargets.has(uT)) return
+          seenTargets.add(uT)
           if (ts.isObjectLiteralExpression(uT) || ts.isArrayLiteralExpression(uT)) {
             inspectExportedNode(uT, false, expName, true)
+            return
           }
+          if (ts.isIdentifier(uT)) {
+            for (const def of componentDefs.get(uT.text) ?? []) {
+              inspectLowercaseExportTarget(def, seenTargets)
+            }
+            return
+          }
+          if (ts.isConditionalExpression(uT)) {
+            inspectLowercaseExportTarget(uT.whenTrue, seenTargets)
+            inspectLowercaseExportTarget(uT.whenFalse, seenTargets)
+            return
+          }
+          if (ts.isBinaryExpression(uT)) {
+            const op = uT.operatorToken.kind
+            if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+              inspectLowercaseExportTarget(uT.right, seenTargets)
+              return
+            }
+            if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
+              inspectLowercaseExportTarget(uT.left, seenTargets)
+              inspectLowercaseExportTarget(uT.right, seenTargets)
+            }
+          }
+        }
+        for (const target of targets) {
+          inspectLowercaseExportTarget(target)
         }
       }
       const memberPrefix = `${localRefName}.`
