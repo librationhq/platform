@@ -125,6 +125,72 @@ try:
 except ImportError:
     _annotationlib = None
 
+try:
+    import typing_extensions as _typing_extensions
+except ImportError:
+    _typing_extensions = None
+
+_TYPE_ALIAS_TYPES: tuple[type, ...] = tuple(
+    dict.fromkeys(
+        t
+        for t in (
+            getattr(typing, "TypeAliasType", None),
+            getattr(_typing_extensions, "TypeAliasType", None) if _typing_extensions is not None else None,
+        )
+        if isinstance(t, type)
+    )
+)
+_NEW_TYPE_TYPES: tuple[type, ...] = tuple(
+    dict.fromkeys(
+        t
+        for t in (
+            getattr(typing, "NewType", None),
+            getattr(_typing_extensions, "NewType", None) if _typing_extensions is not None else None,
+        )
+        if isinstance(t, type)
+    )
+)
+_TYPE_VAR_TYPES: tuple[type, ...] = tuple(
+    dict.fromkeys(
+        t
+        for t in (
+            getattr(typing, "TypeVar", None),
+            getattr(_typing_extensions, "TypeVar", None) if _typing_extensions is not None else None,
+        )
+        if isinstance(t, type)
+    )
+)
+_NO_DEFAULT_SENTINELS: tuple[object, ...] = tuple(
+    s
+    for s in (
+        getattr(typing, "NoDefault", None),
+        getattr(_typing_extensions, "NoDefault", None) if _typing_extensions is not None else None,
+    )
+    if s is not None
+)
+
+
+def _is_typeddict_cls(cls_obj: object) -> bool:
+    return bool(
+        typing.is_typeddict(cls_obj)
+        or (_typing_extensions is not None and _typing_extensions.is_typeddict(cls_obj))
+    )
+
+
+def _typevar_targets(tv: object) -> tuple[object, ...]:
+    """Return non-empty bound, constraints, and default (excluding None/NoDefault) of a `TypeVar`."""
+    out: list[object] = []
+    bound = getattr(tv, "__bound__", None)
+    if bound is not None:
+        out.append(bound)
+    for c in getattr(tv, "__constraints__", None) or ():
+        if c is not None:
+            out.append(c)
+    default = getattr(tv, "__default__", None)
+    if default is not None and not any(default is s for s in _NO_DEFAULT_SENTINELS):
+        out.append(default)
+    return tuple(out)
+
 import fastapi.applications as _fastapi_applications
 import fastapi.routing as _fastapi_routing
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
@@ -647,9 +713,12 @@ def _type_contains_html_response(annotation: object, *, seen: set[int] | None = 
     if ann_id in seen:
         return False
     seen.add(ann_id)
-    type_alias_type = getattr(typing, "TypeAliasType", None)
-    if type_alias_type is not None and isinstance(annotation, type_alias_type):
+    if _TYPE_ALIAS_TYPES and isinstance(annotation, _TYPE_ALIAS_TYPES):
         return _type_contains_html_response(annotation.__value__, seen=seen)
+    if _NEW_TYPE_TYPES and isinstance(annotation, _NEW_TYPE_TYPES):
+        return _type_contains_html_response(annotation.__supertype__, seen=seen)
+    if _TYPE_VAR_TYPES and isinstance(annotation, _TYPE_VAR_TYPES):
+        return any(_type_contains_html_response(sub, seen=seen) for sub in _typevar_targets(annotation))
     if isinstance(annotation, typing.ForwardRef):
         return _type_contains_html_response(annotation.__forward_arg__, seen=seen)
     if isinstance(annotation, str):
@@ -807,9 +876,12 @@ def _annotation_needs_eval(annotation: object, *, seen: set[int] | None = None) 
     if ann_id in seen:
         return False
     seen.add(ann_id)
-    type_alias_type = getattr(typing, "TypeAliasType", None)
-    if type_alias_type is not None and isinstance(annotation, type_alias_type):
+    if _TYPE_ALIAS_TYPES and isinstance(annotation, _TYPE_ALIAS_TYPES):
         return _annotation_needs_eval(annotation.__value__, seen=seen)
+    if _NEW_TYPE_TYPES and isinstance(annotation, _NEW_TYPE_TYPES):
+        return _annotation_needs_eval(annotation.__supertype__, seen=seen)
+    if _TYPE_VAR_TYPES and isinstance(annotation, _TYPE_VAR_TYPES):
+        return any(_annotation_needs_eval(sub, seen=seen) for sub in _typevar_targets(annotation))
     origin = typing.get_origin(annotation)
     if origin is not None:
         if _annotation_needs_eval(origin, seen=seen):
@@ -2473,9 +2545,15 @@ def _unwrap_annotation_types(
     if id(ann) in _seen:
         return ()
     _seen.add(id(ann))
-    type_alias_type = getattr(typing, "TypeAliasType", None)
-    if type_alias_type is not None and isinstance(ann, type_alias_type):
+    if _TYPE_ALIAS_TYPES and isinstance(ann, _TYPE_ALIAS_TYPES):
         return _unwrap_annotation_types(ann.__value__, env, fn_module, _seen=_seen)
+    if _NEW_TYPE_TYPES and isinstance(ann, _NEW_TYPE_TYPES):
+        return _unwrap_annotation_types(ann.__supertype__, env, fn_module, _seen=_seen)
+    if _TYPE_VAR_TYPES and isinstance(ann, _TYPE_VAR_TYPES):
+        found_tv: list[object] = []
+        for sub in _typevar_targets(ann):
+            found_tv.extend(_unwrap_annotation_types(sub, env, fn_module, _seen=_seen))
+        return tuple(c for c in _dedup_objects(found_tv) if isinstance(c, type))
     if isinstance(ann, typing.ForwardRef):
         return _unwrap_annotation_types(ann.__forward_arg__, env, fn_module, _seen=_seen)
     if isinstance(ann, str):
@@ -2537,9 +2615,15 @@ def _iter_annotation_items(
     if ann_id in _seen:
         return
     _seen.add(ann_id)
-    type_alias_type = getattr(typing, "TypeAliasType", None)
-    if type_alias_type is not None and isinstance(ann, type_alias_type):
+    if _TYPE_ALIAS_TYPES and isinstance(ann, _TYPE_ALIAS_TYPES):
         yield from _iter_annotation_items(ann.__value__, env=env, _seen=_seen)
+        return
+    if _NEW_TYPE_TYPES and isinstance(ann, _NEW_TYPE_TYPES):
+        yield from _iter_annotation_items(ann.__supertype__, env=env, _seen=_seen)
+        return
+    if _TYPE_VAR_TYPES and isinstance(ann, _TYPE_VAR_TYPES):
+        for sub in _typevar_targets(ann):
+            yield from _iter_annotation_items(sub, env=env, _seen=_seen)
         return
     if isinstance(ann, typing.ForwardRef):
         yield from _iter_annotation_items(ann.__forward_arg__, env=env, _seen=_seen)
@@ -3027,9 +3111,8 @@ def _extract_param_types(
             ann = hints.get(param.name, param.annotation)
             if _annotation_needs_eval(ann):
                 ann = _eval_param_annotation(ann, target, env)
-            type_alias_type = getattr(typing, "TypeAliasType", None)
             seen_ta: set[int] = set()
-            while type_alias_type is not None and isinstance(ann, type_alias_type) and id(ann) not in seen_ta:
+            while _TYPE_ALIAS_TYPES and isinstance(ann, _TYPE_ALIAS_TYPES) and id(ann) not in seen_ta:
                 seen_ta.add(id(ann))
                 ann = ann.__value__
                 if _annotation_needs_eval(ann):
@@ -3728,7 +3811,7 @@ def _inspect_single_layer(
                     if pyd_disc is not None and not isinstance(pyd_disc, str):
                         ref_entries.append((pyd_disc, None, True))
                     _enqueue_annotation(getattr(pyd_f, "annotation", None))
-            if typing.is_typeddict(cls_obj) or (
+            if _is_typeddict_cls(cls_obj) or (
                 issubclass(cls_obj, tuple) and hasattr(cls_obj, "_fields")
             ):
                 for base in cls_obj.__mro__:
@@ -3736,7 +3819,7 @@ def _inspect_single_layer(
                         continue
                     base_mod_obj = sys.modules.get(getattr(base, "__module__", "") or "")
                     base_ann_env = vars(base_mod_obj) if base_mod_obj is not None else cls_ann_env
-                    for ann_val in _raw_annotations(base).values():
+                    for ann_val in (_raw_annotations(base) or {}).values():
                         _enqueue_annotation(ann_val, ann_env=base_ann_env)
                 nt_defaults = getattr(cls_obj, "_field_defaults", None)
                 if isinstance(nt_defaults, Mapping):
@@ -9865,9 +9948,14 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                 with _restored_routes(api.app):
                     _insert_before_catchall(api.app, APIRoute(path, fn, methods=[method]))
                     obs, viol = html_route_inventory(api.app)
+                    self.assertIn(
+                        (method, path),
+                        obs,
+                        f"{label} missing from R15 observed HTML routes: obs={sorted(obs)} viol={viol}",
+                    )
                     self.assertTrue(
-                        path in obs or bool(viol),
-                        f"{label} escaped R15 census: obs={sorted(obs)} viol={viol}",
+                        bool(viol),
+                        f"{label} escaped R15 violations: obs={sorted(obs)} viol={viol}",
                     )
 
         # Benign Pydantic v2 metadata + safe TypedDict/NamedTuple must yield 0 false positives.
@@ -9884,7 +9972,7 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         with _restored_routes(api.app):
             _insert_before_catchall(api.app, APIRoute("/api/_r15_safe_controls", ep_safe_controls, methods=["POST"]))
             obs_safe, viol_safe = html_route_inventory(api.app)
-            self.assertNotIn("/api/_r15_safe_controls", obs_safe)
+            self.assertNotIn(("POST", "/api/_r15_safe_controls"), obs_safe)
             self.assertEqual(viol_safe, [], viol_safe)
 
         # [P3]: _restored_routes restores app.router.on_shutdown verbatim.
@@ -9896,6 +9984,70 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             api.app.router.on_shutdown.append(_dummy_shutdown)
             self.assertIn(_dummy_shutdown, api.app.router.on_shutdown)
         self.assertEqual(list(api.app.router.on_shutdown), before_shutdown)
+
+    def test_round16_typing_extensions_newtype_and_typevar_annotations(self):
+        """R16 [P1] #1-#2: typing_extensions.TypedDict/TypeAliasType, NewType, and bounded/constrained/defaulted TypeVar."""
+        from fastapi import Body
+
+        def ep_te_td(body: _R16OuterTeTD = Body(...)):
+            return body.td["page"]
+
+        def ep_te_alias(body: _R16OuterTeAlias = Body(...)):
+            return body.page
+
+        def ep_newtype_direct(page: _R16NtAfter = "go"):
+            return page
+
+        def ep_newtype_model(body: _R16OuterNt = Body(...)):
+            return body.page
+
+        def ep_tv_bound(body: _R16BoundBox = Body(...)):
+            return body.item.page
+
+        def ep_tv_constrained(body: _R16ConstrainedBox = Body(...)):
+            return body.item
+
+        def ep_tv_default(body: _R16DefaultedBox = Body(...)):
+            return body.item.page
+
+        repros = (
+            ("typing_extensions.TypedDict", "POST", "/api/_r16_te_td", ep_te_td),
+            ("typing_extensions.TypeAliasType", "POST", "/api/_r16_te_alias", ep_te_alias),
+            ("typing.NewType direct", "GET", "/api/_r16_nt_direct", ep_newtype_direct),
+            ("typing.NewType in BaseModel", "POST", "/api/_r16_nt_model", ep_newtype_model),
+            ("bounded TypeVar Generic BaseModel", "POST", "/api/_r16_tv_bound", ep_tv_bound),
+            ("constrained TypeVar Generic BaseModel", "POST", "/api/_r16_tv_constrained", ep_tv_constrained),
+            ("defaulted TypeVar Generic BaseModel", "POST", "/api/_r16_tv_default", ep_tv_default),
+        )
+        for label, method, path, fn in repros:
+            with self.subTest(r16_repro=label):
+                with _restored_routes(api.app):
+                    _insert_before_catchall(api.app, APIRoute(path, fn, methods=[method]))
+                    obs, viol = html_route_inventory(api.app)
+                    self.assertIn(
+                        (method, path),
+                        obs,
+                        f"{label} missing from R16 observed HTML routes: obs={sorted(obs)} viol={viol}",
+                    )
+                    self.assertTrue(
+                        bool(viol),
+                        f"{label} escaped R16 violations: obs={sorted(obs)} viol={viol}",
+                    )
+
+        # Safe non-HTML controls (NewType, bounded TypeVar, typing_extensions TypedDict & TypeAliasType) -> 0 FP.
+        def ep_r16_safe(
+            sid: _R16SafeId = 1,
+            box: _R16SafeBox = Body(...),
+            td: _R16SafeTeTD = Body(...),
+            alias_val: _R16SafeTeAlias = "ok",
+        ):
+            return {"sid": sid, "item": box.item, "td": td, "alias": alias_val}
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r16_safe", ep_r16_safe, methods=["POST"]))
+            obs_safe, viol_safe = html_route_inventory(api.app)
+            self.assertNotIn(("POST", "/api/_r16_safe"), obs_safe)
+            self.assertEqual(viol_safe, [], viol_safe)
 
 
 def _r15_to_html(v: typing.Any) -> typing.Any:
@@ -9989,6 +10141,78 @@ class _R15SafeTD(typing.TypedDict):
 class _R15SafeNT(typing.NamedTuple):
     name: typing.Annotated[str, _R15MaxLen(20)]
     count: typing.Annotated[int, _R15Field(gt=0)]
+
+
+_R16TeTypedDict = _typing_extensions.TypedDict if _typing_extensions is not None else typing.TypedDict
+_R16TeTypeAliasType = (
+    _typing_extensions.TypeAliasType if _typing_extensions is not None else typing.TypeAliasType
+)
+_R16TeTypeVar = _typing_extensions.TypeVar if _typing_extensions is not None else typing.TypeVar
+
+
+class _R16HtmlTeTD(_R16TeTypedDict):
+    page: typing.Annotated[typing.Any, _R15AfterValidator(_r15_to_html)]
+
+
+class _R16OuterTeTD(_R15BaseModel):
+    td: _R16HtmlTeTD
+
+
+_R16TeAlias = _R16TeTypeAliasType(
+    "_R16TeAlias",
+    typing.Annotated[typing.Any, _R15AfterValidator(_r15_to_html)],
+)
+
+
+class _R16OuterTeAlias(_R15BaseModel):
+    page: _R16TeAlias
+
+
+_R16NtAfter = typing.NewType(
+    "_R16NtAfter",
+    typing.Annotated[typing.Any, _R15AfterValidator(_r15_to_html)],
+)
+
+
+class _R16OuterNt(_R15BaseModel):
+    page: _R16NtAfter
+
+
+class _R16HtmlBM(_R15BaseModel):
+    page: typing.Annotated[typing.Any, _R15AfterValidator(_r15_to_html)]
+
+
+_R16TBound = typing.TypeVar("_R16TBound", bound=_R16HtmlBM)
+_R16TCon = typing.TypeVar("_R16TCon", _R16HtmlBM, int)
+_R16TDef = _R16TeTypeVar("_R16TDef", default=_R16HtmlBM)
+
+
+class _R16BoundBox(_R15BaseModel, typing.Generic[_R16TBound]):
+    item: _R16TBound
+
+
+class _R16ConstrainedBox(_R15BaseModel, typing.Generic[_R16TCon]):
+    item: _R16TCon
+
+
+class _R16DefaultedBox(_R15BaseModel, typing.Generic[_R16TDef]):
+    item: _R16TDef
+
+
+_R16SafeId = typing.NewType("_R16SafeId", int)
+_R16TSafe = typing.TypeVar("_R16TSafe", bound=int)
+
+
+class _R16SafeBox(_R15BaseModel, typing.Generic[_R16TSafe]):
+    item: _R16TSafe
+
+
+class _R16SafeTeTD(_R16TeTypedDict):
+    name: str
+    count: int
+
+
+_R16SafeTeAlias = _R16TeTypeAliasType("_R16SafeTeAlias", str)
 
 
 class UnbuiltConsoleRouteCensus(_RouteCensusContractMixin, unittest.TestCase):
