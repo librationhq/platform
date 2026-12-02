@@ -23,7 +23,7 @@ _INSTANT = re.compile(
 _ANNOTATION = re.compile(rf"(?:\s+\(\s*({_BASE_ZONE})\s*\)|\s+({_BASE_ZONE}))$", re.I | re.ASCII)
 _BARE_UTC_Z_END = re.compile(r"(?:UTC|Z)$", re.I | re.ASCII)
 _CLOCK_LABEL = re.compile(r"(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
-_QUOTED = r"""(?:"[^"]*"|'[^']*')"""
+_QUOTED = r"""(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')"""
 # Quoted values and complete timestamps are single tokens, including their
 # decimal commas. A closing quote can only close the value that opened it.
 _NAME = r"[a-z_][a-z_0-9]*"
@@ -202,6 +202,13 @@ def _unquote(text):
     return text[1:-1].strip() if re.fullmatch(_QUOTED, text) else text
 
 
+def _strip_quotes(text):
+    text = text.strip()
+    while re.fullmatch(_QUOTED, text):
+        text = text[1:-1].strip()
+    return text
+
+
 def _offset(zone):
     text = zone.upper().removeprefix("UTC").strip().replace("−", "-")
     if text in ("", "Z"):
@@ -287,10 +294,11 @@ class _Receipt:
         claim = _clock(value)
         if claim is None:
             self.partial = True
-        else:
-            instants, invalid = claim
-            self.instants.update(instants)
-            self.invalid |= invalid
+            return False
+        instants, invalid = claim
+        self.instants.update(instants)
+        self.invalid |= invalid
+        return True
 
     def text(self, text, *, clocks_only=False):
         if clocks_only and re.fullmatch(r"""[\s,'"]*""", text):
@@ -359,25 +367,35 @@ class _Receipt:
                 continue
             if not clocks_only and label in _CHANNEL_LABELS:
                 self.channel(_unquote(raw))
+                in_unsupported = False
                 continue
             # A zone annotation belongs to its clock, including a quoted
             # clock or an opaque value bound by an unsupported label.
             orig_raw = raw
-            while i < len(tokens) and (
-                tokens[i][0] == "annotation"
-                or (tokens[i][0] == "word" and tokens[i][1].upper() in ("UTC", "Z")
-                    and (i + 1 == len(tokens)
-                         or tokens[i + 1][0] in ("separator", "key", "opaque_key", "assign", "annotation")
-                         or (tokens[i + 1][0] == "word" and tokens[i + 1][1].lower() in _LABELS)))
-            ):
-                raw += " " + tokens[i][1]
+            while i < len(tokens):
+                tok_kind, tok_raw = tokens[i]
+                nxt = tokens[i + 1] if i + 1 < len(tokens) else None
+                if nxt is not None and nxt[0] == "assign":
+                    break
+                if tok_kind == "annotation":
+                    pass
+                elif tok_kind == "word" and tok_raw.upper() in ("UTC", "Z"):
+                    if nxt is not None and (
+                        (nxt[0] == "other" and nxt[1][:1] in "+−-")
+                        or (nxt[0] == "unknown" and nxt[1].startswith("("))
+                    ):
+                        break
+                else:
+                    break
+                raw += " " + tok_raw
                 i += 1
             if kind in ("other", "unknown", "unclosed"):
                 self.partial = True
                 if clocks_only:
                     in_unsupported = True
             elif label in _CLOCK_LABELS:
-                self.clock(raw)
+                if self.clock(raw) and not clocks_only:
+                    in_unsupported = False
             elif label is not None:
                 self.partial = True
             elif kind == "quoted":
@@ -390,7 +408,7 @@ class _Receipt:
                             self.partial = True
                     else:
                         self.text(inner, clocks_only=clocks_only)
-                elif clocks_only or _CLOCK_LABEL.match(_unquote(orig_raw)):
+                elif clocks_only or _CLOCK_LABEL.match(_strip_quotes(orig_raw)):
                     self.clock(raw)
                 else:
                     self.partial = True

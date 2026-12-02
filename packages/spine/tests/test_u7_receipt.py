@@ -333,6 +333,8 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             ("(\t" * 120 + "UTC")[:256],
             (":=" * 128)[:256],
             ('"' + "a" * 254)[:256],
+            ('"' + '\\"' * 127)[:256],
+            ('"' + "\\" * 255)[:256],
         )
         for sample in adversarial:
             started = time.perf_counter()
@@ -596,6 +598,84 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
         self.assertEqual(
             u7_receipt.recognize(f'{{"received": "{STAMP}, via: , {LATER}"}}', CHANNELS),
             {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+
+    def test_round2_bare_zone_lookahead_sticky_reset_assign_escape_and_nested_quotes(self):
+        # P1 #1: bare UTC/Z attaches before another zone word, JSON object, or second timestamp.
+        self.assertEqual(
+            u7_receipt.recognize("received: 2026-08-14T02:15:00-05:00 UTC Z", CHANNELS),
+            u7_receipt.recognize('received: "2026-08-14T02:15:00-05:00 UTC Z"', CHANNELS),
+        )
+        self.assertEqual(
+            u7_receipt.recognize("received: 2026-08-14T02:15:00-05:00 UTC Z", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize('received: 2026-08-14T02:15:00-05:00 UTC {"channel": "member_sms"}', CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms"],
+             "instants": ["2026-08-14T07:15:00Z"], "invalid": True},
+        )
+        self.assertEqual(
+            u7_receipt.recognize('{"received": "2026-08-14T02:15:00-05:00 UTC 2026-08-14T03:15:00Z"}', CHANNELS),
+            {"coverage": "complete", "channels": [],
+             "instants": ["2026-08-14T03:15:00Z", "2026-08-14T07:15:00Z"], "invalid": True},
+        )
+        self.assertEqual(
+            u7_receipt.recognize('received: "2026-08-14T02:15:00" UTC {"channel": "member_sms"}', CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+        )
+
+        # P1 #2: resetting in_unsupported after a supported label binds a readable value preserves field-order invariance.
+        expected_both = {"coverage": "partial", "channels": ["member_sms"], "instants": [STAMP], "invalid": False}
+        for fwd, rev in (
+            (f'via: member_web, channel: member_sms, {{"received": "{STAMP}"}}',
+             f'{{"received": "{STAMP}"}}, channel: member_sms, via: member_web'),
+            (f'via: member_web, received: {STAMP}, {{"channel": "member_sms"}}',
+             f'{{"channel": "member_sms"}}, received: {STAMP}, via: member_web'),
+            (f'via: member_web, channel: member_sms, "received: {STAMP}"',
+             f'"received: {STAMP}", channel: member_sms, via: member_web'),
+        ):
+            with self.subTest(fwd=fwd):
+                self.assertEqual(u7_receipt.recognize(fwd, CHANNELS), expected_both)
+                self.assertEqual(u7_receipt.recognize(rev, CHANNELS), expected_both)
+        # Unreadable or missing values on supported labels do NOT release an unsupported list.
+        for suppressed in (
+            'via: member_web, {"channel": "member_sms"}',
+            'via: member_sms, channel: (via), {"channel": "member_web"}',
+            'via: member_sms, "received" "channel", {"channel": "member_web"}',
+        ):
+            with self.subTest(suppressed=suppressed):
+                self.assertEqual(u7_receipt.recognize(suppressed, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # P2 #3: space-separated unsupported UTC-hh = / : assignments never steal UTC-hh as a zone conflict.
+        for assign_sep in ("=", ":", ":="):
+            with self.subTest(assign_sep=assign_sep):
+                self.assertEqual(
+                    u7_receipt.recognize(f"received: 2026-08-14T02:15:00-05:00 UTC-04 {assign_sep} member_web", CHANNELS),
+                    {"coverage": "partial", "channels": [],
+                     "instants": ["2026-08-14T07:15:00Z"], "invalid": False},
+                )
+
+        # P2 #4: backslash-escaped quotes inside _QUOTED never terminate an unsupported string early.
+        for escaped in (
+            r'via: "a \", channel: member_web, \""',
+            r"via: 'a \', channel: member_web, \''",
+        ):
+            with self.subTest(escaped=escaped):
+                self.assertEqual(u7_receipt.recognize(escaped, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # P2 #5: nested quotes around a labeled clock + trailing zone match _clock's iterative unquoting.
+        self.assertEqual(
+            u7_receipt.recognize(f'"\'received {STAMP}\'" (UTC-05:00)', CHANNELS),
+            {"coverage": "complete", "channels": [], "instants": [STAMP], "invalid": True},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'"\'{STAMP}\'" (UTC-05:00)', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
         )
 
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
