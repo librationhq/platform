@@ -419,10 +419,12 @@ HUMAN_ACTOR_SITES = {
     # for `INSERT INTO spine.event_staging` literals joins this one.
     "triage/handoff.py": (2, ("emergency_handoff.artifact_ratified",
                               "emergency_handoff.artifact_revoked")),
-    # E10.2 (2026-10-31): the one writer of access seals. ONE mention, the
-    # seat's `{"type": "human", …}`; the export's word is HUMAN (`fold.py`),
-    # the member view MIXED (above).
-    "access.py": (1, ("access.export_generated", "access.member_view")),
+    # E10.2 (2026-10-31): the one writer of access seals. TWO mentions:
+    # `seal()` writes the seat's `{"type": "human", …}`, and `stage()`
+    # checks `actor.get("type") == "human"` when exempting witnessed numeric
+    # seat handles from phone-PII false positives. The export's word is
+    # HUMAN (`fold.py`), the member view MIXED (above).
+    "access.py": (2, ("access.export_generated", "access.member_view")),
     # `api/console_api.py` is ABSENT on purpose: its only mention is inside
     # a DOCSTRING, and an AST scan reads the docstring as one constant whose
     # value is the whole paragraph. Prose about a seal seals nothing.
