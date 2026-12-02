@@ -126,7 +126,7 @@ class InterruptBeforeTheReceipt(unittest.TestCase):
     @unittest.expectedFailure
     def test_an_interrupt_before_the_receipt_leaves_no_owned_container(self):
         """The container the daemon created under this lease's own label is removed with its volume.
-        EXPECTED_FAILURE: db_util reclaims the container that bears this lease's owner label under the worker's name when an interruption left no receipt (#1073 attack, OPEN)
+        EXPECTED_FAILURE: db_util reclaims the container that bears this lease's owner label under the worker's name when an interruption left no receipt (#1536, OPEN from #1073 attack)
         EXPECTED_FAILURE_PATH: packages/spine/tests/db_util.py
         """
         for receipt in ("empty", "absent"):
@@ -140,7 +140,7 @@ class InterruptBeforeTheReceipt(unittest.TestCase):
     @unittest.expectedFailure
     def test_the_next_start_of_the_same_worker_is_not_wedged(self):
         """After the interrupted start, the same checkout and worker start a database again.
-        EXPECTED_FAILURE: db_util reclaims the container that bears this lease's owner label under the worker's name when an interruption left no receipt (#1073 attack, OPEN)
+        EXPECTED_FAILURE: db_util reclaims the container that bears this lease's owner label under the worker's name when an interruption left no receipt (#1536, OPEN from #1073 attack)
         EXPECTED_FAILURE_PATH: packages/spine/tests/db_util.py
         """
         for receipt in ("empty", "absent"):
