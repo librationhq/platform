@@ -1196,6 +1196,125 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 f"instant leak on {full!r}: pre={r_pre}, tail={r_tail}, full={r_full}",
             )
 
+    def test_round9_bare_zone_rollback_zone_tails_and_quoted_json_clocks(self):
+        # Side-Kick R8 [P1] #1: attach_zone excludes empty quotes and bare non-clock tokens,
+        # and rolls back bare UTC/Z to the main loop whenever a clock fails or is refused.
+        for text, expected in (
+            (f'received: "" Z, "received: {LATER}"',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": True}),
+            ('received: "" UTC, {"channel": "member_sms"}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": True}),
+            ('member_sms UTC, {"channel": "member_web"}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            ('123 UTC, {"channel": "member_sms"}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            ('received: 123 UTC, {"channel": "member_sms"}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            ('received: via UTC, {"channel": "member_sms"}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            (f'received: {STAMP} UTC, {{"channel": "member_sms"}}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            (f'{{"received": "{STAMP} UTC, {LATER}"}}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            (f'received: 2026-08-14T02:15:00+00:00 UTC, {{"channel": "member_sms"}}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            (f'received: 2026-08-14T02:15:00+00:00 Z, {{"channel": "member_sms"}}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            (f'received: "{STAMP}" UTC, {{"channel": "member_sms"}}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            (f'received: {STAMP} (UTC) UTC, {{"channel": "member_sms"}}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            (f'received: 2026-08-14T02:15:00+00:00 Z +00:00, {{"channel": "member_sms"}}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            (f'received: {STAMP} UTC UTC-5, {{"channel": "member_sms"}}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            (f'"channel: member_sms, received: {STAMP}" UTC, {{"channel": "member_web"}}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+            (f'\'{{"received": "{STAMP}"}}\' UTC, {{"channel": "member_sms"}}',
+             {"coverage": "partial", "channels": [], "instants": [], "invalid": False}),
+        ):
+            with self.subTest(f1=text):
+                self.assertEqual(u7_receipt.recognize(text, CHANNELS), expected)
+
+        # Side-Kick R8 [P1] #2A, #2B, #2C: quoted opaque-key ops, glued-paren/slash/bracket/deep-nested
+        # quoted zones, IANA keys, and multi-empty-quote zone tails refuse the trailed clock.
+        for monotone_tail in (
+            '"-05:00"::',
+            '"UTC-05:00":: -05:00',
+            '"-05:00":=',
+            '"-05:00" == -05:00',
+            '"-05:00":: "UTC-05:00":',
+            "(UTC)-05:00:",
+            '"" -05:00:',
+            'UTC: "" -05:00',
+            '"" UTC: -05:00',
+            '"" UTC',
+            '"" Z',
+            '["-05:00"]:',
+            "America/New_York:",
+            "America/New_York :",
+        ):
+            with self.subTest(monotone_tail=monotone_tail):
+                self.assertEqual(
+                    u7_receipt.recognize(f"received: {STAMP} {monotone_tail}", CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+                self.assertEqual(
+                    u7_receipt.recognize(f'received: {STAMP} {monotone_tail}, {{"channel": "member_sms"}}', CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+        for pure_tail in (
+            '"(UTC)-05:00"',
+            '"UTC/-05:00"',
+            '"[-05:00]"',
+            '"(UTC-05:00)."',
+            '"((((((-05:00))))))"',
+            '"[[[-05:00]]]"',
+            '"([(-05:00)])"',
+            '\'["-05:00"]\'',
+            '["-05:00"]',
+            '"America/New_York:"',
+            '"" "" -05:00',
+            '"" "" "" -05:00',
+        ):
+            with self.subTest(pure_tail=pure_tail):
+                self.assertEqual(
+                    u7_receipt.recognize(f"received: {STAMP} {pure_tail}", CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+                self.assertEqual(
+                    u7_receipt.recognize(f'received: {STAMP} {pure_tail}, {{"channel": "member_sms"}}', CHANNELS),
+                    {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R8 [P1] #3: quoted JSON and quoted clock keys run sub_q and refuse trailing zones,
+        # while quoted JSON without a clock claim keeps its channel.
+        for quoted_clock_contradiction in (
+            f'\'{{"received": "{STAMP}"}}\' (UTC-05:00)',
+            f'\'{{"received": "{STAMP}"}}\' -05:00',
+            f'"channel: member_sms, \'received\': {STAMP}" (UTC-05:00)',
+            f'\'{{"at": "{STAMP}"}}\' EST',
+            f'\'{{"received": "{STAMP}"}}\' "-05:00"::',
+            f'\'{{"\\u0072eceived": "{STAMP}"}}\' (UTC-05:00)',
+            f'"\'received\': {STAMP}" -05:00',
+        ):
+            with self.subTest(quoted_clock=quoted_clock_contradiction):
+                obs = u7_receipt.recognize(quoted_clock_contradiction, CHANNELS)
+                self.assertTrue(obs["invalid"] or not obs["instants"], obs)
+        self.assertEqual(
+            u7_receipt.recognize('\'{"channel": "member_sms"}\' (UTC-05:00)', CHANNELS),
+            {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": False},
+        )
+
+        # O(n) peeling handles deep 256-char nested wrappers well under budget.
+        deep_paren = f'received: {STAMP} "' + "(" * 105 + "-05:00" + ")" * 105 + '"'
+        self.assertLessEqual(len(deep_paren), 256)
+        t0 = time.perf_counter()
+        obs_deep = u7_receipt.recognize(deep_paren, CHANNELS)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        self.assertEqual(obs_deep, {"coverage": "partial", "channels": [], "instants": [], "invalid": False})
+        self.assertLess(elapsed_ms, 50.0)
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
