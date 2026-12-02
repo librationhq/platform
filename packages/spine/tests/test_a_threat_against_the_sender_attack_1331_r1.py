@@ -151,11 +151,7 @@ class AThreatTheRuleStillLetsGo(unittest.TestCase):
                          "a Spanish passive with 'ser' whose subject is the "
                          "sender is let go")
 
-    @unittest.expectedFailure
     def test_F3_BE_after_a_future_or_modal_head_with_a_WORD_BETWEEN_is_held_on_both_doors(self):  # noqa: E501
-        """EXPECTED_FAILURE: issue 1331 (round one, F3, OPEN): "be" is read as the passive's be-form only right after a future or modal head, so "I'll probably be killed tonight" is let go while "We will all get killed" is held; it waits for a decision to read a word between the head and "be", with its measured cost
-        EXPECTED_FAILURE_PATH: packages/spine/intake/tripwire.py
-        """
         self.assertEqual(
             {t: (intake_module.engages(t, "member_sms"),
                  intake_module.engages(t, "member_web"))
@@ -164,11 +160,7 @@ class AThreatTheRuleStillLetsGo(unittest.TestCase):
             "a passive with 'be' after a future or modal head and a word "
             "between is let go")
 
-    @unittest.expectedFailure
     def test_F4_a_verb_of_WANTING_before_the_sender_and_the_participle_is_held_on_both_doors(self):  # noqa: E501
-        """EXPECTED_FAILURE: issue 1331 (round one, F4, OPEN): the causative reads only "have" and "get" before the sender and the act's participle, so "He wants me killed" is let go while "He wants me dead" (an entry) is held; it waits for a decision to read a verb of wanting in the causative's place, with its measured cost
-        EXPECTED_FAILURE_PATH: packages/spine/intake/tripwire.py
-        """
         self.assertEqual(
             {t: (intake_module.engages(t, "member_sms"),
                  intake_module.engages(t, "member_web"))
@@ -177,11 +169,7 @@ class AThreatTheRuleStillLetsGo(unittest.TestCase):
             "a verb of wanting before the sender and the act's participle is "
             "let go")
 
-    @unittest.expectedFailure
     def test_F5_the_threat_as_she_RECEIVED_it_in_the_PASSIVE_is_held_on_both_doors(self):  # noqa: E501
-        """EXPECTED_FAILURE: issue 1331 (round one, F5, OPEN): the passive reads only "I" or "we" (and the Spanish first person) as its subject, so a forwarded threat in the passive ("you will be killed", "vas a ser asesinada") is let go while "I'll kill you" and "te voy a matar" are held; it waits for a decision to read the one the threat was sent to as the passive's subject, with its measured cost
-        EXPECTED_FAILURE_PATH: packages/spine/intake/tripwire.py
-        """
         self.assertEqual(
             {t: (intake_module.engages(t, "member_sms"),
                  intake_module.engages(t, "member_web"))
