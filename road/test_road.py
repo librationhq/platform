@@ -866,6 +866,43 @@ class WhoIsAsked(unittest.TestCase):
                 self.assertEqual(got, SAF)
                 self.assertNotIn("approval", out["reasons"])
 
+    def test_the_rulings_file_asks_for_the_founder_alone_and_never_for_an_approvers_status(self):
+        """His answer 20 of 1 December 2026 (APPROVAL.md, item 5; the law, section 9): a change to `PRODUCT_RULINGS.md`
+        waits for his own approval and is never approved by an agent. Alone, in any letter case, it asks for the founder
+        and for nothing an agent can give: no approver's status. Beside other paths it asks for him as well, and the
+        change still asks for whatever its other paths need, an approver's status for his other words included."""
+        for path in ("PRODUCT_RULINGS.md", "product_rulings.md", "Product_Rulings.MD"):
+            with self.subTest(path=path):
+                got, out = self.asked(path)
+                self.assertEqual(got, F)
+                self.assertEqual(out["classes"], {"WALL-LAW": 1})
+                self.assertEqual(out["reasons"], {"founder": [path]})
+                self.assertEqual(out["line"], "1 changed paths (WALL-LAW 1): needs the fast checks and founder")
+        for paths, want in ((("PRODUCT_RULINGS.md", "docs/notes.md"), F),
+                            (("PRODUCT_RULINGS.md", "packages/spine/x.py"), SAF),
+                            (("PRODUCT_RULINGS.md", "road/tier.py"), SAF),
+                            (("PRODUCT_RULINGS.md", "PROMPTS_RATIFICATION.md"), ("suite", "founder", "approval")),
+                            (("PRODUCT_RULINGS.md", "evals/run_evals.py"), SAFP),
+                            (("PRODUCT_RULINGS.md", T + "test_policy_floors.py"), SAFP)):
+            with self.subTest(paths=paths):
+                got, out = self.asked(*paths)
+                self.assertEqual(got, want)
+                self.assertEqual(out["reasons"]["founder"][0], "PRODUCT_RULINGS.md")
+                self.assertNotIn("PRODUCT_RULINGS.md", out["reasons"].get("approval", []))
+                self.assertEqual(out["reasons"].get("approval", []), [p for p in paths[1:] if "approval" in want])
+
+    def test_the_code_owner_file_owns_the_rulings_file(self):
+        """GitHub asks him through the code-owner file: its line for the rulings file is the generator's, and git's own
+        matcher, in exact letter case, finds the file owned (a twin in another case is the twin guard's: unseen)."""
+        import codeowners
+        with open(os.path.join(os.path.dirname(HERE), ".github", "CODEOWNERS"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertEqual(text, codeowners.render(M))
+        self.assertIn("/PRODUCT_RULINGS.md", [l.split()[0] for l in text.splitlines() if l and not l.startswith("#")])
+        self.assertEqual(owned_by_codeowners(["PRODUCT_RULINGS.md", "docs/PRODUCT_RULINGS.md"]),
+                         {"PRODUCT_RULINGS.md": True, "docs/PRODUCT_RULINGS.md": False})
+        self.assertEqual(codeowners.unseen(["PRODUCT_RULINGS.md", "product_rulings.md"], M), ["product_rulings.md"])
+
     def test_a_rule_file_and_a_handed_over_path_together_ask_for_all_four(self):
         got, out = self.asked("road/tier.py", "evals/run_evals.py")
         self.assertEqual(got, SAFP)

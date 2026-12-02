@@ -3946,6 +3946,79 @@ class TheHarness(RoadRun):
                 getattr(self, probe)()
 
 
+class TheRulingsFileOnTheRoad(RoadRun):
+    """His answer 20 of 1 December 2026 (APPROVAL.md, item 5): a change to `PRODUCT_RULINGS.md` waits for the founder's
+    own approval and is never approved by an agent. A change shaped like pull request 1545 (that file alone, lines
+    appended) is driven through road.yml's own steps (RoadRun), then through road/landing_guard.py `land` over what those
+    jobs concluded: the tier names the founder, whom GitHub asks through the code-owner file (road/test_road.py holds that
+    the file owns this path); the `approval` job is skipped; `road` passes with no approver's status on the head; the guard
+    reads none. What no test in this tree can show: that GitHub requires his review before the merge (the branch rule
+    "require review from code owners": the law, section 2, the settings). `road` never reads whether he approved."""
+    RULINGS = "".join(f"ruling {i}, word for word\n" for i in range(1, 31))
+    APPENDED = "\nruling 31 of a later sitting, appended\n"
+
+    def rulings_change(self, also=None):
+        """Main holds the rulings file; the pull request, cut from main's tip, appends lines to it (and writes `also`)."""
+        commit(self.work, "the rulings (#3)", **{"PRODUCT_RULINGS.md": self.RULINGS})
+        return self.pull(parent=git(self.work, "rev-parse", "main"),
+                         files={"PRODUCT_RULINGS.md": self.RULINGS + self.APPENDED, **(also or {})})
+
+    def landing(self, head, r, statuses=None):
+        """road/landing_guard.py `land`, as a process with no `gh`, over the `road` check run that run `r` made (its jobs'
+        conclusions as GitHub records them: a job that did not run is `skipped`). -> (exit code, what it printed)"""
+        jobs = [{"name": j, "conclusion": r.jobs[j][0] if j in r.jobs else "skipped"} for j in ("tier", "attack", "approval", "road")]
+        runs = [{"name": "road", "app": "github-actions", "started_at": LandingGuard.at(130), "completed_at": LandingGuard.at(190),
+                 "conclusion": r.jobs["road"][0],
+                 "run": {"path": ".github/workflows/road.yml", "event": "pull_request_target", "created_at": LandingGuard.at(60),
+                         "run_attempt": 1, "jobs": jobs}}]
+        args = [sys.executable, "-I", "-B", os.path.join(HERE, "landing_guard.py"), "land", "--repo", "o/r", "--head", head,
+                "--squash-time", LandingGuard.SQUASH, "--author", "the-maker", "--runs", put(self.dir, "runs.json", json.dumps(runs))]
+        if statuses is not None:
+            args += ["--statuses", put(self.dir, "statuses.json", json.dumps(statuses))]
+        done = subprocess.run(args, capture_output=True, text=True, env=dict(os.environ, PATH=""))  # no gh: files only
+        return done.returncode, done.stdout + done.stderr
+
+    def test_a_change_shaped_like_1545_asks_for_the_founder_skips_the_approval_and_the_guard_reads_no_status(self):
+        head = self.rulings_change()
+        for name, served in (("no status on the head", []),
+                             ("an approver's refusal on the head", [approval("failure", "refused", "approver-bot", head)])):
+            with self.subTest(name):
+                self.serve(head, statuses={head: served})
+                r = self.road("pull_request_target", self.pr(head))
+                result, outputs, summary, log = r.jobs["tier"]
+                self.assertEqual(result, "success", log)
+                self.assertEqual({k: outputs[k] for k in ("suite", "attack", "founder", "approval", "run_attack", "run_approval")},
+                                 {"suite": "false", "attack": "false", "founder": "true", "approval": "false",
+                                  "run_attack": "false", "run_approval": "false"})
+                self.assertIn("1 changed paths (WALL-LAW 1): needs the fast checks and founder", summary)
+                self.assertEqual(list(r.jobs), ["tier", "road"])                # the attack and the approval: skipped
+                self.assertEqual(r.jobs["road"][0], "success", r.jobs["road"][3])
+                code, said = self.landing(head, r)                              # no statuses given, and no gh to read them
+                self.assertEqual(code, 0, said)
+                self.assertEqual(said.splitlines()[0], "LAND")
+                self.assertIn("approval: the new road's \\x60approval\\x60 job was skipped (the tier asked for none): none needed",
+                              said.splitlines())                                # (a backtick is printed as its escape)
+
+    def test_beside_his_other_words_the_approval_is_still_asked_for_them(self):
+        """A mixed change: the rulings file and PROMPTS_RATIFICATION.md (his words as implemented, an approver's). The
+        founder is asked for the one, an approver's status for the other; without it `road` fails and the guard holds."""
+        head = self.rulings_change(also={"PROMPTS_RATIFICATION.md": "a sentence of his\n"})
+        self.serve(head, statuses={head: []})
+        r = self.road("pull_request_target", self.pr(head))
+        outputs = r.jobs["tier"][1]
+        self.assertEqual((outputs["founder"], outputs["approval"], outputs["run_approval"]), ("true", "true", "true"))
+        self.assertEqual(r.jobs["approval"][0], "failure", r.jobs["approval"][3])
+        self.assertEqual(r.jobs["road"][0], "failure")
+        self.assertEqual(self.landing(head, r, [])[0], 1)
+        granted = [approval("success", "approved", "approver-bot", head)]
+        self.serve(head, statuses={head: granted})
+        r = self.road("pull_request_target", self.pr(head))
+        self.assertEqual((r.jobs["approval"][0], r.jobs["road"][0]), ("success", "success"), r.jobs["approval"][3])
+        code, said = self.landing(head, r, granted)
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("none needed", said)
+
+
 class Weekly(unittest.TestCase):
     """The page counts deferred tests from merged source and still replays saved input offline."""
 
