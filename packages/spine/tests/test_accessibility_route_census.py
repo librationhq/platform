@@ -69,6 +69,7 @@ import functools
 import importlib
 import importlib.util
 import inspect
+import os
 import pathlib
 import re
 import shutil
@@ -78,7 +79,7 @@ import textwrap
 import types
 import typing
 import unittest
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from urllib.parse import unquote
@@ -97,6 +98,7 @@ from fastapi.responses import (
     FileResponse,
     HTMLResponse,
     JSONResponse,
+    PlainTextResponse,
     RedirectResponse,
     Response,
     StreamingResponse,
@@ -247,6 +249,12 @@ _ALLOWED_BUILTIN_RESPONSE_CLASSES: frozenset[type[Response]] = frozenset({
     Response,
     JSONResponse,
     RedirectResponse,
+    StreamingResponse,
+    FileResponse,
+})
+
+_UNPINNED_RESPONSE_VALUE_CLASSES: frozenset[type[Response]] = frozenset({
+    Response,
     StreamingResponse,
     FileResponse,
 })
@@ -620,6 +628,8 @@ class _ParsedCallableSyntax:
     return_nodes: tuple[ast.Return, ...]
     referenced_root_names: frozenset[str]
     has_attr_nodes: bool
+    param_ann_node_ids: frozenset[int]
+    call_func_node_ids: frozenset[int]
 
 
 def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
@@ -652,8 +662,22 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
     assign_stmt_nodes: list[ast.Assign | ast.AnnAssign | ast.AugAssign] = []
     referenced_root_names: set[str] = set()
     has_attr_nodes = False
+    param_ann_node_ids: set[int] = set()
+    call_func_node_ids: set[int] = set()
 
     for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            fn_a = node.args
+            for arg_node in (
+                *fn_a.posonlyargs,
+                *fn_a.args,
+                *fn_a.kwonlyargs,
+                *((fn_a.vararg,) if fn_a.vararg is not None else ()),
+                *((fn_a.kwarg,) if fn_a.kwarg is not None else ()),
+            ):
+                if arg_node.annotation is not None:
+                    for sub_ann in ast.walk(arg_node.annotation):
+                        param_ann_node_ids.add(id(sub_ann))
         if isinstance(node, ast.Name):
             name_and_attr_nodes.append(node)
             referenced_root_names.add(node.id)
@@ -719,6 +743,7 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                     mutated_names.add(tgt.value.id)
         elif isinstance(node, ast.Call):
             call_nodes.append(node)
+            call_func_node_ids.add(id(node.func))
             if (
                 isinstance(node.func, ast.Attribute)
                 and node.func.attr in _CONTAINER_MUTATION_METHODS
@@ -797,6 +822,8 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
         return_nodes=tuple(return_nodes),
         referenced_root_names=frozenset(referenced_root_names),
         has_attr_nodes=has_attr_nodes,
+        param_ann_node_ids=frozenset(param_ann_node_ids),
+        call_func_node_ids=frozenset(call_func_node_ids),
     )
 
 
@@ -1357,12 +1384,48 @@ def _call_carries_nonempty_content(
     p_kw = partial_keywords or {}
     if partial_args:
         return partial_args[0] not in (None, "", b"")
+    # Call-site keyword `content=...` overrides `partial_keywords["content"]` in Python.
+    for kw in reversed(call_keywords):
+        if kw.arg == "content":
+            return not _is_static_empty_content(kw.value, env, local_ast)
     if "content" in p_kw:
         return p_kw["content"] not in (None, "", b"")
-    content_present, content_expr = _extract_call_arg(call_args, call_keywords, "content", 0)
+    content_present, content_expr = _extract_call_arg(call_args, [], "content", 0)
     if not content_present or content_expr is None:
         return False
     return not _is_static_empty_content(content_expr, env, local_ast)
+
+
+def _partial_wraps_unpinned_response(
+    p_base: object,
+    p_args: tuple[object, ...],
+    p_kw: dict[str, object],
+) -> bool:
+    """Fail closed on referenced `functools.partial` wrapping HTML-capable or unpinned `Response` classes."""
+    if not (isinstance(p_base, type) and issubclass(p_base, (Response, StarletteHTTPException))):
+        return False
+    if issubclass(p_base, Response) and p_base not in _ALLOWED_BUILTIN_RESPONSE_CLASSES:
+        return True
+    if issubclass(p_base, StarletteHTTPException) and p_base not in _ALLOWED_BUILTIN_HTTP_EXCEPTION_CLASSES:
+        return True
+    if p_base in _UNPINNED_RESPONSE_VALUE_CLASSES:
+        _, media_pos = _response_param_positions(p_base, p_base.__name__)
+        p_mt_present = False
+        p_mt_val: object = None
+        if "media_type" in p_kw:
+            p_mt_present = True
+            p_mt_val = p_kw["media_type"]
+        elif media_pos is not None and media_pos < len(p_args):
+            p_mt_present = True
+            p_mt_val = p_args[media_pos]
+        if (
+            not p_mt_present
+            or not isinstance(p_mt_val, str)
+            or not p_mt_val.strip()
+            or _is_broad_or_html_media(p_mt_val)
+        ):
+            return True
+    return False
 
 
 def _check_response_call(
@@ -1483,16 +1546,18 @@ def _check_response_call(
             ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
             if not ok_mt or _is_broad_or_html_media(mt_val):
                 return True
-            if carries_content and not cls_has_safe_default_mt and (
-                not isinstance(mt_val, str) or not mt_val.strip()
-            ):
+            # Explicit blank `media_type=""` overrides even a safe class default (e.g. JSONResponse)
+            # in Starlette `Response.__init__`, omitting `Content-Type` and allowing MIME sniffing.
+            if isinstance(mt_val, str) and not mt_val.strip():
+                return True
+            if carries_content and not cls_has_safe_default_mt and not isinstance(mt_val, str):
                 return True
         elif p_mt_present:
-            if p_mt_val is not None and (not isinstance(p_mt_val, str) or _is_broad_or_html_media(p_mt_val)):
-                return True
-            if carries_content and not cls_has_safe_default_mt and (
-                not isinstance(p_mt_val, str) or not p_mt_val.strip()
+            if p_mt_val is not None and (
+                not isinstance(p_mt_val, str) or not p_mt_val.strip() or _is_broad_or_html_media(p_mt_val)
             ):
+                return True
+            if carries_content and not cls_has_safe_default_mt and p_mt_val is None:
                 return True
         elif carries_content and not cls_has_safe_default_mt:
             # A Response/StreamingResponse carrying a body with no media_type emits no
@@ -1649,9 +1714,16 @@ def _cell_value(cell: object) -> object:
         return _MISSING
 
 
+def _is_non_env_mapping(obj: object) -> bool:
+    return isinstance(obj, Mapping) and not isinstance(obj, os._Environ)
+
+
 def _container_snapshot(obj: object) -> object:
-    if isinstance(obj, dict):
-        return ("dict", tuple((id(k), id(v)) for k, v in obj.items()))
+    if _is_non_env_mapping(obj):
+        try:
+            return ("mapping", tuple((id(k), id(v)) for k, v in obj.items()))
+        except Exception:  # noqa: BLE001
+            return None
     if isinstance(obj, list):
         return ("list", tuple(id(x) for x in obj))
     if isinstance(obj, set):
@@ -1898,7 +1970,7 @@ def _resolve_receiver_owner(
 
 
 def _iter_referenced_objects(root: object, *, max_depth: int = 4) -> Iterator[object]:
-    """Yield `root` plus any values held in dict/list/tuple/set/frozenset/partial containers."""
+    """Yield `root` plus any values held in Mapping/list/tuple/set/frozenset/partial containers."""
     seen: set[int] = set()
     stack: list[tuple[object, int]] = [(root, 0)]
     while stack:
@@ -1910,13 +1982,22 @@ def _iter_referenced_objects(root: object, *, max_depth: int = 4) -> Iterator[ob
         if depth >= max_depth:
             continue
         if isinstance(obj, functools.partial):
-            stack.append((obj.func, depth + 1))
+            p_base, _, _ = _unwrap_runtime_partial(obj)
+            # `Response`/`StarletteHTTPException` partials are audited directly with their
+            # bound args/keywords so pinned safe partials (e.g. `media_type="application/json"`)
+            # do not false-positive when walking `obj.func`.
+            if not (isinstance(p_base, type) and issubclass(p_base, (Response, StarletteHTTPException))):
+                stack.append((obj.func, depth + 1))
             for arg in obj.args or ():
                 stack.append((arg, depth + 1))
             for val in (obj.keywords or {}).values():
                 stack.append((val, depth + 1))
-        elif isinstance(obj, dict):
-            for k, v in obj.items():
+        elif _is_non_env_mapping(obj):
+            try:
+                items = tuple(obj.items())
+            except Exception:  # noqa: BLE001
+                items = ()
+            for k, v in items:
                 stack.append((v, depth + 1))
                 if callable(k):
                     stack.append((k, depth + 1))
@@ -2014,17 +2095,20 @@ def _inspect_single_layer(
             except ValueError:
                 pass
 
-        referenced_callables: list[object] = []
-        referenced_seen: set[int] = set()
-        checked_ref_ids: set[int] = set()
+        referenced_callables: list[tuple[object, object | None]] = []
+        referenced_seen: set[tuple[int, int]] = set()
+        checked_ref_keys: set[tuple[int, int, bool]] = set()
+        ref_entries: list[tuple[object, object | None, bool]] = []
 
-        # 0. Flag any direct reference to `HTMLResponse`, pre-constructed HTML-capable
-        #    `Response` / `HTTPException` runtime constants, or container tables holding
+        # 0. Flag any direct reference to HTML-capable / unpinned `Response` or `HTTPException`
+        #    classes, pre-constructed HTML-capable runtime constants, unpinned `functools.partial`,
+        #    default-bound helpers/objects, or container tables (`Mapping`/list/tuple/set) holding
         #    HTML responses / first-party helper callables anywhere in the AST (covering
-        #    threadpool arguments, table lookups, and callables returned by dependencies).
+        #    threadpool arguments, table lookups, default args, and callables returned by dependencies).
         for node in syntax.name_and_attr_nodes:
             ref_raw = node.attr if isinstance(node, ast.Attribute) else node.id
             ref_canon = local_import_names.get(ref_raw, ref_raw)
+            ref_owner: object | None = None
             ref_obj = _resolve_ast_target(node, env, attr_log=attr_log)
             if ref_obj is None and isinstance(node, ast.Attribute):
                 ref_owner = _resolve_receiver_owner(
@@ -2037,51 +2121,99 @@ def _inspect_single_layer(
                         attr_log.append((ref_owner, node.attr, val))
                     if val is not _MISSING:
                         ref_obj = val
-            if ref_canon == "HTMLResponse":
+            elif ref_obj is not None and isinstance(node, ast.Attribute) and inspect.isfunction(ref_obj):
+                base_owner = _resolve_ast_target(node.value, env, attr_log=attr_log)
+                if isinstance(base_owner, type):
+                    ref_owner = base_owner
+            if ref_canon in {"HTMLResponse", "PlainTextResponse"}:
                 if memo is not None:
                     memo[visit_key] = True
                 return (True, None, False)
-            if ref_obj is not None and id(ref_obj) not in checked_ref_ids:
-                checked_ref_ids.add(id(ref_obj))
-                for item in _iter_referenced_objects(ref_obj):
-                    if witness_ok and isinstance(item, (dict, list, set)) and id(item) not in container_seen:
-                        container_seen.add(id(item))
-                        container_deps.append((item, _container_snapshot(item)))
-                    if (
-                        (isinstance(item, type) and issubclass(item, HTMLResponse))
-                        or _runtime_instance_implies_html(item)
-                    ):
+            if ref_obj is not None:
+                is_value_ref = (
+                    id(node) not in syntax.param_ann_node_ids
+                    and id(node) not in syntax.call_func_node_ids
+                )
+                ref_entries.append((ref_obj, ref_owner, is_value_ref))
+
+        for d_val in getattr(target, "__defaults__", None) or ():
+            if d_val is not None:
+                ref_entries.append((d_val, None, True))
+        for d_val in (getattr(target, "__kwdefaults__", None) or {}).values():
+            if d_val is not None:
+                ref_entries.append((d_val, None, True))
+
+        for ref_obj, ref_owner, is_value_ref in ref_entries:
+            ref_key = (id(ref_obj), id(ref_owner) if ref_owner is not None else 0, is_value_ref)
+            if ref_key in checked_ref_keys:
+                continue
+            checked_ref_keys.add(ref_key)
+            for item in _iter_referenced_objects(ref_obj):
+                if (
+                    witness_ok
+                    and (_is_non_env_mapping(item) or isinstance(item, (list, set)))
+                    and id(item) not in container_seen
+                ):
+                    container_seen.add(id(item))
+                    container_deps.append((item, _container_snapshot(item)))
+                if (
+                    (
+                        isinstance(item, type)
+                        and (
+                            (issubclass(item, Response) and item not in _ALLOWED_BUILTIN_RESPONSE_CLASSES)
+                            or (
+                                issubclass(item, StarletteHTTPException)
+                                and item not in _ALLOWED_BUILTIN_HTTP_EXCEPTION_CLASSES
+                            )
+                        )
+                    )
+                    or _runtime_instance_implies_html(item)
+                ):
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+                if (
+                    isinstance(item, type)
+                    and item in _UNPINNED_RESPONSE_VALUE_CLASSES
+                    and (item is not ref_obj or is_value_ref)
+                ):
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+                if isinstance(item, functools.partial):
+                    p_base, p_args, p_kw = _unwrap_runtime_partial(item)
+                    if _partial_bindings_imply_html(p_args, p_kw):
                         if memo is not None:
                             memo[visit_key] = True
                         return (True, None, False)
-                    if isinstance(item, functools.partial):
-                        p_base, p_args, p_kw = _unwrap_runtime_partial(item)
-                        if _partial_bindings_imply_html(p_args, p_kw):
+                    if _partial_wraps_unpinned_response(p_base, p_args, p_kw):
+                        if memo is not None:
+                            memo[visit_key] = True
+                        return (True, None, False)
+                    if isinstance(p_base, type) and issubclass(p_base, (Response, StarletteHTTPException)):
+                        if _check_response_call(
+                            p_base,
+                            p_base.__name__,
+                            [],
+                            [],
+                            env,
+                            local_ast,
+                            partial_args=p_args,
+                            partial_keywords=p_kw,
+                        ):
                             if memo is not None:
                                 memo[visit_key] = True
                             return (True, None, False)
-                        if isinstance(p_base, type) and issubclass(p_base, (Response, StarletteHTTPException)):
-                            if _check_response_call(
-                                p_base,
-                                p_base.__name__,
-                                [],
-                                [],
-                                env,
-                                local_ast,
-                                partial_args=p_args,
-                                partial_keywords=p_kw,
-                            ):
-                                if memo is not None:
-                                    memo[visit_key] = True
-                                return (True, None, False)
-                    if (
-                        callable(item)
-                        and not isinstance(item, type)
-                        and not inspect.isbuiltin(item)
-                        and id(item) not in referenced_seen
-                    ):
-                        referenced_seen.add(id(item))
-                        referenced_callables.append(item)
+                if (
+                    callable(item)
+                    and not isinstance(item, type)
+                    and not inspect.isbuiltin(item)
+                ):
+                    item_owner = ref_owner if item is ref_obj else None
+                    rc_key = (id(item), id(item_owner) if item_owner is not None else 0)
+                    if rc_key not in referenced_seen:
+                        referenced_seen.add(rc_key)
+                        referenced_callables.append((item, item_owner))
 
         for node in syntax.call_nodes:
             # 2. Detect dynamic `setattr` mutating response/header attributes.
@@ -2300,8 +2432,8 @@ def _inspect_single_layer(
 
         # Inspect every first-party / same-module / closure callable referenced anywhere in the
         # body (e.g., passed to `run_in_threadpool(render, ...)`, returned by a `Depends(...)`
-        # factory, or stored in a module/local dict/list/tuple/set table).
-        for ref_fn in referenced_callables:
+        # factory, default-bound, or stored in a module/local Mapping/list/tuple/set table).
+        for ref_fn, item_owner in referenced_callables:
             base_ref = ref_fn.func if isinstance(ref_fn, functools.partial) else ref_fn
             if _endpoint_annotation_declares_html(base_ref, memo=ann_memo):
                 if memo is not None:
@@ -2311,34 +2443,64 @@ def _inspect_single_layer(
                 ext_ann_seen.add(id(base_ref))
                 ext_ann_deps.append((base_ref, _annotations_snapshot(base_ref)))
             if _is_first_party_or_closure_callable(ref_fn, fn_module, closure_ids):
-                sub_html, _, sub_cycle = _inspect_endpoint_body_impl(
-                    base_ref,
-                    active=active,
-                    call_seen=call_seen,
-                    cycle_seen=cycle_seen,
-                    require_source=False,
-                    memo=memo,
-                    memos=memos,
-                    pending_witnesses=pending_witnesses,
-                )
-                if sub_html:
-                    if memo is not None:
-                        memo[visit_key] = True
-                    return (True, None, False)
-                any_cycle = any_cycle or sub_cycle
-                if witness_ok:
+                if item_owner is not None:
                     for h_layer, h_self in _iter_callable_layers(base_ref):
-                        ck = (id(h_layer), id(h_self) if h_self is not None else 0)
-                        if ck == visit_key:
-                            continue
-                        if ck not in _PROD_LAYER_WITNESS_CACHE and (
-                            pending_witnesses is None or ck not in pending_witnesses
-                        ) and ck not in active:
-                            witness_ok = False
-                            break
-                        if ck not in child_key_seen:
-                            child_key_seen.add(ck)
-                            child_keys.append(ck)
+                        eff_self = h_self if h_self is not None else item_owner
+                        sub_html, _, sub_cycle = _inspect_single_layer(
+                            h_layer,
+                            eff_self,
+                            active=active,
+                            call_seen=call_seen,
+                            cycle_seen=cycle_seen,
+                            require_source=False,
+                            memo=memo,
+                            memos=memos,
+                            pending_witnesses=pending_witnesses,
+                        )
+                        if sub_html:
+                            if memo is not None:
+                                memo[visit_key] = True
+                            return (True, None, False)
+                        any_cycle = any_cycle or sub_cycle
+                        if witness_ok:
+                            ck = (id(h_layer), id(eff_self) if eff_self is not None else 0)
+                            if ck != visit_key:
+                                if ck not in _PROD_LAYER_WITNESS_CACHE and (
+                                    pending_witnesses is None or ck not in pending_witnesses
+                                ) and ck not in active:
+                                    witness_ok = False
+                                elif ck not in child_key_seen:
+                                    child_key_seen.add(ck)
+                                    child_keys.append(ck)
+                else:
+                    sub_html, _, sub_cycle = _inspect_endpoint_body_impl(
+                        base_ref,
+                        active=active,
+                        call_seen=call_seen,
+                        cycle_seen=cycle_seen,
+                        require_source=False,
+                        memo=memo,
+                        memos=memos,
+                        pending_witnesses=pending_witnesses,
+                    )
+                    if sub_html:
+                        if memo is not None:
+                            memo[visit_key] = True
+                        return (True, None, False)
+                    any_cycle = any_cycle or sub_cycle
+                    if witness_ok:
+                        for h_layer, h_self in _iter_callable_layers(base_ref):
+                            ck = (id(h_layer), id(h_self) if h_self is not None else 0)
+                            if ck == visit_key:
+                                continue
+                            if ck not in _PROD_LAYER_WITNESS_CACHE and (
+                                pending_witnesses is None or ck not in pending_witnesses
+                            ) and ck not in active:
+                                witness_ok = False
+                                break
+                            if ck not in child_key_seen:
+                                child_key_seen.add(ck)
+                                child_keys.append(ck)
 
         call_seen.add(visit_key)
         if any_cycle and cycle_seen is not None:
@@ -2407,9 +2569,19 @@ def _inspect_endpoint_body_impl(
     if fn is None or not callable(fn):
         return (False, "endpoint is not callable" if require_source else None, False)
 
+    if isinstance(fn, type) and issubclass(fn, (Response, StarletteHTTPException)):
+        if (
+            (issubclass(fn, Response) and fn not in _ALLOWED_BUILTIN_RESPONSE_CLASSES)
+            or (issubclass(fn, StarletteHTTPException) and fn not in _ALLOWED_BUILTIN_HTTP_EXCEPTION_CLASSES)
+            or fn in _UNPINNED_RESPONSE_VALUE_CLASSES
+        ):
+            return (True, None, False)
+
     if isinstance(fn, functools.partial):
         base_fn, p_args, p_kw = _unwrap_runtime_partial(fn)
         if _partial_bindings_imply_html(p_args, p_kw):
+            return (True, None, False)
+        if _partial_wraps_unpinned_response(base_fn, p_args, p_kw):
             return (True, None, False)
         if isinstance(base_fn, type) and issubclass(base_fn, (Response, StarletteHTTPException)):
             if _check_response_call(
@@ -4874,6 +5046,171 @@ class _RouteCensusContractMixin:
             _insert_before_catchall(api.app, empty_route)
             _, violations = html_route_inventory(api.app)
             self.assertEqual(violations, [], f"unexpected FP on empty 204 Response: {violations}")
+
+    def test_r9_threadpool_bound_self_response_values_partial_override_mappingproxy_and_defaults(self):
+        from starlette.concurrency import run_in_threadpool
+
+        page = "<!doctype html><main><h1>Fictional R9</h1></main>"
+        app = FastAPI(openapi_url=None)
+
+        # P1 #1: Chained `self.<method>()` passed as a value to `run_in_threadpool`.
+        @app.get("/api/fictional-r9-threadpool-dep-chain")
+        async def tp_dep_chain(svc: _FictionalPageService = Depends(_get_fictional_page_service)):
+            return await run_in_threadpool(svc._step1)
+
+        @app.get("/api/fictional-r9-threadpool-inst-chain")
+        async def tp_inst_chain():
+            return await run_in_threadpool(_FictionalPageService()._step1)
+
+        @app.get("/api/fictional-r9-threadpool-local-chain")
+        async def tp_local_chain():
+            svc = _FictionalPageService()
+            return await run_in_threadpool(svc._step1)
+
+        @app.get("/api/fictional-r9-threadpool-cls-chain")
+        async def tp_cls_chain():
+            return await run_in_threadpool(_FictionalPageService._step1, _FictionalPageService())
+
+        # P1 #2: Non-HTMLResponse HTML-capable Response classes & unpinned partials passed as values.
+        @app.get("/api/fictional-r9-threadpool-response-val")
+        async def tp_response_val():
+            return await run_in_threadpool(Response, page)
+
+        @app.get("/api/fictional-r9-threadpool-inline-partial")
+        async def tp_inline_partial():
+            return await run_in_threadpool(functools.partial(Response, status_code=200), page)
+
+        @app.get("/api/fictional-r9-threadpool-global-partial")
+        async def tp_global_partial():
+            return await run_in_threadpool(_FICTIONAL_UNPINNED_PARTIAL, page)
+
+        @app.get("/api/fictional-r9-threadpool-fileresponse")
+        async def tp_fileresponse():
+            return await run_in_threadpool(FileResponse, "/tmp/fictional.html")
+
+        @app.get("/api/fictional-r9-threadpool-plaintext")
+        async def tp_plaintext():
+            return await run_in_threadpool(PlainTextResponse, page)
+
+        @app.get("/api/fictional-r9-threadpool-streaming")
+        async def tp_streaming():
+            return await run_in_threadpool(StreamingResponse, iter([page.encode("utf-8")]))
+
+        @app.get("/api/fictional-r9-threadpool-exc-subclass")
+        async def tp_exc_subclass():
+            return await run_in_threadpool(_FictionalHtmlHttpException)
+
+        @app.get("/api/fictional-r9-dispatch-table-response")
+        def dispatch_table_response():
+            return _FICTIONAL_RESPONSE_DISPATCH_TABLE["r"](page)
+
+        @app.get("/api/fictional-r9-depends-returns-response")
+        def depends_returns_response(cls=Depends(_fictional_depends_response_cls)):
+            return cls(page)
+
+        @app.get("/api/fictional-r9-direct-then-value-response")
+        async def direct_then_value_response():
+            _ = Response(status_code=204)
+            return await run_in_threadpool(Response, page)
+
+        # P1 #3: Call-site `content=...` overrides `partial_keywords["content"]`; blank `media_type=""`.
+        @app.get("/api/fictional-r9-partial-content-override")
+        def partial_content_override():
+            return _FICTIONAL_PARTIAL_NONE(content=page)
+
+        @app.get("/api/fictional-r9-json-blank-media-type")
+        def json_blank_mt():
+            return JSONResponse(page, media_type="")
+
+        @app.get("/api/fictional-r9-partial-json-blank-mt")
+        def partial_json_blank_mt():
+            return _FICTIONAL_JSON_BLANK_MT(page)
+
+        # P1 #4: `types.MappingProxyType` dispatch tables.
+        @app.get("/api/fictional-r9-mapping-proxy-table")
+        def mapping_proxy_table():
+            return _FICTIONAL_PROXY_TABLE["page"]()
+
+        # P2: Closure-free default-bound render helpers and unpinned Response defaults.
+        def _helper_default_render(render=_fictional_render_proxy_page):
+            return render()
+
+        def _helper_kwdefault_render(*, render=_fictional_render_proxy_page):
+            return render()
+
+        def _helper_default_response(resp_cls=Response):
+            return resp_cls(page)
+
+        @app.get("/api/fictional-r9-default-bound-render")
+        def default_bound_render():
+            return _helper_default_render()
+
+        @app.get("/api/fictional-r9-kwdefault-bound-render")
+        def kwdefault_bound_render():
+            return _helper_kwdefault_render()
+
+        @app.get("/api/fictional-r9-default-bound-response")
+        def default_bound_response():
+            return _helper_default_response()
+
+        attack_routes = [r for r in app.router.routes if getattr(r, "path", "").startswith("/api/fictional-r9-")]
+        self.assertEqual(len(attack_routes), 21)
+        for route in attack_routes:
+            path = route.path
+            with self.subTest(path=path), _restored_routes(api.app):
+                _insert_before_catchall(api.app, route)
+                _, violations = html_route_inventory(api.app)
+                self.assertTrue(
+                    any(f"unlisted declared HTML route GET {path}" in v for v in violations),
+                    f"expected census violation for {path}, got {violations}",
+                )
+
+        # Safe 0-FP controls: parameter annotation `Response`, pinned safe partial, `JSONResponse(..., media_type=None)`,
+        # and benign `MappingProxyType` must all produce zero violations.
+        ctrl = FastAPI(openapi_url=None)
+
+        @ctrl.get("/api/fictional-r9-safe-param-ann")
+        def safe_param_ann(response: Response):
+            response.status_code = 201
+            return {"ok": True}
+
+        @ctrl.get("/api/fictional-r9-safe-pinned-partial")
+        def safe_pinned_partial():
+            return _FICTIONAL_SAFE_JSON_PARTIAL(content='{"ok": true}')
+
+        @ctrl.get("/api/fictional-r9-safe-json-none-mt")
+        def safe_json_none_mt():
+            return JSONResponse({"ok": True}, media_type=None)
+
+        @ctrl.get("/api/fictional-r9-safe-proxy-table")
+        def safe_proxy_table():
+            return _FICTIONAL_SAFE_PROXY_TABLE["ok"]
+
+        ctrl_routes = [r for r in ctrl.router.routes if getattr(r, "path", "").startswith("/api/fictional-r9-safe-")]
+        self.assertEqual(len(ctrl_routes), 4)
+        for route in ctrl_routes:
+            path = route.path
+            with self.subTest(control=path), _restored_routes(api.app):
+                _insert_before_catchall(api.app, route)
+                _, violations = html_route_inventory(api.app)
+                self.assertEqual(violations, [], f"unexpected FP on safe control {path}: {violations}")
+
+
+def _fictional_render_proxy_page():
+    return HTMLResponse("<main><h1>Proxy Page</h1></main>")
+
+
+def _fictional_depends_response_cls():
+    return Response
+
+
+_FICTIONAL_UNPINNED_PARTIAL = functools.partial(Response, status_code=200)
+_FICTIONAL_PARTIAL_NONE = functools.partial(Response, content=None)
+_FICTIONAL_JSON_BLANK_MT = functools.partial(JSONResponse, media_type="")
+_FICTIONAL_SAFE_JSON_PARTIAL = functools.partial(Response, media_type="application/json")
+_FICTIONAL_RESPONSE_DISPATCH_TABLE = {"r": Response}
+_FICTIONAL_PROXY_TABLE = types.MappingProxyType({"page": _fictional_render_proxy_page})
+_FICTIONAL_SAFE_PROXY_TABLE = types.MappingProxyType({"ok": {"status": "ok"}})
 
 
 _FICTIONAL_CACHED_HTML = HTMLResponse("<main><h1>Cached HTML</h1></main>")
