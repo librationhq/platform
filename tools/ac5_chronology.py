@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Set as AbstractSet
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -91,15 +91,19 @@ def receipt_bounds(reads, assigned, *, completed_after):
     problems: set[str] = set()
     pages: dict = {}
 
-    if isinstance(reads, (str, bytes, dict)) or not isinstance(reads, Iterable):
+    if (
+        isinstance(reads, (str, bytes, bytearray, memoryview, Mapping, AbstractSet))
+        or not isinstance(reads, Iterable)
+    ):
         return {}, ["invalid receipt reads sequence"]
     raw_reads = tuple(reads)
 
     norm_assigned = None
     if assigned is not None:
         norm_assigned = fact(assigned)
-        if norm_assigned is None:
+        if norm_assigned is None or norm_assigned[0] == "pending":
             problems.add("invalid assigned source record")
+            norm_assigned = None
 
     if type(completed_after) is not int or not (0 <= completed_after <= len(raw_reads)):
         problems.add("invalid completion boundary")
@@ -134,6 +138,14 @@ def receipt_bounds(reads, assigned, *, completed_after):
     assigned_seen = False
     displaced: set[str] = set()
     last_event: str | None = None
+    event_kinds: dict[str, str] = {}
+    norm_assigned_ci = (
+        (norm_assigned[0], norm_assigned[1].casefold())
+        if norm_assigned is not None and norm_assigned[1] is not None
+        else None
+    )
+    if norm_assigned_ci is not None:
+        event_kinds[norm_assigned_ci[1]] = norm_assigned_ci[0]
 
     def observe(item):
         nonlocal lower, assigned_seen, last_event
@@ -141,13 +153,18 @@ def receipt_bounds(reads, assigned, *, completed_after):
             return
         kind, event = item
         level = _LEVEL[kind]
-        if level < lower or (event is not None and event in displaced):
+        event_ci = event.casefold() if event is not None else None
+        if event_ci is not None:
+            prev_kind = event_kinds.setdefault(event_ci, kind)
+            if prev_kind != kind:
+                problems.add("independent source records disagree")
+        if level < lower or (event_ci is not None and event_ci in displaced):
             problems.add("independent source records disagree")
         lower = max(lower, level)
-        if last_event and event != last_event:
+        if last_event is not None and event_ci != last_event:
             displaced.add(last_event)
-        last_event = event
-        if norm_assigned is not None and item == norm_assigned:
+        last_event = event_ci
+        if norm_assigned_ci is not None and event_ci is not None and (kind, event_ci) == norm_assigned_ci:
             assigned_seen = True
 
     for index, (key, before, after) in enumerate(normalized):
@@ -212,7 +229,8 @@ class Chronology:
         )
         if selection and selection != "*":
             pages_out = []
-            for (index, phase), b in self.by_receipt.get(receipt, {}).items():
+            receipt_pages = self.by_receipt.get(receipt, {}) if isinstance(receipt, str) else {}
+            for (index, phase), b in receipt_pages.items():
                 if type(index) is int and 0 <= index < len(observations):
                     fixture_key = getattr(observations[index], "fixture_key", None)
                 else:
@@ -228,7 +246,15 @@ class Chronology:
         return summary
 
 
-def resolve(run, planned):
+def resolve(
+    run,
+    planned,
+    *,
+    known_receipts_ci: set[str] | frozenset[str] | None = None,
+    shared_owners: dict[str, tuple[object, str, str]] | None = None,
+    seen_receipts_ci: set[str] | None = None,
+    run_tag: object = 0,
+):
     """Read serial receipt windows in order, keeping the before/GET/after order even on timestamp ties."""
     run_id = getattr(run, "run_id", None)
     observations = getattr(run, "observations", None)
@@ -245,11 +271,13 @@ def resolve(run, planned):
         if hasattr(row, "intake_id") and _is_nonempty_stripped_str(row.intake_id)
     }
     campaign_receipts_ci = {r.casefold() for r in campaign_receipts}
+    if known_receipts_ci is not None:
+        campaign_receipts_ci |= set(known_receipts_ci)
     timelines: dict[str, list] = {}
     timelines_ci: set[str] = set()
     completion: dict[str, int] = {}
     assignments: dict[str, tuple[str, str | None] | None] = {}
-    owners: dict[str, tuple[str, str]] = {}
+    owners: dict[str, tuple[object, str, str]] = shared_owners if shared_owners is not None else {}
     seen_fixtures: set[str] = set()
     failures: list[str] = []
     last_finish: int | None = None
@@ -258,8 +286,11 @@ def resolve(run, planned):
         item = fact(value)
         if value is not None and item is None:
             failures.append(f"{prefix}: unknown order, invalid committed source record")
-        if item and item[1] and owners.setdefault(item[1], (report_id, item[0])) != (report_id, item[0]):
-            failures.append(f"{prefix}: independent source record reused for different receipts or conditions")
+        if item and item[1]:
+            ev_ci = item[1].casefold()
+            owner = (run_tag, report_id.casefold(), item[0])
+            if owners.setdefault(ev_ci, owner) != owner:
+                failures.append(f"{prefix}: independent source record reused for different receipts or conditions")
         return item
 
     for i, row in enumerate(observations):
@@ -276,8 +307,14 @@ def resolve(run, planned):
         if not _is_nonempty_stripped_str(report) or report in timelines or report.casefold() in timelines_ci:
             failures.append(f"{prefix}: unknown order, missing or repeated intake receipt")
             continue
+        report_ci = report.casefold()
+        if seen_receipts_ci is not None:
+            if report_ci in seen_receipts_ci:
+                failures.append(f"{prefix}: unknown order, replayed intake receipt across runs")
+            else:
+                seen_receipts_ci.add(report_ci)
         timelines[report] = []
-        timelines_ci.add(report.casefold())
+        timelines_ci.add(report_ci)
 
         arrival_ns = getattr(row, "arrival_ns", None)
         visible_ns = getattr(row, "visible_ns", None)
@@ -297,16 +334,40 @@ def resolve(run, planned):
         def sample(phase, ids, evidence, prior):
             key = (i, phase)
             page_name = f"poll {phase + 1}" if isinstance(phase, int) else phase
+            ids_set = set(ids)
             if prior is not None and not isinstance(prior, dict):
                 failures.append(f"{prefix}: unknown order, invalid prior sources map")
                 prior_map: dict = {}
             else:
                 prior_map = prior or {}
-                for k in prior_map:
+                seen_prior_ci: set[str] = set()
+                for k, val in prior_map.items():
                     if not _is_nonempty_stripped_str(k):
                         failures.append(f"{prefix}: unknown order, invalid prior source receipt key")
-                    elif k.casefold() in campaign_receipts_ci and k.casefold() not in timelines_ci:
-                        failures.append(f"{prefix}: {page_name} prior_sources references campaign receipt {k} before its intake")
+                        continue
+                    k_ci = k.casefold()
+                    if k_ci in seen_prior_ci:
+                        failures.append(f"{prefix}: unknown order, duplicate prior source receipt key {k}")
+                        continue
+                    seen_prior_ci.add(k_ci)
+                    if k_ci == report_ci:
+                        failures.append(f"{prefix}: {page_name} prior_sources cannot reference current receipt {k}")
+                    elif k_ci in campaign_receipts_ci:
+                        if k_ci not in timelines_ci:
+                            failures.append(f"{prefix}: {page_name} prior_sources references campaign receipt {k} before its intake")
+                        elif k not in timelines:
+                            failures.append(f"{prefix}: {page_name} prior_sources uses case-mismatched campaign receipt {k}")
+                        elif k not in ids_set:
+                            failures.append(f"{prefix}: {page_name} prior_sources references receipt {k} absent from page")
+                    elif k not in ids_set:
+                        failures.append(f"{prefix}: {page_name} prior_sources references receipt {k} absent from page")
+                    if fact(val) is not None:
+                        record(val, k, prefix)
+                    elif isinstance(val, (tuple, list)) and len(val) == 2:
+                        for side in val:
+                            record(side, k, prefix)
+                    elif val is not None:
+                        failures.append(f"{prefix}: unknown order, invalid prior source bracket for {k}")
 
             def add(report_id, value, *, waiting=False):
                 if waiting and fact(value) is not None:
@@ -325,6 +386,8 @@ def resolve(run, planned):
                     continue
                 if prior_id in timelines:
                     add(prior_id, prior_map.get(prior_id), waiting=True)
+                elif prior_id.casefold() in timelines_ci:
+                    failures.append(f"{prefix}: {page_name} page uses case-mismatched campaign receipt {prior_id}")
                 elif prior_id.casefold() in campaign_receipts_ci:
                     failures.append(f"{prefix}: {page_name} page shows campaign receipt {prior_id} before its intake")
 
@@ -417,6 +480,12 @@ def resolve(run, planned):
     return Chronology(by_receipt, list(dict.fromkeys(failures)))
 
 
+def _tuple_evidence(value: object) -> object:
+    if isinstance(value, list):
+        return tuple(tuple(item) if isinstance(item, list) else item for item in value)
+    return value
+
+
 def _load_poll_page(data: object) -> PollPage:
     if not isinstance(data, dict):
         raise ValueError(f"poll page entry must be an object, got {type(data).__name__}")
@@ -431,7 +500,7 @@ def _load_poll_page(data: object) -> PollPage:
         at_ns=data["at_ns"],
         page=tuple(tuple(p) if isinstance(p, list) else p for p in data["page"])
         if isinstance(data["page"], list) else data["page"],
-        evidence=tuple(data["evidence"]) if isinstance(data["evidence"], list) else data["evidence"],
+        evidence=_tuple_evidence(data["evidence"]),
         prior_sources=data["prior_sources"],
         current=tuple(data["current"]) if isinstance(data.get("current"), list) else data.get("current"),
     )
@@ -462,13 +531,13 @@ def _load_observation(data: object) -> ChronologyObservation:
         finished_ns=data.get("finished_ns"),
         polling_pages=polls,
         observed_queue=observed_queue,
-        landing_evidence=data.get("landing_evidence"),
+        landing_evidence=_tuple_evidence(data.get("landing_evidence")),
         prior_sources=data.get("prior_sources"),
-        assigned_evidence=data.get("assigned_evidence"),
-        final_evidence=data.get("final_evidence"),
+        assigned_evidence=_tuple_evidence(data.get("assigned_evidence")),
+        final_evidence=_tuple_evidence(data.get("final_evidence")),
         after_pass=after_pass,
         after_ns=data.get("after_ns"),
-        after_evidence=data.get("after_evidence"),
+        after_evidence=_tuple_evidence(data.get("after_evidence")),
         after_prior_sources=data.get("after_prior_sources"),
     )
 
@@ -490,6 +559,46 @@ def load_transcript(path: Path) -> tuple[ChronologyRun, ...]:
             observations=tuple(_load_observation(row) for row in run["observations"]),
         ))
     return tuple(runs)
+
+
+def resolve_campaign(runs, planned) -> tuple[list[Chronology], list[str]]:
+    """Resolve all runs in a transcript, enforcing cross-run receipt and event uniqueness."""
+    all_receipts_ci = {
+        row.intake_id.casefold()
+        for run in runs
+        if isinstance(getattr(run, "observations", None), (list, tuple))
+        for row in run.observations
+        if _is_nonempty_stripped_str(getattr(row, "intake_id", None))
+    }
+    seen_run_ids: set[str] = set()
+    seen_receipts_ci: set[str] = set()
+    shared_owners: dict[str, tuple[object, str, str]] = {}
+    chronologies: list[Chronology] = []
+    all_failures: list[str] = []
+    for run_index, run in enumerate(runs):
+        run_failures: list[str] = []
+        run_id = getattr(run, "run_id", None)
+        if _is_nonempty_stripped_str(run_id):
+            ci = run_id.casefold()
+            if ci in seen_run_ids:
+                run_failures.append(f"{run_id}: duplicate run_id in transcript")
+            seen_run_ids.add(ci)
+        chronology = resolve(
+            run,
+            planned,
+            known_receipts_ci=all_receipts_ci,
+            shared_owners=shared_owners,
+            seen_receipts_ci=seen_receipts_ci,
+            run_tag=run_index,
+        )
+        if run_failures:
+            chronology = Chronology(
+                chronology.by_receipt,
+                list(dict.fromkeys([*run_failures, *chronology.failures])),
+            )
+        chronologies.append(chronology)
+        all_failures.extend(chronology.failures)
+    return chronologies, list(dict.fromkeys(all_failures))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -516,25 +625,15 @@ def main(argv: list[str] | None = None) -> int:
         runs = load_transcript(args.observations)
     except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
         parser.exit(2, f"Invalid AC-5 transcript: {error}\n")
-    summaries = []
-    failures = []
-    seen_run_ids: set[str] = set()
-    for run in runs:
-        if _is_nonempty_stripped_str(run.run_id):
-            ci = run.run_id.casefold()
-            if ci in seen_run_ids:
-                failures.append(f"{run.run_id}: duplicate run_id in transcript")
-            seen_run_ids.add(ci)
-        chronology = resolve(run, planned)
-        summaries.append(chronology.summary(run, selection))
-        failures.extend(chronology.failures)
+    chronologies, failures = resolve_campaign(runs, planned)
+    summaries = [chronology.summary(run, selection) for run, chronology in zip(runs, chronologies)]
     print(json.dumps({
         "source_chronology": summaries,
-        "failures": list(dict.fromkeys(failures)),
+        "failures": failures,
         "queue_order": "unevaluated",
         "approved_host_performance": "unevaluated",
     }, indent=2))
-    return int(bool(failures))
+    return int(bool(failures) or any(s["missing_reads"] > 0 for s in summaries))
 
 
 if __name__ == "__main__":

@@ -115,7 +115,7 @@ class SourceChronology(unittest.TestCase):
                     )
                     self.assertEqual(res.returncode, 2, f"{label}: out={res.stdout!r} err={res.stderr!r}")
 
-            # Duplicate run_id across runs (case-insensitive) exits 1.
+            # Duplicate run_id across runs (case-insensitive) exits 1 and marks summary incomplete.
             dup_run, _ = _make_valid_run("FICTIONAL-CHRONOLOGY-0", count=2, base_ns=90_000)
             valid_run, _ = _make_valid_run("fictional-chronology-0", count=2, base_ns=1_000)
             dup_path = Path(tmp) / "dup_runs.json"
@@ -125,7 +125,129 @@ class SourceChronology(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertEqual(res_dup.returncode, 1)
-            self.assertTrue(any("duplicate run_id" in f for f in json.loads(res_dup.stdout)["failures"]))
+            dup_report = json.loads(res_dup.stdout)
+            self.assertTrue(any("duplicate run_id" in f for f in dup_report["failures"]))
+            self.assertEqual(dup_report["source_chronology"][1]["status"], "incomplete or inconsistent")
+
+            # Duplicate run_id with distinct receipts/events STILL marks second run summary incomplete.
+            distinct_obs_run = replace(
+                _make_valid_run("fictional-distinct-body", count=2, base_ns=90_000)[0],
+                run_id="FICTIONAL-CHRONOLOGY-0",
+            )
+            dup_distinct_path = Path(tmp) / "dup_runs_distinct.json"
+            dup_distinct_path.write_text(
+                json.dumps({"runs": [asdict(valid_run), asdict(distinct_obs_run)]}), encoding="utf-8",
+            )
+            res_dup2 = subprocess.run(
+                [sys.executable, chronology.__file__, "--observations", str(dup_distinct_path)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(res_dup2.returncode, 1)
+            dup2_report = json.loads(res_dup2.stdout)
+            self.assertEqual(dup2_report["source_chronology"][1]["status"], "incomplete or inconsistent")
+
+            # Unhashable JSON intake_id (list / dict) with explicit --source-chronology never crashes CLI.
+            for bad_label, bad_id in (("list_intake_id", ["unhashable"]), ("dict_intake_id", {"k": "v"})):
+                with self.subTest(unhashable_cli=bad_label):
+                    bad_payload = {"runs": [asdict(valid_run)]}
+                    bad_payload["runs"][0]["observations"][0]["intake_id"] = bad_id
+                    bad_p = Path(tmp) / f"{bad_label}.json"
+                    bad_p.write_text(json.dumps(bad_payload), encoding="utf-8")
+                    res_u = subprocess.run(
+                        [sys.executable, chronology.__file__, "--observations", str(bad_p),
+                         "--source-chronology", valid_run.observations[0].fixture_key],
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(res_u.returncode, 1, res_u.stderr)
+                    self.assertNotIn("Traceback", res_u.stderr)
+                    u_report = json.loads(res_u.stdout)
+                    self.assertEqual(u_report["source_chronology"][0]["status"], "incomplete or inconsistent")
+                    self.assertEqual(u_report["source_chronology"][0]["pages"], [])
+
+            # Cloned run under two distinct run_ids (cross-run replay) exits 1.
+            cloned = replace(valid_run, run_id="fictional-chronology-cloned")
+            clone_path = Path(tmp) / "cloned.json"
+            clone_path.write_text(json.dumps({"runs": [asdict(valid_run), asdict(cloned)]}), encoding="utf-8")
+            res_clone = subprocess.run(
+                [sys.executable, chronology.__file__, "--observations", str(clone_path)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(res_clone.returncode, 1)
+            clone_report = json.loads(res_clone.stdout)
+            self.assertTrue(any("replayed intake receipt across runs" in f for f in clone_report["failures"]))
+            self.assertEqual(clone_report["source_chronology"][1]["status"], "incomplete or inconsistent")
+
+            # Cross-run event ID reuse (case-variant) with distinct intake_ids exits 1.
+            run_b, _ = _make_valid_run("fictional-chronology-b", count=2, base_ns=90_000)
+            ev0_upper = (valid_run.observations[0].assigned_evidence[0], valid_run.observations[0].assigned_evidence[1].upper())
+            reused_ev_run = replace(
+                run_b,
+                observations=(
+                    replace(
+                        run_b.observations[0],
+                        landing_evidence=(("pending", None), ev0_upper),
+                        assigned_evidence=ev0_upper,
+                        final_evidence=ev0_upper,
+                        after_evidence=(ev0_upper, ev0_upper),
+                    ),
+                    run_b.observations[1],
+                ),
+            )
+            reused_ev_path = Path(tmp) / "reused_ev.json"
+            reused_ev_path.write_text(
+                json.dumps({"runs": [asdict(valid_run), asdict(reused_ev_run)]}), encoding="utf-8",
+            )
+            res_rev = subprocess.run(
+                [sys.executable, chronology.__file__, "--observations", str(reused_ev_path)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(res_rev.returncode, 1)
+            self.assertTrue(any("reused for different receipts" in f for f in json.loads(res_rev.stdout)["failures"]))
+
+            # Cross-run future receipt placed on run_0's observed_queue exits 1.
+            future_on_r0 = replace(
+                valid_run,
+                observations=(
+                    replace(
+                        valid_run.observations[0],
+                        observed_queue=(*valid_run.observations[0].observed_queue, run_b.observations[0].intake_id),
+                    ),
+                    valid_run.observations[1],
+                ),
+            )
+            cross_fut_path = Path(tmp) / "cross_future.json"
+            cross_fut_path.write_text(
+                json.dumps({"runs": [asdict(future_on_r0), asdict(run_b)]}), encoding="utf-8",
+            )
+            res_cf = subprocess.run(
+                [sys.executable, chronology.__file__, "--observations", str(cross_fut_path)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(res_cf.returncode, 1)
+            self.assertTrue(any("before its intake" in f for f in json.loads(res_cf.stdout)["failures"]))
+
+            # CLI fails closed (exit 1) when missing_reads > 0 (status == "incomplete or inconsistent").
+            missing_payload = {"runs": [asdict(valid_run)]}
+            missing_payload["runs"][0]["observations"][0]["landing_evidence"] = [None, None]
+            miss_path = Path(tmp) / "missing_reads.json"
+            miss_path.write_text(json.dumps(missing_payload), encoding="utf-8")
+            res_miss = subprocess.run(
+                [sys.executable, chronology.__file__, "--observations", str(miss_path)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(res_miss.returncode, 1)
+            miss_report = json.loads(res_miss.stdout)
+            self.assertGreater(miss_report["source_chronology"][0]["missing_reads"], 0)
+            self.assertEqual(miss_report["source_chronology"][0]["status"], "incomplete or inconsistent")
+
+            # load_transcript() normalizes evidence fields to immutable tuples (never lists).
+            loaded = chronology.load_transcript(path)
+            obs0 = loaded[0].observations[0]
+            self.assertIsInstance(obs0.landing_evidence, tuple)
+            self.assertIsInstance(obs0.landing_evidence[0], tuple)
+            self.assertIsInstance(obs0.final_evidence, tuple)
+            self.assertIsInstance(obs0.after_evidence, tuple)
+            self.assertIsInstance(obs0.polling_pages[0].evidence, tuple)
 
     def test_matches_enumerated_monotone_histories_for_two_public_gets(self):
         facts = (("pending", None), ("outage", "fictional-a"), ("outage", "fictional-b"),
@@ -157,6 +279,17 @@ class SourceChronology(unittest.TestCase):
         a, b = ("outage", "fictional-a"), ("outage", "fictional-b")
         _, problems = chronology.receipt_bounds([(0, a, b), (1, None, a)], b, completed_after=2)
         self.assertTrue(any("independent source records disagree" in f for f in problems))
+        # Case-variant displaced event returning is also rejected.
+        a_upper = ("outage", "FICTIONAL-A")
+        _, problems_ci = chronology.receipt_bounds([(0, a, b), (1, None, a_upper)], b, completed_after=2)
+        self.assertTrue(any("independent source records disagree" in f for f in problems_ci))
+        # Same event ID changing kind (exact or case-variant) is rejected.
+        for changed_kind in (("native_refusal", "fictional-a"), ("native_refusal", "FICTIONAL-A")):
+            with self.subTest(changed_kind=changed_kind):
+                _, problems_kind = chronology.receipt_bounds(
+                    [(0, a, changed_kind)], changed_kind, completed_after=1,
+                )
+                self.assertTrue(any("independent source records disagree" in f for f in problems_kind))
 
     def test_fact_and_receipt_bounds_adversarial_type_and_boundary_hardening(self):
         # fact() strict validation (rejects wrong types, padded whitespace, unhashable, invalid kinds).
@@ -182,8 +315,13 @@ class SourceChronology(unittest.TestCase):
         for label, reads, assigned, comp in (
             ("str_reads", "not-reads", a, 0),
             ("dict_reads", {"a": 1}, a, 0),
+            ("set_reads", {(0, a, a)}, a, 1),
+            ("frozenset_reads", frozenset({(0, a, a)}), a, 1),
+            ("bytearray_reads", bytearray(b"abc"), a, 0),
+            ("memoryview_reads", memoryview(b"abc"), a, 0),
             ("int_reads", 42, a, 0),
             ("invalid_assigned", [(0, a, a)], ("bad", "x"), 1),
+            ("pending_assigned", [(0, a, a)], ("pending", None), 1),
             ("bool_completed_after", [(0, a, a)], a, True),
             ("neg_completed_after", [(0, a, a)], a, -1),
             ("oob_completed_after", [(0, a, a)], a, 5),
@@ -258,6 +396,53 @@ class SourceChronology(unittest.TestCase):
                 replace(r1, assigned_evidence=r0.assigned_evidence, final_evidence=r0.assigned_evidence,
                         landing_evidence=(("pending", None), r0.assigned_evidence),
                         after_evidence=(r0.assigned_evidence, r0.assigned_evidence)),
+                r2, r3,
+            )),
+            "case_variant_reused_event_id_across_receipts": replace(run, observations=(
+                r0,
+                replace(
+                    r1,
+                    assigned_evidence=(r0.assigned_evidence[0], r0.assigned_evidence[1].upper()),
+                    final_evidence=(r0.assigned_evidence[0], r0.assigned_evidence[1].upper()),
+                    landing_evidence=(("pending", None), (r0.assigned_evidence[0], r0.assigned_evidence[1].upper())),
+                    after_evidence=((r0.assigned_evidence[0], r0.assigned_evidence[1].upper()),) * 2,
+                ),
+                r2, r3,
+            )),
+            "prior_sources_absent_from_page_regression": replace(run, observations=(
+                r0, replace(r1, prior_sources={r0.intake_id: ("pending", None)}), r2, r3,
+            )),
+            "prior_sources_corrupt_value": replace(run, observations=(
+                r0, replace(r1, prior_sources={r0.intake_id: "TOTAL_GARBAGE"}), r2, r3,
+            )),
+            "prior_sources_case_variant_key_on_page": replace(run, observations=(
+                r0,
+                replace(
+                    r1,
+                    observed_queue=(r0.intake_id, r1.intake_id),
+                    prior_sources={r0.intake_id.upper(): ("pending", None)},
+                ),
+                r2, r3,
+            )),
+            "prior_sources_backlog_reuses_campaign_event": replace(run, observations=(
+                r0,
+                replace(
+                    r1,
+                    observed_queue=("fictional-backlog", r1.intake_id),
+                    prior_sources={"fictional-backlog": r0.assigned_evidence},
+                ),
+                r2, r3,
+            )),
+            "prior_sources_self_key": replace(run, observations=(
+                r0, replace(r1, prior_sources={r1.intake_id: r1.assigned_evidence}), r2, r3,
+            )),
+            "prior_sources_case_duplicate_keys": replace(run, observations=(
+                r0,
+                replace(
+                    r1,
+                    observed_queue=(r0.intake_id, r1.intake_id),
+                    prior_sources={r0.intake_id: r0.assigned_evidence, r0.intake_id.upper(): ("pending", None)},
+                ),
                 r2, r3,
             )),
         }

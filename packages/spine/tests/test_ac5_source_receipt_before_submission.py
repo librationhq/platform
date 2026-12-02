@@ -109,6 +109,14 @@ class ReceiptBeforeSubmission(unittest.TestCase):
                     f"{label}: expected before-intake failure, got {actual.failures}",
                 )
 
+        # Case-mismatched earlier receipt on page or in prior_sources also fails closed.
+        mismatch_obs = replace(
+            earlier,
+            observed_queue=(first.intake_id.upper(), earlier.intake_id),
+        )
+        mismatch_res = ac5_chronology.resolve(replace(run, observations=(first, second, mismatch_obs, later)), planned)
+        self.assertTrue(any("case-mismatched campaign receipt" in f for f in mismatch_res.failures), mismatch_res.failures)
+
 
 if __name__ == "__main__":
     unittest.main()
