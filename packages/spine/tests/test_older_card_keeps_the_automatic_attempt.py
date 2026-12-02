@@ -394,10 +394,12 @@ class OlderCardKeepsTheAutomaticAttempt(unittest.TestCase):
             {"manual_reason": None, "phase_on_the_ladder": True,
              "asked": got["young"]["asked"]},
             f"her older card, engaged by her alarm and confirmed by her page "
-            f"within the clock, was held as manual where the young card is "
-            f"on the automatic ladder: the automatic attempt is lost for her "
-            f"card (her card's phase {older['phase']!r}; the young card's "
-            f"phases {sorted(ladder)!r})")
+            f"within the clock, does not reach what the young card in the "
+            f"same beats reaches: no manual reason, a phase of the automatic "
+            f"ladder, and the contact seam asked for her card as for the "
+            f"young card's (her card's manual reason "
+            f"{older['manual_reason']!r} and phase {older['phase']!r}; the "
+            f"young card's phases {sorted(ladder)!r})")
 
 
 if __name__ == "__main__":
