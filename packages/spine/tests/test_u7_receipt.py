@@ -19,21 +19,33 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             "2026-08-14T2400.5Z",
             "2026-08-14T24:00:00.0000001Z",
             "received: 2026-08-14T24:00:00.5+00:00",
+            "2026-08-14T24:01:00Z",
+            "2026-08-14T24:00:01Z",
+            "2026-08-14T240001Z",
+            "20260814T2401Z",
+            "2026-02-30T24:00:00Z",
+            "9999-12-31T24:00:00Z",
         ):
             with self.subTest(bad=bad):
                 self.assertEqual(u7_receipt.recognize(bad, CHANNELS), {
                     "coverage": "complete", "channels": [], "instants": [], "invalid": True,
                 })
-        for good in (
-            "2026-08-14T24:00:00Z",
-            "2026-08-14T24:00:00.0Z",
-            "2026-08-14T24:00Z",
-            "2026-08-14T24Z",
+        for good, expected in (
+            ("2026-08-14T24:00:00Z", "2026-08-15T00:00:00Z"),
+            ("2026-08-14T24:00:00.0Z", "2026-08-15T00:00:00Z"),
+            ("2026-08-14T24:00Z", "2026-08-15T00:00:00Z"),
+            ("2026-08-14T24Z", "2026-08-15T00:00:00Z"),
+            ("20260814T240000Z", "2026-08-15T00:00:00Z"),
+            ("20260814T2400Z", "2026-08-15T00:00:00Z"),
+            ("20260814T24Z", "2026-08-15T00:00:00Z"),
+            ("2026-08-14T24:00:00+02:00", "2026-08-14T22:00:00Z"),
+            ("2026-08-14T24:00:00-02:00", "2026-08-15T02:00:00Z"),
+            ("20260814T240000+0200", "2026-08-14T22:00:00Z"),
         ):
             with self.subTest(good=good):
                 self.assertEqual(u7_receipt.recognize(good, CHANNELS), {
                     "coverage": "complete", "channels": [],
-                    "instants": ["2026-08-15T00:00:00Z"], "invalid": False,
+                    "instants": [expected], "invalid": False,
                 })
 
     def test_unsupported_labels_bind_across_compound_keys_and_multi_char_assign(self):

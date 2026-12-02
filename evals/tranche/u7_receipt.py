@@ -1,7 +1,7 @@
 """Recognize the assertions in an already retained fictional U7 source field."""
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time as dt_time, timedelta, timezone
 
 
 _CHANNEL_LABELS = {"channel", "source_channel", "source"}
@@ -102,11 +102,16 @@ def _offset(zone):
 
 
 def _utc(match, offset):
-    local = datetime.fromisoformat(match["date"] + "T" + match["clock"])
+    clock = match["clock"]
+    digits = clock.replace(":", "")
     fraction = match["fraction"] or ""
-    if match["clock"].startswith("24") and int(fraction or "0"):
-        raise ValueError("fractional hour 24 must be zero")
-    unit = {2: 3600, 4: 60, 6: 1}[len(match["clock"].replace(":", ""))]
+    if digits.startswith("24"):
+        if any(ch != "0" for ch in digits[2:]) or int(fraction or "0"):
+            raise ValueError("hour 24 must be exact midnight")
+        local = datetime.combine(date.fromisoformat(match["date"]), dt_time(0, 0)) + timedelta(days=1)
+    else:
+        local = datetime.fromisoformat(match["date"] + "T" + clock)
+    unit = {2: 3600, 4: 60, 6: 1}[len(digits)]
     seconds, remainder = divmod(int(fraction or "0") * unit, 10 ** len(fraction))
     local += timedelta(seconds=seconds)
     utc = local.replace(tzinfo=timezone(offset)).astimezone(timezone.utc)
