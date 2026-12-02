@@ -370,10 +370,19 @@ def populate_ext4(archive_path, disk, execute, *options):
     # Require the producer's per-member binary marker before importing those bytes.
     with tarfile.open(archive_path, "r:") as archive:
         for member in archive:
+            checked(member.isreg() or member.isdir() or member.islnk() or member.issym() or member.isdev(),
+                    "unsupported guest archive member type")
             headers = member.pax_headers
-            if any(not headers.get(key, "").isascii() for key in ("path", "linkpath")):
+            if any(not headers.get(key, "").isascii() for key in ("path", "linkpath", "GNU.sparse.name")):
                 checked(headers.get("hdrcharset") == "BINARY" and "hdrcharset" not in archive.pax_headers,
                         "non-ASCII guest path or link target lacks a per-member binary PAX header")
+        # The pinned GNU tar and Python preflight writer terminate with two zero blocks, then
+        # pad to a 20-block record. Read one extra block to detect an overlong tail in bounded I/O.
+        archive.fileobj.seek(archive.offset)
+        block = tarfile.BLOCKSIZE
+        padding = archive.fileobj.read(tarfile.RECORDSIZE + 2 * block)
+        checked(2 * block <= len(padding) <= tarfile.RECORDSIZE + block and len(padding) % block == 0
+                and not any(padding), "guest archive did not end with single-volume zero padding")
     execute("/usr/bin/env", "LC_ALL=C.UTF-8", "mke2fs", "-t", "ext4", "-F", "-q",
             *options, "-d", archive_path, disk)
 

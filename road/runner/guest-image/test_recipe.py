@@ -12,7 +12,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import recipe
 
@@ -91,6 +91,56 @@ class ImageRecipeTests(unittest.TestCase):
         execute = Mock()
         recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
         execute.assert_called_once()
+
+    def test_guest_archive_member_scope_and_single_volume_end(self):
+        path = self.folder / "ordinary.tar"
+        with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT, encoding="utf-8") as archive:
+            member = tarfile.TarInfo("caf\u00e9")
+            member.uid, member.gid, member.mode = 1000, 1000, 0o640
+            archive.addfile(member)
+
+        # Project inert parsed metadata onto a single ordinary file. No sparse or volume archive
+        # is constructed, and the real filesystem importer never receives these test records.
+        for kind, headers, global_headers, accepted in (
+            (tarfile.REGTYPE, {"GNU.sparse.name": "caf\u00e9"}, {}, False),
+            (tarfile.REGTYPE, {"GNU.sparse.name": "caf\u00e9", "hdrcharset": "BINARY"}, {}, True),
+            (tarfile.REGTYPE, {"GNU.sparse.name": "caf\u00e9", "hdrcharset": "BINARY"},
+             {"hdrcharset": "BINARY"}, False),
+            (tarfile.REGTYPE, {"GNU.sparse.name": "plain"}, {}, True),
+            (b"V", {}, {}, False),
+            (b"M", {}, {}, False),
+        ):
+            with self.subTest(kind=kind, headers=headers, global_headers=global_headers):
+                execute = Mock()
+                with tarfile.open(path, "r:") as archive:
+                    member = archive.firstmember
+                    member.type, member.pax_headers = kind, headers
+                    archive.pax_headers = global_headers
+                    with patch.object(tarfile, "open", return_value=archive):
+                        if accepted:
+                            recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+                            execute.assert_called_once()
+                            self.assertEqual((member.uid, member.gid, member.mode), (1000, 1000, 0o640))
+                        else:
+                            with self.assertRaises(ValueError):
+                                recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+                            execute.assert_not_called()
+
+        # The original TAR has standard zero padding. Plain trailing prose is outside its volume.
+        execute = Mock()
+        recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+        execute.assert_called_once()
+        with path.open("ab") as stream:
+            stream.write(bytes(tarfile.BLOCKSIZE))
+        execute.reset_mock()
+        recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+        execute.assert_called_once()
+        with path.open("ab") as stream:
+            stream.write(b"ordinary fictional note\n".ljust(tarfile.BLOCKSIZE, b" "))
+        execute.reset_mock()
+        with self.assertRaisesRegex(ValueError, "end|padding"):
+            recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+        execute.assert_not_called()
 
     @unittest.skipUnless(sys.platform == "linux" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted",
                          "requires the hosted Ubuntu fast job's libarchive-enabled e2fsprogs")
