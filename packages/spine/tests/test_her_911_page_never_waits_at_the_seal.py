@@ -199,82 +199,90 @@ class _Browser:
         return self._answer()
 
 
-class _Fixtures:
-    """What both form classes and the table share: #669's helpers by name,
-    the holder, the reads."""
+# What the three classes share, borrowed by name into each (as this suite
+# borrows #669's helpers): each class that uses them builds its own
+# database in its own `setUpClass`.
+def _idle(self):
+    """Until every request the loopback server took has ended, its
+    after-response work included (uvicorn's own task set)."""
+    _until("her request's after-response work ending",
+           lambda: not self.server.server_state.tasks)
 
-    _rows = made.RepeatAlarmHolds._rows
-    _card = made.RepeatAlarmHolds._card
-    _appeals = made.RepeatAlarmHolds._appeals
-    _report = made.RepeatAlarmHolds._report
-    _contest = made.RepeatAlarmHolds._contest
-    _burst_live = made.RepeatAlarmHolds._burst_live
-    _sign_in = made.RepeatAlarmHolds._sign_in
-    _seat = made.RepeatAlarmHolds._seat
-    _close = made.RepeatAlarmHolds._close
-    _age = made.RepeatAlarmHolds._age
 
-    def _idle(self):
-        """Until every request the loopback server took has ended, its
-        after-response work included (uvicorn's own task set)."""
-        _until("her request's after-response work ending",
-               lambda: not self.server.server_state.tasks)
+def _session(self, dsn=None):
+    conn = psycopg.connect(dsn or db_util.DSN, autocommit=True)
+    self.addCleanup(conn.close)
+    conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                 (db_util.TENANT,))
+    return conn
 
-    def _session(self, dsn=None):
-        conn = psycopg.connect(dsn or db_util.DSN, autocommit=True)
-        self.addCleanup(conn.close)
-        conn.execute("SELECT set_config('app.tenant_id', %s, false)",
-                     (db_util.TENANT,))
-        return conn
 
-    def _staged(self, card_id):
-        """The seal's two literals staged on the card, payloads whole."""
-        return [(literal, payload) for literal, payload in self._rows(
-            "SELECT literal, payload FROM spine.event_staging WHERE "
-            "tenant_id = %s AND card_id = %s AND literal IN "
-            "('redirect.deflection_sealed', 'redirect.contact_attempted') "
-            "ORDER BY staging_seq", db_util.TENANT, card_id)]
+def _staged(self, card_id):
+    """The seal's two literals staged on the card, payloads whole."""
+    return [(literal, payload) for literal, payload in self._rows(
+        "SELECT literal, payload FROM spine.event_staging WHERE "
+        "tenant_id = %s AND card_id = %s AND literal IN "
+        "('redirect.deflection_sealed', 'redirect.contact_attempted') "
+        "ORDER BY staging_seq", db_util.TENANT, card_id)]
 
-    def _seal_moment(self, card_id):
-        [(moment,)] = self._rows(
-            "SELECT created_at FROM spine.event_staging WHERE tenant_id = %s "
-            "AND card_id = %s AND literal = 'redirect.deflection_sealed'",
-            db_util.TENANT, card_id)
-        return moment
 
-    def _app_sessions(self):
-        """(sessions of the application's login, of them waiting on a
-        lock)."""
-        return self.conn.execute(
-            "SELECT count(*), count(*) FILTER (WHERE wait_event_type = "
-            "'Lock') FROM pg_stat_activity WHERE usename = %s",
-            (waiting.APP_LOGIN,)).fetchone()
+def _seal_moment(self, card_id):
+    [(moment,)] = self._rows(
+        "SELECT created_at FROM spine.event_staging WHERE tenant_id = %s "
+        "AND card_id = %s AND literal = 'redirect.deflection_sealed'",
+        db_util.TENANT, card_id)
+    return moment
 
-    def _held(self):
-        """Her report, and her first alarm through the JSON door, which
-        engages her card and seals nothing (her page never confirms): R23's
-        state."""
-        report, tag = self._report()
-        alarm = made._alarm(tag)
-        first = self._contest(report["receipt"], alarm)["appeal_id"]
-        self.assertEqual(self._card(report["card_id"]),
-                         ("engaged", "received"),
-                         "fixture: her first alarm did not hold her card")
-        self.assertEqual(self._staged(report["card_id"]), [])
-        self._burst_live(report["report_id"], alarm)
-        return report, alarm, first, tag
 
-    def _no_part_of_her(self, captured, report, words, tag):
-        """No line of the product's says her words or her receipt, whole or
-        in part (any ten characters of the receipt, the words' own tag, or
-        the words in another case)."""
-        receipt = report["receipt"]
-        parts = {receipt[i:i + 10] for i in range(len(receipt) - 9)}
-        parts |= {tag, words, words.lower(), words.upper()}
-        said = [r.getMessage() + repr(r.args) for r in captured.records]
-        leaked = [p for p in parts for line in said if p in line]
-        self.assertEqual(leaked, [], "a product line said part of her "
-                         "words or her receipt")
+def _app_sessions(self):
+    """(sessions of the application's login, of them waiting on a
+    lock)."""
+    return self.conn.execute(
+        "SELECT count(*), count(*) FILTER (WHERE wait_event_type = "
+        "'Lock') FROM pg_stat_activity WHERE usename = %s",
+        (waiting.APP_LOGIN,)).fetchone()
+
+
+def _held(self):
+    """Her report, and her first alarm through the JSON door, which
+    engages her card and seals nothing (her page never confirms): R23's
+    state."""
+    report, tag = self._report()
+    alarm = made._alarm(tag)
+    first = self._contest(report["receipt"], alarm)["appeal_id"]
+    self.assertEqual(self._card(report["card_id"]),
+                     ("engaged", "received"),
+                     "fixture: her first alarm did not hold her card")
+    self.assertEqual(self._staged(report["card_id"]), [])
+    self._burst_live(report["report_id"], alarm)
+    return report, alarm, first, tag
+
+
+def _no_part_of_her(self, captured, report, words, tag):
+    """No line of the product's says her words or her receipt, whole or
+    in part (any ten characters of the receipt, the words' own tag, or
+    the words in another case)."""
+    receipt = report["receipt"]
+    parts = {receipt[i:i + 10] for i in range(len(receipt) - 9)}
+    parts |= {tag, words, words.lower(), words.upper()}
+    said = [r.getMessage() + repr(r.args) for r in captured.records]
+    leaked = [p for p in parts for line in said if p in line]
+    self.assertEqual(leaked, [], "a product line said part of her "
+                     "words or her receipt")
+
+
+
+
+def _with_fixtures(cls):
+    """The shared reads and acts, set on `cls` by name: #669's helpers and
+    the ones above."""
+    for name in ("_rows", "_card", "_appeals", "_report", "_contest",
+                 "_burst_live", "_sign_in", "_seat", "_close", "_age"):
+        setattr(cls, name, getattr(made.RepeatAlarmHolds, name))
+    for name in ("_idle", "_session", "_staged", "_seal_moment",
+                 "_app_sessions", "_held", "_no_part_of_her"):
+        setattr(cls, name, globals()[name])
+    return cls
 
 
 def _start(cls):
@@ -285,8 +293,6 @@ def _start(cls):
     })
     env.start()
     cls.addClassCleanup(env.stop)
-    cls.addClassCleanup(db_util.stop_db)
-    db_util.start_db()
     waiting._make_app_login(cls)
     cls.client = made._client()
     cls.addClassCleanup(cls.client.close)
@@ -324,12 +330,15 @@ def _as_the_application(case):
     case.addCleanup(restore)
 
 
-class TheSealAnswersBeforeAnyLock(_Fixtures, unittest.TestCase):
+@_with_fixtures
+class TheSealAnswersBeforeAnyLock(unittest.TestCase):
     """The one judgment, through the member page's own route, as the
     application. One class database (`start_db`)."""
 
     @classmethod
     def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
         _start(cls)
 
     def setUp(self):
@@ -524,12 +533,15 @@ class TheSealAnswersBeforeAnyLock(_Fixtures, unittest.TestCase):
                     [("contact_attempted",)])
 
 
-class HerPageThroughTheFormIsSentFirst(_Fixtures, unittest.TestCase):
+@_with_fixtures
+class HerPageThroughTheFormIsSentFirst(unittest.TestCase):
     """The form on her receipt page, served on a loopback port, as the
     application. One class database (`start_db`)."""
 
     @classmethod
     def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
         _start(cls)
         _serve(cls)
 
@@ -993,7 +1005,8 @@ class HerPageThroughTheFormIsSentFirst(_Fixtures, unittest.TestCase):
         self._no_part_of_her(self.captured, report, alarm, tag)
 
 
-class TheReceivingSide(_Fixtures, unittest.TestCase):
+@_with_fixtures
+class TheReceivingSide(unittest.TestCase):
     """The doors and the beat as the application's own login, the governed
     handoff to its page at the fictional pager. One class database
     (`start_db`)."""
