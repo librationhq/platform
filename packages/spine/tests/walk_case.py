@@ -996,7 +996,7 @@ def render(rows, screens, drafts, arrangement, logins_wrong, stand_ins,
                "FAILED" if state.startswith("FAILED") else state)
         counts[key] = counts.get(key, 0) + 1
     unproved = sum(1 for *_x, st in screens if "NOT PROVED" in st)
-    floors_open = len(flo)
+    floors_open = 0 if floor_state == "WALKED" else len(flo)
     out += ["", "counts: " + ", ".join(
         f"{k} {v}" for k, v in sorted(counts.items()))
         + f"; screens NOT PROVED (keyboard reach) {unproved}; floor rows NOT "
