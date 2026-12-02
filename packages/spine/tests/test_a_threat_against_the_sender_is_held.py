@@ -2736,6 +2736,14 @@ def _moving_rows():
                 None, f"He will {c}{p} me killed")
         rows[("causative, its window counted from the sender", c)] = (
             f"He will {c} me zz zz killed", f"He will {c} me zz zz zz killed")
+    # only a declared causative reads the sender after it: ordinary verbs
+    # in its place, in each tense, are let go (the sender, and the one the
+    # threat was sent to)
+    for v in ("asks", "asked", "tells", "told", "sees", "saw", "likes",
+              "liked", "calls", "called"):
+        for w in _rule._THREAT_SENDER_EN + _rule._THREAT_FORWARDED_EN:
+            rows[("causative, a verb that is not one", v, w)] = (
+                None, f"He {v} {w} killed")
     # (a form an entry holds by itself, "tengas" with the entry "gas", has
     # no let-go twin; "te" stands within the window of "matar" whether or
     # not "que" is lifted, so only "que" decides)
