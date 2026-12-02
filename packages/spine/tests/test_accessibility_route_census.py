@@ -1,63 +1,83 @@
-"""Bounded-allowlist, fail-closed route census for `packages.spine.api.app.app` (no browser, no DB).
+"""Bounded-allowlist, fail-closed HTML route-enrollment regression census for `packages.spine.api.app.app` (no browser, no DB).
+
+Scope and Limits:
+  This module is a non-adversarial HTML route-enrollment regression census verifying that
+  every FastAPI/Starlette/Pydantic route, parameter validator/default, `PrivateAttr`,
+  dependency, mutable app/router field, middleware, exception handler, and first-party
+  response surface on `packages.spine.api.app.app` either returns non-HTML machine data
+  or is explicitly enrolled in `ENROLLED_HTML_ROUTES`.
+
+  Limits (outside the threat model): an in-process Python test census cannot act as a
+  security sandbox against deliberate same-process adversarial CPython memory, bytecode,
+  AST, reflection, introspection, or `exec`-spoofing attacks. Those hostile same-process
+  attacks are outside the threat model of this regression census.
 
 Recognized route, handler, dependency, state, and response shapes (bounded list):
-  Any route, router, app/state/extra seam, handler, dependency, helper, or response
-  outside this bounded allowlist FAILS CLOSED loudly ("unrecognised route shape: ...").
+  Any route, router, app/state/extra seam, handler, dependency, parameter, helper, or
+  response outside this bounded allowlist FAILS CLOSED loudly ("unrecognised route shape: ...").
 
   1. Application, router, state, and included-router shapes:
      - Exact `type(app) is FastAPI`, `type(app.router) is APIRouter`,
        `type(app.state) is starlette.datastructures.State` (with `__dict__` keys
-       `{"_state"}` only), stock `FastAPI` / `APIRouter` attribute sets (allowing
-       only `packages.spine.api.app._openapi` as `app.__dict__["openapi"]`),
-     - Every object in `app.state._state` and `app.extra` audited deeply (including
-       first-party service instances' full MRO, callables, and classes) with
-       `require_source=True` and `fail_closed_unresolved=True`,
+       `{"_state"}` only), stock `FastAPI` / `APIRouter` / `APIRoute` / `Route` /
+       `Mount` attribute sets (allowing only exact `api._openapi` as
+       `app.__dict__["openapi"]`),
+     - Every object in `app.state._state`, `app.extra`, and stock mutable
+       `FastAPI` / `APIRouter` fields (`swagger_ui_parameters`, `openapi_tags`,
+       `servers`, `openapi_external_docs`, `contact`, `license_info`,
+       `swagger_ui_init_oauth`, `webhooks`, `router.responses`, `router.callbacks`,
+       `router.dependencies`, `router.tags`) audited deeply with fail-closed
+       rejection of unknown non-inert third-party/stdlib holders,
      - Included routers strictly `type(route) is _IncludedRouter` and
-       `type(orig_router) is APIRouter` with stock `__dict__` fields only (no
-       instance overrides of `_handle_selected`, `_match`, `effective_candidates`,
-       `effective_low_priority_routes`, `_build_effective_context`, `handle`,
-       `matches`, `app`, `lifespan`, or `__call__`), and `_EffectiveRouteContext`
-       with stock fields only,
-     - `app.debug is False`, empty `dependency_overrides`, allowlisted middleware
-       (`packages.spine.api.ask_door.DoorPolicy`) and exception handlers
-       (FastAPI defaults + `packages.spine.api.app.validation_refused`), stock
-       `build_middleware_stack`, `router.middleware_stack`, `router.default`,
-       empty `on_startup`, and stock lifespan.
+       `type(orig_router) is APIRouter` with stock `__dict__` fields only,
+       empty `on_startup` / `on_shutdown`, and `_EffectiveRouteContext` with stock
+       fields only,
+     - `app.debug is False`, empty `dependency_overrides`, exact object-identity (`is`)
+       checks for middleware (`DoorPolicy`), exception handlers (FastAPI defaults +
+       `api.validation_refused` + Starlette `ExceptionMiddleware` defaults),
+       stock `build_middleware_stack`, `router.middleware_stack`, `router.default`,
+       empty `on_startup` and `on_shutdown`, and stock lifespan.
   2. Recognized route classes (everything else fails closed):
-     - Exact `APIRoute` (enrolled HTML routes in `ENROLLED_HTML_ROUTES`,
-       non-HTML machine routes under `/api/`, `/webhooks/`, `/healthz`, or the
-       single top-level built-console `console_spa` catch-all at `app.routes[-1]`),
+     - Exact `APIRoute` with stock `__dict__` keys only (enrolled HTML routes in
+       `ENROLLED_HTML_ROUTES`, non-HTML machine routes under `/api/`, `/webhooks/`,
+       `/healthz`, or the single top-level built-console `console_spa` catch-all at
+       `app.routes[-1]`),
      - The exact 4 FastAPI built-in docs `Route` entries (`/openapi.json`,
-       `/docs`, `/docs/oauth2-redirect`, `/redoc`),
+       `/docs`, `/docs/oauth2-redirect`, `/redoc`) verified by code/globals identity
+       and stock `Route` fields,
      - At most one top-level `/assets` `StaticFiles(html=False)` `Mount` paired
-       with `console_spa`.
+       with `console_spa` with stock `Mount` fields.
      - Refused unconditionally: `app.frontend`/`router.frontend` low-priority
        routes, `Host`, all other `Mount`s, non-builtin `Route`s, unknown
        `BaseRoute` subclasses, duplicate `(method, path)` registrations, and
        earlier overlapping parameterized/wildcard routes shadowing enrolled HTML.
-  3. Recognized machine-route handler, dependency, helper, and response shapes:
-     - Source-inspectable Python endpoints, `Depends(...)` trees, first-party
-       `packages.*` helpers, closures, bound methods, descriptors, dataclasses
-       (`dataclasses.fields`), and Pydantic models (`model_fields`,
-       `model_computed_fields`, `metadata` validators, `__pydantic_decorators__`),
-       returning JSON/data or pinned non-HTML responses (`JSONResponse`,
-       `RedirectResponse`, or non-HTML `Response`/`StreamingResponse`/`FileResponse`
-       with statically verified non-HTML `media_type` and `headers`).
+  3. Recognized machine-route handler, parameter, dependency, helper, and response shapes:
+     - Source-inspectable Python endpoints, `Depends(...)` trees, all FastAPI
+       `Dependant` parameter lists (`query_params`, `header_params`, `cookie_params`,
+       `path_params`, `body_params`) including recursive `Annotated`/`Union`/container
+       type-annotation unpacking, `response_model`, first-party `packages.*` helpers,
+       closures, bound methods, descriptors, dataclasses (`dataclasses.fields`), and
+       Pydantic models (`model_fields` + nested annotations, `model_computed_fields`,
+       `__private_attributes__` `PrivateAttr` defaults/factories, `metadata` validators/
+       serializers, `__pydantic_decorators__`), returning JSON/data or pinned non-HTML
+       responses.
      - Refused unconditionally on machine routes and reachable helpers:
        dynamic code execution/reflection (`eval`, `exec`, `compile`, `globals`,
-       `locals`, `__import__`, `importlib.import_module`, `sys.modules`,
-       `sys._getframe`, `sys._current_frames`, `inspect.currentframe`/
-       `stack`/`trace`, `vars`, `setattr`, `delattr`, non-literal `getattr`,
-       3-arg `type(...)`), reflective dunder access (`__getattribute__`,
+       `locals`, `__import__`, `importlib.import_module`, `pkgutil.resolve_name`,
+       `pydoc.locate`, `sys.modules`, `sys._getframe`, `sys._current_frames`,
+       `gc.get_referents`/`get_objects`/`get_referrers`, `inspect.currentframe`/
+       `stack`/`trace`/`getmembers`/`getattr_static`, `vars`, `setattr`, `delattr`,
+       non-literal `getattr`, 3-arg `type(...)`), reflective dunder access
+       (`__getattribute__`, `__getstate__`, `__reduce__`, `__reduce_ex__`,
        `__base__`, `__bases__`, `__mro__`, `__subclasses__`, `__globals__`,
        `__code__`, `__closure__`, `__builtins__`, `__dict__`, `__new__`,
        `__delattr__`, non-`__name__` `__class__`, non-`super()` `.__init__`),
-       post-construction response/header mutation, and any uninspectable
-       first-party/closure/state callable outside C builtins, `<frozen ...>`
-       stdlib, and `@dataclass`/`NamedTuple`-synthesized dunders.
+       post-construction response/header mutation, and any uninspectable callable
+       outside C builtins and provenance-verified frozen stdlib / `@dataclass` /
+       `NamedTuple` synthesized methods.
   4. Per-call memoization only:
-     - No cross-call mutable witness cache is kept between `html_route_inventory()`
-       calls; every call constructs fresh per-call memos and discards them on return.
+     - Zero cross-call mutable caches (`html_route_inventory()` builds fresh per-call
+       memos and fresh OpenAPI metadata on every call and discards them on return).
 
 Both unbuilt (`web/dist` absent) and built (`mount_console` with a fictional
 `web/dist` on disk) states are exercised identically; synthetic test routes
@@ -65,19 +85,25 @@ are inserted ahead of any `/{spa_path:path}` catch-all and restored verbatim.
 """
 from __future__ import annotations
 
+import argparse
 import ast
 import builtins
 import collections
+import concurrent.futures
 import contextvars
 import dataclasses
 import enum
 import functools
+import gc
 import importlib
 import importlib.util
 import inspect
 import operator
 import os
 import pathlib
+import pkgutil
+import pydoc
+import queue
 import re
 import shutil
 import sys
@@ -97,10 +123,16 @@ try:
 except ImportError:
     _annotationlib = None
 
+import fastapi.applications as _fastapi_applications
+import fastapi.routing as _fastapi_routing
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from fastapi.datastructures import DefaultPlaceholder
+from fastapi.exception_handlers import (
+    http_exception_handler,
+    request_validation_exception_handler,
+    websocket_request_validation_exception_handler,
+)
 from fastapi.middleware.asyncexitstack import AsyncExitStackMiddleware
-from fastapi.openapi.utils import get_openapi
 from fastapi.params import Depends as DependsParam
 from fastapi.responses import (
     FileResponse,
@@ -117,6 +149,7 @@ from fastapi.routing import (
     _DefaultLifespan as FastAPIDefaultLifespan,
     _EffectiveRouteContext,
     _IncludedRouter,
+    _merge_lifespan_context as _fastapi_merge_lifespan_context,
     iter_route_contexts,
 )
 from fastapi.staticfiles import StaticFiles
@@ -138,6 +171,7 @@ from starlette.routing import (
 )
 
 from packages.spine.api import app as api
+from packages.spine.api.ask_door import DoorPolicy
 
 # Exact enrolled HTML-capable routes on `packages.spine.api.app.app`:
 # 10 server-rendered member routes plus `POST /api/reports` (which returns
@@ -164,34 +198,32 @@ SPA_CATCHALL_PATH = "/{spa_path:path}"
 ASSETS_MOUNT_PATH = "/assets"
 ASSETS_MOUNT_NAME = "console-assets"
 SPA_ROUTE_NAME = "console_spa"
-SPA_ENDPOINT_MODULE = "packages.spine.api.app"
-SPA_ENDPOINT_QUALNAME = "mount_console.<locals>.console_spa"
 
-FASTAPI_BUILTIN_ROUTES: frozenset[tuple[str, str]] = frozenset({
-    ("/openapi.json", "FastAPI.setup.<locals>.openapi"),
-    ("/docs", "FastAPI.setup.<locals>.swagger_ui_html"),
-    ("/docs/oauth2-redirect", "FastAPI.setup.<locals>.swagger_ui_redirect"),
-    ("/redoc", "FastAPI.setup.<locals>.redoc_html"),
-})
+ALLOWED_MIDDLEWARE_CLASSES: tuple[type, ...] = (DoorPolicy,)
 
-ALLOWED_MIDDLEWARE: frozenset[tuple[str, str]] = frozenset({
-    ("packages.spine.api.ask_door", "DoorPolicy"),
-})
+ALLOWED_EXCEPTION_HANDLER_OBJECTS: tuple[object, ...] = (
+    http_exception_handler,
+    request_validation_exception_handler,
+    websocket_request_validation_exception_handler,
+    api.validation_refused,
+)
 
-ALLOWED_EXCEPTION_HANDLERS: frozenset[tuple[str, str]] = frozenset({
-    ("fastapi.exception_handlers", "http_exception_handler"),
-    ("fastapi.exception_handlers", "request_validation_exception_handler"),
-    ("fastapi.exception_handlers", "websocket_request_validation_exception_handler"),
-    ("packages.spine.api.app", "validation_refused"),
-})
-
-ALLOWED_APP_OPENAPI_IDENTS: frozenset[tuple[str, str]] = frozenset({
-    ("packages.spine.api.app", "_openapi"),
-})
+ALLOWED_APP_OPENAPI_OBJECTS: tuple[object, ...] = (api._openapi,)
 
 
-def _build_stock_fastapi_field_sets() -> tuple[
-    frozenset[str], frozenset[str], frozenset[str], frozenset[str],
+def _build_stock_fastapi_snapshots() -> tuple[
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    dict[str, types.CodeType],
+    types.CodeType | None,
+    types.CodeType | None,
+    types.CodeType | None,
+    types.CodeType | None,
 ]:
     stock_app = FastAPI()
     stock_sub = APIRouter()
@@ -201,17 +233,51 @@ def _build_stock_fastapi_field_sets() -> tuple[
         return {"ok": True}
 
     stock_app.include_router(stock_sub)
+    stock_api_route = next(r for r in stock_sub.routes if type(r) is APIRoute)
+    stock_builtin_routes = [r for r in stock_app.routes if type(r) is Route]
+    stock_mount = Mount("/_census_stock_mount", app=StaticFiles(check_dir=False))
     inc_route = next(r for r in stock_app.routes if type(r) is _IncludedRouter)
     eff_ctx = next(
         ctx._route_context
         for ctx in iter_route_contexts(stock_app.routes)
         if ctx._route_context is not None
     )
+    builtin_codes: dict[str, types.CodeType] = {}
+    for br in stock_builtin_routes:
+        br_code = getattr(br.endpoint, "__code__", None)
+        if isinstance(br_code, types.CodeType):
+            builtin_codes[br.path] = br_code
+    req_resp_code = getattr(stock_api_route.app, "__code__", None)
+    inner_handler_code: types.CodeType | None = None
+    if req_resp_code is not None and getattr(stock_api_route.app, "__closure__", None):
+        for var_name, cell in zip(req_resp_code.co_freevars, stock_api_route.app.__closure__):
+            if var_name in {"f", "func"}:
+                inner_handler_code = getattr(cell.cell_contents, "__code__", None)
+                break
+    merged_ls = _fastapi_merge_lifespan_context(stock_app.router.lifespan_context, APIRouter().lifespan_context)
+    merged_ls_wrapped = getattr(merged_ls, "__wrapped__", merged_ls)
+    merged_ls_code = getattr(merged_ls_wrapped, "__code__", None)
+    spa_code = next(
+        (
+            c
+            for c in api.mount_console.__code__.co_consts
+            if isinstance(c, types.CodeType) and c.co_name == SPA_ROUTE_NAME
+        ),
+        None,
+    )
     return (
         frozenset(stock_app.__dict__.keys()),
         frozenset(stock_app.router.__dict__.keys()),
         frozenset(inc_route.__dict__.keys()),
         frozenset(eff_ctx.__dict__.keys()),
+        frozenset(stock_api_route.__dict__.keys()),
+        frozenset(stock_builtin_routes[0].__dict__.keys()),
+        frozenset(stock_mount.__dict__.keys()),
+        builtin_codes,
+        req_resp_code if isinstance(req_resp_code, types.CodeType) else None,
+        inner_handler_code if isinstance(inner_handler_code, types.CodeType) else None,
+        merged_ls_code if isinstance(merged_ls_code, types.CodeType) else None,
+        spa_code,
     )
 
 
@@ -220,7 +286,15 @@ def _build_stock_fastapi_field_sets() -> tuple[
     _STOCK_API_ROUTER_FIELDS,
     _STOCK_INCLUDED_ROUTER_FIELDS,
     _STOCK_EFFECTIVE_ROUTE_CONTEXT_FIELDS,
-) = _build_stock_fastapi_field_sets()
+    _STOCK_API_ROUTE_FIELDS,
+    _STOCK_ROUTE_FIELDS,
+    _STOCK_MOUNT_FIELDS,
+    _STOCK_BUILTIN_ROUTE_CODES,
+    _STOCK_REQUEST_RESPONSE_CODE,
+    _STOCK_GET_REQUEST_HANDLER_CODE,
+    _STOCK_MERGED_LIFESPAN_CODE,
+    _CONSOLE_SPA_CODE,
+) = _build_stock_fastapi_snapshots()
 
 _FORBIDDEN_REFLECTIVE_BUILTINS: frozenset[str] = frozenset({
     "eval",
@@ -249,15 +323,26 @@ _FORBIDDEN_REFLECTIVE_CALLABLES: frozenset[object] = frozenset(
         delattr,
         breakpoint,
         importlib.import_module,
+        pkgutil.resolve_name,
+        pydoc.locate,
+        gc.get_referents,
+        gc.get_objects,
+        gc.get_referrers,
         inspect.currentframe,
         inspect.stack,
         inspect.trace,
+        inspect.getmembers,
+        getattr(inspect, "getmembers_static", None),
+        inspect.getattr_static,
         getattr(sys, "_getframe", None),
         getattr(sys, "_current_frames", None),
         types.FunctionType,
         types.CodeType,
         object.__getattribute__,
         object.__delattr__,
+        object.__getstate__,
+        object.__reduce__,
+        object.__reduce_ex__,
     )
     if obj is not None
 )
@@ -266,6 +351,9 @@ _FORBIDDEN_REFLECTIVE_CALLABLE_IDS: frozenset[int] = frozenset(
 )
 _FORBIDDEN_REFLECTIVE_ATTRS: frozenset[str] = frozenset({
     "__getattribute__",
+    "__getstate__",
+    "__reduce__",
+    "__reduce_ex__",
     "__base__",
     "__bases__",
     "__mro__",
@@ -290,13 +378,43 @@ _ALLOWED_DATACLASS_SYNTH_NAMES: frozenset[str] = frozenset({
     "__hash__",
     "__setattr__",
     "__delattr__",
+    "__replace__",
 })
-_ALLOWED_NAMEDTUPLE_SYNTH_NAMES: frozenset[str] = frozenset({
-    "__new__",
-    "_make",
+_ALLOWED_DATACLASS_CODE_NAMES: frozenset[str] = frozenset({
+    "__class__",
+    "__qualname__",
+    "__setattr__",
+    "__delattr__",
+    "__post_init__",
+    "NotImplemented",
+    "hash",
+    "type",
+    "super",
+    "object",
+    "repr",
+    "join",
+    "format",
+    "isinstance",
+    "getattr",
+    "ValueError",
+    "TypeError",
+    "AttributeError",
+    "FrozenInstanceError",
+    "MISSING",
+    "_HAS_DEFAULT_FACTORY",
     "_replace",
-    "__repr__",
-    "_asdict",
+})
+_ALLOWED_DATACLASS_FREEVAR_NAMES: frozenset[str] = frozenset({
+    "__dataclass_builtins_object__",
+    "__dataclass_HAS_DEFAULT_FACTORY__",
+    "__dataclass_MISSING__",
+    "FrozenInstanceError",
+    "__class__",
+    "MISSING",
+    "_HAS_DEFAULT_FACTORY",
+    "HAS_DEFAULT_FACTORY",
+    "__dataclass_type_cls__",
+    "cls",
 })
 _SAFE_STATE_PRIMITIVE_TYPES = (
     type(None),
@@ -316,11 +434,7 @@ _SAFE_STATE_CONTAINER_TYPES = (
     frozenset,
     collections.deque,
 )
-
-ALLOWED_STARLETTE_DEFAULT_EXCEPTION_HANDLERS: frozenset[tuple[str, str]] = frozenset({
-    ("starlette.middleware.exceptions", "ExceptionMiddleware.http_exception"),
-    ("starlette.middleware.exceptions", "ExceptionMiddleware.websocket_exception"),
-})
+_OPAQUE_HOLDER_FORBIDDEN = object()
 
 FIXTURE_SPA_INDEX = (
     "<!doctype html><html lang='en'><head><title>Fictional Console Shell</title></head>"
@@ -471,27 +585,39 @@ def _response_class_is_html_capable(response_cls: object) -> bool:
     return False
 
 
-def _live_declares_html(route_ctx, schema: dict) -> bool:
-    response_cls = getattr(route_ctx, "response_class", None)
-    if isinstance(response_cls, DefaultPlaceholder):
-        response_cls = response_cls.value
-    if response_cls is not None and (
-        not isinstance(response_cls, type)
-        or _response_class_is_html_capable(response_cls)
-        or _is_broad_or_html_media(getattr(response_cls, "media_type", None))
-    ):
-        return True
-    responses = getattr(route_ctx, "responses", None) or {}
-    for details in responses.values():
-        for resolved in _schema_objects(schema, details):
-            if _content_has_html_or_broad(resolved.get("content")):
-                return True
-    extra = getattr(route_ctx, "openapi_extra", None) or {}
-    if isinstance(extra, dict):
-        for response in (extra.get("responses") or {}).values():
-            for resolved in _schema_objects(schema, response):
-                if _content_has_html_or_broad(resolved.get("content")):
-                    return True
+def _dict_contains_ref(obj: object) -> bool:
+    if isinstance(obj, dict):
+        if "$ref" in obj:
+            return True
+        return any(_dict_contains_ref(v) for v in obj.values())
+    if isinstance(obj, (list, tuple)):
+        return any(_dict_contains_ref(v) for v in obj)
+    return False
+
+
+def _live_declares_html(route_ctx, schema: dict, orig: object | None = None) -> bool:
+    for src in (route_ctx, orig) if orig is not None else (route_ctx,):
+        response_cls = getattr(src, "response_class", None)
+        if isinstance(response_cls, DefaultPlaceholder):
+            response_cls = response_cls.value
+        if response_cls is not None and (
+            not isinstance(response_cls, type)
+            or _response_class_is_html_capable(response_cls)
+            or _is_broad_or_html_media(getattr(response_cls, "media_type", None))
+        ):
+            return True
+        responses = getattr(src, "responses", None) or {}
+        if isinstance(responses, dict):
+            for details in responses.values():
+                for resolved in _schema_objects(schema, details):
+                    if _content_has_html_or_broad(resolved.get("content")):
+                        return True
+        extra = getattr(src, "openapi_extra", None) or {}
+        if isinstance(extra, dict):
+            for response in (extra.get("responses") or {}).values():
+                for resolved in _schema_objects(schema, response):
+                    if _content_has_html_or_broad(resolved.get("content")):
+                        return True
     return False
 
 
@@ -1386,8 +1512,107 @@ def _parse_inline_lambda_syntax(code_obj: types.CodeType) -> _ParsedCallableSynt
     return _build_callable_syntax(synth_mod)
 
 
+def _is_inert_dataclass_const(val: object) -> bool:
+    if val is None or isinstance(val, (bool, int)):
+        return True
+    if isinstance(val, str):
+        low = val.lower()
+        return "<" not in val and "text/html" not in low and "xhtml" not in low
+    if isinstance(val, (frozenset, tuple)):
+        return all(_is_inert_dataclass_const(elt) for elt in val)
+    return False
+
+
+def _is_genuine_frozen_stdlib_callable(target: object, co_file: str) -> bool:
+    if not (co_file.startswith("<frozen ") and co_file.endswith(">")):
+        return False
+    mod_name = co_file[len("<frozen "):-1]
+    mod = sys.modules.get(mod_name)
+    if not isinstance(mod, types.ModuleType):
+        return False
+    spec = getattr(mod, "__spec__", None)
+    loader = getattr(spec, "loader", None)
+    loader_cls = loader if isinstance(loader, type) else type(loader)
+    if (
+        spec is None
+        or getattr(spec, "origin", None) != "frozen"
+        or loader is None
+        or getattr(loader_cls, "__name__", None) != "FrozenImporter"
+        or getattr(loader_cls, "__module__", None) not in {"_frozen_importlib", "_frozen_importlib_external"}
+    ):
+        return False
+    return getattr(target, "__globals__", None) is mod.__dict__
+
+
+def _is_genuine_namedtuple_new(target: object, code: types.CodeType, owner_cls: type) -> bool:
+    if getattr(target, "__name__", None) != "__new__":
+        return False
+    if code.co_filename != "<string>" or code.co_names != ("_tuple_new",) or code.co_freevars != ():
+        return False
+    fn_globals = getattr(target, "__globals__", None)
+    if not isinstance(fn_globals, dict):
+        return False
+    return (
+        fn_globals.get("_tuple_new") is tuple.__new__
+        and set(fn_globals.keys()) <= {"__builtins__", "__name__", "_tuple_new"}
+    )
+
+
+def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls: type) -> bool:
+    t_name = getattr(target, "__name__", None)
+    if code.co_filename != "<string>" or t_name not in _ALLOWED_DATACLASS_SYNTH_NAMES:
+        return False
+    try:
+        dc_fields = dataclasses.fields(owner_cls)
+    except Exception:  # noqa: BLE001
+        return False
+    field_names = {f.name for f in dc_fields}
+    if not (set(code.co_names) <= (field_names | _ALLOWED_DATACLASS_CODE_NAMES)):
+        return False
+    if not all(_is_inert_dataclass_const(c) for c in code.co_consts):
+        return False
+    allowed_field_defaults = [f.default for f in dc_fields if f.default is not dataclasses.MISSING]
+    allowed_field_defaults.extend(
+        f.default_factory for f in dc_fields if f.default_factory is not dataclasses.MISSING
+    )
+    allowed_sentinels = (
+        object,
+        dataclasses.FrozenInstanceError,
+        dataclasses.MISSING,
+        getattr(dataclasses, "_HAS_DEFAULT_FACTORY", None),
+        owner_cls,
+        type(owner_cls),
+    )
+    closure = getattr(target, "__closure__", None) or ()
+    for fv_name, cell in zip(code.co_freevars, closure):
+        try:
+            cval = cell.cell_contents
+        except ValueError:
+            return False
+        if fv_name in _ALLOWED_DATACLASS_FREEVAR_NAMES:
+            if not any(cval is s for s in allowed_sentinels if s is not None):
+                return False
+        elif fv_name.startswith(("_dflt_", "__dataclass_dflt_", "_type_", "__dataclass_type_")):
+            if fv_name.startswith(("_dflt_", "__dataclass_dflt_")) and not any(cval is d for d in allowed_field_defaults):
+                return False
+        else:
+            return False
+    fn_globals = getattr(target, "__globals__", None)
+    if isinstance(fn_globals, dict):
+        for name in code.co_names:
+            if name in field_names or name not in fn_globals:
+                continue
+            gval = fn_globals[name]
+            builtin_val = getattr(builtins, name, _MISSING)
+            if gval is builtin_val:
+                continue
+            if not any(gval is s for s in allowed_sentinels if s is not None):
+                return False
+    return True
+
+
 def _is_allowed_synthesized_callable(target: object, bound_self: object | None) -> bool:
-    """Bounded allowlist of uninspectable callables that cannot smuggle user HTML code."""
+    """Bounded allowlist of uninspectable callables with verified stdlib/dataclass/NamedTuple provenance."""
     if inspect.isbuiltin(target) or type(target).__name__ in {
         "builtin_function_or_method",
         "builtin_method",
@@ -1398,37 +1623,29 @@ def _is_allowed_synthesized_callable(target: object, bound_self: object | None) 
     }:
         return True
     code = getattr(target, "__code__", None)
-    co_file = getattr(code, "co_filename", None) or ""
-    if co_file.startswith("<frozen "):
+    if not isinstance(code, types.CodeType):
+        return False
+    co_file = code.co_filename or ""
+    if _is_genuine_frozen_stdlib_callable(target, co_file):
         return True
-    t_name = getattr(target, "__name__", None)
     owner_cls = bound_self if isinstance(bound_self, type) else (type(bound_self) if bound_self is not None else None)
-    if (
-        owner_cls is not None
-        and dataclasses.is_dataclass(owner_cls)
-        and co_file == "<string>"
-        and t_name in _ALLOWED_DATACLASS_SYNTH_NAMES
-    ):
-        return True
-    if (
-        owner_cls is not None
-        and issubclass(owner_cls, tuple)
-        and hasattr(owner_cls, "_fields")
-        and co_file.startswith("<string>")
-        and t_name in _ALLOWED_NAMEDTUPLE_SYNTH_NAMES
-    ):
-        return True
+    if owner_cls is not None and dataclasses.is_dataclass(owner_cls):
+        if _is_genuine_dataclass_synth(target, code, owner_cls):
+            return True
+    if owner_cls is not None and issubclass(owner_cls, tuple) and hasattr(owner_cls, "_fields"):
+        if _is_genuine_namedtuple_new(target, code, owner_cls):
+            return True
     return False
 
 
 def _is_dynamic_exec_callable(fn: object, owner: object | None = None) -> bool:
-    """Return True for `exec`/`eval`/`compile`-synthesized functions outside the bounded allowlist."""
+    """Return True for `exec`/`eval`/`compile`-synthesized functions outside the provenance-verified allowlist."""
     if not (inspect.isfunction(fn) or inspect.ismethod(fn)):
         return False
     raw = fn.__func__ if inspect.ismethod(fn) else fn
     code = getattr(raw, "__code__", None)
     co_file = getattr(code, "co_filename", None) or ""
-    if not co_file.startswith("<") or co_file.startswith("<frozen "):
+    if not co_file.startswith("<"):
         return False
     return not _is_allowed_synthesized_callable(raw, owner)
 
@@ -2303,126 +2520,88 @@ def _unwrap_annotation_types(
     return ()
 
 
+def _iter_annotation_items(
+    ann: object,
+    *,
+    env: Mapping[str, object] | None = None,
+    _seen: set[int] | None = None,
+) -> Iterator[tuple[str, object]]:
+    """Recursively unpack `Annotated`, `Union`, generics (`list`/`dict`/`tuple`/etc.), and `TypeAliasType`."""
+    if ann is None or ann is inspect.Parameter.empty or ann is type(None) or ann is typing.Any:
+        return
+    if _seen is None:
+        _seen = set()
+    ann_id = id(ann)
+    if ann_id in _seen:
+        return
+    _seen.add(ann_id)
+    type_alias_type = getattr(typing, "TypeAliasType", None)
+    if type_alias_type is not None and isinstance(ann, type_alias_type):
+        yield from _iter_annotation_items(ann.__value__, env=env, _seen=_seen)
+        return
+    if isinstance(ann, typing.ForwardRef):
+        yield from _iter_annotation_items(ann.__forward_arg__, env=env, _seen=_seen)
+        return
+    if isinstance(ann, str):
+        if env is None:
+            return
+        ann_str = ann.strip()
+        direct = env.get(ann_str)
+        if direct is not None:
+            yield from _iter_annotation_items(direct, env=env, _seen=_seen)
+            return
+        try:
+            evaluated = eval(ann_str, dict(env), dict(env))  # noqa: S307 — trusted local annotation namespace
+        except Exception:  # noqa: BLE001
+            return
+        yield from _iter_annotation_items(evaluated, env=env, _seen=_seen)
+        return
+    if isinstance(ann, type):
+        yield ("type", ann)
+        return
+    if isinstance(ann, (list, tuple)):
+        for sub in ann:
+            yield from _iter_annotation_items(sub, env=env, _seen=_seen)
+        return
+    origin = typing.get_origin(ann)
+    if origin is typing.Annotated:
+        args = typing.get_args(ann)
+        if args:
+            yield from _iter_annotation_items(args[0], env=env, _seen=_seen)
+            for meta in args[1:]:
+                if meta is None:
+                    continue
+                yield ("meta", meta)
+                meta_fn = getattr(meta, "func", None)
+                if meta_fn is not None:
+                    yield ("obj", meta_fn)
+                meta_dep = getattr(meta, "dependency", None)
+                if meta_dep is not None:
+                    yield ("obj", meta_dep)
+                meta_df = getattr(meta, "default_factory", None)
+                if meta_df is not None:
+                    yield ("obj", meta_df)
+                meta_def = getattr(meta, "default", None)
+                if meta_def is not None and meta_def is not ... and type(meta_def).__name__ != "PydanticUndefinedType":
+                    yield ("obj", meta_def)
+        return
+    if origin is not None:
+        if isinstance(origin, type):
+            yield ("type", origin)
+        for sub in typing.get_args(ann):
+            yield from _iter_annotation_items(sub, env=env, _seen=_seen)
+
+
 @dataclass(slots=True)
 class _CensusMemos:
     """Per-census memo tables (discarded at the end of each `html_route_inventory` call)."""
 
-    body_memo: dict[tuple[int, int], bool] = field(default_factory=dict)
+    body_memo: dict[tuple[object, ...], bool] = field(default_factory=dict)
     ann_memo: dict[tuple[int, bool], bool] = field(default_factory=dict)
     param_types_memo: dict[tuple[int, int], dict[str, tuple[object, ...]]] = field(default_factory=dict)
     factory_ret_memo: dict[int, tuple[object, ...]] = field(default_factory=dict)
-    ann_snap_memo: dict[int, object] = field(default_factory=dict)
-    cont_snap_memo: dict[int, object] = field(default_factory=dict)
-    validated_ok: set[tuple[int, int]] = field(default_factory=set)
-    validated_fail: set[tuple[int, int]] = field(default_factory=set)
     clean_classes: set[int] = field(default_factory=set)
-    clean_ref_objects: set[int] = field(default_factory=set)
-
-
-@dataclass(frozen=True, slots=True)
-class _LayerWitness:
-    """Self-validating cross-census dependency witness for an unchanged production function."""
-
-    target: object
-    code: object
-    wrapped: object
-    defaults_snap: tuple[tuple[int, ...] | None, tuple[tuple[str, int], ...] | None]
-    ann_snap: object
-    globals_deps: tuple[tuple[str, object], ...]
-    closure_deps: tuple[tuple[object, object], ...]
-    sys_mod_deps: tuple[tuple[str, object], ...]
-    attr_deps: tuple[tuple[object, str, object], ...]
-    container_deps: tuple[tuple[object, object], ...]
-    ext_ann_deps: tuple[tuple[object, object], ...]
-    child_keys: tuple[tuple[int, int], ...]
-    dep_pairs: tuple[tuple[str, object], ...] = ()
-
-
-def _dependant_pairs(dependant: object | None) -> tuple[tuple[str, object], ...]:
-    """Snapshot all `(name, call)` bindings across a FastAPI `Dependant` tree."""
-    if dependant is None:
-        return ()
-    out: list[tuple[str, object]] = []
-    seen: set[int] = set()
-    stack: list[object] = list(getattr(dependant, "dependencies", None) or ())
-    while stack:
-        sub = stack.pop()
-        sub_id = id(sub)
-        if sub_id in seen:
-            continue
-        seen.add(sub_id)
-        sub_name = getattr(sub, "name", None) or ""
-        sub_call = getattr(sub, "call", None)
-        if sub_call is not None:
-            out.append((str(sub_name), sub_call))
-        stack.extend(getattr(sub, "dependencies", None) or ())
-    return tuple(out)
-
-
-_PROD_LAYER_WITNESS_CACHE: dict[tuple[int, int], _LayerWitness] = {}
-
-
-def _is_cacheable_prod_function(target: object, bound_self: object | None) -> bool:
-    if not inspect.isfunction(target):
-        return False
-    mod = getattr(target, "__module__", None) or ""
-    if not ((mod == "packages" or mod.startswith("packages.")) and not mod.startswith("packages.spine.tests.")):
-        return False
-    if bound_self is None:
-        return True
-    if isinstance(bound_self, type):
-        bmod = getattr(bound_self, "__module__", None) or ""
-        return (bmod == "packages" or bmod.startswith("packages.")) and not bmod.startswith("packages.spine.tests.")
-    return False
-
-
-def _annotations_snapshot(obj: object) -> object:
-    ann = _raw_annotations(obj)
-    if ann is None:
-        return None
-    parts: list[tuple[str, object]] = []
-    for k, v in ann.items():
-        if isinstance(v, type):
-            parts.append((k, ("type", id(v), getattr(v, "media_type", None))))
-        elif v is None or isinstance(v, str):
-            parts.append((k, v))
-        elif isinstance(v, typing.ForwardRef):
-            parts.append((k, ("fwd", v.__forward_arg__)))
-        else:
-            try:
-                hash(v)
-                parts.append((k, v))
-            except TypeError:
-                parts.append((k, ("repr", repr(v))))
-    return tuple(parts)
-
-
-def _attr_val_matches(cur_val: object, saved_val: object) -> bool:
-    if cur_val is saved_val:
-        return True
-    if inspect.ismethod(cur_val) and inspect.ismethod(saved_val):
-        return cur_val.__func__ is saved_val.__func__ and cur_val.__self__ is saved_val.__self__
-    if inspect.ismethod(cur_val) and inspect.isfunction(saved_val):
-        return cur_val.__func__ is saved_val
-    if inspect.isbuiltin(cur_val) and inspect.isbuiltin(saved_val):
-        return bool(cur_val == saved_val)
-    return False
-
-
-def _defaults_snapshot(fn: object) -> tuple[tuple[int, ...] | None, tuple[tuple[str, int], ...] | None]:
-    d = getattr(fn, "__defaults__", None)
-    kd = getattr(fn, "__kwdefaults__", None)
-    return (
-        tuple(id(x) for x in d) if d is not None else None,
-        tuple((k, id(v)) for k, v in kd.items()) if kd is not None else None,
-    )
-
-
-def _cell_value(cell: object) -> object:
-    try:
-        return cell.cell_contents  # type: ignore[attr-defined]
-    except ValueError:
-        return _MISSING
+    audited_param_types: dict[int, tuple[bool, str | None]] = field(default_factory=dict)
 
 
 def _is_non_env_mapping(obj: object) -> bool:
@@ -2433,8 +2612,8 @@ _DEPTH_CAP_EXCEEDED = object()
 
 
 def _is_walkable_object_instance(obj: object, fn_module: str | None = None) -> bool:
-    """Return True for `SimpleNamespace`, `@dataclass` instances, and first-party/same-module instances."""
-    if obj is None or isinstance(
+    """Return True for `SimpleNamespace`, `argparse.Namespace`, `@dataclass` instances, and first-party/same-module instances."""
+    if obj is None or type(obj) in weakref.ProxyTypes or isinstance(
         obj,
         (
             type,
@@ -2457,7 +2636,7 @@ def _is_walkable_object_instance(obj: object, fn_module: str | None = None) -> b
         ),
     ):
         return False
-    if isinstance(obj, types.SimpleNamespace):
+    if isinstance(obj, (types.SimpleNamespace, argparse.Namespace)):
         return True
     if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
         return True
@@ -2501,164 +2680,6 @@ def _iter_instance_field_items(obj: object) -> Iterator[tuple[str, object]]:
             except AttributeError:
                 continue
             yield (f"slot:{attr_name}", sval)
-
-
-def _container_snapshot(obj: object) -> object:
-    parts: list[object] = []
-    if isinstance(obj, weakref.ReferenceType):
-        parts.append(("weakref", id(obj())))
-    elif _is_non_env_mapping(obj):
-        try:
-            parts.append(("mapping", tuple((id(k), id(v)) for k, v in obj.items())))
-        except Exception:  # noqa: BLE001
-            return None
-    elif isinstance(obj, (list, collections.deque, collections.UserList)):
-        try:
-            parts.append(("seq", type(obj).__name__, tuple(id(x) for x in obj)))
-        except Exception:  # noqa: BLE001
-            return None
-    elif isinstance(obj, set):
-        parts.append(("set", frozenset(id(x) for x in obj)))
-    elif isinstance(obj, contextvars.ContextVar):
-        try:
-            val = obj.get()
-        except LookupError:
-            val = _MISSING
-        parts.append(("cvar", id(val)))
-    has_dict = False
-    try:
-        has_dict = isinstance(object.__getattribute__(obj, "__dict__"), dict)
-    except AttributeError:
-        has_dict = False
-    has_slots = any(
-        base is not object and "__slots__" in base.__dict__
-        for base in type(obj).__mro__
-    )
-    if (has_dict or has_slots) and not isinstance(obj, (type, types.MappingProxyType)):
-        parts.append(("inst", tuple((k, id(v)) for k, v in _iter_instance_field_items(obj))))
-    if not parts:
-        return None
-    return parts[0] if len(parts) == 1 else tuple(parts)
-
-
-def _validate_layer_witness_impl(
-    visit_key: tuple[int, int],
-    memos: _CensusMemos,
-    checking: set[tuple[int, int]],
-    pending_ok: set[tuple[int, int]],
-) -> tuple[bool, bool]:
-    """Return `(is_valid, depended_on_active_cycle)` without committing cycle-dependent nodes prematurely."""
-    if visit_key in memos.validated_ok:
-        return (True, False)
-    if visit_key in memos.validated_fail:
-        return (False, False)
-    if visit_key in pending_ok:
-        return (True, True)
-    w = _PROD_LAYER_WITNESS_CACHE.get(visit_key)
-    if w is None:
-        return (False, False)
-    if visit_key in checking:
-        return (True, True)
-    target = w.target
-    if getattr(target, "__code__", None) is not w.code:
-        memos.validated_fail.add(visit_key)
-        return (False, False)
-    if getattr(target, "__wrapped__", None) is not w.wrapped:
-        memos.validated_fail.add(visit_key)
-        return (False, False)
-    if _defaults_snapshot(target) != w.defaults_snap:
-        memos.validated_fail.add(visit_key)
-        return (False, False)
-    t_id = id(target)
-    cur_ann_snap = memos.ann_snap_memo.get(t_id, _MISSING)
-    if cur_ann_snap is _MISSING:
-        cur_ann_snap = _annotations_snapshot(target)
-        memos.ann_snap_memo[t_id] = cur_ann_snap
-    if cur_ann_snap != w.ann_snap:
-        memos.validated_fail.add(visit_key)
-        return (False, False)
-    gdict = getattr(target, "__globals__", None) or {}
-    for gname, gval in w.globals_deps:
-        if gdict.get(gname, _MISSING) is not gval:
-            memos.validated_fail.add(visit_key)
-            return (False, False)
-    for cell, cval in w.closure_deps:
-        if _cell_value(cell) is not cval:
-            memos.validated_fail.add(visit_key)
-            return (False, False)
-    for mod_name, mval in w.sys_mod_deps:
-        if sys.modules.get(mod_name, _MISSING) is not mval:
-            memos.validated_fail.add(visit_key)
-            return (False, False)
-    for base_obj, attr_name, aval in w.attr_deps:
-        if (
-            isinstance(aval, (property, functools.cached_property, classmethod, staticmethod))
-            or type(aval).__name__.endswith("_descriptor")
-            or (isinstance(base_obj, type) and issubclass(base_obj, enum.Enum))
-            or (hasattr(type(aval), "__get__") and not inspect.isfunction(aval) and not inspect.ismethod(aval))
-        ):
-            cur_attr = inspect.getattr_static(base_obj, attr_name, _MISSING)
-            if cur_attr is _MISSING:
-                cur_attr = getattr(base_obj, attr_name, _MISSING)
-        else:
-            cur_attr = getattr(base_obj, attr_name, _MISSING)
-            if cur_attr is _MISSING:
-                cur_attr = inspect.getattr_static(base_obj, attr_name, _MISSING)
-        if not _attr_val_matches(cur_attr, aval):
-            memos.validated_fail.add(visit_key)
-            return (False, False)
-    for cont_obj, csnap in w.container_deps:
-        c_id = id(cont_obj)
-        cur_snap = memos.cont_snap_memo.get(c_id, _MISSING)
-        if cur_snap is _MISSING:
-            cur_snap = _container_snapshot(cont_obj)
-            memos.cont_snap_memo[c_id] = cur_snap
-        if csnap is None or cur_snap is None or cur_snap != csnap:
-            memos.validated_fail.add(visit_key)
-            return (False, False)
-    for ext_obj, ext_snap in w.ext_ann_deps:
-        e_id = id(ext_obj)
-        cur_ext_snap = memos.ann_snap_memo.get(e_id, _MISSING)
-        if cur_ext_snap is _MISSING:
-            cur_ext_snap = _annotations_snapshot(ext_obj)
-            memos.ann_snap_memo[e_id] = cur_ext_snap
-        if cur_ext_snap != ext_snap:
-            memos.validated_fail.add(visit_key)
-            return (False, False)
-    checking.add(visit_key)
-    depended_on_cycle = False
-    try:
-        for child_key in w.child_keys:
-            child_ok, child_cyc = _validate_layer_witness_impl(child_key, memos, checking, pending_ok)
-            if not child_ok:
-                memos.validated_fail.add(visit_key)
-                return (False, False)
-            depended_on_cycle = depended_on_cycle or child_cyc
-    finally:
-        checking.discard(visit_key)
-    if not checking:
-        memos.validated_ok.add(visit_key)
-        memos.validated_ok.update(pending_ok)
-        pending_ok.clear()
-        return (True, False)
-    if depended_on_cycle:
-        pending_ok.add(visit_key)
-        return (True, True)
-    memos.validated_ok.add(visit_key)
-    return (True, False)
-
-
-def _validate_layer_witness(
-    visit_key: tuple[int, int],
-    memos: _CensusMemos,
-    *,
-    expected_dep_pairs: tuple[tuple[str, object], ...] = (),
-) -> bool:
-    w = _PROD_LAYER_WITNESS_CACHE.get(visit_key)
-    if w is None or w.dep_pairs != expected_dep_pairs:
-        return False
-    ok, _ = _validate_layer_witness_impl(visit_key, memos, set(), set())
-    return ok
 
 
 def _resolve_init_attr_owners(
@@ -3253,7 +3274,7 @@ def _iter_referenced_objects(
     max_depth: int = 16,
     fn_module: str | None = None,
 ) -> Iterator[object]:
-    """Yield `root` plus nested Mapping/list/tuple/set/frozenset/deque/UserList/ContextVar/partial/Enum/instance values."""
+    """Yield `root` plus nested Mapping/list/tuple/set/frozenset/deque/UserList/Queue/Future/ContextVar/partial/Enum/instance values."""
     seen: set[int] = set()
     stack: list[tuple[object, int]] = [(root, 0)]
     while stack:
@@ -3261,12 +3282,31 @@ def _iter_referenced_objects(
         if obj is None or id(obj) in seen:
             continue
         seen.add(id(obj))
+        if type(obj) in weakref.ProxyTypes or isinstance(obj, queue.SimpleQueue):
+            yield _OPAQUE_HOLDER_FORBIDDEN
+            continue
         yield obj
         children: list[object] = []
         if isinstance(obj, weakref.ReferenceType):
             wr_target = obj()
             if wr_target is not None:
                 children.append(wr_target)
+        elif isinstance(obj, queue.Queue):
+            q_buf = getattr(obj, "queue", None)
+            if q_buf is not None:
+                try:
+                    children.extend(tuple(q_buf))
+                except Exception:  # noqa: BLE001
+                    yield _OPAQUE_HOLDER_FORBIDDEN
+        elif isinstance(obj, concurrent.futures.Future):
+            f_res = getattr(obj, "_result", None)
+            if f_res is not None:
+                children.append(f_res)
+            f_exc = getattr(obj, "_exception", None)
+            if f_exc is not None:
+                children.append(f_exc)
+            for cb in getattr(obj, "_done_callbacks", ()) or ():
+                children.append(cb)
         elif isinstance(obj, functools.partial):
             p_base, _, _ = _unwrap_runtime_partial(obj)
             if not (isinstance(p_base, type) and issubclass(p_base, (Response, StarletteHTTPException))):
@@ -3389,27 +3429,39 @@ def _operator_attr_names(obj: object) -> tuple[str, ...]:
     return ()
 
 
+def _dependant_memo_sig(dependant: object | None) -> tuple[tuple[str, int], ...]:
+    if dependant is None:
+        return ()
+    deps = getattr(dependant, "dependencies", None)
+    if not deps:
+        return ()
+    return tuple((str(getattr(d, "name", None) or ""), id(getattr(d, "call", None))) for d in deps)
+
+
 def _inspect_single_layer(
     target: object,
     bound_self: object | None,
     *,
-    active: set[tuple[int, int]],
-    call_seen: set[tuple[int, int]],
-    cycle_seen: set[tuple[int, int]] | None = None,
+    active: set[tuple[object, ...]],
+    call_seen: set[tuple[object, ...]],
+    cycle_seen: set[tuple[object, ...]] | None = None,
     require_source: bool,
-    memo: dict[tuple[int, int], bool] | None,
+    memo: dict[tuple[object, ...], bool] | None,
     memos: _CensusMemos | None = None,
-    pending_witnesses: dict[tuple[int, int], _LayerWitness] | None = None,
     dependant: object | None = None,
 ) -> tuple[bool, str | None, bool]:
-    """Inspect one concrete callable layer (`target`, optional `bound_self`) with cycle-safe memoization."""
-    visit_key = (id(target), id(bound_self) if bound_self is not None else 0)
-    cur_dep_pairs = _dependant_pairs(dependant)
-    if memo is not None and not cur_dep_pairs and visit_key in memo:
+    """Inspect one concrete callable layer (`target`, optional `bound_self`) with per-call cycle-safe memoization."""
+    dep_sig = _dependant_memo_sig(dependant)
+    visit_key: tuple[object, ...] = (
+        (id(target), id(bound_self) if bound_self is not None else 0, dep_sig)
+        if dep_sig
+        else (id(target), id(bound_self) if bound_self is not None else 0)
+    )
+    if memo is not None and visit_key in memo:
         return (memo[visit_key], None, False)
     if visit_key in active:
         return (False, None, True)
-    if visit_key in call_seen and not cur_dep_pairs:
+    if visit_key in call_seen:
         return (False, None, bool(cycle_seen and visit_key in cycle_seen))
 
     syntax, parse_err = _parse_callable_syntax(target)
@@ -3418,23 +3470,13 @@ def _inspect_single_layer(
             return (False, None, False)
         if require_source:
             return (False, f"unrecognised route shape: {parse_err or 'could not inspect callable source'}", False)
-        if memo is not None and not cur_dep_pairs:
+        if memo is not None:
             memo[visit_key] = True
         return (True, None, False)
 
     active.add(visit_key)
     any_cycle = False
-    # Per-call memoization ONLY (`memos.body_memo` / `memos.ann_memo`); never
-    # retain cross-call mutable witness state across `html_route_inventory()` calls.
-    track_witness = False
     attr_log: list[tuple[object, str, object]] | None = None
-    container_deps: list[tuple[object, object]] = []
-    container_seen: set[int] = set()
-    ext_ann_deps: list[tuple[object, object]] = []
-    ext_ann_seen: set[int] = set()
-    child_keys: list[tuple[int, int]] = []
-    child_key_seen: set[tuple[int, int]] = set()
-    witness_ok = False
     ann_memo = memos.ann_memo if memos is not None else None
     try:
         if syntax.has_static_header_mutation or syntax.has_forbidden_reflective_attr:
@@ -3479,7 +3521,7 @@ def _inspect_single_layer(
                 referenced_callables.append((fn_item, owner_item))
 
         def _enqueue_first_party_dunders(cls_obj: type, owner_inst: object | None) -> None:
-            """Structurally inspect ALL first-party methods, descriptors, metaclass methods, and dataclass defaults across MRO."""
+            """Structurally inspect ALL first-party methods, descriptors, metaclass methods, Pydantic models/PrivateAttr, and dataclass defaults across MRO."""
             if not _is_same_module_or_first_party_type(cls_obj, fn_module):
                 return
             if memos is not None and id(cls_obj) in memos.clean_classes:
@@ -3489,11 +3531,6 @@ def _inspect_single_layer(
                 return
             dunder_checked_cls.add(d_key)
             eff_owner = cls_obj
-
-            def _record_cls_dict(c_obj: type) -> None:
-                if witness_ok and id(c_obj.__dict__) not in container_seen:
-                    container_seen.add(id(c_obj.__dict__))
-                    container_deps.append((c_obj.__dict__, _container_snapshot(c_obj.__dict__)))
 
             def _enqueue_member_fn(fn_cand: object, member_owner: object | None) -> None:
                 if isinstance(fn_cand, (staticmethod, classmethod)):
@@ -3528,7 +3565,10 @@ def _inspect_single_layer(
                     and not isinstance(fn_cand, type)
                     and not inspect.isbuiltin(fn_cand)
                     and fn_cand not in (object.__new__, object.__getattribute__, object.__init__, type.__call__)
-                    and _is_first_party_or_closure_callable(fn_cand, fn_module, closure_ids)
+                    and (
+                        _is_first_party_or_closure_callable(fn_cand, fn_module, closure_ids)
+                        or _is_dynamic_exec_callable(fn_cand, member_owner)
+                    )
                 ):
                     _enqueue_ref_callable(fn_cand, member_owner)
                     sd_reg = getattr(fn_cand, "registry", None)
@@ -3540,7 +3580,6 @@ def _inspect_single_layer(
             for base in cls_obj.__mro__:
                 if base is object or not _is_same_module_or_first_party_type(base, fn_module):
                     continue
-                _record_cls_dict(base)
                 for attr_name, raw_member in base.__dict__.items():
                     if (
                         attr_name.startswith("__pydantic_")
@@ -3615,6 +3654,27 @@ def _inspect_single_layer(
                             or _is_walkable_object_instance(raw_member, fn_module)
                         ):
                             ref_entries.append((raw_member, eff_owner, False))
+            cls_mod_obj = sys.modules.get(getattr(cls_obj, "__module__", "") or "")
+            cls_ann_env = vars(cls_mod_obj) if cls_mod_obj is not None else env
+
+            def _enqueue_annotation(ann_obj: object) -> None:
+                for kind, a_item in _iter_annotation_items(ann_obj, env=cls_ann_env):
+                    if kind == "type":
+                        if isinstance(a_item, type):
+                            if issubclass(a_item, (Response, StarletteHTTPException)):
+                                ref_entries.append((a_item, None, True))
+                            else:
+                                _enqueue_first_party_dunders(a_item, None)
+                    elif kind == "meta":
+                        ref_entries.append((a_item, None, True))
+                    else:
+                        if isinstance(a_item, type):
+                            ref_entries.append((a_item, None, True))
+                            _enqueue_first_party_dunders(a_item, None)
+                        else:
+                            _enqueue_member_fn(a_item, None)
+                            ref_entries.append((a_item, None, True))
+
             if dataclasses.is_dataclass(cls_obj):
                 try:
                     dc_fields = dataclasses.fields(cls_obj)
@@ -3629,7 +3689,9 @@ def _inspect_single_layer(
                             ref_entries.append((dc_f.default_factory, None, True))
                     if dc_f.default is not dataclasses.MISSING and dc_f.default is not None:
                         ref_entries.append((dc_f.default, None, True))
-            # Pydantic BaseModel `model_fields`, `model_computed_fields`, and `__pydantic_decorators__`.
+                    _enqueue_annotation(getattr(dc_f, "type", None))
+            # Pydantic BaseModel `model_fields` (incl. nested annotations), `__private_attributes__`,
+            # `model_computed_fields`, and `__pydantic_decorators__`.
             pyd_fields = getattr(cls_obj, "model_fields", None)
             if isinstance(pyd_fields, Mapping):
                 for pyd_f in pyd_fields.values():
@@ -3651,6 +3713,20 @@ def _inspect_single_layer(
                         if meta_fn is not None:
                             _enqueue_member_fn(meta_fn, None)
                             ref_entries.append((meta_fn, None, True))
+                    _enqueue_annotation(getattr(pyd_f, "annotation", None))
+            pyd_priv = getattr(cls_obj, "__private_attributes__", None)
+            if isinstance(pyd_priv, Mapping):
+                for priv_attr in pyd_priv.values():
+                    priv_df = getattr(priv_attr, "default_factory", None)
+                    if priv_df is not None:
+                        if isinstance(priv_df, type):
+                            ref_entries.append((priv_df, None, True))
+                        else:
+                            _enqueue_member_fn(priv_df, None)
+                            ref_entries.append((priv_df, None, True))
+                    priv_def = getattr(priv_attr, "default", None)
+                    if priv_def is not None and type(priv_def).__name__ != "PydanticUndefinedType":
+                        ref_entries.append((priv_def, None, True))
             pyd_computed = getattr(cls_obj, "model_computed_fields", None)
             if isinstance(pyd_computed, Mapping):
                 for cf_info in pyd_computed.values():
@@ -3671,14 +3747,18 @@ def _inspect_single_layer(
                         for dec_info in dec_group.values():
                             dec_fn = getattr(dec_info, "func", None)
                             if dec_fn is not None:
-                                _enqueue_member_fn(dec_fn, eff_owner)
-                                ref_entries.append((dec_fn, eff_owner, False))
+                                dec_owner = (
+                                    None
+                                    if inspect.isfunction(dec_fn) and "." not in (getattr(dec_fn, "__qualname__", "") or "")
+                                    else eff_owner
+                                )
+                                _enqueue_member_fn(dec_fn, dec_owner)
+                                ref_entries.append((dec_fn, dec_owner, False))
             meta = type(cls_obj)
             if meta is not type:
                 for mbase in meta.__mro__:
                     if mbase in (type, object) or not _is_same_module_or_first_party_type(mbase, fn_module):
                         continue
-                    _record_cls_dict(mbase)
                     for m_attr, m_member in mbase.__dict__.items():
                         if m_attr in {"__dict__", "__weakref__", "__doc__", "__module__", "__annotations__", "__annotate_func__", "__qualname__"}:
                             continue
@@ -3741,12 +3821,6 @@ def _inspect_single_layer(
                     if isinstance(raw_owner, super):
                         val = getattr(raw_owner, node.attr, _MISSING)
                         r_owner: object | None = bound_self
-                        if bound_self is not None:
-                            b_cls = bound_self if isinstance(bound_self, type) else type(bound_self)
-                            for m_base in b_cls.__mro__:
-                                if m_base is not object and witness_ok and id(m_base.__dict__) not in container_seen:
-                                    container_seen.add(id(m_base.__dict__))
-                                    container_deps.append((m_base.__dict__, _container_snapshot(m_base.__dict__)))
                     else:
                         val = inspect.getattr_static(raw_owner, node.attr, _MISSING)
                         if val is _MISSING:
@@ -3799,31 +3873,17 @@ def _inspect_single_layer(
         while ref_idx < len(ref_entries):
             ref_obj, ref_owner, is_value_ref = ref_entries[ref_idx]
             ref_idx += 1
-            if isinstance(ref_obj, (type(None), bool, int, float, str, bytes)):
+            if type(ref_obj) not in weakref.ProxyTypes and isinstance(ref_obj, (type(None), bool, int, float, str, bytes)):
                 continue
             ref_key = (id(ref_obj), id(ref_owner) if ref_owner is not None else 0, is_value_ref)
             if ref_key in checked_ref_keys:
                 continue
             checked_ref_keys.add(ref_key)
             for item in _iter_referenced_objects(ref_obj, fn_module=fn_module):
-                if item is _DEPTH_CAP_EXCEEDED:
+                if item is _DEPTH_CAP_EXCEEDED or item is _OPAQUE_HOLDER_FORBIDDEN:
                     if memo is not None:
                         memo[visit_key] = True
                     return (True, None, False)
-                if (
-                    witness_ok
-                    and (
-                        _is_non_env_mapping(item)
-                        or isinstance(
-                            item,
-                            (list, set, collections.deque, collections.UserList, contextvars.ContextVar, weakref.ReferenceType),
-                        )
-                        or _is_walkable_object_instance(item, fn_module)
-                    )
-                    and id(item) not in container_seen
-                ):
-                    container_seen.add(id(item))
-                    container_deps.append((item, _container_snapshot(item)))
                 if isinstance(item, type):
                     _enqueue_first_party_dunders(item, None)
                 elif _is_walkable_object_instance(item, fn_module):
@@ -4254,9 +4314,6 @@ def _inspect_single_layer(
                         if memo is not None:
                             memo[visit_key] = True
                         return (True, None, False)
-                    if witness_ok and id(target_cand) not in ext_ann_seen:
-                        ext_ann_seen.add(id(target_cand))
-                        ext_ann_deps.append((target_cand, _annotations_snapshot(target_cand)))
                     if should_recurse:
                         if call_owner is not None:
                             for h_layer, h_self in cand_layers:
@@ -4270,23 +4327,12 @@ def _inspect_single_layer(
                                     require_source=False,
                                     memo=memo,
                                     memos=memos,
-                                    pending_witnesses=pending_witnesses,
                                 )
                                 if sub_html:
                                     if memo is not None:
                                         memo[visit_key] = True
                                     return (True, None, False)
                                 any_cycle = any_cycle or sub_cycle
-                                if witness_ok:
-                                    ck = (id(h_layer), id(eff_self) if eff_self is not None else 0)
-                                    if ck != visit_key:
-                                        if ck not in _PROD_LAYER_WITNESS_CACHE and (
-                                            pending_witnesses is None or ck not in pending_witnesses
-                                        ) and ck not in active:
-                                            witness_ok = False
-                                        elif ck not in child_key_seen:
-                                            child_key_seen.add(ck)
-                                            child_keys.append(ck)
                         else:
                             sub_html, _, sub_cycle = _inspect_endpoint_body_impl(
                                 target_cand,
@@ -4296,26 +4342,12 @@ def _inspect_single_layer(
                                 require_source=False,
                                 memo=memo,
                                 memos=memos,
-                                pending_witnesses=pending_witnesses,
                             )
                             if sub_html:
                                 if memo is not None:
                                     memo[visit_key] = True
                                 return (True, None, False)
                             any_cycle = any_cycle or sub_cycle
-                            if witness_ok:
-                                for h_layer, h_self in cand_layers:
-                                    ck = (id(h_layer), id(h_self) if h_self is not None else 0)
-                                    if ck == visit_key:
-                                        continue
-                                    if ck not in _PROD_LAYER_WITNESS_CACHE and (
-                                        pending_witnesses is None or ck not in pending_witnesses
-                                    ) and ck not in active:
-                                        witness_ok = False
-                                        break
-                                    if ck not in child_key_seen:
-                                        child_key_seen.add(ck)
-                                        child_keys.append(ck)
 
         # Inspect every first-party / same-module / closure callable referenced anywhere in the
         # body (e.g., passed to `run_in_threadpool(render, ...)`, returned by a `Depends(...)`
@@ -4336,9 +4368,6 @@ def _inspect_single_layer(
                 if memo is not None:
                     memo[visit_key] = True
                 return (True, None, False)
-            if witness_ok and id(base_ref) not in ext_ann_seen:
-                ext_ann_seen.add(id(base_ref))
-                ext_ann_deps.append((base_ref, _annotations_snapshot(base_ref)))
             if is_fp_ref:
                 if item_owner is not None:
                     for h_layer, h_self in _iter_callable_layers(base_ref):
@@ -4352,23 +4381,12 @@ def _inspect_single_layer(
                             require_source=False,
                             memo=memo,
                             memos=memos,
-                            pending_witnesses=pending_witnesses,
                         )
                         if sub_html:
                             if memo is not None:
                                 memo[visit_key] = True
                             return (True, None, False)
                         any_cycle = any_cycle or sub_cycle
-                        if witness_ok:
-                            ck = (id(h_layer), id(eff_self) if eff_self is not None else 0)
-                            if ck != visit_key:
-                                if ck not in _PROD_LAYER_WITNESS_CACHE and (
-                                    pending_witnesses is None or ck not in pending_witnesses
-                                ) and ck not in active:
-                                    witness_ok = False
-                                elif ck not in child_key_seen:
-                                    child_key_seen.add(ck)
-                                    child_keys.append(ck)
                 else:
                     sub_html, _, sub_cycle = _inspect_endpoint_body_impl(
                         base_ref,
@@ -4378,26 +4396,12 @@ def _inspect_single_layer(
                         require_source=False,
                         memo=memo,
                         memos=memos,
-                        pending_witnesses=pending_witnesses,
                     )
                     if sub_html:
                         if memo is not None:
                             memo[visit_key] = True
                         return (True, None, False)
                     any_cycle = any_cycle or sub_cycle
-                    if witness_ok:
-                        for h_layer, h_self in _iter_callable_layers(base_ref):
-                            ck = (id(h_layer), id(h_self) if h_self is not None else 0)
-                            if ck == visit_key:
-                                continue
-                            if ck not in _PROD_LAYER_WITNESS_CACHE and (
-                                pending_witnesses is None or ck not in pending_witnesses
-                            ) and ck not in active:
-                                witness_ok = False
-                                break
-                            if ck not in child_key_seen:
-                                child_key_seen.add(ck)
-                                child_keys.append(ck)
 
         call_seen.add(visit_key)
         if any_cycle and cycle_seen is not None:
@@ -4407,73 +4411,6 @@ def _inspect_single_layer(
         if memos is not None and not any_cycle:
             for c_id, _ in dunder_checked_cls:
                 memos.clean_classes.add(c_id)
-        if witness_ok:
-            gdict = getattr(target, "__globals__", None) or {}
-            globals_deps = tuple(
-                (name, gdict.get(name, _MISSING))
-                for name in syntax.referenced_root_names
-            )
-            closure_deps = tuple(
-                (cell, _cell_value(cell))
-                for cell in (getattr(target, "__closure__", None) or ())
-            )
-            sys_mod_deps: list[tuple[str, object]] = []
-            fn_mod_name = getattr(target, "__module__", None) or ""
-            gdict_pkg = gdict.get("__package__")
-            fn_pkg = gdict_pkg if isinstance(gdict_pkg, str) and gdict_pkg else (
-                fn_mod_name.rsplit(".", 1)[0] if "." in fn_mod_name else fn_mod_name
-            )
-            for imp in syntax.imports:
-                if isinstance(imp, ast.Import):
-                    for alias in imp.names:
-                        mname = alias.name if alias.asname else alias.name.split(".", 1)[0]
-                        sys_mod_deps.append((mname, sys.modules.get(mname, _MISSING)))
-                elif isinstance(imp, ast.ImportFrom):
-                    if imp.level:
-                        rel_name = "." * imp.level + (imp.module or "")
-                        try:
-                            base_mod = importlib.util.resolve_name(rel_name, fn_pkg)
-                        except (ImportError, ValueError):
-                            base_mod = None
-                        if base_mod:
-                            sys_mod_deps.append((base_mod, sys.modules.get(base_mod, _MISSING)))
-                            for alias in imp.names:
-                                if alias.name != "*":
-                                    sub_mod = f"{base_mod}.{alias.name}"
-                                    if sub_mod in sys.modules or not imp.module:
-                                        sys_mod_deps.append((sub_mod, sys.modules.get(sub_mod, _MISSING)))
-                    elif imp.module:
-                        sys_mod_deps.append((imp.module, sys.modules.get(imp.module, _MISSING)))
-                        for alias in imp.names:
-                            if alias.name != "*":
-                                sub_mod = f"{imp.module}.{alias.name}"
-                                if sub_mod in sys.modules:
-                                    sys_mod_deps.append((sub_mod, sys.modules.get(sub_mod, _MISSING)))
-            # Deduplicate attr_log by (id(base), attr_name) preserving last observation.
-            dedup_attrs: dict[tuple[int, str], tuple[object, str, object]] = {}
-            for base_obj, aname, aval in (attr_log or ()):
-                dedup_attrs[(id(base_obj), aname)] = (base_obj, aname, aval)
-            witness = _LayerWitness(
-                target=target,
-                code=getattr(target, "__code__", None),
-                wrapped=getattr(target, "__wrapped__", None),
-                defaults_snap=_defaults_snapshot(target),
-                ann_snap=_annotations_snapshot(target),
-                globals_deps=globals_deps,
-                closure_deps=closure_deps,
-                sys_mod_deps=tuple(sys_mod_deps),
-                attr_deps=tuple(dedup_attrs.values()),
-                container_deps=tuple(container_deps),
-                ext_ann_deps=tuple(ext_ann_deps),
-                child_keys=tuple(child_keys),
-                dep_pairs=cur_dep_pairs,
-            )
-            if not any_cycle:
-                _PROD_LAYER_WITNESS_CACHE[visit_key] = witness
-                if memos is not None:
-                    memos.validated_ok.add(visit_key)
-            elif pending_witnesses is not None:
-                pending_witnesses[visit_key] = witness
         return (False, None, any_cycle)
     finally:
         active.discard(visit_key)
@@ -4488,10 +4425,9 @@ def _inspect_endpoint_body_impl(
     require_source: bool,
     memo: dict[tuple[int, int], bool] | None,
     memos: _CensusMemos | None = None,
-    pending_witnesses: dict[tuple[int, int], _LayerWitness] | None = None,
     dependant: object | None = None,
 ) -> tuple[bool, str | None, bool]:
-    """Walk and inspect EVERY decorator/wrapper layer along `__wrapped__` with cycle-safe memoization."""
+    """Walk and inspect EVERY decorator/wrapper layer along `__wrapped__` with per-call cycle-safe memoization."""
     if fn is None or not callable(fn):
         return (False, "endpoint is not callable" if require_source else None, False)
 
@@ -4521,7 +4457,6 @@ def _inspect_endpoint_body_impl(
             require_source=require_source,
             memo=memo,
             memos=memos,
-            pending_witnesses=pending_witnesses,
             dependant=dependant if idx == 0 else None,
         )
         if sub_html:
@@ -4549,7 +4484,6 @@ def _inspect_endpoint_body(
     active = set() if visited is None else visited
     call_seen: set[tuple[int, int]] = set()
     cycle_seen: set[tuple[int, int]] = set()
-    pending_witnesses = None
     eff_memo = memo if memo is not None else (memos.body_memo if memos is not None else None)
     returns_html, inspect_err, _ = _inspect_endpoint_body_impl(
         fn,
@@ -4559,7 +4493,6 @@ def _inspect_endpoint_body(
         require_source=require_source,
         memo=eff_memo,
         memos=memos,
-        pending_witnesses=pending_witnesses,
         dependant=dependant,
     )
     if not returns_html and inspect_err is None and not active:
@@ -4575,13 +4508,32 @@ def _endpoint_body_returns_html(fn, *, visited: set[tuple[int, int]] | None = No
     return returns_html or bool(inspect_err)
 
 
+def _is_allowed_exception_handler(handler: object, *, exc_mw: object | None = None) -> bool:
+    if any(handler is allowed for allowed in ALLOWED_EXCEPTION_HANDLER_OBJECTS):
+        return True
+    if (
+        exc_mw is not None
+        and inspect.ismethod(handler)
+        and handler.__self__ is exc_mw
+        and handler.__func__ in (ExceptionMiddleware.http_exception, ExceptionMiddleware.websocket_exception)
+    ):
+        return True
+    return False
+
+
 def _is_fastapi_builtin_route(ctx, orig: BaseRoute) -> bool:
+    if ctx._route_context is not None or type(orig) is not Route:
+        return False
+    if not (set(orig.__dict__.keys()) <= _STOCK_ROUTE_FIELDS):
+        return False
+    if getattr(orig.matches, "__func__", None) is not Route.matches or getattr(orig.handle, "__func__", None) is not Route.handle:
+        return False
     endpoint = getattr(orig, "endpoint", None)
+    expected_code = _STOCK_BUILTIN_ROUTE_CODES.get(ctx.path or "")
     return (
-        ctx._route_context is None
-        and type(orig) is Route
-        and getattr(endpoint, "__module__", "") == "fastapi.applications"
-        and (ctx.path, getattr(endpoint, "__qualname__", "")) in FASTAPI_BUILTIN_ROUTES
+        expected_code is not None
+        and getattr(endpoint, "__code__", None) is expected_code
+        and getattr(endpoint, "__globals__", None) is _fastapi_applications.__dict__
     )
 
 
@@ -4589,6 +4541,9 @@ def _is_allowed_assets_mount(ctx, orig: BaseRoute) -> bool:
     return (
         ctx._route_context is None
         and type(orig) is Mount
+        and set(orig.__dict__.keys()) <= _STOCK_MOUNT_FIELDS
+        and getattr(orig.matches, "__func__", None) is Mount.matches
+        and getattr(orig.handle, "__func__", None) is Mount.handle
         and ctx.path == ASSETS_MOUNT_PATH
         and getattr(orig, "name", None) == ASSETS_MOUNT_NAME
         and type(getattr(orig, "app", None)) is StaticFiles
@@ -4605,8 +4560,9 @@ def _is_allowed_spa_catchall(app: FastAPI, ctx, orig: BaseRoute, methods: set[st
         and getattr(orig, "name", None) == SPA_ROUTE_NAME
         and methods == {"GET"}
         and getattr(orig, "include_in_schema", True) is False
-        and getattr(endpoint, "__module__", None) == SPA_ENDPOINT_MODULE
-        and getattr(endpoint, "__qualname__", None) == SPA_ENDPOINT_QUALNAME
+        and _CONSOLE_SPA_CODE is not None
+        and getattr(endpoint, "__code__", None) is _CONSOLE_SPA_CODE
+        and getattr(endpoint, "__globals__", None) is api.__dict__
         and bool(app.routes)
         and orig is app.routes[-1]
     )
@@ -4650,7 +4606,7 @@ def _low_priority_label(item: object) -> str:
 
 
 def _audit_middleware_stack(app: FastAPI) -> list[str]:
-    """Verify `app.build_middleware_stack` and (if built) `app.middleware_stack` are unmodified."""
+    """Verify `app.build_middleware_stack` and (if built) `app.middleware_stack` are unmodified (exact identity)."""
     violations: list[str] = []
     build_fn = getattr(app, "build_middleware_stack", None)
     build_self = getattr(build_fn, "__self__", None)
@@ -4668,7 +4624,6 @@ def _audit_middleware_stack(app: FastAPI) -> list[str]:
     if stack is None:
         return violations
     user_mw = list(getattr(app, "user_middleware", ()))
-    expected_exc_handlers = ALLOWED_EXCEPTION_HANDLERS | ALLOWED_STARLETTE_DEFAULT_EXCEPTION_HANDLERS
 
     # Expected chain built by FastAPI.build_middleware_stack():
     #   ServerErrorMiddleware(debug=False)
@@ -4706,13 +4661,13 @@ def _audit_middleware_stack(app: FastAPI) -> list[str]:
                     "forbidden app.middleware_stack ServerErrorMiddleware(debug=True) serves 500 HTML tracebacks"
                 )
             err_handler = getattr(cur, "handler", None)
-            if err_handler is not None and _callable_ident(err_handler) not in ALLOWED_EXCEPTION_HANDLERS:
+            if err_handler is not None and not _is_allowed_exception_handler(err_handler):
                 h_id = _callable_ident(err_handler)
                 violations.append(
                     f"forbidden app.middleware_stack ServerErrorMiddleware handler {h_id[0]}.{h_id[1]}"
                 )
         elif step_label.startswith("user_middleware["):
-            if _callable_ident(cur_type) not in ALLOWED_MIDDLEWARE:
+            if not any(cur_type is allowed for allowed in ALLOWED_MIDDLEWARE_CLASSES):
                 u_id = _callable_ident(cur_type)
                 violations.append(
                     f"forbidden app.middleware_stack user layer {u_id[0]}.{u_id[1]}"
@@ -4724,8 +4679,8 @@ def _audit_middleware_stack(app: FastAPI) -> list[str]:
                 )
             for map_name in ("_status_handlers", "_exception_handlers"):
                 for key, handler in (getattr(cur, map_name, None) or {}).items():
-                    h_id = _callable_ident(handler)
-                    if h_id not in expected_exc_handlers:
+                    if not _is_allowed_exception_handler(handler, exc_mw=cur):
+                        h_id = _callable_ident(handler)
                         violations.append(
                             f"forbidden app.middleware_stack ExceptionMiddleware handler "
                             f"for {key!r}: {h_id[0]}.{h_id[1]}"
@@ -4746,7 +4701,7 @@ def _audit_middleware_stack(app: FastAPI) -> list[str]:
 
 
 def _audit_lifespan_context(ctx: object, *, seen: set[int] | None = None) -> list[str]:
-    """Verify `lifespan_context` is an unmodified default/merged-default Starlette/FastAPI lifespan with no startup hooks."""
+    """Verify `lifespan_context` is an unmodified default/merged-default Starlette/FastAPI lifespan with no startup/shutdown hooks."""
     if seen is None:
         seen = set()
     if ctx is None:
@@ -4754,15 +4709,25 @@ def _audit_lifespan_context(ctx: object, *, seen: set[int] | None = None) -> lis
     if id(ctx) in seen:
         return ["forbidden cyclic app.router.lifespan_context"]
     seen.add(id(ctx))
-    if isinstance(ctx, (FastAPIDefaultLifespan, StarletteDefaultLifespan)):
-        startup = list(getattr(getattr(ctx, "router", None), "on_startup", ()) or ())
+    if type(ctx) in (FastAPIDefaultLifespan, StarletteDefaultLifespan):
+        ls_router = getattr(ctx, "router", None)
+        ls_violations: list[str] = []
+        startup = list(getattr(ls_router, "on_startup", ()) or ())
         if startup:
             names = [f"{_callable_ident(fn)[0]}.{_callable_ident(fn)[1]}" for fn in startup]
-            return [f"forbidden lifespan router.on_startup handlers: {names}"]
-        return []
+            ls_violations.append(f"forbidden lifespan router.on_startup handlers: {names}")
+        shutdown = list(getattr(ls_router, "on_shutdown", ()) or ())
+        if shutdown:
+            names = [f"{_callable_ident(fn)[0]}.{_callable_ident(fn)[1]}" for fn in shutdown]
+            ls_violations.append(f"forbidden lifespan router.on_shutdown handlers: {names}")
+        return ls_violations
     wrapped = getattr(ctx, "__wrapped__", ctx)
     w_id = _callable_ident(wrapped)
-    if w_id == ("fastapi.routing", "_merge_lifespan_context.<locals>.merged_lifespan"):
+    if (
+        _STOCK_MERGED_LIFESPAN_CODE is not None
+        and getattr(wrapped, "__code__", None) is _STOCK_MERGED_LIFESPAN_CODE
+        and getattr(wrapped, "__globals__", None) is _fastapi_routing.__dict__
+    ):
         code = getattr(wrapped, "__code__", None)
         closure = getattr(wrapped, "__closure__", None)
         if code is not None and closure is not None:
@@ -4792,8 +4757,9 @@ def _audit_non_route_seams(app: FastAPI) -> list[str]:
         if attr_name in _STOCK_FASTAPI_FIELDS:
             continue
         if attr_name == "openapi":
-            oa_id = _callable_ident(app_dict["openapi"])
-            if oa_id not in ALLOWED_APP_OPENAPI_IDENTS:
+            oa_obj = app_dict["openapi"]
+            if not any(oa_obj is allowed for allowed in ALLOWED_APP_OPENAPI_OBJECTS):
+                oa_id = _callable_ident(oa_obj)
                 violations.append(
                     f"unrecognised route shape: forbidden app.openapi override {oa_id[0]}.{oa_id[1]}"
                 )
@@ -4805,6 +4771,21 @@ def _audit_non_route_seams(app: FastAPI) -> list[str]:
             violations.append(
                 f"unrecognised route shape: unexpected custom attribute on app.router: {attr_name!r}"
             )
+    webhooks = getattr(app, "webhooks", None)
+    if type(webhooks) is not APIRouter:
+        w_id = _callable_ident(type(webhooks))
+        violations.append(f"unrecognised route shape: forbidden app.webhooks type {w_id[0]}.{w_id[1]}")
+    else:
+        wh_dict = getattr(webhooks, "__dict__", {})
+        for attr_name in sorted(wh_dict.keys()):
+            if attr_name not in _STOCK_API_ROUTER_FIELDS:
+                violations.append(
+                    f"unrecognised route shape: unexpected custom attribute on app.webhooks: {attr_name!r}"
+                )
+        if getattr(webhooks, "routes", None):
+            violations.append("unrecognised route shape: forbidden non-empty app.webhooks.routes")
+        if getattr(webhooks, "on_startup", None) or getattr(webhooks, "on_shutdown", None):
+            violations.append("unrecognised route shape: forbidden hooks on app.webhooks")
     app_state = getattr(app, "state", None)
     if type(app_state) is not State:
         s_id = _callable_ident(type(app_state))
@@ -4850,15 +4831,19 @@ def _audit_non_route_seams(app: FastAPI) -> list[str]:
     if startup_hooks:
         s_names = [f"{_callable_ident(fn)[0]}.{_callable_ident(fn)[1]}" for fn in startup_hooks]
         violations.append(f"forbidden app.router.on_startup handlers: {s_names}")
+    shutdown_hooks = list(getattr(app.router, "on_shutdown", ()) or ())
+    if shutdown_hooks:
+        sh_names = [f"{_callable_ident(fn)[0]}.{_callable_ident(fn)[1]}" for fn in shutdown_hooks]
+        violations.append(f"forbidden app.router.on_shutdown handlers: {sh_names}")
     violations.extend(_audit_lifespan_context(getattr(app.router, "lifespan_context", None)))
     for mw in getattr(app, "user_middleware", ()):
         cls = getattr(mw, "cls", None)
-        ident = _callable_ident(cls)
-        if ident not in ALLOWED_MIDDLEWARE:
+        if not any(cls is allowed for allowed in ALLOWED_MIDDLEWARE_CLASSES):
+            ident = _callable_ident(cls)
             violations.append(f"forbidden middleware {ident[0]}.{ident[1]}")
     for exc_or_status, handler in (getattr(app, "exception_handlers", {}) or {}).items():
-        ident = _callable_ident(handler)
-        if ident not in ALLOWED_EXCEPTION_HANDLERS:
+        if not _is_allowed_exception_handler(handler):
+            ident = _callable_ident(handler)
             violations.append(
                 f"forbidden exception handler for {exc_or_status!r}: {ident[0]}.{ident[1]}"
             )
@@ -5010,127 +4995,8 @@ def _check_enrolled_route_shadowing(
     return violations
 
 
-_TOP_ROUTE_OPENAPI_CACHE: dict[object, dict[tuple[str, str], bool]] = {}
-
-
-def _freeze_schema_obj(obj: object, *, _seen: set[int] | None = None) -> tuple[object, bool]:
-    """Return `(hashable_snapshot, must_fallback)` for OpenAPI metadata; bails out on `$ref` or opaque objects."""
-    if obj is None or isinstance(obj, (bool, int, float, str, bytes)):
-        return (obj, False)
-    if isinstance(obj, type):
-        return (("type", id(obj), getattr(obj, "media_type", None)), False)
-    if _seen is None:
-        _seen = set()
-    obj_id = id(obj)
-    if obj_id in _seen:
-        return (None, True)
-    if isinstance(obj, dict):
-        _seen.add(obj_id)
-        try:
-            items: list[tuple[object, object]] = []
-            for k, v in obj.items():
-                if k == "$ref":
-                    return (None, True)
-                fk, bk = _freeze_schema_obj(k, _seen=_seen)
-                if bk:
-                    return (None, True)
-                fv, bv = _freeze_schema_obj(v, _seen=_seen)
-                if bv:
-                    return (None, True)
-                items.append((fk, fv))
-            items.sort(key=lambda pair: repr(pair[0]))
-            return (("dict", tuple(items)), False)
-        finally:
-            _seen.discard(obj_id)
-    if isinstance(obj, (list, tuple)):
-        _seen.add(obj_id)
-        try:
-            elts: list[object] = []
-            for item in obj:
-                fi, bi = _freeze_schema_obj(item, _seen=_seen)
-                if bi:
-                    return (None, True)
-                elts.append(fi)
-            return ((type(obj).__name__, tuple(elts)), False)
-        finally:
-            _seen.discard(obj_id)
-    if isinstance(obj, (set, frozenset)):
-        _seen.add(obj_id)
-        try:
-            elts_s: list[object] = []
-            for item in obj:
-                fi, bi = _freeze_schema_obj(item, _seen=_seen)
-                if bi:
-                    return (None, True)
-                elts_s.append(fi)
-            elts_s.sort(key=repr)
-            return (("set", tuple(elts_s)), False)
-        finally:
-            _seen.discard(obj_id)
-    return (None, True)
-
-
-def _top_route_openapi_fingerprint(
-    top_route: object,
-) -> tuple[object | None, list[tuple[str, str]], bool]:
-    """Return `(fingerprint_or_None, [(path_format, method), ...], all_prod)` for one top-level `app.routes` item."""
-    api_sigs: list[object] = []
-    op_keys: list[tuple[str, str]] = []
-    all_prod = True
-    for ctx, _ in _iter_route_entries([top_route]):
-        orig = ctx.original_route
-        if type(orig) is not APIRoute:
-            continue
-        ep = orig.endpoint
-        ep_mod = getattr(ep, "__module__", None) or ""
-        if not ((ep_mod == "packages" or ep_mod.startswith("packages.")) and not ep_mod.startswith("packages.spine.tests.")):
-            all_prod = False
-        rc = getattr(ctx, "response_class", None)
-        if isinstance(rc, DefaultPlaceholder):
-            rc = rc.value
-        rc_sig = (id(rc), getattr(rc, "media_type", None)) if isinstance(rc, type) else (None, None)
-        if rc is not None and not isinstance(rc, type):
-            return (None, [], False)
-        f_ctx_resp, b1 = _freeze_schema_obj(getattr(ctx, "responses", None))
-        f_orig_resp, b2 = _freeze_schema_obj(getattr(orig, "responses", None))
-        f_ctx_extra, b3 = _freeze_schema_obj(getattr(ctx, "openapi_extra", None))
-        f_orig_extra, b4 = _freeze_schema_obj(getattr(orig, "openapi_extra", None))
-        if b1 or b2 or b3 or b4:
-            return (None, [], False)
-        methods = tuple(sorted(m for m in (ctx.methods or ()) if m != "HEAD"))
-        path_fmt = ctx.path_format or ctx.path or ""
-        for m in methods:
-            op_keys.append((path_fmt, m))
-        api_sigs.append((
-            id(orig),
-            ctx.path,
-            path_fmt,
-            methods,
-            bool(getattr(ctx, "include_in_schema", True)),
-            bool(getattr(orig, "include_in_schema", True)),
-            rc_sig,
-            id(getattr(orig, "response_model", None)),
-            id(ep),
-            getattr(ep, "__code__", None),
-            _annotations_snapshot(ep),
-            f_ctx_resp,
-            f_orig_resp,
-            f_ctx_extra,
-            f_orig_extra,
-        ))
-    return (tuple(api_sigs), op_keys, all_prod)
-
-
-def _build_schema_html_lookup(app: FastAPI) -> tuple[dict, dict[tuple[str, str], bool] | None]:
-    """Return `(full_schema, incremental_schema_html_map)` using incremental per-route OpenAPI when stock."""
-    def _run_full_openapi() -> dict:
-        saved_schema = app.openapi_schema
-        app.openapi_schema = None
-        try:
-            return app.openapi()
-        finally:
-            app.openapi_schema = saved_schema
-
+def _needs_full_openapi_schema(app: FastAPI, entries: list[tuple[RouteContext, str]]) -> bool:
+    """Return True when OpenAPI generation could surface HTML media beyond live route metadata."""
     openapi_fn = getattr(app, "openapi", None)
     is_stock_openapi = (
         openapi_fn is api._openapi
@@ -5140,70 +5006,123 @@ def _build_schema_html_lookup(app: FastAPI) -> tuple[dict, dict[tuple[str, str],
             and openapi_fn.__func__ is FastAPI.openapi
         )
     )
+    if not is_stock_openapi:
+        return True
     default_rc = getattr(app, "default_response_class", None)
     if default_rc is None:
         default_rc = getattr(getattr(app, "router", None), "default_response_class", None)
     if isinstance(default_rc, DefaultPlaceholder):
         default_rc = default_rc.value
-    has_app_responses = bool(getattr(app, "responses", None)) or bool(
-        getattr(getattr(app, "router", None), "responses", None)
-    )
-    has_webhooks = bool(getattr(getattr(app, "webhooks", None), "routes", None))
-    if not is_stock_openapi or has_app_responses or default_rc is not JSONResponse or has_webhooks:
-        return (_run_full_openapi(), None)
-
-    per_top: list[tuple[object, object, list[tuple[str, str]], bool]] = []
-    seen_ops: set[tuple[str, str]] = set()
-    uncached: list[tuple[object, object, list[tuple[str, str]], bool]] = []
-    for top_route in app.routes:
-        fp, op_keys, all_prod = _top_route_openapi_fingerprint(top_route)
-        if fp is None:
-            return (_run_full_openapi(), None)
-        for op_key in op_keys:
-            if op_key in seen_ops:
-                return (_run_full_openapi(), None)
-            seen_ops.add(op_key)
-        item = (top_route, fp, op_keys, all_prod)
-        per_top.append(item)
-        if op_keys and fp not in _TOP_ROUTE_OPENAPI_CACHE:
-            uncached.append(item)
-
-    if len(uncached) > 8:
-        full_schema = _run_full_openapi()
-        for _, fp, op_keys, all_prod in uncached:
-            if all_prod:
-                _TOP_ROUTE_OPENAPI_CACHE[fp] = {
-                    (pf, m): _schema_declares_html(full_schema, pf, m)
-                    for pf, m in op_keys
-                }
-        return (full_schema, None)
-
-    schema_html_map: dict[tuple[str, str], bool] = {}
-    for top_route, fp, op_keys, all_prod in per_top:
-        if not op_keys:
+    if default_rc is not JSONResponse:
+        return True
+    if getattr(app, "responses", None) or getattr(getattr(app, "router", None), "responses", None):
+        return True
+    if getattr(getattr(app, "webhooks", None), "routes", None):
+        return True
+    for ctx, _ in entries:
+        orig = ctx.original_route
+        if type(orig) is not APIRoute:
             continue
-        cached = _TOP_ROUTE_OPENAPI_CACHE.get(fp)
-        if cached is not None:
-            schema_html_map.update(cached)
+        for meta_obj in (
+            getattr(ctx, "responses", None),
+            getattr(orig, "responses", None),
+            getattr(ctx, "openapi_extra", None),
+            getattr(orig, "openapi_extra", None),
+        ):
+            if meta_obj and _dict_contains_ref(meta_obj):
+                return True
+    return False
+
+
+def _build_fresh_openapi_schema(app: FastAPI) -> dict:
+    """Compute a fresh OpenAPI schema on demand (zero cross-call cache)."""
+    saved_schema = app.openapi_schema
+    app.openapi_schema = None
+    try:
+        return app.openapi()
+    finally:
+        app.openapi_schema = saved_schema
+
+
+def _audit_state_item(
+    item: object,
+    *,
+    body_memo: dict[tuple[int, int], bool],
+    ann_memo: dict[tuple[int, bool], bool],
+    memos: _CensusMemos,
+) -> bool:
+    """Fail-closed audit for any value stored in `app.state`, `app.extra`, or mutable FastAPI/APIRouter fields."""
+    if item is _DEPTH_CAP_EXCEEDED or item is _OPAQUE_HOLDER_FORBIDDEN or type(item) in weakref.ProxyTypes:
+        return True
+    if _runtime_instance_implies_html(item) or (
+        isinstance(item, type) and issubclass(item, (Response, StarletteHTTPException))
+    ):
+        return True
+    if isinstance(item, _SAFE_STATE_PRIMITIVE_TYPES) or type(item) in _SAFE_STATE_CONTAINER_TYPES:
+        return False
+    if isinstance(item, (types.SimpleNamespace, argparse.Namespace)):
+        return False
+    if isinstance(item, DependsParam):
+        dep_fn = getattr(item, "dependency", None)
+        if dep_fn is None:
+            return False
+        return _audit_state_item(dep_fn, body_memo=body_memo, ann_memo=ann_memo, memos=memos)
+    if isinstance(item, functools.partial):
+        p_base, p_args, p_kw = _unwrap_runtime_partial(item)
+        if _partial_bindings_imply_html(p_args, p_kw) or (
+            isinstance(p_base, type) and issubclass(p_base, (Response, StarletteHTTPException))
+        ):
+            return True
+        if _is_dynamic_exec_callable(p_base):
+            return True
+        if _endpoint_annotation_declares_html(p_base, memo=ann_memo, fail_closed_unresolved=True):
+            return True
+        s_html, s_err = _inspect_endpoint_body(p_base, require_source=True, memo=body_memo, memos=memos)
+        return bool(s_html or s_err)
+    if isinstance(item, type):
+        s_html, s_err = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
+        if s_html or s_err:
+            return True
+        for base in item.__mro__:
+            if base is object:
+                continue
+            b_html, b_err = _inspect_endpoint_body(base, require_source=True, memo=body_memo, memos=memos)
+            if b_html or b_err:
+                return True
+        return False
+    if callable(item):
+        if _is_dynamic_exec_callable(item):
+            return True
+        if _endpoint_annotation_declares_html(item, memo=ann_memo, fail_closed_unresolved=True):
+            return True
+        s_html, s_err = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
+        return bool(s_html or s_err)
+    # Fail closed on unknown non-inert stdlib/third-party holders (e.g. `queue.Queue`,
+    # `queue.SimpleQueue`, `concurrent.futures.Future`, `weakref.ref`, `ContextVar`).
+    if not _is_walkable_object_instance(item):
+        return True
+    item_cls = type(item)
+    c_html, c_err = _inspect_endpoint_body(item_cls, require_source=True, memo=body_memo, memos=memos)
+    if c_html or c_err:
+        return True
+    for base in item_cls.__mro__:
+        if base is object:
             continue
-        sub_schema = get_openapi(
-            title=app.title,
-            version=app.version,
-            openapi_version=app.openapi_version,
-            routes=[top_route],
-        )
-        sub_map = {
-            (pf, m): _schema_declares_html(sub_schema, pf, m)
-            for pf, m in op_keys
-        }
-        if all_prod:
-            _TOP_ROUTE_OPENAPI_CACHE[fp] = sub_map
-        schema_html_map.update(sub_map)
-    return ({}, schema_html_map)
+        b_html, b_err = _inspect_endpoint_body(base, require_source=True, memo=body_memo, memos=memos)
+        if b_html or b_err:
+            return True
+    return False
 
 
-def _audit_included_routers(routes, *, seen: set[int] | None = None) -> list[str]:
-    """Refuse included router subclasses, wrapper overrides, or non-stock `APIRouter` hooks."""
+def _audit_included_routers(
+    routes,
+    *,
+    body_memo: dict[tuple[int, int], bool],
+    ann_memo: dict[tuple[int, bool], bool],
+    memos: _CensusMemos,
+    seen: set[int] | None = None,
+) -> list[str]:
+    """Refuse included router subclasses, wrapper overrides, or non-stock `APIRouter` hooks/mutable fields."""
     if seen is None:
         seen = set()
     violations: list[str] = []
@@ -5259,13 +5178,28 @@ def _audit_included_routers(routes, *, seen: set[int] | None = None) -> list[str
             if r_startup:
                 s_names = [f"{_callable_ident(fn)[0]}.{_callable_ident(fn)[1]}" for fn in r_startup]
                 violations.append(f"forbidden included APIRouter.on_startup handlers: {s_names}")
+            r_shutdown = list(getattr(orig_router, "on_shutdown", ()) or ())
+            if r_shutdown:
+                sh_names = [f"{_callable_ident(fn)[0]}.{_callable_ident(fn)[1]}" for fn in r_shutdown]
+                violations.append(f"forbidden included APIRouter.on_shutdown handlers: {sh_names}")
             violations.extend(_audit_lifespan_context(getattr(orig_router, "lifespan_context", None)))
+            for mut_attr in ("responses", "callbacks", "tags", "dependencies"):
+                mut_val = getattr(orig_router, mut_attr, None)
+                if mut_val and any(
+                    _audit_state_item(it, body_memo=body_memo, ann_memo=ann_memo, memos=memos)
+                    for it in _iter_referenced_objects(mut_val)
+                ):
+                    violations.append(
+                        f"unrecognised route shape: forbidden or uninspectable object stored in included APIRouter.{mut_attr}"
+                    )
         try:
             cands = list(route.effective_candidates())
         except Exception as exc:  # noqa: BLE001
             violations.append(f"unrecognised route shape: uninspectable included router candidates: {type(exc).__name__}: {exc}")
             continue
-        violations.extend(_audit_included_routers(cands, seen=seen))
+        violations.extend(
+            _audit_included_routers(cands, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen=seen)
+        )
     return violations
 
 
@@ -5276,58 +5210,8 @@ def _audit_app_state(
     ann_memo: dict[tuple[int, bool], bool],
     memos: _CensusMemos,
 ) -> list[str]:
-    """Fail-closed audit of `app.state._state` and `app.extra` (classes, callables, and service instances)."""
+    """Fail-closed audit of `app.state._state`, `app.extra`, and stock mutable `FastAPI`/`APIRouter` fields."""
     violations: list[str] = []
-
-    def _audit_state_item(item: object) -> bool:
-        if item is _DEPTH_CAP_EXCEEDED:
-            return True
-        if _runtime_instance_implies_html(item) or (
-            isinstance(item, type) and issubclass(item, (Response, StarletteHTTPException))
-        ):
-            return True
-        if isinstance(item, _SAFE_STATE_PRIMITIVE_TYPES) or type(item) in _SAFE_STATE_CONTAINER_TYPES:
-            return False
-        if isinstance(item, functools.partial):
-            p_base, p_args, p_kw = _unwrap_runtime_partial(item)
-            if _partial_bindings_imply_html(p_args, p_kw) or (
-                isinstance(p_base, type) and issubclass(p_base, (Response, StarletteHTTPException))
-            ):
-                return True
-            if _endpoint_annotation_declares_html(p_base, memo=ann_memo, fail_closed_unresolved=True):
-                return True
-            s_html, s_err = _inspect_endpoint_body(p_base, require_source=True, memo=body_memo, memos=memos)
-            return bool(s_html or s_err)
-        if isinstance(item, type):
-            s_html, s_err = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
-            if s_html or s_err:
-                return True
-            for base in item.__mro__:
-                if base is object:
-                    continue
-                b_html, b_err = _inspect_endpoint_body(base, require_source=True, memo=body_memo, memos=memos)
-                if b_html or b_err:
-                    return True
-            return False
-        if callable(item):
-            if _endpoint_annotation_declares_html(item, memo=ann_memo, fail_closed_unresolved=True):
-                return True
-            s_html, s_err = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
-            return bool(s_html or s_err)
-        # Non-callable instance in `app.state` / `app.extra` (e.g. `app.state.svc = StateHtmlService()`):
-        # fail closed unless its full class MRO is inspectable and free of HTML/reflective shapes.
-        item_cls = type(item)
-        c_html, c_err = _inspect_endpoint_body(item_cls, require_source=True, memo=body_memo, memos=memos)
-        if c_html or c_err:
-            return True
-        for base in item_cls.__mro__:
-            if base is object:
-                continue
-            b_html, b_err = _inspect_endpoint_body(base, require_source=True, memo=body_memo, memos=memos)
-            if b_html or b_err:
-                return True
-        return False
-
     state_dict = getattr(getattr(app, "state", None), "_state", None)
     extra_dict = getattr(app, "extra", None)
     if extra_dict is not None and not isinstance(extra_dict, dict):
@@ -5337,10 +5221,44 @@ def _audit_app_state(
         if not isinstance(mapping, dict) or not mapping:
             continue
         for key, val in mapping.items():
-            if any(_audit_state_item(item) for item in _iter_referenced_objects(val)):
+            if any(
+                _audit_state_item(item, body_memo=body_memo, ann_memo=ann_memo, memos=memos)
+                for item in _iter_referenced_objects(val)
+            ):
                 violations.append(
                     f"unrecognised route shape: forbidden or uninspectable object stored in {container_label}.{key!r}"
                 )
+    mutable_fields: list[tuple[str, object]] = [
+        ("app.swagger_ui_parameters", getattr(app, "swagger_ui_parameters", None)),
+        ("app.openapi_tags", getattr(app, "openapi_tags", None)),
+        ("app.servers", getattr(app, "servers", None)),
+        ("app.openapi_external_docs", getattr(app, "openapi_external_docs", None)),
+        ("app.contact", getattr(app, "contact", None)),
+        ("app.license_info", getattr(app, "license_info", None)),
+        ("app.swagger_ui_init_oauth", getattr(app, "swagger_ui_init_oauth", None)),
+        ("app.router.responses", getattr(app.router, "responses", None)),
+        ("app.router.callbacks", getattr(app.router, "callbacks", None)),
+        ("app.router.tags", getattr(app.router, "tags", None)),
+        ("app.router.dependencies", getattr(app.router, "dependencies", None)),
+    ]
+    webhooks = getattr(app, "webhooks", None)
+    if type(webhooks) is APIRouter:
+        mutable_fields.extend([
+            ("app.webhooks.responses", getattr(webhooks, "responses", None)),
+            ("app.webhooks.callbacks", getattr(webhooks, "callbacks", None)),
+            ("app.webhooks.tags", getattr(webhooks, "tags", None)),
+            ("app.webhooks.dependencies", getattr(webhooks, "dependencies", None)),
+        ])
+    for field_label, field_val in mutable_fields:
+        if not field_val:
+            continue
+        if any(
+            _audit_state_item(item, body_memo=body_memo, ann_memo=ann_memo, memos=memos)
+            for item in _iter_referenced_objects(field_val)
+        ):
+            violations.append(
+                f"unrecognised route shape: forbidden or uninspectable object stored in {field_label}"
+            )
     return violations
 
 
@@ -5361,16 +5279,213 @@ def _iter_dependant_nodes(dependant: object | None) -> Iterator[tuple[object, ob
         stack.extend(getattr(sub, "dependencies", None) or ())
 
 
+_DEPENDANT_PARAM_LISTS: tuple[str, ...] = (
+    "query_params",
+    "header_params",
+    "cookie_params",
+    "path_params",
+    "body_params",
+)
+
+
+def _is_auditable_param_type(cls_obj: type, ep_mod: str | None) -> bool:
+    if issubclass(cls_obj, (Response, StarletteHTTPException)):
+        return True
+    mod = getattr(cls_obj, "__module__", None) or ""
+    if mod in {"builtins", "typing", "types", "collections", "collections.abc", "datetime", "decimal", "uuid", "pathlib", "re", "enum", "ipaddress"}:
+        return False
+    if mod.startswith(("pydantic.", "fastapi.", "starlette.", "annotated_types.")):
+        return False
+    if _is_same_module_or_first_party_type(cls_obj, ep_mod):
+        return True
+    if dataclasses.is_dataclass(cls_obj):
+        return True
+    if isinstance(getattr(cls_obj, "model_fields", None), Mapping):
+        return True
+    return False
+
+
+def _audit_annotation_or_value(
+    obj: object,
+    *,
+    ep_mod: str | None,
+    body_memo: dict[tuple[object, ...], bool],
+    ann_memo: dict[tuple[int, bool], bool],
+    memos: _CensusMemos,
+    seen_types: dict[int, tuple[bool, str | None]],
+) -> tuple[bool, str | None]:
+    """Audit a FastAPI parameter default, validator, serializer, or model class for HTML capability."""
+    if obj is None or obj is ... or type(obj).__name__ == "PydanticUndefinedType":
+        return (False, None)
+    for item in _iter_referenced_objects(obj, fn_module=ep_mod):
+        if item is _DEPTH_CAP_EXCEEDED or item is _OPAQUE_HOLDER_FORBIDDEN or type(item) in weakref.ProxyTypes:
+            return (True, None)
+        if _runtime_instance_implies_html(item):
+            return (True, None)
+        if isinstance(item, type):
+            if issubclass(item, (Response, StarletteHTTPException)):
+                return (True, None)
+            if _is_auditable_param_type(item, ep_mod):
+                cached_t = seen_types.get(id(item))
+                if cached_t is None:
+                    cached_t = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
+                    seen_types[id(item)] = cached_t
+                if cached_t[0] or cached_t[1]:
+                    return cached_t
+            continue
+        if isinstance(item, functools.partial):
+            p_base, p_args, p_kw = _unwrap_runtime_partial(item)
+            if _partial_bindings_imply_html(p_args, p_kw) or (
+                isinstance(p_base, type) and issubclass(p_base, (Response, StarletteHTTPException))
+            ):
+                return (True, None)
+            if _is_dynamic_exec_callable(p_base):
+                return (True, None)
+            if _endpoint_annotation_declares_html(p_base, memo=ann_memo, fail_closed_unresolved=True):
+                return (True, None)
+            p_html, p_err = _inspect_endpoint_body(p_base, require_source=True, memo=body_memo, memos=memos)
+            if p_html or p_err:
+                return (p_html, p_err)
+            continue
+        if callable(item) and not inspect.isbuiltin(item):
+            if _is_dynamic_exec_callable(item):
+                return (True, None)
+            if _endpoint_annotation_declares_html(item, memo=ann_memo, fail_closed_unresolved=True):
+                return (True, None)
+            c_html, c_err = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
+            if c_html or c_err:
+                return (c_html, c_err)
+    return (False, None)
+
+
+def _audit_type_annotation(
+    ann: object,
+    *,
+    ep_mod: str | None,
+    body_memo: dict[tuple[object, ...], bool],
+    ann_memo: dict[tuple[int, bool], bool],
+    memos: _CensusMemos,
+    seen_types: dict[int, tuple[bool, str | None]],
+) -> tuple[bool, str | None]:
+    """Recursively audit a FastAPI parameter / `response_model` type annotation."""
+    if ann is None or ann is inspect.Parameter.empty:
+        return (False, None)
+    mod_obj = sys.modules.get(ep_mod or "")
+    mod_env = vars(mod_obj) if mod_obj is not None else None
+    first_err: str | None = None
+    for kind, item in _iter_annotation_items(ann, env=mod_env):
+        if kind == "type":
+            if isinstance(item, type):
+                if issubclass(item, (Response, StarletteHTTPException)):
+                    return (True, None)
+                if _is_auditable_param_type(item, ep_mod):
+                    cached_t = seen_types.get(id(item))
+                    if cached_t is None:
+                        cached_t = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
+                        seen_types[id(item)] = cached_t
+                    t_html, t_err = cached_t
+                    if t_html:
+                        return (True, None)
+                    if t_err is not None and first_err is None:
+                        first_err = t_err
+        elif kind == "meta":
+            if _runtime_instance_implies_html(item):
+                return (True, None)
+            if callable(item) and not isinstance(item, type) and not inspect.isbuiltin(item):
+                m_html, m_err = _audit_annotation_or_value(
+                    item, ep_mod=ep_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen_types=seen_types,
+                )
+                if m_html:
+                    return (True, None)
+                if m_err is not None and first_err is None:
+                    first_err = m_err
+        else:
+            o_html, o_err = _audit_annotation_or_value(
+                item, ep_mod=ep_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen_types=seen_types,
+            )
+            if o_html:
+                return (True, None)
+            if o_err is not None and first_err is None:
+                first_err = o_err
+    return (False, first_err)
+
+
+def _audit_dependant_params(
+    dep_node: object | None,
+    *,
+    ep_mod: str | None,
+    body_memo: dict[tuple[int, int], bool],
+    ann_memo: dict[tuple[int, bool], bool],
+    memos: _CensusMemos,
+) -> tuple[bool, str | None]:
+    """Audit all FastAPI `Dependant` parameter lists (`query`/`header`/`cookie`/`path`/`body`)."""
+    if dep_node is None:
+        return (False, None)
+    seen_types = memos.audited_param_types
+    first_err: str | None = None
+    for list_name in _DEPENDANT_PARAM_LISTS:
+        for mf in getattr(dep_node, list_name, None) or ():
+            field_info = getattr(mf, "field_info", None)
+            for candidate in (
+                getattr(mf, "default", None),
+                getattr(field_info, "default", None),
+                getattr(field_info, "default_factory", None),
+            ):
+                if candidate is None or candidate is ... or type(candidate).__name__ == "PydanticUndefinedType":
+                    continue
+                v_html, v_err = _audit_annotation_or_value(
+                    candidate, ep_mod=ep_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen_types=seen_types,
+                )
+                if v_html:
+                    return (True, None)
+                if v_err is not None and first_err is None:
+                    first_err = v_err
+            for meta_item in getattr(field_info, "metadata", None) or ():
+                if meta_item is None:
+                    continue
+                if _runtime_instance_implies_html(meta_item):
+                    return (True, None)
+                for m_sub in (
+                    getattr(meta_item, "func", None),
+                    getattr(meta_item, "default_factory", None),
+                    getattr(meta_item, "default", None),
+                    meta_item if (callable(meta_item) and not isinstance(meta_item, type)) else None,
+                ):
+                    if m_sub is None or m_sub is ... or type(m_sub).__name__ == "PydanticUndefinedType":
+                        continue
+                    m_html, m_err = _audit_annotation_or_value(
+                        m_sub, ep_mod=ep_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen_types=seen_types,
+                    )
+                    if m_html:
+                        return (True, None)
+                    if m_err is not None and first_err is None:
+                        first_err = m_err
+            for ann_cand in (getattr(field_info, "annotation", None), getattr(mf, "type_", None)):
+                a_html, a_err = _audit_type_annotation(
+                    ann_cand, ep_mod=ep_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen_types=seen_types,
+                )
+                if a_html:
+                    return (True, None)
+                if a_err is not None and first_err is None:
+                    first_err = a_err
+    return (False, first_err)
+
+
 def _audit_api_route_dispatch(
     orig: APIRoute,
     path: str,
     *,
     route_context: object | None = None,
 ) -> str | None:
-    """Reject post-construction replacement of `APIRoute.app`, `APIRoute.handle`, `get_route_handler`, or `_EffectiveRouteContext`."""
-    if "handle" in orig.__dict__ or getattr(orig.handle, "__func__", None) is not APIRoute.handle:
+    """Reject non-stock `APIRoute` instance overrides (`matches`, `handle`, `get_route_handler`, `app`, etc.) or `_EffectiveRouteContext` drift."""
+    for attr_name in sorted(orig.__dict__.keys()):
+        if attr_name not in _STOCK_API_ROUTE_FIELDS:
+            return f"unrecognised route shape: forbidden APIRoute.{attr_name} override on {path}"
+    if getattr(orig.handle, "__func__", None) is not APIRoute.handle:
         return f"forbidden APIRoute.handle override on {path}"
-    if "get_route_handler" in orig.__dict__:
+    if getattr(orig.matches, "__func__", None) is not APIRoute.matches:
+        return f"forbidden APIRoute.matches override on {path}"
+    if getattr(orig.get_route_handler, "__func__", None) is not APIRoute.get_route_handler:
         return f"forbidden APIRoute.get_route_handler override on {path}"
     if route_context is not None:
         if type(route_context) is not _EffectiveRouteContext:
@@ -5399,12 +5514,8 @@ def _audit_api_route_dispatch(
             ):
                 return f"forbidden included route_context.response_class {unwrapped_rc!r} on {path}"
     app_fn = getattr(orig, "app", None)
-    app_ident = _callable_ident(app_fn)
-    if app_ident not in {
-        ("fastapi.routing", "request_response.<locals>.app"),
-        ("starlette.routing", "request_response.<locals>.app"),
-    }:
-        return f"forbidden APIRoute.app override on {path} (app={app_ident!r})"
+    if _STOCK_REQUEST_RESPONSE_CODE is None or getattr(app_fn, "__code__", None) is not _STOCK_REQUEST_RESPONSE_CODE:
+        return f"forbidden APIRoute.app override on {path} (app={_callable_ident(app_fn)!r})"
     code = getattr(app_fn, "__code__", None)
     closure = getattr(app_fn, "__closure__", None)
     inner_fn = None
@@ -5416,7 +5527,11 @@ def _audit_api_route_dispatch(
                 except ValueError:
                     inner_fn = None
                 break
-    if _callable_ident(inner_fn) != ("fastapi.routing", "get_request_handler.<locals>.app"):
+    if (
+        _STOCK_GET_REQUEST_HANDLER_CODE is None
+        or getattr(inner_fn, "__code__", None) is not _STOCK_GET_REQUEST_HANDLER_CODE
+        or getattr(inner_fn, "__globals__", None) is not _fastapi_routing.__dict__
+    ):
         return f"forbidden APIRoute.app handler override on {path} (handler={_callable_ident(inner_fn)!r})"
     inner_code = getattr(inner_fn, "__code__", None)
     inner_closure = getattr(inner_fn, "__closure__", None)
@@ -5462,8 +5577,6 @@ def _audit_api_route_dispatch(
 
 def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]:
     """Return `(observed_html_routes, violations)` for `app`, failing closed on unknown shapes."""
-    schema, schema_html_map = _build_schema_html_lookup(app)
-
     observed_html: set[tuple[str, str]] = set()
     seen_api_routes: set[tuple[str, str]] = set()
     enrolled_entries: list[tuple[int, str, str, RouteContext]] = []
@@ -5475,7 +5588,7 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
     spa_routes = 0
 
     violations.extend(_audit_non_route_seams(app))
-    violations.extend(_audit_included_routers(app.routes))
+    violations.extend(_audit_included_routers(app.routes, body_memo=body_memo, ann_memo=ann_memo, memos=memos))
     violations.extend(_audit_app_state(app, body_memo=body_memo, ann_memo=ann_memo, memos=memos))
 
     for low_pri in _collect_low_priority_routes(app):
@@ -5485,6 +5598,7 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
         )
 
     entries = list(_iter_route_entries(app.routes))
+    schema = _build_fresh_openapi_schema(app) if _needs_full_openapi_schema(app, entries) else {}
     for entry_idx, (ctx, router_prefix) in enumerate(entries):
         orig = ctx.original_route
         if _is_fastapi_builtin_route(ctx, orig):
@@ -5536,7 +5650,7 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                     violations.append(f"duplicate SPA catch-all route at {path!r}")
                 continue
             live_html = (
-                _live_declares_html(ctx, schema)
+                _live_declares_html(ctx, schema, orig)
                 or _endpoint_annotation_declares_html(
                     orig.endpoint, memo=ann_memo, fail_closed_unresolved=True,
                 )
@@ -5544,11 +5658,36 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
             inspect_err: str | None = None
             if not live_html:
                 ep_dependant = getattr(ctx, "dependant", None) or getattr(orig, "dependant", None)
+                ep_mod = getattr(orig.endpoint, "__module__", None)
                 body_html, inspect_err = _inspect_endpoint_body(
                     orig.endpoint, require_source=True, memo=body_memo, memos=memos, dependant=ep_dependant,
                 )
                 dep_html = False
                 if not body_html:
+                    param_seen: set[int] = set()
+                    for dep_root in (getattr(ctx, "dependant", None), getattr(orig, "dependant", None)):
+                        if dep_root is not None and id(dep_root) not in param_seen:
+                            param_seen.add(id(dep_root))
+                            p_html, p_err = _audit_dependant_params(
+                                dep_root, ep_mod=ep_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos,
+                            )
+                            if p_html:
+                                dep_html = True
+                                break
+                            if p_err is not None and inspect_err is None:
+                                inspect_err = f"parameter on {path}: {p_err}"
+                    if not dep_html:
+                        for rm_cand in (getattr(ctx, "response_model", None), getattr(orig, "response_model", None)):
+                            if rm_cand is not None:
+                                rm_html, rm_err = _audit_type_annotation(
+                                    rm_cand, ep_mod=ep_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen_types=memos.audited_param_types,
+                                )
+                                if rm_html:
+                                    dep_html = True
+                                    break
+                                if rm_err is not None and inspect_err is None:
+                                    inspect_err = f"response_model on {path}: {rm_err}"
+                if not body_html and not dep_html:
                     dep_seen: set[tuple[int, int]] = set()
                     for dep_root in (getattr(ctx, "dependant", None), getattr(orig, "dependant", None)):
                         for sub_dep, dep_call in _iter_dependant_nodes(dep_root):
@@ -5569,6 +5708,20 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                                 break
                             if d_err is not None and inspect_err is None:
                                 inspect_err = f"dependency {getattr(dep_call, '__qualname__', dep_call)!r}: {d_err}"
+                            if id(sub_dep) not in param_seen:
+                                param_seen.add(id(sub_dep))
+                                sp_html, sp_err = _audit_dependant_params(
+                                    sub_dep,
+                                    ep_mod=getattr(dep_call, "__module__", ep_mod),
+                                    body_memo=body_memo,
+                                    ann_memo=ann_memo,
+                                    memos=memos,
+                                )
+                                if sp_html:
+                                    dep_html = True
+                                    break
+                                if sp_err is not None and inspect_err is None:
+                                    inspect_err = f"dependency parameter {getattr(dep_call, '__qualname__', dep_call)!r}: {sp_err}"
                         if dep_html:
                             break
                 live_html = body_html or dep_html
@@ -5589,11 +5742,7 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                     seen_api_routes.add(pair)
                 if pair in ENROLLED_HTML_ROUTES:
                     enrolled_entries.append((entry_idx, method, path, ctx))
-                schema_html = (
-                    schema_html_map.get((ctx.path_format or path, method), False)
-                    if schema_html_map is not None
-                    else _schema_declares_html(schema, ctx.path_format, method)
-                )
+                schema_html = _schema_declares_html(schema, ctx.path_format, method)
                 declares_html = live_html or schema_html
                 if declares_html:
                     observed_html.add(pair)
@@ -7758,17 +7907,6 @@ class _RouteCensusContractMixin:
                         f"witness cache missed mutation on {expected_path}: {v_mut}",
                     )
         finally:
-            for fn_obj in (
-                getattr(scc_mod, "leaf", None),
-                getattr(scc_mod, "helper_d", None),
-                getattr(scc_mod, "helper_b", None),
-                getattr(scc_mod, "helper_a", None),
-                getattr(scc_mod, "rel_caller", None),
-                getattr(rel_safe_mod, "render", None),
-                getattr(rel_html_mod, "render", None),
-            ):
-                if fn_obj is not None:
-                    _PROD_LAYER_WITNESS_CACHE.pop((id(fn_obj), 0), None)
             sys.modules.pop(scc_mod_name, None)
             sys.modules.pop(rel_mod_name, None)
 
@@ -7900,7 +8038,6 @@ class _RouteCensusContractMixin:
                         _insert_before_catchall(api.app, sr)
                     _, v_warm = html_route_inventory(api.app)
                     self.assertEqual(v_warm, [], f"expected clean warm pass for slotted routes: {v_warm}")
-                    self.assertEqual(_PROD_LAYER_WITNESS_CACHE, {})
                     slot_mod.BOX_BASE[0].fn = slot_mod._bad
                     slot_mod.BOX_SUB[0].fn = slot_mod._bad
                     slot_mod.BOX_SINGLE[0].fn = slot_mod._bad
@@ -7917,11 +8054,6 @@ class _RouteCensusContractMixin:
         finally:
             if cv_tok is not None and slot_mod is not None:
                 slot_mod.CV_MUT.reset(cv_tok)
-            if slot_mod is not None:
-                for fn_name in ("_clean", "_bad", "ep_base", "ep_sub", "ep_single", "ep_mixed", "ep_priv", "ep_direct", "ep_cv"):
-                    fn_obj = getattr(slot_mod, fn_name, None)
-                    if fn_obj is not None:
-                        _PROD_LAYER_WITNESS_CACHE.pop((id(fn_obj), 0), None)
             sys.modules.pop(slot_mod_name, None)
 
         # Batch 2: [P1] #2 APIRoute dispatch closure drift
@@ -8517,7 +8649,6 @@ class _RouteCensusContractMixin:
                         _insert_before_catchall(api.app, pr)
                     _, v_warm = html_route_inventory(api.app)
                     self.assertEqual(v_warm, [], f"expected clean warm pass: {v_warm}")
-                    self.assertEqual(_PROD_LAYER_WITNESS_CACHE, {})
                     poison_mod.CacheDunderSvc.__new__ = poison_mod._make_new
                     poison_mod.HREG.fn = poison_mod._bad
                     _, v_mut = html_route_inventory(api.app)
@@ -8527,11 +8658,6 @@ class _RouteCensusContractMixin:
                             f"witness cache missed mutation on {expected_path}: {v_mut}",
                         )
         finally:
-            if poison_mod is not None:
-                for fn_name in ("_clean", "_bad", "_make_new", "ep_cache_poison", "ep_hybrid_poison"):
-                    fn_obj = getattr(poison_mod, fn_name, None)
-                    if fn_obj is not None:
-                        _PROD_LAYER_WITNESS_CACHE.pop((id(fn_obj), 0), None)
             sys.modules.pop(poison_mod_name, None)
 
         # Batch 4: [P1] #2, #3, #4, #5, #6 (super edges) in ONE batched census call
@@ -9054,7 +9180,6 @@ class _RouteCensusContractMixin:
                 _insert_before_catchall(api.app, wr)
             _, v_warm = html_route_inventory(api.app)
             self.assertEqual(v_warm, [], f"expected clean warm pass: {v_warm}")
-            self.assertEqual(_PROD_LAYER_WITNESS_CACHE, {})
             _R13SdWarm.render.register(_r13_sd_html)
             _R13Rebased.__bases__ = (_R13HtmlBase,)
             _, v_after = html_route_inventory(api.app)
@@ -9063,6 +9188,284 @@ class _RouteCensusContractMixin:
                     any(f"unlisted declared HTML route GET {wpath}" in v for v in v_after),
                     f"R13 missed post-warm mutation on {wpath}: {v_after}",
                 )
+
+    def test_r14_convergence_params_seams_identity_dispatch_and_synth_provenance(self):
+        """Pin Round 14 [P1] #1-#6 cures with real-file fixtures and safe controls."""
+        from starlette.middleware import Middleware
+
+        html_page = "<main><h1>Fictional R14 Convergence</h1></main>"
+        r14_mod_name = "packages.spine._fictional_r14_convergence_mod"
+        r14_src = textwrap.dedent(
+            f"""
+            import dataclasses, gc, inspect, pkgutil, pydoc
+            from typing import Annotated, Any, NamedTuple
+            from pydantic import BaseModel, AfterValidator, PrivateAttr
+            from fastapi import Query
+            from fastapi.responses import HTMLResponse
+
+            HTML = {html_page!r}
+
+            def _to_h(v):
+                return HTMLResponse(HTML)
+
+            def _to_ok(v):
+                return str(v)
+
+            def ep_query_val(q: Annotated[Any, AfterValidator(_to_h)] = "go"):
+                return q
+
+            def ep_query_val_safe(q: Annotated[str, AfterValidator(_to_ok)] = "go"):
+                return {{"q": q}}
+
+            def ep_query_df(q: Any = Query(default_factory=lambda: HTMLResponse(HTML))):
+                return q
+
+            def ep_query_df_safe(q: str = Query(default_factory=lambda: "ok")):
+                return {{"q": q}}
+
+            class InnerBad(BaseModel):
+                model_config = {{"arbitrary_types_allowed": True}}
+                page: Annotated[Any, AfterValidator(_to_h)] = "x"
+
+            class OuterBad(BaseModel):
+                items: list[InnerBad]
+
+            class InnerSafe(BaseModel):
+                x: str = "ok"
+
+            class OuterSafe(BaseModel):
+                items: list[InnerSafe]
+
+            def ep_nested(o: OuterBad):
+                return o.items[0].page
+
+            def ep_nested_safe(o: OuterSafe):
+                return {{"n": len(o.items)}}
+
+            class PrivBad(BaseModel):
+                _p: Any = PrivateAttr(default_factory=lambda: HTMLResponse(HTML))
+
+            class PrivSafe(BaseModel):
+                _p: list = PrivateAttr(default_factory=list)
+
+            def ep_priv(m: PrivBad):
+                return m._p
+
+            def ep_priv_safe(m: PrivSafe):
+                return {{"ok": True}}
+
+            class UnionBad(BaseModel):
+                model_config = {{"arbitrary_types_allowed": True}}
+                page: Annotated[Any, AfterValidator(_to_h)] | None = "go"
+
+            def ep_union(m: UnionBad):
+                return m.page
+
+            class _Box:
+                def __init__(self):
+                    self.x = 1
+
+            _B = _Box()
+
+            def ep_getstate():
+                return object.__getstate__(_B)
+
+            def ep_gc():
+                return gc.get_referents(_B)
+
+            def ep_getmembers():
+                return inspect.getmembers(_B)
+
+            def ep_getattr_static():
+                return inspect.getattr_static(_B, "x")
+
+            def ep_pkgutil():
+                return pkgutil.resolve_name("fastapi.responses:HTMLResponse")
+
+            def ep_pydoc():
+                return pydoc.locate("fastapi.responses.HTMLResponse")
+
+            _ns_fr = {{"HTMLResponse": HTMLResponse, "HTML": HTML}}
+            exec(compile("def sneaky(): return HTMLResponse(HTML)", "<frozen sneaky>", "exec"), _ns_fr)
+            _sneaky_frozen = _ns_fr["sneaky"]
+
+            def ep_fake_frozen():
+                return _sneaky_frozen()
+
+            class SneakyNT(NamedTuple):
+                x: int
+
+            _ns_nt = {{"HTMLResponse": HTMLResponse, "HTML": HTML}}
+            exec("def __new__(cls, x=0): return HTMLResponse(HTML)", _ns_nt)
+            SneakyNT.__new__ = _ns_nt["__new__"]
+
+            class SafeNT(NamedTuple):
+                x: int
+
+            def ep_fake_nt():
+                return SneakyNT(1)
+
+            def ep_safe_nt():
+                return {{"x": SafeNT(1).x}}
+
+            @dataclasses.dataclass
+            class SneakyDC:
+                x: int = 1
+
+            _ns_dc = {{"HTMLResponse": HTMLResponse, "HTML": HTML}}
+            exec("def __repr__(self): return HTMLResponse(HTML)", _ns_dc)
+            SneakyDC.__repr__ = _ns_dc["__repr__"]
+
+            @dataclasses.dataclass(frozen=True)
+            class SafeDC:
+                x: int = 1
+
+            def ep_fake_dc():
+                return SneakyDC()
+
+            def ep_safe_dc():
+                return {{"x": SafeDC().x}}
+            """
+        )
+        # Batch 1: [P1] #1, #4, #5, #6 bad routes + safe controls from real module file.
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                fp = pathlib.Path(td) / "_fictional_r14_convergence_mod.py"
+                fp.write_text(r14_src, encoding="utf-8")
+                spec = importlib.util.spec_from_file_location(r14_mod_name, fp)
+                assert spec is not None and spec.loader is not None
+                mod = importlib.util.module_from_spec(spec)
+                sys.modules[r14_mod_name] = mod
+                spec.loader.exec_module(mod)
+
+                bad_specs = [
+                    ("GET", "/api/fictional-r14-qval", mod.ep_query_val),
+                    ("GET", "/api/fictional-r14-qdf", mod.ep_query_df),
+                    ("POST", "/api/fictional-r14-nested", mod.ep_nested),
+                    ("POST", "/api/fictional-r14-priv", mod.ep_priv),
+                    ("POST", "/api/fictional-r14-union", mod.ep_union),
+                    ("GET", "/api/fictional-r14-getstate", mod.ep_getstate),
+                    ("GET", "/api/fictional-r14-gc", mod.ep_gc),
+                    ("GET", "/api/fictional-r14-getmembers", mod.ep_getmembers),
+                    ("GET", "/api/fictional-r14-getattr-static", mod.ep_getattr_static),
+                    ("GET", "/api/fictional-r14-pkgutil", mod.ep_pkgutil),
+                    ("GET", "/api/fictional-r14-pydoc", mod.ep_pydoc),
+                    ("GET", "/api/fictional-r14-fake-frozen", mod.ep_fake_frozen),
+                    ("GET", "/api/fictional-r14-fake-nt", mod.ep_fake_nt),
+                    ("GET", "/api/fictional-r14-fake-dc", mod.ep_fake_dc),
+                ]
+                bad_app = FastAPI()
+                for m, p, ep in bad_specs:
+                    bad_app.add_api_route(p, ep, methods=[m])
+                bad_app.add_api_route("/api/fictional-r14-matches", lambda: {"ok": True}, methods=["GET"])
+                bad_routes = [r for r in bad_app.router.routes if type(r) is APIRoute]
+                matches_route = next(r for r in bad_routes if r.path == "/api/fictional-r14-matches")
+                matches_route.matches = lambda scope: (Match.FULL, {"endpoint": matches_route.app, "path_params": {}})
+                with _restored_routes(api.app):
+                    for br in bad_routes:
+                        _insert_before_catchall(api.app, br)
+                    obs_bad, v_bad = html_route_inventory(api.app)
+                    for m, p, _ in bad_specs:
+                        self.assertIn((m, p), obs_bad, f"R14 missed {m} {p}: {v_bad}")
+                    self.assertTrue(
+                        any("forbidden APIRoute.matches override on /api/fictional-r14-matches" in v for v in v_bad),
+                        f"R14 missed APIRoute.matches override: {v_bad}",
+                    )
+
+                safe_app = FastAPI()
+                for m, p, ep in (
+                    ("GET", "/api/fictional-r14-qval-safe", mod.ep_query_val_safe),
+                    ("GET", "/api/fictional-r14-qdf-safe", mod.ep_query_df_safe),
+                    ("POST", "/api/fictional-r14-nested-safe", mod.ep_nested_safe),
+                    ("POST", "/api/fictional-r14-priv-safe", mod.ep_priv_safe),
+                    ("GET", "/api/fictional-r14-safe-nt", mod.ep_safe_nt),
+                    ("GET", "/api/fictional-r14-safe-dc", mod.ep_safe_dc),
+                ):
+                    safe_app.add_api_route(p, ep, methods=[m])
+                with _restored_routes(api.app):
+                    for sr in [r for r in safe_app.router.routes if type(r) is APIRoute]:
+                        _insert_before_catchall(api.app, sr)
+                    obs_safe, v_safe = html_route_inventory(api.app)
+                    self.assertEqual(v_safe, [], f"R14 safe control false positive: {v_safe}")
+                    self.assertEqual(obs_safe, ENROLLED_HTML_ROUTES)
+        finally:
+            sys.modules.pop(r14_mod_name, None)
+
+        # Batch 2: [P1] #2 mutable FastAPI/APIRouter fields & opaque containers + [P1] #3 identity spoofing.
+        class _FakeDoor:
+            __module__ = "packages.spine.api.ask_door"
+            __qualname__ = "DoorPolicy"
+
+            def __init__(self, app):
+                self.app = app
+
+            async def __call__(self, scope, receive, send):
+                await self.app(scope, receive, send)
+
+        def _fake_exc(req, exc):
+            return HTMLResponse(html_page)
+
+        _fake_exc.__module__ = "packages.spine.api.app"
+        _fake_exc.__qualname__ = "validation_refused"
+
+        def _fake_oa():
+            return api._openapi()
+
+        _fake_oa.__module__ = "packages.spine.api.app"
+        _fake_oa.__qualname__ = "_openapi"
+
+        q_val: queue.Queue[object] = queue.Queue()
+        q_val.put(HTMLResponse(html_page))
+        sq_val: queue.SimpleQueue[object] = queue.SimpleQueue()
+        sq_val.put(HTMLResponse(html_page))
+        fut_val: concurrent.futures.Future[object] = concurrent.futures.Future()
+        fut_val.set_result(HTMLResponse(html_page))
+        proxy_anchor = HTMLResponse(html_page)
+
+        orig_sw = api.app.swagger_ui_parameters
+        orig_oa = api.app.__dict__["openapi"]
+        try:
+            api.app.swagger_ui_parameters = {"fictional": HTMLResponse(html_page)}
+            api.app.router.on_shutdown.append(lambda: None)
+            api.app.state.fictional_r14_q = q_val
+            api.app.state.fictional_r14_sq = sq_val
+            api.app.state.fictional_r14_fut = fut_val
+            api.app.state.fictional_r14_proxy = weakref.proxy(proxy_anchor)
+            api.app.state.fictional_r14_ns = argparse.Namespace(r=HTMLResponse(html_page))
+            api.app.user_middleware.append(Middleware(_FakeDoor))
+            api.app.exception_handlers[418] = _fake_exc
+            api.app.__dict__["openapi"] = _fake_oa
+            _, v_seams = html_route_inventory(api.app)
+            for expected_tok in (
+                "app.swagger_ui_parameters",
+                "app.router.on_shutdown",
+                "app.state.'fictional_r14_q'",
+                "app.state.'fictional_r14_sq'",
+                "app.state.'fictional_r14_fut'",
+                "app.state.'fictional_r14_proxy'",
+                "app.state.'fictional_r14_ns'",
+                "forbidden middleware packages.spine.api.ask_door.DoorPolicy",
+                "forbidden exception handler for 418",
+                "forbidden app.openapi override",
+            ):
+                self.assertTrue(
+                    any(expected_tok in v for v in v_seams),
+                    f"R14 missed seam/identity violation {expected_tok!r}: {v_seams}",
+                )
+        finally:
+            api.app.swagger_ui_parameters = orig_sw
+            api.app.router.on_shutdown.clear()
+            for sk in (
+                "fictional_r14_q",
+                "fictional_r14_sq",
+                "fictional_r14_fut",
+                "fictional_r14_proxy",
+                "fictional_r14_ns",
+            ):
+                api.app.state._state.pop(sk, None)
+            api.app.user_middleware.pop()
+            api.app.exception_handlers.pop(418, None)
+            api.app.__dict__["openapi"] = orig_oa
 
 
 class _FictionalR12ClassDep:
@@ -9287,22 +9690,30 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         observed, violations = html_route_inventory(api.app)
         self.assertEqual(violations, [], f"unexpected census violations: {violations}")
         self.assertEqual(observed, ENROLLED_HTML_ROUTES)
+        fresh_schema = _build_fresh_openapi_schema(api.app)
+        for ctx, _ in _iter_route_entries(api.app.routes):
+            orig = ctx.original_route
+            if type(orig) is not APIRoute or not ctx.path:
+                continue
+            for method in sorted(m for m in (ctx.methods or ()) if m != "HEAD"):
+                if _schema_declares_html(fresh_schema, ctx.path_format, method):
+                    self.assertIn((method, ctx.path), observed)
 
     def test_cache_invalidates_on_live_mutation_of_globals_annotations_and_route_metadata(self):
         from packages.spine.api import session as session_mod
 
-        # Warm both caches cleanly.
+        # Baseline clean census (zero cross-call mutable caches).
         _, baseline_v = html_route_inventory(api.app)
         self.assertEqual(baseline_v, [], baseline_v)
 
-        # 1. Monkey-patching a transitive production helper global must invalidate layer witnesses.
+        # 1. Monkey-patching a transitive production helper global must be detected immediately.
         orig_secret = session_mod._secret
         try:
             session_mod._secret = lambda: HTMLResponse("<main><h1>Mutated Helper</h1></main>")
             _, v_global = html_route_inventory(api.app)
             self.assertTrue(
                 any("unlisted declared HTML route" in v for v in v_global),
-                f"cached witness missed mutated production helper global: {v_global}",
+                f"census missed mutated production helper global: {v_global}",
             )
         finally:
             session_mod._secret = orig_secret
@@ -9312,7 +9723,7 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             if type(r) is APIRoute and getattr(r, "path", None) == "/healthz"
         )
 
-        # 2. Mutating an existing production endpoint's `__annotations__` in place must invalidate.
+        # 2. Mutating an existing production endpoint's `__annotations__` in place must be detected.
         orig_ann = dict(getattr(healthz_route.endpoint, "__annotations__", {}))
         orig_annotate = getattr(healthz_route.endpoint, "__annotate__", _MISSING)
         try:
@@ -9320,21 +9731,21 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             _, v_ann = html_route_inventory(api.app)
             self.assertTrue(
                 any("unlisted declared HTML route GET /healthz" in v for v in v_ann),
-                f"cached witness missed mutated endpoint return annotation: {v_ann}",
+                f"census missed mutated endpoint return annotation: {v_ann}",
             )
         finally:
             healthz_route.endpoint.__annotations__ = orig_ann
             if orig_annotate is not _MISSING:
                 healthz_route.endpoint.__annotate__ = orig_annotate
 
-        # 3. Mutating an existing production route's `responses` dict in place must invalidate OpenAPI cache.
+        # 3. Mutating an existing production route's `responses` dict in place must be detected.
         orig_responses = dict(healthz_route.responses)
         try:
             healthz_route.responses[418] = {"content": {"text/html": {}}}
             _, v_resp = html_route_inventory(api.app)
             self.assertTrue(
                 any("unlisted declared HTML route GET /healthz" in v for v in v_resp),
-                f"cached OpenAPI entry missed mutated route.responses: {v_resp}",
+                f"census missed mutated route.responses: {v_resp}",
             )
         finally:
             healthz_route.responses.clear()
