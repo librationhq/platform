@@ -509,7 +509,7 @@ class AccessSealAttack(unittest.TestCase):
         report returns one) and a question link (any question returns one).
         Fifty fetches of each stage fifty rows each, which fold into the
         append-only chain that every card's export carries whole.
-        EXPECTED_FAILURE: a restraint on per-read seals at the public doors (a window or a count, as `/n/{token}`'s first counted fetch, or a throttle), under a client that fetches one public link in a loop; no such client is a supported condition today.
+        EXPECTED_FAILURE: #1433, a restraint on per-read seals at the public doors (a window or a count, as `/n/{token}`'s first counted fetch, or a throttle), under a client that fetches one public link in a loop; no such client is a supported condition today.
         EXPECTED_FAILURE_PATH: packages/spine/access.py
         EXPECTED_FAILURE_PATH: packages/spine/api/app.py
         EXPECTED_FAILURE_PATH: packages/spine/api/ask_door.py
