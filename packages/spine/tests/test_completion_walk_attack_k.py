@@ -765,27 +765,48 @@ class TheRefusalHeldToTheWalksOwnWords(unittest.TestCase):
 _NOWHERE = "/r/" + "A" * 43
 _THEIRS = "UGFzc2VyLWJ5LWZpY3Rpb25hbC1yZWNlaXB0LWhlcmUx"
 #: Each door step R1 knocks on with a guess over her report, and the words
-#: the step fails with when that door's answer is not the refused page.
+#: the step fails with when that door's answer is not the refused page: in
+#: its status or bytes (a redirect included), and in its headers alone.
+_FORM = ("a stranger's contest through her page's form is not the refused "
+         "page")
 DOORS = {
-    "GET /r": "a stranger opened her page",
-    "the JSON contest": "a stranger contested her report",
-    "POST /r": "a stranger's contest through her page's form is not the "
-               "refused page",
+    "GET /r": ("a stranger opened her page",
+               "a stranger's read is not the refused page"),
+    "the JSON contest": ("a stranger contested her report",
+                         "a stranger's contest is not the refused page"),
+    "POST /r": (_FORM, _FORM),
 }
 
 
-def _stand_in(redirecting=None):
+#: How a door's answer can differ from the refused page, one field each: a
+#: 303 to the refused link, its query carrying her receipt (a client that
+#: follows it reads the refused page); the page answered 200; the page with
+#: her status in it; the page with one header more.
+FAULTS = {
+    "a redirect that carries her receipt": lambda: RedirectResponse(
+        f"{_NOWHERE}?r={HERS['receipt']}", status_code=303),
+    "its status": lambda: HTMLResponse(
+        door.refused_page(), status_code=200,
+        headers=dict(api._PAGE_HEADERS)),
+    "its bytes": lambda: HTMLResponse(
+        _with(_REFUSAL_P, _REFUSAL_P + f"<p>{HER_STATUS}</p>"),
+        status_code=404, headers=dict(api._PAGE_HEADERS)),
+    "its headers": lambda: HTMLResponse(
+        door.refused_page(), status_code=404,
+        headers={**api._PAGE_HEADERS, "X-Seen": "1"}),
+}
+
+
+def _stand_in(at=None, fault=None):
     """A stand-in for the app at step R1's doors: each refusal is the
     product's refused page with the page's own headers, and a passer-by's
-    report opens its own page; the door `redirecting` (one of `DOORS`)
-    answers instead with a 303 to the refused link, its query carrying her
-    receipt, which a client that follows it reads as the refused page."""
+    report opens its own page; the door `at` (one of `DOORS`) answers
+    instead as `fault` (one of `FAULTS`) says."""
     app = FastAPI()
 
     def refused(door_name=None):
-        if door_name is not None and door_name == redirecting:
-            return RedirectResponse(f"{_NOWHERE}?r={HERS['receipt']}",
-                                    status_code=303)
+        if door_name is not None and door_name == at:
+            return FAULTS[fault]()
         return HTMLResponse(door.refused_page(), status_code=404,
                             headers=dict(api._PAGE_HEADERS))
 
@@ -811,8 +832,10 @@ class TheStrangerStepAlone(unittest.TestCase):
     """Step R1's own code (`CompletionWalk.test_15_...`), driven alone on a
     stand-in app with no database (#812, round two): its counts read as
     unchanged, its result's DRAFT line not kept. Each door a stranger
-    knocks on, answering a redirect that carries her receipt, fails the
-    step on that door's own words; the sound stand-in passes it."""
+    knocks on, answering other than the refused page in any one field (a
+    redirect that carries her receipt, its status, its bytes, its
+    headers), fails the step on that door's own words; the sound stand-in
+    passes it."""
 
     TestClient = TestClient
     case = {"a_report": HERS["report id"], "a_receipt": HERS["receipt"],
@@ -825,19 +848,21 @@ class TheStrangerStepAlone(unittest.TestCase):
     def drafted(self, html):
         pass
 
-    def step(self, redirecting=None):
-        self.app = _stand_in(redirecting)
+    def step(self, at=None, fault=None):
+        self.app = _stand_in(at, fault)
         walk.CompletionWalk.test_15_a_stranger_cannot_reach_her_report(self)
 
     def test_the_sound_stand_in_passes_the_step(self):
         self.step()
 
-    def test_each_door_answering_a_redirect_that_carries_her_receipt(self):
+    def test_each_door_answering_other_than_the_refused_page(self):
         for door_name, words in DOORS.items():
-            with self.subTest(door_name):
-                with self.assertRaises(AssertionError) as got:
-                    self.step(door_name)
-                self.assertIn(words, str(got.exception))
+            for fault in FAULTS:
+                with self.subTest(f"{door_name}: {fault}"):
+                    with self.assertRaises(AssertionError) as got:
+                        self.step(door_name, fault)
+                    self.assertIn(words[fault == "its headers"],
+                                  str(got.exception))
 
 
 # ── one whole walk: one break on each step the cure changed ────────────────
