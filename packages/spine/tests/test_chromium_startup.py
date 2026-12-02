@@ -19,8 +19,8 @@ COLD_RUNNER_DEADLINE_MS = 30000
 #   answers-at-8500  answers Target.createTarget 8500 ms after it started; on Browser.close it exits once that
 #                    answer is written
 #   answers-at-7000  answers Target.createTarget 7000 ms after it started; exits at once on Browser.close
-#   answers-at-once  answers Target.createTarget at once and any later request 7500 ms after it got it; on
-#                    Browser.close it answers and exits
+#   answers-at-once  answers Target.createTarget at once and never answers a later request; on Browser.close it
+#                    answers and exits
 #   silent           answers nothing and stays alive until it is stopped
 PASSED_DEADLINE_BROWSER = r'''#!/usr/bin/env node
 const fs = require('node:fs');
@@ -49,11 +49,30 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
       if (mode === 'answers-at-7000') process.exit(0);
       if (mode === 'answers-at-8500' && !firstWritten) closeId = id;
       else close(id);
-    } else {
-      setTimeout(() => write({id, result: {}}), 7500);
     }
   }
 });
+'''
+
+# Loaded into the Node process under test (the entry, or the exported function's caller) with --require, never into a
+# fictional browser: each timer that process arms with the global setTimeout (the module's request timers, and no
+# other code of it uses that global) and each unref of one goes to <this file>.armed, one JSON line each. So the value
+# a timer is armed with is read as it is armed, with no race against the clock.
+TIMER_RECORDER = r'''const fs = require('node:fs')
+const record = __filename + '.armed'
+const arm = globalThis.setTimeout
+let count = 0
+globalThis.setTimeout = function setTimeout(callback, delay, ...rest) {
+  const n = ++count
+  const timer = arm(callback, delay, ...rest)
+  fs.appendFileSync(record, JSON.stringify(['arm', n, delay]) + '\n')
+  const unref = timer.unref
+  timer.unref = function () {
+    fs.appendFileSync(record, JSON.stringify(['unref', n]) + '\n')
+    return unref.call(this)
+  }
+  return timer
+}
 '''
 
 # The exported function, called as a module caller would: argv[1] is a JSON spec (command; deadlineMs when the call
@@ -63,11 +82,12 @@ import { withChromiumTarget } from './src/chromium.target.mjs'
 const spec = JSON.parse(process.argv[1])
 const useTarget = async (_directory, send, _target, record) => {
   if (!spec.second) return { record }
+  const sentAt = performance.now()
   try {
     await send(spec.second, {})
     return { record, second: 'answered' }
   } catch (error) {
-    return { record, second: error.message }
+    return { record, second: error.message, secondAfterMs: Math.round(performance.now() - sentAt) }
   }
 }
 try {
@@ -94,6 +114,25 @@ class ChromiumStartup(unittest.TestCase):
         trace = browser.parent / (browser.name + ".trace")
         return trace.read_text().splitlines() if trace.exists() else []
 
+    def timer_recorder(self, folder):
+        recorder = folder / "timers.cjs"
+        recorder.write_text(TIMER_RECORDER, encoding="utf-8")
+        return recorder
+
+    def armed(self, recorder):
+        """The timers the process under test armed, in order: [milliseconds, unref'd]; [] when it armed none."""
+        record = recorder.parent / (recorder.name + ".armed")
+        armed = []
+        for line in (record.read_text().splitlines() if record.exists() else []):
+            entry = json.loads(line)
+            if entry[0] == "arm":
+                self.assertEqual(entry[1], len(armed) + 1, line)
+                armed.append([entry[2], False])
+            else:
+                self.assertEqual(entry[0], "unref", line)
+                armed[entry[1] - 1][1] = True
+        return armed
+
     def assert_deadline_record(self, startup, passed, message):
         """The checks every record of this module gets: the deadline it reports, and a timer that never fired
         early (a timer cannot fire before its time, so load cannot reverse this; 1 ms allows for rounding)."""
@@ -102,12 +141,14 @@ class ChromiumStartup(unittest.TestCase):
         if startup["deadlineExpired"]:
             self.assertGreaterEqual(startup["elapsedMs"], startup["deadlineMs"] - 1, message)
 
-    def call_the_function(self, folder, spec):
+    def call_the_function(self, folder, spec, timeout=18):
+        """Returns the caller's one line and the timers its process armed."""
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node is required for Chromium startup qualification")
         env = {"PATH": os.environ["PATH"], "TMPDIR": str(folder)}
-        run = subprocess.run([node, "--input-type=module", "-e", CALL_THE_FUNCTION, json.dumps(spec)], cwd=WEB,
-                             env=env, capture_output=True, text=True, timeout=18)
+        recorder = self.timer_recorder(folder)
+        run = subprocess.run([node, "--require", str(recorder), "--input-type=module", "-e", CALL_THE_FUNCTION,
+                              json.dumps(spec)], cwd=WEB, env=env, capture_output=True, text=True, timeout=timeout)
         self.assertEqual(run.stderr, "", "Unexpected output from the exported function's caller")
         self.assertEqual(run.returncode, 0, run.stdout)
         lines = run.stdout.splitlines()
@@ -116,21 +157,27 @@ class ChromiumStartup(unittest.TestCase):
         if out.get("startup") or out.get("record"):
             self.assert_deadline_record(out.get("startup") or out["record"], spec.get("deadlineMs"), out)
         self.assertEqual(list(folder.glob("libration-wcag-*")), [], "Owned profile remained after the call")
-        return out
+        return out, self.armed(recorder)
 
-    def probe(self, folder, executable=None, deadline=None):
+    def probe(self, folder, executable=None, deadline=None, closes=True):
+        """Runs the entry. With a fictional browser, the entry's process also records each timer it arms: through the
+        entry the requests are Target.createTarget and, while the browser still runs at shutdown (`closes`),
+        Browser.close, whose timer alone is unref'd; each is armed at exactly the deadline the record reports."""
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node is required for Chromium startup qualification")
         env = {k: os.environ[k] for k in ("PATH", "CI", "LIBRATION_REQUIRE_BROWSER", "LIBRATION_BROWSER_SHELL",
                "CHROME_BIN", "PLAYWRIGHT_BROWSERS_PATH") if k in os.environ}
         env["TMPDIR"] = str(folder)
+        recorder = None
         if executable:
             env["LIBRATION_BROWSER_SHELL"] = str(executable)
+            recorder = self.timer_recorder(folder)
         # Passed nothing, the bound stays 18 s: a default that silently grew turns red. Passed a value, the bound
         # leaves 30 s beyond it for the version probes (5 s each), the three 1 s shutdown waits and the profile's
         # removal, so a hung browser still ends in the module's own record.
         arguments, timeout = ([], 18) if deadline is None else ([f"--deadline-ms={deadline}"], deadline / 1000 + 30)
-        run = subprocess.run([node, ENTRY, *arguments], cwd=WEB, env=env, capture_output=True, text=True,
+        preload = ["--require", str(recorder)] if recorder else []
+        run = subprocess.run([node, *preload, ENTRY, *arguments], cwd=WEB, env=env, capture_output=True, text=True,
                              timeout=timeout)
         self.assertFalse(bool(run.stderr), "Unexpected Chromium startup output")
         record = json.loads(run.stdout)
@@ -166,6 +213,9 @@ class ChromiumStartup(unittest.TestCase):
                                               "unreadable-reply", "command-rejected", "invalid-reply",
                                               "process-exited", "startup-error"})
         print("CHROMIUM-STARTUP " + json.dumps(record, sort_keys=True))
+        if recorder:
+            expected = 8000 if deadline is None else deadline
+            self.assertEqual(self.armed(recorder), [[expected, False]] + ([[expected, True]] if closes else []), record)
         self.assertEqual(list(folder.glob("libration-wcag-*")), [], "Owned profile remained after startup")
         self.assertEqual(record["cleanup"], "complete", record)
         return run.returncode, startup
@@ -239,7 +289,8 @@ class ChromiumStartup(unittest.TestCase):
                 encoding="utf-8",
             )
             browser.chmod(0o700)
-            code, startup = self.probe(folder, browser, deadline=COLD_RUNNER_DEADLINE_MS)
+            # The browser has exited before shutdown, so no Browser.close is sent: one timer.
+            code, startup = self.probe(folder, browser, deadline=COLD_RUNNER_DEADLINE_MS, closes=False)
         self.assertEqual(code, 1)
         self.assertEqual(startup["exitCode"], 19)
         self.assertFalse(startup["deadlineExpired"])
@@ -372,16 +423,25 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
                                      "A refusal wrote into its folder")
 
     def test_an_accepted_bound_is_reported_as_passed(self):
-        # Witnessed by the reported deadline: at 1 ms whether the reply or the timer comes first is a race.
+        # Witnessed by the reported deadline and by both timers armed at it (the probe reads them as they are armed),
+        # never by an outcome. At 1 ms the entry shuts the browser down about a second after it starts it, so a
+        # browser that starts late (a loaded runner) may be stopped before its first statement: only the version
+        # probe, which the entry waits for, is sure to be in its trace, and the rest is a prefix of the whole.
+        whole = ["--version", "launch", "Target.createTarget", "Browser.close"]
         for deadline in (1, 120000):
             with self.subTest(deadline=deadline), tempfile.TemporaryDirectory(prefix="startup-bound-") as directory:
                 folder = Path(directory)
                 browser = self.fictional_browser(folder, "answers-at-once")
                 code, startup = self.probe(folder, browser, deadline=deadline)
+                trace = self.started(browser)
                 self.assertEqual(startup["deadlineMs"], deadline, startup)
                 self.assertEqual(code, 0 if startup["outcome"] == "reply" else 1, startup)
-                self.assertIn(startup["outcome"], ("reply", "deadline"), startup)
-                self.assertEqual(self.started(browser)[:3], ["--version", "launch", "Target.createTarget"])
+                if deadline == 1:
+                    self.assertIn(startup["outcome"], ("reply", "deadline"), startup)
+                    self.assertEqual(trace[:1], ["--version"], trace)
+                    self.assertEqual(trace, whole[:len(trace)], trace)
+                else:
+                    self.assertEqual((code, startup["outcome"], trace), (0, "reply", whole), startup)
 
     def test_the_exported_function_refuses_a_deadline_before_it_makes_its_folder(self):
         sentence = ("A first-reply deadline is a whole number of milliseconds from 1 to 120000, "
@@ -390,31 +450,38 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
             with self.subTest(value=value), tempfile.TemporaryDirectory(prefix="startup-call-") as directory:
                 folder = Path(directory)
                 browser = self.fictional_browser(folder, "answers-at-once")
-                out = self.call_the_function(folder, {"command": str(browser), "deadlineMs": value})
+                out, armed = self.call_the_function(folder, {"command": str(browser), "deadlineMs": value})
                 self.assertEqual(out, {"result": "rejected", "name": "RangeError", "message": sentence,
                                        "startup": None})
+                self.assertEqual(armed, [], "A refused deadline armed a timer")
                 self.assertEqual(self.started(browser), [], "A refused deadline started the browser")
-                self.assertEqual(sorted(p.name for p in folder.iterdir()), [browser.name],
+                self.assertEqual(sorted(p.name for p in folder.iterdir()), sorted([browser.name, "timers.cjs"]),
                                  "A refused deadline made a folder")
 
     def test_the_exported_function_without_the_option_keeps_the_products_default(self):
         with tempfile.TemporaryDirectory(prefix="startup-call-") as directory:
             folder = Path(directory)
             browser = self.fictional_browser(folder, "answers-at-once")
-            out = self.call_the_function(folder, {"command": str(browser)})
+            out, armed = self.call_the_function(folder, {"command": str(browser)})
         record = out.get("record") or out["startup"]
         self.assertEqual(record["deadlineMs"], 8000, out)
+        self.assertEqual(armed, [[8000, False], [8000, True]], out)
 
     def test_a_passed_deadline_governs_every_request_of_its_session(self):
-        # The browser answers the first request at once (a 4 s gap) and the next 7.5 s after it got it: a timer
-        # that kept 8000 for later requests would read that answer (a 3.5 s gap).
+        # Passed 9000 ms, more than the product's 8000, so the browser has longer for its first reply than any test
+        # gives it on main. It answers that request at once and never answers Page.navigate. Each request's timer is
+        # read as it is armed, and Page.navigate is rejected no sooner than 9000 ms after it was sent: a timer never
+        # fires early, so load cannot reverse this, and a timer that kept 8000 for later requests fails it.
+        passed = 9000
         with tempfile.TemporaryDirectory(prefix="startup-call-") as directory:
             folder = Path(directory)
             browser = self.fictional_browser(folder, "answers-at-once")
-            out = self.call_the_function(folder, {"command": str(browser), "deadlineMs": 4000,
-                                                  "second": "Page.navigate"})
+            out, armed = self.call_the_function(folder, {"command": str(browser), "deadlineMs": passed,
+                                                         "second": "Page.navigate"}, timeout=passed / 1000 + 30)
             trace = self.started(browser)
-        self.assertEqual((out["result"], out["record"]["outcome"], out["record"]["deadlineMs"]),
-                         ("resolved", "reply", 4000), out)
+        self.assertEqual(out["result"], "resolved", out)
+        self.assertEqual((out["record"]["outcome"], out["record"]["deadlineMs"]), ("reply", passed), out)
+        self.assertEqual(armed, [[passed, False], [passed, False], [passed, True]], out)
         self.assertEqual(out["second"], "Chromium did not answer Page.navigate.", out)
+        self.assertGreaterEqual(out["secondAfterMs"], passed - 1, out)
         self.assertEqual(trace, ["launch", "Target.createTarget", "Page.navigate", "Browser.close"])
