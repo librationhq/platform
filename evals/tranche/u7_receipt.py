@@ -323,8 +323,6 @@ class _Receipt:
             if label is not None:
                 if (i == len(tokens) or tokens[i][0] in ("separator", "key", "opaque_key", "assign")
                         or (not explicit_key and tokens[i][0] == "word" and tokens[i][1].lower() in _LABELS)):
-                    if label in supported:
-                        in_unsupported = False
                     self.partial = True
                     continue
                 in_unsupported = label not in supported
