@@ -132,8 +132,10 @@ def test_results(pair, repo_tree, sha):
     fixed = pair["fixed"]
     require(fixed["oracle"] == {"db-apply": "success"} and fixed["Vitest"].keys() == {"Test Files", "Tests"},
             "comparison fixed test results are incomplete")
-    require(all(counts.keys() <= {"passed", "skipped", "todo"} and all(map(positive, counts.values()))
-                and positive(counts.get("passed")) for counts in fixed["Vitest"].values()),
+    successful = {"passed", "skipped", "todo"}
+    by_label = {"Test Files": successful, "Tests": successful | {"expected fail"}}
+    require(all(counts.keys() <= by_label[label] and all(map(positive, counts.values()))
+                and positive(counts.get("passed")) for label, counts in fixed["Vitest"].items()),
             "comparison Vitest test counts are incomplete")
 
 
