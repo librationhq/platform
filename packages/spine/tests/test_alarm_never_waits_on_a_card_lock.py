@@ -35,6 +35,12 @@ What these tests hold (`open_appeal`, `_fold_on_a_live_hold`):
     not, inside a transaction of its own or not) against a seat's answer
     held between its two locks; and the form on her receipt page folds as
     the JSON door does (round three, the Side-Kick's audit, finding 1);
+  * a seat's answer or take-over behind her fold, held past
+    `SETTLE_SECONDS`, is refused within the bound as main refuses it,
+    nothing written, through both of her web doors; and the bound never
+    ends her own alarm (round four, the marks probe's run 4). These hold
+    real database locks for real seconds, the bound being PostgreSQL's
+    `lock_timeout`;
   * the receiving side: as the application's own role, with the product's
     own beat paused inside the handoff fake's `accept` for her card's
     episode, her repeat and another member's report are both answered while
@@ -1569,30 +1575,36 @@ class AlarmNeverWaitsOnACardLock(unittest.TestCase):
                 with self.subTest(door=door, act=act):
                     self._seat_behind_her_fold(door, act)
 
-    def test_R25_the_seat_s_bound_never_refuses_her_alarm(self):
-        """The bound is the seat's, never hers (`SETTLE_SECONDS`' own
-        rule). The on-call's answer to her first alarm is held inside its
-        transaction, after it took her contest's row FOR UPDATE (an
-        injected wait at `_shield`, the call right after `_locked`), for
-        longer than `SETTLE_SECONDS` (REAL seconds: only a real wait reaches
-        `lock_timeout`). Her identical repeat waits for it, as #669 decided
-        (her alarm never rides a closed contest), and is still waiting past
-        the bound, not refused; the answer commits; she is answered 200,
-        her own contest opened, her card held. Green on round three's head;
-        the witness that a bound placed on her own path is seen."""
+    def _her_alarm_behind_a_seat(self, path):
+        """The on-call's answer to her first alarm is held inside its
+        transaction for longer than `SETTLE_SECONDS` (REAL seconds: only a
+        real wait reaches `lock_timeout`), by an injected wait: `fold`, at
+        `_shield` (the call right after `_locked`: her card FOR SHARE and
+        her contest FOR UPDATE held), and her identical repeat, whose fold
+        reads her open contests FOR SHARE, waits for it (#669: her alarm
+        never rides a closed contest); `locked read`, at `_locked` itself
+        (her card FOR SHARE held), and a new-words alarm of hers, which
+        finds no fold and takes main's locked read of her card, waits for
+        it. She is still waiting past the bound, not ended by it; the answer
+        is let go and commits; she is answered 200, her own contest opened,
+        her card held."""
         from packages.spine import appeal
-        report, alarm, first, _ = self._held()
-        self._burst_live(report["report_id"], alarm)
+        report, alarm, first, tag = self._held()
+        if path == "fold":
+            words, where = alarm, "_shield"
+            self._burst_live(report["report_id"], alarm)
+        else:
+            words, where = _new_words(tag), "_locked"
         deadlocks = _deadlocks(self.conn)
-        pause = made._Pause(appeal._shield)
+        pause = made._Pause(getattr(appeal, where))
         hers, seat = self._client(), self._client()
-        with mock.patch.object(appeal, "_shield", pause):
+        with mock.patch.object(appeal, where, pause):
             ts, bs = made._run(lambda: self._seat(
                 f"/api/console/appeals/{first}/answer",
                 {"outcome": "covered", "reason": REASON}, seat, ONCALL))
             self.assertTrue(pause.entered.wait(BOUND),
-                            "fixture: the answer never took her contest")
-            th, bh = made._run(lambda: self._send(report["receipt"], alarm,
+                            "fixture: the answer never took its locks")
+            th, bh = made._run(lambda: self._send(report["receipt"], words,
                                                   hers))
             waited = _wait_or_done(self.conn, 1, th)
             th.join(appeal.SETTLE_SECONDS + 2)
@@ -1601,8 +1613,8 @@ class AlarmNeverWaitsOnACardLock(unittest.TestCase):
             reply, answered = (made._result(self, th, bh),
                                made._result(self, ts, bs))
         self.assertEqual((waited, still_waiting), (True, True),
-                         "her alarm did not wait for the answer in flight, "
-                         "or was ended by a bound")
+                         "her alarm did not wait for the answer in flight "
+                         "past the bound, or was ended by a bound")
         self.assertEqual((reply.status_code, answered.status_code),
                          (200, 200), (reply.text, answered.text))
         [_, own] = self._appeals(report["report_id"])
@@ -1613,6 +1625,15 @@ class AlarmNeverWaitsOnACardLock(unittest.TestCase):
                          ("engaged", "received"))
         self.assertEqual(_deadlocks(self.conn), deadlocks)
 
+    def test_R25_the_seat_s_bound_never_refuses_her_alarm(self):
+        """The bound is the seat's, never hers (`SETTLE_SECONDS`' own
+        rule): on both of her paths behind a seat's answer held past the
+        bound (her fold; main's locked read), she waits and is answered,
+        never refused. Green on round three's head; the witness that a
+        bound placed on her own path is seen."""
+        for path in ("fold", "locked read"):
+            with self.subTest(path=path):
+                self._her_alarm_behind_a_seat(path)
 
 class TheSweepsProviderCallStallsNobody(unittest.TestCase):
     """Decision 6, the receiving side, on its own class database: the doors
