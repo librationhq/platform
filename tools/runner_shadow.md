@@ -33,6 +33,7 @@ required = {
     "One job of the suite",
     "The oracle's rows that need a database, once",
     "The console's witnesses",
+    "Record skipped hosted attempt",
 }
 jobs = json.loads((out / "jobs.json").read_text())["jobs"]
 paths = {}
@@ -66,3 +67,22 @@ python3 tools/runner_shadow.py --sha "$sha" --repo-tree "$clone" \
 An ordinary negative probe requires `--expect-failure` with the exact qualified unittest test ID. Both corresponding job records and outer unittest failure reports must show that one failure. Repeat the ordinary positive command after recovery. A difference or incomplete attempt exits nonzero and supplies no match. The JSON includes matched counts, worker assignments, timing from job records, and the GitHub run, attempt and job IDs. The elapsed time describes GitHub's observed job, including setup and cleanup. GitHub billing or elapsed time from push to verdict needs separate measurements.
 
 The database oracle publishes a gate verdict and GitHub's CI-mode Vitest reporter publishes aggregate file and test counts, including skipped or todo counts. Python test totals come from the suite's module records reconciled against the outer unittest summaries. The reader expects the pinned protocol and refuses absent or unsupported evidence. The result compares observed test evidence. A reviewer must independently re-export the exact GitHub attempts, check the approved workflow and installed configuration, and screen any JSON or logs before posting. The qualification window, isolation, and rollback require their own acceptance evidence.
+
+
+## Compare a fast-only protected-main landing
+
+Use this mode once a separately approved `runner-shadow-hosted.yml` exists. Export three exact attempts using the procedure above. Place the successful normal `checks.yml` push in `deciding/`, the supplemental `workflow_run` in `hosted/`, and the `runner-shadow.yml` push in `shadow/`. Export the timestamped admission step named `Record skipped hosted attempt` with the heavy-job logs. The normal push must have successful tier, fast and deciding jobs and unscheduled suite and fixed jobs.
+
+Supply the **independently approved Git blob ID** for `.github/workflows/runner-shadow-hosted.yml`. The local Git clone must contain the supplement's event revision and the tested landing. The reader checks the workflow blob at the event revision. The hosted admission log must identify the normal run ID, attempt and landed SHA. Every hosted and Mac heavy job must then show that landed SHA in its actual checkout step. A newer default-branch head on the supplemental event is valid when these checks pass.
+
+```sh
+python3 tools/runner_shadow.py --sha "$sha" --repo-tree "$clone" \
+  --shadow-workflow .github/workflows/runner-shadow.yml --shadow-prefix "$shadow_prefix" \
+  --shadow-runner "$runner_id:$runner_name" --shadow-group "$group_id" --shadow-label "$runner_label" \
+  --hosted-supplement "$landing/hosted" --supplement-workflow-blob "$approved_workflow_blob" \
+  "$landing/deciding" "$landing/shadow" > "$landing/comparison.json"
+```
+
+Include `--shadow-admission-job "$job_name"` when the approved Mac caller has a hosted admission job. The report records the deciding attempt separately and attributes the eight hosted suite jobs and fixed job to the supplement. The ordinary `checks.yml` result retains authority. The observation calculator can read this comparison and its three exact-attempt exports. A missing proof, mismatched checkout, or incomplete shard leaves the landing unqualified.
+
+Both modes use the same suite and fixed-result readers. A hosted producer using the structured-receipt suite format needs its corresponding reader before it can qualify a landing. [Receipt format work](https://github.com/librationhq/platform/issues/1245)

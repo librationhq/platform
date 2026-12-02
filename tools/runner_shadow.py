@@ -13,6 +13,13 @@ import sys
 # This contract uses the jobs and output formats found at 233a48c59029865668dcfa63bdfe19bc134cd05a.
 REPOSITORY = "librationhq/platform"
 HOSTED_WORKFLOW = ".github/workflows/checks.yml"
+HOSTED_SUPPLEMENT = ".github/workflows/runner-shadow-hosted.yml"
+SHADOW_WORKFLOW = ".github/workflows/runner-shadow.yml"
+PLATFORM_ID = 1315624832
+CHECKS_WORKFLOW_ID = 422382547
+SUPPLEMENT_ADMISSION = "hosted supplement admission"
+SUPPLEMENT_STEP = "Record skipped hosted attempt"
+SKIPPED_HEAVY = {"suite ${{ matrix.group }} of 8", "fixed"}
 CHECKOUT = "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
 RECORD_SHA = "Record checked-out commit"
 SUITE = "One job of the suite"
@@ -287,6 +294,71 @@ def observe(jobs, sha, inventory, expected_failure):
     return shards, fixed_result(fixed, fixed.checkout(sha)), timings
 
 
+def platform_main(run, event):
+    return (
+        run["event"] == event and run["head_branch"] == "main" and
+        all(repo["id"] == PLATFORM_ID and repo["private"] is True and repo["full_name"] == REPOSITORY
+            for repo in (run["repository"], run["head_repository"]))
+    )
+
+
+def supplemental_jobs(args, source, source_records, shadow, shadow_records):
+    require(not args.expect_failure and args.shadow_workflow == SHADOW_WORKFLOW,
+            "the hosted supplement requires a green protected-main shadow comparison")
+    require(platform_main(source, "push") and source["head_sha"] == args.sha and
+            source["workflow_id"] == CHECKS_WORKFLOW_ID and source["conclusion"] == "success",
+            "expected a successful normal protected-main checks attempt")
+    require(platform_main(shadow, "push") and shadow["head_sha"] == args.sha,
+            "expected the exact protected-main shadow push")
+    deciding = {record["name"]: record for record in source_records}
+    require(len(deciding) == len(source_records) and deciding.keys() == CHECK_JOBS | SKIPPED_HEAVY,
+            "normal attempt does not show an unexpanded skipped suite and fixed job")
+    require(all(record["head_sha"] == args.sha and record["head_branch"] == "main" and
+                record["status"] == "completed" and record["labels"] == ["ubuntu-latest"]
+                for record in source_records), "normal attempt has unclear exact-job metadata")
+    controls = select_jobs(args.hosted, [deciding[name] for name in CHECK_JOBS],
+                           {role: role for role in CHECK_JOBS}, hosted_identity)
+    require(controls["checks"].step("Did every needed job pass?")["conclusion"] == "success",
+            "normal deciding step did not succeed")
+    require(all(deciding[name]["conclusion"] == "success" and positive(deciding[name]["runner_id"])
+                for name in CHECK_JOBS), "normal deciding jobs did not all complete green")
+    require(all(deciding[name]["conclusion"] == "skipped" and deciding[name]["steps"] == [] and
+                all(deciding[name][key] is None for key in
+                    ("runner_id", "runner_name", "runner_group_id", "runner_group_name"))
+                for name in SKIPPED_HEAVY), "normal heavy jobs were not both unscheduled")
+
+    supplement, records = job_records(args.hosted_supplement, HOSTED_SUPPLEMENT)
+    require(platform_main(supplement, "workflow_run") and supplement["conclusion"] == "success",
+            "expected the approved successful hosted supplement")
+    caller = supplement["head_sha"]
+    require(isinstance(caller, str) and re.fullmatch(SHA, caller), "invalid supplemental workflow revision")
+    # workflow_run executes the caller at its default-branch revision. Its heavy jobs check out the landing.
+    listed = subprocess.run(["git", "-C", str(args.repo_tree), "--no-replace-objects", "ls-tree", "-z",
+                             f"{caller}^{{commit}}", "--", HOSTED_SUPPLEMENT], capture_output=True,
+                            env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0"))
+    expected = f"100644 blob {args.supplement_workflow_blob}\t{HOSTED_SUPPLEMENT}\0".encode("ascii")
+    require(listed.returncode == 0 and listed.stdout == expected, "supplement differs from approved workflow blob")
+    for run, jobs in ((supplement, records), (shadow, shadow_records)):
+        require(all(job["head_sha"] == run["head_sha"] and job["head_branch"] == "main" for job in jobs),
+                "job head differs from its workflow run")
+    require(timestamp(supplement["created_at"]) >= max(timestamp(deciding[name]["completed_at"]) for name in CHECK_JOBS),
+            "hosted supplement predates completion of the normal deciding attempt")
+    require(len({source["id"], shadow["id"], supplement["id"]}) == 3,
+            "deciding, supplemental and shadow runs must be distinct")
+    ids = [record["id"] for record in (*source_records, *shadow_records, *records)]
+    require(len(ids) == len(set(ids)), "deciding, supplemental or shadow job records overlap")
+    names = {role: role for role in TEST_JOBS | {SUPPLEMENT_ADMISSION}}
+    jobs = select_jobs(args.hosted_supplement, records, names, hosted_identity)
+    admission = jobs[SUPPLEMENT_ADMISSION]
+    step = admission.step(SUPPLEMENT_STEP)
+    require(admission.conclusion == step["conclusion"] == "success", "hosted supplement admission failed")
+    label = "RUNNER-SHADOW-HOSTED "
+    lines = [line for line in admission.log(step) if line.startswith(label)]
+    expected = f"{label}source_run_id={source['id']} source_attempt={source['run_attempt']} sha={args.sha}"
+    require(lines == [expected], "hosted supplement proof did not bind the exact normal attempt")
+    return supplement, jobs
+
+
 def compare(args):
     inventory = module_inventory(args.repo_tree, args.sha)
     hosted_run, hosted_records = job_records(args.hosted, HOSTED_WORKFLOW)
@@ -294,7 +366,14 @@ def compare(args):
     require(hosted_run["id"] != shadow_run["id"], "hosted and shadow must be distinct workflow runs")
     require(not {job["id"] for job in hosted_records}.intersection(job["id"] for job in shadow_records),
             "hosted and shadow job records overlap")
-    hosted = select_jobs(args.hosted, hosted_records, {role: role for role in TEST_JOBS | CHECK_JOBS}, hosted_identity)
+    deciding_run = hosted_run
+    if args.hosted_supplement:
+        hosted_run, hosted = supplemental_jobs(args, deciding_run, hosted_records, shadow_run, shadow_records)
+    else:
+        hosted = select_jobs(args.hosted, hosted_records, {role: role for role in TEST_JOBS | CHECK_JOBS}, hosted_identity)
+        require(hosted["tier"].conclusion == "success", "hosted tier did not complete successfully")
+        if not args.expect_failure:
+            require(hosted["fast"].conclusion in {"success", "skipped"}, "hosted fast did not complete successfully")
     names = {args.shadow_prefix + role: role for role in TEST_JOBS}
     if args.shadow_admission_job:
         require(args.shadow_admission_job not in names, "admission job name overlaps a shadow suite job")
@@ -312,9 +391,6 @@ def compare(args):
     admission = shadow.get("admission")
     if admission:
         require(admission.conclusion == "success", "hosted admission job did not complete successfully")
-    require(hosted["tier"].conclusion == "success", "hosted tier did not complete successfully")
-    if not args.expect_failure:
-        require(hosted["fast"].conclusion in {"success", "skipped"}, "hosted fast did not complete successfully")
     hosted_suite, hosted_fixed, hosted_timings = observe(hosted, args.sha, inventory, args.expect_failure)
     shadow_suite, shadow_fixed, shadow_timings = observe(shadow, args.sha, inventory, args.expect_failure)
     if admission:
@@ -324,12 +400,16 @@ def compare(args):
     require(hosted_fixed["oracle"] == shadow_fixed["oracle"], "fixed oracle differs")
     require(hosted_fixed["Vitest"] == shadow_fixed["Vitest"], "Vitest summary counts differ")
     expected = "failure" if args.expect_failure else "success"
-    require(hosted["checks"].conclusion == hosted_run["conclusion"] == shadow_run["conclusion"] == expected,
+    deciding = deciding_run["conclusion"] if args.hosted_supplement else hosted["checks"].conclusion
+    require(deciding == hosted_run["conclusion"] == shadow_run["conclusion"] == expected,
             "workflow or deciding check conclusion disagrees with the expected verdict")
-    return {"result": "matched expected failure" if args.expect_failure else "matched", "checkout_sha": args.sha,
+    result = {"result": "matched expected failure" if args.expect_failure else "matched", "checkout_sha": args.sha,
             "hosted": {"run_id": hosted_run["id"], "attempt": hosted_run["run_attempt"], "jobs": hosted_timings},
             "shadow": {"run_id": shadow_run["id"], "attempt": shadow_run["run_attempt"], "jobs": shadow_timings},
             "suite": hosted_suite, "fixed": hosted_fixed}
+    if args.hosted_supplement:
+        result["deciding"] = {"run_id": deciding_run["id"], "attempt": deciding_run["run_attempt"]}
+    return result
 
 
 def main(argv=None):
@@ -344,9 +424,16 @@ def main(argv=None):
     parser.add_argument("--shadow-runner", action="append", required=True, metavar="ID:NAME",
                         help="approved registered runner identity, repeatable")
     parser.add_argument("--expect-failure", metavar="TEST_ID", help="require exactly this ordinary Python test failure")
+    parser.add_argument("--hosted-supplement", type=Path,
+                        help="exact approved supplemental attempt for a skipped normal main-push suite")
+    parser.add_argument("--supplement-workflow-blob",
+                        help="independently approved Git blob of runner-shadow-hosted.yml at its execution revision")
     parser.add_argument("hosted", type=Path)
     parser.add_argument("shadow", type=Path)
     args = parser.parse_args(argv)
+    if bool(args.hosted_supplement) != bool(args.supplement_workflow_blob) or (
+            args.supplement_workflow_blob is not None and not re.fullmatch(SHA, args.supplement_workflow_blob)):
+        parser.error("--hosted-supplement requires its matching --supplement-workflow-blob (40 lowercase hex)")
     if not re.fullmatch(SHA, args.sha) or (args.expect_failure and not re.fullmatch(CASE, args.expect_failure)):
         parser.error("use a full lowercase SHA and, for failure evidence, a fully qualified Python test ID")
     if args.shadow_workflow == HOSTED_WORKFLOW or not positive(args.shadow_group) or not args.shadow_label:

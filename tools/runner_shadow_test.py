@@ -121,6 +121,7 @@ class ShadowEvidence(unittest.TestCase):
         got = self.run_tool(*options)
         self.assertNotEqual(got.returncode, 0, got.stdout)
         self.assertIn(reason, got.stderr)
+        self.assertEqual(got.stdout, "")
 
     def test_completed_records_match_the_actual_checkout_not_event_sha(self):
         got = self.run_tool()
@@ -203,6 +204,136 @@ class ShadowEvidence(unittest.TestCase):
         got = self.run_tool("--expect-failure", PROBE)
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertEqual(json.loads(got.stdout)["result"], "matched expected failure")
+
+
+    def supplement_fixture(self):
+        repo = {"id": 1315624832, "full_name": REPO, "private": True}
+        supplement = self.root / "supplement"
+        self.make_side(supplement, 3)
+
+        def exact_main(path, override):
+            run = json.loads(path.read_text())
+            self.save(path, dict(run, head_branch="main", head_sha=self.sha, event="push",
+                                 repository=repo, head_repository=repo, **override))
+
+        exact_main(self.hosted / "run.json", {"workflow_id": 422382547})
+        exact_main(self.shadow / "run.json", {"path": ".github/workflows/runner-shadow.yml"})
+        exact_main(supplement / "run.json", {"path": ".github/workflows/runner-shadow-hosted.yml"})
+        workflow = ".github/workflows/runner-shadow-hosted.yml"
+        caller = self.tree / workflow
+        caller.parent.mkdir(parents=True, exist_ok=True)
+        caller.write_text("# inert fictional approved supplement\n")
+        self.git("add", workflow)
+        self.git("-c", "user.name=Fictional", "-c", "user.email=runner@example.edu",
+                 "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "Fictional caller")
+        caller_sha = self.git("rev-parse", "HEAD")
+        approved_blob = self.git("rev-parse", f"{caller_sha}:{workflow}")
+        downstream = supplement / "run.json"
+        self.save(downstream, dict(json.loads(downstream.read_text()),
+                                   event="workflow_run", head_sha=caller_sha, created_at="2026-11-24T12:24:20Z",
+                                   run_started_at="2026-11-24T12:24:21Z", updated_at="2026-11-24T12:26:20Z"))
+
+        def skipped(jobs):
+            jobs[:] = jobs[8:]
+            jobs.insert(0, dict(jobs[0], id=101, name="suite ${{ matrix.group }} of 8"))
+            for job in jobs:
+                job.update(head_sha=self.sha, head_branch="main")
+            jobs[-1]["steps"] = [self.step(1, "Did every needed job pass?")]
+            for job in jobs[:2]:
+                job.update(conclusion="skipped", runner_id=None, runner_name=None, steps=[],
+                           runner_group_id=None, runner_group_name=None)
+
+        self.edit_jobs(self.hosted, skipped)
+
+        def add_admission(jobs):
+            del jobs[9:]
+            jobs.append(dict(jobs[0], id=390, name="hosted supplement admission",
+                             steps=[self.step(1, "Record skipped hosted attempt")]))
+
+            for job in jobs:
+                job.update(head_sha=caller_sha, head_branch="main", created_at="2026-11-24T12:24:20Z",
+                           started_at="2026-11-24T12:24:21Z", completed_at="2026-11-24T12:26:20Z")
+
+        def shadow_heads(jobs):
+            for job in jobs:
+                job.update(head_sha=self.sha, head_branch="main")
+
+        self.edit_jobs(self.shadow, shadow_heads)
+        self.edit_jobs(supplement, add_admission)
+        self.write_supplement_proof(supplement, 1)
+        return supplement, ("--hosted-supplement", str(supplement), "--supplement-workflow-blob", approved_blob,
+                            "--shadow-workflow", ".github/workflows/runner-shadow.yml")
+
+    def write_supplement_proof(self, supplement, attempt, extra=()):
+        line = f"RUNNER-SHADOW-HOSTED source_run_id=1 source_attempt={attempt} sha={self.sha}"
+        self.write(supplement / "390-1.txt", [line, *extra])
+
+    def test_free_landing_uses_the_exact_linked_hosted_and_mac_attempts(self):
+        supplement, options = self.supplement_fixture()
+        result = self.run_tool(*options)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        proof = json.loads(result.stdout)
+        self.assertEqual(proof["result"], "matched")
+        self.assertEqual(proof["deciding"], {"run_id": 1, "attempt": 1})
+        self.assertEqual(proof["hosted"]["run_id"], 3)
+        self.assertEqual(proof["shadow"]["run_id"], 2)
+        self.reject("unexpected job", "--shadow-workflow", ".github/workflows/runner-shadow.yml")
+        (self.shadow / "201-8.txt").unlink()
+        self.reject("step log", *options)
+
+    def test_supplement_refuses_wrong_ambiguous_and_failed_origin_without_a_match(self):
+        supplement, options = self.supplement_fixture()
+        self.write_supplement_proof(supplement, 2)
+        self.reject("exact normal attempt", *options)
+        self.write_supplement_proof(supplement, 1, ["RUNNER-SHADOW-HOSTED source_run_id=4 source_attempt=1 sha="
+                                                  + self.sha])
+        self.reject("exact normal attempt", *options)
+        self.write_supplement_proof(supplement, 1)
+        self.edit_jobs(self.hosted, lambda jobs: jobs[0].update(conclusion="cancelled"))
+        self.reject("not both unscheduled", *options)
+
+    def test_supplement_requires_approved_caller_and_real_decision(self):
+        supplement, options = self.supplement_fixture()
+        self.reject("approved workflow blob", *options, "--supplement-workflow-blob", "d" * 40)
+        self.edit_jobs(self.hosted, lambda jobs: jobs[-1]["steps"][0].update(conclusion="skipped"))
+        self.reject("step", *options)
+
+    def test_supplement_rejects_a_different_source_workflow_or_job_attempt(self):
+        supplement, options = self.supplement_fixture()
+        path = self.hosted / "run.json"
+        source = json.loads(path.read_text())
+        self.save(path, dict(source, workflow_id=7))
+        self.reject("normal protected-main checks", *options)
+        self.save(path, source)
+        self.edit_jobs(supplement, lambda jobs: jobs[0].update(run_attempt=2))
+        self.reject("different run or attempt", *options)
+
+    def test_supplement_job_event_and_tested_checkout_are_separate(self):
+        supplement, options = self.supplement_fixture()
+        caller_sha = json.loads((supplement / "run.json").read_text())["head_sha"]
+        self.assertNotEqual(caller_sha, self.sha)
+        self.edit_jobs(supplement, lambda jobs: jobs[0].update(head_sha=self.sha))
+        self.reject("job head", *options)
+        self.edit_jobs(supplement, lambda jobs: jobs[0].update(head_sha=caller_sha))
+        self.write(supplement / "301-2.txt", ["[command]/usr/bin/git log -1 --format=%H", caller_sha])
+        self.reject("checkout SHA", *options)
+
+    def test_supplement_cannot_predate_the_deciding_attempt(self):
+        supplement, options = self.supplement_fixture()
+        path = supplement / "run.json"
+        self.save(path, dict(json.loads(path.read_text()), created_at="2026-11-24T12:20:20Z"))
+        self.reject("predates", *options)
+
+    def test_supplement_refuses_arbitrary_path_and_non_main_mac_event(self):
+        supplement, options = self.supplement_fixture()
+        path = supplement / "run.json"
+        run = json.loads(path.read_text())
+        self.save(path, dict(run, path=".github/workflows/unrelated.yml"))
+        self.reject("unexpected repository or workflow path", *options)
+        self.save(path, run)
+        shadow = self.shadow / "run.json"
+        self.save(shadow, dict(json.loads(shadow.read_text()), event="pull_request"))
+        self.reject("exact protected-main shadow push", *options)
 
 
 if __name__ == "__main__":
