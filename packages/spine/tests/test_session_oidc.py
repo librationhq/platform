@@ -27,6 +27,7 @@ import unittest
 import urllib.error
 import urllib.parse
 import warnings
+from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
@@ -181,6 +182,10 @@ class _FakeIdP:
         #: Bytes the token endpoint answers 200 with in place of a token: a
         #: body that is not JSON, or one over `oidc.MAX_DOCUMENT_BYTES`.
         self.token_raw: bytes | None = None
+        #: path → (redirect status, `Location`) the fake answers that path
+        #: with, GET or POST, instead of its document: a provider (or a proxy
+        #: in front of it) that sends the crossing somewhere else.
+        self.moved: dict[str, tuple[int, str]] = {}
         #: THE PROVIDER'S OWN VIEW OF A HANG-UP. Every connection the crossing
         #: opened and has not yet closed, with what was answered on it. The
         #: fake holds its end of every connection until the CLIENT closes
@@ -217,17 +222,25 @@ class _FakeIdP:
                 path = urllib.parse.urlsplit(self.path).path
                 self.answered.append(f"{self.command} {path} -> {status}")
 
-            def _json(self, obj, status=200):
+            def _json(self, obj, status=200, location=None):
                 body = json.dumps(obj).encode()
                 self._answered(status)
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
+                if location is not None:
+                    self.send_header("Location", location)
                 self.end_headers()
                 self.wfile.write(body)
 
+            def _moved(self, path):
+                status, location = outer.moved[path]
+                return self._json({"error": "moved"}, status, location)
+
             def do_GET(self):
                 path = urllib.parse.urlsplit(self.path).path
+                if path in outer.moved:
+                    return self._moved(path)
                 if path in outer.fail_with:
                     return self._json({"error": "temporarily_unavailable"},
                                       outer.fail_with[path])
@@ -259,6 +272,9 @@ class _FakeIdP:
                     "form": form,
                     "authorization": self.headers.get("Authorization"),
                 })
+                path = urllib.parse.urlsplit(self.path).path
+                if path in outer.moved:
+                    return self._moved(path)
                 if outer.token_raw is not None:
                     self._answered(200)
                     self.send_response(200)
@@ -353,6 +369,7 @@ class OidcCrossingTest(unittest.TestCase):
         self.idp.claimed_issuer = None
         self.idp.fail_with.clear()
         self.idp.token_raw = None
+        self.idp.moved.clear()
         self._configure(self.idp)
         self.addCleanup(self._unconfigure)
         self.addCleanup(self.client.cookies.clear)
@@ -594,8 +611,10 @@ class OidcCrossingTest(unittest.TestCase):
 
         **WHY TWICE.** The refusal the routes raise is ONE module-level
         exception, and Python chains the error it was raised from onto it as
-        `__context__`, so the LAST failure's error stays reachable until the
-        next refusal replaces it. That is why the hosted run's warning came
+        `__context__`, so the LAST failure's error stays reachable until a
+        later refusal raised inside an `except` replaces it (one raised
+        outside an `except` chains nothing and replaces nothing; every attempt
+        below is refused inside one). That is why the hosted run's warning came
         after the worker's result, at shutdown, and why the collector run after
         ONE refusal finds nothing. So the first attempt runs OUTSIDE the
         record: it moves that hold off whatever an earlier test left, and the
@@ -704,6 +723,71 @@ class OidcCrossingTest(unittest.TestCase):
         self.assertIs(record.exc_info[0], urllib.error.HTTPError)
         self.assertEqual(record.exc_info[1].code, 400)
         self.assertEqual(str(record.exc_info[1]), "HTTP Error 400: Bad Request")
+
+    # ── a redirect is an error status, whatever its `Location` says ─────────
+    #: A `Location` the standard library cannot parse (a host name in IPv6
+    #: brackets), and one it can. The helper follows neither.
+    UNPARSEABLE_LOCATION = "https://[idp.example.edu]/sign-in"
+    WELL_FORMED_LOCATION = "https://idp.example.edu/sign-in"
+
+    def _a_redirect_from_the_token_endpoint(self, status):
+        """The token endpoint answers `status`, once with each `Location`. Each
+        time the callback refuses flatly, nothing is left open (from both ends,
+        as above), and the log carries the provider's own answer: an
+        `HTTPError` with that status and its standard text, the same line for
+        both `Location`s."""
+        text = f"HTTP Error {status}: {HTTPStatus(status).phrase}"
+        for location in (self.WELL_FORMED_LOCATION, self.UNPARSEABLE_LOCATION):
+            with self.subTest(status=status, location=location):
+                self.idp.moved["/token"] = (status, location)
+
+                def attempt():
+                    _r, state, nonce = self._start()
+                    self._assert_flat_401(
+                        self._callback(state, self._arm(nonce)))
+                self._refused_twice_and_nothing_left_open(attempt)
+                _r, state, nonce = self._start()
+                with self.assertLogs("packages.spine.api.session",
+                                     "ERROR") as logged:
+                    self._assert_flat_401(
+                        self._callback(state, self._arm(nonce)))
+                [record] = logged.records
+                self.assertEqual(record.getMessage(),
+                                 "the OIDC code exchange failed")
+                self.assertIs(record.exc_info[0], urllib.error.HTTPError)
+                self.assertEqual(record.exc_info[1].code, status)
+                self.assertEqual(str(record.exc_info[1]), text)
+
+    def test_a_301_from_the_token_endpoint_is_refused_and_leaves_NOTHING_OPEN(self):
+        self._a_redirect_from_the_token_endpoint(301)
+
+    def test_a_302_from_the_token_endpoint_is_refused_and_leaves_NOTHING_OPEN(self):
+        self._a_redirect_from_the_token_endpoint(302)
+
+    def test_a_303_from_the_token_endpoint_is_refused_and_leaves_NOTHING_OPEN(self):
+        self._a_redirect_from_the_token_endpoint(303)
+
+    def test_a_307_from_the_token_endpoint_is_refused_and_leaves_NOTHING_OPEN(self):
+        self._a_redirect_from_the_token_endpoint(307)
+
+    def test_a_308_from_the_token_endpoint_is_refused_and_leaves_NOTHING_OPEN(self):
+        self._a_redirect_from_the_token_endpoint(308)
+
+    def test_an_UNREACHABLE_provider_is_LOGGED_as_the_connection_failure_it_is(self):
+        # Only an answer can be closed. A provider that never answered raises
+        # something other than `HTTPError`, and the helper lets it through as
+        # it is: the log names a refused connection, not an error of ours.
+        closed = _closed_loopback_port()
+        os.environ["SPINE_OIDC_ISSUER"] = f"http://127.0.0.1:{closed}"
+        with self.assertLogs("packages.spine.api.session", "ERROR") as logged:
+            r = self.client.get("/api/console/session/oidc/start",
+                                follow_redirects=False)
+        self.assertEqual(r.status_code, 503, r.text)
+        [record] = logged.records
+        self.assertEqual(record.getMessage(),
+                         "the identity provider's discovery could not be read")
+        self.assertIs(record.exc_info[0], urllib.error.URLError)
+        self.assertIsInstance(record.exc_info[1].reason, ConnectionRefusedError)
 
     def test_a_DISCOVERY_DOCUMENT_CLAIMING_ANOTHER_ISSUER_is_refused(self):
         # The hijack an unchecked discovery document allows: a well-formed
