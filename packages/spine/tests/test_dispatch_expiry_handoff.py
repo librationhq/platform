@@ -524,7 +524,15 @@ class DispatchExpiryHandoff(unittest.TestCase):
         self.assertNotIn("dispatch", out["errors"], out["errors"])
         self.assertEqual([e for e in sms.contacted if e in phone.values()],
                          [phone["a"]], "H6")
-        self.assertEqual(len(out["dispatch"]["refused"]), 1, out["dispatch"])
+        # #945 (the founder's R2 A, "Queue now", and R1 A's one order): the
+        # beat mints the approval and drives its rows in the one order, so
+        # the refusal at Bo's turn is the order's, told once on the notice's
+        # one `dispatched` entry; the mint itself was not refused.
+        entries = [d for d in out["dispatch"]["dispatched"]
+                   if d.get("notice_id") == notice]
+        self.assertEqual(len(entries), 1, out["dispatch"])
+        self.assertIn("epoch_refused", entries[0], out["dispatch"])
+        self.assertEqual(out["dispatch"]["refused"], [], out["dispatch"])
         out = worker.beat(self.conn, tenant_id=T1, adapter=Wire(),
                           email_adapter=Wire(), now=wf.NOW,
                           send_clock=s0 + timedelta(minutes=1))
