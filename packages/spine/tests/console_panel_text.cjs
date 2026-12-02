@@ -127,7 +127,14 @@ const GUARDED_OBJECT_METHODS = new Set([
   'fromEntries',
 ])
 const ALLOWED_OBJECT_METHODS = new Set(['hasOwn', 'keys', 'values', 'entries', 'is', 'freeze'])
-const FORBIDDEN_DOM_WINDOW_PROPS = new Set(['defaultView', 'ownerDocument', 'contentWindow', 'contentDocument'])
+const FORBIDDEN_DOM_WINDOW_PROPS = new Set([
+  'defaultView',
+  'ownerDocument',
+  'contentWindow',
+  'contentDocument',
+  'view',
+  'source',
+])
 const DOM_TEXT_METHODS = new Set(['append', 'prepend', 'after', 'before', 'replaceChildren', 'replaceWith'])
 const DOM_FORBIDDEN_METHODS = new Set([
   'appendChild',
@@ -1772,9 +1779,6 @@ function scan(file, text) {
           failUnsupported(binding, 'forbidden member destructuring', propKey)
         }
         if (isReactInit && !propKey) allStaticReactProps = false
-        if (propKey === 'defaultView' || propKey === 'ownerDocument') {
-          failUnsupported(binding, 'destructuring of DOM window/document escape property', propKey)
-        }
         if (propKey && FORBIDDEN_DECODE_CALLS.has(propKey)) {
           failUnsupported(binding, 'destructuring of dynamic string decoding function', propKey)
         }
@@ -4954,20 +4958,45 @@ function scan(file, text) {
   }
 
   function isLexicallyBound(idNode, targetName) {
+    let prev = idNode
     let cur = idNode.parent
     while (cur) {
       if (ts.isFunctionLike(cur)) {
-        for (const p of cur.parameters ?? []) {
-          if (bindingNameContains(p.name, targetName)) return true
+        if (prev === cur.body) {
+          for (const p of cur.parameters ?? []) {
+            if (bindingNameContains(p.name, targetName)) return true
+          }
+          if (ts.isFunctionExpression(cur) && cur.name && cur.name.text === targetName) return true
+          if (cur.body && blockHasHoistedVarBinding(cur.body, targetName)) return true
+        } else if (cur.parameters) {
+          const paramIdx = cur.parameters.indexOf(prev)
+          if (paramIdx !== -1) {
+            for (let i = 0; i < paramIdx; i++) {
+              if (bindingNameContains(cur.parameters[i].name, targetName)) return true
+            }
+            if (ts.isFunctionExpression(cur) && cur.name && cur.name.text === targetName) return true
+          }
         }
-        if (ts.isFunctionExpression(cur) && cur.name && cur.name.text === targetName) return true
-        if (cur.body && blockHasHoistedVarBinding(cur.body, targetName)) return true
       } else if (ts.isClassExpression(cur)) {
-        if (cur.name && cur.name.text === targetName) return true
+        if (cur.name && cur.name.text === targetName && cur.members && cur.members.includes(prev)) {
+          return true
+        }
       } else if (ts.isCatchClause(cur)) {
-        if (cur.variableDeclaration && bindingNameContains(cur.variableDeclaration.name, targetName)) return true
-      } else if (ts.isForStatement(cur) || ts.isForInStatement(cur) || ts.isForOfStatement(cur)) {
-        if (cur.initializer && ts.isVariableDeclarationList(cur.initializer)) {
+        if (
+          prev === cur.block &&
+          cur.variableDeclaration &&
+          bindingNameContains(cur.variableDeclaration.name, targetName)
+        ) {
+          return true
+        }
+      } else if (ts.isForStatement(cur)) {
+        if (prev !== cur.initializer && cur.initializer && ts.isVariableDeclarationList(cur.initializer)) {
+          for (const decl of cur.initializer.declarations) {
+            if (bindingNameContains(decl.name, targetName)) return true
+          }
+        }
+      } else if (ts.isForInStatement(cur) || ts.isForOfStatement(cur)) {
+        if (prev === cur.statement && cur.initializer && ts.isVariableDeclarationList(cur.initializer)) {
           for (const decl of cur.initializer.declarations) {
             if (bindingNameContains(decl.name, targetName)) return true
           }
@@ -4979,9 +5008,12 @@ function scan(file, text) {
         ts.isModuleBlock(cur) ||
         ts.isSourceFile(cur)
       ) {
-        if (statementsBindValueName(cur.statements, targetName)) return true
-        if (ts.isSourceFile(cur) && blockHasHoistedVarBinding(cur, targetName)) return true
+        if (!ts.isCaseClause(cur) || prev !== cur.expression) {
+          if (statementsBindValueName(cur.statements, targetName)) return true
+          if (ts.isSourceFile(cur) && blockHasHoistedVarBinding(cur, targetName)) return true
+        }
       }
+      prev = cur
       cur = cur.parent
     }
     return false
@@ -5005,11 +5037,25 @@ function scan(file, text) {
     ) {
       return true
     }
+    let prev = node
     let cur = parent
     while (cur) {
-      if (ts.isTypeNode(cur) || ts.isInterfaceDeclaration(cur) || ts.isTypeAliasDeclaration(cur)) {
+      if (ts.isExpressionWithTypeArguments(cur)) {
+        const hc = cur.parent
+        const isRuntimeClassExtends =
+          prev === cur.expression &&
+          hc &&
+          ts.isHeritageClause(hc) &&
+          hc.token === ts.SyntaxKind.ExtendsKeyword &&
+          hc.parent &&
+          ts.isClassLike(hc.parent)
+        if (!isRuntimeClassExtends) {
+          return true
+        }
+      } else if (ts.isTypeNode(cur) || ts.isInterfaceDeclaration(cur) || ts.isTypeAliasDeclaration(cur)) {
         return true
       }
+      prev = cur
       cur = cur.parent
     }
     return false

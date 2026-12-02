@@ -3190,6 +3190,162 @@ class PanelPlacement(unittest.TestCase):
                     self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
                     self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
 
+    def test_r15_lexical_binding_child_slots_and_event_window_escape_props(self):
+        """Pin R15 [P1]: child-slot lexical scoping and UIEvent.view / MessageEvent.source refusal."""
+        phrase = "A refusal ends this notice. It can never be signed or sent afterwards."
+        child_slot_refused = {
+            "computed method name with same-named param": (
+                f"const o = {{ [`${{confirm('{phrase}')}}`](confirm: boolean) {{ return confirm }} }}\n"
+                "export const E = () => { void o; return <div /> }\n"
+            ),
+            "computed method name with body var": (
+                f"const o = {{ [`${{alert('{phrase}')}}`]() {{ var alert = () => {{}}; return alert }} }}\n"
+                "export const E = () => { void o; return <div /> }\n"
+            ),
+            "computed class method name with same-named param": (
+                f"class Box {{ [prompt('{phrase}') as any](prompt: string) {{ return prompt }} }}\n"
+                "export const E = () => { void Box; return <div /> }\n"
+            ),
+            "computed setter name with same-named param": (
+                f"const s = {{ set [confirm('{phrase}') as any](confirm: boolean) {{ void confirm }} }}\n"
+                "export const E = () => { void s; return <div /> }\n"
+            ),
+            "computed getter name with body var": (
+                f"const g = {{ get [alert('{phrase}') as any]() {{ var alert = () => {{}}; return alert }} }}\n"
+                "export const E = () => { void g; return <div /> }\n"
+            ),
+            "destructured param computed key with body var": (
+                f"const run = ({{ [`${{confirm('{phrase}')}}`]: x }}: Record<string, unknown>) => "
+                "{ var confirm = () => true; void confirm; return x }\n"
+                "export const E = () => { void run; return <div /> }\n"
+            ),
+            "destructured param computed key referencing later param": (
+                f"const run = ({{ [`${{confirm('{phrase}')}}`]: x }}: Record<string, unknown>, confirm: boolean) => "
+                "[x, confirm]\n"
+                "export const E = () => { void run; return <div /> }\n"
+            ),
+            "class expression extends clause referencing class name": (
+                "class Base {}\n"
+                f"const C = class confirm extends ((confirm('{phrase}'), Base) as typeof Base) {{}}\n"
+                "export const E = () => { void C; return <div /> }\n"
+            ),
+            "class declaration extends clause runtime dialog": (
+                "class Base {}\n"
+                f"class Sub extends ((alert('{phrase}'), Base) as typeof Base) {{}}\n"
+                "export const E = () => { void Sub; return <div /> }\n"
+            ),
+            "catch destructured binding computed key": (
+                f"export function E() {{ try {{}} catch ({{ [`${{confirm('{phrase}')}}`]: confirm }}: any) {{ void confirm }} return <div /> }}\n"
+            ),
+            "for-of iterable expression referencing loop binding": (
+                f"export function E() {{ for (const confirm of [confirm('{phrase}')]) {{ void confirm }} return <div /> }}\n"
+            ),
+            "case clause expression referencing unbraced case body const": (
+                f"export function E(v: unknown) {{ switch (v) {{ case confirm('{phrase}'): const confirm = () => true; void confirm; break }} return <div /> }}\n"
+            ),
+        }
+        for label, body in child_slot_refused.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(r15_child_slot_refused=label, mode=mode):
+                    res = runner({"fixtures/Example.tsx": body})
+                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
+                    self.assertIn("unshadowed browser dialog reference", res.stderr)
+
+        child_slot_allowed = {
+            "earlier param shadows later destructured param computed key": (
+                "const run = (confirm: () => string, { [confirm()]: x }: Record<string, unknown>) => x\n"
+                "export const E = () => { void run; return <div /> }\n"
+            ),
+            "named function expression self-ref in destructured param computed key and body": (
+                "const f = function confirm({ [confirm.name]: x }: Record<string, unknown>) { return [x, confirm] }\n"
+                "export const E = () => { void f; return <div /> }\n"
+            ),
+            "method param used inside method body": (
+                "const o = { m(confirm: () => boolean) { return confirm() } }\n"
+                "export const E = () => { void o; return <div /> }\n"
+            ),
+            "class expression name used inside member body": (
+                "const C = class confirm { m() { return confirm } }\n"
+                "export const E = () => { void C; return <div /> }\n"
+            ),
+            "catch clause binding used inside catch block": (
+                "export function E() { try {} catch (confirm: any) { void confirm } return <div /> }\n"
+            ),
+            "for-of binding used inside loop body": (
+                "export function E(xs: Array<() => void>) { for (const confirm of xs) { confirm() } return <div /> }\n"
+            ),
+            "for-loop binding used in condition and incrementor": (
+                "export function E() { for (let confirm = 0; confirm < 1; confirm++) { void confirm } return <div /> }\n"
+            ),
+            "case clause const used inside case statements": (
+                "export function E(v: number) { switch (v) { case 1: const confirm = () => true; confirm(); break } return <div /> }\n"
+            ),
+        }
+        for label, body in child_slot_allowed.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(r15_child_slot_allowed=label, mode=mode):
+                    res = runner({"fixtures/Example.tsx": body})
+                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
+                    self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+
+        event_window_refused = {
+            "React nativeEvent.view confirm": (
+                "export const E = () => <button onClick={(e: any) => { "
+                f"if (!e.nativeEvent.view?.confirm('{phrase}')) return }}>Refuse</button>\n",
+                "DOM window/document escape property access",
+            ),
+            "React e.view confirm": (
+                f"export const E = () => <button onClick={{(e: any) => e.view?.confirm('{phrase}')}}>Refuse</button>\n",
+                "DOM window/document escape property access",
+            ),
+            "React e.view alert": (
+                f"export const E = () => <button onClick={{(e: any) => e.view?.alert('{phrase}')}}>Refuse</button>\n",
+                "DOM window/document escape property access",
+            ),
+            "React e.view prompt": (
+                f"export const E = () => <button onClick={{(e: any) => e.view?.prompt('{phrase}')}}>Refuse</button>\n",
+                "DOM window/document escape property access",
+            ),
+            "window click listener e.view confirm": (
+                f"export function E() {{ window.addEventListener('click', (e: any) => e.view?.confirm('{phrase}')); return <div /> }}\n",
+                "DOM window/document escape property access",
+            ),
+            "window message listener e.source alert": (
+                f"export function E() {{ window.addEventListener('message', (e: any) => e.source?.alert('{phrase}')); return <div /> }}\n",
+                "DOM window/document escape property access",
+            ),
+            "bracket access view": (
+                f"export const E = () => <button onClick={{(e: any) => e['view']?.confirm('{phrase}')}}>Refuse</button>\n",
+                "DOM window/document escape property access",
+            ),
+            "bracket access source": (
+                f"export const E = () => <button onClick={{(e: any) => e['source']?.alert('{phrase}')}}>Refuse</button>\n",
+                "DOM window/document escape property access",
+            ),
+            "param destructuring view": (
+                f"export const E = () => <button onClick={{({{ view }}: any) => view?.confirm('{phrase}')}}>Refuse</button>\n",
+                "forbidden member destructuring",
+            ),
+            "param destructuring source": (
+                f"export const E = () => <button onClick={{({{ source }}: any) => source?.alert('{phrase}')}}>Refuse</button>\n",
+                "forbidden member destructuring",
+            ),
+            "variable destructuring view": (
+                f"export const E = () => <button onClick={{(e: any) => {{ const {{ view }} = e; view?.confirm('{phrase}') }}}}>Refuse</button>\n",
+                "forbidden member destructuring",
+            ),
+            "computed static key destructuring source": (
+                f"export const E = () => <button onClick={{(e: any) => {{ const {{ ['source']: s }} = e; s?.alert('{phrase}') }}}}>Refuse</button>\n",
+                "forbidden member destructuring",
+            ),
+        }
+        for label, (body, expected_err) in event_window_refused.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(r15_event_window_refused=label, mode=mode):
+                    res = runner({"fixtures/Example.tsx": body})
+                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
+                    self.assertIn(expected_err, res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
