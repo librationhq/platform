@@ -29,6 +29,7 @@ class _NodeStreamWorker:
         self._proc: subprocess.Popen[str] | None = None
 
     def _start(self) -> subprocess.Popen[str]:
+        child_env = {k: v for k, v in os.environ.items() if k != "CONSOLE_PANEL_MAX_BRANCHES"}
         proc = subprocess.Popen(
             ["node", str(self._parser_path), "--stream"],
             stdin=subprocess.PIPE,
@@ -36,6 +37,7 @@ class _NodeStreamWorker:
             stderr=subprocess.PIPE,
             text=True,
             bufsize=1,
+            env=child_env,
         )
         self._proc = proc
         return proc
@@ -1853,6 +1855,420 @@ class PanelPlacement(unittest.TestCase):
             "}\n",
         )
         self.check_panel()
+
+    def _run_reader_cli(self, sources, *, max_branches=None):
+        payload = {
+            "sources": sources,
+            "protectedWords": [
+                "Why this notice, in your words",
+                "the read answered with no record",
+            ],
+            "attributes": ["title", "alt", "placeholder", "aria-label", "aria-description"],
+        }
+        if max_branches is not None:
+            payload["maxBranches"] = max_branches
+        return subprocess.run(
+            ["node", str(ROOT / PARSER)],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    def test_r9_all_twelve_classes_caught_in_stream_and_cli(self):
+        # Phrase-detecting cases across the 12 Round-8 P1 classes (verified in BOTH --stream and CLI).
+        phrase_batch = {
+            "fixtures/C2_map_spread_literal.tsx": (
+                "export const E = () => <div>{[{ ...{ msg: 'Why this notice, in your words' } }]"
+                ".map((x) => <p key={x.msg}>{x.msg}</p>)}</div>\n"
+            ),
+            "fixtures/C3_useReducer_alias.tsx": (
+                "import { useReducer as reducer } from 'react'\n"
+                "export function E() { const [m] = reducer((s: string) => s, 'Why this notice, in your words'); "
+                "return <p>{m}</p> }\n"
+            ),
+            "fixtures/C4_exported_string_comp.tsx": (
+                "export const Notice = () => 'Why this notice, in your words'\n"
+            ),
+            "fixtures/C4_let_reassigned_tag.tsx": (
+                "let Tag: any = () => <p>ok</p>\n"
+                "Tag = () => 'Why this notice, in your words'\n"
+                "export const E = () => <Tag />\n"
+            ),
+            "fixtures/C4_obj_assign_compound.tsx": (
+                "const UI: any = { Notice: () => <p>ok</p> }\n"
+                "Object.assign(UI, { Notice: () => 'Why this notice, in your words' })\n"
+                "export const E = () => <UI.Notice />\n"
+            ),
+            "fixtures/C4_DestructuredSrc.tsx": (
+                "export const { Notice } = { Notice: () => 'Why this notice, in your words' }\n"
+            ),
+            "fixtures/C4_destructured_cross_file.tsx": (
+                "import { Notice } from './C4_DestructuredSrc'\n"
+                "export const E = () => <Notice />\n"
+            ),
+            "fixtures/C6_nodeValue.tsx": (
+                "export function E(n: Node) { n.nodeValue = 'Why this notice, in your words'; return <p>ok</p> }\n"
+            ),
+            "fixtures/C6_err_subclass_field.tsx": (
+                "class MyErr extends Error { message = 'Why this notice, in your words' }\n"
+                "export function f() { throw new MyErr() }\n"
+            ),
+            "fixtures/C6_ErrBase.ts": "export class CrossErr extends Error {}\n",
+            "fixtures/C6_err_subclass_cross_file.tsx": (
+                "import { CrossErr } from './C6_ErrBase'\n"
+                "export function f() { throw new CrossErr('Why this notice, in your words') }\n"
+            ),
+            "fixtures/C7_createContext_default.tsx": (
+                "import { createContext } from 'react'\n"
+                "const Ctx = createContext('Why this notice, in your words')\n"
+                "export const E = () => <p>ok</p>\n"
+            ),
+            "fixtures/C7_provider_literal.tsx": (
+                "import { createContext } from 'react'\n"
+                "const Ctx = createContext('')\n"
+                "export const E = () => <Ctx.Provider value='Why this notice, in your words'><p>ok</p></Ctx.Provider>\n"
+            ),
+            "fixtures/C7_react19_ctx_direct.tsx": (
+                "import { createContext } from 'react'\n"
+                "const Ctx = createContext('')\n"
+                "export const E = () => <Ctx value='Why this notice, in your words'><p>ok</p></Ctx>\n"
+            ),
+            "fixtures/C8_useSyncExternalStore.tsx": (
+                "import { useSyncExternalStore } from 'react'\n"
+                "export function E(sub: any) { const m = useSyncExternalStore(sub, () => 'Why this notice, in your words'); "
+                "return <p>{m}</p> }\n"
+            ),
+            "fixtures/C8_useRef_str.tsx": (
+                "import { useRef } from 'react'\n"
+                "export function E() { const r = useRef('Why this notice, in your words'); return <p>{r.current}</p> }\n"
+            ),
+            "fixtures/C11_export_default_arrow.tsx": (
+                "export default () => 'Why this notice, in your words'\n"
+            ),
+            "fixtures/C12_textarea_value.tsx": (
+                "export const E = () => <textarea value='Why this notice, in your words' readOnly />\n"
+            ),
+            "fixtures/C12_outerText.tsx": (
+                "export function E(el: HTMLElement) { el.outerText = 'Why this notice, in your words'; return <p>ok</p> }\n"
+            ),
+        }
+        stream_res = self._run_reader(phrase_batch)
+        cli_res = self._run_reader_cli(phrase_batch)
+        self.assertEqual(stream_res.returncode, 0, stream_res.stderr)
+        self.assertEqual(cli_res.returncode, 0, cli_res.stderr)
+        stream_visible = json.loads(stream_res.stdout)
+        cli_visible = json.loads(cli_res.stdout)
+        self.assertEqual(stream_visible, cli_visible)
+        for path in phrase_batch:
+            if path == "fixtures/C6_ErrBase.ts":
+                continue
+            with self.subTest(phrase_fixture=path):
+                self.assertGreater(
+                    sum(stream_visible[path].values()), 0, f"missed ruled wording in {path}: {stream_visible[path]}"
+                )
+
+        # Fail-closed cases across ALL 12 P1 classes (verified in BOTH --stream and CLI).
+        fail_closed_cases = {
+            "C1 default as R": {
+                "fixtures/Example.tsx": (
+                    "import { default as R } from 'react'\n"
+                    "const o = { h: R.createElement }\n"
+                    "export const E = () => o.h('p', null, 'Why this notice, in your words')\n"
+                ),
+            },
+            "C1 reexport createElement": {
+                "fixtures/Re.ts": "export { createElement as make } from 'react'\n",
+                "fixtures/Example.tsx": (
+                    "import { make } from './Re'\n"
+                    "export const E = () => make('p', null, 'Why this notice, in your words')\n"
+                ),
+            },
+            "C1 reexport jsx": {
+                "fixtures/Re.ts": "export { jsx as j } from 'react/jsx-runtime'\n",
+                "fixtures/Example.tsx": (
+                    "import { j } from './Re'\n"
+                    "export const E = () => j('p', { children: 'Why this notice, in your words' })\n"
+                ),
+            },
+            "C1 dynamic import": {
+                "fixtures/Example.tsx": (
+                    "export const E = () => { import('react'); return <p>ok</p> }\n"
+                ),
+            },
+            "C2 Array.prototype.map.call": {
+                "fixtures/Example.tsx": (
+                    "export const E = () => <ul>{Array.prototype.map.call("
+                    "['Why this notice, in your words'], (s: any) => <li key={s}>{s}</li>)}</ul>\n"
+                ),
+            },
+            "C2 Array.prototype.join.call": {
+                "fixtures/Example.tsx": (
+                    "export const E = () => <p>{Array.prototype.join.call(['Why this notice, ', 'in your words'], '')}</p>\n"
+                ),
+            },
+            "C2 map nested destructure": {
+                "fixtures/Example.tsx": (
+                    "export const E = () => <div>{[{ a: { b: 'Why this notice, in your words' } }]"
+                    ".map(({ a: { b } }) => <p key={b}>{b}</p>)}</div>\n"
+                ),
+            },
+            "C2 map 3rd param": {
+                "fixtures/Example.tsx": (
+                    "export const E = () => <div>{['Why this notice, in your words']"
+                    ".map((_s, _i, arr) => <p key={_i}>{arr[0]}</p>)}</div>\n"
+                ),
+            },
+            "C3 useState alias": {
+                "fixtures/Example.tsx": (
+                    "import { useState as state } from 'react'\n"
+                    "export function E() { const [m, setM] = state(''); "
+                    "return <button onClick={() => setM(atob('V2h5'))}>{m}</button> }\n"
+                ),
+            },
+            "C3 useState object destructure": {
+                "fixtures/Example.tsx": (
+                    "import { useState } from 'react'\n"
+                    "export function E() { const { 0: m, 1: setM } = useState(''); "
+                    "return <button onClick={() => setM('Why this notice, in your words')}>{m}</button> }\n"
+                ),
+            },
+            "C3 bare ident updater": {
+                "fixtures/Example.tsx": (
+                    "import { useState } from 'react'\n"
+                    "function nextMsg() { return 'Why this notice, in your words' }\n"
+                    "export function E() { const [m, setRefused] = useState(''); "
+                    "return <button onClick={() => setRefused(nextMsg)}>{m}</button> }\n"
+                ),
+            },
+            "C4 constructor this.render": {
+                "fixtures/Example.tsx": (
+                    "import { Component } from 'react'\n"
+                    "class C extends Component { constructor(p: any) { super(p); "
+                    "this.render = () => 'Why this notice, in your words' } }\n"
+                    "export const E = () => <C />\n"
+                ),
+            },
+            "C5 logical && assignment": {
+                "fixtures/Example.tsx": (
+                    "export function E() { let s = ''; return <p>{(s = 'Why this notice, in your words') && s}</p> }\n"
+                ),
+            },
+            "C6 appendChild createTextNode": {
+                "fixtures/Example.tsx": (
+                    "export function E(el: HTMLElement) { "
+                    "el.appendChild(document.createTextNode('Why this notice, in your words')); return <p>ok</p> }\n"
+                ),
+            },
+            "C6 setAttributeNS": {
+                "fixtures/Example.tsx": (
+                    "export function E(el: HTMLElement) { "
+                    "el.setAttributeNS(null, 'title', 'Why this notice, in your words'); return <p>ok</p> }\n"
+                ),
+            },
+            "C6 Reflect.set": {
+                "fixtures/Example.tsx": (
+                    "export function E(el: HTMLElement) { "
+                    "Reflect.set(el, 'innerHTML', '<p>Why this notice, in your words</p>'); return <p>ok</p> }\n"
+                ),
+            },
+            "C6 strict Object.assign": {
+                "fixtures/Example.tsx": (
+                    "export function E(el: HTMLElement, src: any) { Object.assign(el, src); return <p>ok</p> }\n"
+                ),
+            },
+            "C7 Provider dynamic value": {
+                "fixtures/Example.tsx": (
+                    "import { createContext } from 'react'\n"
+                    "const Ctx = createContext('')\n"
+                    "export const E = () => <Ctx.Provider value={atob('V2h5')}><p>ok</p></Ctx.Provider>\n"
+                ),
+            },
+            "C8 useMemo atob": {
+                "fixtures/Example.tsx": (
+                    "import { useMemo } from 'react'\n"
+                    "export function E() { const m = useMemo(() => atob('V2h5'), []); return <p>{m}</p> }\n"
+                ),
+            },
+            "C8 useActionState": {
+                "fixtures/Example.tsx": (
+                    "import { useActionState } from 'react'\n"
+                    "export function E() { const [m] = useActionState(() => 'ok', ''); return <p>{m}</p> }\n"
+                ),
+            },
+            "C8 useDeferredValue": {
+                "fixtures/Example.tsx": (
+                    "import { useDeferredValue } from 'react'\n"
+                    "export function E() { const m = useDeferredValue('Why this notice, in your words'); return <p>{m}</p> }\n"
+                ),
+            },
+            "C8 setter alias": {
+                "fixtures/Example.tsx": (
+                    "import { useState } from 'react'\n"
+                    "export function E() { const [m, setM] = useState(''); const put = setM; "
+                    "return <button onClick={() => put('Why this notice, in your words')}>{m}</button> }\n"
+                ),
+            },
+            "C8 Promise.then setter": {
+                "fixtures/Example.tsx": (
+                    "import { useState } from 'react'\n"
+                    "export function E() { const [m, setM] = useState(''); "
+                    "return <button onClick={() => { Promise.resolve('Why this notice, in your words').then(setM) }}>{m}</button> }\n"
+                ),
+            },
+            "C8 custom hook wrapper": {
+                "fixtures/Example.tsx": (
+                    "import { useState } from 'react'\n"
+                    "function useMsg() { return useState('') }\n"
+                    "export function E() { const [m, setM] = useMsg(); "
+                    "return <button onClick={() => setM('Why this notice, in your words')}>{m}</button> }\n"
+                ),
+            },
+            "C9 map receiver comma push": {
+                "fixtures/Example.tsx": (
+                    "export function E({ x }: { x: string[] }) { "
+                    "return <ul>{(x.push('Why this notice, in your words'), x).map((s) => <li key={s}>{s}</li>)}</ul> }\n"
+                ),
+            },
+            "C10 fn constructor": {
+                "fixtures/Example.tsx": (
+                    "export const E = () => <p>{String((() => {}).constructor('return \"Why this notice, in your words\"')())}</p>\n"
+                ),
+            },
+            "C11 param default atob": {
+                "fixtures/Example.tsx": (
+                    "export function E({ msg = atob('V2h5') }: { msg?: string }) { return <p>{msg}</p> }\n"
+                ),
+            },
+            "C11 nullish assign": {
+                "fixtures/Example.tsx": (
+                    "export function E({ msg }: { msg?: string }) { msg ??= 'Why this notice, in your words'; return <p>{msg}</p> }\n"
+                ),
+            },
+            "C11 static block proto": {
+                "fixtures/Example.tsx": (
+                    "import { Component } from 'react'\n"
+                    "class C extends Component { static { C.prototype.render = () => 'Why this notice, in your words' } }\n"
+                    "export const E = () => <C />\n"
+                ),
+            },
+            "C12 Range.createContextualFragment": {
+                "fixtures/Example.tsx": (
+                    "export function E(el: HTMLElement) { const r = document.createRange(); "
+                    "el.appendChild(r.createContextualFragment('<p>Why this notice, in your words</p>')); return <p>ok</p> }\n"
+                ),
+            },
+            "C12 new Text replaceChild": {
+                "fixtures/Example.tsx": (
+                    "export function E(el: HTMLElement) { "
+                    "el.replaceChild(new Text('Why this notice, in your words'), el.firstChild!); return <p>ok</p> }\n"
+                ),
+            },
+            "C12 DOMParser": {
+                "fixtures/Example.tsx": (
+                    "export function E() { const d = new DOMParser().parseFromString('<p>ok</p>', 'text/html'); "
+                    "return <p>{d.body.textContent}</p> }\n"
+                ),
+            },
+        }
+        for label, srcs in fail_closed_cases.items():
+            with self.subTest(stream_fail_closed=label):
+                res = self._run_reader(srcs)
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn("unsupported", res.stderr)
+
+        # Verify CLI mode agrees on representative fail-closed cases across classes 1-12.
+        for label in (
+            "C1 default as R",
+            "C2 Array.prototype.map.call",
+            "C3 bare ident updater",
+            "C6 Reflect.set",
+            "C8 custom hook wrapper",
+            "C10 fn constructor",
+            "C12 DOMParser",
+        ):
+            with self.subTest(cli_fail_closed=label):
+                res = self._run_reader_cli(fail_closed_cases[label])
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in CLI: {res.stdout}")
+                self.assertIn("unsupported", res.stderr)
+
+    def test_r9_strict_ast_allowlist_internal_red_team_and_worker_env_isolation(self):
+        # Additional non-allowlisted JS/TS/JSX constructs must fail closed.
+        red_team_cases = {
+            "dynamic computed prop assignment": (
+                "export function E(el: any, k: string) { el[k] = 'Why this notice, in your words'; return <p>ok</p> }\n"
+            ),
+            "dynamic computed method call": (
+                "export function E(el: any, m: string) { el[m]('Why this notice, in your words'); return <p>ok</p> }\n"
+            ),
+            "escaped eval alias": (
+                "export function E() { const e = eval; return <p>{e('1')}</p> }\n"
+            ),
+            "require react": (
+                "export function E() { const r = require('react'); return <p>{r}</p> }\n"
+            ),
+            "Proxy construction": (
+                "export function E() { const p = new Proxy({}, {}); return <p>{p}</p> }\n"
+            ),
+            "customElements.define": (
+                "export function E(cls: any) { customElements.define('x-a', cls); return <p>ok</p> }\n"
+            ),
+            "standalone Object.defineProperty": (
+                "export function E(el: HTMLElement) { "
+                "Object.defineProperty(el, 'innerHTML', { value: '<p>ok</p>' }); return <p>ok</p> }\n"
+            ),
+            "Object.setPrototypeOf": (
+                "export function E(o: any) { Object.setPrototypeOf(o, {}); return <p>ok</p> }\n"
+            ),
+            "ref.current dynamic call": (
+                "import { useRef } from 'react'\n"
+                "export function E() { const r = useRef(''); r.current = atob('V2h5'); return <p>{r.current}</p> }\n"
+            ),
+            "Context.Consumer render prop": (
+                "import { createContext } from 'react'\n"
+                "const Ctx = createContext('')\n"
+                "export const E = () => <Ctx.Consumer>{(v) => <p>{v}</p>}</Ctx.Consumer>\n"
+            ),
+            "textarea dynamic value": (
+                "export const E = () => <textarea value={atob('V2h5')} readOnly />\n"
+            ),
+        }
+        for label, body in red_team_cases.items():
+            with self.subTest(red_team=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed: {res.stdout}")
+                self.assertIn("unsupported", res.stderr)
+
+        # P3 cure: _NodeStreamWorker strips CONSOLE_PANEL_MAX_BRANCHES from worker startup env
+        # so omitting maxBranches always defaults to 4096 even if the parent env had it set earlier.
+        prior = os.environ.get("CONSOLE_PANEL_MAX_BRANCHES")
+        isolated_worker = _NodeStreamWorker(ROOT / PARSER)
+        try:
+            os.environ["CONSOLE_PANEL_MAX_BRANCHES"] = "1"
+            isolated_worker._start()
+            os.environ.pop("CONSOLE_PANEL_MAX_BRANCHES", None)
+            two_branch_src = {
+                "fixtures/Example.tsx": "export const E = ({ f }: { f: boolean }) => <p>{f ? 'Alpha' : 'Beta'}</p>\n"
+            }
+            default_res = isolated_worker.run({
+                "sources": two_branch_src,
+                "protectedWords": ["Why this notice, in your words"],
+                "attributes": ["title"],
+            })
+            self.assertEqual(default_res.returncode, 0, default_res.stderr)
+            capped_res = isolated_worker.run({
+                "sources": two_branch_src,
+                "protectedWords": ["Why this notice, in your words"],
+                "attributes": ["title"],
+            }, max_branches="1")
+            self.assertNotEqual(capped_res.returncode, 0)
+            self.assertIn("exceeds 1 text branches", capped_res.stderr)
+        finally:
+            isolated_worker.close()
+            if prior is None:
+                os.environ.pop("CONSOLE_PANEL_MAX_BRANCHES", None)
+            else:
+                os.environ["CONSOLE_PANEL_MAX_BRANCHES"] = prior
 
 
 if __name__ == "__main__":
