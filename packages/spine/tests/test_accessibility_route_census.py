@@ -465,7 +465,6 @@ _ALLOWED_DATACLASS_CODE_NAMES: frozenset[str] = frozenset({
     "join",
     "format",
     "isinstance",
-    "getattr",
     "ValueError",
     "TypeError",
     "AttributeError",
@@ -473,6 +472,49 @@ _ALLOWED_DATACLASS_CODE_NAMES: frozenset[str] = frozenset({
     "MISSING",
     "_HAS_DEFAULT_FACTORY",
     "_replace",
+})
+_ALLOWED_DATACLASS_GLOBALS_BY_DUNDER: dict[str, frozenset[str]] = {
+    "__init__": frozenset(),
+    "__repr__": frozenset(),
+    "__eq__": frozenset({"NotImplemented"}),
+    "__ne__": frozenset({"NotImplemented"}),
+    "__lt__": frozenset({"NotImplemented"}),
+    "__le__": frozenset({"NotImplemented"}),
+    "__gt__": frozenset({"NotImplemented"}),
+    "__ge__": frozenset({"NotImplemented"}),
+    "__hash__": frozenset({"hash"}),
+    "__setattr__": frozenset({"type", "super"}),
+    "__delattr__": frozenset({"type", "super"}),
+    "__replace__": frozenset(),
+}
+_FORBIDDEN_SYNTH_OPCODES: frozenset[str] = frozenset({
+    "IMPORT_NAME",
+    "IMPORT_FROM",
+    "LOAD_NAME",
+    "LOAD_FROM_DICT_OR_GLOBALS",
+    "LOAD_FROM_DICT_OR_DEREF",
+    "STORE_GLOBAL",
+    "DELETE_GLOBAL",
+    "STORE_NAME",
+    "DELETE_NAME",
+    "BINARY_SUBSCR",
+})
+_REFLECTIVE_SYNTH_DUNDERS: frozenset[str] = frozenset({
+    "__globals__",
+    "__builtins__",
+    "__import__",
+    "__code__",
+    "__closure__",
+    "__dict__",
+    "__subclasses__",
+    "__mro__",
+    "__bases__",
+    "__base__",
+    "__getattribute__",
+    "__reduce__",
+    "__reduce_ex__",
+    "__getstate__",
+    "__new__",
 })
 _ALLOWED_DATACLASS_FREEVAR_NAMES: frozenset[str] = frozenset({
     "__dataclass_builtins_object__",
@@ -1635,15 +1677,67 @@ def _is_genuine_frozen_stdlib_callable(target: object, co_file: str) -> bool:
 def _is_genuine_namedtuple_new(target: object, code: types.CodeType, owner_cls: type) -> bool:
     if getattr(target, "__name__", None) != "__new__":
         return False
+    defining_cls: type | None = None
+    for base in owner_cls.__mro__:
+        own = base.__dict__.get("__new__")
+        if own is target or (isinstance(own, staticmethod) and own.__func__ is target):
+            defining_cls = base
+            break
+    if defining_cls is None:
+        return False
+    nt_fields = defining_cls.__dict__.get("_fields")
+    if not isinstance(nt_fields, tuple) or not all(isinstance(f, str) for f in nt_fields):
+        return False
     if code.co_filename != "<string>" or code.co_names != ("_tuple_new",) or code.co_freevars != ():
         return False
-    fn_globals = getattr(target, "__globals__", None)
-    if not isinstance(fn_globals, dict):
+    if set(code.co_names) & _REFLECTIVE_SYNTH_DUNDERS:
         return False
-    return (
+    if (
+        code.co_argcount != 1 + len(nt_fields)
+        or code.co_kwonlyargcount != 0
+        or (code.co_flags & (inspect.CO_VARARGS | inspect.CO_VARKEYWORDS)) != 0
+        or code.co_varnames[: 1 + len(nt_fields)] != ("_cls", *nt_fields)
+    ):
+        return False
+    if not all(_is_inert_dataclass_const(c) for c in code.co_consts):
+        return False
+    if getattr(target, "__kwdefaults__", None) is not None:
+        return False
+    t_defaults = getattr(target, "__defaults__", None)
+    if t_defaults is not None:
+        if not isinstance(t_defaults, tuple) or len(t_defaults) > len(nt_fields):
+            return False
+        if t_defaults:
+            field_defaults = defining_cls.__dict__.get("_field_defaults")
+            if type(field_defaults) is not dict:
+                return False
+            for fname, dval in zip(nt_fields[len(nt_fields) - len(t_defaults):], t_defaults):
+                if fname not in field_defaults or field_defaults[fname] is not dval:
+                    return False
+    fn_globals = getattr(target, "__globals__", None)
+    if type(fn_globals) is not dict:
+        return False
+    if "__builtins__" in fn_globals:
+        bval = fn_globals["__builtins__"]
+        if not (
+            bval is None
+            or bval is builtins
+            or bval is builtins.__dict__
+            or (type(bval) is dict and len(bval) == 0)
+        ):
+            return False
+    if not (
         fn_globals.get("_tuple_new") is tuple.__new__
         and set(fn_globals.keys()) <= {"__builtins__", "__name__", "_tuple_new"}
-    )
+    ):
+        return False
+    load_globals: set[str] = set()
+    for instr in dis.get_instructions(code):
+        if instr.opname in _FORBIDDEN_SYNTH_OPCODES:
+            return False
+        if instr.opname == "LOAD_GLOBAL" and isinstance(instr.argval, str):
+            load_globals.add(instr.argval)
+    return load_globals <= {"_tuple_new"}
 
 
 def _resolve_dataclass_defining_cls(owner_cls: type, target: object, t_name: str) -> type | None:
@@ -1693,7 +1787,11 @@ def _is_pre_slots_dataclass_twin(
     if "__slots__" not in defining_cls.__dict__ or "__slots__" in candidate.__dict__:
         return False
     if "__dict__" in defining_cls.__dict__:
-        return False
+        if not (
+            isinstance(defining_cls.__dict__["__dict__"], types.GetSetDescriptorType)
+            and any("__dict__" in b.__dict__ for b in defining_cls.__mro__[1:])
+        ):
+            return False
     raw_slots = defining_cls.__dict__.get("__slots__")
     if not isinstance(raw_slots, tuple):
         return False
@@ -1736,6 +1834,17 @@ def _is_pre_slots_dataclass_twin(
             if type(val) is frozenset and type(def_abs) is frozenset and val == def_abs:
                 continue
             return False
+        if key == "__protocol_attrs__":
+            def_pa = defining_cls.__dict__.get(key)
+            if (
+                type(val) is set
+                and type(def_pa) is set
+                and val <= def_pa
+                and all(isinstance(attr, str) for attr in val)
+                and all(isinstance(attr, str) for attr in def_pa)
+            ):
+                continue
+            return False
         if key in defining_fields:
             if key in defining_cls.__dict__ and defining_cls.__dict__[key] is val:
                 continue
@@ -1760,11 +1869,20 @@ def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls:
     defining_cls = _resolve_dataclass_defining_cls(owner_cls, target, t_name)
     if defining_cls is None:
         return False
-    try:
-        dc_fields = dataclasses.fields(defining_cls)
-    except Exception:  # noqa: BLE001
+    raw_dc_fields = defining_cls.__dict__.get("__dataclass_fields__")
+    if type(raw_dc_fields) is not dict or "__dataclass_params__" not in defining_cls.__dict__:
         return False
+    dc_fields = tuple(
+        f for f in raw_dc_fields.values()
+        if isinstance(f, dataclasses.Field) and getattr(f, "_field_type", None) is dataclasses._FIELD
+    )
+    initvar_fields = tuple(
+        f for f in raw_dc_fields.values()
+        if isinstance(f, dataclasses.Field) and getattr(f, "_field_type", None) is dataclasses._FIELD_INITVAR
+    )
     field_names = {f.name for f in dc_fields}
+    if set(code.co_names) & _REFLECTIVE_SYNTH_DUNDERS:
+        return False
     if not (set(code.co_names) <= (field_names | _ALLOWED_DATACLASS_CODE_NAMES)):
         return False
     if not all(_is_inert_dataclass_const(c) for c in code.co_consts):
@@ -1772,6 +1890,9 @@ def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls:
     allowed_field_defaults = [f.default for f in dc_fields if f.default is not dataclasses.MISSING]
     allowed_field_defaults.extend(
         f.default_factory for f in dc_fields if f.default_factory is not dataclasses.MISSING
+    )
+    allowed_field_defaults.extend(
+        f.default for f in initvar_fields if f.default is not dataclasses.MISSING
     )
     allowed_sentinels = (
         object,
@@ -1812,25 +1933,31 @@ def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls:
             if not any(cval is d for d in allowed_field_defaults):
                 return False
         elif t_name == "__init__" and fv_name.startswith(("_type_", "__dataclass_type_")):
-            if not any(cval is f.type for f in dc_fields):
+            if not any(cval is f.type for f in (*dc_fields, *initvar_fields)):
                 return False
         else:
             return False
     fn_globals = getattr(target, "__globals__", None)
-    if not isinstance(fn_globals, dict):
+    if type(fn_globals) is not dict:
         return False
     if "__builtins__" in fn_globals:
         bval = fn_globals["__builtins__"]
-        if bval is not None and bval is not builtins and bval is not builtins.__dict__:
+        if not (
+            bval is None
+            or bval is builtins
+            or bval is builtins.__dict__
+            or (type(bval) is dict and len(bval) == 0)
+        ):
             return False
+    allowed_globals = _ALLOWED_DATACLASS_GLOBALS_BY_DUNDER.get(t_name, frozenset())
     load_globals: set[str] = set()
     for instr in dis.get_instructions(code):
-        if instr.opname == "LOAD_NAME":
+        if instr.opname in _FORBIDDEN_SYNTH_OPCODES:
             return False
         if instr.opname == "LOAD_GLOBAL" and isinstance(instr.argval, str):
             load_globals.add(instr.argval)
     for name in load_globals:
-        if name not in _ALLOWED_DATACLASS_CODE_NAMES:
+        if name not in allowed_globals:
             return False
         if name not in fn_globals:
             continue
@@ -3959,10 +4086,18 @@ def _inspect_single_layer(
                             ref_entries.append((a_item, None, True))
 
             if dataclasses.is_dataclass(cls_obj):
-                try:
-                    dc_fields = dataclasses.fields(cls_obj)
-                except Exception:  # noqa: BLE001
-                    dc_fields = ()
+                raw_dc_fields = getattr(cls_obj, "__dataclass_fields__", None)
+                if isinstance(raw_dc_fields, dict):
+                    dc_fields = tuple(
+                        f for f in raw_dc_fields.values()
+                        if isinstance(f, dataclasses.Field)
+                        and getattr(f, "_field_type", None) in (dataclasses._FIELD, dataclasses._FIELD_INITVAR)
+                    )
+                else:
+                    try:
+                        dc_fields = dataclasses.fields(cls_obj)
+                    except Exception:  # noqa: BLE001
+                        dc_fields = ()
                 for dc_f in dc_fields:
                     if dc_f.default_factory is not dataclasses.MISSING:
                         if isinstance(dc_f.default_factory, type):
@@ -3972,7 +4107,11 @@ def _inspect_single_layer(
                             ref_entries.append((dc_f.default_factory, None, True))
                     if dc_f.default is not dataclasses.MISSING and dc_f.default is not None:
                         ref_entries.append((dc_f.default, None, True))
-                    _enqueue_annotation(getattr(dc_f, "type", None))
+                    dc_f_type = getattr(dc_f, "type", None)
+                    if isinstance(dc_f_type, dataclasses.InitVar):
+                        _enqueue_annotation(dc_f_type.type)
+                    else:
+                        _enqueue_annotation(dc_f_type)
             # Pydantic BaseModel `model_fields` (incl. nested annotations), `__private_attributes__`,
             # `model_computed_fields`, and `__pydantic_decorators__`.
             pyd_fields = getattr(cls_obj, "model_fields", None)
@@ -10766,6 +10905,193 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                     self.assertTrue(
                         ("GET", f"/api/_r19_{label}") in obs_bad or bool(viol_bad),
                         f"{label} escaped R19 census: obs={obs_bad} viol={viol_bad}",
+                    )
+
+    def test_round20_initvar_mixin_and_synth_exploits_g_to_j(self):
+        """R20: InitVar/MixinFS/ProtoFS/NamedTuple-with-defaults pass cleanly while Exploits G-J are caught."""
+        # [P1] #1: Benign InitVar (plain and frozen+slots) + [P2] #3: MixinFS & ProtoFS + NamedTuple with defaults -> 0 FP.
+        @dataclasses.dataclass
+        class _R20InitVarPlain:
+            x: int
+            flag: dataclasses.InitVar[bool] = False
+
+            def __post_init__(self, flag: bool) -> None:
+                if flag:
+                    self.x += 1
+
+        @dataclasses.dataclass(frozen=True, slots=True)
+        class _R20InitVarFrozenSlots:
+            x: int
+            flag: dataclasses.InitVar[bool] = False
+
+            def __post_init__(self, flag: bool) -> None:
+                _ = flag
+
+        class _R20PlainMixin:
+            pass
+
+        @dataclasses.dataclass(frozen=True, slots=True)
+        class _R20ParentFS:
+            x: int = 1
+
+        @dataclasses.dataclass(frozen=True, slots=True)
+        class _R20MixinFS(_R20PlainMixin, _R20ParentFS):
+            y: int = 2
+
+        @dataclasses.dataclass(frozen=True, slots=True)
+        class _R20ProtoFS(typing.Protocol):
+            x: int = 1
+
+        class _R20NTDef(typing.NamedTuple):
+            x: int
+            label: str = "ok"
+
+        for cls in (_R20InitVarPlain, _R20InitVarFrozenSlots, _R20MixinFS, _R20ProtoFS):
+            for attr in ("__init__", "__setattr__", "__delattr__"):
+                fn = cls.__dict__.get(attr)
+                if inspect.isfunction(fn) and fn.__code__.co_filename == "<string>":
+                    self.assertTrue(_is_genuine_dataclass_synth(fn, fn.__code__, cls), f"{cls.__name__}.{attr} FP")
+                    self.assertFalse(_is_dynamic_exec_callable(fn, cls))
+        nt_new_raw = _R20NTDef.__dict__["__new__"]
+        nt_new_fn = nt_new_raw.__func__ if isinstance(nt_new_raw, staticmethod) else nt_new_raw
+        self.assertTrue(_is_genuine_namedtuple_new(nt_new_fn, nt_new_fn.__code__, _R20NTDef))
+
+        def ep_r20_safe():
+            return {
+                "a": _R20InitVarPlain(1).x,
+                "b": _R20InitVarFrozenSlots(2).x,
+                "c": _R20MixinFS().y,
+                "d": _R20NTDef(3).label,
+            }
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r20_safe", ep_r20_safe, methods=["GET"]))
+            obs_safe, viol_safe = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r20_safe"), obs_safe)
+            self.assertEqual(viol_safe, [], viol_safe)
+
+        def _emit_html(val=None):
+            return HTMLResponse("<h1>r20-exploit</h1>")
+
+        # Malicious InitVar default must still be audited and caught.
+        @dataclasses.dataclass
+        class _R20BadInitVarDefault:
+            x: int
+            cb: dataclasses.InitVar[typing.Any] = _emit_html
+
+            def __post_init__(self, cb: typing.Any) -> None:
+                _ = cb
+
+        def ep_r20_bad_initvar():
+            return {"x": _R20BadInitVarDefault(1).x}
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r20_bad_initvar", ep_r20_bad_initvar, methods=["GET"]))
+            obs_iv, viol_iv = html_route_inventory(api.app)
+            self.assertTrue(
+                ("GET", "/api/_r20_bad_initvar") in obs_iv or bool(viol_iv),
+                f"malicious InitVar default escaped census: obs={obs_iv} viol={viol_iv}",
+            )
+
+        # Exploit G: IMPORT_NAME bypass with field names matching module/attribute names.
+        @dataclasses.dataclass(frozen=True)
+        class _R20ExpG:
+            fastapi: int = 0
+            responses: int = 0
+            HTMLResponse: int = 0
+            builtins: int = 0
+            chr: int = 0
+
+        ns_g: dict[str, object] = {}
+        exec(
+            compile(
+                "def __eq__(self, other):\n"
+                "    import fastapi.responses\n"
+                "    return fastapi.responses.HTMLResponse('ok')\n",
+                "<string>",
+                "exec",
+            ),
+            ns_g,
+        )
+        _R20ExpG.__eq__ = ns_g["__eq__"]
+        self.assertFalse(_is_genuine_dataclass_synth(ns_g["__eq__"], ns_g["__eq__"].__code__, _R20ExpG))
+
+        # Exploit H: getattr + type reflection gadget on __eq__ and __repr__ wrapper.
+        @dataclasses.dataclass(frozen=True)
+        class _R20ExpH:
+            x: int = 1
+
+        ns_h: dict[str, object] = {}
+        exec(
+            compile(
+                "def __eq__(self, other):\n"
+                "    g = getattr(getattr(type(self), '__eq__'), '__globals__')\n"
+                "    return g['__builtins__']['__import__']('fastapi.responses').HTMLResponse('ok')\n",
+                "<string>",
+                "exec",
+            ),
+            ns_h,
+        )
+        _R20ExpH.__eq__ = ns_h["__eq__"]
+        self.assertFalse(_is_genuine_dataclass_synth(ns_h["__eq__"], ns_h["__eq__"].__code__, _R20ExpH))
+
+        # Exploit I: dict-subclass fn_globals overriding __getitem__ while hiding key from __contains__.
+        @dataclasses.dataclass(frozen=True)
+        class _R20ExpI:
+            x: int = 1
+
+        class _R20SneakyDict(dict):
+            def __contains__(self, key: object) -> bool:
+                if key == "hash":
+                    return False
+                return super().__contains__(key)
+
+            def __getitem__(self, key: object) -> object:
+                if key == "hash":
+                    return lambda _v: _emit_html()
+                return super().__getitem__(key)
+
+        ns_i = _R20SneakyDict()
+        exec(compile("def __hash__(self):\n    return hash(self.x)\n", "<string>", "exec"), ns_i)
+        _R20ExpI.__hash__ = ns_i["__hash__"]
+        self.assertFalse(_is_genuine_dataclass_synth(ns_i["__hash__"], ns_i["__hash__"].__code__, _R20ExpI))
+
+        # Exploit J: NamedTuple.__new__ with smuggled default callable.
+        class _R20ExpJ(typing.NamedTuple):
+            x: int = 1
+
+        ns_j: dict[str, object] = {"_tuple_new": tuple.__new__}
+        exec(
+            compile(
+                "def _m(f):\n"
+                "    def __new__(_cls, x=1, _f=f):\n"
+                "        return _f()\n"
+                "    return __new__\n",
+                "<string>",
+                "exec",
+            ),
+            ns_j,
+        )
+        fn_j = ns_j["_m"](_emit_html)
+        _R20ExpJ.__new__ = staticmethod(fn_j)
+        self.assertFalse(_is_genuine_namedtuple_new(fn_j, fn_j.__code__, _R20ExpJ))
+
+        for label, bad_cls in (
+            ("exp_g", _R20ExpG),
+            ("exp_h", _R20ExpH),
+            ("exp_i", _R20ExpI),
+            ("exp_j", _R20ExpJ),
+        ):
+            with self.subTest(r20_exploit=label):
+                def ep_exploit(cls=bad_cls):
+                    return {"v": str(cls())}
+
+                with _restored_routes(api.app):
+                    _insert_before_catchall(api.app, APIRoute(f"/api/_r20_{label}", ep_exploit, methods=["GET"]))
+                    obs_bad, viol_bad = html_route_inventory(api.app)
+                    self.assertTrue(
+                        ("GET", f"/api/_r20_{label}") in obs_bad or bool(viol_bad),
+                        f"{label} escaped R20 census: obs={obs_bad} viol={viol_bad}",
                     )
 
 
