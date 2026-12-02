@@ -118,7 +118,7 @@ def _parse_policy_decimal(raw: object, field: str) -> Decimal:
     return value
 
 
-def _ceiling(conn) -> tuple[Decimal, Decimal, Decimal] | None:
+def _ceiling_decimals(conn) -> tuple[Decimal, Decimal, Decimal] | None:
     """The ratified ceiling and its seeded price basis, as exact Decimals
     `(usd_month, usd_per_mtok_in, usd_per_mtok_out)` — or `None` when no
     `ai_spend_ceiling` row exists. The `send_policy_value_is_typed`
@@ -139,6 +139,14 @@ def _ceiling(conn) -> tuple[Decimal, Decimal, Decimal] | None:
     )
 
 
+def _ceiling(conn) -> tuple[float, float, float] | None:
+    """Float-typed view of `_ceiling_decimals` kept for `corpus_harness`."""
+    values = _ceiling_decimals(conn)
+    if values is None:
+        return None
+    return (float(values[0]), float(values[1]), float(values[2]))
+
+
 _PRICED_RUNS = """SELECT a.tenant_id,
         coalesce(a.tokens_in, 0) / 1e6 * coalesce(p.usd_per_mtok_in, %s::numeric)
       + coalesce(a.tokens_out, 0) / 1e6 * coalesce(p.usd_per_mtok_out, %s::numeric) AS usd
@@ -150,7 +158,7 @@ _PRICED_RUNS = """SELECT a.tenant_id,
           AND provider = a.provider AND model_id = a.model_id
         ORDER BY ratified_at DESC, price_id DESC LIMIT 1
     ) p ON true
-    WHERE a.created_at >= %s AND a.created_at < %s"""
+    WHERE a.created_at >= %s AND a.created_at < %s AND a.tenant_id = %s"""
 
 
 _SHARED_PRICED_USAGE = """SELECT
@@ -203,8 +211,7 @@ def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
     """
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT coalesce(sum(usd), 0) FROM (" + _PRICED_RUNS +
-            " AND a.tenant_id = %s) priced",
+            "SELECT coalesce(sum(usd), 0) FROM (" + _PRICED_RUNS + ") priced",
             (rate_in, rate_out, start, nxt, tenant_id),
         )
         row = cur.fetchone()
@@ -228,15 +235,14 @@ def month_spend(conn, *, tenant_id: str,
     """
     start, end = _month_window(_resolve_now(now))
     utc_month = start.strftime("%Y-%m")
-    ceiling = _ceiling(conn)
+    ceiling = _ceiling_decimals(conn)
     if ceiling is None:
         return None
     ceiling_usd, rate_in, rate_out = ceiling
     with conn.cursor() as cur:
         cur.execute(
             "SELECT "
-            "(SELECT coalesce(sum(usd), 0) FROM (" + _PRICED_RUNS +
-            " AND a.tenant_id = %s) campus), "
+            "(SELECT coalesce(sum(usd), 0) FROM (" + _PRICED_RUNS + ") campus), "
             "(SELECT coalesce(sum(usd), 0) >= %s::numeric FROM (" +
             _SHARED_PRICED_USAGE + ") shared)",
             (rate_in, rate_out, start, end, tenant_id,
@@ -258,7 +264,7 @@ def spend_this_month_usd(conn, *, tenant_id: str,
                          now: datetime | None = None) -> float:
     """UTC month-to-date estimate for one campus, with zero when policy is absent."""
     start, end = _month_window(_resolve_now(now))
-    ceiling = _ceiling(conn)
+    ceiling = _ceiling_decimals(conn)
     if ceiling is None:
         return 0.0
     _, rate_in, rate_out = ceiling
