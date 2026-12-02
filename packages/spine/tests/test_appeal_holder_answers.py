@@ -1607,7 +1607,7 @@ class Races(_Campus):
         self.assertEqual(self._row(aid)[:2], ("routed", OKAFOR))
         self._refused(self._take(OPS, aid), 403, "contested", OKAFOR, False)
 
-    @unittest.expectedFailure
+    # (2026-12-03, #813's cure: mark removed; her contest keeps the seat its routing read as contested)
     def test_L6_a_clock_answer_dated_ahead_whose_moment_has_passed_frees_its_seat(self):  # noqa: E501
         """THE RESIDUAL of round three's D2 for the acts recorded on a row
         alone, stated as a test. A row-only act carries only its moment, and
@@ -1618,8 +1618,6 @@ class Races(_Campus):
         her contest). Neither its moment nor anything else in the record
         says it came first, so ops-lead is not read as contested and takes
         her contest over.
-        EXPECTED_FAILURE: #813, a seat's act recorded on a row alone (the clock answered on her card) is read as before her contest when it was, whatever moment a clock that ran ahead gave it
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         from packages.spine import escalation
         self._on_call(OPS)
