@@ -159,6 +159,7 @@ const DOM_FORBIDDEN_METHODS = new Set([
   'importNode',
 ])
 const ALLOWED_WINDOW_PROPS = new Set(['addEventListener', 'removeEventListener', 'location'])
+const FORBIDDEN_BROWSER_DIALOGS = new Set(['alert', 'confirm', 'prompt'])
 const GLOBAL_OBJECT_NAMES = new Set(['globalThis', 'window', 'self', 'frames', 'top', 'parent', 'opener', 'global'])
 const FORBIDDEN_GLOBAL_MEMBERS = new Set([
   'eval',
@@ -4898,6 +4899,122 @@ function scan(file, text) {
     return false
   }
 
+  function bindingNameContains(nameNode, targetName) {
+    if (!nameNode) return false
+    if (ts.isIdentifier(nameNode)) return nameNode.text === targetName
+    if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
+      for (const el of nameNode.elements) {
+        if (ts.isBindingElement(el) && bindingNameContains(el.name, targetName)) return true
+      }
+    }
+    return false
+  }
+
+  function blockHasHoistedVarBinding(root, targetName) {
+    let found = false
+    function walk(n) {
+      if (found || !n) return
+      if (n !== root && (ts.isFunctionLike(n) || ts.isClassLike(n))) return
+      if (ts.isVariableDeclarationList(n) && (n.flags & ts.NodeFlags.BlockScoped) === 0) {
+        for (const decl of n.declarations) {
+          if (bindingNameContains(decl.name, targetName)) {
+            found = true
+            return
+          }
+        }
+      }
+      ts.forEachChild(n, walk)
+    }
+    walk(root)
+    return found
+  }
+
+  function statementsBindValueName(statements, targetName) {
+    if (!statements) return false
+    for (const stmt of statements) {
+      if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.name.text === targetName) return true
+      if (ts.isClassDeclaration(stmt) && stmt.name && stmt.name.text === targetName) return true
+      if (ts.isEnumDeclaration(stmt) && stmt.name && stmt.name.text === targetName) return true
+      if (ts.isVariableStatement(stmt)) {
+        for (const decl of stmt.declarationList.declarations) {
+          if (bindingNameContains(decl.name, targetName)) return true
+        }
+      } else if (ts.isImportDeclaration(stmt) && stmt.importClause && !stmt.importClause.isTypeOnly) {
+        if (stmt.importClause.name && stmt.importClause.name.text === targetName) return true
+        const nb = stmt.importClause.namedBindings
+        if (nb && ts.isNamespaceImport(nb) && nb.name.text === targetName) return true
+        if (nb && ts.isNamedImports(nb)) {
+          for (const el of nb.elements) {
+            if (!el.isTypeOnly && el.name.text === targetName) return true
+          }
+        }
+      }
+    }
+    return false
+  }
+
+  function isLexicallyBound(idNode, targetName) {
+    let cur = idNode.parent
+    while (cur) {
+      if (ts.isFunctionLike(cur)) {
+        for (const p of cur.parameters ?? []) {
+          if (bindingNameContains(p.name, targetName)) return true
+        }
+        if (ts.isFunctionExpression(cur) && cur.name && cur.name.text === targetName) return true
+        if (cur.body && blockHasHoistedVarBinding(cur.body, targetName)) return true
+      } else if (ts.isClassExpression(cur)) {
+        if (cur.name && cur.name.text === targetName) return true
+      } else if (ts.isCatchClause(cur)) {
+        if (cur.variableDeclaration && bindingNameContains(cur.variableDeclaration.name, targetName)) return true
+      } else if (ts.isForStatement(cur) || ts.isForInStatement(cur) || ts.isForOfStatement(cur)) {
+        if (cur.initializer && ts.isVariableDeclarationList(cur.initializer)) {
+          for (const decl of cur.initializer.declarations) {
+            if (bindingNameContains(decl.name, targetName)) return true
+          }
+        }
+      } else if (
+        ts.isBlock(cur) ||
+        ts.isCaseClause(cur) ||
+        ts.isDefaultClause(cur) ||
+        ts.isModuleBlock(cur) ||
+        ts.isSourceFile(cur)
+      ) {
+        if (statementsBindValueName(cur.statements, targetName)) return true
+        if (ts.isSourceFile(cur) && blockHasHoistedVarBinding(cur, targetName)) return true
+      }
+      cur = cur.parent
+    }
+    return false
+  }
+
+  function isNonValueIdentifierPosition(node) {
+    const parent = node.parent
+    if (
+      (ts.isJsxAttribute(parent) && parent.name === node) ||
+      (ts.isPropertyDeclaration(parent) && parent.name === node) ||
+      (ts.isPropertySignature(parent) && parent.name === node) ||
+      (ts.isMethodSignature(parent) && parent.name === node) ||
+      (ts.isEnumMember(parent) && parent.name === node) ||
+      (ts.isFunctionExpression(parent) && parent.name === node) ||
+      (ts.isClassExpression(parent) && parent.name === node) ||
+      (ts.isLabeledStatement(parent) && parent.label === node) ||
+      (ts.isBreakOrContinueStatement(parent) && parent.label === node) ||
+      (ts.isTypeParameterDeclaration(parent) && parent.name === node) ||
+      (ts.isTypeAliasDeclaration(parent) && parent.name === node) ||
+      (ts.isInterfaceDeclaration(parent) && parent.name === node)
+    ) {
+      return true
+    }
+    let cur = parent
+    while (cur) {
+      if (ts.isTypeNode(cur) || ts.isInterfaceDeclaration(cur) || ts.isTypeAliasDeclaration(cur)) {
+        return true
+      }
+      cur = cur.parent
+    }
+    return false
+  }
+
   function isAllowedConsoleShellSetterProp(node) {
     if (relFile !== 'ConsoleShell.tsx' || node.text !== 'setPosture') return false
     const p = node.parent
@@ -5018,6 +5135,13 @@ function scan(file, text) {
               memberProp ? `${node.text}.${memberProp}` : node.text,
             )
           }
+        }
+        if (
+          FORBIDDEN_BROWSER_DIALOGS.has(node.text) &&
+          !isNonValueIdentifierPosition(node) &&
+          !isLexicallyBound(node, node.text)
+        ) {
+          failUnsupported(node, 'unshadowed browser dialog reference', node.text)
         }
         if (node.text === 'Object') {
           const isDirectMember =

@@ -3114,6 +3114,82 @@ class PanelPlacement(unittest.TestCase):
                 self.assertEqual(res_c.returncode, 0, f"{label} failed in CLI: {res_c.stderr}")
                 self.assertEqual(json.loads(res_c.stdout), json.loads(res_s.stdout))
 
+    def test_r14_f19_unshadowed_browser_dialogs_refused_while_lexically_bound_names_stay_allowed(self):
+        """Pin F19: unshadowed bare alert/confirm/prompt fail closed while shadowed local bindings stay allowed."""
+        phrase = "Why this notice, in your words"
+        refused_cases = {
+            "bare confirm": f"export const E = () => <button onClick={{() => {{ if (!confirm('{phrase}')) return }}}}>Go</button>\n",
+            "bare alert": f"export const E = () => <button onClick={{() => alert('{phrase}')}}>Go</button>\n",
+            "bare prompt": f"export const E = () => <button onClick={{() => prompt('{phrase}')}}>Go</button>\n",
+            "optional chain confirm": f"export const E = () => <button onClick={{() => confirm?.('{phrase}')}}>Go</button>\n",
+            "parenthesized confirm": f"export const E = () => <button onClick={{() => (confirm)('{phrase}')}}>Go</button>\n",
+            "indirect comma confirm": f"export const E = () => <button onClick={{() => (0, confirm)('{phrase}')}}>Go</button>\n",
+            "aliased bare confirm": (
+                "export function E() {\n"
+                "  const ask = confirm\n"
+                f"  return <button onClick={{() => ask('{phrase}')}}>Go</button>\n"
+                "}\n"
+            ),
+            "type-only import does not shadow runtime confirm": (
+                "import type { confirm } from './types'\n"
+                f"export const E = () => <button onClick={{() => confirm('{phrase}')}}>Go</button>\n"
+            ),
+            "sibling block const does not shadow outer confirm": (
+                "export function E(flag: boolean) {\n"
+                "  if (flag) { const confirm = () => true; confirm() }\n"
+                f"  return <button onClick={{() => confirm('{phrase}')}}>Go</button>\n"
+                "}\n"
+            ),
+        }
+        for label, body in refused_cases.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(f19_refused=label, mode=mode):
+                    res = runner({"fixtures/Example.tsx": body})
+                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
+                    self.assertIn("unshadowed browser dialog reference", res.stderr)
+
+        allowed_cases = {
+            "local function confirm (RecordRequests pattern)": (
+                "export function E() {\n"
+                "  async function confirm() { return }\n"
+                "  return <button onClick={() => { void confirm() }}>Confirm</button>\n"
+                "}\n"
+            ),
+            "local const confirm": (
+                "export function E() {\n"
+                "  const confirm = () => true\n"
+                "  return <button onClick={() => { confirm() }}>Confirm</button>\n"
+                "}\n"
+            ),
+            "parameter confirm": (
+                "export function E(confirm: () => void) {\n"
+                "  return <button onClick={() => confirm()}>Confirm</button>\n"
+                "}\n"
+            ),
+            "destructured prop alert": (
+                "export function E({ alert }: { alert: () => void }) {\n"
+                "  return <button onClick={() => alert()}>Notify</button>\n"
+                "}\n"
+            ),
+            "value-imported prompt": (
+                "import { prompt } from './helpers'\n"
+                "export const E = () => <button onClick={() => prompt()}>Ask</button>\n"
+            ),
+            "member method obj.confirm and JSX prop confirm": (
+                "type Props = { confirm: () => void; alert?: string }\n"
+                "export const E = (p: Props) => <button onClick={() => p.confirm()} data-x={p.alert}>Go</button>\n"
+            ),
+        }
+        for label, body in allowed_cases.items():
+            sources = {"fixtures/Example.tsx": body}
+            if "from './helpers'" in body:
+                sources["fixtures/helpers.ts"] = "export function prompt() { return }\n"
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(f19_allowed=label, mode=mode):
+                    res = runner(sources)
+                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
+                    self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+
 
 if __name__ == "__main__":
     unittest.main()
