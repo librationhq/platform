@@ -20,7 +20,7 @@ request (a 405 needs another method; a 21602 an empty body): those rows are driv
 classification by a connection that answers the code's status and code (the `_connect` seam), and every code the
 fake declares has its row, collected from the fake's module. Each expected column is written by hand. No database.
 
-Fictional data only: numbers `+1 201 555 01xx` and `+1 617 555 01xx`, a placeholder credential that is not a key.
+Fictional data only: numbers in `555 01xx` under area codes 201 and 617, a placeholder credential that is not a key.
 """
 import json
 import pathlib
