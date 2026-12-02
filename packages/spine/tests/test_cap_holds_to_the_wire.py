@@ -45,6 +45,20 @@ Failure modes, named before the code (each witness names the ones it holds):
       send each phone once;
   C14 a confession (whose approval carries its own clock) is not held by the
       same cap.
+Round two (the attacker's round one, F1 and its family):
+  C15 the hand-over's refusal is named by asking a stop AGAIN after the move
+      refused: a stop put back in between reads as admitting and the record
+      names another (a freeze that was never thrown);
+  C16 two stops refuse at once and the wrong one is named: the cap's "resumes
+      once the cap admits it" over a notice whose end withdraws its rows, or
+      the cap's sentence over a freeze;
+  C17 the cap names itself only in some of the notice's states (a release of
+      an ACTIVE notice's rows says "freeze");
+  C18 a release sweep reuses one notice's answer for the next (a refusal
+      sealed on a notice that was sent, or a sent notice's silence on one
+      that was refused);
+  C19 a pinned version moved DOWN (the cap row re-seated at a lower version)
+      passes the fence.
 
 Every send is driven through a public entry: `worker.beat` as the runtime role
 `spine_app` (the receiving side), `run_send` and `resume_send` (the doors the
@@ -81,10 +95,13 @@ from packages.spine.notify.dispatch import (  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.lifecycle import (  # noqa: E402
     withdraw_from_approved_notice)
+from packages.spine.notify.provider import SendNotAttempted  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
     resume_send, run_send, signed_words)
 from packages.spine.notify.twilio_shape import (  # noqa: E402
     GEOGRAPHIC_AREA_CODES, is_dialable_fictional_number)
+from packages.spine.statespec.model import (  # noqa: E402
+    NOTICE_TERMINAL, Notice)
 from packages.spine.tests import db_util  # noqa: E402
 
 T = db_util.TENANT
@@ -122,6 +139,15 @@ CAP_MID_LOOP = (
 #: An integer the database's `int` cannot hold (C6).
 HUGE = 10 ** 40
 
+#: THE CLAIM about the hand-over's stops (C15, C16): the sentence each one's
+#: refusal is named by, and the order in which one is named when several
+#: refuse at once. The set of stops is the product's (`send.HANDOFF_STOPS`);
+#: these are what the change claims of it, so a stop added later fails the
+#: coverage line until its sentence and place are decided.
+STOP_SAYS = {"notice_open": FREEZE_MID_LOOP, "unfrozen": FREEZE_MID_LOOP,
+             "cap_admits": CAP_MID_LOOP}
+STOP_ORDER = ("notice_open", "unfrozen", "cap_admits")
+
 
 def _phones():
     """The dialable fictional register, under the product's own area codes,
@@ -147,6 +173,27 @@ class Carrier:
         if endpoint in self.during:
             self.during[endpoint]()
         return f"SM-{client_ref[:12]}"
+
+    def lookup(self, *, client_ref):
+        return None
+
+
+class Unreachable:
+    """A seam that opens before it writes (`open_send` on its class, as
+    `twilio_shape.TwilioShapedSms` declares it) and can never be reached:
+    every row it is asked for stays `queued`, owed, and nothing is written."""
+    wire = "fake"
+
+    def __init__(self):
+        self.contacted = []
+
+    def open_send(self, **kw):
+        self.contacted.append(kw["endpoint"])
+        raise SendNotAttempted("not attempted: the provider could not be "
+                               "reached")
+
+    def send(self, **kw):
+        return self.open_send(**kw)
 
     def lookup(self, *, client_ref):
         return None
@@ -446,6 +493,80 @@ class CapHoldsToTheWire(unittest.TestCase):
             yield
         self.assertEqual(seen["acted"], 1, "the window was never held")
 
+    @contextlib.contextmanager
+    def _a_stop_for_one_read(self, conn, plan):
+        """THE HAND-OVER'S WINDOW (C15). `plan` maps a notice to `(put,
+        lift)`. Inside that notice's first move into `sending` on `conn`,
+        once the notice's parent lock is taken, the stop is PUT before the
+        next statement and LIFTED before the one after it: it stands for
+        exactly one statement of the hand-over and is gone before anything
+        later reads the world. However the hand-over is built, a refusal must
+        then be named by the stop that refused, never by a second look.
+        `_move` and `lock_notice_parent` are wrapped under the names
+        `send.py` calls them by, and the cursor's real `execute` is wrapped
+        to act from the second connection; never a sleep."""
+        real_move, real_lock = send_mod._move, send_mod.lock_notice_parent
+        real_execute = psycopg.Cursor.execute
+        phase, moving = {}, []
+
+        def move(*args, **kw):
+            notice = str(kw.get("notice_id"))
+            if (kw.get("to") != "sending" or notice not in plan
+                    or notice in phase):
+                return real_move(*args, **kw)
+            phase[notice] = "waiting for the lock"
+            moving.append(notice)
+            try:
+                return real_move(*args, **kw)
+            finally:
+                moving.remove(notice)
+
+        def lock(*args, **kw):
+            out = real_lock(*args, **kw)
+            if moving and phase[moving[-1]] == "waiting for the lock":
+                phase[moving[-1]] = "put"
+            return out
+
+        def execute(cur, *args, **kw):
+            if cur.connection is conn:
+                for notice, at in phase.items():
+                    if at == "put":
+                        plan[notice][0]()
+                        phase[notice] = "lift"
+                        break
+                    if at == "lift":
+                        plan[notice][1]()
+                        phase[notice] = "held"
+                        break
+            return real_execute(cur, *args, **kw)
+
+        with mock.patch.object(send_mod, "_move", move), \
+                mock.patch.object(send_mod, "lock_notice_parent", lock), \
+                mock.patch.object(psycopg.Cursor, "execute", execute):
+            try:
+                yield phase
+            finally:
+                for notice, at in phase.items():
+                    if at == "lift":   # no statement followed: lift it now
+                        plan[notice][1]()
+                        phase[notice] = "held"
+        self.assertEqual(phase, dict.fromkeys(plan, "held"),
+                         "the hand-over's window was never held")
+
+    def _global_freeze(self, frozen):
+        """Put the platform switch at `frozen`, writing only when that moves
+        it."""
+        with self.other.cursor() as cur:
+            cur.execute("SELECT (value->>'frozen')::boolean FROM "
+                        "spine.send_policy WHERE policy_key = "
+                        "'global_send_freeze'")
+            if cur.fetchone()[0] == frozen:
+                return
+            cur.execute("UPDATE spine.send_policy SET value = "
+                        "jsonb_set(value,'{frozen}',%s::jsonb) WHERE "
+                        "policy_key = 'global_send_freeze'",
+                        ("true" if frozen else "false",))
+
     # ── what can be read afterwards ──────────────────────────────────────
     def _outbox_of(self, notice):
         with self.conn.cursor() as cur:
@@ -626,6 +747,106 @@ class CapHoldsToTheWire(unittest.TestCase):
                          out["dispatch"])
         self._assert_signed_words_once(carrier, notice, phones)
         self.assertEqual(set(self._rows(notice).values()), {"dispatched"})
+
+    def _sealed_refusals(self, notice):
+        """The reasons sealed on the chain for this notice's refused releases
+        (`delivery.release_refused`)."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload->>'reason' FROM spine.event_staging "
+                        "WHERE tenant_id = %s AND literal = "
+                        "'delivery.release_refused' AND payload->>'notice_id'"
+                        " = %s ORDER BY staging_seq", (T, notice))
+            return [r for (r,) in cur.fetchall()]
+
+    def _details(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT endpoint, detail FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T, notice))
+            return dict(cur.fetchall())
+
+    def test_r4_the_release_seals_the_stop_that_refused_each_notice(self):
+        """C15, C17, C18 through the beat, read where the human who must act
+        reads it. Seven ACTIVE notices (a first pass on a wire that could not
+        be reached activated each with its rows `queued`), released in ONE
+        pass of the next beat. For each but one, a stop stands for exactly
+        the one read of its first hand-over and is lifted before anything
+        later (the cap lowered below its audience, the platform switch, the
+        campus switch); the one in the middle is sent whole. The outcomes run
+        cap, platform, campus, sent, campus, platform, cap in the release's
+        own order, so every ordered pair of different outcomes meets in the
+        pass. Each refused notice's sealed refusal, its rows' detail and the
+        beat's entry name ITS stop and nothing else; nothing reaches its
+        phones; the sent notice's phones each receive the signed words once
+        and nothing is sealed against it."""
+        app = self._app("c1100-r4")
+        self.addCleanup(self._global_freeze, False)
+        self.addCleanup(self._campus_freeze, False)
+        made = [self._notice(2) for _ in range(7)]
+        dark = Unreachable()
+        s1 = self._clock()
+        worker.beat(app, tenant_id=T, adapter=dark, now=NOW, send_clock=s1)
+        ids = [m[0] for m in made]
+        for notice, _, phones, _ in made:
+            self.assertEqual(self._notice_state(notice), "notice_active")
+            self.assertEqual(self._rows(notice), dict.fromkeys(phones,
+                                                               "queued"))
+        # The release's own order (oldest due first, then the notice): the
+        # outcomes are dealt in it, and the order seen is asserted below.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT d.notice_id::text FROM "
+                        "spine.delivery_projections d WHERE d.tenant_id = %s "
+                        "AND d.notice_id::text = ANY(%s) GROUP BY d.notice_id "
+                        "ORDER BY min(d.deferred_until) ASC NULLS FIRST, "
+                        "d.notice_id", (T, ids))
+            order = [n for (n,) in cur.fetchall()]
+        stops = {
+            "cap": (lambda: self._cap(1), self._restore_cap),
+            "platform": (lambda: self._global_freeze(True),
+                         lambda: self._global_freeze(False)),
+            "campus": (lambda: self._campus_freeze(True),
+                       lambda: self._campus_freeze(False)),
+        }
+        says = {"cap": CAP_MID_LOOP, "platform": FREEZE_MID_LOOP,
+                "campus": FREEZE_MID_LOOP, "sent": None}
+        dealt = dict(zip(order, ("cap", "platform", "campus", "sent",
+                                 "campus", "platform", "cap")))
+        plan = {n: stops[o] for n, o in dealt.items() if o != "sent"}
+        carrier = Carrier()
+        with self._a_stop_for_one_read(app, plan):
+            out = worker.beat(app, tenant_id=T, adapter=carrier, now=NOW,
+                              send_clock=s1)
+        released = [r for r in out["dispatch"]["released"]
+                    if r["notice_id"] in dealt]
+        seen = [dealt[r["notice_id"]] for r in released]
+        self.assertEqual(len(seen), 7, out["dispatch"])
+        self.assertEqual(
+            {(a, b) for i, a in enumerate(seen) for b in seen[i + 1:]
+             if a != b},
+            {(a, b) for a in says for b in says if a != b},
+            f"the pass did not meet every ordered pair: {seen}")
+        by_notice = {r["notice_id"]: r for r in released}
+        for notice, _, phones, _ in made:
+            outcome = dealt[notice]
+            with self.subTest(notice=order.index(notice), outcome=outcome):
+                said = says[outcome]
+                if said is None:
+                    self.assertNotIn("epoch_refused", by_notice[notice])
+                    self.assertEqual(self._sealed_refusals(notice), [])
+                    self._assert_signed_words_once(carrier, notice, phones)
+                    self.assertEqual(set(self._rows(notice).values()),
+                                     {"dispatched"})
+                    continue
+                self.assertEqual(by_notice[notice].get("epoch_refused"),
+                                 said)
+                self.assertEqual(self._sealed_refusals(notice), [said])
+                self.assertEqual(self._details(notice),
+                                 dict.fromkeys(phones,
+                                               f"release refused: {said}"))
+                self.assertEqual(self._received(carrier, phones),
+                                 {p: [] for p in phones})
+                self.assertEqual(self._rows(notice),
+                                 dict.fromkeys(phones, "queued"))
 
     # ═════════════════════════════════════════════════════════════════════
     # THE FENCE: one table over the epoch's own components
@@ -852,6 +1073,95 @@ class CapHoldsToTheWire(unittest.TestCase):
         self._assert_signed_words_once(carrier, notice, phones, tenant=T2,
                                        conn=self.conn2)
 
+    def _cap_version_down(self):
+        """The cap row deleted and re-seated ONE VERSION LOWER at the same
+        value (a re-insert sets the version; nothing bumps it)."""
+        value, version = self._cap_now()
+        with self.other.cursor() as cur:
+            cur.execute("DELETE FROM spine.send_policy WHERE "
+                        "policy_key = 'blast_radius_cap'")
+            cur.execute(
+                "INSERT INTO spine.send_policy (policy_key, value, version, "
+                "ratified_by, ratified_at) VALUES ('blast_radius_cap', "
+                "%s::jsonb, %s, %s, %s)",
+                (value, version - 1, self.saved_cap[2], self.saved_cap[3]))
+        self.assertEqual(self._cap_now(), (value, version - 1))
+
+    def _assert_cannot_go_down(self, table, where, args):
+        """A switch's version can never move down: its row cannot be
+        deleted (0083) and every write bumps it (0068), even one that names
+        a lower version."""
+        with self.other.cursor() as cur:
+            cur.execute(f"SELECT version FROM spine.{table} WHERE {where}",
+                        args)
+            (before,) = cur.fetchone()
+        with self.assertRaises(psycopg.Error):
+            with self.other.cursor() as cur:
+                cur.execute(f"DELETE FROM spine.{table} WHERE {where}", args)
+        try:
+            with self.other.cursor() as cur:
+                cur.execute(f"UPDATE spine.{table} SET version = 0 "
+                            f"WHERE {where}", args)
+        except psycopg.Error:
+            pass
+        with self.other.cursor() as cur:
+            cur.execute(f"SELECT version FROM spine.{table} WHERE {where}",
+                        args)
+            self.assertGreaterEqual(cur.fetchone()[0], before)
+
+    def test_t6_each_pinned_version_moved_either_way(self):
+        """C19 with C2: ONE ROW PER VERSION the claim pins (every `version`
+        in `current_epoch`'s answer, read from it, never retyped) and per
+        direction. Moved UP inside the fence window, each refuses. Moved
+        DOWN: the cap row re-seated one version lower at the same value
+        refuses (the fence compares the version for equality, so no order
+        can let a lower one through); a switch's version cannot move down at
+        all (its row is never deleted and every write bumps it), which the
+        row witnesses instead."""
+        self.addCleanup(self._campus_freeze, False)
+        probe, _, _, _ = self._notice(3)
+        self.addCleanup(self._withdraw, probe)
+        epoch = current_epoch(self.conn, tenant_id=T, notice_id=probe)
+
+        def versions(node, path=()):
+            for key, value in node.items():
+                if isinstance(value, dict):
+                    yield from versions(value, path + (key,))
+                elif key == "version":
+                    yield path + (key,)
+        self._campus_flip()   # the campus switch has a row to move
+        rows = {
+            ("policy_cap", "version"): {
+                "up": lambda: self._set_cap(self._cap_now()[0]),
+                "down": self._cap_version_down},
+            ("freeze_state", "global", "version"): {
+                "up": self._global_flip,
+                "down": ("send_policy", "policy_key = %s",
+                         ("global_send_freeze",))},
+            ("freeze_state", "tenant", "version"): {
+                "up": self._campus_flip,
+                "down": ("tenant_send_freeze", "tenant_id = %s", (T,))},
+        }
+        self.assertEqual(set(rows), set(versions(epoch)),
+                         "a pinned version has no row: decide it")
+        for path, moves in rows.items():
+            for direction, move in moves.items():
+                with self.subTest(pin="/".join(path), direction=direction):
+                    self._restore_cap()   # each row from the ratified cap
+                    if isinstance(move, tuple):
+                        self._assert_cannot_go_down(*move)
+                        continue
+                    # one version up first, so a lower one exists to seat
+                    self._set_cap(self._cap_now()[0])
+                    notice, _, phones, _ = self._notice(3)
+                    outbox = self._outbox(notice)
+                    carrier = Carrier()
+                    with self._at_the_recompute(notice, move):
+                        with self.assertRaises(EpochStale) as caught:
+                            self._send(outbox, carrier)
+                    self._assert_refused_at_the_fence(outbox, notice, phones,
+                                                      carrier, caught)
+
     # ═════════════════════════════════════════════════════════════════════
     # THE HAND-OVER: after the fence, row by row
     # ═════════════════════════════════════════════════════════════════════
@@ -984,6 +1294,162 @@ class CapHoldsToTheWire(unittest.TestCase):
         card, notice, delivery = self._forged("not-a-uuid")
         self._hand_over(card, notice, delivery)
         self.assertEqual(self._row_state(delivery), "sending")
+
+    # ── the hand-over's one answer (round two) ───────────────────────────
+    def _queued_row(self):
+        """A notice approved for three people and one row of it `queued`
+        (seated as `test_console_freeze.py` seats its row): the hand-over's
+        own move is driven on it."""
+        notice, card, phones, refs = self._notice(3)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, "
+                "notice_id, recipient_ref, channel, state, endpoint) VALUES "
+                "(%s,%s,%s,'sms','queued',%s) RETURNING delivery_id::text",
+                (T, notice, refs[0], phones[0]))
+            return card, notice, cur.fetchone()[0]
+
+    def _seat_state(self, notice, state):
+        """The notice put in `state`; a notice in flight carries the clock
+        its schema demands of it (`expiry_in_flight`), a week ahead."""
+        with self.other.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = %s, expiry = CASE "
+                        "WHEN %s IN ('dispatching','notice_active') THEN "
+                        "COALESCE(expiry, clock_timestamp() + interval "
+                        "'7 days') ELSE expiry END WHERE tenant_id = %s AND "
+                        "notice_id = %s", (state, state, T, notice))
+            self.assertEqual(cur.rowcount, 1)
+
+    def _expire(self, notice):
+        """Its approver's clock reaches the database's: the expiry put a
+        minute behind `clock_timestamp()`, never waited for."""
+        with self.other.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
+                        "- interval '1 minute' WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T, notice))
+            self.assertEqual(cur.rowcount, 1)
+
+    def _stop_ways(self):
+        """Every way each of the hand-over's stops is made to refuse, as
+        `(kind, put, lift)`, each taking the notice. A stop that can move
+        while the hand-over holds the notice's parent lock (the switches,
+        the cap) stands for its ONE read only (`_a_stop_for_one_read`); a
+        notice's end cannot (the end takes that lock), so it is seated
+        before the move and stands."""
+        def one_read(put, lift):
+            return ("one read", lambda n: put(), lambda n: lift())
+
+        def before(seat):
+            return ("before", seat, None)
+        return {
+            "notice_open": [
+                ("its expiry reached the database's clock",
+                 before(self._expire)),
+                *[(f"ended {s.value}",
+                   before(lambda n, s=s: self._seat_state(n, s.value)))
+                  for s in sorted(NOTICE_TERMINAL, key=lambda s: s.value)]],
+            "unfrozen": [
+                ("the platform switch thrown",
+                 one_read(lambda: self._global_freeze(True),
+                          lambda: self._global_freeze(False))),
+                ("the campus switch thrown",
+                 one_read(lambda: self._campus_freeze(True),
+                          lambda: self._campus_freeze(False)))],
+            "cap_admits": [
+                ("lowered one below the audience",
+                 one_read(lambda: self._cap(2), self._restore_cap)),
+                ("missing", one_read(lambda: self._replace_cap(None),
+                                     self._restore_cap)),
+                ("one and a half",
+                 one_read(lambda: self._replace_cap(json.dumps({"cap": 1.5})),
+                          self._restore_cap))],
+        }
+
+    def _refused_by(self, ways, said):
+        """Drive one hand-over with every way in `ways` refusing at once:
+        it raises `said` exactly, the row stays `queued` with no attempt
+        counted and nothing sealed for it; where every stop stood for one
+        read only, the same row then moves (nothing stale is left)."""
+        card, notice, row = self._queued_row()
+        for kind, put, _ in ways:
+            if kind == "before":
+                put(notice)
+        reads = [(put, lift) for kind, put, lift in ways
+                 if kind == "one read"]
+        plan = ({notice: (lambda: [p(notice) for p, _ in reads],
+                          lambda: [lift(notice) for _, lift in reads])}
+                if reads else {})
+        with self._a_stop_for_one_read(self.conn, plan):
+            with self.assertRaises(EpochStale) as caught:
+                self._hand_over(card, notice, row)
+        self.assertEqual(str(caught.exception), said)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, attempt_count FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s AND "
+                        "delivery_id = %s", (T, row))
+            self.assertEqual(cur.fetchone(), ("queued", 0))
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND literal = 'delivery.state_changed'"
+                        " AND payload->>'delivery_id' = %s", (T, row))
+            self.assertEqual(cur.fetchone()[0], 0)
+        if len(reads) == len(ways):
+            self._hand_over(card, notice, row)
+            self.assertEqual(self._row_state(row), "sending")
+
+    def test_h5_the_hand_over_names_the_stop_its_one_answer_refused(self):
+        """C15, C16: ONE ROW PER WAY each of the hand-over's stops refuses
+        (`send.HANDOFF_STOPS`, read off the module: the notice's turn, the
+        freeze legs, the cap), each standing for the hand-over's one read and
+        lifted before anything later: the refusal names that stop's sentence
+        exactly, and once lifted the same row moves. Then EVERY PAIR of
+        different stops refusing at once: the refusal names the first in the
+        claimed order (an ended notice over a freeze or the cap, a freeze
+        over the cap), so the cap's promise to resume is never said over a
+        notice whose end withdraws its rows. And the control: nothing
+        refuses, the row moves."""
+        self.addCleanup(self._global_freeze, False)
+        self.addCleanup(self._campus_freeze, False)
+        declared = [stop for stop, _ in send_mod.HANDOFF_STOPS]
+        self.assertEqual(set(declared), set(STOP_SAYS),
+                         "a stop of the hand-over has no claimed sentence")
+        self.assertEqual(tuple(declared), STOP_ORDER)
+        ways = self._stop_ways()
+        self.assertEqual(set(ways), set(declared),
+                         "a stop of the hand-over has no way to move")
+        card, notice, row = self._queued_row()
+        self._hand_over(card, notice, row)
+        self.assertEqual(self._row_state(row), "sending", "the control")
+        for stop in declared:
+            for how, way in ways[stop]:
+                with self.subTest(stop=stop, how=how):
+                    self._refused_by([way], STOP_SAYS[stop])
+        for i, first in enumerate(STOP_ORDER):
+            for second in STOP_ORDER[i + 1:]:
+                for a, b in ((first, second), (second, first)):
+                    with self.subTest(pair=(a, b)):
+                        self._refused_by([ways[a][0][1], ways[b][0][1]],
+                                         STOP_SAYS[first])
+
+    def test_h6_the_cap_names_itself_in_every_state_of_the_notice(self):
+        """C17: over EVERY state of the notice (`statespec.model.Notice`,
+        imported), the cap lowered for the hand-over's one read: where the
+        notice's turn is open (its state not in `NOTICE_TERMINAL`) the
+        refusal is the cap's own sentence, never the freeze's; where it has
+        ended, its end's."""
+        for state in Notice:
+            with self.subTest(state=state.value):
+                card, notice, row = self._queued_row()
+                if state.value != self._notice_state(notice):
+                    self._seat_state(notice, state.value)
+                plan = {notice: (lambda: self._cap(2), self._restore_cap)}
+                with self._a_stop_for_one_read(self.conn, plan):
+                    with self.assertRaises(EpochStale) as caught:
+                        self._hand_over(card, notice, row)
+                self.assertEqual(
+                    str(caught.exception),
+                    FREEZE_MID_LOOP if state in NOTICE_TERMINAL
+                    else CAP_MID_LOOP)
+                self.assertEqual(self._row_state(row), "queued")
 
     # ═════════════════════════════════════════════════════════════════════
     # A CONFESSION: the same cap, at the fence and at the hand-over
