@@ -94,6 +94,16 @@ READ_ROLE, READ_PASSWORD = "spine_walk_reader", "walk-read-login"
 #: The standing safety line, the register's line 12 (the carrying SMS's
 #: first sentence, "after the safety line").
 SAFETY_LINE = "If this is an emergency, call 911 or campus safety now."
+#: The refused page's title and its one sentence (#812): the walk's copies
+#: of `api/receipt_door.py` TITLE and REFUSED, which that file
+#: (`receipt_door.py:32-33`) calls "the hand's words under ruling 100".
+#: They are neither seated nor drafts; a change of either fails step R1
+#: until the copy is changed with it. (`REFUSED` above is a person the
+#: carrier refuses, not this sentence.)
+REFUSAL_TITLE = "Report status"
+REFUSAL = ("This link does not open a report here. Check that the whole link "
+           "was copied. To tell the campus about a problem, make a new "
+           "report.")
 #: The register's §3 table, lines 51 and 53, slots unfilled.
 SEATED_ROUTED = "Your report about {place} has been given to {owner role}."
 SEATED_CLOSED_VERIFIED = "Your report about {place} is closed. The fix held."
@@ -201,82 +211,574 @@ def _scan(text):
     return "".join(code), lits
 
 
-def screen_calls(text):
-    """What a screen's source CALLS: [(method, url template)], read from its
-    code with comments removed. A literal is a call only where it is one:
-    the first argument of `fetch(`, `fetch(\\n` or of a function of the file
-    that itself fetches its `url` parameter (its method read from that
-    fetch); a `url={...}` prop passed to such a function's caller; an
-    `href={...}` link (GET); or a literal assigned to a name the file then
-    fetches. A fetch's method is its options' `method: '...'`, else GET.
-    Anything else (a literal in a comment, a constant never fetched) is no
-    call."""
-    code, lits = _scan(text)
+_NAME = r"[A-Za-z_$][\w$]*"
+#: Words that are followed by `(` without being a call.
+_NOT_CALLS = {"if", "for", "while", "switch", "catch", "function", "return",
+              "typeof", "await", "new", "void", "in", "of", "do", "else",
+              "with", "yield", "delete", "case", "throw", "import", "export"}
+#: A line that ends on one of these goes on to the next (no statement ends).
+_GOES_ON = set("+-*/%&|^!?:=<>,.(")
+#: A line that starts with one of these goes on from the line before.
+_GOES_ON_FROM = set(".?:+-*/%&|^=<>,")
 
-    def method_after(at):
-        """The method of the fetch whose first argument ends at `at`."""
-        depth, j = 0, at
-        while j < len(code):
-            ch = code[j]
+
+class _Source:
+    """One screen's source read as code (#812): its comments blanked
+    (`_scan`), its literals, the same text with each literal's contents
+    blanked too (a bracket inside a literal is no bracket), the match of
+    every bracket, the functions it defines and every name it binds with
+    the region where that binding holds. `sound` is False when its
+    brackets do not pair: such a source is not read at all."""
+
+    def __init__(self, text):
+        self.code, lits = _scan(text)
+        self.lits = {a: (b, v) for a, b, v in lits}
+        self.ends = {b: a for a, b, _v in lits}
+        bare = list(self.code)
+        for a, b, _v in lits:
+            for k in range(a + 1, b - 1):
+                if bare[k] not in "\r\n":
+                    bare[k] = " "
+        self.bare = "".join(bare)
+        self.n = len(self.bare)
+        self.match, self.blocks, stack, self.sound = {}, [], [], True
+        for i, ch in enumerate(self.bare):
             if ch in "([{":
-                depth += 1
+                stack.append(i)
             elif ch in ")]}":
-                if depth == 0:
-                    break
-                depth -= 1
-            j += 1
-        m = re.search(r"method\s*:\s*['\"]([A-Z]+)['\"]", code[at:j])
-        return m.group(1) if m else "GET"
+                if not stack or self.bare[stack[-1]] + ch not in ("()", "[]",
+                                                                  "{}"):
+                    self.sound = False
+                    return
+                j = stack.pop()
+                self.match[i], self.match[j] = j, i
+                if ch == "}":
+                    self.blocks.append((j, i))
+        if stack:
+            self.sound = False
+            return
+        self.functions, self.bindings = [], []
+        self._functions()
+        self._declarations()
+        self._imports()
 
-    # functions of the file that fetch their own `url` parameter
+    # ── reading the code ────────────────────────────────────────────────
+    def ws(self, i):
+        while i < self.n and self.bare[i] in " \t\r\n":
+            i += 1
+        return i
+
+    def ws_back(self, i):
+        while i >= 0 and self.bare[i] in " \t\r\n":
+            i -= 1
+        return i
+
+    def strip(self, a, b):
+        a = self.ws(a)
+        while b > a and self.bare[b - 1] in " \t\r\n":
+            b -= 1
+        return a, b
+
+    def split(self, a, b):
+        """The comma-separated parts of `bare[a:b]` at its own depth,
+        stripped; a trailing empty part dropped."""
+        parts, k, start = [], a, a
+        while k < b:
+            ch = self.bare[k]
+            if ch in "([{":
+                k = self.match[k]
+            elif ch == ",":
+                parts.append(self.strip(start, k))
+                start = k + 1
+            k += 1
+        last = self.strip(start, b)
+        if last[0] < last[1] or parts:
+            parts.append(last)
+        if parts and parts[-1][0] == parts[-1][1]:
+            parts.pop()
+        return parts
+
+    def literal(self, a, b):
+        """The value of the literal that is the whole of `[a, b)`, or None."""
+        a, b = self.strip(a, b)
+        got = self.lits.get(a)
+        return got[1] if got and got[0] == b else None
+
+    def name(self, a, b):
+        a, b = self.strip(a, b)
+        return self.bare[a:b] if re.fullmatch(_NAME, self.bare[a:b]) else None
+
+    def block_of(self, p):
+        """The innermost `{...}` holding `p`, or the whole source."""
+        best = (0, self.n)
+        for a, b in self.blocks:
+            if a < p < b and b - a < best[1] - best[0]:
+                best = (a, b)
+        return best
+
+    def expression_end(self, j):
+        """Where the expression starting at `j` ends: a closing bracket, a
+        comma or semicolon at its own depth, or a line end after which no
+        operator carries it on."""
+        k = j
+        while k < self.n:
+            ch = self.bare[k]
+            if ch in "([{":
+                k = self.match[k] + 1
+                continue
+            if ch in ")]},;":
+                return k
+            if ch == "\n":
+                before, after = self.ws_back(k - 1), self.ws(k)
+                if (after >= self.n or before < j or (
+                        self.bare[before] not in _GOES_ON
+                        and self.bare[after] not in _GOES_ON_FROM)):
+                    return k
+            k += 1
+        return self.n
+
+    def pattern(self, a, b):
+        """The names a binding pattern or parameter `[a, b)` binds (its
+        type annotation and default value bind nothing)."""
+        a, b = self.strip(a, b)
+        if a >= b:
+            return []
+        if self.bare.startswith("...", a):
+            a = self.ws(a + 3)
+        if self.bare[a] in "{[":
+            close = self.match[a]
+            names = []
+            for x, y in self.split(a + 1, close):
+                if self.bare[a] == "{":
+                    k = x
+                    while k < y and self.bare[k] not in ":=":
+                        if self.bare[k] in "([{":
+                            k = self.match[k]
+                        k += 1
+                    if k < y and self.bare[k] == ":":
+                        names += self.pattern(k + 1, y)
+                        continue
+                names += self.pattern(x, y)
+            return names
+        m = re.match(_NAME, self.bare[a:b])
+        return [m.group(0)] if m and m.group(0) != "this" else []
+
+    def bind(self, name, kind, region, at, **more):
+        self.bindings.append(dict(name=name, kind=kind, region=region, at=at,
+                                  **more))
+
+    def _functions(self):
+        """Every function: `function name(...)` with its body, and every
+        arrow, with its parameters and the region they hold in."""
+        for m in re.finditer(rf"\bfunction\b\s*\*?\s*({_NAME})?\s*"
+                             r"(?:<[^<>(){}]*>)?\s*\(", self.bare):
+            opened = m.end() - 1
+            closed = self.match[opened]
+            j = self.ws(closed + 1)
+            if self.bare[j:j + 1] == ":":
+                j = self.ws(j + 1)
+                if self.bare[j:j + 1] == "{":
+                    j = self.ws(self.match[j] + 1)
+                else:
+                    while j < self.n and self.bare[j] != "{":
+                        if self.bare[j] in "([":
+                            j = self.match[j]
+                        j += 1
+            if self.bare[j:j + 1] != "{":
+                continue
+            f = dict(name=m.group(1), at=m.start(), params=(opened, closed),
+                     body=(j, self.match[j]), region=(opened, self.match[j]))
+            self.functions.append(f)
+            if f["name"]:
+                self.bind(f["name"], "function", self.block_of(m.start()),
+                          m.start(), function=f)
+        for m in re.finditer(r"=>", self.bare):
+            k = self.ws_back(m.start() - 1)
+            params = None
+            if self.bare[k] == ")":
+                params = (self.match[k], k)
+            elif re.match(r"[\w$]", self.bare[k]):
+                s = k
+                while s > 0 and re.match(r"[\w$]", self.bare[s - 1]):
+                    s -= 1
+                colon = self.ws_back(s - 1)
+                if self.bare[colon] == ":":     # `(...): Type =>`
+                    close = self.ws_back(colon - 1)
+                    if self.bare[close] == ")":
+                        params = (self.match[close], close)
+                if params is None:
+                    params = (s - 1, k + 1)
+            if params is None:
+                continue
+            j = self.ws(m.end())
+            end = (self.match[j] if self.bare[j:j + 1] == "{"
+                   else self.expression_end(j))
+            self.functions.append(dict(name=None, at=params[0], params=params,
+                                       body=(j, end), region=(params[0], end)))
+        for f in self.functions:
+            a, b = f["params"]
+            f["first"] = None
+            for i, (x, y) in enumerate(self.split(a + 1, b)):
+                for name in self.pattern(x, y):
+                    self.bind(name, "param", f["region"], x, function=f)
+                if i == 0:
+                    f["first"] = self.bare[x:y]
+
+    def _declarations(self):
+        """`const`, `let` and `var`: what each binds, where; a `const`
+        bound to a literal, or to a ternary of two literals, keeps them."""
+        for m in re.finditer(r"\b(const|let|var)\s+", self.bare):
+            j, kind = m.end(), m.group(1)
+            region = self.block_of(m.start())
+            if self.bare[j:j + 1] in ("{", "["):
+                for name in self.pattern(j, self.match[j] + 1):
+                    self.bind(name, "pattern", region, m.start())
+                continue
+            got = re.match(_NAME, self.bare[j:])
+            if not got:
+                continue
+            k = self.ws(j + got.end())
+            if self.bare[k:k + 1] == ":":           # a type annotation
+                while k < self.n and self.bare[k] not in "=;\n":
+                    if self.bare[k] in "([{":
+                        k = self.match[k]
+                    k += 1
+            if (self.bare[k:k + 1] != "=" or self.bare[k + 1:k + 2] in
+                    ("=", ">")):
+                self.bind(got.group(0), kind, region, m.start())
+                continue
+            start = self.ws(k + 1)
+            end = self.expression_end(start)
+            self.bind(got.group(0), kind, region, m.start(),
+                      init=(start, end),
+                      values=self._literals(start, end) if kind == "const"
+                      else None,
+                      hook=bool(re.fullmatch(r"useConsoleRead\(\s*\)",
+                                             self.code[start:end].strip())))
+
+    def _literals(self, a, b):
+        """[value] of a literal that is the whole of `[a, b)`, or the two
+        values of `cond ? literal : literal`; else None."""
+        one = self.literal(a, b)
+        if one is not None:
+            return [one]
+        a, b = self.strip(a, b)
+        second = self.ends.get(b)
+        if second is None:
+            return None
+        colon = self.ws_back(second - 1)
+        if self.bare[colon] != ":":
+            return None
+        first_end = self.ws_back(colon - 1) + 1
+        first = self.ends.get(first_end)
+        if first is None:
+            return None
+        ask = self.ws_back(first - 1)
+        if self.bare[ask] != "?" or ask <= a:
+            return None
+        k = a
+        while k < ask:                  # the condition holds no `?` or `:`
+            if self.bare[k] in "([{":
+                k = self.match[k]
+            elif self.bare[k] in "?:":
+                return None
+            k += 1
+        return [self.lits[first][1], self.lits[second][1]]
+
+    def _imports(self):
+        for m in re.finditer(r"(?m)^import\b(?!\s*\()([^;]*?)\bfrom\b",
+                             self.bare):
+            words = re.findall(_NAME, m.group(1))
+            for i, w in enumerate(words):
+                if w in ("type", "as") or (i + 1 < len(words)
+                                           and words[i + 1] == "as"):
+                    continue
+                self.bind(w, "import", (0, self.n), m.start())
+
+    # ── what a name is, where it is read ────────────────────────────────
+    def resolve(self, name, p):
+        """The binding `name` reads at `p`: the one whose region is the
+        innermost holding `p`; None when nothing in the file binds it."""
+        best = None
+        for b in self.bindings:
+            a, z = b["region"]
+            if b["name"] == name and a <= p <= z and (
+                    best is None or z - a < best["region"][1]
+                    - best["region"][0]):
+                best = b
+        return best
+
+    def function_at(self, p):
+        best = None
+        for f in self.functions:
+            a, z = f["region"]
+            if a <= p <= z and (best is None or z - a < best["region"][1]
+                                - best["region"][0]):
+                best = f
+        return best
+
+    def calls(self, a=0, b=None):
+        """Every call `name(...)` in `[a, b)` that is not a method of
+        another value nor a function's own name: (name, where, its
+        arguments)."""
+        if not hasattr(self, "_calls"):
+            self._calls = []
+            for m in re.finditer(rf"(?<![\w$.])({_NAME})\s*\(", self.bare):
+                if m.group(1) in _NOT_CALLS or re.search(
+                        r"\bfunction\s*\*?\s*$", self.bare[max(0, m.start() - 30):m.start()]):
+                    continue
+                opened = m.end() - 1
+                self._calls.append((m.group(1), m.start(), self.split(
+                    opened + 1, self.match[opened])))
+        b = self.n if b is None else b
+        return [c for c in self._calls if a <= c[1] < b]
+
+    def method(self, args):
+        """A fetch's method: from a literal options object passed directly
+        as its second argument, its own top-level `method:`; none passed,
+        GET; anything else, None (unknown)."""
+        if len(args) == 1:
+            return "GET"
+        if len(args) != 2:
+            return None
+        a, b = args[1]
+        if self.bare[a] != "{" or self.match[a] != b - 1:
+            return None
+        found, spread = None, False
+        for x, y in self.split(a + 1, b - 1):
+            if self.bare.startswith("...", x):
+                spread = True
+                continue
+            key = re.match(r"""(?:method|'method'|"method")\s*(:)?""",
+                           self.code[x:y])
+            if not key or not re.fullmatch(r"""(?:method|'method'|"method")"""
+                                           r"""\s*(?::.*)?""", self.code[x:y],
+                                           re.S):
+                continue
+            if found is not None or not key.group(1):
+                return None
+            value = self.literal(x + key.end(), y)
+            if value is None or not re.fullmatch(r"[A-Z]+", value):
+                return None
+            found = value
+        if found:
+            return found
+        return None if spread else "GET"
+
+    def fetches(self, name, binding, a, b):
+        """The methods of every `fetch(name, ...)` in `[a, b)` whose
+        `name` reads `binding`, with the function it sits in."""
+        out = []
+        for callee, at, args in self.calls(a, b):
+            if (callee == "fetch" and args and self.resolve("fetch", at) is None
+                    and self.name(*args[0]) == name
+                    and self.resolve(name, args[0][0]) is binding):
+                out.append((self.method(args), self.function_at(at)))
+        return out
+
+
+def screen_calls(text):
+    """What a screen's source CALLS: [(method, url template)], read narrow
+    from its code with comments removed (#812). A literal is a call only in
+    one of these forms; anything else, and anything that cannot be read
+    with certainty, is no call:
+    - the whole first argument of `fetch(` (that exact name, a function
+      the file does not bind);
+    - the whole first argument of a read hook (`const NAME =
+      useConsoleRead()`, `web/src/console/session.ts`, ruling 213, #534:
+      GET) or of a helper, where that name is that binding at the call;
+    - a helper is a `function` of the file whose first parameter is `url`
+      and whose own body (brace-matched, not a nested function's) passes
+      that `url` to exactly one fetch: its method is that fetch's;
+    - a literal bound by `const NAME =` (or the two literals of a ternary
+      bound so), where that same binding (its scope, nested functions
+      included, unless a nested parameter or binding of the name shadows
+      it) is the whole first argument of a fetch, a read hook or a helper;
+    - `url={literal}` on an element whose name is a `function` component of
+      the file whose body, nested functions included, passes its own `url`
+      prop to a fetch or a helper: that fetch's or helper's method;
+    - `href={literal}` on an `<a>` element: GET.
+    A fetch's method is read only from a literal options object passed
+    directly as its second argument, from that object's own top-level
+    `method:`; no options is GET; anything else (a name, a call, a spread
+    without its own `method:`) is unknown, and the literal is no call."""
+    src = _Source(text)
+    if not src.sound:
+        return []
+
+    def values(arg):
+        """The literal values an argument passes: itself, or the literals
+        of the `const` its name reads there."""
+        one = src.literal(*arg)
+        if one is not None:
+            return [one]
+        name = src.name(*arg)
+        bound = src.resolve(name, arg[0]) if name else None
+        return bound.get("values") if bound and bound["kind"] == "const" \
+            else None
+
     helpers = {}
-    for m in re.finditer(r"function\s+(\w+)\s*\(\s*url\b", code):
-        body = code[m.end():m.end() + 1500]
-        f = re.search(r"fetch\(\s*url\s*,", body)
-        if f:
-            helpers[m.group(1)] = method_after(m.end() + f.end())
-        elif re.search(r"fetch\(\s*url\s*\)", body):
-            helpers[m.group(1)] = "GET"
-    prop_method = None
-    for name, method in helpers.items():
-        if re.search(rf"\b{name}\(\s*url\b", code):
-            prop_method = method
-    # A name the file binds to the console's read hook
-    # (`web/src/console/session.ts::useConsoleRead`, ruling 213, #534) is a
-    # fetch of its one argument, GET: since every console read needs the
-    # seat, each screen's reads go through it so a 401 ends the session.
-    reads = {m.group(1) for m in re.finditer(
-        r"\bconst\s+(\w+)\s*=\s*useConsoleRead\(\s*\)", code)}
-    fetching = "|".join(["fetch", *sorted(reads)])
-    fetched_names = {}
-    for m in re.finditer(rf"\b(?:{fetching})\(\s*([A-Za-z_]\w*)\s*([,)])",
-                         code):
-        fetched_names[m.group(1)] = (method_after(m.end() - 1)
-                                     if m.group(2) == "," else "GET")
-    calls = []
-    for start, end, value in lits:
-        if not value.startswith("/"):
+    for f in src.functions:
+        if not f["name"] or f["first"] is None or not re.fullmatch(
+                r"url\s*(?::.*)?", f["first"], re.S):
             continue
-        before = code[:start].rstrip()
-        method = None
-        if before.endswith("fetch("):
-            method = method_after(end)
-        elif m := re.search(r"\b(\w+)\($", before):
-            method = "GET" if m.group(1) in reads else helpers.get(m.group(1))
-        elif before.endswith("url={") and prop_method:
-            method = prop_method
-        elif before.endswith("href={"):
-            method = "GET"
-        else:
-            # the nearest assignment before it, within the same statement
-            found = list(re.finditer(r"\b(?:const|let|var)\s+(\w+)\s*=",
-                                     before))
-            if found and len(before) - found[-1].end() < 300 and \
-                    found[-1].group(1) in fetched_names:
-                method = fetched_names[found[-1].group(1)]
-        if method:
-            calls.append((method, value.split("?")[0]))
-    return calls
+        param = src.resolve("url", f["params"][0] + 1)
+        if param is None or param.get("function") is not f:
+            continue
+        got = src.fetches("url", param, *f["body"])
+        if len(got) == 1 and got[0][1] is f and got[0][0]:
+            helpers[id(f)] = got[0][0]
+
+    def sends(callee, at):
+        """The method a call of `callee` at `at` sends its first argument
+        with: a fetch's (None until its options are read), GET for a read
+        hook, a helper's; False when it is no fetching call."""
+        bound = src.resolve(callee, at)
+        if callee == "fetch" and bound is None:
+            return None
+        if bound and bound["kind"] == "const" and bound.get("hook"):
+            return "GET"
+        if bound and bound["kind"] == "function" and \
+                id(bound["function"]) in helpers:
+            return helpers[id(bound["function"])]
+        return False
+
+    calls = []
+    for callee, at, args in src.calls():
+        if not args:
+            continue
+        method = sends(callee, at)
+        if method is None:
+            method = src.method(args)
+        if not method:
+            continue
+        for value in values(args[0]) or ():
+            calls.append((method, value))
+
+    components = {}
+    for f in src.functions:
+        if not f["name"]:
+            continue
+        prop = src.resolve("url", f["params"][0] + 1)
+        if prop is None or prop.get("function") is not f or \
+                prop["kind"] != "param":
+            continue
+        methods = []
+        for callee, at, args in src.calls(*f["body"]):
+            if args and src.name(*args[0]) == "url" and \
+                    src.resolve("url", args[0][0]) is prop:
+                method = sends(callee, at)
+                if method is None:
+                    method = src.method(args)
+                if method:
+                    methods.append(method)
+        components[id(f)] = methods
+
+    for m in re.finditer(r"(?<=\s)(url|href)\s*=\s*\{", src.bare):
+        opened = m.end() - 1
+        value = src.literal(opened + 1, src.match[opened])
+        if value is None:
+            continue
+        k, element = m.start() - 1, None
+        while k >= 0:
+            ch = src.bare[k]
+            if ch in ")]}":
+                k = src.match[k] - 1
+                continue
+            if ch == ">":
+                break
+            if ch == "<":
+                element = re.match(_NAME, src.bare[k + 1:])
+                break
+            k -= 1
+        if element is None:
+            continue
+        if m.group(1) == "href":
+            if element.group(0) == "a":
+                calls.append(("GET", value))
+            continue
+        bound = src.resolve(element.group(0), k)
+        if bound and bound["kind"] == "function":
+            calls += [(method, value)
+                      for method in components.get(id(bound["function"]), ())]
+    return [(method, value.split("?")[0]) for method, value in calls
+            if value.startswith("/")]
+
+
+def route_literals(text):
+    """Every literal of a source, read WIDE (#812): comments removed, a
+    template's `${...}` as `{}`, and literals joined by `+` joined, any
+    operand that is not a literal standing as `{}`; each value with its
+    query cut off. The two checks that would err quietly if the narrow
+    read missed a route read this: what a screen names, called or not."""
+    src = _Source(text)
+    bare, lits = src.bare, src.lits
+
+    def operand_start(q):
+        k = q
+        while k >= 0:
+            ch = bare[k]
+            if ch in ")]" and k in src.match:
+                k = src.match[k] - 1
+            elif re.match(r"[\w$.?]", ch):
+                k -= 1
+            else:
+                break
+        return k + 1 if k < q else None
+
+    def operand_end(q):
+        k = q
+        while k < src.n:
+            ch = bare[k]
+            if ch in "([" and k in src.match:
+                k = src.match[k] + 1
+            elif re.match(r"[\w$.?]", ch):
+                k += 1
+            else:
+                break
+        return k if k > q else None
+
+    out, joined = [], set()
+    for a in sorted(lits):
+        if a in joined:
+            continue
+        pieces, k = [lits[a][1]], a
+        while True:                                 # leftwards
+            p = src.ws_back(k - 1)
+            if p < 1 or bare[p] != "+" or bare[p - 1] == "+":
+                break
+            q = src.ws_back(p - 1)
+            if q < 0:
+                break
+            if q + 1 in src.ends:
+                k = src.ends[q + 1]
+                joined.add(k)
+                pieces.insert(0, lits[k][1])
+                continue
+            start = operand_start(q)
+            if start is None:
+                break
+            pieces.insert(0, "{}")
+            k = start
+        k = lits[a][0]
+        while True:                                 # rightwards
+            p = src.ws(k)
+            if p >= src.n or bare[p] != "+" or bare[p + 1:p + 2] in ("+",
+                                                                   "="):
+                break
+            q = src.ws(p + 1)
+            if q in lits:
+                joined.add(q)
+                pieces.append(lits[q][1])
+                k = lits[q][0]
+                continue
+            end = operand_end(q)
+            if end is None:
+                break
+            pieces.append("{}")
+            k = end
+        out.append("".join(pieces).split("?")[0])
+    return out
 
 
 def route_of(method, template, app):

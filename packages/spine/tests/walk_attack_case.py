@@ -44,8 +44,9 @@ the loader collects these classes and never a second copy of the walk.
 share. The attack was one module of 106 tests that ran about 29 minutes, and
 both hosted runners deal whole modules: it filled one suite job past its
 30-minute limit and one oracle shard past its 1,800-second cap. Its classes
-now sit in 10 modules, `test_completion_walk_attack.py` and
-`test_completion_walk_attack_b.py` to `_j.py`, moved unchanged.
+now sit in 11 modules, `test_completion_walk_attack.py` and
+`test_completion_walk_attack_b.py` to `_j.py`, moved unchanged, and `_k.py`,
+added by #812's cure of rows R1 and 0s.
 """
 import base64
 import contextlib

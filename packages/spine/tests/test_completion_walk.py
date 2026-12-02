@@ -43,8 +43,8 @@ shown, it compares it with words the walk holds (`walk_case`: the
 founder's register for seated words, the walk's copy for a draft), never
 with the product's own constant.
 
-**THE ATTACK.** `test_completion_walk_attack*.py` (ten modules, their shared
-pieces in `walk_attack_case.py`) run this whole walk on a broken product,
+**THE ATTACK.** `test_completion_walk_attack*.py` (eleven modules, their
+shared pieces in `walk_attack_case.py`) run this whole walk on a broken product,
 one break per step, and assert each broken step prints FAILED; a step they
 cannot break would print CANNOT FAIL (none does today).
 
@@ -326,6 +326,70 @@ def _chain(exc):
     return seen
 
 
+def refusal_faults(r, nowhere=None, hers=None):
+    """What a stranger's refusal shows that the walk does not hold (#812):
+    [] when it is the one refused page. With no `nowhere`, `r` is held to
+    the walk's own words: status 404; every text node of the page, in
+    order, in any element (its title included), whitespace-only nodes
+    dropped and none joined, is the walk's list (its title, the safety
+    line, its title, the refusal, the DRAFT mark); and none of `hers`
+    ({what: value}) is in its bytes, in its bytes with character
+    references decoded (attribute values and comments included) or
+    percent-decoded, or in its response headers: whole (case and
+    separators aside) or in part (for a value of one word, any eight of its
+    letters and digits in a row; for a phrase, any two of its words in a
+    row). A fault names what leaked and where, never the value. With
+    `nowhere`, `r` is held to that refusal: its status, its bytes and its
+    headers, each the same."""
+    import html as markup
+    from urllib.parse import unquote
+    if nowhere is not None:
+        return [what for what, got, want in (
+            ("its status", r.status_code, nowhere.status_code),
+            ("its bytes", r.text, nowhere.text),
+            ("its headers", dict(r.headers), dict(nowhere.headers)))
+            if got != want]
+    faults = [] if r.status_code == 404 else [f"status {r.status_code}"]
+
+    class Nodes(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.texts = []
+
+        def handle_data(self, data):
+            if data.strip():
+                self.texts.append(data)
+    nodes = Nodes()
+    nodes.feed(r.text)
+    nodes.close()
+    own = [case.REFUSAL_TITLE, case.SAFETY_LINE, case.REFUSAL_TITLE,
+           case.REFUSAL, case.RIDE_BACK_MARK]
+    if nodes.texts != own:
+        faults.append(f"its text nodes are not the walk's own words: "
+                      f"{nodes.texts!r}")
+
+    def flat(text):
+        return re.sub(r"[^0-9a-z]", "", text.casefold())
+    decoded = markup.unescape(r.text)
+    where = {"the page": " ".join(flat(t) for t in (
+                 r.text, decoded, unquote(decoded))),
+             "its headers": flat(" ".join(
+                 f"{k} {v} {unquote(v)}" for k, v in r.headers.items()))}
+    for what, value in (hers or {}).items():
+        words = re.findall(r"[0-9a-z]+", str(value).casefold())
+        whole = "".join(words)
+        if len(words) > 1 and " " in str(value).strip():
+            parts = {a + b for a, b in zip(words, words[1:])}
+        else:
+            parts = {whole[i:i + 8] for i in range(max(len(whole) - 7, 1))}
+        for place, text in where.items():
+            if whole and whole in text:
+                faults.append(f"her {what}, whole, in {place}")
+            elif any(p in text for p in parts):
+                faults.append(f"her {what}, in part, in {place}")
+    return faults
+
+
 class Unbuilt(AssertionError):
     """The one failure a NOT BUILT step's mark owns: its promise."""
 
@@ -345,14 +409,22 @@ STEPS = {
         "campus and whoami names her"),
     "test_01_the_screens_the_result_names_are_the_ones_on_main": (
         "0s", "the screens the result names exist under web/src, and each "
-        "CALLS (parsed from its code, comments removed: a fetch, a fetching "
-        "helper, a form's url, a link) the method and route its step acts "
-        "through, which the running app's own route matching takes; no "
-        "named screen calls a route the app does not take; the API-served "
-        "pages are routes of the app; the acts the result calls screenless "
-        "are called by no file under web/src. Whether a screen's button "
-        "reaches that call is not read (no browser): that is each screen's "
-        "keyboard row, NOT PROVED"),
+        "CALLS the method and route its step acts through, which the "
+        "running app's own route matching takes: a call read narrow from "
+        "its code, comments removed, only where a fetch receives the "
+        "literal (as fetch's first argument; through the console's read "
+        "hook, GET; through a function of the file that passes its url to "
+        "one fetch; through a const its own scope passes to one of these; "
+        "as the url prop of a component of the file that passes it to one "
+        "of these; or an <a> link's href, GET), its method only from that "
+        "fetch's own literal options; no named screen calls a route the app "
+        "does not take, nor holds, read wide (every literal, comments "
+        "removed, + joined), a route-shaped literal on a path the app takes "
+        "under no method; the API-served pages are routes of the app; the "
+        "acts the result calls screenless are named, read wide, by no "
+        "literal of any file under web/src, whatever its method. Whether a "
+        "screen's button reaches that call is not read (no browser): that "
+        "is each screen's keyboard row, NOT PROVED"),
     "test_11_the_member_reports_an_access_problem_by_web": (
         "1.1", "report to proof: she reports the opener through "
         "POST /api/reports (card A); the door's answer flags no emergency; "
@@ -373,10 +445,17 @@ STEPS = {
         "server's own refusal to assume the console's reader role, and any "
         "other failure of the read fails the step"),
     "test_15_a_stranger_cannot_reach_her_report": (
-        "R1", "refusal: a stranger with no receipt, and with another "
-        "campus's receipt over her report, gets the one refused page and "
-        "writes no contest; another report's receipt opens that report's "
-        "page, never hers"),
+        "R1", "refusal: a stranger with no receipt gets the one refused "
+        "page, held in the walk's own words (its every text node, in order: "
+        "the title, the safety line, the title, the refusal, the DRAFT "
+        "mark) and carrying none of her report's id, card id, receipt, "
+        "reporter, place, desk or role, whole or in part, in its bytes, "
+        "decoded, or in its headers; with her report's id, and with another "
+        "campus's receipt over her report, the stranger's read, contest and "
+        "contest through her page's own form (POST /r) each get those same "
+        "bytes and headers, and the campus's contests and reports and her "
+        "card's staged events are as they were; another report's receipt "
+        "opens that report's page, never hers"),
     "test_16_no_session_a_forged_session_and_another_campus_are_refused": (
         "R2", "refusal: the approval of card A's draft with no session, a "
         "forged session (its signature altered), a session whose payload "
@@ -1324,21 +1403,32 @@ class CompletionWalk(unittest.TestCase):
     def test_01_the_screens_the_result_names_are_the_ones_on_main(self):
         """What each screen CALLS, parsed from its code with its comments
         removed (`walk_case.screen_calls`), never a substring of its text;
-        every call put to the running app's own route matching."""
+        every call put to the running app's own route matching. (#812) The
+        per-step check reads NARROW (only a literal a fetch receives); the
+        two checks that would err quietly if that read missed a route read
+        WIDE (`walk_case.route_literals`: every literal, `+` joined)."""
         src = case.REPO / "web" / "src"
         self.assertTrue(src.is_dir(), f"{src} is not in this tree")
-        calls = {}
+        calls, named_anyhow = {}, {}
         for path in src.rglob("*.ts*"):
             if ".test." not in path.name and ".fixture." not in path.name:
+                text = path.read_text(encoding="utf-8")
                 calls[str(path.relative_to(case.REPO))] = {
-                    f"{m} {t}" for m, t in case.screen_calls(
-                        path.read_text(encoding="utf-8"))}
+                    f"{m} {t}" for m, t in case.screen_calls(text)}
+                named_anyhow[str(path.relative_to(case.REPO))] = set(
+                    case.route_literals(text))
         named = {e[2] for entries in SCREENS.values() for e in entries
                  if e[0] == "web"}
-        # a screen the walk names calls no route the app does not have
+        # a screen the walk names calls no route the app does not have, and
+        # names no route-shaped literal on a path the app does not take
+        # under any method
         lost = sorted(f"{p}: {c}" for p in named for c in calls.get(p, ())
                       if case.route_of(*c.split(" ", 1), self.app)
-                      != "routed")
+                      != "routed") + sorted(
+            f"{p}: a literal {v}" for p in named
+            for v in named_anyhow.get(p, ())
+            if v.startswith("/") and case.route_of("GET", v, self.app)
+            is None)
         self.assertEqual(lost, [], "a screen calls a route the app does not "
                          "take")
         for method, entries in SCREENS.items():
@@ -1359,8 +1449,10 @@ class CompletionWalk(unittest.TestCase):
                         entry[1])
                 else:
                     _k, act, call, owner = entry
-                    callers = sorted(p for p, got in calls.items()
-                                     if call in got)
+                    # read wide: any literal on the act's path, whatever
+                    # its method, in any file under web/src
+                    callers = sorted(p for p, got in named_anyhow.items()
+                                     if call.split(" ", 1)[1] in got)
                     self.assertEqual(callers, [], f"a screen now offers "
                                      f"{act} ({owner}): give its step a "
                                      "keyboard row")
@@ -1454,12 +1546,34 @@ class CompletionWalk(unittest.TestCase):
                       "her queue does not list card A")
 
     def test_15_a_stranger_cannot_reach_her_report(self):
-        report, receipt = self.need("a_report", "a_receipt")
+        report, receipt, card = self.need("a_report", "a_receipt", "a_card")
         stranger = self.TestClient(self.app)
         self.addCleanup(stranger.close)
+        # (#812) what a refused contest could leave, read before the first
+        # refusal and after the last: the campus's contests and reports,
+        # and the events staged on her card
+        left = ("the campus's contests", "the campus's reports",
+                "the events staged on her card")
+
+        def counts():
+            return self.read(
+                "SELECT (SELECT count(*) FROM spine.appeals WHERE "
+                "tenant_id = %s), (SELECT count(*) FROM spine.reports WHERE "
+                "tenant_id = %s), (SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s)", T1, T1, T1,
+                card)[0]
+        before = counts()
         nowhere = stranger.get("/r/" + "A" * 43)
         self.assertEqual(nowhere.status_code, 404)
         self.drafted(nowhere.text)
+        # (#812) the refused page held in the walk's own words, and carrying
+        # nothing of hers, anywhere in its response
+        hers = {"report id": report, "card id": card, "receipt": receipt,
+                "reporter ref": case.MEMBER, "place": case.PLACE,
+                "desk": case.DESK, "role that has it": case.AFTER_HOURS_ROLE}
+        self.assertEqual(refusal_faults(nowhere, hers=hers), [],
+                         "the refused page is not the walk's own words, or "
+                         "it carries her report")
         for guess in (report, door.token(case.OTHER_TENANT, report)):
             r = stranger.get(f"/r/{guess}")
             self.assertEqual((r.status_code, r.text),
@@ -1471,6 +1585,22 @@ class CompletionWalk(unittest.TestCase):
             self.assertEqual((contest.status_code, contest.text),
                              (404, nowhere.text),
                              "a stranger contested her report")
+            # (#812) each refusal is the refused page, headers too; and her
+            # page's own form (POST /r, url-encoded `why`) refuses the same
+            self.assertEqual(refusal_faults(r, nowhere), [],
+                             "a stranger's read is not the refused page")
+            self.assertEqual(refusal_faults(contest, nowhere), [],
+                             "a stranger's contest is not the refused page")
+            posted = stranger.post(f"/r/{guess}", data={
+                "why": "this was handled wrongly"})
+            self.assertEqual(refusal_faults(posted, nowhere), [],
+                             "a stranger's contest through her page's form "
+                             "is not the refused page")
+        after = counts()
+        self.assertEqual(
+            {what: (was, now) for what, was, now in zip(left, before, after)
+             if was != now}, {},
+            "a refused contest wrote a contest, a report or a staged event")
         self.assertEqual(self.read(
             "SELECT count(*) FROM spine.appeals WHERE tenant_id = %s",
             T1)[0][0], 0, "a refused contest was written")

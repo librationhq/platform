@@ -2,9 +2,10 @@
 unchanged. The attack was one module of 106 tests that ran about 29 minutes,
 and both hosted runners deal whole modules: it filled one suite job past its
 30-minute limit and one oracle shard past its 1,800-second cap. Its classes
-now sit in 10 modules, `test_completion_walk_attack.py` and
-`test_completion_walk_attack_b.py` to `_j.py`, moved unchanged; what they
-share, and the whole attack's description, is in `walk_attack_case.py`.
+now sit in 11 modules, `test_completion_walk_attack.py` and
+`test_completion_walk_attack_b.py` to `_j.py`, moved unchanged, and `_k.py`,
+added by #812's cure; what they share, and the whole attack's description,
+is in `walk_attack_case.py`.
 """
 import pathlib
 import unittest
