@@ -437,7 +437,11 @@ def ask_read(token: str) -> HTMLResponse:
         return _unavailable((), None)
     if st is None:
         return refused()
-    short, said, tie = st
+    if len(st) == 3:
+        short, said, tie = st
+    else:
+        short, said = st
+        tie = None
     key = {"waiting": "N-10", "escalated": "N-11",
            "no_seat": "N-13"}.get(said) or CLASS_SENTENCE[said]
     parts = [_heading(), _reference(short), _d(key)]

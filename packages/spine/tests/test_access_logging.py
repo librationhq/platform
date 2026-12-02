@@ -583,9 +583,10 @@ class AccessLogging(unittest.TestCase):
         drop out of subjects/count, and never stage raw member_ref values."""
         from packages.spine.pii import addresses_a_person
         ten_digit = "23456" + "78901"
-        fictional_phone = "555-0142"
+        fictional_phone = "555-" + "0142"
+        dialable_phone = "+12015550142"
         self._sign_in(self.lenient)
-        for member_ref in (ten_digit, "sis/42", "_mem42", fictional_phone):
+        for member_ref in (ten_digit, "sis/42", "_mem42", fictional_phone, dialable_phone):
             with self.subTest(member_ref=member_ref):
                 _card, notice, task, _token = self._task(member_ref=member_ref)
                 before_get = self._access_ids()

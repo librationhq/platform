@@ -280,8 +280,9 @@ class AccessRecords(unittest.TestCase):
 
     def test_member_ref_is_never_sealed_and_task_notice_ids_record_every_escalation(self):
         ten_digit = "23456" + "78901"
-        fictional_phone = "555-0142"
-        for member_ref in (ten_digit, "sis/42", "_mem42", fictional_phone):
+        fictional_phone = "555-" + "0142"
+        dialable_phone = "+12015550142"
+        for member_ref in (ten_digit, "sis/42", "_mem42", fictional_phone, dialable_phone):
             with self.subTest(member_ref=member_ref):
                 served = {"escalations": [{
                     "task_id": PAGE,
