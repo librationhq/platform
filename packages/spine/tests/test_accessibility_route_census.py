@@ -107,6 +107,7 @@ import pkgutil
 import pydoc
 import queue
 import re
+import reprlib
 import shutil
 import sys
 import tempfile
@@ -484,6 +485,18 @@ _ALLOWED_DATACLASS_FREEVAR_NAMES: frozenset[str] = frozenset({
     "__dataclass_type_cls__",
     "cls",
 })
+_STOCK_RECURSIVE_REPR_WRAPPERS: tuple[tuple[types.CodeType, dict[str, object]], ...] = tuple(
+    pair
+    for pair in (
+        (reprlib.recursive_repr()(lambda self: "").__code__, reprlib.__dict__),
+        (
+            (dataclasses._recursive_repr(lambda self: "").__code__, dataclasses.__dict__)
+            if hasattr(dataclasses, "_recursive_repr")
+            else None
+        ),
+    )
+    if pair is not None
+)
 _SAFE_STATE_PRIMITIVE_TYPES = (
     type(None),
     bool,
@@ -1685,6 +1698,56 @@ def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls:
     return True
 
 
+def _is_genuine_dataclass_repr_wrapper(target: object, owner_cls: type) -> bool:
+    """Return True iff `target` is a genuine stdlib recursive-repr wrapper around a synthesized dataclass `__repr__`.
+
+    Python 3.12 wraps dataclass `__repr__` with `dataclasses._recursive_repr`
+    (`dataclasses.py`); Python 3.13+ delegates to `reprlib.recursive_repr`
+    (`reprlib.py`). Matching exact `(wrapper_code, module_globals)` identity
+    plus closure and inner-synth provenance handles both versions without
+    relying on spoofable filename suffixes.
+    """
+    if not dataclasses.is_dataclass(owner_cls) or not isinstance(target, types.FunctionType):
+        return False
+    wrapper_code = getattr(target, "__code__", None)
+    wrapper_globals = getattr(target, "__globals__", None)
+    if not any(
+        wrapper_code is stock_code and wrapper_globals is stock_globals
+        for stock_code, stock_globals in _STOCK_RECURSIVE_REPR_WRAPPERS
+    ):
+        return False
+    dc_inner = getattr(target, "__wrapped__", None)
+    dc_inner_code = getattr(dc_inner, "__code__", None)
+    if not isinstance(dc_inner, types.FunctionType) or not isinstance(dc_inner_code, types.CodeType):
+        return False
+    if getattr(dc_inner, "__qualname__", None) != "__create_fn__.<locals>.__repr__":
+        return False
+    closure = getattr(target, "__closure__", None) or ()
+    if len(closure) != len(wrapper_code.co_freevars):
+        return False
+    saw_user_function = False
+    for fv_name, cell in zip(wrapper_code.co_freevars, closure):
+        try:
+            cval = cell.cell_contents
+        except ValueError:
+            return False
+        if fv_name == "user_function":
+            if cval is not dc_inner:
+                return False
+            saw_user_function = True
+        elif fv_name == "repr_running":
+            if type(cval) is not set:
+                return False
+        elif fv_name == "fillvalue":
+            if not isinstance(cval, str) or not _is_inert_dataclass_const(cval):
+                return False
+        else:
+            return False
+    if not saw_user_function:
+        return False
+    return _is_genuine_dataclass_synth(dc_inner, dc_inner_code, owner_cls)
+
+
 def _is_allowed_synthesized_callable(target: object, bound_self: object | None) -> bool:
     """Bounded allowlist of uninspectable callables with verified stdlib/dataclass/NamedTuple provenance."""
     if inspect.isbuiltin(target) or type(target).__name__ in {
@@ -1704,7 +1767,7 @@ def _is_allowed_synthesized_callable(target: object, bound_self: object | None) 
         return True
     owner_cls = bound_self if isinstance(bound_self, type) else (type(bound_self) if bound_self is not None else None)
     if owner_cls is not None and dataclasses.is_dataclass(owner_cls):
-        if _is_genuine_dataclass_synth(target, code, owner_cls):
+        if _is_genuine_dataclass_synth(target, code, owner_cls) or _is_genuine_dataclass_repr_wrapper(target, owner_cls):
             return True
     if owner_cls is not None and issubclass(owner_cls, tuple) and hasattr(owner_cls, "_fields"):
         if _is_genuine_namedtuple_new(target, code, owner_cls):
@@ -3692,23 +3755,8 @@ def _inspect_single_layer(
                         }
                     ):
                         continue
-                    if (
-                        attr_name == "__repr__"
-                        and dataclasses.is_dataclass(base)
-                        and isinstance(raw_member, types.FunctionType)
-                        and getattr(getattr(raw_member, "__code__", None), "co_name", None) == "wrapper"
-                        and (getattr(getattr(raw_member, "__code__", None), "co_filename", None) or "").endswith("reprlib.py")
-                    ):
-                        dc_inner = getattr(raw_member, "__wrapped__", None)
-                        dc_inner_code = getattr(dc_inner, "__code__", None)
-                        if (
-                            dc_inner_code is not None
-                            and dc_inner_code.co_filename == "<string>"
-                            and getattr(dc_inner, "__qualname__", None) == "__create_fn__.<locals>.__repr__"
-                            and set(dc_inner_code.co_names)
-                            <= ({"__class__", "__qualname__", "join"} | {f.name for f in dataclasses.fields(base)})
-                        ):
-                            continue
+                    if attr_name == "__repr__" and _is_genuine_dataclass_repr_wrapper(raw_member, base):
+                        continue
                     if isinstance(
                         raw_member,
                         (
@@ -10048,6 +10096,108 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             obs_safe, viol_safe = html_route_inventory(api.app)
             self.assertNotIn(("POST", "/api/_r16_safe"), obs_safe)
             self.assertEqual(viol_safe, [], viol_safe)
+
+    def test_round17_dataclass_repr_wrapper_py312_and_spoof_rejection(self):
+        """R17: genuine dataclass __repr__ wrappers work across Py3.12 (dataclasses.py) and Py3.14 (reprlib.py), while spoofs are caught."""
+        from packages.spine.api.oidc import Provider
+        from packages.spine.statespec.model import CardState
+
+        for prod_dc in (Provider, CardState):
+            self.assertTrue(_is_genuine_dataclass_repr_wrapper(prod_dc.__dict__["__repr__"], prod_dc))
+
+        # Simulate Python 3.12 dataclasses._recursive_repr (closure=('repr_running', 'user_function'), no fillvalue).
+        def _sim_py312_recursive_repr(user_function):
+            repr_running = set()
+
+            @functools.wraps(user_function)
+            def wrapper(self):
+                key = id(self)
+                if key in repr_running:
+                    return "..."
+                repr_running.add(key)
+                try:
+                    return user_function(self)
+                finally:
+                    repr_running.discard(key)
+
+            return wrapper
+
+        @dataclasses.dataclass(frozen=True)
+        class _R17Py312LikeDC:
+            label: str
+
+        genuine_inner = _R17Py312LikeDC.__dict__["__repr__"].__wrapped__
+        py312_wrapped = _sim_py312_recursive_repr(genuine_inner)
+        _R17Py312LikeDC.__repr__ = py312_wrapped
+        # Before registering the simulated stdlib wrapper identity, an arbitrary wrapper must NOT be trusted.
+        self.assertFalse(_is_genuine_dataclass_repr_wrapper(py312_wrapped, _R17Py312LikeDC))
+        # Once registered as a stock stdlib (code, globals) pair (as dataclasses._recursive_repr is on Py3.12),
+        # it is accepted with 0 FP on a live route.
+        global _STOCK_RECURSIVE_REPR_WRAPPERS
+        saved_wrappers = _STOCK_RECURSIVE_REPR_WRAPPERS
+        try:
+            _STOCK_RECURSIVE_REPR_WRAPPERS = saved_wrappers + (
+                (py312_wrapped.__code__, py312_wrapped.__globals__),
+            )
+            self.assertTrue(_is_genuine_dataclass_repr_wrapper(py312_wrapped, _R17Py312LikeDC))
+
+            def ep_py312_dc():
+                return {"label": _R17Py312LikeDC(label="ok").label}
+
+            with _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute("/api/_r17_py312_dc", ep_py312_dc, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertNotIn(("GET", "/api/_r17_py312_dc"), obs)
+                self.assertEqual(viol, [], viol)
+        finally:
+            _STOCK_RECURSIVE_REPR_WRAPPERS = saved_wrappers
+
+        # Adversarial spoof 1: reprlib.recursive_repr wrapping an HTML-returning __repr__ -> rejected & caught.
+        @dataclasses.dataclass(frozen=True)
+        class _R17SpoofHtmlDC:
+            label: str
+
+        def _bad_repr(self):
+            return HTMLResponse("<h1>spoof</h1>")
+
+        _R17SpoofHtmlDC.__repr__ = reprlib.recursive_repr()(_bad_repr)
+        self.assertFalse(_is_genuine_dataclass_repr_wrapper(_R17SpoofHtmlDC.__dict__["__repr__"], _R17SpoofHtmlDC))
+
+        # Adversarial spoof 2: swapped __wrapped__ pointing to genuine inner while closure user_function is malicious.
+        @dataclasses.dataclass(frozen=True)
+        class _R17SwappedWrappedDC:
+            label: str
+
+        swapped_inner = _R17SwappedWrappedDC.__dict__["__repr__"].__wrapped__
+        swapped_wrapper = reprlib.recursive_repr()(_bad_repr)
+        swapped_wrapper.__wrapped__ = swapped_inner
+        _R17SwappedWrappedDC.__repr__ = swapped_wrapper
+        self.assertFalse(_is_genuine_dataclass_repr_wrapper(swapped_wrapper, _R17SwappedWrappedDC))
+
+        # Adversarial spoof 3: HTML fillvalue on reprlib.recursive_repr -> rejected.
+        @dataclasses.dataclass(frozen=True)
+        class _R17HtmlFillDC:
+            label: str
+
+        html_fill_inner = _R17HtmlFillDC.__dict__["__repr__"].__wrapped__
+        html_fill_wrapper = reprlib.recursive_repr(fillvalue="<p>evil</p>")(html_fill_inner)
+        self.assertFalse(_is_genuine_dataclass_repr_wrapper(html_fill_wrapper, _R17HtmlFillDC))
+
+        for label, bad_cls in (
+            ("reprlib_bad_repr", _R17SpoofHtmlDC),
+            ("swapped_wrapped_repr", _R17SwappedWrappedDC),
+        ):
+            with self.subTest(spoof=label):
+                def ep_bad(cls=bad_cls):
+                    return {"label": cls(label="x").label}
+
+                with _restored_routes(api.app):
+                    _insert_before_catchall(api.app, APIRoute(f"/api/_r17_{label}", ep_bad, methods=["GET"]))
+                    obs_bad, viol_bad = html_route_inventory(api.app)
+                    self.assertTrue(
+                        ("GET", f"/api/_r17_{label}") in obs_bad or bool(viol_bad),
+                        f"{label} escaped census: obs={obs_bad} viol={viol_bad}",
+                    )
 
 
 def _r15_to_html(v: typing.Any) -> typing.Any:
