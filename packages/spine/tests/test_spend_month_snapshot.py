@@ -160,6 +160,29 @@ class SpendMonthSnapshotTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     spend.spend_ceiling_reached(ledger, tenant_id=TENANT, now=now)
 
+        # Reaching spend.py's assert_session_tenant directly inside run_pipeline
+        # with app.tenant_id unset fails closed with ValueError and zero model calls.
+        call = Mock(side_effect=AssertionError("no provider use when app.tenant_id is unset"))
+        unset_ledger = _Ledger([(TENANT, now, Decimal("250"))], session_tenant=None)
+        with (
+            patch.object(pipeline, "_card_lease", return_value=nullcontext()),
+            patch.object(pipeline, "enter_understanding"),
+            patch.object(pipeline, "load_release", return_value={}),
+            patch.object(pipeline, "campus_list", return_value=[]),
+            patch.object(pipeline, "_land_for_a_human") as landed,
+        ):
+            with self.assertRaises(ValueError) as ctx:
+                pipeline.run_pipeline(
+                    unset_ledger, tenant_id=TENANT, card_id="fictional-card",
+                    call=call, prompts={step: "Fictional prompt" for step in contracts.STEPS},
+                    input_refs=["report:fictional-report"],
+                    model_for=lambda step: ("fictional-model", "fixture"),
+                    taxonomy_release="fictional-release", graph_release="fictional-graph",
+                )
+        self.assertIn("app.tenant_id", str(ctx.exception))
+        landed.assert_called_once()
+        call.assert_not_called()
+
     def test_december_to_january_utc_rollover_with_negative_offset(self):
         new_year = datetime(2027, 1, 1, tzinfo=timezone.utc)
         ledger = _Ledger([

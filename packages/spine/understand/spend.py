@@ -13,11 +13,12 @@ rates on `ai_spend_ceiling` (0080), and answers one question: has this
 campus's UTC calendar-month spend reached the ratified ceiling?
 
 **Fail closed when session tenancy is missing or mismatched.** Under the
-shipped `spine_app` (`NOSUPERUSER NOBYPASSRLS`, 0116) role, `spine.ai_runs`
-is FORCE-RLS'd on `tenant_id = spine.current_tenant()`. Because `coalesce(
-sum(usd), 0)` turns an empty RLS result into `$0`, an unset or mismatched
-`app.tenant_id` would silently report unspent budget and never trip the
-ceiling. Calling `assert_session_tenant(cur, tenant_id)` before reading
+`spine_app` (`NOSUPERUSER NOBYPASSRLS`, created `NOLOGIN` in 0116 with login
+granted at Gate A while `main` still connects via `SPINE_DATABASE_URL`) role,
+`spine.ai_runs` is FORCE-RLS'd on `tenant_id = spine.current_tenant()`. Because
+`coalesce(sum(usd), 0)` turns an empty RLS result into `$0`, an unset or
+mismatched `app.tenant_id` would silently report unspent budget and never trip
+the ceiling. Calling `assert_session_tenant(cur, tenant_id)` before reading
 `spine.ai_runs` turns that silent zero into a loud refusal on every role.
 
 **AND SINCE 0117 THE SUM INCLUDES THE STORM (H5, the founder's one-meter

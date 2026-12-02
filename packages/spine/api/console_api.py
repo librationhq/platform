@@ -278,7 +278,8 @@ from packages.spine.reasons import has_visible_character
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.router import PROVIDERS
-from packages.spine.understand.spend import (spend_ceiling_reached,
+from packages.spine.understand.spend import (SpendScopeUnavailable,
+                                             spend_ceiling_reached,
                                              spend_this_month_usd)
 from packages.spine.verification import attest_verification
 from packages.spine.workorder.store import CLOSE_CAUSES, close_work_order
@@ -643,9 +644,16 @@ def console_health(
             # deliberately so: `_ceiling` is private to `spend.py`, and
             # reaching past a module's own seam to save one indexed sum on an
             # operator-only route would buy microseconds with the boundary
-            # that keeps the ceiling's pricing in one place.
-            over = spend_ceiling_reached(conn, tenant_id=tenant_id)
-            spent = spend_this_month_usd(conn, tenant_id=tenant_id)
+            # that keeps the ceiling's pricing in one place. A corrupt/unreadable
+            # spend scope (`SpendScopeUnavailable`) must report the two spend
+            # fields as unread (`None`, never `False`) without taking down the
+            # rest of the operator's health picture.
+            try:
+                over = spend_ceiling_reached(conn, tenant_id=tenant_id)
+                spent = spend_this_month_usd(conn, tenant_id=tenant_id)
+            except SpendScopeUnavailable:
+                over = None
+                spent = None
             # The breaker takes a CONNECT FACTORY, not a connection (its ops
             # each want their own short transaction) —
             # `app._safety_line_elevated` constructs it the identical way,
