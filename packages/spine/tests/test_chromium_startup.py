@@ -343,8 +343,8 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
             "invalid-deadline": (
                 "A first-reply deadline is a whole number of milliseconds from 1 to 120000, in plain decimal digits.",
                 tuple([f"--deadline-ms={value}"] for value in (
-                    "0", "00", "-1", "+1", "1.5", "3e4", "1e3", "030000", "abc", "", "120001", "2147483648",
-                    "99999999999999999999", " 30000", "30000 ", "0x10", "30_000", "３００００",
+                    "0", "00", "-1", "+1", "1.5", "3e4", "1e3", "030000", "abc", "", "120001", str(2 ** 31),
+                    "99999999999999999999", " 30000", "30000 ", "0x10", "30_000", "\uff13\uff10\uff10\uff10\uff10",
                     "30000\n")) + (["--deadline-ms"],)),
         }
         node = shutil.which("node")
@@ -386,7 +386,7 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
     def test_the_exported_function_refuses_a_deadline_before_it_makes_its_folder(self):
         sentence = ("A first-reply deadline is a whole number of milliseconds from 1 to 120000, "
                     "in plain decimal digits.")
-        for value in (0, -1, 1.5, 120001, 2147483648, 1e21, None, True, "30000", "030000", [30000], {}):
+        for value in (0, -1, 1.5, 120001, 2 ** 31, 1e21, None, True, "30000", "030000", [30000], {}):
             with self.subTest(value=value), tempfile.TemporaryDirectory(prefix="startup-call-") as directory:
                 folder = Path(directory)
                 browser = self.fictional_browser(folder, "answers-at-once")
