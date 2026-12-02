@@ -363,18 +363,21 @@ def resolve(
                         failures.append(f"{prefix}: {page_name} prior_sources references receipt {k} absent from page")
                     if fact(val) is not None:
                         record(val, k, prefix)
+                        failures.append(f"{prefix}: unknown order, single source read cannot bracket {page_name} for {k}")
                     elif isinstance(val, (tuple, list)) and len(val) == 2:
                         for side in val:
                             record(side, k, prefix)
                     elif val is not None:
                         failures.append(f"{prefix}: unknown order, invalid prior source bracket for {k}")
 
-            def add(report_id, value, *, waiting=False):
-                if waiting and fact(value) is not None:
-                    value = (value, value)
+            def add(report_id, value):
                 if value is None:
                     value = (None, None)
-                if not isinstance(value, (tuple, list)) or len(value) != 2:
+                elif fact(value) is not None:
+                    record(value, report_id, prefix)
+                    failures.append(f"{prefix}: unknown order, single source read cannot bracket {page_name} for {report_id}")
+                    value = (None, None)
+                elif not isinstance(value, (tuple, list)) or len(value) != 2:
                     failures.append(f"{prefix}: unknown order, invalid source bracket")
                     value = (None, None)
                 left, right = (record(x, report_id, prefix) for x in value)
@@ -385,7 +388,7 @@ def resolve(
                 if prior_id == report:
                     continue
                 if prior_id in timelines:
-                    add(prior_id, prior_map.get(prior_id), waiting=True)
+                    add(prior_id, prior_map.get(prior_id))
                 elif prior_id.casefold() in timelines_ci:
                     failures.append(f"{prefix}: {page_name} page uses case-mismatched campaign receipt {prior_id}")
                 elif prior_id.casefold() in campaign_receipts_ci:

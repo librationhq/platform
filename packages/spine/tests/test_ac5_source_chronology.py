@@ -429,7 +429,7 @@ class SourceChronology(unittest.TestCase):
                 replace(
                     r1,
                     observed_queue=("fictional-backlog", r1.intake_id),
-                    prior_sources={"fictional-backlog": r0.assigned_evidence},
+                    prior_sources={"fictional-backlog": (r0.assigned_evidence, r0.assigned_evidence)},
                 ),
                 r2, r3,
             )),
@@ -478,6 +478,107 @@ class SourceChronology(unittest.TestCase):
         nr_summary = nr_res.summary(nr_run, refusal_fixture.key)
         self.assertEqual(nr_summary["missing_reads"], 1)
         self.assertEqual(nr_summary["status"], "incomplete or inconsistent")
+
+    def test_prior_sources_require_a_two_read_bracket(self):
+        run, planned = _make_valid_run("fictional-bracket-req", count=2)
+        earlier, later = run.observations
+        outage = earlier.assigned_evidence
+        later_refusal = ("native_refusal", "fictional-bracket-req-refusal")
+        outage_level = chronology.CONDITIONS.index("outage")
+        refusal_level = chronology.CONDITIONS.index("native_refusal")
+
+        # True two-read bracket across a strengthening change is accepted and left open.
+        bracketed = replace(
+            run,
+            observations=(
+                earlier,
+                replace(
+                    later,
+                    observed_queue=(earlier.intake_id, later.intake_id),
+                    prior_sources={earlier.intake_id: (outage, later_refusal)},
+                ),
+            ),
+        )
+        ok_res = chronology.resolve(bracketed, planned)
+        self.assertEqual(ok_res.failures, [])
+        ok_bound = ok_res.by_receipt[earlier.intake_id][(1, "landing")]
+        self.assertEqual((ok_bound.minimum, ok_bound.maximum, ok_bound.missing_read), (outage_level, refusal_level, False))
+
+        # Single un-sided reads on poll, landing, or after pages fail closed without falsely narrowing the bound.
+        for label, bad_later in (
+            (
+                "landing_single_outage",
+                replace(
+                    later,
+                    observed_queue=(earlier.intake_id, later.intake_id),
+                    prior_sources={earlier.intake_id: outage},
+                    after_pass=((earlier.intake_id, 1), (later.intake_id, 3)),
+                    after_prior_sources={earlier.intake_id: (later_refusal, later_refusal)},
+                ),
+            ),
+            (
+                "landing_single_refusal",
+                replace(
+                    later,
+                    observed_queue=(earlier.intake_id, later.intake_id),
+                    prior_sources={earlier.intake_id: later_refusal},
+                ),
+            ),
+            (
+                "poll_single_refusal",
+                replace(
+                    later,
+                    polling_pages=(
+                        replace(
+                            later.polling_pages[0],
+                            page=((earlier.intake_id, 1),),
+                            prior_sources={earlier.intake_id: later_refusal},
+                        ),
+                    ),
+                ),
+            ),
+            (
+                "after_single_refusal",
+                replace(
+                    later,
+                    after_pass=((earlier.intake_id, 1), (later.intake_id, 3)),
+                    after_prior_sources={earlier.intake_id: later_refusal},
+                ),
+            ),
+        ):
+            with self.subTest(single_read=label):
+                bad_run = replace(run, observations=(earlier, bad_later))
+                res = chronology.resolve(bad_run, planned)
+                self.assertTrue(
+                    any("single source read cannot bracket" in f for f in res.failures),
+                    res.failures,
+                )
+                summary = res.summary(bad_run, earlier.fixture_key)
+                self.assertEqual(summary["status"], "incomplete or inconsistent")
+                self.assertGreater(summary["missing_reads"], 0)
+                phase = 0 if label.startswith("poll_") else ("after" if label.startswith("after_") else "landing")
+                b = res.by_receipt[earlier.intake_id][(1, phase)]
+                self.assertEqual((b.minimum, b.maximum, b.missing_read), (outage_level, refusal_level, True))
+
+        # Explicit half-brackets keep the missing side open and mark missing_read=True.
+        for label, half in (("before_only", (outage, None)), ("after_only", (None, later_refusal))):
+            with self.subTest(half_bracket=label):
+                half_run = replace(
+                    run,
+                    observations=(
+                        earlier,
+                        replace(
+                            later,
+                            observed_queue=(earlier.intake_id, later.intake_id),
+                            prior_sources={earlier.intake_id: half},
+                        ),
+                    ),
+                )
+                res = chronology.resolve(half_run, planned)
+                self.assertEqual(res.failures, [])
+                b = res.by_receipt[earlier.intake_id][(1, "landing")]
+                self.assertEqual((b.minimum, b.maximum, b.missing_read), (outage_level, refusal_level, True))
+                self.assertEqual(res.summary(half_run, earlier.fixture_key)["status"], "incomplete or inconsistent")
 
 
 if __name__ == "__main__":
