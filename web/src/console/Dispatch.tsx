@@ -380,7 +380,10 @@ function AckPageAct(
   const url = `/api/console/pages/${p.page_id}/acknowledge`
   // in flight is the seat's, not this mount's (issue 941, slice 0); and so
   // is an answer that was lost (issue 941: this act opts in to NOT KNOWN)
-  const [sending, once, lost] = useInFlight(url, url)
+  const [inFlight, once, lost] = useInFlight(url, url)
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
   const commit = () => once(acknowledge)
   async function acknowledge() {
@@ -401,7 +404,7 @@ function AckPageAct(
   return (
     <div className="escact">
       <HoldToSign
-        ready={!sending && !lost.disarmed}
+        ready={!sending}
         label="Hold to acknowledge the page"
         small={`acknowledged by ${seat.display_name} · sealed`}
         weightId={`weight-p-${p.page_id}`}
@@ -446,9 +449,12 @@ function ManualFallbackAct(
   const url = `/api/console/pages/${p.page_id}/manual-fallback`
   // in flight is the seat's, not this mount's (issue 941, slice 0); and so
   // is an answer that was lost (issue 941: this act opts in to NOT KNOWN)
-  const [sending, once, lost] = useInFlight(url, url)
+  const [inFlight, once, lost] = useInFlight(url, url)
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
-  const ready = outcome !== '' && !sending && !lost.disarmed &&
+  const ready = outcome !== '' && !sending &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
   // issue 1090: each box and the hold are named by this page's row
   const row = pageNamed(p.page_id, `manual-hold-${p.page_id}`)
@@ -493,7 +499,7 @@ function ManualFallbackAct(
             aria-labelledby={`${row.name} manual-outcome-label-${p.page_id}`}
             aria-describedby={row.description}
             value={outcome}
-            disabled={sending || lost.disarmed}
+            disabled={sending}
             onChange={(ev) => {
               setOutcome(ev.target.value as ManualOutcome)
               setReachedRef('')
@@ -519,7 +525,7 @@ function ManualFallbackAct(
                 maxLength={64}
                 autoComplete="off"
                 value={reachedRef}
-                disabled={sending || lost.disarmed}
+                disabled={sending}
                 onChange={(ev) => setReachedRef(ev.target.value)}
               />
             </>
@@ -560,9 +566,12 @@ function OnBehalfAct(
     `/api/console/assignments/${a.assignment_id}/acknowledge-on-behalf`
   // in flight is the seat's, not this mount's (issue 941, slice 0); and so
   // is an answer that was lost (issue 941: this act opts in to NOT KNOWN)
-  const [sending, once, lost] = useInFlight(url, url)
+  const [inFlight, once, lost] = useInFlight(url, url)
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
-  const ready = hasVisibleCharacter(reason) && !sending && !lost.disarmed
+  const ready = hasVisibleCharacter(reason) && !sending
   // issue 1090: the box and the hold are named by this assignment's row
   const row = assignmentNamed(a.assignment_id, `behalf-hold-${a.assignment_id}`)
   const commit = () => once(close)
@@ -600,7 +609,7 @@ function OnBehalfAct(
         aria-labelledby={`${row.name} behalf-label-${a.assignment_id}`}
         aria-describedby={row.description}
         value={reason}
-        disabled={sending || lost.disarmed}
+        disabled={sending}
         onChange={(ev) => setReason(ev.target.value)}
       />
       <HoldToSign
@@ -649,12 +658,15 @@ function ReassignAct(
   const url = `/api/console/assignments/${a.assignment_id}/reassign`
   // in flight is the seat's, not this mount's (issue 941, slice 0); and so
   // is an answer that was lost (issue 941: this act opts in to NOT KNOWN)
-  const [sending, once, lost] = useInFlight(url, url)
+  const [inFlight, once, lost] = useInFlight(url, url)
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
   const mins = Number.parseInt(minutes, 10)
   const ready = hasVisibleCharacter(reason)
     && hasVisibleCharacter(assignee)
-    && Number.isInteger(mins) && mins > 0 && !sending && !lost.disarmed
+    && Number.isInteger(mins) && mins > 0 && !sending
   // issue 1090: the three boxes and the hold are named by this assignment's row
   const row = assignmentNamed(a.assignment_id, `reassign-hold-${a.assignment_id}`)
   const commit = () => once(reassign)
@@ -687,7 +699,7 @@ function ReassignAct(
         aria-labelledby={`${row.name} reseat-label-${a.assignment_id}`}
         aria-describedby={row.description}
         value={assignee}
-        disabled={sending || lost.disarmed}
+        disabled={sending}
         onChange={(ev) => setAssignee(ev.target.value)}
       />
       <label className="reasonlabel" htmlFor={`remins-${a.assignment_id}`}
@@ -702,7 +714,7 @@ function ReassignAct(
         type="number"
         min={1}
         value={minutes}
-        disabled={sending || lost.disarmed}
+        disabled={sending}
         onChange={(ev) => setMinutes(ev.target.value)}
       />
       <label className="reasonlabel" htmlFor={`rewhy-${a.assignment_id}`}
@@ -715,7 +727,7 @@ function ReassignAct(
         aria-labelledby={`${row.name} rewhy-label-${a.assignment_id}`}
         aria-describedby={row.description}
         value={reason}
-        disabled={sending || lost.disarmed}
+        disabled={sending}
         onChange={(ev) => setReason(ev.target.value)}
       />
       <HoldToSign
@@ -760,7 +772,10 @@ function AckAssignmentAct(
   const url = `/api/console/assignments/${a.assignment_id}/acknowledge`
   // in flight is the seat's, not this mount's (issue 941, slice 0); and so
   // is an answer that was lost (issue 941: this act opts in to NOT KNOWN)
-  const [sending, once, lost] = useInFlight(url, url)
+  const [inFlight, once, lost] = useInFlight(url, url)
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
   const commit = () => once(acknowledge)
   async function acknowledge() {
@@ -781,7 +796,7 @@ function AckAssignmentAct(
   return (
     <div className="escact">
       <HoldToSign
-        ready={!sending && !lost.disarmed}
+        ready={!sending}
         label="Hold to acknowledge the assignment"
         small={`acknowledged by ${seat.display_name} · sealed`}
         weightId={`weight-a-${a.assignment_id}`}
@@ -827,7 +842,10 @@ function AssignAct(
   // lost answer is kept under its card box's key, not under this url: the
   // url is built from the card she typed, and a mark keyed by it would be
   // lost with her words (another seat signing in drops them)
-  const [sending, once, lost] = useInFlight(url, 'assign-card')
+  const [inFlight, once, lost] = useInFlight(url, 'assign-card')
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
   const mins = Number.parseInt(minutes, 10)
   // A pasted id must be a UUID before it touches a path: a stray `/`
@@ -838,7 +856,7 @@ function AssignAct(
     .test(card.trim())
   const ready = hasVisibleCharacter(card) && cardShaped
     && hasVisibleCharacter(assignee)
-    && Number.isInteger(mins) && mins > 0 && !sending && !lost.disarmed
+    && Number.isInteger(mins) && mins > 0 && !sending
   const commit = () => once(assign)
   async function assign() {
     setRefused(null)
@@ -871,7 +889,7 @@ function AssignAct(
             id="assign-card"
             className="reasonin"
             value={card}
-            disabled={sending || lost.disarmed}
+            disabled={sending}
             onChange={(ev) => setCard(ev.target.value)}
           />
           <label className="reasonlabel" htmlFor="assign-seat">
@@ -881,7 +899,7 @@ function AssignAct(
             id="assign-seat"
             className="reasonin"
             value={assignee}
-            disabled={sending || lost.disarmed}
+            disabled={sending}
             onChange={(ev) => setAssignee(ev.target.value)}
           />
           <label className="reasonlabel" htmlFor="assign-mins">
@@ -893,7 +911,7 @@ function AssignAct(
             type="number"
             min={1}
             value={minutes}
-            disabled={sending || lost.disarmed}
+            disabled={sending}
             onChange={(ev) => setMinutes(ev.target.value)}
           />
           <HoldToSign

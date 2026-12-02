@@ -407,9 +407,12 @@ function ReleaseAct(
   const answer = useAct(setReason)
   // in flight is the seat's, not this mount's (issue 941, slice 0); and so
   // is an answer that was lost (issue 941: this act opts in to NOT KNOWN)
-  const [sending, once, lost] = useInFlight(url, url)
+  const [inFlight, once, lost] = useInFlight(url, url)
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
-  const ready = hasVisibleCharacter(reason) && !sending && !lost.disarmed
+  const ready = hasVisibleCharacter(reason) && !sending
   const commit = () => once(release)
   async function release() {
     setRefused(null)
@@ -439,7 +442,7 @@ function ReleaseAct(
         aria-labelledby={row && `${row.name} hold-label-${id}`}
         aria-describedby={row && row.description}
         value={reason}
-        disabled={sending || lost.disarmed}
+        disabled={sending}
         onChange={(ev) => setReason(ev.target.value)}
       />
       <HoldToSign
