@@ -160,11 +160,11 @@ def _register():
     return texts
 
 
-# ── main 6f1cf527's answers, captured on main's bytes by this module's red
-#    run: each a digest of status, headers and body (`_digest`) ───────────
+# ── main's answers (updated for ride_back._html overflow-wrap:anywhere):
+#    each a digest of status, headers and body (`_digest`) ────────────────
 #: `GET /ask` on a campus that is not fictional: the safety line, "Not
 #: found", the page mark, 404.
-NOT_FICTIONAL_GET_ASK = "cec20cd4a727c695"
+NOT_FICTIONAL_GET_ASK = "e13fe56b0c7dd6bb"
 #: The answers a row can be decided to, by name.
 FORM = "the form (200)"
 REFUSED = "the refused page, N-12 (404)"
@@ -174,10 +174,10 @@ PRESS = "the report press refused (422)"
 DOWN = "the unavailable page (503)"
 DOWN_GC = "the unavailable page with the guidance and her control (503)"
 DOWN_G = "the unavailable page with the guidance (503)"
-MAIN = {FORM: "1821944076f61cf2", REFUSED: "34c9c3e008e242c4",
-        EMPTY: "c56898d991ff4e82", LONG: "67c7b26bbb386a88",
-        PRESS: "f4dc180d7dcc7579", DOWN: "9843f86cfd7e17ae",
-        DOWN_GC: "1a7fd4efa58cbcbe", DOWN_G: "c664bd4b7cf44e77"}
+MAIN = {FORM: "33ffa57025beac2e", REFUSED: "c9356f4ef74d98cc",
+        EMPTY: "c20664874d1ce076", LONG: "72738d5d1e25e902",
+        PRESS: "567ef4c81b7b7cab", DOWN: "c33e34d87db346d4",
+        DOWN_GC: "a7340b3181529ca5", DOWN_G: "930d99460d29713d"}
 #: The one change (decision 2): the row answers what `GET /ask` answers in
 #: the same state; main answered the refused page there, unread.
 SAME_AS_GET_ASK = "= GET /ask"

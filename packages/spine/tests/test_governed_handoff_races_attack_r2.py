@@ -125,7 +125,7 @@ class AttackR2TheChildSessionsByAWrap(unittest.TestCase):
         installed (as the child imports the worker before it installs the wrap),
         then opens a session holding a row lock: the wrap must record it.
         It records nothing.
-        EXPECTED_FAILURE: #TBD-cutc-child-sessions-every-path, the races module knows every session a child opens, by any path the worker may use (a name bound at import included), so a worker's style change neither empties the dead-child wait nor fails C-W14's fence check
+        EXPECTED_FAILURE: #1190, cutc child sessions every path, the races module knows every session a child opens, by any path the worker may use (a name bound at import included), so a worker's style change neither empties the dead-child wait nor fails C-W14's fence check
         EXPECTED_FAILURE_PATH: packages/spine/tests/test_governed_handoff_races.py
         EXPECTED_FAILURE_PATH: packages/spine/worker.py
         """
@@ -159,7 +159,7 @@ class AttackR2TheChildSessionsByAWrap(unittest.TestCase):
         child's path only). The worker is correct: its fence is open, with
         its locks, through the callback. C-W14 must pass. Its fence check
         requires exactly one session and fails it.
-        EXPECTED_FAILURE: #TBD-cutc-w14-one-fence-session, C-W14's fence check requires exactly one of the child's sessions to be idle in transaction holding the fence's PRE lock, whatever other sessions the worker keeps
+        EXPECTED_FAILURE: #1191, cutc w14 one fence session, C-W14's fence check requires exactly one of the child's sessions to be idle in transaction holding the fence's PRE lock, whatever other sessions the worker keeps
         EXPECTED_FAILURE_PATH: packages/spine/tests/test_governed_handoff_races.py
         EXPECTED_FAILURE_PATH: packages/spine/worker.py
         """

@@ -1472,6 +1472,7 @@ function focusIs(): string {
   if (at.matches('.signin #op-handle')) return 'the handle field'
   if (at.matches('.signin [role="status"]')) return `the sentence: ${at.textContent}`
   if (at.matches('.signin [role="alert"]')) return 'the ended alert'
+  if (at.matches('.signin a.fill')) return 'the campus link'
   if (at.matches('a[href^="tel:"]')) return `the telephone link ${at.getAttribute('href')}`
   return at.outerHTML.slice(0, 80)
 }
@@ -1546,11 +1547,11 @@ const LOGIN_DOOR: [string, Door][] = [
      said: [ANTI_ORACLE], controls: FORM, focus: 'the button' }],
   ['410 with the server\'s sentence: that sentence, the crossing, no form',
    { answer: () => Promise.resolve(jsonResponse({ detail: RETIREMENT }, 410)),
-     said: [RETIREMENT], controls: CROSSING, focus: 'nowhere' }],
+     said: [RETIREMENT], controls: CROSSING, focus: 'the campus link' }],
   ['410 with a body that is not JSON: its fallback, the crossing, no form',
    { answer: () => Promise.resolve(new Response('<html>gone</html>',
        { status: 410, headers: { 'Content-Type': 'text/html' } })),
-     said: [RETIRED_FALLBACK], controls: CROSSING, focus: 'nowhere' }],
+     said: [RETIRED_FALLBACK], controls: CROSSING, focus: 'the campus link' }],
   ['503 with the server\'s sentence: that sentence, no form, no crossing, focus on it',
    { answer: () => Promise.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503)),
      said: [LATCH_REFUSAL], controls: [], focus: sentence(LATCH_REFUSAL) }],
