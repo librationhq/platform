@@ -1645,6 +1645,54 @@ def _is_genuine_namedtuple_new(target: object, code: types.CodeType, owner_cls: 
     )
 
 
+def _is_pre_slots_dataclass_twin(candidate: object, owner_cls: type, target: object, attr_name: str) -> bool:
+    """Return True iff `candidate` is CPython 3.12's pre-`_add_slots` class captured by frozen `__setattr__`/`__delattr__`.
+
+    On Python 3.12, `dataclasses._frozen_get_del_attr` synthesizes `__setattr__` and `__delattr__`
+    closing over `cls = pre_slots_cls` before `_add_slots` copies `cls.__dict__` into a new
+    slotted class without rewriting those `cls` closure cells (Python 3.13+ switched to `__class__`
+    and rewrites cells). Verify exact shared dataclass provenance before accepting `candidate`.
+    """
+    if attr_name not in {"__setattr__", "__delattr__"}:
+        return False
+    defining_cls: type | None = owner_cls
+    if defining_cls.__dict__.get(attr_name) is not target:
+        defining_cls = next(
+            (base for base in owner_cls.__mro__ if base.__dict__.get(attr_name) is target),
+            None,
+        )
+        if defining_cls is None:
+            return False
+    if not isinstance(candidate, type) or candidate is defining_cls or type(candidate) is not type(defining_cls):
+        return False
+    if "__slots__" not in defining_cls.__dict__ or "__slots__" in candidate.__dict__:
+        return False
+    if not dataclasses.is_dataclass(candidate):
+        return False
+    defining_params = defining_cls.__dict__.get("__dataclass_params__")
+    if (
+        defining_params is None
+        or not getattr(defining_params, "frozen", False)
+        or not getattr(defining_params, "slots", False)
+        or candidate.__dict__.get("__dataclass_params__") is not defining_params
+    ):
+        return False
+    defining_fields = defining_cls.__dict__.get("__dataclass_fields__")
+    if not isinstance(defining_fields, dict) or candidate.__dict__.get("__dataclass_fields__") is not defining_fields:
+        return False
+    if (
+        candidate.__name__ != defining_cls.__name__
+        or candidate.__qualname__ != defining_cls.__qualname__
+        or candidate.__module__ != defining_cls.__module__
+        or candidate.__bases__ != defining_cls.__bases__
+    ):
+        return False
+    if candidate.__dict__.get(attr_name) is not target:
+        return False
+    extra_keys = set(candidate.__dict__.keys()) - set(defining_cls.__dict__.keys())
+    return extra_keys <= (set(defining_fields.keys()) | {"__dict__", "__weakref__"})
+
+
 def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls: type) -> bool:
     t_name = getattr(target, "__name__", None)
     if code.co_filename != "<string>" or t_name not in _ALLOWED_DATACLASS_SYNTH_NAMES:
@@ -1671,6 +1719,8 @@ def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls:
         type(owner_cls),
     )
     closure = getattr(target, "__closure__", None) or ()
+    if len(closure) != len(code.co_freevars):
+        return False
     for fv_name, cell in zip(code.co_freevars, closure):
         try:
             cval = cell.cell_contents
@@ -1678,7 +1728,8 @@ def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls:
             return False
         if fv_name in _ALLOWED_DATACLASS_FREEVAR_NAMES:
             if not any(cval is s for s in allowed_sentinels if s is not None):
-                return False
+                if not (fv_name == "cls" and _is_pre_slots_dataclass_twin(cval, owner_cls, target, t_name)):
+                    return False
         elif fv_name.startswith(("_dflt_", "__dataclass_dflt_", "_type_", "__dataclass_type_")):
             if fv_name.startswith(("_dflt_", "__dataclass_dflt_")) and not any(cval is d for d in allowed_field_defaults):
                 return False
@@ -10198,6 +10249,169 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                         ("GET", f"/api/_r17_{label}") in obs_bad or bool(viol_bad),
                         f"{label} escaped census: obs={obs_bad} viol={viol_bad}",
                     )
+
+    def test_round18_frozen_slots_dataclass_py312_pre_slots_cls_closure_and_spoof_rejection(self):
+        """R18: Python 3.12 frozen+slots dataclass pre-`_add_slots` `cls` closures pass cleanly while spoofs are rejected."""
+        import annotated_types
+
+        for at_cls in (annotated_types.MaxLen, annotated_types.Gt, annotated_types.Interval, annotated_types.Len):
+            for dunder in ("__setattr__", "__delattr__"):
+                fn = at_cls.__dict__[dunder]
+                self.assertTrue(
+                    _is_genuine_dataclass_synth(fn, fn.__code__, at_cls),
+                    f"{at_cls.__name__}.{dunder} rejected by _is_genuine_dataclass_synth",
+                )
+                self.assertFalse(_is_dynamic_exec_callable(fn, at_cls))
+
+        def _build_py312_frozen_setattr(captured_cls: type, dunder: str) -> types.FunctionType:
+            ns: dict[str, object] = {}
+            if dunder == "__setattr__":
+                src = (
+                    "def _make(cls, FrozenInstanceError):\n"
+                    "    def __setattr__(self, name, value):\n"
+                    "        if type(self) is cls or name in {'limit'}:\n"
+                    "            raise FrozenInstanceError(f'cannot assign to field {name!r}')\n"
+                    "        super(cls, self).__setattr__(name, value)\n"
+                    "    return __setattr__\n"
+                )
+            else:
+                src = (
+                    "def _make(cls, FrozenInstanceError):\n"
+                    "    def __delattr__(self, name):\n"
+                    "        if type(self) is cls or name in {'limit'}:\n"
+                    "            raise FrozenInstanceError(f'cannot delete field {name!r}')\n"
+                    "        super(cls, self).__delattr__(name)\n"
+                    "    return __delattr__\n"
+                )
+            exec(compile(src, "<string>", "exec"), {}, ns)
+            return ns["_make"](captured_cls, dataclasses.FrozenInstanceError)
+
+        # Simulate CPython 3.12 `_add_slots`: synthesize `__setattr__`/`__delattr__` closing over
+        # pre-slots `old_cls`, then create the slotted `new_cls` via `dict(old_cls.__dict__)`.
+        @dataclasses.dataclass(frozen=True)
+        class _R18PreSlotsDC:
+            limit: int
+
+        old_cls = _R18PreSlotsDC
+        old_params = old_cls.__dict__["__dataclass_params__"]
+        slotted_params = dataclasses._DataclassParams(
+            init=old_params.init,
+            repr=old_params.repr,
+            eq=old_params.eq,
+            order=old_params.order,
+            unsafe_hash=old_params.unsafe_hash,
+            frozen=True,
+            match_args=old_params.match_args,
+            kw_only=old_params.kw_only,
+            slots=True,
+            weakref_slot=old_params.weakref_slot,
+        )
+        old_cls.__dataclass_params__ = slotted_params
+        sim_setattr = _build_py312_frozen_setattr(old_cls, "__setattr__")
+        sim_delattr = _build_py312_frozen_setattr(old_cls, "__delattr__")
+        old_cls.__setattr__ = sim_setattr
+        old_cls.__delattr__ = sim_delattr
+        cls_dict = dict(old_cls.__dict__)
+        cls_dict["__slots__"] = ("limit",)
+        cls_dict.pop("__dict__", None)
+        cls_dict.pop("__weakref__", None)
+        new_cls = type(old_cls)(old_cls.__name__, old_cls.__bases__, cls_dict)
+        new_cls.__qualname__ = old_cls.__qualname__
+
+        self.assertIsNot(old_cls, new_cls)
+        self.assertTrue(_is_genuine_dataclass_synth(sim_setattr, sim_setattr.__code__, new_cls))
+        self.assertTrue(_is_genuine_dataclass_synth(sim_delattr, sim_delattr.__code__, new_cls))
+        self.assertFalse(_is_dynamic_exec_callable(sim_setattr, new_cls))
+        self.assertFalse(_is_dynamic_exec_callable(sim_delattr, new_cls))
+
+        def ep_r18_safe(q: typing.Annotated[str, annotated_types.MaxLen(16)] = "ok"):
+            return {"q": q, "limit": new_cls(limit=4).limit}
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r18_py312_slots_safe", ep_r18_safe, methods=["GET"]))
+            obs_safe, viol_safe = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r18_py312_slots_safe"), obs_safe)
+            self.assertEqual(viol_safe, [], viol_safe)
+
+        # Spoof 1: unrelated class captured in `cls` closure cell -> rejected.
+        class _R18Unrelated:
+            pass
+
+        bad_unrelated_setattr = _build_py312_frozen_setattr(_R18Unrelated, "__setattr__")
+        self.assertFalse(_is_genuine_dataclass_synth(bad_unrelated_setattr, bad_unrelated_setattr.__code__, new_cls))
+        self.assertTrue(_is_dynamic_exec_callable(bad_unrelated_setattr, new_cls))
+
+        # Spoof 2: twin class with distinct `__dataclass_fields__` identity -> rejected.
+        fake_twin_dict = dict(old_cls.__dict__)
+        fake_twin_dict["__dataclass_fields__"] = dict(old_cls.__dataclass_fields__)
+        fake_twin = type(old_cls)(old_cls.__name__, old_cls.__bases__, fake_twin_dict)
+        fake_twin.__qualname__ = old_cls.__qualname__
+        bad_twin_setattr = _build_py312_frozen_setattr(fake_twin, "__setattr__")
+        fake_twin.__setattr__ = bad_twin_setattr
+        self.assertFalse(_is_genuine_dataclass_synth(bad_twin_setattr, bad_twin_setattr.__code__, new_cls))
+
+        # Spoof 3: non-slots frozen dataclass closing over another class -> rejected.
+        @dataclasses.dataclass(frozen=True)
+        class _R18NonSlotsDC:
+            limit: int
+
+        bad_nonslots_setattr = _build_py312_frozen_setattr(old_cls, "__setattr__")
+        self.assertFalse(_is_genuine_dataclass_synth(bad_nonslots_setattr, bad_nonslots_setattr.__code__, _R18NonSlotsDC))
+
+        # Spoof 4: pre-slots twin with an extra non-field attribute -> rejected.
+        extra_twin_dict = dict(old_cls.__dict__)
+        extra_twin_dict["smuggled_helper"] = lambda: HTMLResponse("<h1>smuggled</h1>")
+        extra_twin = type(old_cls)(old_cls.__name__, old_cls.__bases__, extra_twin_dict)
+        extra_twin.__qualname__ = old_cls.__qualname__
+        extra_setattr = _build_py312_frozen_setattr(extra_twin, "__setattr__")
+        extra_twin.__setattr__ = extra_setattr
+        slotted_extra_dict = dict(cls_dict)
+        slotted_extra_dict["__setattr__"] = extra_setattr
+        slotted_extra_cls = type(extra_twin)(extra_twin.__name__, extra_twin.__bases__, slotted_extra_dict)
+        slotted_extra_cls.__qualname__ = extra_twin.__qualname__
+        self.assertFalse(_is_genuine_dataclass_synth(extra_setattr, extra_setattr.__code__, slotted_extra_cls))
+
+        # Spoof 5: HTML-returning forged `__setattr__` closing over a matching pre-slots twin -> rejected & caught on live route.
+        spoof_old_dict = dict(old_cls.__dict__)
+        spoof_old_cls = type(old_cls)(old_cls.__name__, old_cls.__bases__, spoof_old_dict)
+        spoof_old_cls.__qualname__ = old_cls.__qualname__
+        spoof_ns: dict[str, object] = {}
+        exec(
+            compile(
+                "def _make(cls, FrozenInstanceError):\n"
+                "    def __setattr__(self, name, value):\n"
+                "        if type(self) is cls:\n"
+                "            return '<h1>r18-spoof</h1>'\n"
+                "        raise FrozenInstanceError(name)\n"
+                "    return __setattr__\n",
+                "<string>",
+                "exec",
+            ),
+            {},
+            spoof_ns,
+        )
+        html_setattr = spoof_ns["_make"](spoof_old_cls, dataclasses.FrozenInstanceError)
+        spoof_old_cls.__setattr__ = html_setattr
+        spoof_new_dict = dict(spoof_old_cls.__dict__)
+        spoof_new_dict["__slots__"] = ("limit",)
+        spoof_new_dict.pop("__dict__", None)
+        spoof_new_dict.pop("__weakref__", None)
+        spoof_new_cls = type(spoof_old_cls)(spoof_old_cls.__name__, spoof_old_cls.__bases__, spoof_new_dict)
+        spoof_new_cls.__qualname__ = spoof_old_cls.__qualname__
+        self.assertTrue(_is_pre_slots_dataclass_twin(spoof_old_cls, spoof_new_cls, html_setattr, "__setattr__"))
+        self.assertFalse(_is_genuine_dataclass_synth(html_setattr, html_setattr.__code__, spoof_new_cls))
+        self.assertTrue(_is_dynamic_exec_callable(html_setattr, spoof_new_cls))
+
+        def ep_r18_spoof():
+            return {"limit": spoof_new_cls(limit=1).limit}
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r18_py312_slots_spoof", ep_r18_spoof, methods=["GET"]))
+            obs_bad, viol_bad = html_route_inventory(api.app)
+            self.assertTrue(
+                ("GET", "/api/_r18_py312_slots_spoof") in obs_bad or bool(viol_bad),
+                f"R18 forged __setattr__ escaped census: obs={obs_bad} viol={viol_bad}",
+            )
 
 
 def _r15_to_html(v: typing.Any) -> typing.Any:
