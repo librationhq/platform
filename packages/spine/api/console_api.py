@@ -241,6 +241,7 @@ from packages.spine.api.session import (WitnessedOperator, require_operator,
 from packages.spine.assign.store import (
     acknowledge_on_behalf, assign_card, reassign)
 from packages.spine.assign.store import acknowledge as acknowledge_assignment
+from packages.spine.console.contest_sessions import what_holds_them
 from packages.spine.console.dispatch_read import OpenDispatch, open_dispatch
 from packages.spine.console.escalation_read import (
     OpenEscalations, read_escalations)
@@ -3065,8 +3066,15 @@ def console_appeals(
     #652, never offers an act that can only fail.)"""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        served = {"appeals": open_appeals(conn, tenant_id=tenant_id,
-                                          seat=operator.handle)}
+        appeals = open_appeals(conn, tenant_id=tenant_id,
+                               seat=operator.handle)
+        # (2026-12-03, issue #814, the founder's 814.1 L: beside each, what
+        # holds it, in facts only, read once and never waiting; her row's
+        # own keys unchanged. `console/contest_sessions.py`.)
+        for item, held in zip(appeals, what_holds_them(
+                conn, appeals, tenant_id=tenant_id), strict=True):
+            item["what_holds_it"] = held
+        served = {"appeals": appeals}
         with conn.cursor() as cur:
             access.seal(cur, "GET /api/console/appeals", tenant_id=tenant_id,
                         seat=operator, served=served)
