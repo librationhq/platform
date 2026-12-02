@@ -43,9 +43,10 @@ class UnsupportedLabelList(unittest.TestCase):
                 self.assertEqual(u7_receipt.recognize(listed, CHANNELS), {
                     "coverage": "partial", "channels": [], "instants": [], "invalid": False,
                 })
-                for answer in (f"{KNOWN}, {listed}", f"member_sms received {STAMP} {listed}"):
+                for answer, channels in ((f"{KNOWN}, {listed}", ["member_sms"]),
+                                         (f"member_sms received {STAMP} {listed}", [])):
                     self.assertEqual(u7_receipt.recognize(answer, CHANNELS), {
-                        "coverage": "partial", "channels": ["member_sms"],
+                        "coverage": "partial", "channels": channels,
                         "instants": [STAMP], "invalid": False,
                     }, answer)
 

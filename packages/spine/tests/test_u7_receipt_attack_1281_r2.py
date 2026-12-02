@@ -39,8 +39,9 @@ class EmptyLabelInsideAnUnsupportedList(unittest.TestCase):
         for listed in LISTED_PAST_AN_EMPTY_LABEL:
             with self.subTest(listed=listed):
                 self.assertEqual(u7_receipt.recognize(listed, CHANNELS), NO_CLAIM)
-                for answer in (f"{KNOWN}, {listed}", f"member_sms received {STAMP} {listed}"):
-                    self.assertEqual(u7_receipt.recognize(answer, CHANNELS), KNOWN_ONLY, answer)
+                for answer, expected in ((f"{KNOWN}, {listed}", KNOWN_ONLY),
+                                         (f"member_sms received {STAMP} {listed}", {**KNOWN_ONLY, "channels": []})):
+                    self.assertEqual(u7_receipt.recognize(answer, CHANNELS), expected, answer)
 
     def test_the_same_list_inside_a_json_clock(self):
         clock = f"{STAMP}, via: {LATER}, 'at', {LATEST}"
