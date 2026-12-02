@@ -1836,6 +1836,172 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
         )
 
+    def test_round15_posix_colon_compound_zone_deep_peel_iana_tail_empty_wrap_linear_and_unicode(self):
+        # Side-Kick R14 [P1] #1: _POSIX_TZ_COLON trailing closer/punctuation/suffix/width and Z0 POSIX digits.
+        for posix_colon_case in (
+            f"received: {STAMP} UTC5:00)",
+            f"received: {STAMP} UTC05:00]",
+            f"received: {STAMP} UTC05:00}}",
+            f"received: {STAMP} UTC0:00.",
+            f"received: {STAMP} UTC0:00Z",
+            f"received: {STAMP} UTC0:0",
+            f"received: {STAMP} UTC0:000",
+            f"received: {STAMP} UTC00:00:00-05:00",
+            f'{{"received": "{STAMP} UTC5:00)"}}',
+            f'{{"received": "{STAMP}"}} UTC5:00)',
+            f"received: {STAMP} Z0-05:00",
+            f"received: {STAMP} Z0+05:00",
+            f"received: {STAMP} Z0:00",
+            f"received: {STAMP} Z0",
+            f'{{"received": "{STAMP} Z0-05:00"}}',
+            f"received: {STAMP} EST5:00)",
+            f"received: {STAMP} EST5:00Z",
+            f"received: {STAMP} EST5:00]",
+            f"received: {STAMP} EST5:00}}",
+        ):
+            with self.subTest(posix_colon=posix_colon_case):
+                self.assertEqual(
+                    u7_receipt.recognize(posix_colon_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R14 [P1] #2: _COMPOUND_NAME bracketed/dotted zone expressions vs non-zone compound keys.
+        for compound_zone_case in (
+            f'received: {STAMP} UTC["-05:00"]',
+            f'received: {STAMP} Z["-05:00"]',
+            f'received: {STAMP} UTC["UTC-05:00"]',
+            f'received: {STAMP} UTC["-05:00"]:',
+            f'{{"received": "{STAMP}"}} UTC["-05:00"]',
+            f'{{"received": "{STAMP} UTC[\'-05:00\']"}}',
+            f"received: {STAMP} UTC.UTC",
+            f"received: {STAMP} UTC[UTC]",
+            f'received: {STAMP} EST["-05:00"]',
+            f'received: {STAMP} GMT["-05:00"]',
+            f'received: {STAMP} CLT["-04:00"]',
+        ):
+            with self.subTest(compound_zone=compound_zone_case):
+                self.assertEqual(
+                    u7_receipt.recognize(compound_zone_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+        for safe_compound in (
+            f"received: {STAMP} via.channel: member_sms",
+            f"received: {STAMP} UTC.via: member_web",
+            f'received: {STAMP} UTC["via"]: member_web',
+        ):
+            with self.subTest(safe_compound=safe_compound):
+                self.assertEqual(
+                    u7_receipt.recognize(safe_compound, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+                )
+
+        # Side-Kick R14 [P1] #3: _peel_outer_wrappers survives interior mismatched closers & unclosed openers at depth 66.
+        for deep_mismatch_case in (
+            f"received: {STAMP} / " + "{" * 66 + ")-05:00" + "}" * 66,
+            f"received: {STAMP} / " + "(" * 66 + "}-05:00" + ")" * 66,
+            f"received: {STAMP} / " + "[" * 66 + ")-05:00" + "]" * 66,
+            f"received: {STAMP} / " + "{" * 66 + "(-05:00" + "}" * 66,
+            f'received: {STAMP} "' + "{" * 66 + ")-05:00" + "}" * 66 + '"',
+            f'{{"received": "{STAMP}, ' + "{" * 66 + ")-05:00" + "}" * 66 + '"}}',
+        ):
+            with self.subTest(deep_mismatch=deep_mismatch_case[:48]):
+                self.assertEqual(
+                    u7_receipt.recognize(deep_mismatch_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R14 [P1] #4: remaining IANA-offset tails, opaque_key (`::`, `:=`), 3+ digit stems, and leading _ZSPACE.
+        for iana_r14_case in (
+            f"received: {STAMP} America/New_York-05:00EST",
+            f"received: {STAMP} America/New_York-05:00(EST)",
+            f"received: {STAMP} America/New_York-05::00",
+            f"received: {STAMP} America/New_York-05:=00",
+            f"received: {STAMP} America/New_York-050:00",
+            f"received: {STAMP} \u00a0America/New_York",
+            f"received: {STAMP} \u00a0America/New_York-05:00",
+            f"received: {STAMP} \u200bAmerica/New_York",
+            f"received: {STAMP} America/New_York-05:00\u200b",
+            f"received: {STAMP} America/New_York-05:\u00a000",
+            f"received: {STAMP} America/New_York / via: member_web",
+        ):
+            with self.subTest(iana_r14=iana_r14_case):
+                self.assertEqual(
+                    u7_receipt.recognize(iana_r14_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} America/New_York / channel: member_sms", CHANNELS),
+            {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": False},
+        )
+
+        # Side-Kick R14 [P2] #1: empty wrappers before zone tail and glued `-05:00(via)` after `/` / JSON `,` / `UTC:`.
+        for p2_1_case in (
+            f"received: {STAMP} / () -05:00",
+            f"received: {STAMP} / [] -05:00",
+            f"received: {STAMP} / {{}} -05:00",
+            f'{{"received": "{STAMP}, () -05:00"}}',
+            f'{{"received": "{STAMP}, [] -05:00"}}',
+            f'{{"received": "{STAMP}, {{}} -05:00"}}',
+            f"received: {STAMP} / -05:00(via)",
+            f"received: {STAMP} UTC: -05:00(via)",
+            f'{{"received": "{STAMP}, -05:00(via)"}}',
+        ):
+            with self.subTest(p2_1=p2_1_case):
+                self.assertEqual(
+                    u7_receipt.recognize(p2_1_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+        # Safe controls for standalone `{}` and `(via)` after `/`.
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} / {{}}", CHANNELS),
+            {"coverage": "complete", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} / (via)", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+
+        # Side-Kick R14 [P2] #2: _split_glued_segments is linear O(n) on 20k unclosed openers.
+        segs = u7_receipt._split_glued_segments("{" * 20000 + "-05:00")
+        self.assertEqual(segs, [("unclosed", "-05:00")])
+
+        # Side-Kick R14 [P2] #3: Unicode signs/separators/invisibles, POSIX angle-bracket TZ, and TZ=...
+        for p2_3_case in (
+            f"received: {STAMP} \u201505:00",
+            f"received: {STAMP} \ufe6305:00",
+            f"received: {STAMP} \ufe6205:00",
+            f"received: {STAMP} UTC\u00ad-05:00",
+            f"received: {STAMP} \u00ad-05:00",
+            f"received: {STAMP} \u2028-05:00",
+            f"received: {STAMP} \u2029-05:00",
+            f"received: {STAMP} \u180e-05:00",
+            f"received: {STAMP} \u200c-05:00",
+            f"received: {STAMP} \u200d-05:00",
+            f"received: {STAMP} \u200e-05:00",
+            f"received: {STAMP} \u200f-05:00",
+            f"received: {STAMP} \u202a-05:00",
+            f"received: {STAMP} \u2066-05:00",
+            f"received: {STAMP} <-03>3",
+            f"received: {STAMP} <+04>-4",
+            f"received: {STAMP} TZ=EST5EDT",
+            f'received: {STAMP} TZ="EST5EDT,M3.2.0/2,M11.1.0/2"',
+        ):
+            with self.subTest(p2_3=p2_3_case):
+                self.assertEqual(
+                    u7_receipt.recognize(p2_3_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+        # Safe controls: non-zone `TZ=member_web`, standalone `\u2015` prose separator, and `<redacted>`.
+        for safe_p2_3 in (
+            f"received: {STAMP} TZ=member_web",
+            f"received: {STAMP} \u2015 channel: member_sms",
+            f"received: {STAMP} <redacted>",
+        ):
+            with self.subTest(safe_p2_3=safe_p2_3):
+                obs = u7_receipt.recognize(safe_p2_3, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
