@@ -1698,6 +1698,37 @@ def _locked(cur, tenant_id, appeal_id):
     return row
 
 
+def _locked_within_the_bound(cur, tenant_id, appeal_id):
+    """ISSUE 690, round four (the marks probe's run 4): `_locked`, its wait
+    for the appeal's row bounded by `SETTLE_SECONDS` (`lock_timeout`, this
+    statement only, as `_hold_cards` bounds its own), then `CardBusy`
+    `card_busy`, nothing written. Taken by the answer and the take-over of
+    a contest of a report. Why: her alarm's fold on a live hold takes no
+    lock on her card (`_fold_on_a_live_hold`) and holds her open contests
+    FOR SHARE until her door's transaction ends, so a seat acting on her
+    contest passes her card and waits here; on main it waited at her card
+    (`_hold_cards`), bounded, and was refused. Every other holder of that
+    row is bounded here too: another seat's answer or take-over, the
+    appeal clock's sweep and the page lane, each of which the seat waited
+    for without a bound before. An un-anchored question's row is read by
+    `_locked` as before (no fold of hers ever holds it).
+    (CANDIDATE, round four: `CARD_HELD` is given here unchanged, and its
+    first clause, "Another transaction holds the card this appeal
+    concerns", is not true of a wait at her contest's row behind her fold,
+    which holds no lock on her card: the words are held for a decision,
+    named on the pull request.)"""
+    cur.execute("SELECT current_setting('lock_timeout')")
+    prior = cur.fetchone()[0]
+    cur.execute("SELECT set_config('lock_timeout', %s, true)",
+                (f"{SETTLE_SECONDS * 1000}ms",))
+    try:
+        row = _locked(cur, tenant_id, appeal_id)
+    except psycopg.errors.LockNotAvailable:
+        raise CardBusy("card_busy", CARD_HELD) from None
+    cur.execute("SELECT set_config('lock_timeout', %s, true)", (prior,))
+    return row
+
+
 def _named_cards(cur, tenant_id, cards, since, by, appeal_id):
     """An answer to a question with no object names the cards it was
     checked against (issue #651). Each must be a card of this campus, and
@@ -1797,8 +1828,11 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         assert_session_tenant(cur, tenant_id)
         _hold_cards(cur, tenant_id, [str(card_id)] if anchored else
                     sorted({str(c) for c in checked_cards or []}))
-        _, held_by, card_id, anchored, since, _ = _locked(cur, tenant_id,
-                                                          appeal_id)
+        # (2026-12-03, issue 690, round four: a contest of a report's row
+        # within the bound, `_locked_within_the_bound`)
+        _, held_by, card_id, anchored, since, _ = (
+            _locked_within_the_bound if anchored else _locked)(
+                cur, tenant_id, appeal_id)
         if _shield(cur, tenant_id, by):
             raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
                               may_take_over=False)
@@ -1881,8 +1915,10 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         _hold_cards(cur, tenant_id, [str(card_id)] if anchored else [])
-        _, held_by, card_id, anchored, since, routed_to = _locked(
-            cur, tenant_id, appeal_id)
+        # (2026-12-03, issue 690, round four: as the answer's)
+        _, held_by, card_id, anchored, since, routed_to = (
+            _locked_within_the_bound if anchored else _locked)(
+                cur, tenant_id, appeal_id)
         if _shield(cur, tenant_id, by):
             raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
                               may_take_over=False)

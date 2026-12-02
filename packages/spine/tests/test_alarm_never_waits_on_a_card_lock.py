@@ -1451,6 +1451,168 @@ class AlarmNeverWaitsOnACardLock(unittest.TestCase):
                          (200, "admitted", True), filed.text)
         self.assertEqual(self._appeals(report["report_id"]), [first])
 
+    # ── round four: a seat behind her fold gets main's bound ─────────────
+    def _written(self, report):
+        """Every row a seat's act on her contest would write: her contests
+        as they stand, and the acts staged on her card."""
+        return (self._rows(
+            "SELECT appeal_id::text, state, routed_to, answered_by, "
+            "answer_class FROM spine.appeals WHERE tenant_id = %s AND "
+            "concerns->>'report_id' = %s ORDER BY created_at, appeal_id",
+            db_util.TENANT, report["report_id"]),
+            self._rows(
+            "SELECT staging_id::text, literal FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s ORDER BY staging_id",
+            db_util.TENANT, report["card_id"]))
+
+    def _seat_behind_her_fold(self, door, act):
+        """Her identical repeat through `door` is paused inside its fold,
+        holding her first contest's row FOR SHARE and nothing on her card
+        (an injected wait in `_recorded_appeal_hit`, as R2 holds it). A
+        seat then acts on that contest through the console's route: `answer`
+        by the on-call who holds it, `take_over` by another seat. Her pause
+        is held until the seat's request has returned, or for twice
+        `SETTLE_SECONDS` (REAL seconds, on purpose: the bound under test is
+        PostgreSQL's `lock_timeout`, which only a real wait reaches). Then
+        she is released, and the seat tries once more."""
+        from packages.spine import appeal
+        from packages.spine.api import receipt_door
+        report, alarm, first, _ = self._held()
+        self._burst_live(report["report_id"], alarm)
+        deadlocks = _deadlocks(self.conn)
+        if act == "answer":
+            handle, path = ONCALL, f"/api/console/appeals/{first}/answer"
+            body = {"outcome": "covered", "reason": REASON}
+        else:
+            handle, path = SEAT, f"/api/console/appeals/{first}/take-over"
+            body = {"reason": "Fictional: the on-call is away this week."}
+        before = self._written(report)
+        pause = made._Pause(appeal._recorded_appeal_hit)
+        hers, seat = self._client(), self._client()
+        if door == "json":
+            def send():
+                return self._send(report["receipt"], alarm, hers)
+        else:
+            def send():
+                return hers.post(f"/r/{report['receipt']}",
+                                 data={"why": alarm})
+        with mock.patch.object(appeal, "_recorded_appeal_hit", pause):
+            th, bh = made._run(send)
+            self.assertTrue(pause.entered.wait(BOUND),
+                            "fixture: her repeat never reached its fold")
+            ts, bs = made._run(lambda: self._seat(path, body, seat, handle))
+            seen = _wait_or_done(self.conn, 1, ts)
+            ts.join(2 * appeal.SETTLE_SECONDS)
+            told_while_held = not ts.is_alive()
+            written = self._written(report)
+            pause.go.set()
+            mine, told = made._result(self, th, bh), made._result(self, ts,
+                                                                  bs)
+        out = {
+            "seat seen waiting": seen,
+            "the seat told while her fold still held": told_while_held,
+            "status": told.status_code,
+            "detail": told.json().get("detail"),
+            "retry-after": told.headers.get("retry-after"),
+            "nothing written": written == before}
+        self.assertEqual(out, {
+            "seat seen waiting": True,
+            "the seat told while her fold still held": True,
+            "status": 503,
+            "detail": {"code": "card_busy", "message": appeal.CARD_HELD},
+            "retry-after": str(appeal.SETTLE_SECONDS),
+            "nothing written": True},
+            f"the {act} behind her fold through the {door} door was not "
+            "refused within the bound as main refuses it")
+        if door == "json":
+            self.assertEqual((mine.status_code, mine.json()),
+                             (200, self._whole(report, first, appeal.HELD)))
+        else:
+            self.assertEqual((mine.status_code, mine.text),
+                             (200, receipt_door.deflection_page(
+                                 queued=False)))
+        self.assertEqual(self._appeals(report["report_id"]), [first],
+                         "her repeat did not fold into her first alarm")
+        again = self._seat(path, body, seat, handle)
+        self.assertEqual(again.status_code, 200, again.text)
+        [(state, routed_to, answered_by)] = self._rows(
+            "SELECT state, routed_to, answered_by FROM spine.appeals WHERE "
+            "tenant_id = %s AND appeal_id = %s", db_util.TENANT, first)
+        self.assertEqual(
+            (state, routed_to, answered_by),
+            ("answered", ONCALL, ONCALL) if act == "answer"
+            else ("routed", SEAT, None))
+        # her card stays held; her receipt page seals the 911 render it
+        # showed her (`api/app.py`, `_seal_deflection`), as on main
+        self.assertEqual(self._card(report["card_id"]),
+                         ("engaged" if door == "json" else
+                          "contact_attempted", "received"))
+        self.assertEqual(_deadlocks(self.conn), deadlocks)
+
+    def test_R24_a_seat_behind_her_fold_is_refused_within_the_bound_as_on_main(self):  # noqa: E501
+        """Round four (the marks probe's run 4; the change's own OPEN
+        finding of that probe). On main a seat's answer or take-over of her
+        contest, racing her identical repeat, waits at her card's row
+        (`_hold_cards`, FOR SHARE, behind her locked read) for at most
+        `SETTLE_SECONDS`, then is refused 503 `card_busy` with
+        `Retry-After`, nothing written. Her fold now takes no lock on her
+        card, so the seat passes her card and asks for her contest's row
+        (`_locked`, FOR UPDATE), which her fold holds FOR SHARE. Through
+        both of her web doors, the answer and the take-over: with her fold
+        held past the bound, the seat is refused within it, told as main
+        tells it, nothing written; she is then answered, folded into her
+        first alarm; the seat's next try lands. Red on round three's head:
+        the seat waits for as long as her transaction lasts, told nothing,
+        then acts (200)."""
+        for door in ("json", "form"):
+            for act in ("answer", "take_over"):
+                with self.subTest(door=door, act=act):
+                    self._seat_behind_her_fold(door, act)
+
+    def test_R25_the_seat_s_bound_never_refuses_her_alarm(self):
+        """The bound is the seat's, never hers (`SETTLE_SECONDS`' own
+        rule). The on-call's answer to her first alarm is held inside its
+        transaction, after it took her contest's row FOR UPDATE (an
+        injected wait at `_shield`, the call right after `_locked`), for
+        longer than `SETTLE_SECONDS` (REAL seconds: only a real wait reaches
+        `lock_timeout`). Her identical repeat waits for it, as #669 decided
+        (her alarm never rides a closed contest), and is still waiting past
+        the bound, not refused; the answer commits; she is answered 200,
+        her own contest opened, her card held. Green on round three's head;
+        the witness that a bound placed on her own path is seen."""
+        from packages.spine import appeal
+        report, alarm, first, _ = self._held()
+        self._burst_live(report["report_id"], alarm)
+        deadlocks = _deadlocks(self.conn)
+        pause = made._Pause(appeal._shield)
+        hers, seat = self._client(), self._client()
+        with mock.patch.object(appeal, "_shield", pause):
+            ts, bs = made._run(lambda: self._seat(
+                f"/api/console/appeals/{first}/answer",
+                {"outcome": "covered", "reason": REASON}, seat, ONCALL))
+            self.assertTrue(pause.entered.wait(BOUND),
+                            "fixture: the answer never took her contest")
+            th, bh = made._run(lambda: self._send(report["receipt"], alarm,
+                                                  hers))
+            waited = _wait_or_done(self.conn, 1, th)
+            th.join(appeal.SETTLE_SECONDS + 2)
+            still_waiting = th.is_alive()
+            pause.go.set()
+            reply, answered = (made._result(self, th, bh),
+                               made._result(self, ts, bs))
+        self.assertEqual((waited, still_waiting), (True, True),
+                         "her alarm did not wait for the answer in flight, "
+                         "or was ended by a bound")
+        self.assertEqual((reply.status_code, answered.status_code),
+                         (200, 200), (reply.text, answered.text))
+        [_, own] = self._appeals(report["report_id"])
+        self.assertEqual(reply.json(), self._whole(report, own, appeal.HELD))
+        self.assertEqual((self._state(first), self._state(own)),
+                         ("answered", "routed"))
+        self.assertEqual(self._card(report["card_id"]),
+                         ("engaged", "received"))
+        self.assertEqual(_deadlocks(self.conn), deadlocks)
+
 
 class TheSweepsProviderCallStallsNobody(unittest.TestCase):
     """Decision 6, the receiving side, on its own class database: the doors
