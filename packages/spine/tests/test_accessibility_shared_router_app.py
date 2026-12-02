@@ -1,6 +1,9 @@
 """A shared member router can serve different forms in two FastAPI applications."""
 import json
+import os
+import pathlib
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -36,7 +39,7 @@ class SharedMemberRouter(unittest.TestCase):
         run = subprocess.run(
             ["node", "src/a11y.chromium.mjs", "--server"], cwd=pages.WEB,
             input=json.dumps({"reviewed": local_form.text, "other": other_form.text}),
-            text=True, capture_output=True, timeout=120,
+            env={**os.environ, **pages.COLD_RUNNER_VERSION_DEADLINE}, text=True, capture_output=True, timeout=120,
         )
         self.assertEqual(run.returncode, 0, run.stderr or run.stdout)
         observed = json.loads(run.stdout)
@@ -62,6 +65,25 @@ class SharedMemberRouter(unittest.TestCase):
                 self.assertEqual(result.errors, [])
                 self.assertEqual(result.wasSuccessful(), source == "reviewed",
                                  "The enrolled form must come from the application being reviewed.")
+
+
+class SharedRouterWithASlowBrowser(unittest.TestCase):
+    def test_the_shared_router_audit_passes_its_cold_runner_limit_to_the_version_check(self):
+        """A browser that answers `--version` after 5.5 s is audited, required or not: neither failed nor skipped."""
+        with tempfile.TemporaryDirectory(prefix="libration-slow-browser-") as folder:
+            browser = pathlib.Path(folder) / "fictional-chromium"
+            browser.write_text(pages.SLOW_FICTIONAL_AUDIT_BROWSER, encoding="utf-8")
+            browser.chmod(0o700)
+            for required in ("1", "0"):
+                env = {"LIBRATION_BROWSER_SHELL": str(browser), "LIBRATION_REQUIRE_BROWSER": required}
+                with self.subTest(required=required), patch.dict(os.environ, env):
+                    if required == "0":
+                        os.environ.pop("CI", None)  # put back with the rest when the patch ends
+                    result = SharedMemberRouter(
+                        "test_enrollment_keeps_the_app_when_two_apps_share_the_same_router").run()
+                    self.assertEqual(result.skipped, [])
+                    self.assertEqual([(str(test), trace.splitlines()[-1]) for test, trace in result.errors + result.failures],
+                                     [])
 
 
 if __name__ == "__main__":

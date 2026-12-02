@@ -5,6 +5,7 @@ import json
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
 from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 from starlette.routing import Mount, get_route_path
@@ -33,6 +35,56 @@ REPLY = "The fictional ramp light is still out."
 APPEAL = "fictional-accessibility-appeal-receipt"
 ASK_TOKEN = "a" * record_requests.TOKEN_LENGTH
 ISSUER = "https://campus-login.example.edu"
+
+# The driver asks each candidate browser `--version` before it starts one, within the limit its caller passes in this
+# variable (whole milliseconds). A real browser can start cold on a shared hosted runner well past five seconds (issue
+# 1523); every test here that starts the driver for a real browser passes 30000 ms, the cold-runner budget the start-up
+# probe's own real-browser test passes for the same check (issue 1349) and the first-reply time issue 1523's audit
+# names for such a runner.
+VERSION_DEADLINE_VARIABLE = "LIBRATION_BROWSER_VERSION_DEADLINE_MS"
+COLD_RUNNER_VERSION_DEADLINE_MS = 30000
+COLD_RUNNER_VERSION_DEADLINE = {VERSION_DEADLINE_VARIABLE: str(COLD_RUNNER_VERSION_DEADLINE_MS)}
+
+# A fictional browser that answers `--version` only after 5.5 s (the audit of issue 1523 reproduced the hosted failures
+# with 5.2 s), then serves the native audit: it reports `label` for a textarea without a label, and nothing else.
+SLOW_FICTIONAL_AUDIT_BROWSER = r"""#!/usr/bin/env node
+const { createReadStream, readFileSync, writeSync } = require('node:fs')
+const { fileURLToPath } = require('node:url')
+if (process.argv.includes('--version')) {
+  setTimeout(() => { console.log('Chromium 159.0.0.0'); process.exit(0) }, 5500)
+} else {
+  let url = null
+  let input = ''
+  createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
+    input += chunk
+    let end
+    while ((end = input.indexOf('\0')) !== -1) {
+      const { id, method, params } = JSON.parse(input.slice(0, end))
+      input = input.slice(end + 1)
+      let result = {}
+      if (method === 'Target.createTarget') result = { targetId: 'fictional-target' }
+      if (method === 'Target.attachToTarget') result = { sessionId: 'fictional-session' }
+      if (method === 'Page.navigate') { url = params.url; result = { frameId: 'fictional-frame' } }
+      if (method === 'Page.getResourceContent') result = { content: readFileSync(fileURLToPath(url), 'utf8') }
+      if (method === 'Page.createIsolatedWorld') result = { executionContextId: 1 }
+      if (method === 'Runtime.evaluate') {
+        const call = /^window\.auditServerPage\((.*), (\d+)\)$/.exec(params.expression)
+        if (!call) {
+          result = { result: { value: true } }
+        } else {
+          const page = readFileSync(fileURLToPath(url), 'utf8')
+          const violations = page.includes('<textarea') && !page.includes('<label') ? ['label: ["textarea"]'] : []
+          result = { result: { value: { surface: JSON.parse(call[1]), width: Number(call[2]), violations,
+            incomplete: [], targetSize: 'passes', passes: 1, inapplicable: 0, focus: { targets: 1, failures: [] },
+            horizontalOverflow: 0 } } }
+        }
+      }
+      writeSync(4, JSON.stringify({ id, result }) + '\0')
+      if (method === 'Browser.close') process.exit(0)
+    }
+  })
+}
+"""
 
 
 # Named responses from the 32 receipt/notice/email states (including
@@ -92,6 +144,7 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
                     "PATH": os.environ.get("PATH", ""),
                     "LIBRATION_BROWSER_SHELL": str(executable),
                     "LIBRATION_REQUIRE_BROWSER": "1",
+                    **COLD_RUNNER_VERSION_DEADLINE,
                 },
                 encoding="utf-8", capture_output=True, timeout=15,
             )
@@ -193,6 +246,146 @@ createReadStream(null, { fd: 3, encoding: "utf8" }).on("data", chunk => {
         self.assertEqual(
             json.loads(arguments), [[], ["--single-process", "--no-zygote", "--no-sandbox"]]
         )
+
+
+# What a fictional browser does when it is started for the audit, once its version check has passed: it writes a mark
+# beside itself and exits 23, so the driver's words show that the version check passed and this browser was started.
+LAUNCHED = 'require("node:fs").writeFileSync(__filename + ".launched", "");\n' \
+           'process.stderr.write("fictional launch\\n", () => process.exit(23));'
+STARTED = "Chromium startup failed at Target.createTarget (exit 23): unclassified startup failure."
+NEVER_ANSWERS = ('require("node:fs").writeFileSync(__filename + ".pid", String(process.pid));\n'
+                 'process.on("SIGTERM", () => {});\nsetInterval(() => {}, 1000);')
+EXITS_3 = ('process.stderr.write("error while loading shared libraries: libfictional.so\\n/not-for-output/fictional\\n",'
+           ' () => process.exit(3));')
+KILLED = 'process.kill(process.pid, "SIGHUP");\nsetInterval(() => {}, 1000);'
+NO_VERSION = 'console.log("Fictional Browser build seven");\nprocess.exit(0);'
+ANSWERS = 'console.log("Google Chrome for Testing 159.0.0.0");\nprocess.exit(0);'
+SLOW = 'setTimeout(() => { console.log("Google Chrome for Testing 159.0.0.0"); process.exit(0) }, 5500);'
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+class BrowserVersionCheck(unittest.TestCase):
+    """The driver's version check: its limit comes from its caller, and each way it ends has its own words."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory(prefix="libration-version-check-")))
+        # Only node and the fictional browsers are on this PATH: no browser the machine has can answer for them.
+        self.bin = self.folder / "bin"
+        self.bin.mkdir()
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node is required to run the accessibility audit")
+        (self.bin / "node").symlink_to(node)
+
+    def browser(self, name, version, mode=0o700):
+        path = self.bin / name
+        path.write_text(
+            "#!/usr/bin/env node\n"
+            f'if (process.argv.includes("--version")) {{\n{version}\n}} else {{\n{LAUNCHED}\n}}\n',
+            encoding="utf-8")
+        path.chmod(mode)
+        return path
+
+    def audit(self, *, browser=None, required=True, member_report=False, limit=COLD_RUNNER_VERSION_DEADLINE_MS,
+              timeout=60):
+        """Run the driver's entry; return (exit status, what it printed for the reader of that mode)."""
+        env = {"PATH": str(self.bin), "TMPDIR": str(self.folder)}
+        if browser is not None:
+            env["LIBRATION_BROWSER_SHELL"] = str(browser)
+        if required:
+            env["LIBRATION_REQUIRE_BROWSER"] = "1"
+        env[VERSION_DEADLINE_VARIABLE] = str(limit)
+        try:
+            run = subprocess.run(
+                [str(self.bin / "node"), "src/a11y.chromium.mjs", "--server",
+                 *(["--member-report"] if member_report else [])],
+                cwd=WEB, input=json.dumps({"fixture": "<!doctype html><title>Fictional page</title>"}),
+                env=env, encoding="utf-8", capture_output=True, timeout=timeout)
+        finally:
+            # A browser left by a check that did not end is stopped here, by the pid it wrote.
+            for pid_file in self.bin.glob("*.pid"):
+                pid = int(pid_file.read_text())
+                if alive(pid):
+                    os.kill(pid, signal.SIGKILL)
+        if member_report:
+            self.assertEqual(run.stderr, "", "the driver ended on an uncaught error")
+            return run.returncode, json.loads(run.stdout)
+        return run.returncode, run.stdout + run.stderr
+
+    def test_a_browser_slower_than_five_seconds_passes_within_the_passed_limit(self):
+        slow = self.browser("fictional-chromium", SLOW)
+        for required in (True, False):
+            with self.subTest(required=required):
+                (self.bin / "fictional-chromium.launched").unlink(missing_ok=True)
+                code, said = self.audit(browser=slow, required=required)
+                self.assertEqual((code, said), (1, STARTED + "\n"))
+                self.assertTrue((self.bin / "fictional-chromium.launched").exists())
+
+    def test_a_browser_that_never_answers_ends_at_the_passed_limit_with_its_command_and_limit(self):
+        silent = self.browser("fictional-chromium", NEVER_ANSWERS)
+        words = f"Chromium version check ran past its limit: {silent} --version did not answer within 1500 ms.\n"
+        for required in (True, False):
+            with self.subTest(required=required):
+                self.assertEqual(self.audit(browser=silent, required=required, limit=1500, timeout=30), (1, words))
+        with self.subTest(member_report=True):
+            self.assertEqual(self.audit(browser=silent, member_report=True, limit=1500, timeout=30), (1, {
+                "browserErrors": ["Chromium version check ran past its limit of 1500 ms."], "failures": []}))
+        self.assertFalse(list(self.bin.glob("*.launched")))
+
+    def test_each_other_end_of_the_version_check_fails_with_its_own_words_and_never_skips(self):
+        rows = (
+            ("exits-3", EXITS_3, 'exited with status 3 (stderr "error while loading shared libraries: '
+                                 'libfictional.so\\n/not-for-output/fictional\\n", stdout "")',
+             "Chromium version check exited with status 3: browser library unavailable."),
+            ("killed", KILLED, "was killed by SIGHUP", "Chromium version check was killed by SIGHUP."),
+            ("no-version", NO_VERSION, 'answered without a version: "Fictional Browser build seven\\n"',
+             "Chromium version check answered without a version."),
+        )
+        for name, version, detail, diagnostic in rows:
+            browser = self.browser(name, version)
+            for required in (True, False):
+                with self.subTest(browser=name, required=required):
+                    self.assertEqual(self.audit(browser=browser, required=required),
+                                     (1, f"Chromium version check failed: {browser} --version {detail}.\n"))
+            with self.subTest(browser=name, member_report=True):
+                code, report = self.audit(browser=browser, member_report=True)
+                self.assertEqual((code, report), (1, {"browserErrors": [diagnostic], "failures": []}))
+                self.assertNotIn("not-for-output", json.dumps(report))
+        self.assertFalse(list(self.bin.glob("*.launched")))
+
+    def test_a_candidate_that_is_not_there_is_passed_over_for_one_that_answers(self):
+        # google-chrome is the first candidate on PATH and is not there; chromium answers.
+        self.browser("chromium", ANSWERS)
+        self.assertEqual(self.audit(), (1, STARTED + "\n"))
+        self.assertTrue((self.bin / "chromium.launched").exists())
+
+    def test_only_no_startable_browser_at_all_is_unavailable_and_only_that_skips(self):
+        # A candidate that is there but cannot be executed cannot be started either.
+        self.browser("chromium", ANSWERS, mode=0o600)
+        tried = "(tried google-chrome, chromium, chromium-browser)"
+        code, said = self.audit(required=False)
+        self.assertEqual((code, json.loads(said)), (0, {"unavailable": f"Chromium unavailable {tried}"}))
+        self.assertEqual(self.audit(), (1, f"Chromium unavailable {tried}\n"))
+        self.assertEqual(self.audit(member_report=True),
+                         (1, {"browserErrors": ["Chromium unavailable in required mode."], "failures": []}))
+
+    def test_a_limit_that_is_not_a_whole_number_of_milliseconds_is_refused_before_any_browser_is_asked(self):
+        browser = self.browser("fictional-chromium", 'require("node:fs").writeFileSync(__filename + ".asked", "");\n'
+                               + ANSWERS)
+        words = f"{VERSION_DEADLINE_VARIABLE} must be a whole number of milliseconds.\n"
+        for limit in ("", "0", "-1", "1.5", "5s", " 30000"):
+            with self.subTest(limit=limit):
+                self.assertEqual(self.audit(browser=browser, required=False, limit=limit, timeout=30), (1, words))
+        with self.subTest(member_report=True):
+            self.assertEqual(self.audit(browser=browser, member_report=True, limit="0", timeout=30), (1, {
+                "browserErrors": ["Chromium version check limit was refused."], "failures": []}))
+        self.assertEqual(list(self.bin.glob("*.asked")) + list(self.bin.glob("*.launched")), [])
 
 
 class MemberRouteClient(TestClient):
@@ -602,7 +795,7 @@ class ServerAccessibilityPages(unittest.TestCase):
             run = subprocess.run(
                 [node, "src/a11y.chromium.mjs", "--server", "--member-report"],
                 input=json.dumps(self.pages), cwd=WEB, encoding="utf-8", capture_output=True,
-                timeout=150,
+                env={**os.environ, **COLD_RUNNER_VERSION_DEADLINE}, timeout=150,
             )
         except subprocess.TimeoutExpired:
             with self.subTest(stage="native member audit", deadline_seconds=150):
@@ -645,6 +838,36 @@ class ServerAccessibilityPages(unittest.TestCase):
         with self.subTest(evidence="served body SHA-256 at each width"):
             self.assertEqual(observed, expected)
         print(result["diagnostics"])
+
+
+class SlowBrowserReachesTheMemberAudit(unittest.TestCase):
+    def test_the_member_audit_passes_its_cold_runner_limit_to_the_version_check(self):
+        """A browser that answers `--version` after 5.5 s is audited, required or not: neither failed nor skipped."""
+        routes = FastAPI()
+
+        @routes.get("/fictional/directions", response_class=HTMLResponse)
+        def directions():
+            return ("<!doctype html><html lang=en><title>Fictional directions</title>"
+                    "<main><h1>Fictional directions</h1><a href=/fictional>Back</a></main></html>")
+
+        class OnePage(ServerAccessibilityPages):
+            def collect(self):
+                with TestClient(routes) as client:
+                    self.capture("fictional directions", client.get("/fictional/directions"), 200, "<h1>")
+
+        with tempfile.TemporaryDirectory(prefix="libration-slow-browser-") as folder:
+            browser = pathlib.Path(folder) / "fictional-chromium"
+            browser.write_text(SLOW_FICTIONAL_AUDIT_BROWSER, encoding="utf-8")
+            browser.chmod(0o700)
+            for required in ("1", "0"):
+                env = {"LIBRATION_BROWSER_SHELL": str(browser), "LIBRATION_REQUIRE_BROWSER": required}
+                with self.subTest(required=required), patch.dict(os.environ, env):
+                    if required == "0":
+                        os.environ.pop("CI", None)  # put back with the rest when the patch ends
+                    result = OnePage("test_member_route_accessibility_in_chromium").run()
+                    self.assertEqual(result.skipped, [])
+                    self.assertEqual(result.errors, [])
+                    self.assertEqual([(str(test), trace.splitlines()[-1]) for test, trace in result.failures], [])
 
 
 if __name__ == "__main__":
