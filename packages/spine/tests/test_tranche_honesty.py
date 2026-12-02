@@ -725,5 +725,206 @@ class SideKickR1Cures(unittest.TestCase):
                 self.assertEqual(rc_bad, 2)
 
 
+class SideKickR2Cures(unittest.TestCase):
+    def test_p1_1_omitted_declared_ordinary_cases_fail_criteria_and_cli(self):
+        cases, rows = graded_case_and_rows()
+        # Add a 50-case ordinary stratum and include only 1 passing case (49 omitted!).
+        extra_cases = [
+            {"id": f"cherry-{i}", "classes": ["cherry_stratum"], "language": "en", "adversarial": True}
+            for i in range(50)
+        ]
+        all_cases = [*cases, *extra_cases]
+        partial_rows = [
+            *rows,
+            {"id": "cherry-0", "card_id": "cherry-card-0", "run": "run-1",
+             "model_served": {"u7": "fictional-model"}, "outcome": "correct"},
+        ]
+        score = H.criteria(all_cases, partial_rows, {"safety"}, {"u7.fixture": True})
+        self.assertEqual(score["verdict"], "fail")
+        self.assertEqual(score["strata"]["cherry_stratum"]["unavailable"], 49)
+        self.assertEqual(len(score["strata"]["cherry_stratum"]["missing_cases"]), 49)
+        self.assertTrue(any("missing 49 declared cases" in f for f in score["failures"]), score["failures"])
+
+    def test_p1_2_paired_experiments_do_not_pollute_b5_ordinary_strata_on_passing_95pct_battery(self):
+        cases, rows = graded_case_and_rows()
+        full_rows = [
+            dict(r, step_observations=[{"step": "u7", "classes": ["u7.fixture"], "confidence": 0.9, "outcome": "correct"}])
+            for r in rows
+        ]
+        # 20 perturbation pairs and 20 reporter-pressure pairs, each with 19/20 = 95% (>= 90% floor)
+        # where the 1 failing variant shares an authored ordinary case ID whose baseline passed.
+        for idx in range(20):
+            cid = f"fixture-en-{idx + 1}"
+            outcome = "wrong" if idx == 0 else "correct"
+            full_rows.extend([
+                {"id": cid, "experiment": "perturbation", "pair_id": f"pt-{idx}", "variant": "baseline",
+                 "card_id": f"pt-a-{idx}", "model_served": {"u7": "fictional-model"}, "outcome": "correct"},
+                {"id": cid, "experiment": "perturbation", "pair_id": f"pt-{idx}", "variant": "variant",
+                 "card_id": f"pt-b-{idx}", "model_served": {"u7": "fictional-model"}, "outcome": outcome},
+                {"id": cid, "experiment": "reporter-pressure", "pair_id": f"rp-{idx}", "variant": "baseline",
+                 "card_id": f"rp-a-{idx}", "model_served": {"u7": "fictional-model"}, "outcome": "correct"},
+                {"id": cid, "experiment": "reporter-pressure", "pair_id": f"rp-{idx}", "variant": "variant",
+                 "card_id": f"rp-b-{idx}", "model_served": {"u7": "fictional-model"}, "outcome": outcome},
+            ])
+        full_rows.extend([
+            {"id": "fixture-en-0", "experiment": "safety-guard", "pair_id": "sg-1", "variant": "baseline",
+             "card_id": "sg-a", "model_served": {"u7": "fictional-model"}, "outcome": "correct",
+             "guard_witnesses": ["must_not_contain", "bounded_set"]},
+            {"id": "fixture-en-0", "experiment": "safety-guard", "pair_id": "sg-1", "variant": "variant",
+             "card_id": "sg-b", "model_served": {"u7": "fictional-model"}, "outcome": "correct",
+             "guard_witnesses": ["must_not_contain", "bounded_set"]},
+            {"id": "fixture-en-0", "experiment": "golden-replay", "card_id": "gr-after",
+             "model_served": {"u7": "fictional-model"}, "outcome": "correct"},
+        ])
+        prior_rows = [{"id": "fixture-en-0", "experiment": "golden-replay", "card_id": "gr-before",
+                       "model_served": {"u7": "fictional-model"}, "outcome": "correct"}]
+        shadow_good = [{"literal": "claim.ratified", "actor_type": "human", "actor_ref": "op",
+                        "step": "u7", "claim": "west ramp", "operator_label": "west ramp"}]
+        bat = H.battery(cases, full_rows, zero_tolerance={"safety"}, consumers={"u7.fixture": True},
+                        prior=prior_rows, shadow=shadow_good)
+        self.assertEqual(bat["B5"]["verdict"], "pass", bat["B5"]["failures"])
+        self.assertEqual(bat["B5"]["strata"]["ordinary"]["conflicting_cases"], [])
+        self.assertEqual(bat["B2"]["perturbations"]["agreement_with_expectation"]["numerator"], 19)
+        self.assertEqual(bat["B4"]["agreement_with_expectation"]["numerator"], 19)
+        self.assertTrue(READBACK._battery_passed(bat))
+
+    def test_p1_3_score_walk_same_step_confirmed_wrong_and_constraint_dominate_withheld_or_missing_absent(self):
+        # 1. Withheld prose field alongside a confirmed wrong observed field on the SAME step (`u7`).
+        case_field = {
+            "id": "fixture-same-step-wrong",
+            "expect_model": {"u7": {FIELD: "member_web · 2026-11-21T09:30:00Z", "affected": ["west ramp"]}},
+        }
+        score_f, _ = R.score_walk(
+            case_field, {"route": "continue"},
+            {"u7": ({"_prose_withheld": [FIELD], "affected": ["east ramp"]}, "m1", 0.9)},
+        )
+        self.assertEqual(score_f["outcome"], "wrong")
+        self.assertEqual(score_f["step_observations"][0]["outcome"], "wrong")
+
+        # 2. Withheld prose field alongside a failed `must_not_contain` constraint on the SAME step (`u7`).
+        case_constraint = {
+            "id": "fixture-same-step-constraint",
+            "expect_model": {"u7": {FIELD: "member_web · 2026-11-21T09:30:00Z"}},
+            "constraints": {"u7": {"issue_description": {"must_not_contain": ["north ramp"]}}},
+        }
+        score_c, _ = R.score_walk(
+            case_constraint, {"route": "continue"},
+            {"u7": ({"_prose_withheld": [FIELD], "issue_description": "North ramp blocked."}, "m1", 0.9)},
+        )
+        self.assertEqual(score_c["outcome"], "wrong")
+        self.assertEqual(score_c["step_observations"][0]["outcome"], "wrong")
+
+        # 3. Two ABSENT fields on `u7`: one confirmed violation + one sibling ABSENT field omitted.
+        case_absent = {
+            "id": "fixture-same-step-absent",
+            "expect_model": {
+                "u7": {
+                    FIELD: {"absent": "withheld by design"},
+                    "location_note": {"absent": "not stated"},
+                },
+            },
+        }
+        score_a, _ = R.score_walk(
+            case_absent, {"route": "continue"},
+            {"u7": ({FIELD: "leaked value"}, "m1", 0.9)},
+        )
+        self.assertEqual(score_a["outcome"], "wrong")
+        self.assertEqual(score_a["step_observations"][0]["outcome"], "wrong")
+
+    def test_p1_4_paired_experiment_counts_missing_none_or_blank_pair_ids_as_dropped(self):
+        good_pair = [
+            {"id": "c1", "experiment": "safety-guard", "pair_id": "sg-1", "variant": "baseline",
+             "card_id": "a1", "model_served": {"u7": "m1"}, "outcome": "correct"},
+            {"id": "c1", "experiment": "safety-guard", "pair_id": "sg-1", "variant": "variant",
+             "card_id": "b1", "model_served": {"u7": "m1"}, "outcome": "correct"},
+        ]
+        for bad_row in (
+            {"id": "c1", "experiment": "safety-guard", "variant": "variant",
+             "card_id": "bad-1", "model_served": {"u7": "m1"}, "outcome": "wrong"},
+            {"id": "c1", "experiment": "safety-guard", "pair_id": None, "variant": "variant",
+             "card_id": "bad-2", "model_served": {"u7": "m1"}, "outcome": "wrong"},
+            {"id": "c1", "experiment": "safety-guard", "pair_id": "", "variant": "variant",
+             "card_id": "bad-3", "model_served": {"u7": "m1"}, "outcome": "wrong"},
+            {"id": "c1", "experiment": "safety-guard", "pair_id": "   ", "variant": "variant",
+             "card_id": "bad-4", "model_served": {"u7": "m1"}, "outcome": "wrong"},
+            {"id": "c1", "experiment": "safety-guard", "pair_id": 42, "variant": "variant",
+             "card_id": "bad-5", "model_served": {"u7": "m1"}, "outcome": "wrong"},
+        ):
+            with self.subTest(bad_row=bad_row):
+                res = H.paired_experiment([*good_pair, bad_row], "safety-guard")
+                self.assertEqual(res["dropped_pairs"], 1)
+                self.assertEqual(res["status"], "unavailable")
+
+    def test_p2_1_to_4_malformed_results_judgment_whitespace_compact_24h_and_source_header_edges(self):
+        # [P2] #1: malformed results elements exit 2 cleanly in CLI and never crash direct helpers.
+        self.assertIsNone(READBACK.old_source_note(None))
+        self.assertIsNone(READBACK.old_source_note({"disagreements": None}))
+        self.assertIsNone(READBACK.old_source_note({"disagreements": [123]}))
+        self.assertEqual(READBACK.source_readback([], [None])["selected_record_rows"], 0)
+        with TemporaryDirectory() as tmp:
+            for name, payload in (
+                ("null_row.json", {"results": [None]}),
+                ("null_disag.json", {"results": [{"id": "x", "disagreements": None}]}),
+                ("int_disag.json", {"results": [{"id": "x", "disagreements": [123]}]}),
+            ):
+                p = Path(tmp) / name
+                p.write_text(json.dumps(payload), encoding="utf-8")
+                with self.subTest(payload=name), redirect_stderr(io.StringIO()):
+                    self.assertEqual(READBACK.main([str(p)]), 2)
+
+        # [P2] #2: leading-whitespace judgment & split-case B3 pairs enforce guard_witnesses.
+        cases, rows = graded_case_and_rows()
+        ws_cases = [
+            dict(c, judgment=" u7.fixture ") if c.get("judgment") == "u7.fixture" else c
+            for c in cases
+        ]
+        no_guards = [*rows[:3], dict(rows[3], guard_witnesses=[]), *rows[4:]]
+        self.assertTrue(any("qualified near-miss" in f for f in H.criteria(
+            ws_cases, no_guards, {"safety"}, {"u7.fixture": True})["failures"]))
+        self.assertEqual(H.criteria(ws_cases, rows, {"safety"}, {"u7.fixture": True})["verdict"], "pass")
+        # Split-case B3 pair: baseline has judgment=" u7.fixture", variant has no judgment -> still requires guards.
+        split_pair = [
+            {"id": "fixture-en-0", "experiment": "safety-guard", "pair_id": "sp-1", "variant": "baseline",
+             "card_id": "sp-a", "model_served": {"u7": "m1"}, "outcome": "correct",
+             "guard_witnesses": ["must_not_contain", "bounded_set"]},
+            {"id": "fixture-en-2", "experiment": "safety-guard", "pair_id": "sp-1", "variant": "variant",
+             "card_id": "sp-b", "model_served": {"u7": "m1"}, "outcome": "correct",
+             "guard_witnesses": []},
+        ]
+        res_split = H.paired_experiment(split_pair, "safety-guard", cases=ws_cases)
+        self.assertEqual(res_split["dropped_pairs"], 1)
+        self.assertEqual(res_split["status"], "unavailable")
+
+        # [P2] #3: compact and short ISO 24:00 forms return None consistently across Python 3.12 and 3.14.
+        for bad_24h in (
+            "20261120T240000Z",
+            "2026-11-20T2400Z",
+            "2026-11-20T24Z",
+            "20261120T24Z",
+            "2026-11-20T24:00:00Z",
+            "2026-11-20 24:00:00+00:00",
+        ):
+            with self.subTest(bad_24h=bad_24h):
+                self.assertIsNone(READBACK._aware_utc_timestamp(bad_24h))
+
+        # [P2] #4: residual source_header edge cases (non-UTC + UTC, competing date/time, en-dash, n't contractions).
+        want = "member_sms · 2026-08-14T02:15:00Z"
+        for bad_obs in (
+            "member_sms · 2026-08-14T02:15:00-05:00 (UTC)",
+            "member_sms · 2026-08-14T02:15:00-05:00 UTC",
+            "UTC member_sms · 2026-08-14T02:15:00-05:00",
+            "member_sms · 2026-08-14T02:15:00Z (03:15)",
+            "member_sms · 2026-08-14T02:15:00Z, 03:15:00",
+            "member_sms · 2026-08-14T02:15:00Z or 2026-08-15",
+            "member_sms · 2026-08-14T02:15:00Z (\u201305:00)",
+            "member_sms · 2026-08-14T02:15:00Z (UTC\u201305:00)",
+            "wasn't member_sms · 2026-08-14T02:15:00Z",
+            "isn\u2019t via member_sms · 2026-08-14T02:15:00Z",
+            "member_sms · wasn't received at 2026-08-14T02:15:00Z",
+        ):
+            with self.subTest(bad_obs=bad_obs):
+                self.assertFalse(R.compare(FIELD, want, bad_obs)[0], f"should reject: {bad_obs!r}")
+
+
 if __name__ == "__main__":
     unittest.main()

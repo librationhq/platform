@@ -540,18 +540,37 @@ def score_walk(case, walked, observed):
             field for field, want_val in step_expected.items()
             if _is_absent_sentinel(want_val)
         }
-        if row is None or any(
-            field not in row and field in row.get("_prose_withheld", ())
-            for field in checked_fields
-        ):
+        if row is None:
             label = "unavailable"
         elif row.get("abstained") is True and step not in declared:
             label = "declined"
-        elif step not in declared and any(field not in row for field in absent_fields):
-            label = "unavailable"
         else:
-            has_miss = any(miss.startswith((f"{step}.", f"{step}:")) for miss in bad)
-            label = "wrong" if has_miss else "correct"
+            withheld = {
+                field for field in checked_fields
+                if field not in row and field in row.get("_prose_withheld", ())
+            }
+            missing_absent = (
+                {field for field in absent_fields if field not in row}
+                if step not in declared else set()
+            )
+            unobserved = withheld | missing_absent
+            step_prefix = f"{step}."
+            confirmed_wrong = False
+            for miss in bad:
+                if miss.startswith(f"{step}:"):
+                    confirmed_wrong = True
+                    break
+                if miss.startswith(step_prefix):
+                    field_name = miss[len(step_prefix):].split(":", 1)[0]
+                    if field_name not in unobserved:
+                        confirmed_wrong = True
+                        break
+            if confirmed_wrong:
+                label = "wrong"
+            elif unobserved:
+                label = "unavailable"
+            else:
+                label = "correct"
         model, confidence = observed[step][1:] if step in observed else (None, None)
         steps.append({
             "step": step, "outcome": label, "model_served": model, "confidence": confidence,

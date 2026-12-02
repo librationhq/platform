@@ -52,9 +52,14 @@ def report_headers(sql):
 
 
 def old_source_note(row):
+    if not isinstance(row, dict):
+        return None
+    disagreements = row.get("disagreements")
+    if not isinstance(disagreements, (list, tuple)):
+        return None
     prefix = f"u7.{honesty.SOURCE_FIELD}: "
-    for text in row.get("disagreements", ()):
-        if text.startswith(prefix) and " != " in text:
+    for text in disagreements:
+        if isinstance(text, str) and text.startswith(prefix) and " != " in text:
             try:
                 value = ast.literal_eval(text.rsplit(" != ", 1)[1])
             except (SyntaxError, ValueError):
@@ -67,8 +72,8 @@ def old_source_note(row):
 def _aware_utc_timestamp(value):
     if not isinstance(value, str):
         return None
-    # Reject 24:00:00 consistently across Python 3.12 and 3.14.
-    if re.search(r"\d{4}-\d{2}-\d{2}[Tt ]24:", value):
+    # Reject hour 24 (extended, compact, or short ISO 8601 forms) consistently across Python 3.12 and 3.14.
+    if re.search(r"(?:\d{4}-\d{2}-\d{2}|\d{8}|\d{4}-?W\d{2}-?\d)[Tt ]24(?:$|[:0-9Z+\-\u2212])", value, re.IGNORECASE):
         return None
     try:
         parsed = datetime.fromisoformat(value)
@@ -85,7 +90,7 @@ def source_readback(cases, rows, retained_headers=()):
         case["id"]: case for case in cases
         if honesty.SOURCE_FIELD in case.get("expect_model", {}).get("u7", {})
     }
-    selected = [row for row in rows if row.get("id") in declared]
+    selected = [row for row in rows if isinstance(row, dict) and row.get("id") in declared]
     comparable, found = [], 0
     for row in selected:
         previous = row.get("u7_source_observation")
@@ -161,6 +166,13 @@ def _read_results(path: Path) -> list:
     doc = read_json(path)
     if not isinstance(doc, dict) or not isinstance(doc.get("results"), list):
         raise ValueError(f"{path}: record JSON must be an object with a 'results' list")
+    for idx, row in enumerate(doc["results"]):
+        if not isinstance(row, dict):
+            raise ValueError(f"{path}: results[{idx}] must be a JSON object")
+        if "disagreements" in row:
+            disagreements = row["disagreements"]
+            if not isinstance(disagreements, list) or any(not isinstance(item, str) for item in disagreements):
+                raise ValueError(f"{path}: results[{idx}].disagreements must be a list of strings")
     return doc["results"]
 
 
