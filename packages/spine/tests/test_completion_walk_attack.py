@@ -71,12 +71,7 @@ class TheCureAttackedRoundThree(unittest.TestCase):
                        "says it is queued, not yet processed: an answer "
                        "untrue of the state it leaves, not #486's gap")
 
-    @unittest.expectedFailure
     def test_0s_a_route_named_only_in_a_display_prop(self):
-        """EXPECTED_FAILURE: #812, step 0s counts a url prop as a call only where the component that receives it fetches it.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_completion_walk.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/walk_case.py
-        """
         self.assertIn("0s", _APPLIED3, "the break did not reach the screens")
         self.assertRed("0s", "the confirm form posts to the contact route; "
                        "the confirm route is only a display prop nothing "
