@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import select
 import shutil
 import subprocess
 import sys
@@ -47,6 +48,15 @@ class _NodeStreamWorker:
             return self._start()
         return self._proc
 
+    @staticmethod
+    def _close_streams(proc: subprocess.Popen[str]) -> None:
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            if stream is not None and not stream.closed:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+
     def close(self) -> None:
         with self._lock:
             proc = self._proc
@@ -67,14 +77,15 @@ class _NodeStreamWorker:
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait(timeout=2)
-            for stream in (proc.stdout, proc.stderr):
-                if stream is not None and not stream.closed:
-                    try:
-                        stream.close()
-                    except OSError:
-                        pass
+            self._close_streams(proc)
 
-    def run(self, payload: dict, *, max_branches: str | None = None) -> subprocess.CompletedProcess[str]:
+    def run(
+        self,
+        payload: dict,
+        *,
+        max_branches: str | None = None,
+        timeout: float = 30.0,
+    ) -> subprocess.CompletedProcess[str]:
         req = dict(payload)
         if max_branches is not None:
             req["maxBranches"] = max_branches
@@ -85,11 +96,18 @@ class _NodeStreamWorker:
             for attempt in range(2):
                 proc = self._ensure()
                 assert proc.stdin is not None and proc.stdout is not None
+                timed_out = False
                 try:
                     proc.stdin.write(wire)
                     proc.stdin.flush()
-                    line = proc.stdout.readline()
-                except (BrokenPipeError, OSError) as exc:
+                    ready, _, _ = select.select([proc.stdout], [], [], timeout)
+                    if not ready:
+                        timed_out = True
+                        last_err = f"console_panel_text.cjs stream worker timed out after {timeout:.1f}s"
+                        line = ""
+                    else:
+                        line = proc.stdout.readline()
+                except (BrokenPipeError, OSError, ValueError) as exc:
                     last_err = str(exc)
                     line = ""
                 if line:
@@ -99,9 +117,11 @@ class _NodeStreamWorker:
                             cmd, 0, json.dumps(resp["result"], ensure_ascii=False, separators=(",", ":")) + "\n", ""
                         )
                     return subprocess.CompletedProcess(cmd, 1, "", str(resp.get("error", "")))
-                # Worker exited unexpectedly; capture stderr and restart once cleanly.
+                # Worker exited unexpectedly or timed out; capture stderr, close pipes, and restart once cleanly.
                 stderr_text = ""
-                if proc.stderr is not None and not proc.stderr.closed:
+                if timed_out:
+                    proc.kill()
+                if not timed_out and proc.stderr is not None and not proc.stderr.closed:
                     try:
                         stderr_text = proc.stderr.read()
                     except OSError:
@@ -112,6 +132,7 @@ class _NodeStreamWorker:
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait(timeout=1)
+                self._close_streams(proc)
                 self._proc = None
                 if attempt == 1:
                     return subprocess.CompletedProcess(cmd, 1, "", last_err)
@@ -2269,6 +2290,212 @@ class PanelPlacement(unittest.TestCase):
                 os.environ.pop("CONSOLE_PANEL_MAX_BRANCHES", None)
             else:
                 os.environ["CONSOLE_PANEL_MAX_BRANCHES"] = prior
+
+    def test_r10_six_classes_allowlist_hardening_and_p3_fixes(self):
+        # Phrase-detecting Round-10 cases verified identically in BOTH --stream and CLI.
+        phrase_batch = {
+            "fixtures/R10_C3_cloneElement_textarea.tsx": (
+                "import { cloneElement } from 'react'\n"
+                "export function E() { const el = <textarea readOnly />; "
+                "return cloneElement(el, { value: 'Why this notice, in your words' }) }\n"
+            ),
+            "fixtures/R10_C3_cloneElement_provider.tsx": (
+                "import { cloneElement, createContext } from 'react'\n"
+                "const Ctx = createContext('')\n"
+                "export function E() { const el = <Ctx.Provider value=''><p>ok</p></Ctx.Provider>; "
+                "return cloneElement(el, { value: 'Why this notice, in your words' }) }\n"
+            ),
+            "fixtures/R10_C3_cloneElement_inline.tsx": (
+                "import { cloneElement } from 'react'\n"
+                "export function E() { const el = <strong />; "
+                "return <p>the read answered with {cloneElement(el, null, 'no record')}</p> }\n"
+            ),
+            "fixtures/R10_C3_as_const_textarea.tsx": (
+                "const Textarea = 'textarea' as const\n"
+                "export const E = () => <Textarea value='Why this notice, in your words' readOnly />\n"
+            ),
+            "fixtures/R10_C3_as_const_span.tsx": (
+                "const Span = 'span' as const\n"
+                "export const E = () => <p>the read answered with <Span>no record</Span></p>\n"
+            ),
+            "fixtures/R10_C4_exported_object_assign.tsx": (
+                "export const Example = Object.assign(() => 'Why this notice, in your words', { displayName: 'Example' })\n"
+            ),
+            "fixtures/R10_C4_exported_ternary.tsx": (
+                "export const Example = true ? () => 'Why this notice, in your words' : () => 'ok'\n"
+            ),
+            "fixtures/R10_C5_nested_map_obj.tsx": (
+                "export const E = () => <div>{[{ a: { s: 'no record' } }]"
+                ".map((o) => <p key={o.a.s}>the read answered with {o.a.s}</p>)}</div>\n"
+            ),
+            "fixtures/R10_C5_nested_map_tuple.tsx": (
+                "export const E = () => <div>{[[['no record']]]"
+                ".map((t) => <p key={t[0][0]}>the read answered with {t[0][0]}</p>)}</div>\n"
+            ),
+            "fixtures/R10_C6_error_message_post_assign.tsx": (
+                "export function fail() { const err = new Error('ok'); "
+                "err.message = 'Why this notice, in your words'; throw err }\n"
+            ),
+            "fixtures/R10_C6_error_object_assign.tsx": (
+                "export function fail() { const err = new Error('ok'); "
+                "Object.assign(err, { message: 'Why this notice, in your words' }); throw err }\n"
+            ),
+            "fixtures/R10_C6_dom_value_and_aria.tsx": (
+                "export function E(ref: any) { "
+                "ref.current.value = 'Why this notice, in your words'; "
+                "ref.current.ariaLabel = 'the read answered with no record'; return <textarea ref={ref} readOnly /> }\n"
+            ),
+        }
+        stream_res = self._run_reader(phrase_batch)
+        cli_res = self._run_reader_cli(phrase_batch)
+        self.assertEqual(stream_res.returncode, 0, stream_res.stderr)
+        self.assertEqual(cli_res.returncode, 0, cli_res.stderr)
+        stream_visible = json.loads(stream_res.stdout)
+        cli_visible = json.loads(cli_res.stdout)
+        self.assertEqual(stream_visible, cli_visible)
+        for path in phrase_batch:
+            with self.subTest(r10_phrase=path):
+                self.assertGreater(sum(stream_visible[path].values()), 0, f"missed ruled wording in {path}")
+        self.assertEqual(stream_visible["fixtures/R10_C6_dom_value_and_aria.tsx"]["Why this notice, in your words"], 1)
+        self.assertEqual(stream_visible["fixtures/R10_C6_dom_value_and_aria.tsx"]["the read answered with no record"], 1)
+
+        # Fail-closed Round-10 cases across all 6 P1 classes + P3 nested srcdoc depth cap.
+        nested_srcdoc = "<p>Why this notice, in your words</p>"
+        for _ in range(9):
+            escaped = nested_srcdoc.replace("&", "&amp;").replace('"', "&quot;")
+            nested_srcdoc = f'<iframe srcdoc="{escaped}"></iframe>'
+
+        fail_closed_cases = {
+            "R10-1 globalThis.Reflect": (
+                "export function E(ref: any) { const R = globalThis.Reflect; "
+                "if (ref.current) R.set(ref.current, 'innerHTML', '<p>ok</p>'); return <div ref={ref} /> }\n"
+            ),
+            "R10-1 destructure globalThis Reflect": (
+                "export function E() { const { Reflect: R } = globalThis; return <p>{String(R)}</p> }\n"
+            ),
+            "R10-1 destructure globalThis eval": (
+                "export function E() { const { eval: ev } = globalThis; return <p>{ev('1')}</p> }\n"
+            ),
+            "R10-1 window bracket Function": (
+                "export function E() { const F = (window as any)['Function']; return <p>{F('return 1')()}</p> }\n"
+            ),
+            "R10-1 globalThis alias": (
+                "export function E() { const g = globalThis; return <p>{String(g)}</p> }\n"
+            ),
+            "R10-2 useCallback setter updater": (
+                "import { useCallback, useEffect, useState } from 'react'\n"
+                "export function E() { const [m, setM] = useState(''); "
+                "const next = useCallback(() => 'Why this notice, in your words', []); "
+                "useEffect(() => { setM(next) }, [next]); return <p>{m}</p> }\n"
+            ),
+            "R10-2 useState(useCallback)": (
+                "import { useCallback, useState } from 'react'\n"
+                "export function E() { const [m] = useState(useCallback(() => 'Why this notice, in your words', [])); return <p>{m}</p> }\n"
+            ),
+            "R10-2 useReducer(useCallback)": (
+                "import { useCallback, useReducer } from 'react'\n"
+                "export function E() { const r = useCallback(() => 'Why this notice, in your words', []); "
+                "const [m] = useReducer(r, ''); return <p>{m}</p> }\n"
+            ),
+            "R10-2 useMemo allMethods outside session": (
+                "import { useMemo, useState } from 'react'\n"
+                "export function E() { const [m, setM] = useState(''); "
+                "const api = useMemo(() => ({ next() { return 'Why this notice, in your words' } }), []); "
+                "return <button onClick={() => setM(api.next)}>{m}</button> }\n"
+            ),
+            "R10-2 useMemo local atob var": (
+                "import { useMemo } from 'react'\n"
+                "export function E() { const m = useMemo(() => { const x = atob('V2h5'); return x }, []); return <p>{m}</p> }\n"
+            ),
+            "R10-2 useRef nested prop mutation": (
+                "import { useRef } from 'react'\n"
+                "export function E() { const r = useRef({ msg: '' }); r.current.msg = atob('V2h5'); return <p>{r.current.msg}</p> }\n"
+            ),
+            "R10-2 Object.assign(ref.current, ...)": (
+                "import { useRef } from 'react'\n"
+                "export function E() { const r = useRef({ msg: '' }); Object.assign(r.current, { msg: atob('V2h5') }); return <p>{r.current.msg}</p> }\n"
+            ),
+            "R10-2 non-use hook wrapper makeMsg": (
+                "import { useState } from 'react'\n"
+                "function makeMsg() { const [m, setM] = useState(''); return [m, (v: string) => setM(v)] as const }\n"
+                "export function E() { const [m, put] = makeMsg(); return <button onClick={() => put('Why this notice, in your words')}>{m}</button> }\n"
+            ),
+            "R10-2 prop-passed SETTER_NAMES alias": (
+                "export function E({ setRefused }: { setRefused: (s: string) => void }) { "
+                "const put = setRefused; return <button onClick={() => put('Why this notice, in your words')}>x</button> }\n"
+            ),
+            "R10-3 Provider alias": (
+                "import { createContext } from 'react'\n"
+                "const Ctx = createContext('')\n"
+                "const P = Ctx.Provider\n"
+                "export function E() { return <P value='Why this notice, in your words'><p>ok</p></P> }\n"
+            ),
+            "R10-3 Context alias": (
+                "import { createContext } from 'react'\n"
+                "const Ctx = createContext('')\n"
+                "const Ctx2 = Ctx\n"
+                "export function E() { return <Ctx2 value='Why this notice, in your words'><p>ok</p></Ctx2> }\n"
+            ),
+            "R10-3 cloneElement opaque target": (
+                "import { cloneElement } from 'react'\n"
+                "export function E({ el }: any) { return cloneElement(el, { value: 'Why this notice, in your words' }) }\n"
+            ),
+            "R10-4 exported IIFE component": (
+                "export const Example = (() => () => 'Why this notice, in your words')()\n"
+            ),
+            "R10-4 plain param HOC component tag": (
+                "export function makeShow(Body: () => string) { return () => <p><Body /></p> }\n"
+            ),
+            "R10-5 map receiver ternary condition side-effect": (
+                "export function E({ x }: { x: string[] }) { "
+                "return <ul>{(x.push('Why this notice, in your words') ? x : []).map((s) => <li key={s}>{s}</li>)}</ul> }\n"
+            ),
+            "R10-5 map receiver && guard side-effect": (
+                "export function E({ x }: { x: string[] }) { "
+                "return <ul>{(x.push('Why this notice, in your words') && x).map((s) => <li key={s}>{s}</li>)}</ul> }\n"
+            ),
+            "R10-5 template comma side-effect": (
+                "export function E({ x }: { x: string[] }) { "
+                "return <p>{`${(x.push('Why this notice, in your words'), '')}`}</p> }\n"
+            ),
+            "R10-6 CharacterData appendData": (
+                "export function E(t: Text) { t.appendData('Why this notice, in your words'); return <p>ok</p> }\n"
+            ),
+            "R10-6 react-dom/client createRoot": (
+                "import { createRoot } from 'react-dom/client'\n"
+                "export function E(el: HTMLElement) { createRoot(el).render('Why this notice, in your words'); return <p>ok</p> }\n"
+            ),
+            "R10-6 react-dom/server renderToString": (
+                "import { renderToString } from 'react-dom/server'\n"
+                "export function E() { return <p>{renderToString(<span />)}</p> }\n"
+            ),
+            "R10-6 plain param reassignment": (
+                "export function E({ msg }: { msg?: string }) { if (!msg) msg = atob('V2h5'); return <p>{msg}</p> }\n"
+            ),
+            "R10-P3 nested srcdoc depth >= 8": (
+                f"export const E = () => <div dangerouslySetInnerHTML={{{{ __html: {json.dumps(nested_srcdoc)} }}}} />\n"
+            ),
+        }
+        for label, body in fail_closed_cases.items():
+            with self.subTest(r10_stream_fail_closed=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn("unsupported", res.stderr)
+
+        for label in (
+            "R10-1 globalThis.Reflect",
+            "R10-2 useCallback setter updater",
+            "R10-3 Provider alias",
+            "R10-4 plain param HOC component tag",
+            "R10-5 map receiver ternary condition side-effect",
+            "R10-6 react-dom/client createRoot",
+            "R10-6 plain param reassignment",
+            "R10-P3 nested srcdoc depth >= 8",
+        ):
+            with self.subTest(r10_cli_fail_closed=label):
+                res = self._run_reader_cli({"fixtures/Example.tsx": fail_closed_cases[label]})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in CLI: {res.stdout}")
+                self.assertIn("unsupported", res.stderr)
 
 
 if __name__ == "__main__":
