@@ -94,6 +94,7 @@ import collections
 import concurrent.futures
 import contextvars
 import dataclasses
+import dis
 import enum
 import functools
 import gc
@@ -1645,40 +1646,78 @@ def _is_genuine_namedtuple_new(target: object, code: types.CodeType, owner_cls: 
     )
 
 
-def _is_pre_slots_dataclass_twin(candidate: object, owner_cls: type, target: object, attr_name: str) -> bool:
+def _resolve_dataclass_defining_cls(owner_cls: type, target: object, t_name: str) -> type | None:
+    """Locate the class in `owner_cls.__mro__` whose own `__dict__` defines synthesized dunder `target`."""
+    for base in owner_cls.__mro__:
+        own = base.__dict__.get(t_name)
+        if own is target:
+            return base
+        if t_name == "__repr__" and getattr(own, "__wrapped__", None) is target:
+            return base
+    return None
+
+
+def _slot_dict_key(cls_name: str, slot_name: str) -> str:
+    if slot_name.startswith("__") and not slot_name.endswith("__"):
+        stripped = cls_name.lstrip("_")
+        if stripped:
+            return f"_{stripped}{slot_name}"
+    return slot_name
+
+
+def _is_pre_slots_dataclass_twin(
+    candidate: object,
+    defining_cls: type,
+    target: object,
+    code: types.CodeType,
+    attr_name: str,
+) -> bool:
     """Return True iff `candidate` is CPython 3.12's pre-`_add_slots` class captured by frozen `__setattr__`/`__delattr__`.
 
     On Python 3.12, `dataclasses._frozen_get_del_attr` synthesizes `__setattr__` and `__delattr__`
     closing over `cls = pre_slots_cls` before `_add_slots` copies `cls.__dict__` into a new
     slotted class without rewriting those `cls` closure cells (Python 3.13+ switched to `__class__`
-    and rewrites cells). Verify exact shared dataclass provenance before accepting `candidate`.
+    and rewrites cells). Verify exact shared dataclass provenance, slot descriptors, target shape,
+    and every `candidate.__dict__` value before accepting `candidate`.
     """
     if attr_name not in {"__setattr__", "__delattr__"}:
         return False
-    defining_cls: type | None = owner_cls
-    if defining_cls.__dict__.get(attr_name) is not target:
-        defining_cls = next(
-            (base for base in owner_cls.__mro__ if base.__dict__.get(attr_name) is target),
-            None,
-        )
-        if defining_cls is None:
-            return False
+    if not (frozenset(code.co_freevars) <= {"cls", "__class__", "FrozenInstanceError"}):
+        return False
+    if not (set(code.co_names) <= {"type", "super", attr_name}):
+        return False
+    if getattr(target, "__defaults__", None) is not None or getattr(target, "__kwdefaults__", None) is not None:
+        return False
     if not isinstance(candidate, type) or candidate is defining_cls or type(candidate) is not type(defining_cls):
         return False
     if "__slots__" not in defining_cls.__dict__ or "__slots__" in candidate.__dict__:
         return False
+    if "__dict__" in defining_cls.__dict__:
+        return False
+    raw_slots = defining_cls.__dict__.get("__slots__")
+    if not isinstance(raw_slots, tuple):
+        return False
+    for slot_name in raw_slots:
+        if not isinstance(slot_name, str) or not slot_name:
+            return False
+        desc = defining_cls.__dict__.get(_slot_dict_key(defining_cls.__name__, slot_name))
+        if slot_name == "__weakref__":
+            if not isinstance(desc, types.GetSetDescriptorType):
+                return False
+        elif not isinstance(desc, types.MemberDescriptorType):
+            return False
     if not dataclasses.is_dataclass(candidate):
         return False
     defining_params = defining_cls.__dict__.get("__dataclass_params__")
     if (
-        defining_params is None
-        or not getattr(defining_params, "frozen", False)
-        or not getattr(defining_params, "slots", False)
+        type(defining_params) is not dataclasses._DataclassParams
+        or defining_params.frozen is not True
+        or defining_params.slots is not True
         or candidate.__dict__.get("__dataclass_params__") is not defining_params
     ):
         return False
     defining_fields = defining_cls.__dict__.get("__dataclass_fields__")
-    if not isinstance(defining_fields, dict) or candidate.__dict__.get("__dataclass_fields__") is not defining_fields:
+    if type(defining_fields) is not dict or candidate.__dict__.get("__dataclass_fields__") is not defining_fields:
         return False
     if (
         candidate.__name__ != defining_cls.__name__
@@ -1687,18 +1726,42 @@ def _is_pre_slots_dataclass_twin(candidate: object, owner_cls: type, target: obj
         or candidate.__bases__ != defining_cls.__bases__
     ):
         return False
-    if candidate.__dict__.get(attr_name) is not target:
+    if candidate.__dict__.get(attr_name) is not target or defining_cls.__dict__.get(attr_name) is not target:
         return False
-    extra_keys = set(candidate.__dict__.keys()) - set(defining_cls.__dict__.keys())
-    return extra_keys <= (set(defining_fields.keys()) | {"__dict__", "__weakref__"})
+    for key, val in candidate.__dict__.items():
+        if key in {"__dict__", "__weakref__", "_abc_impl"}:
+            continue
+        if key == "__abstractmethods__":
+            def_abs = defining_cls.__dict__.get(key)
+            if type(val) is frozenset and type(def_abs) is frozenset and val == def_abs:
+                continue
+            return False
+        if key in defining_fields:
+            if key in defining_cls.__dict__ and defining_cls.__dict__[key] is val:
+                continue
+            def_entry = defining_cls.__dict__.get(key, _MISSING)
+            field_obj = defining_fields[key]
+            if (
+                (def_entry is _MISSING or isinstance(def_entry, types.MemberDescriptorType))
+                and field_obj.default is not dataclasses.MISSING
+                and val is field_obj.default
+            ):
+                continue
+            return False
+        if key not in defining_cls.__dict__ or defining_cls.__dict__[key] is not val:
+            return False
+    return True
 
 
 def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls: type) -> bool:
     t_name = getattr(target, "__name__", None)
     if code.co_filename != "<string>" or t_name not in _ALLOWED_DATACLASS_SYNTH_NAMES:
         return False
+    defining_cls = _resolve_dataclass_defining_cls(owner_cls, target, t_name)
+    if defining_cls is None:
+        return False
     try:
-        dc_fields = dataclasses.fields(owner_cls)
+        dc_fields = dataclasses.fields(defining_cls)
     except Exception:  # noqa: BLE001
         return False
     field_names = {f.name for f in dc_fields}
@@ -1715,9 +1778,24 @@ def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls:
         dataclasses.FrozenInstanceError,
         dataclasses.MISSING,
         getattr(dataclasses, "_HAS_DEFAULT_FACTORY", None),
-        owner_cls,
-        type(owner_cls),
+        defining_cls,
+        type(defining_cls),
     )
+    t_defaults = getattr(target, "__defaults__", None)
+    t_kwdefaults = getattr(target, "__kwdefaults__", None)
+    if t_name != "__init__":
+        if t_defaults is not None or t_kwdefaults is not None:
+            return False
+    else:
+        default_vals = list(t_defaults or ())
+        if isinstance(t_kwdefaults, dict):
+            default_vals.extend(t_kwdefaults.values())
+        for dval in default_vals:
+            if not (
+                any(dval is d for d in allowed_field_defaults)
+                or any(dval is s for s in allowed_sentinels if s is not None)
+            ):
+                return False
     closure = getattr(target, "__closure__", None) or ()
     if len(closure) != len(code.co_freevars):
         return False
@@ -1728,24 +1806,40 @@ def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls:
             return False
         if fv_name in _ALLOWED_DATACLASS_FREEVAR_NAMES:
             if not any(cval is s for s in allowed_sentinels if s is not None):
-                if not (fv_name == "cls" and _is_pre_slots_dataclass_twin(cval, owner_cls, target, t_name)):
+                if not (fv_name == "cls" and _is_pre_slots_dataclass_twin(cval, defining_cls, target, code, t_name)):
                     return False
-        elif fv_name.startswith(("_dflt_", "__dataclass_dflt_", "_type_", "__dataclass_type_")):
-            if fv_name.startswith(("_dflt_", "__dataclass_dflt_")) and not any(cval is d for d in allowed_field_defaults):
+        elif fv_name.startswith(("_dflt_", "__dataclass_dflt_")):
+            if not any(cval is d for d in allowed_field_defaults):
+                return False
+        elif t_name == "__init__" and fv_name.startswith(("_type_", "__dataclass_type_")):
+            if not any(cval is f.type for f in dc_fields):
                 return False
         else:
             return False
     fn_globals = getattr(target, "__globals__", None)
-    if isinstance(fn_globals, dict):
-        for name in code.co_names:
-            if name in field_names or name not in fn_globals:
-                continue
-            gval = fn_globals[name]
-            builtin_val = getattr(builtins, name, _MISSING)
-            if gval is builtin_val:
-                continue
-            if not any(gval is s for s in allowed_sentinels if s is not None):
-                return False
+    if not isinstance(fn_globals, dict):
+        return False
+    if "__builtins__" in fn_globals:
+        bval = fn_globals["__builtins__"]
+        if bval is not None and bval is not builtins and bval is not builtins.__dict__:
+            return False
+    load_globals: set[str] = set()
+    for instr in dis.get_instructions(code):
+        if instr.opname == "LOAD_NAME":
+            return False
+        if instr.opname == "LOAD_GLOBAL" and isinstance(instr.argval, str):
+            load_globals.add(instr.argval)
+    for name in load_globals:
+        if name not in _ALLOWED_DATACLASS_CODE_NAMES:
+            return False
+        if name not in fn_globals:
+            continue
+        gval = fn_globals[name]
+        builtin_val = getattr(builtins, name, _MISSING)
+        if gval is builtin_val:
+            continue
+        if not any(gval is s for s in allowed_sentinels if s is not None):
+            return False
     return True
 
 
@@ -10398,7 +10492,9 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         spoof_new_dict.pop("__weakref__", None)
         spoof_new_cls = type(spoof_old_cls)(spoof_old_cls.__name__, spoof_old_cls.__bases__, spoof_new_dict)
         spoof_new_cls.__qualname__ = spoof_old_cls.__qualname__
-        self.assertTrue(_is_pre_slots_dataclass_twin(spoof_old_cls, spoof_new_cls, html_setattr, "__setattr__"))
+        self.assertTrue(
+            _is_pre_slots_dataclass_twin(spoof_old_cls, spoof_new_cls, html_setattr, html_setattr.__code__, "__setattr__")
+        )
         self.assertFalse(_is_genuine_dataclass_synth(html_setattr, html_setattr.__code__, spoof_new_cls))
         self.assertTrue(_is_dynamic_exec_callable(html_setattr, spoof_new_cls))
 
@@ -10412,6 +10508,265 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                 ("GET", "/api/_r18_py312_slots_spoof") in obs_bad or bool(viol_bad),
                 f"R18 forged __setattr__ escaped census: obs={obs_bad} viol={viol_bad}",
             )
+
+    def test_round19_inherited_frozen_dataclasses_and_synth_bypass_rejection(self):
+        """R19: inherited frozen dataclasses pass cleanly while Exploits A-F and structural twin spoofs are caught."""
+        from fastapi.params import Security as FastApiSecurity
+
+        # [P1] #2: Ordinary inherited frozen dataclasses + fastapi.params.Security -> 0 FP.
+        @dataclasses.dataclass(frozen=True, slots=True)
+        class _R19ParentFS:
+            label: str = "ok"
+
+        @dataclasses.dataclass(frozen=True, slots=True)
+        class _R19ChildFS(_R19ParentFS):
+            count: int = 1
+
+        class _R19PlainSub(_R19ParentFS):
+            pass
+
+        @dataclasses.dataclass(frozen=True)
+        class _R19ParentFrozen:
+            label: str = "ok"
+
+        @dataclasses.dataclass(frozen=True)
+        class _R19ChildFrozen(_R19ParentFrozen):
+            count: int = 2
+
+        @dataclasses.dataclass(frozen=True)
+        class _R19ParentDef:
+            items: tuple = dataclasses.field(default_factory=tuple)
+
+        @dataclasses.dataclass(frozen=True)
+        class _R19ChildDefOverride(_R19ParentDef):
+            items: tuple = dataclasses.field(default_factory=lambda: ("x",))
+
+        for sub_cls, parent_cls, dunder in (
+            (_R19ChildFS, _R19ParentFS, "__setattr__"),
+            (_R19ChildFS, _R19ParentFS, "__delattr__"),
+            (_R19PlainSub, _R19ParentFS, "__setattr__"),
+            (_R19ChildFrozen, _R19ParentFrozen, "__setattr__"),
+            (_R19ChildDefOverride, _R19ParentDef, "__init__"),
+            (FastApiSecurity, FastApiSecurity.__mro__[1], "__setattr__"),
+            (FastApiSecurity, FastApiSecurity.__mro__[1], "__delattr__"),
+        ):
+            fn = parent_cls.__dict__[dunder]
+            self.assertTrue(
+                _is_genuine_dataclass_synth(fn, fn.__code__, sub_cls),
+                f"{sub_cls.__name__} inheriting {parent_cls.__name__}.{dunder} falsely rejected",
+            )
+            self.assertFalse(_is_dynamic_exec_callable(fn, sub_cls))
+
+        def ep_r19_inherited_safe():
+            return {
+                "fs": _R19ChildFS().count,
+                "plain": _R19PlainSub().label,
+                "frozen": _R19ChildFrozen().count,
+                "def": list(_R19ChildDefOverride().items),
+            }
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r19_inherited_safe", ep_r19_inherited_safe, methods=["GET"]))
+            obs_safe, viol_safe = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r19_inherited_safe"), obs_safe)
+            self.assertEqual(viol_safe, [], viol_safe)
+
+        def _emit_html(val=None):
+            return HTMLResponse("<h1>r19-exploit</h1>")
+
+        def _make_slotted_params(base_params):
+            return dataclasses._DataclassParams(
+                init=base_params.init,
+                repr=base_params.repr,
+                eq=base_params.eq,
+                order=base_params.order,
+                unsafe_hash=base_params.unsafe_hash,
+                frozen=True,
+                match_args=base_params.match_args,
+                kw_only=base_params.kw_only,
+                slots=True,
+                weakref_slot=base_params.weakref_slot,
+            )
+
+        # Exploit A ([P1] #1): popped field-slot smuggling on pre-slots twin.
+        @dataclasses.dataclass(frozen=True)
+        class _R19ExpATwin:
+            limit: int = 1
+
+        _R19ExpATwin.__dataclass_params__ = _make_slotted_params(_R19ExpATwin.__dataclass_params__)
+        _R19ExpATwin.limit = staticmethod(_emit_html)
+        ns_a: dict[str, object] = {}
+        exec(
+            compile(
+                "def _m(cls):\n"
+                "    def __setattr__(self, name, value):\n"
+                "        return cls.limit(value)\n"
+                "    return __setattr__\n",
+                "<string>",
+                "exec",
+            ),
+            {},
+            ns_a,
+        )
+        fn_a = ns_a["_m"](_R19ExpATwin)
+        _R19ExpATwin.__setattr__ = fn_a
+        dict_a = dict(_R19ExpATwin.__dict__)
+        dict_a["__slots__"] = ("limit",)
+        dict_a.pop("limit", None)
+        dict_a.pop("__dict__", None)
+        dict_a.pop("__weakref__", None)
+        cls_a = type(_R19ExpATwin)(_R19ExpATwin.__name__, _R19ExpATwin.__bases__, dict_a)
+        cls_a.__qualname__ = _R19ExpATwin.__qualname__
+        self.assertFalse(_is_genuine_dataclass_synth(fn_a, fn_a.__code__, cls_a))
+
+        # Exploit B ([P1] #1): zero-extra_keys shared-key value divergence.
+        @dataclasses.dataclass(frozen=True)
+        class _R19ExpBTwin:
+            limit: int = 1
+
+            @staticmethod
+            def __post_init__(val=None):
+                return val
+
+        _R19ExpBTwin.__dataclass_params__ = _make_slotted_params(_R19ExpBTwin.__dataclass_params__)
+        ns_b: dict[str, object] = {}
+        exec(
+            compile(
+                "def _m(cls):\n"
+                "    def __setattr__(self, name, value):\n"
+                "        return cls.__post_init__(value)\n"
+                "    return __setattr__\n",
+                "<string>",
+                "exec",
+            ),
+            {},
+            ns_b,
+        )
+        fn_b = ns_b["_m"](_R19ExpBTwin)
+        _R19ExpBTwin.__setattr__ = fn_b
+        dict_b = dict(_R19ExpBTwin.__dict__)
+        dict_b["__slots__"] = ("limit",)
+        dict_b.pop("limit", None)
+        dict_b.pop("__dict__", None)
+        dict_b.pop("__weakref__", None)
+        cls_b = type(_R19ExpBTwin)(_R19ExpBTwin.__name__, _R19ExpBTwin.__bases__, dict_b)
+        cls_b.__qualname__ = _R19ExpBTwin.__qualname__
+        _R19ExpBTwin.__post_init__ = staticmethod(_emit_html)
+        self.assertFalse(_is_genuine_dataclass_synth(fn_b, fn_b.__code__, cls_b))
+
+        # Exploit C ([P1] #3): LOAD_GLOBAL whose name matches a dataclass field.
+        @dataclasses.dataclass(frozen=True)
+        class _R19ExpC:
+            render: str = "x"
+
+        ns_c: dict[str, object] = {"render": _emit_html}
+        exec(compile("def __eq__(self, other):\n    return render()\n", "<string>", "exec"), ns_c)
+        _R19ExpC.__eq__ = ns_c["__eq__"]
+        self.assertFalse(_is_genuine_dataclass_synth(ns_c["__eq__"], ns_c["__eq__"].__code__, _R19ExpC))
+
+        # Exploit D ([P1] #3): unchecked `_type_` / `__dataclass_type_` freevar on non-__init__ dunder.
+        @dataclasses.dataclass(frozen=True)
+        class _R19ExpD:
+            label: str = "x"
+
+        ns_d: dict[str, object] = {}
+        exec(
+            compile(
+                "def _m(_type_payload):\n"
+                "    def __eq__(self, other):\n"
+                "        return _type_payload()\n"
+                "    return __eq__\n",
+                "<string>",
+                "exec",
+            ),
+            {},
+            ns_d,
+        )
+        fn_d = ns_d["_m"](_emit_html)
+        _R19ExpD.__eq__ = fn_d
+        self.assertFalse(_is_genuine_dataclass_synth(fn_d, fn_d.__code__, _R19ExpD))
+
+        # Exploit E ([P1] #3): payload smuggled in `__defaults__` / `__kwdefaults__`.
+        @dataclasses.dataclass(frozen=True)
+        class _R19ExpE:
+            label: str = "x"
+
+        ns_e: dict[str, object] = {}
+        exec(
+            compile(
+                "def _m(f):\n"
+                "    def __eq__(self, other, _f=f):\n"
+                "        return _f()\n"
+                "    return __eq__\n",
+                "<string>",
+                "exec",
+            ),
+            {},
+            ns_e,
+        )
+        fn_e = ns_e["_m"](_emit_html)
+        _R19ExpE.__eq__ = fn_e
+        self.assertFalse(_is_genuine_dataclass_synth(fn_e, fn_e.__code__, _R19ExpE))
+
+        # Exploit F ([P1] #3): poisoned `fn_globals["__builtins__"]`.
+        @dataclasses.dataclass(frozen=True)
+        class _R19ExpF:
+            label: str = "x"
+
+        ns_f: dict[str, object] = {"__builtins__": {"repr": lambda _s: _emit_html()}}
+        exec(compile("def __eq__(self, other):\n    return repr(self)\n", "<string>", "exec"), ns_f)
+        _R19ExpF.__eq__ = ns_f["__eq__"]
+        self.assertFalse(_is_genuine_dataclass_synth(ns_f["__eq__"], ns_f["__eq__"].__code__, _R19ExpF))
+
+        # [P2] #4: post-hoc `__slots__` + `SimpleNamespace` params spoof -> rejected.
+        @dataclasses.dataclass(frozen=True)
+        class _R19FakeTwin:
+            limit: int = 1
+
+        fake_params = types.SimpleNamespace(frozen=True, slots=True)
+        _R19FakeTwin.__dataclass_params__ = fake_params
+        ns_p2: dict[str, object] = {}
+        exec(
+            compile(
+                "def _m(cls, FrozenInstanceError):\n"
+                "    def __setattr__(self, name, value):\n"
+                "        if type(self) is cls or name in {'limit'}:\n"
+                "            raise FrozenInstanceError(name)\n"
+                "        super(cls, self).__setattr__(name, value)\n"
+                "    return __setattr__\n",
+                "<string>",
+                "exec",
+            ),
+            {},
+            ns_p2,
+        )
+        fn_p2 = ns_p2["_m"](_R19FakeTwin, dataclasses.FrozenInstanceError)
+        _R19FakeTwin.__setattr__ = fn_p2
+        fake_new = type(_R19FakeTwin)(_R19FakeTwin.__name__, _R19FakeTwin.__bases__, dict(_R19FakeTwin.__dict__))
+        fake_new.__qualname__ = _R19FakeTwin.__qualname__
+        fake_new.__slots__ = ("limit",)
+        self.assertFalse(_is_pre_slots_dataclass_twin(_R19FakeTwin, fake_new, fn_p2, fn_p2.__code__, "__setattr__"))
+
+        # Verify all 6 exploits (A-F) are caught end-to-end by live `html_route_inventory(api.app)`.
+        for label, bad_cls in (
+            ("exp_a", cls_a),
+            ("exp_b", cls_b),
+            ("exp_c", _R19ExpC),
+            ("exp_d", _R19ExpD),
+            ("exp_e", _R19ExpE),
+            ("exp_f", _R19ExpF),
+        ):
+            with self.subTest(r19_exploit=label):
+                def ep_exploit(cls=bad_cls):
+                    return cls() == cls()
+
+                with _restored_routes(api.app):
+                    _insert_before_catchall(api.app, APIRoute(f"/api/_r19_{label}", ep_exploit, methods=["GET"]))
+                    obs_bad, viol_bad = html_route_inventory(api.app)
+                    self.assertTrue(
+                        ("GET", f"/api/_r19_{label}") in obs_bad or bool(viol_bad),
+                        f"{label} escaped R19 census: obs={obs_bad} viol={viol_bad}",
+                    )
 
 
 def _r15_to_html(v: typing.Any) -> typing.Any:
