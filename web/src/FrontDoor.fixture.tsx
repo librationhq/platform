@@ -20,7 +20,7 @@ export const calm = {
   '/api/console/queue': { rows: [], total: 0, assist_banner: null, backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } },
   '/api/console/escalations': { escalations: [] },
   '/api/console/quarantine': { quarantined: [] },
-  '/api/console/dispatch': { pages: [], assignments: [], follow_ups: [] },
+  '/api/console/dispatch': { pages: [], assignments: [], follow_ups: [], retired: [] },
   // issue 528: the shield seats' record requests, none waiting
   '/api/console/record-requests': { requests: [], floods: [], reference_is: 'a reference for finding the request, never proof of identity' },
 }

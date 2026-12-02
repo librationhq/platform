@@ -93,6 +93,10 @@ The short page lock ends when the intent commits. A send admitted before a
 phase change can physically finish after it; the same boundary already
 applies to an acknowledgement between intent and wire.
 
+A RETIRED PAGE (issue #1066): every read and guard here takes only an OPEN
+page (`page_retirement.open_page`). A lapsed lease is still declared unknown,
+with no try 2; a send whose intent committed first goes out once (DD-020).
+
 WHAT THIS DOES NOT DO: page by subject; show delivery on the dispatch list
 (the dispatch read is another owner's); acknowledge by text or by link;
 page an assignee directly; wake anyone while a freeze
@@ -122,6 +126,7 @@ import psycopg
 from packages.spine.notify.freeze import send_frozen
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
+from packages.spine.page_retirement import open_page
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -151,6 +156,10 @@ BACKUP_ACK = "oncall_backup_ack"
 
 class ManualFallbackRefused(ValueError):
     """The page is not waiting for a manual-path record."""
+
+
+class ManualFallbackRetired(ManualFallbackRefused):
+    """(issue #1066) The page was retired before a manual path was owed."""
 
 _ACTOR = {"type": "system_job", "ref": "page_delivery.beat"}
 
@@ -244,12 +253,18 @@ def _failed(out, exc) -> None:
 
 
 def _lock_page(cur, tenant_id, page_id):
-    """The page-first, per-page admission lock; released before any wire call."""
+    """The page-first, per-page admission lock; released before any wire call.
+    Returns (acked_at, stale_sealed_at, retired_at)."""
     cur.execute(
         "SELECT acked_at, stale_sealed_at FROM spine.pages "
         "WHERE tenant_id = %s AND page_id = %s FOR UPDATE",
         (tenant_id, page_id))
-    return cur.fetchone()
+    row = cur.fetchone()
+    if row is None:
+        return None
+    cur.execute("SELECT retired_at FROM spine.pages WHERE tenant_id = %s "
+                "AND page_id = %s", (tenant_id, page_id))   # under the lock
+    return (*row, cur.fetchone()[0])
 
 
 def _backup_clock(cur):
@@ -274,7 +289,7 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT p.page_id FROM spine.pages p "
-            "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
+            "WHERE p.tenant_id = %s AND " + open_page("p") + " "
             "  AND p.stale_sealed_at IS NOT NULL "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
             "    WHERE d.tenant_id = %s AND d.page_id = p.page_id) "
@@ -297,7 +312,8 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
 def _escalate_one(cur, tenant_id, page_id):
     assert_session_tenant(cur, tenant_id)
     page = _lock_page(cur, tenant_id, page_id)
-    if page is None or page[0] is not None or page[1] is None:
+    if (page is None or page[0] is not None or page[1] is None
+            or page[2] is not None):
         return None
     cur.execute(
         "SELECT s.payload->>'cascade' FROM spine.event_staging s "
@@ -333,7 +349,7 @@ def _escalate_one(cur, tenant_id, page_id):
             "       now(), now() + %s::numeric * interval '1 minute', "
             "       %s::numeric, %s "
             "FROM spine.pages p WHERE p.tenant_id = %s AND p.page_id = %s "
-            "  AND p.acked_at IS NULL "
+            "  AND " + open_page("p") + " "
             "ON CONFLICT (tenant_id, page_id) DO NOTHING RETURNING page_id",
             (cascade, backup[0], minutes, minutes, version, tenant_id,
              page_id))
@@ -343,7 +359,7 @@ def _escalate_one(cur, tenant_id, page_id):
         "sealed_cascade, phase, escalated_at, manual_required_at) "
         "SELECT p.tenant_id, p.page_id, %s, 'manual_required', now(), now() "
         "FROM spine.pages p WHERE p.tenant_id = %s AND p.page_id = %s "
-        "  AND p.acked_at IS NULL "
+        "  AND " + open_page("p") + " "
         "ON CONFLICT (tenant_id, page_id) DO NOTHING RETURNING page_id",
         (cascade, tenant_id, page_id))
     return "manual" if cur.fetchone() is not None else None
@@ -363,7 +379,7 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
             "WHERE d.tenant_id = %s AND p.tenant_id = %s "
             "  AND d.phase = 'backup' "
             "  AND d.backup_deadline <= clock_timestamp() "
-            "  AND p.acked_at IS NULL "
+            "  AND " + open_page("p") + " "
             "ORDER BY d.backup_deadline, d.page_id", (tenant_id, tenant_id))
         due = [r[0] for r in cur.fetchall()]
     for page_id in due:
@@ -381,7 +397,7 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
                     "  AND d.phase = 'backup' "
                     "  AND d.backup_deadline <= clock_timestamp() "
                     "  AND p.tenant_id = %s AND p.page_id = d.page_id "
-                    "  AND p.acked_at IS NULL RETURNING d.page_id",
+                    "  AND " + open_page("p") + " RETURNING d.page_id",
                     (tenant_id, page_id, tenant_id))
                 moved = cur.fetchone() is not None
         except psycopg.Error as exc:
@@ -411,6 +427,8 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
       has a record. The one-record key decides the last, at the INSERT,
       so a record that committed while this call waited on the page's row
       lock is refused here too, never let out as a key error;
+    - `ManualFallbackRetired` (a `ManualFallbackRefused`) when the page was
+      retired (#1066) before a manual path was owed; one owed is recorded;
     - the database's own error, unchanged, for an argument psycopg can
       send but the schema refuses: an outcome outside the three, a
       `reached_ref` out of shape or given with another outcome (or missing
@@ -436,23 +454,35 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
             "record is the anonymous gravity the console refuses")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        if _lock_page(cur, tenant_id, page_id) is None:
+        page = _lock_page(cur, tenant_id, page_id)
+        if page is None:
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
         cur.execute(
             "SELECT d.phase, p.acked_at IS NULL, p.card_id, "
-            "       d.backup_deadline <= clock_timestamp() "
+            "       d.backup_deadline <= clock_timestamp(), "
+            "       d.backup_deadline <= p.retired_at "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
             "WHERE d.tenant_id = %s AND p.tenant_id = %s AND d.page_id = %s "
             "FOR UPDATE OF d, p", (tenant_id, tenant_id, page_id))
         row = cur.fetchone()
-        overdue_backup = bool(row is not None and row[0] == "backup" and row[3])
-        if (row is None or not row[1] or
-                (row[0] != "manual_required" and not overdue_backup)):
-            raise ManualFallbackRefused(
-                "this page is not waiting for a manual-path record")
+        if page[2] is not None:
+            # (#1066) a retired page keeps a manual path owed at retirement;
+            # its phase does not move.
+            if row is None or not (row[0] == "manual_required" or (
+                    row[0] == "backup" and row[4])):
+                raise ManualFallbackRetired(
+                    "this page was retired before a manual path was owed")
+            overdue_backup = False
+        else:
+            overdue_backup = bool(
+                row is not None and row[0] == "backup" and row[3])
+            if (row is None or not row[1] or
+                    (row[0] != "manual_required" and not overdue_backup)):
+                raise ManualFallbackRefused(
+                    "this page is not waiting for a manual-path record")
         if overdue_backup:
             # DRAFT fixed clock: the human act may arrive before a worker
             # beat. Under the page-first lock, advance the owed phase in
@@ -542,7 +572,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
             "  AND r.revision = a.roster_revision AND r.slot = a.slot "
             "WHERE a.tenant_id = %s AND p.tenant_id = %s "
             "  AND r.tenant_id = %s AND a.try_no = 1 "
-            "  AND a.state = 'unknown' AND p.acked_at IS NULL "
+            "  AND a.state = 'unknown' AND " + open_page("p") + " "
             "  AND ((a.slot = 'primary' AND (NOT EXISTS ("
             "    SELECT 1 FROM spine.page_deliveries d WHERE "
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id) "
@@ -584,7 +614,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
             # without cancelling an unanswered bound backup first try.
             "  AND r.tenant_id = %s "
             "  AND d.phase IN ('backup', 'manual_required') "
-            "  AND p.acked_at IS NULL "
+            "  AND " + open_page("p") + " "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %s AND a.page_id = d.page_id "
             "      AND a.slot = 'backup' AND a.try_no = 1) "
@@ -610,7 +640,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT p.page_id FROM spine.pages p "
-            "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
+            "WHERE p.tenant_id = %s AND " + open_page("p") + " "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
             "    WHERE d.tenant_id = %s AND d.page_id = p.page_id) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
@@ -690,7 +720,7 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 "SELECT p.tenant_id, %s, p.page_id, %s, %s, %s, %s, %s, "
                 "       'submitting', %s, now() + %s "
                 "FROM spine.pages p WHERE p.tenant_id = %s "
-                "  AND p.page_id = %s AND p.acked_at IS NULL "
+                "  AND p.page_id = %s AND " + open_page("p") + " "
                 "  AND ((%s = 'primary' AND (NOT EXISTS ("
                 "    SELECT 1 FROM spine.page_deliveries d WHERE "
                 "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id) "
@@ -711,7 +741,7 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                  lease_token, LEASE, tenant_id, page_id, slot, try_no,
                  slot, revision))
             if cur.fetchone() is None:
-                return  # answered, or another worker holds this try
+                return  # answered, retired, or another worker holds it
     try:
         provider_ref = wire_open.send()
         outcome = "accepted"

@@ -1,8 +1,8 @@
 """THE CLOSED LISTS ONLY GROW (#923): a law over the migrations, anchored to the database they build.
 
-Three closed lists live in CHECKs a migration restates WHOLE (page subject kinds, typed send-policy keys, card-free
-event literals), so two changes written against one main each restate a list without the other's new entry, and the
-second to land removes the first's in silence. Each restatement, in file order, keeps every entry of the one before
+Four closed lists live in CHECKs a migration restates WHOLE (page subject kinds, typed send-policy keys, card-free
+event literals, each page kind's retiring act), so two changes written against one main each restate a list without
+the other's new entry, and the second to land removes the first's in silence. Each restatement, in file order, keeps every entry of the one before
 (a literal; for send_policy a key) and, comments and white space set aside, every send_policy arm (a top-level OR
 disjunct) unchanged, unless the migration declares the change on a line of its own:
     -- CLOSED-LIST CHANGE: <constraint>: '<entry>': <reason>
@@ -27,7 +27,8 @@ MIGRATIONS = pathlib.Path(__file__).resolve().parents[3] / "db" / "migrations"
 #: name -> (table, the column whose unnamed CHECK in CREATE TABLE first made it, the key column whose arms are held)
 LISTS = {"pages_subject_kind_check": ("spine.pages", "subject_kind", None),
          "send_policy_value_is_typed": ("spine.send_policy", None, "policy_key"),
-         "card_scope": ("spine.events", None, None)}
+         "card_scope": ("spine.events", None, None),
+         "pages_retired_act_is_its_kinds": ("spine.pages", None, "subject_kind")}
 #: What history already changed on purpose, each read in its migration: (constraint, migration, entry) -> reason.
 PINNED = {("card_scope", "0003_cards_and_tuple.sql", "access"):
           "F-3 of the slice-2 review, decided in 0003's header: the card-free exemption narrows from the whole "
@@ -178,8 +179,8 @@ class TheLastRestatementIsTheLiveList(unittest.TestCase):
 
     def test_a_MISREAD_of_the_text_or_a_LIVE_list_gone_is_RED(self):
         for said in (self.lost_arm, self.lost_literal):
-            self.assertEqual(sum("misread" in s for s in said), 3, said)
-        self.assertEqual(sum("or no migration restates it" in s for s in self.unread), 3, self.unread)
+            self.assertEqual(sum("misread" in s for s in said), 4, said)
+        self.assertEqual(sum("or no migration restates it" in s for s in self.unread), 4, self.unread)
         self.assertTrue(len(self.renamed) == 1 and "no pages_subject_kind_check" in self.renamed[0], self.renamed)
 
 

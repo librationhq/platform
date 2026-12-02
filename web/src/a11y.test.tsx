@@ -108,7 +108,7 @@ const CONSOLE_READS: Record<string, unknown> = {
   },
   '/api/console/escalations': { escalations: [] },
   '/api/console/quarantine': { quarantined: [] },
-  '/api/console/dispatch': { pages: [], assignments: [], follow_ups: [] },
+  '/api/console/dispatch': { pages: [], assignments: [], follow_ups: [], retired: [] },
   // issue 528: the shield seats' record requests (an empty list)
   '/api/console/record-requests': {
     requests: [], floods: [], second_seat: true,
@@ -387,7 +387,7 @@ describe('axe — the dispatch lane with a follow-up held, unheld and none',
       it(`finds no violation on /console with a follow-up ${name}`,
          async () => {
         mockConsoleReads({ '/api/console/dispatch':
-          { pages: [], assignments: [], follow_ups } })
+          { pages: [], assignments: [], follow_ups, retired: [] } })
         const { container } = await at('/console')
         await expectsARealSurface(container)
         const lane = await waitFor(() => {

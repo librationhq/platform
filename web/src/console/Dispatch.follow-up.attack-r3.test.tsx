@@ -59,7 +59,7 @@ const SERVED: Record<string, DispatchFollowUp> = {
 }
 
 async function mount(follow_ups: DispatchFollowUp[]) {
-  const body: OpenDispatch = { pages: [], assignments: [], follow_ups }
+  const body: OpenDispatch = { pages: [], assignments: [], follow_ups, retired: [] }
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(
     new Response(JSON.stringify(body), {
       status: 200, headers: { 'Content-Type': 'application/json' },

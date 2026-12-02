@@ -6,8 +6,9 @@ name on every act (acknowledge page · assign · acknowledge assignment);
 locked in the same breath."** This module is the READ half of that lane —
 the two ledgers a named human answers, surfaced together:
 
-  * every UNACKED `spine.pages` row (0120/0121) — a page the lane sent and
-    nobody has answered yet, stale-marked ones FIRST because a page whose
+  * every OPEN `spine.pages` row (0120/0121; not acknowledged nor retired,
+    #1066) — a page the lane sent and nobody has answered yet, stale-marked
+    ones FIRST because a page whose
     own ack clock ran out is the debt daylight does not forgive
     (`paging.py`'s window-blind stale arm), then the longest-waiting;
   * every `spine.assignment_states` row still in `assigned` (0007 + 0049)
@@ -63,6 +64,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.owed import SEAT_HOLDS
+from packages.spine.page_retirement import open_page
 from packages.spine.tenancy import assert_session_tenant
 
 # THE OPEN PAGES, STALE FIRST. DRAFT fixed clock: a backup past its stored
@@ -85,7 +87,7 @@ LEFT JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id
   AND d.page_id = p.page_id
 LEFT JOIN spine.page_manual_fallbacks f ON f.tenant_id = p.tenant_id
   AND f.page_id = p.page_id
-WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL
+WHERE p.tenant_id = %(t)s AND """ + open_page("p") + """
 ORDER BY p.stale_sealed_at IS NULL, p.sent_at ASC, p.page_id
 """
 
@@ -158,6 +160,34 @@ LEFT JOIN spine.last_inch_holders h
       AND h.ended_at IS NULL
 WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL
 ORDER BY t.high_need DESC, t.opened_at, t.task_id
+"""
+
+
+# THE RETIRED PAGES A WOKEN HUMAN MAY LOOK FOR (#1066): with an attempt or an
+# escalation row, until both ack clocks (newest policy rows) have run from the
+# later of retirement and newest attempt; no end if a clock row is missing.
+# Never a page this read's `_PAGES` already listed as waiting (`listed`): a
+# page retired between the two statements is listed once, as waiting.
+_RETIRED = """
+SELECT p.page_id, p.subject_kind, p.subject_id, p.card_id, p.retired_act,
+       p.retired_by, p.retired_at
+FROM spine.pages p
+WHERE p.tenant_id = %(t)s AND p.retired_at IS NOT NULL
+  AND NOT (p.page_id = ANY(%(listed)s::uuid[]))
+  AND (EXISTS (SELECT 1 FROM spine.page_delivery_attempts a
+               WHERE a.tenant_id = p.tenant_id AND a.page_id = p.page_id)
+       OR EXISTS (SELECT 1 FROM spine.page_deliveries d
+                  WHERE d.tenant_id = p.tenant_id AND d.page_id = p.page_id))
+  AND COALESCE(clock_timestamp() < greatest(p.retired_at,
+        (SELECT max(a.created_at) FROM spine.page_delivery_attempts a
+         WHERE a.tenant_id = p.tenant_id AND a.page_id = p.page_id))
+      + ((SELECT (s.value->>'minutes')::numeric FROM spine.send_policy s
+          WHERE s.policy_key = 'oncall_page_ack'
+          ORDER BY s.version DESC LIMIT 1)
+         + (SELECT (s.value->>'minutes')::numeric FROM spine.send_policy s
+            WHERE s.policy_key = 'oncall_backup_ack'
+            ORDER BY s.version DESC LIMIT 1)) * interval '1 minute', true)
+ORDER BY p.retired_at DESC, p.page_id
 """
 
 
@@ -279,12 +309,29 @@ class DispatchFollowUp(BaseModel):
     ack_due: datetime | None
 
 
+class DispatchRetired(BaseModel):
+    """A page retired because a named human closed the item beneath it
+    (#1066): it waits for nobody; never acknowledged."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_id: str
+    subject_kind: str
+    subject_id: str
+    card_id: str | None
+    #: The closing act (`page_retirement.ACTS`) and its STAFF seat.
+    retired_act: str
+    retired_by: str
+    retired_at: datetime
+
+
 class OpenDispatch(BaseModel):
-    """The organs of the one lane. EVERY list empty is §7.1's best state —
-    every page answered, every assignment acknowledged, no follow-up open —
-    and the surface alone keeps empty-because-empty distinct from
-    empty-because-the-read-failed (it never shows the calm sentence on a
-    failed read)."""
+    """The organs of the one lane. EVERY waiting list empty (`pages`,
+    `assignments`, `follow_ups`) is §7.1's best state — no page waiting,
+    every assignment acknowledged, no follow-up open; `retired` waits for
+    nobody and does not count against it (#1066) — and the surface alone
+    keeps empty-because-empty distinct from empty-because-the-read-failed
+    (it never shows the calm sentence on a failed read)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -292,15 +339,19 @@ class OpenDispatch(BaseModel):
     assignments: list[DispatchAssignment]
     #: Every open last-inch follow-up, high need first (DD-001).
     follow_ups: list[DispatchFollowUp]
+    retired: list[DispatchRetired]
 
 
 def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
     """The unanswered pages, unacknowledged assignments and open
-    follow-ups, together.
+    follow-ups, together, and the retired pages a woken human may look for.
 
     Read-only; opens no transaction; never raises `LookupError` — this is a
     seat-scoped read like `read_escalations`, and its empty answer is a
-    truthful calm, not a missing record.
+    truthful calm, not a missing record. Each statement reads its own moment
+    (the attempts' declared limit); a page the waiting list carried is not
+    listed again under `retired` by a later statement of the same read
+    (#1066), so a page retired while the read runs is listed once.
     """
     with conn.cursor() as cur:
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW — the
@@ -322,7 +373,19 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
         assignment_rows = cur.fetchall()
         cur.execute(_FOLLOW_UPS, {"t": tenant_id})
         follow_up_rows = cur.fetchall()
+        cur.execute(_RETIRED, {"t": tenant_id,
+                               "listed": [row[0] for row in page_rows]})
+        retired_rows = cur.fetchall()
     return OpenDispatch(
+        retired=[
+            DispatchRetired(
+                page_id=str(page_id), subject_kind=subject_kind,
+                subject_id=str(subject_id),
+                card_id=None if card_id is None else str(card_id),
+                retired_act=retired_act, retired_by=retired_by,
+                retired_at=retired_at)
+            for (page_id, subject_kind, subject_id, card_id, retired_act,
+                 retired_by, retired_at) in retired_rows],
         pages=[
             DispatchPage(
                 page_id=str(page_id), subject_kind=subject_kind,

@@ -123,10 +123,21 @@ export type DispatchFollowUp = {
   held_since: string | null
   ack_due: string | null
 }
+/** A page retired by a named human's closing act (issue 1066): no act. */
+export type DispatchRetired = {
+  page_id: string
+  subject_kind: string
+  subject_id: string
+  card_id: string | null
+  retired_act: string
+  retired_by: string
+  retired_at: string
+}
 export type OpenDispatch = {
   pages: DispatchPage[]
   assignments: DispatchAssignment[]
   follow_ups: DispatchFollowUp[]
+  retired: DispatchRetired[]
 }
 
 /** THE STATES A FOLLOW-UP ROW IS SERVED IN — the read's contract
@@ -157,6 +168,15 @@ export function followUpState(f: DispatchFollowUp): FollowUpState | null {
   if (isText(f.holding_id) && f.held_by === null) return 'unheld'
   if (f.holding_id === null && f.held_by === null) return 'unwritten'
   return null
+}
+
+/** Whether a served retired row carries every declared field (issue 1066),
+ *  as `followUpState` asks of a follow-up: only `card_id` may be null. */
+export function retiredWhole(r: DispatchRetired): boolean {
+  if (typeof r !== 'object' || r === null) return false
+  return isText(r.page_id) && isText(r.subject_kind) &&
+    isText(r.subject_id) && isTextOrNull(r.card_id) &&
+    isText(r.retired_act) && isText(r.retired_by) && isText(r.retired_at)
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -338,7 +358,7 @@ function Unsigned({ act }: { act: string }) {
  *  closed by this — its own row keeps its own act on its own surface. */
 function AckPageAct(
   { p, seat, onActed }:
-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+  { p: DispatchPage; seat: Seat | null; onActed: (quiet?: boolean) => void },
 ) {
   const answer = useAct()
   // ONE `url`, the act's own: the key of its mark in flight and the
@@ -352,14 +372,23 @@ function AckPageAct(
   const commit = () => once(acknowledge)
   async function acknowledge() {
     setRefused(null)
+    let status = 0
     try {
       // THE BODY IS EMPTY AND THE SERVER FORBIDS MORE (`AckIn`,
       // extra=forbid) — the actor comes from the session or the request
       // is refused.
-      await post(url, {}, 'the acknowledgment was refused', answer)
+      await post(url, {}, 'the acknowledgment was refused', (r) => {
+        status = r.status
+        return answer(r)
+      })
       onActed()
     } catch (err) {
       setRefused((err as Error).message)
+      // (issue 1066; issue 547's deferred re-read) re-read, keeping this sentence
+      // while the row stands; a retired page moves to the retired rows. Not
+      // after a 401: the session seam was already asked, and the lane answers
+      // only to a witnessed seat.
+      if (status !== 401) onActed(true)
     }
   }
   if (!seat) return <Unsigned act="acknowledge this page" />
@@ -872,7 +901,7 @@ function AssignAct(
  *  never on a client clock. */
 function PageRow(
   { p, seat, onActed }:
-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+  { p: DispatchPage; seat: Seat | null; onActed: (quiet?: boolean) => void },
 ) {
   const stale = p.stale_sealed_at !== null
   return (
@@ -901,6 +930,23 @@ function PageRow(
       <AckPageAct p={p} seat={seat} onActed={onActed} />
       {typeof p.manual_required_at === 'string' &&
         <ManualFallbackAct p={p} seat={seat} onActed={onActed} />}
+    </div>
+  )
+}
+
+/** One retired page (issue 1066): quiet ink, no act — nobody answers it. */
+function RetiredRow({ r }: { r: DispatchRetired }) {
+  return (
+    <div className="esc">
+      {/* ⚑ the kicker. */}
+      <div className="esckick">
+        {`retired · its item was closed by ${r.retired_by}`}
+      </div>
+      <div className="escmeta">
+        <span className="mono">
+          {`${r.subject_kind} · ${r.retired_act} · ${age(r.retired_at)} ago`}
+        </span>
+      </div>
     </div>
   )
 }
@@ -1000,7 +1046,13 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
   // precedent): what the surface then shows is the RECORD's answer to what
   // still waits, read back from the wire.
   const [acted, setActed] = useState(0)
-  const onActed = useCallback(() => setActed((n) => n + 1), [])
+  // A QUIET re-read (a refused acknowledgement, issue 1066) keeps the lists until
+  // the record answers, so the refusal stays with its row.
+  const quietly = useRef(false)
+  const onActed = useCallback((quiet?: boolean) => {
+    quietly.current = quiet === true
+    setActed((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     let live = true
@@ -1008,8 +1060,11 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
     // then FAILS cannot render the old lists beside an admission that they
     // could not be read (the siblings' precedent). On first mount both are
     // already null and this is a no-op.
-    setData(null)
-    setRefused(null)
+    if (!quietly.current) {
+      setData(null)
+      setRefused(null)
+    }
+    quietly.current = false
     read('/api/console/dispatch')
       .then(async (r) => {
         if (r.ok) return r.json()
@@ -1041,14 +1096,21 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
              typeof p.manual_required_at === 'string'))
         if (pagesCarryManualState && Array.isArray(o.assignments) &&
             Array.isArray(o.follow_ups) &&
-            o.follow_ups.every((f) => followUpState(f) !== null)) {
+            o.follow_ups.every((f) => followUpState(f) !== null) &&
+            Array.isArray(o.retired) && o.retired.every(retiredWhole)) {
           setData(o)
         } else {
           // ⚑
+          setData(null)
           setRefused('the read answered with no record')
         }
       })
-      .catch((err: Error) => { if (live) setRefused(err.message) })
+      .catch((err: Error) => {
+        if (live) {
+          setData(null)
+          setRefused(err.message)
+        }
+      })
     return () => { live = false }
   }, [acted, read])
 
@@ -1073,11 +1135,12 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
       {data && data.pages.length === 0 && data.assignments.length === 0 &&
         data.follow_ups.length === 0 && (
         // §7.1 — THE BEST STATE, only ever on a read that ANSWERED with
-        // all three lists empty: every page answered, every assignment
-        // acknowledged, no follow-up open. ⚑
+        // all three waiting lists empty: no page waiting, every assignment
+        // acknowledged, no follow-up open; true beside retired rows
+        // (issue 1066). ⚑
         <p className="esccalm">
-          Nothing waits on this lane — every page answered, every
-          assignment acknowledged.
+          Nothing waits on this lane — no page waits for an answer, and no
+          assignment waits for an acknowledgement.
         </p>
       )}
 
@@ -1121,6 +1184,23 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
               <FollowUpRow key={f.task_id} f={f} state={state} seat={seat} />
             )
           })}
+        </div>
+      )}
+
+      {data && data.retired.length > 0 && (
+        <div className="card esccard">
+          {/* ⚑ */}
+          <div className="escwhat">
+            {`${data.retired.length} retired · a named human closed the `
+              + 'item beneath'}
+          </div>
+          {/* DRAFT (A6): the retired rows' note on the dispatch list. */}
+          <p className="wnote">
+            Texts already sent stay on the record; nobody was texted to stand
+            down. A closed item is a named human&apos;s claim, not proof that
+            the person was reached.
+          </p>
+          {data.retired.map((r) => <RetiredRow key={r.page_id} r={r} />)}
         </div>
       )}
 

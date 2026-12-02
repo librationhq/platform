@@ -133,7 +133,7 @@ async function mount(body: unknown, seat: Seat | null, status = 200) {
 }
 
 const lane = (follow_ups: DispatchFollowUp[]): OpenDispatch =>
-  ({ pages: [], assignments: [], follow_ups })
+  ({ pages: [], assignments: [], follow_ups, retired: [] })
 
 /** The follow-up rows, in document order. */
 const followUpRows = (c: HTMLElement) =>
@@ -292,6 +292,7 @@ describe('the list beside the other organs', () => {
         assigned_at: ago(10), ack_deadline: ago(-5),
       }],
       follow_ups: [],
+      retired: [],
     }, HOLDER)
     expect(followUpRows(container)).toHaveLength(0)
     expect([...container.querySelectorAll('.escwhat')]
@@ -355,7 +356,8 @@ describe('an older screen reading a newer read', () => {
 
   it('(F7) a row that is not an object is refused whole', async () => {
     const { container } = await mount(
-      { pages: [], assignments: [], follow_ups: [null] }, HOLDER)
+      { pages: [], assignments: [], follow_ups: [null], retired: [] },
+      HOLDER)
     expect(container.querySelector('.escrefused')?.textContent)
       .toBe(REFUSED)
     expect(followUpRows(container)).toHaveLength(0)

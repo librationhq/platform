@@ -86,6 +86,7 @@ import json
 from datetime import datetime, timezone
 
 from packages.spine.escalation import APPEAL_KIND
+from packages.spine.page_retirement import open_page
 from packages.spine.record_requests import (
     FLOOD_KIND, UNANSWERED_KIND as RECORD_KIND, anyone_can_read, page_subject)
 from packages.spine.reasons import has_visible_character
@@ -170,12 +171,14 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 
     def _stale_arm():
         # ── the STALE arm, window-blind: overdue pages seal exactly once ──
+        # (#1066) OPEN pages only, read and UPDATE both (a waiting UPDATE
+        # re-checks the retired row and seals nothing).
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT page_id, subject_kind, subject_id, card_id, "
                 "       ack_deadline "
                 "FROM spine.pages WHERE tenant_id = %s "
-                "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
+                "  AND " + open_page("pages") + " AND stale_sealed_at IS NULL "
                 "  AND ack_deadline < now()",
                 (tenant_id,))
             overdue = cur.fetchall()
@@ -185,8 +188,8 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                     cur.execute(
                         "UPDATE spine.pages SET stale_sealed_at = now() "
                         "WHERE tenant_id = %s AND page_id = %s "
-                        "  AND stale_sealed_at IS NULL "
-                        "RETURNING page_id",
+                        "  AND stale_sealed_at IS NULL AND "
+                        + open_page("pages") + " RETURNING page_id",
                         (tenant_id, page_id))
                     if cur.fetchone() is None:
                         continue
@@ -476,6 +479,16 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                      interim_too))
                 if cur.fetchone() is None:
                     return 0
+            elif subject_kind == "restore_reach_high_need":
+                # (#1066) the appeal's rule: a resolve committed since the
+                # read writes no page; a later one waits, then retires it.
+                cur.execute(
+                    "SELECT 1 FROM spine.restore_reach_tasks "
+                    "WHERE tenant_id = %s AND task_id = %s "
+                    "AND resolved_at IS NULL FOR SHARE",
+                    (tenant_id, subject_id))
+                if cur.fetchone() is None:
+                    return 0
             cur.execute(
                 "INSERT INTO spine.pages (tenant_id, subject_kind, "
                 "subject_id, card_id, contact_ref, channel, ack_deadline) "
@@ -549,6 +562,16 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
         return cur.fetchone()[0] is True
 
 
+# DRAFT (A6): operator words, unseated (issue #1066; the 409 for an
+# acknowledgement of a retired page, through the route's `str(e)`).
+PAGE_RETIRED = ("This page was retired because a named human closed the item "
+                "beneath it. Nothing was written.")
+
+
+class PageRetired(ValueError):
+    """The page was retired by finished work; nobody acknowledges it."""
+
+
 def acknowledge_page(conn, *, tenant_id: str, page_id: str,
                      actor_ref: str) -> None:
     """`page.acknowledged` — the on-call human answers, by name.
@@ -566,12 +589,19 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
             assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "UPDATE spine.pages SET acked_at = now(), acked_by = %s "
-                "WHERE tenant_id = %s AND page_id = %s "
-                "  AND acked_at IS NULL "
+                "WHERE tenant_id = %s AND page_id = %s AND "
+                + open_page("pages") + " "
                 "RETURNING subject_kind, subject_id, card_id",
                 (actor_ref, tenant_id, page_id))
             row = cur.fetchone()
             if row is None:
+                # (issue #1066, DD-020) a retired page answers nobody.
+                cur.execute(
+                    "SELECT 1 FROM spine.pages WHERE tenant_id = %s "
+                    "AND page_id = %s AND retired_at IS NOT NULL",
+                    (tenant_id, page_id))
+                if cur.fetchone() is not None:
+                    raise PageRetired(PAGE_RETIRED)
                 raise ValueError(
                     f"no UNACKED page {page_id!r} in this campus — it may "
                     "be already acknowledged, or not exist. Nothing was "
