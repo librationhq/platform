@@ -29,6 +29,12 @@ What these tests hold (`open_appeal`, `_fold_on_a_live_hold`):
     the content key counted once, a new-words alarm on a card a release is
     moving still waited for and her emergency born;
   * an error inside the attempt is raised, as on main;
+  * the fold without the card's lock is given only where her appeal ends
+    its transaction (`submit_appeal`: an autocommit connection, no
+    transaction open): a table over a caller's connection (autocommit or
+    not, inside a transaction of its own or not) against a seat's answer
+    held between its two locks; and the form on her receipt page folds as
+    the JSON door does (round three, the Side-Kick's audit, finding 1);
   * the receiving side: as the application's own role, with the product's
     own beat paused inside the handoff fake's `accept` for her card's
     episode, her repeat and another member's report are both answered while
@@ -43,6 +49,7 @@ transaction, never by a sleep. Where no route reaches a state (resolved,
 closed unverified, merged, a reopened card's return to its terminal), a
 row write builds it and says FIXTURE. Fictional campus and identities only.
 """
+import contextlib
 import json
 import os
 import pathlib
@@ -1238,6 +1245,211 @@ class AlarmNeverWaitsOnACardLock(unittest.TestCase):
             "card_id": report["card_id"], "report_id": report["report_id"],
             "held_by": routed_to, "collapsed": True, "emergency": None})
         self.assertIsNotNone(routed_to, "fixture: nobody holds her contest")
+
+    # ── round three: the fold without the lock only where it ends its
+    #    caller's transaction (the Side-Kick's audit, finding 1) ──────────
+    def _caller(self, autocommit):
+        """A caller's own connection to the campus, idle: a default one
+        (`autocommit` false) has committed the statement that set its
+        campus, as a caller does between its transactions."""
+        conn = psycopg.connect(db_util.DSN, autocommit=autocommit)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                     (db_util.TENANT,))
+        if not autocommit:
+            conn.commit()
+        self.assertEqual(conn.info.transaction_status,
+                         psycopg.pq.TransactionStatus.IDLE,
+                         "fixture: the caller's connection is not idle")
+        return conn
+
+    def _own_contest(self, report, out):
+        """`submit_appeal`'s return for a contest that opened its own
+        appeal, every field, read back from the appeal it names."""
+        [(routed_to, card)] = self._rows(
+            "SELECT routed_to, card_id::text FROM spine.appeals WHERE "
+            "tenant_id = %s AND appeal_id = %s", db_util.TENANT,
+            out["appeal_id"])
+        self.assertIsNotNone(routed_to, "her contest is held by nobody")
+        self.assertEqual(card, report["card_id"])
+        return {"disposition": "appealed", "appeal_id": out["appeal_id"],
+                "card_id": report["card_id"],
+                "report_id": report["report_id"], "held_by": routed_to,
+                "collapsed": False, "emergency": None}
+
+    def test_R22_her_fold_skips_the_card_lock_only_where_her_appeal_ends_the_transaction(self):
+        """The Side-Kick's audit of round two, finding 1, as a table over
+        the two things a caller of the web door's function (`submit_appeal`)
+        decides: whether its connection is in autocommit mode, and whether
+        it calls inside a transaction of its own (`with conn.transaction()`).
+        Only where both leave her appeal's block the outermost transaction
+        (autocommit, no transaction of the caller's: what both web doors do,
+        `api/app.py`'s `_conn`) does her transaction end with her appeal.
+
+        Each row: her held card, her first alarm routed to the on-call. The
+        on-call's answer to it (the console route) is held by an injected
+        wait between its two locks: her card FOR SHARE taken, her first
+        contest's row (`_locked`) not yet asked for. On the caller's
+        connection, her identical repeat and then a new-words alarm of hers
+        go through `submit_appeal`, as a caller calls it, one after the
+        other; she is seen waiting on a lock; the answer is let go.
+
+        Where her transaction ends with her appeal, her repeat folds into
+        her first alarm without waiting (it is back before any wait), and
+        her new-words alarm waits for the answer at main's locked read, then
+        opens its own contest. Everywhere else, her repeat takes main's
+        locked read first (it waits for the answer and is not back before
+        the wait), and then opens its own contest, as on main: her first is
+        answered. In every row the answer is 200, both her alarms are
+        answered, each return whole, and the database's deadlock count
+        does not change.
+
+        Red on round two's head (`c36bb86e`) in the three rows that do not
+        own their transaction: her lock-free fold keeps her first contest's
+        row FOR SHARE in the caller's still-open transaction, her new-words
+        alarm then waits for her card behind the answer while the answer
+        waits for her contest behind her: a deadlock, round one's by another
+        road."""
+        from packages.spine import appeal
+        from packages.spine.api import app as app_module
+        rows = {
+            # (autocommit, the caller's own transaction): her repeat folds
+            # without the card's lock
+            (True, False): True,
+            (False, False): False,
+            (False, True): False,
+            (True, True): False}
+        for (autocommit, own), folds in rows.items():
+            with self.subTest(autocommit=autocommit, own_transaction=own):
+                report, alarm, first, tag = self._held()
+                self._burst_live(report["report_id"], alarm)
+                [(on_call,)] = self._rows(
+                    "SELECT routed_to FROM spine.appeals WHERE tenant_id = %s "
+                    "AND appeal_id = %s", db_util.TENANT, first)
+                self.assertEqual(on_call, ONCALL, "fixture: her first alarm "
+                                 "is not the on-call's")
+                words = _new_words(tag)
+                conn = self._caller(autocommit)
+                repeat_back = threading.Event()
+
+                def hers(conn=conn, own=own, report=report, alarm=alarm,
+                         words=words, repeat_back=repeat_back):
+                    out = []
+                    try:
+                        with (conn.transaction() if own
+                              else contextlib.nullcontext()):
+                            for said in (alarm, words):
+                                out.append(appeal.submit_appeal(
+                                    conn, tenant_id=db_util.TENANT, by=None,
+                                    words=said,
+                                    provenance=(
+                                        app_module._server_provenance()),
+                                    receipt=report["receipt"]))
+                                repeat_back.set()
+                        if not conn.autocommit:
+                            conn.commit()
+                    except BaseException:
+                        # a caller ends its failed transaction, so a red
+                        # row never holds the campus's locks into the next
+                        if not conn.autocommit:
+                            conn.rollback()
+                        raise
+                    return out
+                deadlocks = _deadlocks(self.conn)
+                pause = made._Pause(appeal._locked)
+                seat = self._client()
+                with mock.patch.object(appeal, "_locked", pause):
+                    ts, bs = made._run(lambda: self._seat(
+                        f"/api/console/appeals/{first}/answer",
+                        {"outcome": "covered", "reason": REASON}, seat,
+                        ONCALL))
+                    self.assertTrue(pause.entered.wait(BOUND),
+                                    "fixture: the answer never reached its "
+                                    "appeal lock")
+                    th, bh = made._run(hers)
+                    waited = _wait_or_done(self.conn, 1, th)
+                    back_before_the_wait = repeat_back.is_set()
+                    pause.go.set()
+                    th.join(BOUND)
+                    answered = made._result(self, ts, bs)
+                self.assertFalse(th.is_alive(), "fixture: her calls never "
+                                 "finished")
+                self.assertTrue(waited, "fixture: nothing met the answer")
+                self.assertEqual(
+                    (answered.status_code,
+                     "answered" if "result" in bh
+                     else type(bh["error"]).__name__,
+                     _deadlocks(self.conn) - deadlocks,
+                     back_before_the_wait),
+                    (200, "answered", 0, folds),
+                    "her repeat and the seat's answer, on a caller's "
+                    f"connection: {answered.text[:120]!r} {bh.get('error')!r}")
+                repeat, new = bh["result"]
+                self.assertEqual(self._state(first), "answered")
+                self.assertEqual(new, self._own_contest(report, new))
+                if folds:
+                    self.assertEqual(repeat, {
+                        "disposition": "appealed", "appeal_id": first,
+                        "card_id": report["card_id"],
+                        "report_id": report["report_id"], "held_by": ONCALL,
+                        "collapsed": True, "emergency": None})
+                    contests = {first, new["appeal_id"]}
+                else:
+                    self.assertEqual(repeat, self._own_contest(report,
+                                                               repeat))
+                    contests = {first, repeat["appeal_id"],
+                                new["appeal_id"]}
+                after = self._appeals(report["report_id"])
+                self.assertEqual((len(after), set(after)),
+                                 (len(contests), contests))
+                self.assertEqual(self._card(report["card_id"]),
+                                 ("engaged", "received"))
+
+    def test_R23_her_repeat_through_her_receipt_page_folds_without_the_card_lock(self):
+        """The second web door: the form on her receipt page (`POST
+        /r/{receipt}`) opens its own autocommit connection, as the JSON door
+        does, so her identical repeat on her held card folds there without
+        her card's row lock. A second session holds that row FOR UPDATE
+        (the handoff sweep's own lock). While it is held: her fold has
+        committed (her key counted once more, no new contest), and another
+        member's emergency report at the web door is answered, not held
+        behind her campus's locks. Her page then is the deflection, whole.
+        (Her page itself still waits for the holder at the seal after her
+        contest committed: the description's stated limit; this test does
+        not depend on it.) Green on round two's head; red when the web
+        door's own connection is not given the fold."""
+        from packages.spine.api import receipt_door
+        report, alarm, first, tag = self._held()
+        self._burst_live(report["report_id"], alarm)
+        seen = self._seen(report, alarm)
+        holder, hers, theirs = (self._session(), self._client(),
+                                self._client())
+        with holder.transaction():
+            holder.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                           "AND card_id = %s FOR UPDATE",
+                           (db_util.TENANT, report["card_id"]))
+            th, bh = made._run(lambda: hers.post(
+                f"/r/{report['receipt']}", data={"why": alarm}))
+            _wait_or_done(self.conn, 1, th)
+            folded = (self._seen(report, alarm),
+                      self._appeals(report["report_id"]))
+            to, bo = made._run(lambda: theirs.post("/api/reports", json={
+                "reporter_ref": f"other-{tag}@example.edu",
+                "content_text": f"There is smoke in the fictional {tag} "
+                                "lab."}))
+            their_waited = _wait_or_done(self.conn, 2, to)
+        page, filed = made._result(self, th, bh), made._result(self, to, bo)
+        self.assertEqual((folded, their_waited),
+                         ((seen + 1, [first]), False),
+                         "her repeat through her receipt page did not fold "
+                         "while her card's row was held, or another member "
+                         "waited behind her")
+        self.assertEqual((page.status_code, page.text),
+                         (200, receipt_door.deflection_page(queued=False)))
+        self.assertEqual((filed.status_code, filed.json()["disposition"],
+                          filed.json()["emergency_redirect"]),
+                         (200, "admitted", True), filed.text)
+        self.assertEqual(self._appeals(report["report_id"]), [first])
 
 
 class TheSweepsProviderCallStallsNobody(unittest.TestCase):

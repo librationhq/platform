@@ -1261,6 +1261,20 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             _proved(cur, tenant_id, report_id)
+    # ISSUE 690, round three (the Side-Kick's audit of round two, finding
+    # 1): her fold on a live hold skips her card's row lock only where this
+    # call's transaction ends with her appeal (`_fold_on_a_live_hold`'s
+    # lock order). The block below is that transaction, committed as it
+    # ends, only on an autocommit connection with no transaction open: what
+    # both web doors give (`api/app.py`, `_conn`). Inside a caller's own
+    # transaction, and on a default connection (for her alarm on a
+    # receipt, `_proved` above has already opened one there), psycopg makes
+    # the block a savepoint and the caller's transaction goes on after it:
+    # there her alarm takes main's locked read, as an alarm the drain opens
+    # does. Read here, immediately before the block.
+    owns_its_transaction = (conn.autocommit
+                            and conn.info.transaction_status
+                            == psycopg.pq.TransactionStatus.IDLE)
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
@@ -1287,10 +1301,12 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # upgrade, for reports and appeals alike.
             return {"disposition": "queued"}
         # (2026-12-02, issue 690: this transaction ends with her appeal)
+        # (2026-12-02, issue 690, round three: ~~"this transaction ends with
+        # her appeal"~~: where it does, `owns_its_transaction` above)
         return {"disposition": "appealed", **open_appeal(
             conn, tenant_id=tenant_id, by=by, words=words, where=where,
             when=when, report_id=report_id, provenance=provenance,
-            ends_its_transaction=True)}
+            ends_its_transaction=owns_its_transaction)}
 
 
 class NotThisSeat(PermissionError):
