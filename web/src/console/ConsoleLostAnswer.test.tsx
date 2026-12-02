@@ -46,6 +46,8 @@
 //   F11 React's StrictMode.
 //   F12 the minutes boxes are component state: after the re-read they show
 //       30 again, and NK2's hold sends what the box shows.
+//   F13 two acts lost in one pass, with different answers: each form shows
+//       its own (a 5xx's sentence is never reused for another act).
 //
 // Not here, and why: a request that never settles (as on main: the form
 // stays in flight; nothing times it out), a second tab or a reload (the mark
@@ -718,6 +720,10 @@ describe('issue 941 — F5, F6: the mark is the seat\'s, beside her words', () =
       await waitFor(() => expectNotKnown(c, f, 'the form that sent it'))
       await endAndSignIn(c, w)
       expectNotKnown(c, f, 'after the same seat signed in')
+      // the page's memory only: nothing of it in browser storage (where this
+      // jsdom offers none, a write to it would have thrown)
+      expect([window.localStorage?.length ?? 0, window.sessionStorage?.length ?? 0],
+        'the mark or her words written to browser storage').toEqual([0, 0])
       await endAndSignIn(c, w, LEAD)
       expect(notKnownCount(c), 'the other seat sees her mark').toBe(0)
       expect([...c.querySelectorAll('button')].filter((b) => b.textContent === NK2),
@@ -918,5 +924,33 @@ describe('issue 941 — F12: the minutes boxes are the form\'s own and go back t
     await press(c, f, w)
     expect(box(c, mins)?.value ?? '30', 'the box showed').toBe('30')
     expect(JSON.parse(w.posts[1].body).ack_minutes).toBe(30)
+  }, 30000)
+})
+
+// ── F13: two lost answers in one pass, each its own ─────────────────────
+
+describe('issue 941 — F13: two acts lost with different answers, each shows its own', () => {
+  it('the attempt answered a 500 with its sentence, the on-behalf close dropped, the '
+     + 'clock answered a 502: each form says exactly what its own answer left', async () => {
+    const w = world()
+    const c = await open()
+    const attempt = form('the attempt to reach')
+    const behalf = form('the on-behalf close')
+    const clock = form('the clock answer')
+    const answers: Record<string, Answer> = {
+      [attempt.route]: [{ detail: BROKEN }, 500],
+      [behalf.route]: 'drop',
+      [clock.route]: [{ detail: COLLEAGUE }, 502],
+    }
+    w.answer = (url) => answers[url]
+    for (const f of [attempt, behalf, clock]) {
+      fill(c, f)
+      await press(c, f, w)
+      await waitFor(() => expect(said(f.scope(c))[0]).toBe(NK1))
+    }
+    expectNotKnown(c, attempt, 'its own 500', BROKEN)
+    expectNotKnown(c, behalf, 'its own drop', null)
+    expectNotKnown(c, clock, 'its own 502', COLLEAGUE)
+    expect(notKnownCount(c)).toBe(3)
   }, 30000)
 })
