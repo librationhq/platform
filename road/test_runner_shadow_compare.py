@@ -8,8 +8,9 @@ import sys
 import unittest
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
-TOOL = HERE / "shadow_compare.py"
+ROOT = HERE.parent
+HOST_JOB = HERE / "runner" / "host-job"
+TOOL = HOST_JOB / "shadow_compare.py"
 ORIGINAL = runpy.run_path(str(ROOT / "tools/runner_shadow_test.py"))
 
 
@@ -34,6 +35,20 @@ class Normal(ORIGINAL["ShadowEvidence"]):
         self.reject("Vitest summary counts differ")
         self.write(self.shadow / "209-8.txt", [files, current])
         self.assertEqual(self.run_tool().returncode, 0)
+
+    def test_two_summary_rows_are_ambiguous_before_count_validation(self):
+        projector = runpy.run_path(str(HOST_JOB / "evidence.py"))
+        current = ["Test Files  1 passed (1)", "Tests  1 passed | 1 expected fail (2)"]
+        alternate_rows = ("Tests  1 passed | 1 expected failure (2)", "Test Files  1 file passed (1)")
+        for alternate in alternate_rows:
+            rows = [*current, alternate]
+            with self.subTest(entry="projector", row=alternate):
+                with self.assertRaisesRegex(projector["Refusal"], "missing or ambiguous"):
+                    projector["project"]("vitest", 0, "\n".join(rows).encode(), None, None)
+            with self.subTest(entry="normal comparison", row=alternate):
+                self.write(self.hosted / "109-8.txt", rows)
+                self.write(self.shadow / "209-8.txt", current)
+                self.reject("missing or ambiguous")
 
     def test_unexpected_vitest_failure_is_not_a_paired_green_result(self):
         for folder, job in ((self.hosted, 109), (self.shadow, 209)):

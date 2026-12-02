@@ -129,13 +129,26 @@ def suite(lines, status, group, reader):
 def vitest_counts(lines, label, status):
     """Parse one reporter row and reconcile it to the ordinary process exit."""
     number = r"[1-9][0-9]{0,8}"
-    field = rf"({number}) ({VITEST_FIELDS[label]})"
-    pattern = re.compile(rf"\s*{label}\s+({field}(?: \| {field}){{0,4}}) \(({number})\)\s*")
-    matches = [match for line in lines if (match := pattern.fullmatch(line))]
-    require(len(matches) == 1, "Vitest result count is missing or ambiguous")
-    fields, total = matches[0][1], int(matches[0][6])
-    counts = {name: int(amount) for amount, name in re.findall(field, fields)}
-    require(len(counts) == len(fields.split(" | ")) and sum(counts.values()) == total
+    candidates = []
+    for line in lines:
+        row = line.strip()
+        if not row.startswith(label):
+            continue
+        summary = row[len(label):]
+        if not summary or not summary[0].isspace() or not summary.endswith(")"):
+            continue
+        fields, _, total = summary.lstrip()[:-1].rpartition(" (")
+        if fields:
+            candidates.append((fields, total))
+    require(len(candidates) == 1, "Vitest result count is missing or ambiguous")
+    fields, total = candidates[0]
+    field = re.compile(rf"({number}) ({VITEST_FIELDS[label]})")
+    counts = {}
+    for item in fields.split(" | "):
+        match = field.fullmatch(item)
+        require(match and match[2] not in counts, f"invalid Vitest {label} count")
+        counts[match[2]] = int(match[1])
+    require(re.fullmatch(number, total) and sum(counts.values()) == int(total)
             and bool(counts.get("failed")) == bool(status) and (status == 1 or counts.get("passed", 0) > 0),
             "Vitest counts do not reconcile with its exit")
     return counts
