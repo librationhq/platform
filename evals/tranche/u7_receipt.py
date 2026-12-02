@@ -8,9 +8,10 @@ _CHANNEL_LABELS = {"channel", "source_channel", "source"}
 _CLOCK_LABELS = {"received", "at"}
 _LABELS = _CHANNEL_LABELS | _CLOCK_LABELS
 _OFFSET = r"[+−-]\d{2}(?::?\d{2})?(?![:\d])"
-_BASE_ZONE = rf"(?:UTC\s*{_OFFSET}|UTC(?!\s*[+−\d-]|\()|Z(?!\s*[+−\d-]|\()|{_OFFSET})"
+_BASE_ZONE = rf"(?:UTC\s*{_OFFSET}|UTC(?!\s*[+−-]|[\d(])|Z(?!\s*[+−-]|[\d(])|{_OFFSET})"
 _BAD_PAREN = rf"\s*\((?!\s*{_BASE_ZONE}\s*\))"
-_ZONE = rf"(?:UTC\s*{_OFFSET}(?!{_BAD_PAREN})|(?:UTC|Z)(?!\s*[+−\d-]|\(|{_BAD_PAREN})|{_OFFSET}(?!{_BAD_PAREN}))"
+_ZONE = rf"(?:UTC\s*{_OFFSET}(?!{_BAD_PAREN})|(?:UTC|Z)(?!\s*[+−-]|[\d(]|{_BAD_PAREN})|{_OFFSET}(?!{_BAD_PAREN}))"
+_PAREN_ANNOTATION = re.compile(rf"\(\s*{_BASE_ZONE}\s*\)(?=$|[\s,/])", re.I | re.ASCII)
 _ANNOTATION_TOKEN = rf"(?:\(\s*{_BASE_ZONE}\s*\)|UTC\s*{_OFFSET}|{_OFFSET})"
 _DATE = r"(?:\d{4}-\d{2}-\d{2}|\d{8})"
 _CLOCK = r"(?:\d{2}(?::\d{2}){1,2}|\d{2}(?:\d{2}){0,2})"
@@ -19,7 +20,8 @@ _INSTANT = re.compile(
     rf"(?:\s*(?P<zone>{_ZONE})|(?!\s*(?:UTC\b|Z\b|[+−-]|\((?!\s*{_BASE_ZONE}\s*\)))))",
     re.I | re.ASCII,
 )
-_ANNOTATION = re.compile(rf"(?:\s*\(\s*({_BASE_ZONE})\s*\)|\s+({_BASE_ZONE}))$", re.I | re.ASCII)
+_ANNOTATION = re.compile(rf"(?:\s+\(\s*({_BASE_ZONE})\s*\)|\s+({_BASE_ZONE}))$", re.I | re.ASCII)
+_BARE_UTC_Z_END = re.compile(r"(?:UTC|Z)$", re.I | re.ASCII)
 _CLOCK_LABEL = re.compile(r"(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
 _QUOTED = r"""(?:"[^"]*"|'[^']*')"""
 # Quoted values and complete timestamps are single tokens, including their
@@ -35,10 +37,34 @@ _TOKEN = re.compile(
     rf"(?P<quoted>{_QUOTED})|(?P<unclosed>['\"][\s\S]*)|"
     rf"""(?P<word>{_COMPOUND_NAME})(?=$|[\s,:=/'"])|"""
     rf"(?P<assign>(?:\s*[:=])+)|(?P<separator>[,/])|"
-    rf"(?P<other>\d{{4}}-\d{{2}}-\d{{2}}T(?:[^\s,/{{[:='\"]|:(?=\d))+|[^\s,/{{[:='\"]+)",
+    rf"(?P<other>\d{{4}}-\d{{2}}-\d{{2}}T(?:[^\s,/({{[:='\"]|:(?=\d))+|[^\s,/({{[:='\"]+)",
     re.I | re.ASCII,
 )
 _JSON = json.JSONDecoder(object_pairs_hook=list)  # preserves duplicate keys
+
+
+def _is_delim(ch):
+    return ch.isspace() or ch in ",/:="
+
+
+def _is_key_sep(ch):
+    return ch.isspace() or ch in ",/"
+
+
+def _skip_quoted(text, pos):
+    """Advance past a single- or double-quoted span, respecting backslash escapes."""
+    quote = text[pos]
+    pos += 1
+    n = len(text)
+    while pos < n:
+        ch = text[pos]
+        if ch == "\\":
+            pos += 2
+            continue
+        if ch == quote:
+            return pos + 1
+        pos += 1
+    return n
 
 
 def _consume_glued_run(text, pos):
@@ -48,10 +74,7 @@ def _consume_glued_run(text, pos):
     while pos < n:
         ch = text[pos]
         if ch in ("'", '"'):
-            end = text.find(ch, pos + 1)
-            if end == -1:
-                return n
-            pos = end + 1
+            pos = _skip_quoted(text, pos)
             continue
         if ch in "{[(":
             depth += 1
@@ -62,10 +85,29 @@ def _consume_glued_run(text, pos):
                 depth -= 1
             pos += 1
             continue
-        if depth == 0 and ch in " \t\r\n,/:=":
+        if depth == 0 and _is_delim(ch):
             break
         pos += 1
     return pos
+
+
+def _consume_paren_group(text, pos):
+    """Consume a non-annotation parenthesized group atomically across spaces, commas, nesting, and quotes."""
+    n = len(text)
+    depth = 0
+    while pos < n:
+        ch = text[pos]
+        if ch in ("'", '"'):
+            pos = _skip_quoted(text, pos)
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return _consume_glued_run(text, pos + 1)
+        pos += 1
+    return n
 
 
 def _tokens(text):
@@ -73,7 +115,7 @@ def _tokens(text):
     pos = 0
     while pos < len(text):
         if text[pos] in "{[":
-            glued_left = pos > 0 and text[pos - 1] not in " \t\r\n,/:="
+            glued_left = pos > 0 and not _is_delim(text[pos - 1])
             # An object or array is one value. Claims inside an unsupported
             # value or glued structure cannot spill into the surrounding receipt.
             try:
@@ -83,7 +125,7 @@ def _tokens(text):
                     tokens.pop()
                 tokens.append(("unknown", text[pos:]))
                 break
-            glued_right = end < len(text) and text[end] not in " \t\r\n,/:="
+            glued_right = end < len(text) and not _is_delim(text[end])
             if glued_left or glued_right:
                 if glued_left and tokens:
                     tokens.pop()
@@ -93,11 +135,23 @@ def _tokens(text):
                 kind = "object" if text[pos] == "{" else "array"
                 tokens.append((kind, value))
             pos = end
+        elif text[pos] == "(":
+            glued_left = pos > 0 and not _is_delim(text[pos - 1])
+            ann = None if glued_left else _PAREN_ANNOTATION.match(text, pos)
+            if ann:
+                tokens.append(("annotation", ann[0]))
+                pos = ann.end()
+            else:
+                if glued_left and tokens:
+                    tokens.pop()
+                end = _consume_paren_group(text, pos)
+                tokens.append(("unknown", text[pos:end]))
+                pos = end
         else:
             match = _TOKEN.match(text, pos)
             kind, raw = match.lastgroup, match[0]
             if kind == "key":
-                glued_left = pos > 0 and text[pos - 1] not in " \t\r\n,/"
+                glued_left = pos > 0 and not _is_key_sep(text[pos - 1])
                 valid_op = match["key_op"].strip() in (":", "=")
                 if glued_left:
                     if tokens:
@@ -112,10 +166,10 @@ def _tokens(text):
                 end = match.end()
                 prev_ok = (
                     pos == 0
-                    or text[pos - 1] in " \t\r\n,/:="
+                    or _is_delim(text[pos - 1])
                     or (bool(tokens) and tokens[-1][0] == "word" and tokens[-1][1].lower() in _LABELS)
                 )
-                next_ok = end == len(text) or text[end] in " \t\r\n,/:="
+                next_ok = end == len(text) or _is_delim(text[end])
                 if not prev_ok or not next_ok:
                     if not prev_ok and tokens:
                         tokens.pop()
@@ -190,8 +244,11 @@ def _clock(text):
         extra = _ANNOTATION.search(text)
         if not extra:
             return None
+        prefix = text[:extra.start()]
+        if extra[2] and _BARE_UTC_Z_END.search(prefix):
+            return None
         annotations.add(_offset(extra[1] or extra[2]))
-        text = text[:extra.start()]
+        text = prefix
     offsets = {_offset(match["zone"])} if match["zone"] else annotations
     try:
         zones = offsets | annotations
@@ -275,6 +332,9 @@ class _Receipt:
                     self.invalid = True
                 else:
                     self.partial = True
+                continue
+            if kind in ("unknown", "unclosed"):
+                self.partial = True
                 continue
             if not clocks_only and (label in _CHANNEL_LABELS
                                     or (label is None and kind in ("word", "quoted")

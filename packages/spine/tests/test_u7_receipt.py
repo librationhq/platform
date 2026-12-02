@@ -401,12 +401,98 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             "coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False,
         })
 
+    def test_whitespace_separated_utc_z_pairs_quoted_clocks_parens_and_unclosed_channels(self):
+        # R2 P1 #1: whitespace- and newline-separated Z/UTC timestamp pairs hold in both orders.
+        for pair in (
+            f"{STAMP} {LATER}",
+            f"{LATER} {STAMP}",
+            f"{STAMP}\n{LATER}",
+            f"{LATER}\n{STAMP}",
+            "2026-08-14T02:15:00 UTC 2026-08-14T03:15:00 UTC",
+            "2026-08-14T03:15:00 UTC 2026-08-14T02:15:00 UTC",
+            f"2026-08-13T21:15:00-05:00 {LATER}",
+            f"{LATER} 2026-08-13T21:15:00-05:00",
+            f"{STAMP}\x0b{LATER}",
+            f"{STAMP}\x0c{LATER}",
+        ):
+            with self.subTest(pair=pair):
+                self.assertEqual(u7_receipt.recognize(pair, CHANNELS), {
+                    "coverage": "complete", "channels": [], "instants": [STAMP, LATER], "invalid": False,
+                })
+
+        # R2 P1 #2: quoted labeled clocks reject glued/spaced UTC/Z offsets identically to bare clocks.
+        for quoted_bad_clock in (
+            'received: "2026-08-14T02:15:00 UTC(-05:00)"',
+            'received: "2026-08-14T02:15:00Z(-05:00)"',
+            'received: "2026-08-14T02:15:00 Z -05:00"',
+            'received: "2026-08-14T02:15:00Z -05:00"',
+            'at: "2026-08-14T02:15:00 UTC(-05:00) (UTC+00:00)"',
+            'received: "2026-08-14T02:15:00 UTC Z"',
+        ):
+            with self.subTest(quoted_bad_clock=quoted_bad_clock):
+                self.assertEqual(u7_receipt.recognize(quoted_bad_clock, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # R2 P1 #3: spaced, comma-separated, nested, and quoted parenthesized groups never spill claims.
+        for paren_spoof in (
+            'via( "member_web" )',
+            "via( member_web )",
+            "via(x, member_web, y)",
+            "( channel: member_web )",
+            f"( received: {LATER} )",
+            '( ( channel: member_web ) )',
+            'via("a \\") b", member_web)',
+            "(UTC+00:00)member_web",
+            "(UTC+00:00))",
+        ):
+            with self.subTest(paren_spoof=paren_spoof):
+                self.assertEqual(u7_receipt.recognize(paren_spoof, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+                paired = f"channel: member_sms, received: {STAMP}, {paren_spoof}"
+                self.assertEqual(u7_receipt.recognize(paired, CHANNELS), {
+                    "coverage": "partial", "channels": ["member_sms"], "instants": [STAMP], "invalid": False,
+                })
+
+        # R2 P1 #4: channel: bound to unclosed quotes or malformed JSON fails closed as partial.
+        for bad_channel in (
+            f'channel: "unclosed, received: {STAMP}',
+            f"channel: {{not json}}, received: {STAMP}",
+            f'source_channel: "unclosed, received: {STAMP}',
+            f"source: {{not json}}, received: {STAMP}",
+            f"channel: (member_web), received: {STAMP}",
+        ):
+            with self.subTest(bad_channel=bad_channel):
+                obs = u7_receipt.recognize(bad_channel, CHANNELS)
+                self.assertEqual(obs["coverage"], "partial")
+                self.assertEqual(obs["channels"], [])
+
+        # R2 P2 #1 & #2: vertical tab / form feed delimiters and backslash-escaped quotes in glued runs.
+        self.assertEqual(
+            u7_receipt.recognize(f'channel:\x0b"member_sms"\x0creceived:\x0b{STAMP}', CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize('{"channel":"member_sms"}\x0b{"channel":"member_web"}', CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms", "member_web"], "instants": [], "invalid": False},
+        )
+        for escaped_glued in (
+            '{"via":1}{"a":"\\" } member_web"}',
+            '{"via":1}{"a":"\\\\"}member_web',
+            'via{"a":"\\" } member_web"}',
+        ):
+            with self.subTest(escaped_glued=escaped_glued):
+                self.assertEqual(u7_receipt.recognize(escaped_glued, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
             "member_sms", "member_web", "via", "channel", "received", "at", "UTC", "Z",
             "2026-08-14T02:15:00", "2026-08-14T24:00:00", "-05:00", "-5:00", "+02:00",
-            "{", "}", "[", "]", "(", ")", '"', "'", ":", "=", ",", "/", " ", ".", "0", "\n",
+            "{", "}", "[", "]", "(", ")", '"', "'", "\\", ":", "=", ",", "/", " ", ".", "0", "\n", "\x0b", "\x0c",
         ]
         for _ in range(2000):
             sample = "".join(rng.choices(atoms, k=rng.randint(1, 14)))[:256]
