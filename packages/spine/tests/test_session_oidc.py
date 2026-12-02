@@ -181,6 +181,13 @@ class _FakeIdP:
         #: Bytes the token endpoint answers 200 with in place of a token: a
         #: body that is not JSON, or one over `oidc.MAX_DOCUMENT_BYTES`.
         self.token_raw: bytes | None = None
+        #: THE PROVIDER'S OWN VIEW OF A HANG-UP. Every connection the crossing
+        #: opened and has not yet closed, with what was answered on it. The
+        #: fake holds its end of every connection until the CLIENT closes
+        #: theirs (`handle` below): an entry that stays here is an answer the
+        #: crossing left open, seen from the far side of the socket.
+        self.open_connections: dict[int, list[str]] = {}
+        self.hangups = threading.Condition()
         outer = self
 
         class _Handler(BaseHTTPRequestHandler):
@@ -189,8 +196,30 @@ class _FakeIdP:
             def log_message(self, *_a):  # keep the suite's output clean
                 pass
 
+            def handle(self):
+                with outer.hangups:
+                    self.answered = outer.open_connections[id(self)] = []
+                try:
+                    super().handle()
+                    # urllib asks for `Connection: close`, so a server would
+                    # end the connection itself and never learn whether the
+                    # client did. The fake waits instead for the CLIENT's
+                    # hang-up (an empty read): that is what makes it visible.
+                    self.connection.recv(1)
+                except OSError:
+                    pass
+                finally:
+                    with outer.hangups:
+                        del outer.open_connections[id(self)]
+                        outer.hangups.notify_all()
+
+            def _answered(self, status):
+                path = urllib.parse.urlsplit(self.path).path
+                self.answered.append(f"{self.command} {path} -> {status}")
+
             def _json(self, obj, status=200):
                 body = json.dumps(obj).encode()
+                self._answered(status)
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
@@ -231,6 +260,7 @@ class _FakeIdP:
                     "authorization": self.headers.get("Authorization"),
                 })
                 if outer.token_raw is not None:
+                    self._answered(200)
                     self.send_response(200)
                     self.send_header("Content-Type", "application/json")
                     self.send_header("Content-Length",
@@ -541,16 +571,26 @@ class OidcCrossingTest(unittest.TestCase):
                          "that never asked proves nothing about the exchange")
 
     # ── a provider's refusal is CLOSED by the code, never by the collector ──
+    #: How long the provider may take to SEE a hang-up the crossing already
+    #: made. A closed connection is seen at once; only a broken build waits
+    #: this out, so it is generous for a loaded machine.
+    HANGUP_WAIT_SECONDS = 30
+
     def _refused_twice_and_nothing_left_open(self, attempt):
         """Run `attempt` (one sign-in the crossing must refuse) TWICE, run the
-        collector, and fail on any `ResourceWarning` raised meanwhile.
+        collector, and fail on any `ResourceWarning` raised meanwhile, or on
+        any connection the provider still holds open afterwards.
 
-        **WHAT IS WITNESSED.** When the provider answers an error status, the
-        opener RAISES `urllib.error.HTTPError`, and that error carries the
-        provider's still-open answer. Left unclosed, Python 3.14 closes it only
-        when the error is collected and says so with a `ResourceWarning`
-        ("Implicitly cleaning up <HTTPError 400: ...>"): in a server, one open
-        connection per failed sign-in, waiting on the collector.
+        **WHAT IS WITNESSED, FROM BOTH ENDS.** When the provider answers an
+        error status, the opener RAISES `urllib.error.HTTPError`, and that
+        error carries the provider's still-open answer. Left unclosed, Python
+        3.14 closes it only when the error is collected and says so with a
+        `ResourceWarning` ("Implicitly cleaning up <HTTPError 400: ...>"): in a
+        server, one open connection per failed sign-in, waiting on the
+        collector. A 2xx answer left open raises no warning at all (Python
+        closes it silently when collected), so the second end is the
+        provider's: every connection the crossing opened must have been hung
+        up, and one that was not is named with what was answered on it.
 
         **WHY TWICE.** The refusal the routes raise is ONE module-level
         exception, and Python chains the error it was raised from onto it as
@@ -561,10 +601,14 @@ class OidcCrossingTest(unittest.TestCase):
         record: it moves that hold off whatever an earlier test left, and the
         collector clears that before recording starts. The second attempt, in
         the record, makes the first one's error garbage, and the collector
-        reaches it: every warning recorded is this test's own.
+        reaches it: every warning recorded is this test's own. For the same
+        reason the provider's side judges only the connections the recorded
+        attempt opened.
         """
         attempt()
         gc.collect()  # what earlier tests left is not this test's to judge
+        with self.idp.hangups:
+            earlier = set(self.idp.open_connections)
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always", ResourceWarning)
             attempt()
@@ -574,6 +618,17 @@ class OidcCrossingTest(unittest.TestCase):
         self.assertEqual(left_open, [],
                          "the provider's answer was left open for the "
                          "collector to close, not closed by the code")
+
+        def ours():
+            return [answered for conn, answered
+                    in self.idp.open_connections.items() if conn not in earlier]
+        with self.idp.hangups:
+            self.idp.hangups.wait_for(lambda: not ours(),
+                                      timeout=self.HANGUP_WAIT_SECONDS)
+            still_open = sorted(ours())
+        self.assertEqual(still_open, [],
+                         "the provider still holds a connection the crossing "
+                         "never hung up")
 
     def test_a_code_the_provider_will_not_exchange_leaves_NOTHING_OPEN(self):
         def attempt():
@@ -624,20 +679,18 @@ class OidcCrossingTest(unittest.TestCase):
             self.assertNotIn("spine_oidc_flow", r.cookies)
         self._refused_twice_and_nothing_left_open(attempt)
 
-    def test_a_token_answer_NOT_JSON_or_TOO_BIG_is_refused_and_leaves_NOTHING_OPEN(self):
-        # 2xx answers the crossing cannot use: they are refused, and they are
-        # closed like every other answer (the body is read, bounded, first).
+    def test_a_token_answer_OVER_THE_SIZE_BOUND_is_refused_and_leaves_NOTHING_OPEN(self):
+        # A 2xx the crossing will not read to its end: refused, and closed by
+        # the code, because nothing else closes it. (A body within the bound
+        # is read to its end, and `http.client` closes an answer it has read
+        # whole, so a short body that is not JSON could not show a leak.)
         from packages.spine.api import oidc
-        for raw in (b"<html>a provider's error page</html>",
-                    b"{" + b" " * oidc.MAX_DOCUMENT_BYTES):
-            with self.subTest(size=len(raw)):
-                self.idp.token_raw = raw
+        self.idp.token_raw = b"{" + b" " * (oidc.MAX_DOCUMENT_BYTES + 1024)
 
-                def attempt():
-                    _r, state, nonce = self._start()
-                    self._assert_flat_401(
-                        self._callback(state, self._arm(nonce)))
-                self._refused_twice_and_nothing_left_open(attempt)
+        def attempt():
+            _r, state, nonce = self._start()
+            self._assert_flat_401(self._callback(state, self._arm(nonce)))
+        self._refused_twice_and_nothing_left_open(attempt)
 
     def test_a_refused_exchange_is_LOGGED_as_the_providers_own_answer(self):
         # Closing the answer changes nothing an operator reads: the same one
