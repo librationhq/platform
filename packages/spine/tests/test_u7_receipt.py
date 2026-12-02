@@ -614,13 +614,11 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
         )
         self.assertEqual(
             u7_receipt.recognize('received: 2026-08-14T02:15:00-05:00 UTC {"channel": "member_sms"}', CHANNELS),
-            {"coverage": "complete", "channels": ["member_sms"],
-             "instants": ["2026-08-14T07:15:00Z"], "invalid": True},
+            {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
         )
         self.assertEqual(
             u7_receipt.recognize('{"received": "2026-08-14T02:15:00-05:00 UTC 2026-08-14T03:15:00Z"}', CHANNELS),
-            {"coverage": "complete", "channels": [],
-             "instants": ["2026-08-14T03:15:00Z", "2026-08-14T07:15:00Z"], "invalid": True},
+            {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
         )
         self.assertEqual(
             u7_receipt.recognize('received: "2026-08-14T02:15:00" UTC {"channel": "member_sms"}', CHANNELS),
@@ -1572,6 +1570,157 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
         self.assertEqual(
             u7_receipt.recognize(f'received: {STAMP} foo"": -05:00', CHANNELS),
             {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+
+    def test_round13_monotonicity_iana_offsets_upper_tz_glued_braces_deep_arrays_and_unicode_posix(self):
+        # Side-Kick R12 [P1] #1: bare UTC/Z rollback enforces prefix monotonicity across
+        # non-zero offsets, invalid offsets, and contradictory annotations.
+        for leaked_case in (
+            'received: 2026-08-14T02:15:00-05:00 UTC, {"channel": "member_sms"}',
+            'received: 2026-08-14T02:15:00-05:00 Z, {"channel": "member_sms"}',
+            'received: 2026-08-14T02:15:00-05:00 UTC {"received": "2026-08-14T04:15:00Z"}',
+            '{"received": "2026-08-14T02:15:00-05:00 UTC, 2026-08-14T03:15:00Z"}',
+            'received: 2026-08-14T02:15:00Z (UTC-05:00) UTC, {"channel": "member_sms"}',
+            'received: 2026-08-14T02:15:00+24:00 UTC, {"channel": "member_sms"}',
+            'received: 2026-08-14T02:15:00+02:00 Z, {"channel": "member_sms"}',
+        ):
+            with self.subTest(monotonicity=leaked_case):
+                self.assertEqual(
+                    u7_receipt.recognize(leaked_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R12 [P1] #2: IANA timezones with attached signed offsets (ASCII & Unicode signs,
+        # multi-segment, quoted, and JSON-followed).
+        for iana_offset_case in (
+            f"received: {STAMP} America/New_York-05:00",
+            f"received: {STAMP} America/New_York+05:00",
+            f"received: {STAMP} Europe/Berlin+01:00",
+            f"received: {STAMP} Asia/Kolkata+05:30",
+            f"received: {STAMP} America/Argentina/Buenos_Aires-03:00",
+            f'received: {STAMP} "America/New_York-05:00"',
+            f'{{"received": "{STAMP}"}} America/New_York-05:00',
+            f"received: {STAMP} America/New_York\u221205:00",
+            f"received: {STAMP} America/New_York\uff0b05:00",
+            f"received: {STAMP} America/New_York\u201305:00",
+            f"received: {STAMP} America/New_York\u201405:00",
+            f"received: {STAMP} America/New_York-05:00{{}}",
+        ):
+            with self.subTest(iana_offset=iana_offset_case):
+                self.assertEqual(
+                    u7_receipt.recognize(iana_offset_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+        # Safe control: IANA name used as a key with a non-zone RHS stays non-zone.
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} America/New_York: member_web", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+
+        # Side-Kick R12 [P1] #3: _UPPER_TZ_ABBREV keys (case-preserved) and signed offsets.
+        for upper_tz_case in (
+            f"received: {STAMP} CLT:",
+            f"received: {STAMP} CLT: -04:00",
+            f"received: {STAMP} CLT = -04:00",
+            f'received: {STAMP} "CLT": -04:00',
+            f"received: {STAMP} CLT-04:00",
+            f"received: {STAMP} IRST+03:30",
+            f"received: {STAMP} NZT+12:00",
+            f"received: {STAMP} CLT\u221204:00",
+            f'received: {STAMP} "CLT-04:00"',
+            f'{{"received": "{STAMP}"}} CLT-04:00',
+        ):
+            with self.subTest(upper_tz=upper_tz_case):
+                self.assertEqual(
+                    u7_receipt.recognize(upper_tz_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+        # Safe controls: lowercase non-zone keys and _UPPER_TZ_ABBREV keys with non-zone RHS.
+        for safe_key_case in (
+            f"received: {STAMP} clt: -04:00",
+            f"received: {STAMP} CLT: member_web",
+            f"received: {STAMP} clt:",
+        ):
+            with self.subTest(safe_key=safe_key_case):
+                self.assertEqual(
+                    u7_receipt.recognize(safe_key_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+                )
+
+        # Side-Kick R12 [P1] #4: glued `{}` / `{` / `}` wrappers on zone tokens without breaking
+        # standalone `{}` or real JSON objects.
+        for glued_brace_case in (
+            f"received: {STAMP} / -05:00{{}}",
+            f"received: {STAMP} / (-05:00){{}}",
+            f"received: {STAMP} / UTC-05:00{{}}",
+            f"received: {STAMP} / -05:00{{",
+            f'{{"received": "{STAMP}, -05:00{{}}"}}',
+            f'{{"received": "{STAMP}, -05:00{{"}}',
+            f"received: {STAMP} UTC: -05:00{{}}",
+            f"received: {STAMP} / {{}}-05:00",
+            f"received: {STAMP} / {{-05:00}}",
+            f"received: {STAMP} / (-05:00)}}",
+            f"received: {STAMP} / }}-05:00",
+            f"received: {STAMP} / ]-05:00",
+            f"received: {STAMP} / )-05:00",
+            f"received: {STAMP} / }}UTC-05:00",
+        ):
+            with self.subTest(glued_brace=glued_brace_case):
+                self.assertEqual(
+                    u7_receipt.recognize(glued_brace_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+        # Safe controls for standalone `{}` and real JSON objects.
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} / {{}}", CHANNELS),
+            {"coverage": "complete", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} {{"channel": "member_sms"}}', CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} / {{"channel": "member_sms"}}', CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+        )
+
+        # Side-Kick R12 [P2] #1: deep nested JSON zone arrays (depth 9..30) via iterative unwrap.
+        for depth in (9, 15, 30):
+            arr = "[" * depth + '"-05:00"' + "]" * depth
+            with self.subTest(array_depth=depth):
+                self.assertEqual(
+                    u7_receipt.recognize(f"received: {STAMP} {arr}", CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R12 [P2] #2: Unicode signs (＋, －, –, —), NBSP inside UTC/Z offsets, and POSIX TZ.
+        for unicode_posix_case in (
+            f"received: {STAMP} \uff0b05:00",
+            f"received: {STAMP} \u201305:00",
+            f"received: {STAMP} \u201405:00",
+            f"received: {STAMP} UTC\uff0b05:00",
+            f"received: {STAMP} UTC\u201305:00",
+            f"received: {STAMP} UTC\u201405:00",
+            f"received: {STAMP} UTC\u00a0-05:00",
+            f"received: {STAMP} Z\u00a0-05:00",
+            f"received: {STAMP} EST5EDT",
+            f"received: {STAMP} PST8PDT",
+            f"received: {STAMP} CST6CDT",
+            f"received: {STAMP} MST7MDT",
+            f"received: {STAMP} UTC0",
+            f"received: {STAMP} GMT0",
+            f"received: {STAMP} CET-1CEST",
+            f"received: {STAMP} IST-5:30",
+        ):
+            with self.subTest(unicode_posix=unicode_posix_case):
+                self.assertEqual(
+                    u7_receipt.recognize(unicode_posix_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+        # Safe control: standalone em-dash punctuation between valid fields does not break a clock.
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} \u2014 channel: member_sms", CHANNELS),
+            {"coverage": "partial", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
         )
 
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):

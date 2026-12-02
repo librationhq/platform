@@ -7,6 +7,9 @@ from datetime import date, datetime, time as dt_time, timedelta, timezone
 _CHANNEL_LABELS = {"channel", "source_channel", "source"}
 _CLOCK_LABELS = {"received", "at"}
 _LABELS = _CHANNEL_LABELS | _CLOCK_LABELS
+_SIGN_UNAMBIG = r"[+\uff0b−\uff0d-]"
+_SIGN = r"[+\uff0b−\uff0d\u2013\u2014-]"
+_ZSPACE = r"[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]"
 _OFFSET = r"[+−-]\d{2}(?::?\d{2})?(?![:\d])"
 _BASE_ZONE = rf"(?:UTC\s*{_OFFSET}|UTC(?!\s*[+−-]|[\d(])|Z(?!\s*[+−-]|[\d(])|{_OFFSET})"
 _BAD_PAREN = rf"\s*\((?!\s*{_BASE_ZONE}\s*\))"
@@ -17,7 +20,7 @@ _DATE = r"(?:\d{4}-\d{2}-\d{2}|\d{8})"
 _CLOCK = r"(?:\d{2}(?::\d{2}){1,2}|\d{2}(?:\d{2}){0,2})"
 _INSTANT = re.compile(
     rf"(?P<date>{_DATE})[T ](?P<clock>{_CLOCK})(?:[.,](?P<fraction>\d+))?"
-    rf"(?:\s*(?P<zone>{_ZONE})|(?!\s*(?:UTC\b|Z\b|[+−-]|\((?!\s*{_BASE_ZONE}\s*\)))))",
+    rf"(?:\s*(?P<zone>{_ZONE})|(?!\s*(?:UTC\b|Z\b|{_SIGN_UNAMBIG}|[\u2013\u2014]\d|\((?!\s*{_BASE_ZONE}\s*\)))))",
     re.I | re.ASCII,
 )
 _ANNOTATION = re.compile(rf"(?:\s+\(\s*({_BASE_ZONE})\s*\)|\s+({_BASE_ZONE}))$", re.I | re.ASCII)
@@ -32,17 +35,23 @@ _ZONE_ABBREVS = frozenset({
     "SAST", "CAT", "EAT", "WAT", "ICT", "WIB", "WITA", "WIT",
     "PHT", "CHST", "SST",
 })
+_ZONE_ABBREV_ALT = "|".join(sorted(_ZONE_ABBREVS))
 _TZ_SIGNED_OFFSET = (
-    rf"(?:{'|'.join(sorted(_ZONE_ABBREVS))})"
-    rf"[+−\uff0d-]+\d+(?:[^\s,/=:'\"({{\[]|:(?=\d))*"
+    rf"(?:{_ZONE_ABBREV_ALT}|(?-i:[A-Z]{{2,4}}T))"
+    rf"{_SIGN}+\d+(?:[^\s,/=:'\"({{\[]|:(?=\d))*"
+    rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))"
+)
+_POSIX_TZ_COLON = (
+    rf"(?:UTC|GMT|(?-i:(?:{_ZONE_ABBREV_ALT}|[A-Z]{{2,4}}T)))"
+    rf"\d{{1,2}}:\d{{2}}(?::\d{{2}})?(?:(?-i:[A-Z]{{2,5}})(?:{_SIGN}?\d{{1,2}}(?::\d{{2}}){{0,2}})?)?"
     rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))"
 )
 _BAD_ZONE = (
     rf"(?:(?!Z\s+{_OFFSET}(?=$|[\s,/]))"
-    rf"(?:UTC|GMT|Z)\s*(?:[+−\uff0d-]+\s+\d(?:[^\s,/=:'\"({{\[]|:(?=\d))*|[+−\uff0d-](?:[^\s,/=:'\"({{\[]|:(?=\d))*)"
-    rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))|{_TZ_SIGNED_OFFSET})"
+    rf"(?:UTC|GMT|Z){_ZSPACE}*(?:{_SIGN}+{_ZSPACE}+\d(?:[^\s,/=:'\"({{\[]|:(?=\d))*|{_SIGN}(?:[^\s,/=:'\"({{\[]|:(?=\d))*)"
+    rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))|{_TZ_SIGNED_OFFSET}|{_POSIX_TZ_COLON})"
 )
-_ZONE_OTHER_PREFIX = r"(?:\.*(?:[+−\uff0d-]|(?:UTC|GMT|Z)\.+)|\.+(?:UTC|GMT|Z))"
+_ZONE_OTHER_PREFIX = rf"(?:{_ZSPACE}*[.)\]}}]*(?:{_SIGN_UNAMBIG}|[\u2013\u2014](?=\d)|(?:UTC|GMT|Z)\.+)|{_ZSPACE}*[.)\]}}]+(?:UTC|GMT|Z))"
 _CLOCK_LABEL = re.compile(r"\b(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
 _QUOTED = r"""(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')"""
 # Quoted values and complete timestamps are single tokens, including their
@@ -213,7 +222,7 @@ def _tokens(text):
                     tokens.append(("opaque_key", raw))
                     starts.append(pos)
                 else:
-                    tokens.append(("key", _unquote(match["key_name"]).lower()))
+                    tokens.append(("key", _unquote(match["key_name"])))
                     starts.append(pos)
                 pos = match.end()
             elif kind == "quoted":
@@ -348,12 +357,7 @@ def _clock(text):
     offsets = {_offset(match["zone"])} if match["zone"] else annotations
     try:
         zones = offsets | annotations
-        if (
-            saw_bare_utc_z
-            and (match["zone"] is not None or annotation_count > 1)
-            and None not in zones
-            and len(zones) == 1
-        ):
+        if saw_bare_utc_z and (match["zone"] is not None or annotation_count > 1):
             return None
         instants = {_utc(match, offset) for offset in offsets if offset is not None}
         return instants, None in zones or len(zones) != 1
@@ -367,17 +371,33 @@ _IANA_AREAS = frozenset({
     "indian", "mexico", "pacific", "us",
 })
 _UPPER_TZ_ABBREV = re.compile(r"^[A-Z]{2,4}T$")
+_POSIX_TZ = re.compile(
+    rf"^(?:(?:UTC|GMT)|{_ZONE_ABBREV_ALT}|[A-Z]{{2,4}}T)"
+    rf"(?:{_SIGN}?\d{{1,2}}(?::\d{{2}}){{0,2}})"
+    rf"(?:[A-Z]{{2,5}}(?:{_SIGN}?\d{{1,2}}(?::\d{{2}}){{0,2}})?)?$"
+)
+_UTC_GMT_POSIX = re.compile(
+    rf"^(?:UTC|GMT)\d{{1,2}}(?::\d{{2}}){{0,2}}(?:[A-Z]{{2,5}}(?:{_SIGN}?\d{{1,2}}(?::\d{{2}}){{0,2}})?)?$",
+    re.I | re.ASCII,
+)
 _ZONE_LIKE_OTHER = re.compile(
-    rf"^\.*(?:[+−\uff0d-]|(?:UTC|GMT|Z|{'|'.join(sorted(_ZONE_ABBREVS))})(?![A-Za-z_]))",
+    rf"^{_ZSPACE}*[.)\]}}]*(?:{_SIGN_UNAMBIG}|[\u2013\u2014]\d"
+    rf"|(?:UTC|GMT|Z|{_ZONE_ABBREV_ALT})(?![A-Za-z_])"
+    rf"|(?-i:[A-Z]{{2,4}}T)(?={_SIGN}|\d))",
     re.I | re.ASCII,
 )
 _TRAILING_ASSIGN_OPS = re.compile(r"(?:\s*[:=])+$")
 _CLOCK_WORD = re.compile(r"\b(?:received|at)\b", re.I | re.ASCII)
+_IANA_OFFSET_STEM = re.compile(rf"{_SIGN}\d{{1,2}}$")
+_IANA_OFFSET_TAIL_DIGITS = re.compile(r"^\d{2}(?::\d{2})?$")
+_IANA_OFFSET_TAIL_GLUED = re.compile(r"^\d{2}(?::\d{2})?([\"'()\[\]{}\s.;!?]*)$")
 
 
 def _is_tz_abbrev(raw):
     upper = raw.upper()
     if upper in _ZONE_ABBREVS:
+        return True
+    if _POSIX_TZ.match(raw) or _UTC_GMT_POSIX.match(raw):
         return True
     return bool(_UPPER_TZ_ABBREV.match(raw)) and raw.lower() not in (_LABELS | {"via"})
 
@@ -401,9 +421,9 @@ def _is_real_assignment(tokens, idx):
 
 
 def _matching_close(text, start=0):
-    """Return index of matching `)` or `]` for opener at `start`, or None (linear scan)."""
+    """Return index of matching `)`, `]`, or `}` for opener at `start`, or None (linear scan)."""
     opener = text[start]
-    closer = ")" if opener == "(" else "]"
+    closer = {"(": ")", "[": "]", "{": "}"}[opener]
     depth = 0
     pos = start
     n = len(text)
@@ -458,17 +478,17 @@ def _peel_outer_wrappers(text):
 
 
 def _is_empty_wrapper(text):
-    return not text.strip("'\"()[] \t\n\r\f\v.;!?")
+    return not text.strip("'\"()[]{} \t\n\r\f\v.;!?")
 
 
 def _split_glued_segments(text):
-    """Split a glued opaque token at quote, paren, and bracket boundaries in O(n)."""
+    """Split a glued opaque token at quote, paren, bracket, and brace boundaries in O(n)."""
     segs = []
     pos = 0
     n = len(text)
     while pos < n:
         ch = text[pos]
-        if ch in ("(", "["):
+        if ch in ("(", "[", "{"):
             close = _matching_close(text, pos)
             if close is not None:
                 segs.append(("wrap", text[pos + 1:close].strip()))
@@ -487,7 +507,7 @@ def _split_glued_segments(text):
                 break
         else:
             end = pos + 1
-            while end < n and text[end] not in ("(", "[", '"', "'"):
+            while end < n and text[end] not in ("(", "[", "{", '"', "'"):
                 end += 1
             segs.append(("plain", text[pos:end].strip()))
             pos = end
@@ -509,14 +529,22 @@ def _is_zone_glued(r, vocabulary_lower, _depth):
             if not _is_zone_text(inner, vocabulary_lower, _depth=_depth + 1):
                 return False
             saw_zone = True
-        elif kind in ("wrap", "unclosed"):
+        elif kind == "unclosed":
+            if _is_empty_wrapper(content):
+                continue
+            if saw_zone:
+                break
+            if not _is_zone_text(content, vocabulary_lower, _depth=_depth + 1):
+                return False
+            saw_zone = True
+        elif kind == "wrap":
             if _is_empty_wrapper(content):
                 continue
             if not _is_zone_text(content, vocabulary_lower, _depth=_depth + 1):
                 return False
             saw_zone = True
         else:
-            if not content or all(ch in ".;!?" for ch in content):
+            if not content or all(ch in ".;!?)]}" for ch in content):
                 continue
             if not _is_zone_text(content, vocabulary_lower, _depth=_depth + 1):
                 return False
@@ -548,7 +576,7 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0):
             inner = peeled
             continue
         break
-    if not inner or any(ch in inner for ch in "{}"):
+    if not inner:
         return False
     if _CLOCK_LABEL.match(inner):
         return False
@@ -601,8 +629,12 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0):
             continue
         if (
             k == "key"
-            and r not in (_LABELS | vocabulary_lower)
-            and (r in ("utc", "gmt", "z") or _is_tz_abbrev(r) or _is_zone_text(r, vocabulary_lower, _depth=_depth + 1))
+            and r.lower() not in (_LABELS | vocabulary_lower)
+            and (
+                r.upper() in ("UTC", "GMT", "Z")
+                or _is_tz_abbrev(r)
+                or _is_zone_text(r, vocabulary_lower, _depth=_depth + 1)
+            )
         ):
             saw_zone = True
             idx += 1
@@ -628,17 +660,35 @@ def _is_quoted_zone_token(raw, vocabulary_lower=frozenset()):
 
 
 def _is_zone_array(arr, vocabulary_lower=frozenset(), *, _depth=0):
-    if _depth > 8 or not arr:
+    if not isinstance(arr, list) or not arr:
         return False
-    return all(
-        (isinstance(elt, str) and _is_zone_text(elt, vocabulary_lower, _depth=_depth + 1))
-        or (isinstance(elt, list) and _is_zone_array(elt, vocabulary_lower, _depth=_depth + 1))
-        for elt in arr
-    )
+    stack = [arr]
+    while stack:
+        cur = stack.pop()
+        if not cur:
+            return False
+        for elt in cur:
+            if isinstance(elt, str):
+                if not _is_zone_text(elt, vocabulary_lower, _depth=_depth + 1):
+                    return False
+            elif isinstance(elt, list):
+                stack.append(elt)
+            else:
+                return False
+    return True
+
+
+def _is_iana_offset_tail(tok):
+    tk, tr = tok
+    if tk == "other" and _IANA_OFFSET_TAIL_DIGITS.match(tr):
+        return True
+    if tk == "unknown" and _IANA_OFFSET_TAIL_GLUED.match(tr):
+        return True
+    return False
 
 
 def _iana_zone_end(tokens, idx):
-    """Return the index past an IANA timezone sequence like `America/New_York`, or None."""
+    """Return the index past an IANA timezone sequence like `America/New_York` or `America/New_York-05:00`, or None."""
     if idx + 2 >= len(tokens):
         return None
     if tokens[idx][0] != "word" or tokens[idx][1].lower() not in _IANA_AREAS:
@@ -655,12 +705,35 @@ def _iana_zone_end(tokens, idx):
         and tokens[end + 1][0] in ("word", "other", "unknown", "annotation", "key", "opaque_key")
     ):
         end += 2
+    last_kind, last_raw = tokens[end - 1]
+    if (
+        last_kind == "key"
+        and _IANA_OFFSET_STEM.search(last_raw)
+        and end < len(tokens)
+        and _is_iana_offset_tail(tokens[end])
+    ):
+        end += 1
+    elif (
+        last_kind in ("other", "word", "unknown")
+        and _IANA_OFFSET_STEM.search(last_raw)
+        and end + 1 < len(tokens)
+        and tokens[end][0] == "assign"
+        and tokens[end][1].strip() == ":"
+        and _is_iana_offset_tail(tokens[end + 1])
+    ):
+        end += 2
     return end
 
 
 def _is_bad_zone_continuation(tok):
     return (
-        (tok[0] == "other" and tok[1][:1] in "+−\uff0d-")
+        (
+            tok[0] == "other"
+            and (
+                tok[1][:1] in "+\uff0b−\uff0d-"
+                or (tok[1][:1] in "\u2013\u2014" and len(tok[1]) > 1 and tok[1][1].isdigit())
+            )
+        )
         or (tok[0] == "unknown" and tok[1].startswith("("))
     )
 
@@ -679,7 +752,7 @@ def _would_set_in_unsupported(tokens, idx, vocabulary_lower):
     """Return True iff executing `tokens[idx]` in the main loop (at top level) sets `in_unsupported = True`."""
     tok_kind, tok_raw = tokens[idx]
     if tok_kind == "key":
-        return tok_raw not in _LABELS
+        return tok_raw.lower() not in _LABELS
     if tok_kind in ("opaque_key", "assign"):
         return True
     if idx + 1 < len(tokens) and tokens[idx + 1][0] == "assign":
@@ -754,7 +827,7 @@ def _is_zone_value_at(tokens, idx, vocabulary_lower):
     if tok_kind == "array":
         return _is_zone_array(tok_raw, vocabulary_lower)
     if tok_kind == "key":
-        return tok_raw not in (_LABELS | vocabulary_lower) and _is_zone_text(tok_raw, vocabulary_lower)
+        return tok_raw.lower() not in (_LABELS | vocabulary_lower) and _is_zone_text(tok_raw, vocabulary_lower)
     if tok_kind == "opaque_key":
         return _is_zone_opaque_key(tok_raw, vocabulary_lower)
     return False
@@ -858,7 +931,7 @@ def _zone_like_tail_end(tokens, start, vocabulary_lower=frozenset(), *, clocks_o
     if tok_kind == "key":
         if _is_empty_key(tok_raw):
             return start if _is_zone_value_at(tokens, start + 1, vocabulary_lower) else None
-        if tok_raw not in (_LABELS | vocabulary_lower) and _is_zone_text(tok_raw, vocabulary_lower):
+        if tok_raw.lower() not in (_LABELS | vocabulary_lower) and _is_zone_text(tok_raw, vocabulary_lower):
             if _is_dangling_rhs(tokens, start + 1) or _is_zone_value_at(tokens, start + 1, vocabulary_lower):
                 return start
         return None
@@ -952,7 +1025,7 @@ class _Receipt:
             label = None
             explicit_key = False
             if kind == "key":
-                label = raw
+                label = raw.lower()
                 explicit_key = True
             elif kind in ("opaque_key", "assign"):
                 label = ""
