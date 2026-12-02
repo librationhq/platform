@@ -40,14 +40,16 @@ class _Ledger:
         if "FROM spine.ai_monthly_usage u" in sql:
             if "a.tenant_id = %s" not in sql:
                 raise AssertionError("Expected campus subquery to scope by tenant_id")
+            if "pg_catalog.row_security_active('spine.ai_monthly_usage'::regclass)" not in sql:
+                raise AssertionError("Expected fail-closed row_security_active guard in SQL")
             rate_in, rate_out, start, end, tenant, ceiling, _, _, utc_month = params
-            if utc_month != start.strftime("%Y-%m"):
-                raise AssertionError(f"UTC month mismatch: {utc_month} != {start:%Y-%m}")
+            if utc_month != f"{start.year:04d}-{start.month:02d}":
+                raise AssertionError(f"UTC month mismatch: {utc_month}")
             self.windows.append((tenant, start, end))
             local = sum(amount for who, at, amount in self.rows
                         if who == tenant and start <= at < end)
             total = sum(amount for _, at, amount in self.rows
-                        if at.astimezone(timezone.utc).strftime("%Y-%m") == utc_month)
+                        if (lambda u: f"{u.year:04d}-{u.month:02d}")(at.astimezone(timezone.utc)) == utc_month)
             self.result = (local, total >= ceiling if self.full_visibility else None)
         else:
             if "a.tenant_id = %s" not in sql:
@@ -169,14 +171,22 @@ class SpendMonthSnapshotTest(unittest.TestCase):
 
     def test_malformed_ledger_readings_and_policy_values_fail_closed(self):
         now = datetime(2026, 11, 15, tzinfo=timezone.utc)
-        for bad_row in (None, (Decimal("10"), 0), (Decimal("10"), "false"),
-                        (Decimal("NaN"), False), (Decimal("Infinity"), False)):
+        for bad_row in (
+            None, (), (Decimal("10"),), (Decimal("10"), False, "extra"),
+            "bad-scalar", (None, False), ("not-a-number", False), (True, False),
+            (Decimal("10"), 0), (Decimal("10"), "false"),
+            (Decimal("NaN"), False), (Decimal("Infinity"), False),
+        ):
             ledger = _Ledger(spend_result=bad_row)
             with self.subTest(bad_row=bad_row):
                 with self.assertRaises(spend.SpendScopeUnavailable):
                     spend.spend_ceiling_reached(ledger, tenant_id=TENANT, now=now)
 
-        for bad_campus in (None, (Decimal("NaN"),), (Decimal("-Infinity"),)):
+        for bad_campus in (
+            None, (), (Decimal("10"), Decimal("20")), "bad-scalar",
+            (None,), ("not-a-number",), (True,),
+            (Decimal("NaN"),), (Decimal("-Infinity"),),
+        ):
             ledger = _Ledger(spend_result=bad_campus)
             with self.subTest(bad_campus=bad_campus):
                 with self.assertRaises(spend.SpendScopeUnavailable):
@@ -196,6 +206,16 @@ class SpendMonthSnapshotTest(unittest.TestCase):
             with self.subTest(bad_policy=bad_policy):
                 with self.assertRaises(ValueError):
                     spend.spend_ceiling_reached(ledger, tenant_id=TENANT, now=now)
+
+        # Float overflow in _ceiling() (finite Decimal > IEEE-754 max) refuses.
+        with self.assertRaises(ValueError):
+            spend._ceiling(_Ledger(policy=("1e400", "3.0", "15.0")))
+
+        # Four-digit zero-padded UTC month formatting holds for years < 1000.
+        early = datetime(999, 1, 15, tzinfo=timezone.utc)
+        early_ledger = _Ledger([(TENANT, early, Decimal("5"))])
+        self.assertFalse(spend.spend_ceiling_reached(early_ledger, tenant_id=TENANT, now=early))
+        self.assertEqual(early_ledger.last_params[-1], "0999-01")
 
     def test_policy_values_parse_as_exact_decimals_without_float_drift(self):
         now = datetime(2026, 11, 15, tzinfo=timezone.utc)

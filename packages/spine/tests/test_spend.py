@@ -556,16 +556,90 @@ class SpendTest(unittest.TestCase):
             self.assertEqual(july_reading, S.MonthSpend(amount_usd=15.0, reached=False))
             self.assertFalse(S.spend_ceiling_reached(app_conn, tenant_id=first, now=july))
 
-            # Recorded monthly usage cannot be lowered, deleted, or truncated.
+            # Recorded monthly usage cannot be inserted, updated (downward or
+            # upward INT8_MAX), deleted, or truncated directly as spine_app.
             for sql in (
+                "INSERT INTO spine.ai_monthly_usage (utc_month, provider, model_id, "
+                "tokens_in, tokens_out) VALUES ('2000-11', NULL, 'forged', 0, 99999999)",
+                "UPDATE spine.ai_monthly_usage SET tokens_out = 9223372036854775807 "
+                "WHERE utc_month = '2000-06'",
                 "UPDATE spine.ai_monthly_usage SET tokens_out = 0 WHERE utc_month = '2000-06'",
                 "DELETE FROM spine.ai_monthly_usage WHERE utc_month = '2000-06'",
                 "TRUNCATE spine.ai_monthly_usage",
             ):
                 with self.subTest(tamper=sql):
-                    with self.assertRaises(psycopg.Error):
+                    with self.assertRaises(psycopg.Error) as ctx:
                         with app_conn.cursor() as cur:
                             cur.execute(sql)
+                    if sql.startswith(("INSERT", "UPDATE")):
+                        self.assertIsInstance(ctx.exception, psycopg.errors.CheckViolation)
+                        self.assertEqual(ctx.exception.sqlstate, "23514")
+
+        # After the refused INT8_MAX bricking attempt, another campus's ai_runs
+        # insert into the same active bucket still succeeds cleanly.
+        with self._as_spine_app(second) as c2:
+            with c2.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.ai_runs (tenant_id, card_id, step, model_id, "
+                    "model_version, prompt_hash, input_refs, output, tokens_in, "
+                    "tokens_out, provider, created_at) VALUES "
+                    "(%s, %s, 'u1', 'm', 'v', %s, '[]', '{}', 0, 10, NULL, %s)",
+                    (second, second_card, b"\x00", june),
+                )
+
+    def test_zero_token_runs_short_circuit_and_negative_tokens_refuse(self):
+        tid = self._fresh_tenant()
+        card = self._card(tid)
+        nov = datetime(2000, 11, 15, tzinfo=timezone.utc)
+        with self._as_spine_app(tid) as app_conn:
+            with app_conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.ai_runs (tenant_id, card_id, step, model_id, "
+                    "model_version, prompt_hash, input_refs, output, tokens_in, "
+                    "tokens_out, provider, created_at) VALUES "
+                    "(%s, %s, 'u1', 'zero-m', 'v', %s, '[]', '{}', 0, 0, NULL, %s), "
+                    "(%s, %s, 'u2', 'zero-m', 'v', %s, '[]', '{}', NULL, NULL, NULL, %s)",
+                    (tid, card, b"\x00", nov, tid, card, b"\x00", nov),
+                )
+                cur.execute(
+                    "SELECT count(*) FROM spine.ai_monthly_usage "
+                    "WHERE utc_month = '2000-11' AND model_id = 'zero-m'")
+                self.assertEqual(cur.fetchone()[0], 0)
+
+            for tin, tout in ((-1, 0), (0, -5)):
+                with self.subTest(tokens_in=tin, tokens_out=tout):
+                    with self.assertRaises(psycopg.errors.CheckViolation) as ctx:
+                        with app_conn.cursor() as cur:
+                            cur.execute(
+                                "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+                                "model_id, model_version, prompt_hash, input_refs, "
+                                "output, tokens_in, tokens_out, provider, created_at) "
+                                "VALUES (%s, %s, 'u1', 'neg-m', 'v', %s, '[]', '{}', "
+                                "%s, %s, NULL, %s)",
+                                (tid, card, b"\x00", tin, tout, nov),
+                            )
+                    self.assertEqual(ctx.exception.sqlstate, "23514")
+
+    def test_rls_on_monthly_usage_fails_closed_in_live_sql(self):
+        """If RLS were ever enabled on spine.ai_monthly_usage, live SQL must
+        return reached=None and spend_ceiling_reached must fail closed with
+        SpendScopeUnavailable rather than treating an RLS-filtered table as $0."""
+        tid = self._fresh_tenant()
+        dec = datetime(2000, 12, 15, tzinfo=timezone.utc)
+        with psycopg.connect(db_util.DSN, autocommit=False) as c2:
+            try:
+                with c2.cursor() as cur:
+                    cur.execute("ALTER TABLE spine.ai_monthly_usage ENABLE ROW LEVEL SECURITY")
+                    cur.execute("ALTER TABLE spine.ai_monthly_usage FORCE ROW LEVEL SECURITY")
+                    cur.execute("SET LOCAL ROLE spine_app")
+                    cur.execute("SELECT set_config('app.tenant_id', %s, true)", (tid,))
+                reading = S.month_spend(c2, tenant_id=tid, now=dec)
+                self.assertIsNotNone(reading)
+                self.assertIsNone(reading.reached)
+                with self.assertRaises(S.SpendScopeUnavailable):
+                    S.spend_ceiling_reached(c2, tenant_id=tid, now=dec)
+            finally:
+                c2.rollback()
 
     def test_spine_app_run_pipeline_abstains_at_shared_ceiling_and_runs_below_it(self):
         first = self._fresh_tenant()

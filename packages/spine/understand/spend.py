@@ -1,12 +1,17 @@
 """The AI model-spend ceiling (D5 piece 1, slate I).
 
-**The ledger already exists.** `spine.ai_runs` (0004) records `tokens_in`
-and `tokens_out` per run with a `created_at`, and it is immutable-at-rest
-(0007 R4, `ai_runs_insert_only` ENABLE ALWAYS). So the month's spend is a
-SUM over that immutable record — there is nothing new to store and nothing
-that can drift. This module only READS it, prices it by the seeded rates on
-the `ai_spend_ceiling` policy row (0080), and answers one question: has
-the shared UTC calendar-month model spend reached the ratified ceiling?
+**The ledger and its shared rollup.** `spine.ai_runs` (0004) records
+`tokens_in` and `tokens_out` per run with a `created_at`, is FORCE-RLS'd by
+campus, and is immutable-at-rest (0007 R4, `ai_runs_insert_only` ENABLE
+ALWAYS). Because the shipped `spine_app` runtime role (0116) is NOSUPERUSER
+NOBYPASSRLS, migration `0153` maintains `spine.ai_monthly_usage`, a
+tenant-free global UTC-month token rollup updated atomically inside the
+`spine.ai_runs` INSERT trigger. This module reads the caller's campus
+subtotal from `spine.ai_runs`, evaluates the shared UTC calendar-month
+ceiling against `spine.ai_monthly_usage` using the seeded rates on
+`ai_spend_ceiling` (0080) and `ai_model_prices` (0105), and answers one
+question: has the shared UTC calendar-month model spend reached the ratified
+ceiling?
 
 **AND SINCE 0117 THE SUM INCLUDES THE STORM (H5, the founder's one-meter
 ruling).** ~~"an abstained run records no tokens"~~ — that sentence made
@@ -144,10 +149,13 @@ def _ceiling(conn) -> tuple[float, float, float] | None:
     values = _ceiling_decimals(conn)
     if values is None:
         return None
-    return (float(values[0]), float(values[1]), float(values[2]))
+    out = (float(values[0]), float(values[1]), float(values[2]))
+    if not all(math.isfinite(v) for v in out):
+        raise ValueError("ai_spend_ceiling policy values must be finite and non-negative")
+    return out
 
 
-_PRICED_RUNS = """SELECT a.tenant_id,
+_PRICED_RUNS = """SELECT
         coalesce(a.tokens_in, 0) / 1e6 * coalesce(p.usd_per_mtok_in, %s::numeric)
       + coalesce(a.tokens_out, 0) / 1e6 * coalesce(p.usd_per_mtok_out, %s::numeric) AS usd
     FROM spine.ai_runs a
@@ -215,9 +223,15 @@ def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
             (rate_in, rate_out, start, nxt, tenant_id),
         )
         row = cur.fetchone()
-    if row is None:
-        raise SpendScopeUnavailable("campus spend query returned no row")
-    amount_usd = float(row[0])
+    if not isinstance(row, (tuple, list)) or len(row) != 1:
+        raise SpendScopeUnavailable("campus spend query returned a malformed row")
+    raw_amount = row[0]
+    if isinstance(raw_amount, bool):
+        raise SpendScopeUnavailable("campus spend amount was not numeric")
+    try:
+        amount_usd = float(raw_amount)
+    except (TypeError, ValueError) as exc:
+        raise SpendScopeUnavailable("campus spend amount was not numeric") from exc
     if not math.isfinite(amount_usd):
         raise SpendScopeUnavailable("campus spend amount was not finite")
     return amount_usd
@@ -231,10 +245,14 @@ def month_spend(conn, *, tenant_id: str,
     evaluates the shared UTC-month ceiling boolean against the tenant-free
     global rollup `spine.ai_monthly_usage` (0153), so `spine_app`
     (NOSUPERUSER NOBYPASSRLS) can enforce the platform breaker without
-    SECURITY DEFINER and without exposing cross-tenant rows or totals.
+    SECURITY DEFINER. HTTP surfaces return only the caller's campus subtotal
+    and this boolean; at the DB layer, `spine_app` holds `SELECT` on
+    `spine.ai_monthly_usage` (0116) and can subtract its own `ai_runs` rows.
+    If RLS were ever enabled on `spine.ai_monthly_usage`, `reached` returns
+    `None` so callers fail closed (`SpendScopeUnavailable`) rather than open.
     """
     start, end = _month_window(_resolve_now(now))
-    utc_month = start.strftime("%Y-%m")
+    utc_month = f"{start.year:04d}-{start.month:02d}"
     ceiling = _ceiling_decimals(conn)
     if ceiling is None:
         return None
@@ -243,16 +261,23 @@ def month_spend(conn, *, tenant_id: str,
         cur.execute(
             "SELECT "
             "(SELECT coalesce(sum(usd), 0) FROM (" + _PRICED_RUNS + ") campus), "
+            "CASE WHEN pg_catalog.row_security_active('spine.ai_monthly_usage'::regclass) "
+            "THEN NULL ELSE "
             "(SELECT coalesce(sum(usd), 0) >= %s::numeric FROM (" +
-            _SHARED_PRICED_USAGE + ") shared)",
+            _SHARED_PRICED_USAGE + ") shared) END",
             (rate_in, rate_out, start, end, tenant_id,
              ceiling_usd, rate_in, rate_out, utc_month),
         )
         row = cur.fetchone()
-    if row is None:
-        raise SpendScopeUnavailable("shared model spend query returned no row")
+    if not isinstance(row, (tuple, list)) or len(row) != 2:
+        raise SpendScopeUnavailable("shared model spend query returned a malformed row")
     amount, reached = row
-    amount_usd = float(amount)
+    if isinstance(amount, bool):
+        raise SpendScopeUnavailable("shared model spend amount was not numeric")
+    try:
+        amount_usd = float(amount)
+    except (TypeError, ValueError) as exc:
+        raise SpendScopeUnavailable("shared model spend amount was not numeric") from exc
     if not math.isfinite(amount_usd):
         raise SpendScopeUnavailable("shared model spend amount was not finite")
     if reached is not None and type(reached) is not bool:
