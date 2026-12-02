@@ -15,6 +15,7 @@
 # whole crossing — discovery, the code exchange, the JWKS fetch, the RS256
 # verification — runs over a real socket against it.
 import base64
+import gc
 import hashlib
 import json
 import pathlib
@@ -23,7 +24,9 @@ import socket
 import sys
 import threading
 import unittest
+import urllib.error
 import urllib.parse
+import warnings
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
@@ -170,6 +173,14 @@ class _FakeIdP:
         #: What the discovery document CLAIMS to be. `None` = the truth. A
         #: string here is the hijack an unchecked discovery document allows.
         self.claimed_issuer: str | None = None
+        #: path → an HTTP error status the fake answers that GET with instead
+        #: of its document: a provider having a bad minute (discovery or the
+        #: keys). The token endpoint's refusal needs no knob: an unregistered
+        #: code is already a 400.
+        self.fail_with: dict[str, int] = {}
+        #: Bytes the token endpoint answers 200 with in place of a token: a
+        #: body that is not JSON, or one over `oidc.MAX_DOCUMENT_BYTES`.
+        self.token_raw: bytes | None = None
         outer = self
 
         class _Handler(BaseHTTPRequestHandler):
@@ -188,6 +199,9 @@ class _FakeIdP:
 
             def do_GET(self):
                 path = urllib.parse.urlsplit(self.path).path
+                if path in outer.fail_with:
+                    return self._json({"error": "temporarily_unavailable"},
+                                      outer.fail_with[path])
                 if path == "/.well-known/openid-configuration":
                     # The identifier is served VERBATIM (it is an exact string
                     # and a real provider's may end in `/`); the endpoint URLs
@@ -216,6 +230,14 @@ class _FakeIdP:
                     "form": form,
                     "authorization": self.headers.get("Authorization"),
                 })
+                if outer.token_raw is not None:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length",
+                                     str(len(outer.token_raw)))
+                    self.end_headers()
+                    self.wfile.write(outer.token_raw)
+                    return None
                 # THE JOIN THAT KILLS THE RACE: the token is looked up by THIS
                 # request's code, never a shared slot. An unregistered code is
                 # a refused exchange, like a replayed or forged code really is.
@@ -299,6 +321,8 @@ class OidcCrossingTest(unittest.TestCase):
         self.idp.auth_methods = ["client_secret_basic"]
         self.idp.serve_jwks = True
         self.idp.claimed_issuer = None
+        self.idp.fail_with.clear()
+        self.idp.token_raw = None
         self._configure(self.idp)
         self.addCleanup(self._unconfigure)
         self.addCleanup(self.client.cookies.clear)
@@ -515,6 +539,118 @@ class OidcCrossingTest(unittest.TestCase):
         self.assertEqual(len(self.idp.token_requests), 1,
                          "the exchange must have been attempted — a refusal "
                          "that never asked proves nothing about the exchange")
+
+    # ── a provider's refusal is CLOSED by the code, never by the collector ──
+    def _refused_twice_and_nothing_left_open(self, attempt):
+        """Run `attempt` (one sign-in the crossing must refuse) TWICE, run the
+        collector, and fail on any `ResourceWarning` raised meanwhile.
+
+        **WHAT IS WITNESSED.** When the provider answers an error status, the
+        opener RAISES `urllib.error.HTTPError`, and that error carries the
+        provider's still-open answer. Left unclosed, Python 3.14 closes it only
+        when the error is collected and says so with a `ResourceWarning`
+        ("Implicitly cleaning up <HTTPError 400: ...>"): in a server, one open
+        connection per failed sign-in, waiting on the collector.
+
+        **WHY TWICE.** The refusal the routes raise is ONE module-level
+        exception, and Python chains the error it was raised from onto it as
+        `__context__`, so the LAST failure's error stays reachable until the
+        next refusal replaces it. That is why the hosted run's warning came
+        after the worker's result, at shutdown, and why the collector run after
+        ONE refusal finds nothing. So the first attempt runs OUTSIDE the
+        record: it moves that hold off whatever an earlier test left, and the
+        collector clears that before recording starts. The second attempt, in
+        the record, makes the first one's error garbage, and the collector
+        reaches it: every warning recorded is this test's own.
+        """
+        attempt()
+        gc.collect()  # what earlier tests left is not this test's to judge
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            attempt()
+            gc.collect()
+        left_open = [f"{w.filename}:{w.lineno}: {w.message}" for w in caught
+                     if issubclass(w.category, ResourceWarning)]
+        self.assertEqual(left_open, [],
+                         "the provider's answer was left open for the "
+                         "collector to close, not closed by the code")
+
+    def test_a_code_the_provider_will_not_exchange_leaves_NOTHING_OPEN(self):
+        def attempt():
+            _r, state, _nonce = self._start()
+            self._assert_flat_401(
+                self._callback(state, "a-code-the-idp-never-issued"))
+        self._refused_twice_and_nothing_left_open(attempt)
+        self.assertEqual(len(self.idp.token_requests), 2,
+                         "both exchanges must have been attempted")
+
+    def test_a_DISCOVERY_ERROR_at_the_callback_leaves_NOTHING_OPEN(self):
+        def attempt():
+            self.idp.fail_with.clear()
+            _r, state, nonce = self._start()
+            code = self._arm(nonce)
+            self.idp.fail_with["/.well-known/openid-configuration"] = 503
+            self._assert_flat_401(self._callback(state, code))
+        self._refused_twice_and_nothing_left_open(attempt)
+        self.assertEqual(self.idp.token_requests, [],
+                         "the refusal must come from discovery, before any "
+                         "code is exchanged")
+
+    def test_a_KEYS_DOCUMENT_ERROR_leaves_NOTHING_OPEN(self):
+        self.idp.fail_with["/jwks"] = 500
+
+        def attempt():
+            _r, state, nonce = self._start()
+            self._assert_flat_401(self._callback(state, self._arm(nonce)))
+        self._refused_twice_and_nothing_left_open(attempt)
+        self.assertEqual(len(self.idp.token_requests), 2,
+                         "the refusal must come from the keys document, after "
+                         "the code was exchanged")
+
+    def test_a_DISCOVERY_ERROR_at_the_start_says_UNREACHABLE_and_leaves_NOTHING_OPEN(self):
+        # The provider answered, but with an error status and no document: it
+        # is unreachable for this purpose, and the start says so in the same
+        # words as a closed port, never "identifies itself differently" (a
+        # mismatch is a document that names another issuer).
+        self.idp.fail_with["/.well-known/openid-configuration"] = 503
+
+        def attempt():
+            r = self.client.get("/api/console/session/oidc/start",
+                                follow_redirects=False)
+            self.assertEqual(r.status_code, 503, r.text)
+            self.assertIn("could not be reached", r.json()["detail"])
+            self.assertNotIn("identifies itself differently",
+                             r.json()["detail"])
+            self.assertNotIn("spine_oidc_flow", r.cookies)
+        self._refused_twice_and_nothing_left_open(attempt)
+
+    def test_a_token_answer_NOT_JSON_or_TOO_BIG_is_refused_and_leaves_NOTHING_OPEN(self):
+        # 2xx answers the crossing cannot use: they are refused, and they are
+        # closed like every other answer (the body is read, bounded, first).
+        from packages.spine.api import oidc
+        for raw in (b"<html>a provider's error page</html>",
+                    b"{" + b" " * oidc.MAX_DOCUMENT_BYTES):
+            with self.subTest(size=len(raw)):
+                self.idp.token_raw = raw
+
+                def attempt():
+                    _r, state, nonce = self._start()
+                    self._assert_flat_401(
+                        self._callback(state, self._arm(nonce)))
+                self._refused_twice_and_nothing_left_open(attempt)
+
+    def test_a_refused_exchange_is_LOGGED_as_the_providers_own_answer(self):
+        # Closing the answer changes nothing an operator reads: the same one
+        # line, carrying the provider's own error, its type and its status.
+        _r, state, _nonce = self._start()
+        with self.assertLogs("packages.spine.api.session", "ERROR") as logged:
+            self._assert_flat_401(
+                self._callback(state, "a-code-the-idp-never-issued"))
+        [record] = logged.records
+        self.assertEqual(record.getMessage(), "the OIDC code exchange failed")
+        self.assertIs(record.exc_info[0], urllib.error.HTTPError)
+        self.assertEqual(record.exc_info[1].code, 400)
+        self.assertEqual(str(record.exc_info[1]), "HTTP Error 400: Bad Request")
 
     def test_a_DISCOVERY_DOCUMENT_CLAIMING_ANOTHER_ISSUER_is_refused(self):
         # The hijack an unchecked discovery document allows: a well-formed
