@@ -683,10 +683,20 @@ describe('issue 941 slice 0 — P2: each acting panel\'s own re-read', () => {
 // ── P3, P4: every act form, across a remount ─────────────────────────────
 
 describe('issue 941 slice 0 — P3, P4: every act form, remounted while its act is in flight', () => {
+  // Issue 941, the forced cure of its web mark: on the holds panel's five
+  // acts and the dispatch list's six, a request that fails with no answer is
+  // NOT KNOWN, not a refusal. The form stays disarmed with her words and one
+  // plain control, "Offer this again", arms it; still no dead control. Every
+  // other form is armed again at once, as before.
+  const notKnown = ['the page acknowledgment', 'the manual path', 'the on-behalf close',
+    'the reassignment', 'the assignment acknowledgment', 'the assign form',
+    'the attempt to reach', 'the handoff', 'the discharge', 'the notice resolve',
+    'the clock answer']
   it.each(FORMS.map((f) => [f.name, f] as const))(
     '%s: held and pending, the session ends and the same seat signs in: disarmed with '
     + 'her words for every kind of press; the request then fails with no answer, and '
-    + 'the form is armed again with her words', async (_n, f) => {
+    + 'the form is armed again with her words (in scope of issue 941: once she offers '
+    + 'it again)', async (_n, f) => {
       const w = world()
       w.pending = (url) => url === f.route
       const c = await open()
@@ -700,7 +710,19 @@ describe('issue 941 slice 0 — P3, P4: every act form, remounted while its act 
       expectDisarmed(c, f, 'remounted after the sign-in, its request still in flight')
       // P4: the request fails without an answer: no dead control
       await act(async () => { w.held[0].drop() })
-      await waitFor(() => expectArmed(c, f, 'after a request that failed with no answer'))
+      if (notKnown.includes(f.name)) {
+        const offer = () => [...c.querySelectorAll('button')]
+          .find((b) => b.textContent === 'Offer this again')
+        await waitFor(() => expect(offer(), `${f.name}: nothing offers it again`).toBeTruthy())
+        expect(offer()!.disabled, `${f.name}: the offer is dead`).toBe(false)
+        expectDisarmed(c, f, 'its answer not known')
+        fireEvent.click(offer()!)
+        await waitFor(() => expectArmed(c, f, 'offered again'))
+        await press(c, f, w)
+        expect(sent(w, f), `${f.name}: one hold, one request`).toBe(2)
+      } else {
+        await waitFor(() => expectArmed(c, f, 'after a request that failed with no answer'))
+      }
     }, 30000)
 })
 
@@ -809,7 +831,17 @@ describe('issue 941 slice 0 — P8: another seat signs in on the same page', () 
     expect(sent(w, ack), 'her acknowledgment sent twice, though she made one').toBe(1)
     expectDisarmed(c, ack, 'back at the page, her request still out')
     await act(async () => { w.held[0].drop() })
-    await waitFor(() => expectArmed(c, ack, 'after a request that failed with no answer'))
+    // issue 941: its answer is not known, not refused; one plain control
+    // offers it again, and then one hold sends one request
+    const offer = () => [...c.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Offer this again')
+    await waitFor(() => expect(offer(), 'nothing offers it again').toBeTruthy())
+    expect(offer()!.disabled, 'the offer is dead').toBe(false)
+    expectDisarmed(c, ack, 'its answer not known')
+    fireEvent.click(offer()!)
+    await waitFor(() => expectArmed(c, ack, 'offered again'))
+    await press(c, ack, w)
+    expect(sent(w, ack), 'one hold, one request').toBe(2)
   }, 30000)
 })
 
