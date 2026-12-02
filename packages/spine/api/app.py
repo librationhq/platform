@@ -569,14 +569,16 @@ def deflection_rendered(report_id: uuid.UUID,
 #: is STILL one, M5a, ruling ④), and the one of them the seal advances.
 _SEAL_LIVE = ("engaged", "contact_attempted")
 _SEAL_ADVANCES = "engaged"
-#: The seals staged on the card, any surface: the locked path's own count.
+#: The seals staged on the card, any surface: the locked path's own count
+#: (its campus a parameter, its card `{card}`).
 _SEALS_ON = ("SELECT count(*) FROM spine.event_staging "
-             "WHERE tenant_id = {tenant} AND card_id = {card} "
+             "WHERE tenant_id = %s AND card_id = {card} "
              "AND literal = 'redirect.deflection_sealed'")
 #: The same facts in ONE statement that takes no lock: the report's card, its
-#: overlay, the report's channel, and the card's staged seals.
+#: overlay, the report's channel, and the card's staged seals. Its
+#: parameters: the campus twice, then the report.
 _SEAL_FACTS = ("SELECT r.card_id, c.overlay, r.source_channel, ("
-               + _SEALS_ON.format(tenant="r.tenant_id", card="r.card_id")
+               + _SEALS_ON.format(card="r.card_id")
                + ") FROM spine.reports r "
                "JOIN spine.cards c ON c.tenant_id = r.tenant_id "
                "AND c.card_id = r.card_id "
@@ -621,7 +623,7 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID, *,
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
-            cur.execute(_SEAL_FACTS, (tenant_id, report_id))
+            cur.execute(_SEAL_FACTS, (tenant_id, tenant_id, report_id))
             facts = cur.fetchone()
         if facts is not None:
             _, overlay, source_channel, seals = facts
@@ -665,7 +667,7 @@ def _seal_locked(conn, tenant_id: str, report_id: uuid.UUID, *,
                 raise HTTPException(
                     409, "no live deflection on this card — sealing "
                          "it would be a false event")
-            cur.execute(_SEALS_ON.format(tenant="%s", card="%s"),
+            cur.execute(_SEALS_ON.format(card="%s"),
                         (tenant_id, card_id))
             seals = cur.fetchone()[0]
             if _nothing_to_seal(source_channel, overlay, seals):
