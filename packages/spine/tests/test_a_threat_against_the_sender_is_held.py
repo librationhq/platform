@@ -2678,6 +2678,11 @@ def _moving_rows():
                                             f"Mi ex va a {act} con mí")
         rows[("preposition, a word before the sender", act, prep)] = (
             None, f"Mi ex va a {act} {prep} zz mí")
+        # each act reads its own prepositions, not another act's in the
+        # same text
+        rows[("preposition, read for its own act", act, prep)] = (
+            f"Mi ex va a matar y va a {act} {prep} mí",
+            f"Mi ex va a {act} y va a golpear {prep} mí")
         for w in _rule._THREAT_SENDER_AFTER_PREPOSITION_ES:
             rows[("sender after the preposition", act, w)] = (
                 f"Mi ex va a {act} {prep} {w}",
@@ -2732,12 +2737,17 @@ def _moving_rows():
         rows[("causative, its window counted from the sender", c)] = (
             f"He will {c} me zz zz killed", f"He will {c} me zz zz zz killed")
     # (a form an entry holds by itself, "tengas" with the entry "gas", has
-    # no let-go twin)
+    # no let-go twin; "te" stands within the window of "matar" whether or
+    # not "que" is lifted, so only "que" decides)
     for word, forms in _rule._THREAT_BARRIER_LIFTED_ES:
         for f in forms:
             if tripwire._PATTERN.search(tripwire._fold(f)) is None:
                 rows[("barrier lifted, a word between", word, f)] = (
-                    None, f"Te voy a {f} zz {word} matar")
+                    f"Te {f} {word} matar", f"Te {f} zz {word} matar")
+                # and only after the form itself, never a longer word that
+                # begins with it
+                rows[("barrier lifted, a word that begins with a form", word,
+                      f)] = (None, f"Te {f}zz {word} matar")
     # round two (F5, and the causative): the one the threat was sent to as
     # the passive's subject, and in the causative's sender's place; the
     # second person's passive heads
