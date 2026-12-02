@@ -1430,6 +1430,34 @@ class CapHoldsToTheWire(unittest.TestCase):
                         self._refused_by([ways[a][0][1], ways[b][0][1]],
                                          STOP_SAYS[first])
 
+    def test_h7_a_row_another_driver_moved_is_never_named_by_a_stop(self):
+        """C11 with C15: a row another driver has already handed over (it is
+        `sending`) is asked to move again while each declared stop refuses
+        (its first way): the refusal says something else moved the row,
+        never a stop's sentence, which would tell the operator this row
+        stays queued; the row is left where the other driver put it."""
+        self.addCleanup(self._global_freeze, False)
+        self.addCleanup(self._campus_freeze, False)
+        ways = self._stop_ways()
+        for stop, _ in send_mod.HANDOFF_STOPS:
+            kind, put, lift = ways[stop][0][1]
+            with self.subTest(stop=stop):
+                card, notice, row = self._queued_row()
+                self._hand_over(card, notice, row)   # the other driver
+                if kind == "before":
+                    put(notice)
+                plan = ({notice: (lambda: put(notice), lambda: lift(notice))}
+                        if kind == "one read" else {})
+                with self._a_stop_for_one_read(self.conn, plan):
+                    with self.assertRaises(EpochStale) as caught:
+                        self._hand_over(card, notice, row)
+                self.assertEqual(
+                    str(caught.exception),
+                    f"delivery {row!r} was not in 'queued' — something else "
+                    "moved it (a concurrent resumer or sweeper), and this "
+                    "worker must not write over whatever that was")
+                self.assertEqual(self._row_state(row), "sending")
+
     def test_h6_the_cap_names_itself_in_every_state_of_the_notice(self):
         """C17: over EVERY state of the notice (`statespec.model.Notice`,
         imported), the cap lowered for the hand-over's one read: where the
