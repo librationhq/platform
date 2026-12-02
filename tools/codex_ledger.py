@@ -2,65 +2,102 @@
 """tools/codex_ledger.py: one proposed fate for each open pull request of the retired Codex sessions.
 
     python3 tools/codex_ledger.py --clone DIR --main SHA --read-at 2026-12-01T12:00:00Z \\
-        --out-md ledger.md --out-json ledger.json [--fetch] [--gh gh] [--repo librationhq/platform]
+        --out-md ledger.md --out-json ledger.json [--gh gh] [--repo librationhq/platform]
 
 The founder's decision of 1 December 2026: "A reviewed script gives every Codex pull request one fate." This is
-that script's reporter. It READS: it closes nothing, posts nothing, and asks GitHub only with GET. It writes the
-two files named, and, with --fetch only, objects into the clone: a pull request's head (`git fetch origin
-refs/pull/<n>/head`) and a missing blob of a path that is no wall, read through the API and kept only when
-`git hash-object` gives its id.
+that script's reporter. It READS: it closes nothing, posts nothing, and asks GitHub's API only with GET. It writes
+the two files named, and nothing else: it fetches nothing (FETCH, below).
 
-THE PULL REQUESTS: every OPEN pull request whose head branch starts with `codex/`, read page by page until a page
-comes back short (more than 100 are never dropped).
+THE PULL REQUESTS: every OPEN pull request whose head branch starts with `codex/` (or whose head GitHub does not
+give), one row for each number. The list is read oldest first, page by page until a page comes back short, again
+and again until two reads in a row give the same numbers; after five reads that never agree there is no ledger.
 
 THE FATES (one each; the first that holds):
-  not checkable here  the change touches a path the map classes as the founder's own (WALL-FOUNDER: his sheets, his
-                      lanes, dossiers, answer files, `.env*`), in any letter case; or what proof needs is not here.
-                      Such a path is never read, fetched or named: its tree is not opened, it is only counted.
-  on main             every changed line is proven present on main. The diff is the one from the merge base of main
-                      and the head to the head, over every path that is no wall, renames read as a delete and an add.
-                      A path is proven when main holds the head's own entry (same blob, same mode; a deleted path
-                      absent), or when the path's part of the diff, reversed, applies to main (`git apply --cached
-                      --reverse --check` on an index of main's entries) and main's mode is the head's. Each path's
-                      part of the reversed diff applies alone to its own file, so the whole reversed diff applies
-                      exactly when every part does. A diff with no path is nothing to carry: on main.
-  in flight           an OPEN pull request (any lane) names it, in its body or a comment, in one clause with one of:
-                      supersedes, carries, replaces, closes, successor, folds (any form of the word). A successor
-                      that merged is no proof of anything: only the pull request's own diff proves "on main".
-  retire (proposed)   the title says throwaway or fixture; or every path it changes existed at the merge base and is
-                      gone from main; or it names issues and every one is closed. Proposed only, with its evidence.
+  not checkable here  the pull request touches a path the map classes as the founder's own (WALL-FOUNDER: his
+                      sheets, his lanes, dossiers, answer files, `.env*`), in any letter case; or something needed
+                      to judge it could not be read; or GitHub's last answer for it is not what was judged.
+                      A walled path is never opened, fetched or named: it is only counted, and nothing is proposed
+                      beside it.
+  on main             proven, by the rule below, at every path the pull request touches, and at one path or more.
+  in flight           an OPEN pull request that is not itself a retired `codex/` one names it, in its body or a
+                      comment: "supersedes", "carries", "replaces", "closes", "folds" or "successor to/of/for",
+                      then the reference (or a list that holds it) with only linking words between, and no negation
+                      or condition earlier in the clause; quoted lines do not count. That pull request is read again
+                      before it counts. A successor, open or merged, is no proof of "on main".
+  retire (proposed)   the title says throwaway, or begins with fixture; or every path it touches existed before
+                      it and is gone from main; or it names issues and every one is closed. Proposed only, with its
+                      evidence.
   needs a successor   everything else; journey work is listed first.
 
-THE DOCKET FLAG (on top of any fate): the change touches a path the repository treats as protected, read from main
-and never listed here: a class of `road/path_map.toml` that is a wall (WALL-*), a floor (FLOOR-*, FLOOR) or asks for
-the founder or an approver (main's `road/tier.py` judges each path, letter case and Unicode folding included); a file
-`PRODUCT_RULINGS.md` names (a `kept by` test or a path in backticks, matched by its trailing name); or a path the
-tool could not read (a wall applies when unsure).
+THE RULE OF "ON MAIN". The paths a pull request touches are those where its head differs from ANY merge base with
+main, and those where any commit the head has and main has not differs from its parent (for a merge commit: from
+every parent). A rename is a delete and an add. At each path there are starts (what the merge bases and those
+commits' parents held) and ends (what those commits wrote). An entry is a blob, link or submodule id with its mode,
+or nothing. A path is proven when main's entry IS the head's entry, is one of the ends, and is none of the starts.
+  It proves that main now holds, to the byte and in the same mode, what the pull request's own commits wrote there,
+  and that this is not what was there before them. No text is compared: repeated lines, moved blocks, whitespace,
+  line endings, binary bytes and a copy elsewhere cannot stand in for the change.
+  It cannot prove, and so calls NOT proven: work that landed and whose file main changed afterwards, in any other
+  line too; work that landed in another file, or reworded; a path the pull request's own commits changed and then
+  put back (or added and then removed); a merge that kept only main's side; and a pull request with no change of
+  its own. Those need a check by hand. It does not say which commit of main brought the bytes.
 
-MERGEABLE: GitHub's own answer; it computes it on a first read and says null meanwhile, so a pull request still
-unknown after the proofs is asked once more (no waiting, no loop): "unknown" stays when GitHub still has none.
+GIT'S SETTINGS change nothing. Every read of history goes through a new, empty repository whose only link to the
+clone is the clone's object store, so the clone's own settings, attributes, replacement refs, grafts and shallow
+mark take no part; its commit-graph file is not used; the person's and the machine's settings and every GIT_*
+variable are left out. An object that is missing is an error, never a lazy fetch, and an error proves nothing.
 
-OUTPUT: a Markdown ledger and a JSON file holding the same rows, with counts per fate and the docket count,
-stamped with main's commit and the read time passed in (the logic never reads the wall clock). Titles, bodies,
-branch and path names are an author's text: in the Markdown each is escaped character by character, in the JSON it
-is data; none is executed or followed.
+FETCH: none. No git command here talks to a remote, and the API is never asked for a blob (the proof reads none),
+so no walled object can arrive through this tool. A head the clone lacks is "not checkable here": whoever runs it
+fetches the heads first, with a filter that brings no blob.
 
-Standard library only; Python 3.12 or later. Every git call runs with GIT_NO_LAZY_FETCH=1."""
-import argparse, base64, concurrent.futures, datetime, json, os, re, subprocess, sys, tempfile, types, unicodedata
+THE DOCKET FLAG (on top of any fate): the pull request touches a path the repository treats as protected, read from
+main and never listed here: a class of `road/path_map.toml` that is a wall (WALL-*), a floor (FLOOR-*, FLOOR) or
+asks for the founder or an approver (main's `road/tier.py` judges each path, letter case and Unicode folding
+included); a file `PRODUCT_RULINGS.md` names (a `kept by` test or a path in backticks, matched by its trailing
+name); or its paths could not be read (a wall applies when unsure).
+
+A FAULT IS ONE ROW'S. A pull request that cannot be read, or that moves while the ledger is read, is "not checkable
+here" and changes no other row. A source that could not be read for a successor (comments, checks) or an issue is
+listed under "Not read"; where comments are missing, a row that found no successor says one may be missing. The
+list of pull requests itself must be read whole, or there is no ledger.
+
+OTHER COLUMNS. A successor's `attack` is the newest status that main's `road/attack_status.py` counts for that
+commit, by main's `road/attack_identity.toml`; its CI is the check runs and the newest of each other status but the
+approval's. `mergeable` is GitHub's answer at the last read: it says null while it computes it, and the first read
+sets it to work, so "unknown" means it still had none.
+
+OUTPUT: a Markdown ledger and a JSON file holding the same rows, with counts per fate and the docket count, stamped
+with main's commit and the read time passed in (the logic never reads the wall clock). The output depends on what
+GitHub answers, the commits and that time alone. Titles, bodies, branch and path names are an author's text: in the
+Markdown each is escaped character by character, in the JSON it is data; none is executed or followed. (Main's own
+road/tier.py and road/attack_status.py ARE run, from main's commit; nothing of a pull request is.)
+
+Standard library only; Python 3.12 or later."""
+import argparse, concurrent.futures, datetime, json, os, re, string, subprocess, sys, tempfile, types
+import unicodedata
 from collections import Counter, namedtuple
 
 FATES = ("on main", "in flight", "needs a successor", "retire (proposed)", "not checkable here")
 ORDER = {f: i for i, f in enumerate(("not checkable here", "on main", "in flight", "retire (proposed)",
                                      "needs a successor"))}
 PREFIX = "codex/"
-KEYWORD = re.compile(r"\b(?:supersed\w*|carr(?:y|ies|ied|ying)|replac\w*|clos(?:e|es|ed|ing)|successors?|"
-                     r"folds?|folded|folding)\b", re.IGNORECASE)
-THROWAWAY = re.compile(r"\b(?:throw[\s-]?away|fixtures?)\b", re.IGNORECASE)
+WORD = re.compile(r"\b(?:supersedes|carries|replaces|closes|folds|successor(?=\W+(?:to|of|for)\b))\b", re.IGNORECASE)
+LINK = r"(?:[\s`*_,:&\[\]]|\b(?:to|of|for|in|into|the|work|and|forward|pull|requests?|prs?)\b)*"
+BLOCK = re.compile(r"\b(?:no|not|never|neither|nor|without|cannot|whether|if|unless|until|may|might|could|should|would|"
+                   r"needs?|needed|lacks?|awaits?|wants?)\b|n['\u2019]t\b", re.IGNORECASE)
+THROWAWAY = re.compile(r"\bthrow[\s-]?away\b|^\W*fixtures?\b", re.IGNORECASE)  # one that only mentions fixtures: none
 HEX40 = re.compile(r"[0-9a-f]{40}")
 SHOWN = 5  # paths named in one evidence line
+READS = 5  # how often the list of pull requests is read before it is said never to settle
+MOVED = "it changed on GitHub while the ledger was read: run the tool again"
+UNREAD = "its paths could not be read here (a wall applies when unsure)"
 PROBE = "codex-ledger-probe"  # a neutral name, matched by no rule of its own: what a folder holds, as the map reads it
 Entry = namedtuple("Entry", "mode type oid")
-Change = namedtuple("Change", "path old new")  # old, new: Entry or None (absent)
+
+
+class Unsure(Exception):
+    """Nothing can be said of this pull request here. Its words hold no path and no author's text."""
 
 
 class NotFound(Exception):
@@ -104,7 +141,17 @@ class Reader:
             page += 1
 
     def open_pulls(self):
-        return [p for p in self._pages("pulls?state=open") if p.get("state") == "open"]
+        """-> (the open pull requests by number, how many were listed without one). A pull request opened or closed
+        between two pages moves the others across the page's edge: only two equal reads in a row are believed."""
+        last = None
+        for _ in range(READS):
+            listed = [p for p in self._pages("pulls?state=open&sort=created&direction=asc")
+                      if _get(p, "state") != "closed"]
+            now = {p["number"]: p for p in listed if type(_get(p, "number")) is int}
+            if last is not None and now.keys() == last.keys():
+                return [now[n] for n in sorted(now)], sum(type(_get(p, "number")) is not int for p in listed)
+            last = now
+        raise RuntimeError(f"the list of open pull requests did not settle in {READS} reads")
 
     def pull(self, number):
         return self.t.get(f"repos/{self.repo}/pulls/{int(number)}")
@@ -124,11 +171,12 @@ class Reader:
     def statuses(self, sha):
         return self._pages(f"commits/{_sha(sha)}/statuses")
 
-    def blob(self, sha):
-        got = self.t.get(f"repos/{self.repo}/git/blobs/{_sha(sha)}")
-        if not isinstance(got, dict) or got.get("encoding") != "base64":
-            raise RuntimeError("GitHub gave no base64 blob")
-        return base64.b64decode(got.get("content") or "")
+
+def _get(value, *names):
+    """A nested field of GitHub's answer, or None where any part of the way is missing or no object."""
+    for name in names:
+        value = value.get(name) if isinstance(value, dict) else None
+    return value
 
 
 def _sha(sha):
@@ -138,34 +186,55 @@ def _sha(sha):
 
 
 class Git:
-    """git in the clone, never fetching lazily, pathspecs literal, no user diff settings that change a patch."""
+    """git over the clone's OBJECTS: each call runs in a new, empty repository whose object store is the clone's, with
+    no setting of the person, the machine or the clone (see GIT'S SETTINGS above)."""
 
     def __init__(self, clone):
-        self.clone = clone
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0", GIT_LITERAL_PATHSPECS="1", LC_ALL="C")
-        self.env, self._trees = env, {}
+        self.clone, self._trees = clone, {}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_LAZY_FETCH="1",
+                        GIT_NO_REPLACE_OBJECTS="1", GIT_TERMINAL_PROMPT="0", LC_ALL="C")
+        self._empty = tempfile.TemporaryDirectory()
+        try:
+            objects = self.run("-C", clone, "rev-parse", "--path-format=absolute", "--git-path", "objects").stdout
+            self.run("init", "-q", "--bare", "--template=", "--object-format=sha1", self._empty.name)
+            self.env.update(GIT_DIR=self._empty.name, GIT_OBJECT_DIRECTORY=os.fsdecode(objects[:-1]))
+        except BaseException:
+            self._empty.cleanup()
+            raise
 
-    def run(self, *args, data=None, env=None, check=True):
-        done = subprocess.run(["git", "-C", self.clone, *args], input=data, capture_output=True,
-                              env={**self.env, **(env or {})})
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self._empty.cleanup()
+
+    def run(self, *args, env=None, check=True):
+        done = subprocess.run(["git", "-c", "core.commitGraph=false", *args], capture_output=True,
+                              env=env or self.env, stdin=subprocess.DEVNULL)
         if check and done.returncode:
-            raise RuntimeError(f"git {args[0]} failed (exit {done.returncode})")
+            raise Unsure(f"git could not read what it needs here (exit {done.returncode})")
         return done
 
     def commit(self, sha):
-        done = self.run("rev-parse", "--verify", "--quiet", "--end-of-options", f"{sha}^{{commit}}", check=False)
-        return done.stdout.decode().strip() if done.returncode == 0 else None
+        return self.run("rev-parse", "--verify", "--quiet", "--end-of-options", f"{sha}^{{commit}}",
+                        check=False).stdout.decode().strip() == sha
 
     def root(self, commit):
         return self.run("rev-parse", "--verify", "--end-of-options", f"{commit}^{{tree}}").stdout.decode().strip()
 
-    def merge_base(self, a, b):
-        done = self.run("merge-base", a, b, check=False)
-        return done.stdout.decode().strip() if done.returncode == 0 else None
+    def merge_bases(self, a, b):
+        done = self.run("merge-base", "--all", a, b, check=False)
+        if done.returncode not in (0, 1) or done.stderr:
+            raise Unsure("git could not read the history it shares with main")
+        return done.stdout.decode().split()
 
-    def show(self, commit, name):
-        return self.run("cat-file", "blob", f"{commit}:{name}").stdout
+    def own_commits(self, main, head):
+        """[[commit, its parents...]] of the commits the head has and main has not."""
+        return [line.split() for line in self.run("rev-list", "--parents", head, f"^{main}").stdout.decode().splitlines()]
+
+    def show(self, commit, name, check=True):
+        return self.run("cat-file", "blob", f"{commit}:{name}", check=check).stdout
 
     def tree(self, oid):
         """{name: Entry} of ONE tree object, read with ls-tree. The caller has judged its path no wall."""
@@ -174,20 +243,9 @@ class Git:
             for rec in self.run("ls-tree", "-z", "--full-tree", oid).stdout.split(b"\0"):
                 if rec:
                     meta, _, name = rec.partition(b"\t")
-                    mode, kind, obj = meta.decode().split(" ")
-                    out[os.fsdecode(name)] = Entry(mode, kind, obj)
+                    out[os.fsdecode(name)] = Entry(*meta.decode().split(" "))
             self._trees[oid] = out
         return self._trees[oid]
-
-    def missing(self, oids):
-        if not oids:
-            return set()
-        done = self.run("cat-file", "--batch-check", data="".join(o + "\n" for o in oids).encode())
-        return {line.split(" ")[0] for line in done.stdout.decode().splitlines() if line.endswith(" missing")}
-
-    def hash_blob(self, data, write=False):
-        args = ["hash-object", "-t", "blob", "--no-filters", "--stdin"] + (["-w"] if write else [])
-        return self.run(*args, data=data).stdout.decode().strip()
 
 
 class Walls:
@@ -195,22 +253,23 @@ class Walls:
     and the names PRODUCT_RULINGS.md gives."""
 
     def __init__(self, git, main):
-        tier = types.ModuleType("codex_ledger_main_tier")
         with tempfile.TemporaryDirectory() as folder:
-            tier.__file__ = os.path.join(folder, "tier.py")
-            exec(compile(git.show(main, "road/tier.py"), "main:road/tier.py", "exec"), tier.__dict__)
-            with open(os.path.join(folder, "path_map.toml"), "wb") as fh:
-                fh.write(git.show(main, "road/path_map.toml"))
-            self.map = tier.load_map(fh.name)
-        self.tier = tier
+            def load(name):
+                module = types.ModuleType("codex_ledger_main_" + name)
+                module.__file__ = os.path.join(folder, name + ".py")
+                exec(compile(git.show(main, f"road/{name}.py"), f"main:road/{name}.py", "exec"), module.__dict__)
+                return module
+
+            def write(name, check=True):
+                with open(os.path.join(folder, name), "wb") as fh:
+                    fh.write(git.show(main, "road/" + name, check=check))
+                return fh.name
+            self.tier, self.attack = load("tier"), load("attack_status")
+            self.map = self.tier.load_map(write("path_map.toml"))
+            self.reviewer = self.attack.identity(write("attack_identity.toml", check=False))
         self.ruled = ruled_names(git.show(main, "PRODUCT_RULINGS.md").decode("utf-8", "replace"))
-        context = re.search(rb'^CONTEXT = "([^"\n]+)"$', git.show(main, "road/attack_status.py"), re.MULTILINE)
-        if not context:
-            raise RuntimeError("main's road/attack_status.py names no CONTEXT")
-        self.attack_context = context.group(1).decode()
-        approval = git.run("cat-file", "blob", f"{main}:road/approval_status.py", check=False).stdout
-        context = re.search(rb'^CONTEXT = "([^"\n]+)"$', approval, re.MULTILINE)
-        self.approval_context = context.group(1).decode() if context else None
+        approval = re.search(rb'^CONTEXT = "([^"\n]+)"$', git.show(main, "road/approval_status.py", check=False), re.M)
+        self.verdicts = {self.attack.CONTEXT, approval.group(1).decode() if approval else None}
         self._judged = {}
 
     def judge(self, p):
@@ -227,7 +286,8 @@ class Walls:
                       or "founder" in needs or "approval" in needs):
                     self._judged[p] = (False, klass)
                 else:
-                    name = next((n for n in self.ruled if p == n or p.endswith("/" + n)), None)
+                    name = next((n for n in self.ruled if (p.casefold() + "/").endswith("/" + n.casefold() + "/")
+                                 or p.casefold() == n.casefold()), None)
                     self._judged[p] = (False, f"named by PRODUCT_RULINGS.md ({name})" if name else None)
         return self._judged[p]
 
@@ -253,9 +313,9 @@ def ruled_names(text):
 
 
 def tree_diff(git, walls, a, b, prefix=""):
-    """-> ([Change], walled count) between two trees, as `git diff --no-renames` pairs them. A node whose path is
-    walled is counted when its two entries differ and is never opened."""
-    changes, walled = [], 0
+    """-> ({path: (old, new)}, walled places) between two trees (None: an empty one), a rename as a delete and an
+    add. A walled place is a file or the top of a folder: it is held when its two entries differ, never opened."""
+    changes, walled = {}, set()
     ta, tb = git.tree(a) if a else {}, git.tree(b) if b else {}
     for name in sorted(set(ta) | set(tb)):
         ea, eb = ta.get(name), tb.get(name)
@@ -265,32 +325,30 @@ def tree_diff(git, walls, a, b, prefix=""):
         a_tree, b_tree = bool(ea and ea.type == "tree"), bool(eb and eb.type == "tree")
         if (((a_tree or b_tree) and walls.walled(p, folder=True))
                 or (((ea and not a_tree) or (eb and not b_tree)) and walls.walled(p))):
-            walled += 1
+            walled.add(p)
             continue
         if a_tree or b_tree:
-            sub, w = tree_diff(git, walls, ea.oid if a_tree else None, eb.oid if b_tree else None, p + "/")
-            changes += sub
-            walled += w
-            if ea and not a_tree:
-                changes.append(Change(p, ea, None))
-            if eb and not b_tree:
-                changes.append(Change(p, None, eb))
-        else:
-            changes.append(Change(p, ea, eb))
+            sub, hidden = tree_diff(git, walls, ea.oid if a_tree else None, eb.oid if b_tree else None, p + "/")
+            changes.update(sub)
+            walled |= hidden
+        old, new = None if a_tree else ea, None if b_tree else eb
+        if old != new:
+            changes[p] = (old, new)
     return changes, walled
 
 
 def entry_at(git, walls, root, p):
-    """main's entry at path `p`, or None; every folder on the way is judged before it is opened."""
+    """The entry at path `p` (None: no file there, a folder included); each folder is judged before it is opened."""
     segs, cur = p.split("/"), root
     for i, seg in enumerate(segs[:-1]):
         if walls.walled("/".join(segs[:i + 1]), folder=True):
-            raise RuntimeError("a walled folder on the way")
+            raise Unsure("a walled folder is on the way to one of its paths")
         e = git.tree(cur).get(seg)
         if not e or e.type != "tree":
             return None
         cur = e.oid
-    return git.tree(cur).get(segs[-1])
+    e = git.tree(cur).get(segs[-1])
+    return e if e and e.type != "tree" else None
 
 
 def _names(paths):
@@ -298,109 +356,78 @@ def _names(paths):
     return ", ".join(paths[:SHOWN]) + (f" and {len(paths) - SHOWN} more" if len(paths) > SHOWN else "")
 
 
-class Prover:
-    def __init__(self, git, walls, reader, main, fetch):
-        self.git, self.walls, self.reader, self.main, self.fetch = git, walls, reader, main, fetch
-        self.main_root = git.root(main)
-
-    def ensure_blobs(self, oids):
-        """Every blob in `oids` is here at the end, or the answer says why not. Only blobs of paths that are no wall
-        reach this; one read through the API is kept only when it hashes to its own id."""
-        gone = self.git.missing(sorted(oids))
-        if gone and not self.fetch:
-            return f"{len(gone)} blob(s) of the diff are not in the clone (run with --fetch)"
-        for oid in sorted(gone):
-            try:
-                data = self.reader.blob(oid)
-            except Exception:
-                return f"blob {oid[:12]} could not be read from GitHub"
-            if self.git.hash_blob(data) != oid:
-                return f"GitHub's bytes for blob {oid[:12]} do not hash to it: refused"
-            self.git.hash_blob(data, write=True)
-        return None
-
-    def patch(self, base, head, paths):
-        out = b""
-        for i in range(0, len(paths), 100):
-            out += self.git.run("-c", "diff.noprefix=false", "-c", "diff.mnemonicprefix=false", "diff", "--no-color",
-                                "--no-ext-diff", "--no-textconv", "--no-renames", "--no-relative", "--binary",
-                                "--full-index", "--src-prefix=a/", "--dst-prefix=b/", base, head, "--",
-                                *paths[i:i + 100]).stdout
-        return out
-
-    def reverse_applies(self, base, head, pairs):
-        """`git apply --cached --reverse --check` of the diff of these paths on an index holding main's entries."""
-        with tempfile.TemporaryDirectory() as folder:
-            env = {"GIT_INDEX_FILE": os.path.join(folder, "index")}
-            info = b"".join(f"{m.mode} {m.oid}\t".encode() + os.fsencode(c.path) + b"\0" for c, m in pairs if m)
-            self.git.run("update-index", "-z", "--add", "--index-info", data=info, env=env)
-            patch = self.patch(base, head, [c.path for c, _m in pairs])
-            if not patch:
-                return False
-            done = self.git.run("apply", "--cached", "--reverse", "--check", "--whitespace=nowarn", "-",
-                                data=patch, env=env, check=False)
-            return done.returncode == 0
-
-    def prove(self, head):
-        """-> dict(state=on main|not on main|not checkable, evidence, changes, walled, base)."""
-        if not self.git.commit(head):
-            return dict(state="not checkable", evidence=["its head commit is not in the clone"], changes=None, walled=0)
-        base = self.git.merge_base(self.main, head)
-        if not base:
-            return dict(state="not checkable", evidence=["no merge base with main"], changes=None, walled=0)
-        changes, walled = tree_diff(self.git, self.walls, self.git.root(base), self.git.root(head))
-        out = dict(changes=changes, walled=walled, base=base)
-        if walled:
-            return dict(out, state="not checkable",
-                        evidence=[f"it changes {walled} walled path(s): not read, fetched or named here"])
-        if not changes:
-            return dict(out, state="on main", evidence=[f"no change from the merge base {base[:12]} to the head: "
-                                                        "nothing to carry"])
-        same, short, apply = [], [], []
-        for c in changes:
-            m, h = entry_at(self.git, self.walls, self.main_root, c.path), c.new
-            if m == h:
-                same.append(c.path)
-            elif h is None:
-                short.append(f"{c.path} (removed by the pull request, still on main)")
-            elif m is None:
-                short.append(f"{c.path} (absent on main)")
-            elif m.mode != h.mode:
-                short.append(f"{c.path} (mode {h.mode} on the head, {m.mode} on main)")
-            elif c.old is None:
-                short.append(f"{c.path} (added by the pull request, other bytes on main)")
-            elif "160000" in (m.mode, h.mode, c.old.mode) or c.old.type != "blob":
-                short.append(f"{c.path} (a submodule or a type change that differs on main)")
-            else:
-                apply.append((c, m))
-        if not short and apply:
-            why = self.ensure_blobs({x.oid for c, m in apply for x in (c.old, c.new, m)})
-            if why:
-                return dict(out, state="not checkable", evidence=[why])
-            if not self.reverse_applies(base, head, apply):
-                short = [f"{c.path} (its reversed diff does not apply to main)"
-                         for c, m in apply if not self.reverse_applies(base, head, [(c, m)])]
-                short = short or ["the reversed diff does not apply to main"]
-        if short:
-            return dict(out, state="not on main",
-                        evidence=[f"{len(short)} of {len(changes)} changed path(s) not proven on main: {_names(short)}"])
-        ev = []
-        if same:
-            ev.append(f"{len(same)} path(s) hold the head's own blob and mode on main")
-        if apply:
-            ev.append(f"{len(apply)} path(s): the reversed diff applies to main (git apply --reverse --check), "
-                      "modes equal")
-        return dict(out, state="on main", evidence=ev)
+def touched(git, walls, main, head, bases):
+    """-> ({path: (starts, ends)}, walled places): THE RULE OF "ON MAIN" above says which paths and what they are."""
+    paths, walled = {}, set()
+    steps = [([base], head, False) for base in bases]
+    steps += [(parents, commit, True) for commit, *parents in git.own_commits(main, head)]
+    for parents, commit, own in steps:
+        diffs = [tree_diff(git, walls, git.root(parent) if parent else None, git.root(commit))
+                 for parent in parents or [None]]
+        walled |= set.intersection(*(hidden for _changes, hidden in diffs))
+        for p in set.intersection(*(set(changes) for changes, _hidden in diffs)):
+            starts, ends = paths.setdefault(p, (set(), set()))
+            starts.update(changes[p][0] for changes, _hidden in diffs)
+            if own:
+                ends.add(diffs[0][0][p][1])
+    return paths, walled
 
 
-def refs_to(number, repo, text):
-    """Does `text` name pull request `number` (`#n` or its URL)?"""
-    return re.search(rf"(?<![\w/&])#{number}(?!\d)|github\.com/{re.escape(repo)}/(?:pull|issues)/{number}(?!\d)",
-                     text, re.IGNORECASE) is not None
+def unproven(on_main, on_head, starts, ends):
+    """Why this path is not proven on main, or None when it is."""
+    if on_main != on_head:
+        if on_main in starts:
+            return "main still holds what the change started from"
+        if on_main is None:
+            return "absent on main"
+        if on_head is None:
+            return "removed by the pull request, still on main"
+        return "main holds other bytes or another mode: landed and changed since, or never landed"
+    if on_main in starts:
+        return "main holds what the change started from: its own commits undo each other, or main went back"
+    if on_main not in ends:
+        return "none of its own commits wrote what main holds"
+    return None
 
 
-def clauses(text):
-    return [c for c in re.split(r"[\r\n]+|(?<=[.;!?])\s+", text or "") if c.strip()]
+def prove(git, walls, main, head):
+    """-> dict(proven, evidence, paths, gone, walled, bases); Unsure when it cannot be judged here."""
+    if not git.commit(head):
+        raise Unsure("its head commit is not in the clone")
+    bases = git.merge_bases(main, head)
+    if not bases:
+        raise Unsure("no merge base with main")
+    paths, walled = touched(git, walls, main, head, bases)
+    out = dict(proven=False, paths=sorted(paths), gone=False, walled=len(walled), bases=sorted(bases))
+    if walled:
+        return dict(out, evidence=[f"it changes {len(walled)} walled path(s): not read, fetched or named here"])
+    if not paths:
+        return dict(out, evidence=["it has no change of its own to prove on main"])
+    at = {p: entry_at(git, walls, git.root(main), p) for p in paths}
+    out["gone"] = all(at[p] is None and None not in paths[p][0] for p in paths)
+    short = [(p, unproven(at[p], entry_at(git, walls, git.root(head), p), *paths[p])) for p in sorted(paths)]
+    short = [f"{p} ({why})" for p, why in short if why]
+    if short:
+        return dict(out, evidence=[f"{len(short)} of {len(paths)} changed path(s) not proven on main: {_names(short)}"])
+    return dict(out, proven=True, evidence=[f"main holds the head's own entry (bytes and mode) at all {len(paths)} "
+                                            "changed path(s), each written by its own commits"])
+
+
+def carried(repo, text):
+    """The numbers `text` says its pull request carries: see "in flight" above."""
+    ref = re.compile(LINK + rf"(?:(?<![\w/&])#|https://github\.com/{re.escape(repo)}/(?:pull|issues)/)(\d{{1,7}})(?!\d)",
+                     re.IGNORECASE)
+    found = set()
+    for clause in re.split(r"[\r\n]+|(?<=[.;!?])\s+", re.sub(r"\[([^\]\n]{0,300})\]\([^)\n]{0,300}\)", r"\1", text)):
+        block = BLOCK.search(clause)
+        for word in () if clause.lstrip().startswith(">") else WORD.finditer(clause):
+            if block and block.start() < word.start():
+                break
+            named = ref.match(clause, word.end())
+            while named:
+                found.add(int(named.group(1)))
+                named = ref.match(clause, named.end())
+    return found
 
 
 def named_issues(repo, number, text):
@@ -410,148 +437,196 @@ def named_issues(repo, number, text):
     return sorted(found - {number})
 
 
-def ci_state(runs, statuses, attack_context, approval_context=None):
-    """-> (CI: green|red|pending|none, attack status: its newest state or none). The attack's and the approval's
-    statuses are verdicts, not CI."""
+def ci_state(walls, sha, runs, statuses):
+    """-> (CI: green|red|pending|none, the attack status that counts on this commit: its state or none). The
+    attack's and the approval's statuses are verdicts, not CI."""
+    verdict = walls.attack.newest(statuses, walls.reviewer, sha)
     newest = {}
     for s in statuses:  # GitHub lists them newest first
-        newest.setdefault(s.get("context"), s.get("state"))
-    attack = newest.pop(attack_context, None) or "none"
-    newest.pop(approval_context, None)
-    red = pending = False
+        newest.setdefault(_get(s, "context"), _get(s, "state"))
+    states = [state for context, state in newest.items() if context not in walls.verdicts]
     for r in runs:
-        if r.get("status") != "completed":
-            pending = True
-        elif r.get("conclusion") not in ("success", "neutral", "skipped"):
-            red = True
-    for state in newest.values():
-        red |= state in ("failure", "error")
-        pending |= state == "pending"
-    if not runs and not newest:
-        return "none", attack
-    return ("red" if red else "pending" if pending else "green"), attack
+        done = _get(r, "status") == "completed"
+        states.append("pending" if not done else "success" if _get(r, "conclusion") in ("success", "neutral", "skipped")
+                      else "failure")
+    ci = ("none" if not states else "red" if {"failure", "error"} & set(states) else
+          "green" if set(states) == {"success"} else "pending")
+    return ci, str(_get(verdict, "state") or "none")
 
 
 def _when(text):
-    when = datetime.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
-    if when.tzinfo is None:
-        raise ValueError("a time without its zone")
-    return when
+    """A plain ISO time with its zone: nothing else is taken (it is printed as it is)."""
+    if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)", str(text), re.ASCII):
+        raise ValueError("a time must read like 2026-12-01T12:00:00Z")
+    return datetime.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
 
 
-def build(reader, git, main, read_at, fetch=False, workers=8):
+def _age(read, text):
+    try:
+        return (read - _when(text)).days
+    except ValueError:
+        return None
+
+
+def _attempt(call, *args):
+    """-> (the answer, True), or (None, False) where the call failed: its words are not kept (they may hold a path)."""
+    try:
+        return call(*args), True
+    except Exception:
+        return None, False
+
+
+def _watched(p):
+    """What the ledger read of a pull request and judged it by: a change in any of it is another pull request."""
+    return [_get(p, *names) for names in (("number",), ("title",), ("body",), ("draft",), ("head", "ref"),
+                                          ("head", "sha"), ("base", "ref"), ("created_at",))]
+
+
+def _codex(p):
+    ref = _get(p, "head", "ref")
+    return not isinstance(ref, str) or ref.startswith(PREFIX)
+
+
+class Ledger:
+    """What was read of GitHub once, and the row of each pull request. No row changes what another reads."""
+
+    def __init__(self, reader, git, main, read, pulls, pool):
+        self.reader, self.git, self.main, self.read, self.pulls = reader, git, main, read, pulls
+        self.walls = Walls(git, main)
+        self.not_read, self._kept, self.named = set(), {}, {}
+        for p, (comments, ok) in zip(pulls, pool.map(lambda p: _attempt(reader.comments, p["number"]), pulls)):
+            if not ok:
+                self.not_read.add(f"the comments of #{p['number']}")
+            texts = [("body", _get(p, "body"))] + sorted((f"comment {_get(c, 'id')}", str(_get(c, "body") or ""))
+                                                         for c in comments or [])
+            self.named[p["number"]] = where = {}
+            for source, text in texts:
+                for n in carried(reader.repo, text) if isinstance(text, str) else ():
+                    where.setdefault(n, source)
+        self.comments_missing = bool(self.not_read)
+
+    def once(self, what, call, *args):
+        """One answer for the whole ledger; a failed one is None, and said."""
+        if what not in self._kept:
+            self._kept[what], ok = _attempt(call, *args)
+            if not ok:
+                self.not_read.add(what)
+        return self._kept[what]
+
+    def successors(self, n):
+        """-> (the open successors, by number; what to say of the retired pull requests that name it)"""
+        found, said = [], []
+        for s in self.pulls:
+            k, where = s["number"], self.named[s["number"]].get(n)
+            if k == n or where is None:
+                continue
+            if _codex(s):
+                said.append(f"named by #{k}, itself a retired Codex pull request: no successor")
+                continue
+            s = self.once(f"the second reading of #{k}", self.reader.pull, k) or s
+            if _get(s, "state") != "open" or (
+                    where == "body" and n not in carried(self.reader.repo, str(_get(s, "body") or ""))):
+                continue
+            sha = _get(s, "head", "sha")
+            ci, attack = self.once(f"the checks of #{k}", lambda: ci_state(
+                self.walls, sha, self.reader.check_runs(sha), self.reader.statuses(sha))) or ("unknown", "unknown")
+            found.append(dict(number=k, state="open", draft=bool(_get(s, "draft")), ci=ci, attack=attack,
+                              named_in=where, head_ref=str(_get(s, "head", "ref") or "")))
+        return found, said
+
+    def retire(self, n, title, body, gone, paths):
+        reasons = []
+        if THROWAWAY.search(title):
+            reasons.append(f"the title says {THROWAWAY.search(title).group(0).lower()}")
+        if gone:
+            reasons.append(f"every path it changes is gone from main: {_names(paths)}")
+        named = [(k, self.once(f"issue #{k}", self.reader.issue, k))
+                 for k in named_issues(self.reader.repo, n, title + "\n" + body)]
+        named = [(k, i) for k, i in named if not isinstance(i, dict) or "pull_request" not in i]
+        if named and all(_get(i, "state") == "closed" for _k, i in named):
+            reasons.append("every issue it names is closed: " + ", ".join(f"#{k}" for k, _i in named))
+        return reasons
+
+    def judge(self, p):
+        """-> the parts of the row that a proof needs."""
+        n, title, body = p["number"], str(_get(p, "title") or ""), str(_get(p, "body") or "")
+        if not (isinstance(_get(p, "head", "ref"), str) and HEX40.fullmatch(str(_get(p, "head", "sha")))):
+            raise Unsure("GitHub gave no head for it")
+        proof = prove(self.git, self.walls, self.main, p["head"]["sha"])
+        docket = Counter(why for why in (self.walls.judge(path)[1] for path in proof["paths"]) if why)
+        if proof["walled"]:
+            docket["the founder's own paths (not named)"] = proof["walled"]
+        found, said = self.successors(n)
+        retire = [] if proof["walled"] else self.retire(n, title, body, proof["gone"], proof["paths"])
+        fate = ("not checkable here" if proof["walled"] else "on main" if proof["proven"] else
+                "in flight" if found else "retire (proposed)" if retire else "needs a successor")
+        if self.comments_missing and fate in ("retire (proposed)", "needs a successor"):
+            said.append("a successor may be missing: not everything was read")
+        return dict(fate=fate, evidence=proof["evidence"] + said, successors=found, retire_reasons=retire,
+                    docket=bool(docket), docket_reasons=[f"{k} ({v})" for k, v in sorted(docket.items())],
+                    journey=any("journey" in text.lower() for text in (title, p["head"]["ref"], *proof["paths"])),
+                    changed_paths=len(proof["paths"]), walled_paths=proof["walled"], merge_bases=proof["bases"])
+
+    def unsure(self, p, why):
+        """The row of a pull request that cannot be judged here: from the list alone."""
+        title, ref = str(_get(p, "title") or ""), str(_get(p, "head", "ref") or "")
+        return dict(number=p["number"], title=title, head_ref=ref, base_ref=str(_get(p, "base", "ref") or ""),
+                    head_sha=_get(p, "head", "sha"), draft=bool(_get(p, "draft")), mergeable="unknown",
+                    mergeable_state="unknown", age_days=_age(self.read, _get(p, "created_at")),
+                    fate="not checkable here", evidence=[why], successors=[], retire_reasons=[], docket=True,
+                    docket_reasons=[f"{UNREAD} (1)"], journey="journey" in (title + " " + ref).lower(),
+                    changed_paths=None, walled_paths=0, merge_bases=[])
+
+    def row(self, p):
+        try:
+            return {**self.unsure(p, ""), **self.judge(p)}
+        except Unsure as e:
+            return self.unsure(p, str(e))
+        except Exception as e:  # its kind only: its words may hold a path
+            return self.unsure(p, f"it could not be judged here ({type(e).__name__})")
+
+    def settle(self, p, row, last):
+        """The row, unless the last answer for its pull request is missing or is not what was judged."""
+        try:
+            return {**row, **same(p, last)}
+        except Unsure as e:
+            return self.unsure(p, str(e))
+
+
+def same(p, answer):
+    """GitHub's word on merging, from an (answer, whether it came) that is still the pull request `p` as listed."""
+    now, came = answer
+    if not came:
+        raise Unsure("GitHub did not answer for it")
+    if _get(now, "state") != "open" or _watched(now) != _watched(p):
+        raise Unsure(MOVED)
+    return dict(mergeable={True: "yes", False: "no"}.get(_get(now, "mergeable"), "unknown"),
+                mergeable_state=str(_get(now, "mergeable_state") or "unknown"))
+
+
+def build(reader, git, main, read_at, workers=8):
     """The ledger as data: the public computation, for any reader and any clone."""
     read = _when(read_at)
-    if not HEX40.fullmatch(main or "") or git.commit(main) != main:
+    if not HEX40.fullmatch(main or "") or not git.commit(main):
         raise ValueError("--main must be a full commit id present in the clone")
-    walls = Walls(git, main)
-    prover = Prover(git, walls, reader, main, fetch)
-    pulls = reader.open_pulls()
-    codex = sorted((p for p in pulls if str(p.get("head", {}).get("ref", "")).startswith(PREFIX)),
-                   key=lambda p: p["number"])
-    pool = concurrent.futures.ThreadPoolExecutor(workers)
-    comments = dict(zip([p["number"] for p in pulls], pool.map(lambda p: reader.comments(p["number"]), pulls)))
-    details = dict(zip([p["number"] for p in codex], pool.map(lambda p: reader.pull(p["number"]), codex)))
-    issues = {}
-
-    def issue_state(n):
-        if n not in issues:
-            issues[n] = reader.issue(n)
-        return issues[n]
-
-    if fetch:
-        for p in codex:
-            head = _sha(p["head"]["sha"])
-            if not git.commit(head):
-                git.run("fetch", "--no-tags", "--quiet", "origin", f"refs/pull/{int(p['number'])}/head", check=False)
-    succ_ci = {}
-    rows = []
-    for p in codex:
-        n, head = p["number"], _sha(p["head"]["sha"])
-        try:
-            proof = prover.prove(head)
-        except (RuntimeError, OSError, ValueError) as e:  # one pull request git cannot read stops no other
-            proof = dict(state="not checkable", evidence=[f"git could not read it here: {e}"], changes=None, walled=0)
-        changes = proof["changes"]
-        # in flight: an open pull request names it with a successor's word
-        succ = []
-        for s in pulls:
-            if s["number"] == n or s.get("state") != "open":
-                continue
-            texts = [("body", s.get("body") or "")] + [(f"comment {c.get('id')}", c.get("body") or "")
-                                                       for c in comments.get(s["number"], [])]
-            where = next((w for w, t in texts for c in clauses(t) if refs_to(n, reader.repo, c) and KEYWORD.search(c)),
-                         None)
-            if where:
-                sha = _sha(s["head"]["sha"])
-                if sha not in succ_ci:
-                    succ_ci[sha] = ci_state(reader.check_runs(sha), reader.statuses(sha), walls.attack_context,
-                                            walls.approval_context)
-                ci, attack = succ_ci[sha]
-                succ.append(dict(number=s["number"], state="open", draft=bool(s.get("draft")), ci=ci, attack=attack,
-                                 named_in=where, head_ref=str(s.get("head", {}).get("ref", ""))))
-        # retire candidates
-        retire = []
-        title = str(p.get("title") or "")
-        if THROWAWAY.search(title):
-            retire.append(f"the title says {THROWAWAY.search(title).group(0).lower()}")
-        if changes:
-            gone = [c.path for c in changes
-                    if c.old is not None and entry_at(git, walls, prover.main_root, c.path) is None]
-            if len(gone) == len(changes):
-                retire.append(f"every path it changes is gone from main: {_names(gone)}")
-        named = named_issues(reader.repo, n, title + "\n" + str(p.get("body") or ""))
-        real = [(k, issue_state(k)) for k in named]
-        real = [(k, i) for k, i in real if i is None or "pull_request" not in i]
-        if real and all(i is not None and i.get("state") == "closed" for _k, i in real):
-            retire.append("every issue it names is closed: " + ", ".join(f"#{k}" for k, _i in real))
-        # docket
-        docket = Counter()
-        if changes is None:
-            docket["its paths could not be read here (a wall applies when unsure)"] += 1
-        else:
-            if proof["walled"]:
-                docket["the founder's own paths (not named)"] += proof["walled"]
-            for c in changes:
-                why = walls.judge(c.path)[1]
-                if why:
-                    docket[why] += 1
-        # fate
-        if proof["state"] == "not checkable":
-            fate = "not checkable here"
-        elif proof["state"] == "on main":
-            fate = "on main"
-        elif succ:
-            fate = "in flight"
-        elif retire:
-            fate = "retire (proposed)"
-        else:
-            fate = "needs a successor"
-        journey = bool(re.search("journey", title + " " + p["head"]["ref"], re.IGNORECASE)
-                       or any("journey" in c.path.lower() for c in changes or []))
-        d = details.get(n) or {}
-        mergeable = {True: "yes", False: "no"}.get(d.get("mergeable"), "unknown")
-        rows.append(dict(
-            number=n, title=title, head_ref=str(p["head"]["ref"]), base_ref=str(p.get("base", {}).get("ref", "")),
-            head_sha=head, merge_base=proof.get("base"), draft=bool(p.get("draft")), mergeable=mergeable,
-            mergeable_state=str(d.get("mergeable_state") or "unknown"),
-            age_days=(read - _when(p["created_at"])).days, fate=fate, evidence=proof["evidence"],
-            successors=succ, retire_reasons=retire, docket=bool(docket),
-            docket_reasons=[f"{k} ({v})" for k, v in sorted(docket.items())], journey=journey,
-            changed_paths=None if changes is None else len(changes), walled_paths=proof["walled"]))
-    # GitHub computes `mergeable` on the first read and answers null meanwhile: ask once more, after the proofs.
-    again = [r for r in rows if r["mergeable"] == "unknown"]
-    for r, d in zip(again, pool.map(lambda r: reader.pull(r["number"]), again)):
-        r["mergeable"] = {True: "yes", False: "no"}.get((d or {}).get("mergeable"), "unknown")
-        r["mergeable_state"] = str((d or {}).get("mergeable_state") or "unknown")
-    pool.shutdown()
+    pulls, nameless = reader.open_pulls()
+    codex = [p for p in pulls if _codex(p)]
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        def ask():
+            return list(pool.map(lambda p: _attempt(reader.pull, p["number"]), codex))
+        first = ask()  # it sets GitHub to work on `mergeable`; the last answer is the one compared and kept
+        ledger = Ledger(reader, git, main, read, pulls, pool)
+        rows = [ledger.row(p) for p in codex]
+        rows = [ledger.settle(p, row, answer) for p, row, answer in zip(codex, rows, ask())]
+    if nameless:
+        ledger.not_read.add(f"{nameless} listed pull request(s) without a number")
     rows.sort(key=lambda r: (ORDER[r["fate"]], not r["journey"], r["number"]))
-    counts = {f: sum(r["fate"] == f for r in rows) for f in FATES}
-    return dict(repo=reader.repo, main=main, read_at=read_at, total=len(rows), counts=counts,
-                docket=sum(r["docket"] for r in rows), rows=rows)
+    return dict(repo=reader.repo, main=main, read_at=read_at, total=len(rows),
+                counts={f: sum(r["fate"] == f for r in rows) for f in FATES},
+                docket=sum(r["docket"] for r in rows), not_read=sorted(ledger.not_read), rows=rows)
 
 
-_SAFE = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ,.-/'();=?%+")
+_SAFE = frozenset(string.ascii_letters + string.digits + " ,.-/'();=?%+")
 
 
 def md(text, limit=300):
@@ -577,12 +652,13 @@ def render_md(ledger):
     lines = [
         "# Codex pull requests: one fate each",
         "",
-        f"Generated by `tools/codex_ledger.py` from main `{ledger['main']}`, read at `{md(ledger['read_at'])}`. "
+        f"Generated by `tools/codex_ledger.py` from main `{ledger['main']}`, read at `{ledger['read_at']}`. "
         "Generated: run the tool again rather than editing it. Fates are proposals for review; the tool closes "
         "nothing.",
         "",
         "Counts: " + ", ".join(f"{f} {c[f]}" for f in FATES) + f"; total {ledger['total']}. "
         f"Docket: {ledger['docket']}.",
+        *(["", f"Not read: {md('; '.join(ledger['not_read']), 2000)}."] if ledger["not_read"] else []),
         "",
         "| PR | title | fate | evidence | successor | draft | mergeable | age (days) | docket |",
         "|---|---|---|---|---|---|---|---|---|",
@@ -594,7 +670,7 @@ def render_md(ledger):
                          for s in r["successors"]) or "none"
         lines.append("| " + " | ".join([
             f"#{int(r['number'])}", md(r["title"], 120), md(r["fate"]), md(evidence, 600), md(succ),
-            "draft" if r["draft"] else "ready", md(r["mergeable"]), str(int(r["age_days"])),
+            "draft" if r["draft"] else "ready", md(r["mergeable"]), md("unknown" if r["age_days"] is None else r["age_days"]),
             md("yes: " + "; ".join(r["docket_reasons"]) if r["docket"] else "no")]) + " |")
     lines += ["", f"## Docket ({ledger['docket']})", ""]
     lines += [f"- #{int(r['number'])} ({md(r['fate'])}): {md('; '.join(r['docket_reasons']))}"
@@ -611,10 +687,10 @@ def main(argv=None, transport=None):
     ap.add_argument("--out-json", required=True)
     ap.add_argument("--repo", default="librationhq/platform")
     ap.add_argument("--gh", default="gh")
-    ap.add_argument("--fetch", action="store_true", help="fetch missing pull request heads and blobs")
     a = ap.parse_args(argv)
     reader = Reader(transport or GhTransport(a.gh), a.repo)
-    ledger = build(reader, Git(os.path.abspath(a.clone)), a.main, a.read_at, fetch=a.fetch)
+    with Git(os.path.abspath(a.clone)) as git:
+        ledger = build(reader, git, a.main, a.read_at)
     with open(a.out_json, "w", encoding="utf-8") as fh:
         json.dump(ledger, fh, indent=2, ensure_ascii=True)
         fh.write("\n")
