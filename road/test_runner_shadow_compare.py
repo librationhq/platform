@@ -39,7 +39,8 @@ class Normal(ORIGINAL["ShadowEvidence"]):
     def test_two_summary_rows_are_ambiguous_before_count_validation(self):
         projector = runpy.run_path(str(HOST_JOB / "evidence.py"))
         current = ["Test Files  1 passed (1)", "Tests  1 passed | 1 expected fail (2)"]
-        alternate_rows = ("Tests  1 passed | 1 expected failure (2)", "Test Files  1 file passed (1)")
+        alternate_rows = ("Tests  1 passed | 1 expected failure (2)", "Test Files  1 file passed (1)",
+                          "Tests  no tests", "Test Files")
         for alternate in alternate_rows:
             rows = [*current, alternate]
             with self.subTest(entry="projector", row=alternate):
@@ -49,6 +50,40 @@ class Normal(ORIGINAL["ShadowEvidence"]):
                 self.write(self.hosted / "109-8.txt", rows)
                 self.write(self.shadow / "209-8.txt", current)
                 self.reject("missing or ambiguous")
+
+    def test_incomplete_standalone_summary_is_invalid(self):
+        projector = runpy.run_path(str(HOST_JOB / "evidence.py"))
+        current = ["Test Files  1 passed (1)", "Tests  1 passed | 1 expected fail (2)"]
+        for index, alternate in ((0, "  Test Files  "), (1, "Tests  no tests")):
+            rows = list(current)
+            rows[index] = alternate
+            with self.subTest(entry="projector", row=alternate):
+                with self.assertRaisesRegex(projector["Refusal"], "invalid Vitest .* summary"):
+                    projector["project"]("vitest", 0, "\n".join(rows).encode(), None, None)
+            with self.subTest(entry="normal comparison", row=alternate):
+                self.write(self.hosted / "109-8.txt", rows)
+                self.write(self.shadow / "209-8.txt", current)
+                label = ("Test Files", "Tests")[index]
+                self.reject(f"invalid Vitest {label} summary")
+
+    def test_mixed_diagnostics_keep_the_same_counts_in_projection_and_emit(self):
+        projector = runpy.run_path(str(HOST_JOB / "evidence.py"))
+        current = ["Test Files  1 passed (1)", "Tests  1 passed | 1 expected fail (2)"]
+        rows = ["[vitest] Tests changed since the previous run", current[0],
+                "Test Filesystem discovery completed", current[1], "Testsuite collection finished"]
+
+        def project(lines):
+            return projector["project"]("vitest", 0, "\n".join(lines).encode(), None, None)
+
+        projected = project(rows)
+        self.assertEqual(projected, [" " + row for row in current])
+        self.assertEqual(project(projected), projected)
+        self.write(self.hosted / "109-8.txt", rows)
+        self.write(self.shadow / "209-8.txt", projected)
+        comparison = self.run_tool()
+        self.assertEqual(comparison.returncode, 0, comparison.stderr)
+        self.assertEqual(json.loads(comparison.stdout)["fixed"]["Vitest"]["Tests"],
+                         {"passed": 1, "expected fail": 1})
 
     def test_unexpected_vitest_failure_is_not_a_paired_green_result(self):
         for folder, job in ((self.hosted, 109), (self.shadow, 209)):

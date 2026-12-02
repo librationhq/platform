@@ -135,13 +135,12 @@ def vitest_counts(lines, label, status):
         if not row.startswith(label):
             continue
         summary = row[len(label):]
-        if not summary or not summary[0].isspace() or not summary.endswith(")"):
-            continue
-        fields, _, total = summary.lstrip()[:-1].rpartition(" (")
-        if fields:
-            candidates.append((fields, total))
+        if not summary or summary[0].isspace():
+            candidates.append(summary.strip())
     require(len(candidates) == 1, "Vitest result count is missing or ambiguous")
-    fields, total = candidates[0]
+    fields, separator, total = candidates[0].rpartition(" (")
+    require(separator and total.endswith(")"), f"invalid Vitest {label} summary")
+    total = total[:-1]
     field = re.compile(rf"({number}) ({VITEST_FIELDS[label]})")
     counts = {}
     for item in fields.split(" | "):
