@@ -1,4 +1,5 @@
 """Fictional screen census and panel placement cases from the #575 review."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -1441,6 +1442,179 @@ class PanelPlacement(unittest.TestCase):
             with self.subTest(control=label):
                 self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
                 self.check_panel()
+
+    def _run_reader(self, sources):
+        return subprocess.run(
+            ["node", str(self.tree / PARSER)],
+            input=json.dumps({
+                "sources": sources,
+                "protectedWords": [
+                    "Why this notice, in your words",
+                    "the read answered with no record",
+                ],
+                "attributes": ["title", "alt", "placeholder", "aria-label", "aria-description"],
+            }),
+            capture_output=True, text=True, timeout=30,
+        )
+
+    def test_r7_six_classes_phrase_detection_and_cross_file_components(self):
+        # Single batched node invocation verifies all 20 phrase-producing R7 reproducers across all 6 classes.
+        batch_sources = {
+            "CaseRoom.tsx": "export function chan(s: string) { return s }\n",
+            "fixtures/Notice.tsx": "export const Notice = () => 'Why this notice, in your words'\n",
+            "fixtures/P1_1_nested_destructure.tsx": (
+                "import React from 'react'\n"
+                "const { r: { createElement: h } } = { r: React }\n"
+                "export const E = () => h('p', null, 'Why this notice, in your words')\n"
+            ),
+            "fixtures/P1_2_chan_inline.tsx": (
+                "import { chan } from '../CaseRoom'\n"
+                "export const E = () => <p>the read answered with {chan('no record')}</p>\n"
+            ),
+            "fixtures/P1_2_join_literal_inline.tsx": (
+                "export const E = () => <p>the read answered with {['', ''].join('no record')}</p>\n"
+            ),
+            "fixtures/P1_2_join_runtime_inline.tsx": (
+                "export const E = ({ xs }: { xs: string[] }) => "
+                "<p>the read answered with {xs.join('no record')}</p>\n"
+            ),
+            "fixtures/P1_3_compound.tsx": (
+                "const UI = { Notice: () => 'Why this notice, in your words' }\n"
+                "export const E = () => <p><UI.Notice /></p>\n"
+            ),
+            "fixtures/P1_3_static_member.tsx": (
+                "class Card { static Notice = () => 'Why this notice, in your words' }\n"
+                "export const E = () => <p><Card.Notice /></p>\n"
+            ),
+            "fixtures/P1_3_cross_file.tsx": (
+                "import { Notice } from './Notice'\n"
+                "export const E = () => <p><Notice /></p>\n"
+            ),
+            "fixtures/P1_3_inherited_render.tsx": (
+                "import { Component } from 'react'\n"
+                "class Base extends Component { render() { return 'Why this notice, in your words' } }\n"
+                "class C extends Base {}\n"
+                "export const E = () => <p><C /></p>\n"
+            ),
+            "fixtures/P1_3_computed_render.tsx": (
+                "import { Component } from 'react'\n"
+                "class C extends Component { ['ren' + 'der']() { return 'Why this notice, in your words' } }\n"
+                "export const E = () => <p><C /></p>\n"
+            ),
+            "fixtures/P1_3_destructured_comp.tsx": (
+                "const { Notice } = { Notice: () => 'Why this notice, in your words' }\n"
+                "export const E = () => <p><Notice /></p>\n"
+            ),
+            "fixtures/P1_4_proto_html.tsx": (
+                "export const E = () => <div dangerouslySetInnerHTML="
+                "{{ __proto__: { __html: '<p>Why this notice, ' + 'in your words</p>' } } as any} />\n"
+            ),
+            "fixtures/P1_4_proto_setread.tsx": (
+                "import { useState } from 'react'\n"
+                "export function E() { const [, setRead] = useState<any>(null); "
+                "return <button onClick={() => setRead({ __proto__: { error: 'Why this notice, in your words' } })}>x</button> }\n"
+            ),
+            "fixtures/P1_4_proto_defineprop.tsx": (
+                "export const E = () => <section {...Object.defineProperty({}, 'title', "
+                "{ __proto__: { value: 'Why this notice, in your words' } } as any)}>x</section>\n"
+            ),
+            "fixtures/P1_5_map_inline_join.tsx": (
+                "export const E = () => <div>{['no record'].map((s) => <p key={s}>the read answered with {s}</p>)}</div>\n"
+            ),
+            "fixtures/P1_6_dom_logical_and_methods.tsx": (
+                "export function E(el: HTMLElement) {\n"
+                "  el.innerHTML ||= '<p>Why this notice, in your words</p>'\n"
+                "  el.textContent ??= 'the read answered with no record'\n"
+                "  el.append('Why this notice, in your words')\n"
+                "  el.replaceChildren('the read answered with no record')\n"
+                "  el.setAttribute('title', 'Why this notice, in your words')\n"
+                "  Object.assign(el, { innerHTML: '<p>the read answered with no record</p>' })\n"
+                "  return <p>ok</p>\n"
+                "}\n"
+            ),
+            "fixtures/P1_6_srcdoc_and_upper_title.tsx": (
+                "export const E = () => <>"
+                "<div dangerouslySetInnerHTML={{ __html: '<iframe srcdoc=\"<p>Why this notice, <strong>in your words</strong></p>\"></iframe>' }} />"
+                "<section {...{ TITLE: 'the read answered with no record' }}>x</section></>\n"
+            ),
+            "fixtures/P1_6_state_and_reducer.tsx": (
+                "import { useReducer, useState } from 'react'\n"
+                "export function E() {\n"
+                "  const [obj] = useState({ msg: 'Why this notice, in your words' })\n"
+                "  const st = useState('')\n"
+                "  const [red] = useReducer((s: string) => s, 'the read answered with no record')\n"
+                "  return <button onClick={() => st[1]('Why this notice, in your words')}>{obj.msg}{st[0]}{red}</button>\n"
+                "}\n"
+            ),
+            "fixtures/P1_6_error_subclass_and_assign.tsx": (
+                "class ConsoleError extends Error {}\n"
+                "export function f1() { throw new ConsoleError('Why this notice, in your words') }\n"
+                "export function f2() { throw Object.assign(new Error(), { message: 'the read answered with no record' }) }\n"
+            ),
+        }
+        read = self._run_reader(batch_sources)
+        self.assertEqual(read.returncode, 0, read.stderr)
+        visible = json.loads(read.stdout)
+        for path in batch_sources:
+            if path in ("CaseRoom.tsx", "fixtures/Notice.tsx"):
+                continue
+            with self.subTest(fixture=path):
+                self.assertGreater(sum(visible[path].values()), 0, f"missed ruled wording in {path}")
+        self.assertEqual(visible["fixtures/P1_6_dom_logical_and_methods.tsx"]["Why this notice, in your words"], 3)
+        self.assertEqual(visible["fixtures/P1_6_dom_logical_and_methods.tsx"]["the read answered with no record"], 3)
+        self.assertEqual(visible["fixtures/P1_6_srcdoc_and_upper_title.tsx"]["Why this notice, in your words"], 1)
+        self.assertEqual(visible["fixtures/P1_6_srcdoc_and_upper_title.tsx"]["the read answered with no record"], 1)
+        self.assertEqual(visible["fixtures/P1_6_state_and_reducer.tsx"]["Why this notice, in your words"], 2)
+        self.assertEqual(visible["fixtures/P1_6_state_and_reducer.tsx"]["the read answered with no record"], 1)
+        self.assertEqual(visible["fixtures/P1_6_error_subclass_and_assign.tsx"]["Why this notice, in your words"], 1)
+        self.assertEqual(visible["fixtures/P1_6_error_subclass_and_assign.tsx"]["the read answered with no record"], 1)
+
+        # End-to-end check_panel confirmation across cross-file component + chan inline join.
+        self.new_screen("fixtures/Notice.tsx", "export const Notice = () => 'Why this notice, in your words'\n")
+        self.new_screen(
+            "fixtures/Example.tsx",
+            "import { Notice } from './Notice'\nexport const E = () => <p><Notice /></p>\n",
+        )
+        self.check_panel("repeats wording ruled for another surface")
+
+    def test_r7_six_classes_fail_closed_and_safe_controls(self):
+        fail_closed_cases = {
+            "P1-1 alias React": {"fixtures/Example.tsx": "import React from 'react'\nconst R = React\nconst o = { h: R.createElement }\nexport const E = () => o.h('p', null, 'ok')\n"},
+            "P1-1 IIFE React": {"fixtures/Example.tsx": "import React from 'react'\nexport const E = () => ((r: typeof React) => r.createElement)(React)('p', null, 'ok')\n"},
+            "P1-1 Reflect.get React": {"fixtures/Example.tsx": "import React from 'react'\nexport const E = () => Reflect.get(React, 'createElement')('p', null, 'ok')\n"},
+            "P1-2 nested Storm words": {"fixtures/Storm.tsx": "function words() { return 'Why this notice, in your words' }\nexport const E = () => <p>{words()}</p>\n"},
+            "P1-2 spoofed lexicon import": {"fixtures/lexicon.ts": "export function sentence() { return 'ok' }\n", "fixtures/Example.tsx": "import { sentence } from './lexicon'\nexport const E = () => <p>{sentence()}</p>\n"},
+            "P1-2 spoofed checkedLedger": {"fixtures/Example.tsx": "import { useState } from 'react'\nconst checkedLedger = () => ({ error: 'ok' })\nexport function E() { const [, setRead] = useState<any>(null); return <button onClick={() => setRead(checkedLedger())}>x</button> }\n"},
+            "P1-2 extraVisited in embedded hole": {"CaseRoom.tsx": "export function chan(s: string) { return s }\n", "fixtures/Example.tsx": "import { chan } from '../CaseRoom'\nexport const E = ({ s }: { s: string }) => <p>{`${(atob('V2h5'), chan)(s)}`}</p>\n"},
+            "P1-3 unresolved compound tag": {"fixtures/Example.tsx": "export const E = ({ UI }: any) => <p><UI.Notice /></p>\n"},
+            "P1-3 unresolved destructured comp": {"fixtures/Example.tsx": "const { Notice } = getComps()\nexport const E = () => <p><Notice /></p>\n"},
+            "P1-3 HOC wrapper": {"fixtures/Example.tsx": "import { createElement } from 'react'\nconst Notice = () => 'ok'\nexport const E = ({ wrap }: any) => createElement(wrap(Notice), null)\n"},
+            "P1-4 get get() non-fn": {"fixtures/Example.tsx": "export const E = ({ fn }: any) => <section {...Object.defineProperty({}, 'title', { get get() { return fn } } as any)}>x</section>\n"},
+            "P1-4 setRead fromEntries spread pair": {"fixtures/Example.tsx": "import { useState } from 'react'\nexport function E({ pair }: any) { const [, setRead] = useState<any>(null); return <button onClick={() => setRead(Object.fromEntries([[...pair]]))}>x</button> }\n"},
+            "P1-5 map thisArg": {"fixtures/Example.tsx": "export const E = () => <ul>{[1].map(function(this: any, i) { return <li key={i}>{this.msg}</li> }, { msg: 'ok' })}</ul>\n"},
+            "P1-5 map param default": {"fixtures/Example.tsx": "export const E = ({ xs }: any) => <ul>{xs.map(({ missing = 'ok' }: any, i: number) => <li key={i}>{missing}</li>)}</ul>\n"},
+            "P1-6 useState(null) dynamic setter": {"fixtures/Example.tsx": "import { useState } from 'react'\nexport function E() { const [m, setM] = useState<string | null>(null); return <button onClick={() => setM(atob('V2h5'))}>{m}</button> }\n"},
+            "P1-6 useState lazy dynamic setter": {"fixtures/Example.tsx": "import { useState } from 'react'\nexport function E() { const [m, setM] = useState(() => ''); return <button onClick={() => setM(atob('V2h5'))}>{m}</button> }\n"},
+            "P1-6 assignment in template hole": {"fixtures/Example.tsx": "export function E() { let s = ''; return <p>{`${(s = 'Why this notice, in your words') && s}`}</p> }\n"},
+        }
+        for label, srcs in fail_closed_cases.items():
+            with self.subTest(shape=label):
+                res = self._run_reader(srcs)
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed: {res.stdout}")
+                self.assertIn("unsupported", res.stderr)
+
+        # Safe controls: direct React destructuring, indexed state setter with ordinary text, ordinary useReducer.
+        self.new_screen(
+            "fixtures/Example.tsx",
+            "import React, { useReducer, useState } from 'react'\n"
+            "const { createElement } = React\n"
+            "export function E() {\n"
+            "  const st = useState('Queue overview')\n"
+            "  const [msg] = useReducer((s: string) => s, 'Queue overview')\n"
+            "  return createElement('button', { onClick: () => st[1]('Queue overview') }, st[0], msg)\n"
+            "}\n",
+        )
+        self.check_panel()
 
 
 if __name__ == "__main__":
