@@ -4134,6 +4134,41 @@ class WeeklyComputeCredit(Tmp):
         self.assertIn("functional checks overdue: 1 (limit 0): FIRED", no_aggregate.getvalue())
         self.assertIn("unknown (supply an owner reading with --compute-credit)", no_aggregate.getvalue())
 
+    def test_live_microsecond_read_at_detects_latest_week_and_preserves_subsecond_as_of(self):
+        import datetime
+        utc = datetime.timezone.utc
+        cases = (
+            ("monday_rollover", datetime.datetime(2026, 6, 1, 11, 0, 0, 500000, tzinfo=utc),
+             "2026-06-01", "2026-06-01T10:00:00Z", "85.00", 1, "FIRED"),
+            ("mid_week_rollover", datetime.datetime(2026, 6, 3, 11, 0, 0, 482913, tzinfo=utc),
+             "2026-06-01", "2026-06-03T10:55:00.482913Z", "90.00", 1, "FIRED"),
+            ("mid_month_live", datetime.datetime(2026, 6, 10, 11, 0, 0, 500000, tzinfo=utc),
+             "2026-06-08", "2026-06-10T10:55:00.250000Z", "82.00", 1, "FIRED"),
+            ("mid_week_quiet", datetime.datetime(2026, 6, 3, 11, 0, 0, 482913, tzinfo=utc),
+             "2026-06-01", "2026-06-03T10:55:00Z", "79.99", 0, "quiet"),
+        )
+        for label, now_dt, end_date, as_of_str, used, code, status in cases:
+            with self.subTest(case=label):
+                read_at_str = weekly.instant_text((now_dt, ""))
+                report = self.report(
+                    self.snapshot(billing_month="2026-06", as_of=as_of_str, used_usd=used),
+                    end=end_date, read_at=read_at_str,
+                )
+                self.assertEqual(report.returncode, code, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                expected_as_of = weekly.instant_text((weekly.T(as_of_str), ""))
+                self.assertIn(f"2026-06, billing account example-billing, as of {expected_as_of}", line)
+                self.assertTrue(line.endswith(status), line)
+
+        # Sub-second as_of 1 microsecond past read_at is still rejected as outside reporting cutoff.
+        future_micro = self.report(
+            self.snapshot(billing_month="2026-06", as_of="2026-06-03T11:00:00.482914Z", used_usd="90.00"),
+            end="2026-06-01", read_at="2026-06-03T11:00:00.482913Z",
+        )
+        self.assertEqual(future_micro.returncode, 0, future_micro.stdout + future_micro.stderr)
+        line, = self.credit_lines(future_micro)
+        self.assertIn("outside the reporting cutoff", line)
+
 
 if __name__ == "__main__":
     unittest.main()

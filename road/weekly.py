@@ -421,7 +421,8 @@ def read_compute_credit(path):
 
 
 def compute_credit_tripwire(credit, start, end, read_at):
-    read_monday = read_at.replace(hour=0, minute=0, second=0) - datetime.timedelta(days=read_at.weekday())
+    read_monday = (read_at.replace(hour=0, minute=0, second=0, microsecond=0)
+                   - datetime.timedelta(days=read_at.weekday()))
     latest_week = end == read_monday and end - start == datetime.timedelta(days=7)
     cutoff = read_at if latest_week else min(end, read_at)
     month = f"{read_at if latest_week else end - datetime.timedelta(seconds=1):%Y-%m}"
@@ -439,7 +440,7 @@ def compute_credit_tripwire(credit, start, end, read_at):
     if as_of > cutoff or (f"{as_of:%Y-%m}" != month and not at_past_cutoff):
         return f"{label}: unknown (owner reading is outside the reporting cutoff or billing month)", False
 
-    label = f"monthly included compute credit ({month}, billing account {account}, as of {as_of:%Y-%m-%dT%H:%M:%SZ})"
+    label = f"monthly included compute credit ({month}, billing account {account}, as of {instant_text((as_of, ''))})"
     amount = f"${used:f} of ${included:f} used"
     fired = used * 100 >= included * limit
     if cutoff - as_of > datetime.timedelta(days=1):
