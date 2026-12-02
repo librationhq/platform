@@ -28,14 +28,23 @@ SHELL = ('<!doctype html><html lang="en"><head><title>Fictional build</title></h
          '<body><div id="root"></div></body></html>')
 #: Split #3's route-census and attack tests that build on the campus's own routes (no browser, no DB).
 OWN_TESTS = (
+    (census.BuiltConsoleRouteCensus, "test_baseline_app_passes_exact_enrolled_html_census"),
     (census.BuiltConsoleRouteCensus, "test_direct_unlisted_html_route_is_refused"),
     (census.BuiltConsoleRouteCensus, "test_included_router_unlisted_html_route_is_refused"),
     (census.BuiltConsoleRouteCensus,
      "test_declared_mixed_html_via_responses_openapi_extra_and_local_ref_is_refused"),
+    (census.BuiltConsoleRouteCensus, "test_return_annotation_xhtml_wildcard_and_undeclared_api_html_are_refused"),
+    (census.BuiltConsoleRouteCensus, "test_frontend_app_and_router_low_priority_routes_are_refused"),
+    (census.BuiltConsoleRouteCensus, "test_duplicate_api_route_shadowing_enrolled_html_route_is_refused"),
+    (census.BuiltConsoleRouteCensus, "test_prefixed_assets_mount_html_staticfiles_and_spoofed_spa_catchall_are_refused"),
+    (census.BuiltConsoleRouteCensus,
+     "test_non_route_asgi_seams_middleware_exception_handler_and_router_default_are_refused"),
+    (census.BuiltConsoleRouteCensus, "test_non_default_fastapi_docs_url_is_refused"),
     (census.BuiltConsoleRouteCensus, "test_undeclared_non_machine_route_outside_api_prefix_is_refused"),
     (census.BuiltConsoleRouteCensus, "test_host_route_is_refused_even_when_colliding_with_enrolled_path"),
     (census.BuiltConsoleRouteCensus, "test_repeated_mount_of_same_sub_app_is_refused"),
     (census.BuiltConsoleRouteCensus, "test_wrapped_asgi_middleware_mount_is_refused"),
+    (census.BuiltConsoleRouteCensus, "test_duplicate_assets_mount_and_unpaired_mount_are_refused"),
     (census.BuiltConsoleRouteCensus, "test_raw_starlette_route_and_unknown_base_route_subclass_are_refused"),
     (census.BuiltConsoleRouteCensus, "test_removed_enrolled_html_route_is_reported"),
     (attack_1106.CensusOfEveryRegistrar, "test_a_member_page_registered_by_add_route_needs_an_audit_fixture"),
