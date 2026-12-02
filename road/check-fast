@@ -354,14 +354,14 @@ def _is_git_repo(path):
         return False
     if os.path.lexists(os.path.join(path, ".git")):
         return True
-    return agent_objects.git(path, "rev-parse", "--resolve-git-dir", ".", check=False).returncode == 0
+    return agent_objects.git(path, "rev-parse", "--git-dir", check=False).returncode == 0
 
 
-def check_objects(tree, history=None):
+def check_objects(tree, history=None, base_tests=None):
     try:
         repos = []
         seen_stores = set()
-        for candidate in (tree, history):
+        for candidate in (tree, history, base_tests):
             if not _is_git_repo(candidate):
                 continue
             resolved = os.path.abspath(candidate)
@@ -402,7 +402,7 @@ def main(argv=None):
         failed += verdict == "FAIL"
         print(f"{verdict:<4} {time.monotonic() - started:6.1f}s  {name}: {printable(words)}", flush=True)
 
-    line("object inventory", lambda: check_objects(tree, a.history))
+    line("object inventory", lambda: check_objects(tree, a.history, a.base_tests))
     if failed:
         print(f"check-fast: FAIL in {time.monotonic() - began:.0f} s ({failed} failed)")
         return 1

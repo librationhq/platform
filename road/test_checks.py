@@ -2023,6 +2023,33 @@ class ApprovedAgentObjects(Tmp):
         self.assertIn("object wall refused the operation:", words)
         self.assertNotIn("secret-path", words)
 
+        # Subdirectory of a contaminated Git worktree passed as --history, --tree, or --base-tests
+        # MUST still be detected as a Git repo and fail closed before change().
+        contaminated = self.root / "contaminated-worktree"
+        subprocess.run(["git", "clone", "--quiet", str(self.source), str(contaminated)], check=True)
+        sub_road = contaminated / "road"
+        sub_road.mkdir()
+        shutil.copyfile(self.record, contaminated / ".git" / "agent-object-approval.json")
+        git(contaminated, "config", "agentObjects.approvalSHA256", bad_pin)
+        self.assertTrue(fast._is_git_repo(str(sub_road)))
+
+        for argv in (
+            ["--tree", str(ordinary_tree), "--history", str(sub_road)],
+            ["--tree", str(sub_road)],
+            ["--tree", str(ordinary_tree), "--history", str(ordinary_tree), "--base-tests", str(contaminated)],
+            ["--tree", str(ordinary_tree), "--history", str(ordinary_tree), "--base-tests", str(sub_road)],
+        ):
+            with self.subTest(argv=argv):
+                stdout = io.StringIO()
+                with patch.object(fast, "change", side_effect=AssertionError("read worktree after store failure")) as read, \
+                        contextlib.redirect_stdout(stdout):
+                    self.assertEqual(fast.main(argv), 1)
+                read.assert_not_called()
+                output = stdout.getvalue()
+                self.assertIn("1 restricted object", output)
+                self.assertIn("check-fast: FAIL", output)
+                self.assertNotIn(self.base, output)
+
     def test_alternates_missing_pin_env_isolation_and_manifest_invariants_fail_closed(self):
         import agent_objects
 
@@ -2061,16 +2088,38 @@ class ApprovedAgentObjects(Tmp):
         )
         hostile_cfg = self.root / "hostile.gitconfig"
         hostile_cfg.write_text("[protocol]\n\tallow = always\n", encoding="utf-8")
+        fake_home = self.root / "fake-home"
+        fake_xdg = self.root / "fake-xdg"
+        (fake_home).mkdir()
+        (fake_xdg / "git").mkdir(parents=True)
+        (fake_home / ".gitconfig").write_text("[testprobe]\n\tleaked = home\n[protocol]\n\tallow = always\n", encoding="utf-8")
+        (fake_xdg / "git" / "config").write_text("[testprobe]\n\tleaked = xdg\n[protocol]\n\tallow = always\n", encoding="utf-8")
         hostile_env = {
             "GIT_OBJECT_DIRECTORY": str(self.source / ".git" / "objects"),
             "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(self.source / ".git" / "objects"),
             "GIT_CONFIG_GLOBAL": str(hostile_cfg),
             "GIT_ALLOW_PROTOCOL": "file:http:https",
+            "HOME": str(fake_home),
+            "XDG_CONFIG_HOME": str(fake_xdg),
         }
         with patch.dict(os.environ, hostile_env):
             # Local transport remains blocked despite hostile env/config.
             self.assertNotEqual(
                 agent_objects.git(self.destination, "ls-remote", str(self.source), check=False).returncode,
+                0,
+            )
+            # Kills deletion of GIT_ALLOW_PROTOCOL="" even when repo local config sets protocol.allow = always.
+            git(self.source, "config", "--local", "protocol.allow", "always")
+            try:
+                self.assertNotEqual(
+                    agent_objects.git(self.source, "ls-remote", str(self.destination), check=False).returncode,
+                    0,
+                )
+            finally:
+                git(self.source, "config", "--local", "--unset", "protocol.allow")
+            # Kills deletion of GIT_CONFIG_GLOBAL=os.devnull by placing hostile configs under HOME and XDG_CONFIG_HOME.
+            self.assertNotEqual(
+                agent_objects.git(self.destination, "config", "--get", "testprobe.leaked", check=False).returncode,
                 0,
             )
             # Inventory reads only the destination's own store (contains fake_blob, ignores hostile GIT_OBJECT_DIRECTORY).
