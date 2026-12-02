@@ -1211,6 +1211,237 @@ class PanelPlacement(unittest.TestCase):
                 res = self.check_panel("unsupported")
                 self.assertIn("fixtures/Example.tsx:", res.stderr)
 
+    def test_r6_join_formatters_map_components_object_create_callees_and_dom_prose_are_refused(self):
+        cases = {
+            "P1-1 join literal separator": (
+                "export const E = ({ items }: { items: string[] }) => "
+                "<p>{items.join('Why this notice, in your words')}</p>\n"
+            ),
+            "P1-1 join template separator": (
+                "export const E = ({ items }: { items: string[] }) => "
+                "<p>{`${items.join('Why this notice, in your words')}`}</p>\n"
+            ),
+            "P1-2 imported chan literal prose": (
+                "import { chan } from '../CaseRoom'\n"
+                "export const E = () => <p>{chan('Why this notice, in your words')}</p>\n"
+            ),
+            "P1-2 imported chan inside template": (
+                "import { chan } from '../CaseRoom'\n"
+                "export const E = () => <p>{`${chan('Why this notice, in your words')}`}</p>\n"
+            ),
+            "P1-3 array literal map bare param": (
+                "export const E = () => "
+                "<ul>{['Why this notice, in your words'].map((s) => <li key={s}>{s}</li>)}</ul>\n"
+            ),
+            "P1-3 array literal map object item": (
+                "export const E = () => "
+                "<ul>{[{ text: 'Why this notice, in your words' }].map((o) => <li key={o.text}>{o.text}</li>)}</ul>\n"
+            ),
+            "P1-4 named function component raw string": (
+                "function Notice() { return 'Why this notice, in your words' }\n"
+                "export const E = () => <p><Notice /></p>\n"
+            ),
+            "P1-4 class component render raw string": (
+                "import { Component } from 'react'\n"
+                "class C extends Component { render() { return 'Why this notice, in your words' } }\n"
+                "export const E = () => <p><C /></p>\n"
+            ),
+            "P1-4 nested memo forwardRef raw string": (
+                "import { memo, forwardRef } from 'react'\n"
+                "const C = memo(forwardRef(() => 'Why this notice, in your words'))\n"
+                "export const E = () => <p><C /></p>\n"
+            ),
+            "P1-4 conditional createElement inline tag": (
+                "import { createElement } from 'react'\n"
+                "export const E = ({ f }: { f: boolean }) => "
+                "createElement(f ? () => 'Why this notice, in your words' : () => 'ok', null)\n"
+            ),
+            "P1-5 Object.create proto dangerouslySetInnerHTML": (
+                "export const E = () => "
+                "<div dangerouslySetInnerHTML={Object.create({ __html: '<p>Why this notice, in your words</p>' })} />\n"
+            ),
+            "P1-5 Object.create proto createElement props": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => "
+                "createElement('p', Object.create({ children: 'Why this notice, in your words' }))\n"
+            ),
+            "P1-5 Object.create proto setRead error": (
+                "export function E() {\n"
+                "  const [, setRead] = useState<any>(null)\n"
+                "  return <button onClick={() => setRead(Object.create({ error: 'Why this notice, in your words' }))}>x</button>\n"
+                "}\n"
+            ),
+            "P1-6 conditional Error callee": (
+                "export function fail(f: boolean) { "
+                "throw new (f ? Error : TypeError)('Why this notice, in your words') }\n"
+            ),
+            "P1-6 conditional setter callee": (
+                "export function E({ f }: { f: boolean }) {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  const [, setInputError] = useState<string | null>(null)\n"
+                "  return <button onClick={() => (f ? setRefused : setInputError)('Why this notice, in your words')}>x</button>\n"
+                "}\n"
+            ),
+            "P1-6 conditional createElement callee": (
+                "import { createElement } from 'react'\n"
+                "export const E = ({ f }: { f: boolean }) => "
+                "(f ? createElement : createElement)('p', null, 'Why this notice, in your words')\n"
+            ),
+            "P1-6 bound createElement alias": (
+                "import { createElement } from 'react'\n"
+                "const h = createElement.bind(null)\n"
+                "export const E = () => h('p', null, 'Why this notice, in your words')\n"
+            ),
+            "P1-6 array destructured createElement alias": (
+                "import { createElement } from 'react'\n"
+                "const [h] = [createElement]\n"
+                "export const E = () => h('p', null, 'Why this notice, in your words')\n"
+            ),
+            "P1-6 Object.call.call createElement": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => Object.call.call(createElement, null, 'p', null, 'Why this notice, in your words')\n"
+            ),
+            "P2-1 dynamic key srcDoc HTML spread": (
+                "const k = 'srcDoc'\n"
+                "export const E = () => <iframe {...{ [k]: '<p>Why this notice, in your words</p>' }} />\n"
+            ),
+            "P2-2 DOM textContent assignment": (
+                "export function E(el: HTMLElement) {\n"
+                "  el.textContent = 'Why this notice, in your words'\n"
+                "  return <p>Queue overview</p>\n"
+                "}\n"
+            ),
+            "P2-2 DOM innerHTML assignment": (
+                "export function E(el: HTMLElement) {\n"
+                "  el.innerHTML = '<p>Why this notice, in your words</p>'\n"
+                "  return <p>Queue overview</p>\n"
+                "}\n"
+            ),
+            "P2-2 DOM insertAdjacentHTML": (
+                "export function E(el: HTMLElement) {\n"
+                "  el.insertAdjacentHTML('beforeend', '<p>Why this notice, in your words</p>')\n"
+                "  return <p>Queue overview</p>\n"
+                "}\n"
+            ),
+            "P2-2 renamed useState setter": (
+                "export function E() {\n"
+                "  const [msg, setMsg] = useState('')\n"
+                "  return <button onClick={() => setMsg('Why this notice, in your words')}>{msg}</button>\n"
+                "}\n"
+            ),
+            "P2-2 useState initial prose": (
+                "export function E() {\n"
+                "  const [msg] = useState('Why this notice, in your words')\n"
+                "  return <p>{msg}</p>\n"
+                "}\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(case=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+    def test_r6_fail_closed_bypasses_and_safe_controls(self):
+        fail_closed_cases = {
+            "P1-1 join template dynamic hole": (
+                "export const E = ({ items }: { items: string[] }) => "
+                "<p>{items.join(`${atob('V2h5')}`)}</p>\n"
+            ),
+            "P1-1 join dynamic call separator": (
+                "export const E = ({ items }: { items: string[] }) => "
+                "<p>{items.join(atob('V2h5'))}</p>\n"
+            ),
+            "P1-2 locally shadowed words formatter": (
+                "const words = (s: string) => s\n"
+                "export const E = () => <p>{words('Why this notice, in your words')}</p>\n"
+            ),
+            "P1-2 imported chan dynamic argument": (
+                "import { chan } from '../CaseRoom'\n"
+                "export const E = () => <p>{chan(atob('V2h5'))}</p>\n"
+            ),
+            "P1-3 dynamic array producer map receiver": (
+                "export const E = ({ getItems }: { getItems: () => string[] }) => "
+                "<ul>{getItems().map((s) => <li key={s}>{s}</li>)}</ul>\n"
+            ),
+            "P1-4 named function component dynamic return": (
+                "function Notice() { return atob('V2h5') }\n"
+                "export const E = () => <p><Notice /></p>\n"
+            ),
+            "P1-5 Object.create opaque proto html": (
+                "export const E = ({ proto }: { proto: object }) => "
+                "<div dangerouslySetInnerHTML={Object.create(proto)} />\n"
+            ),
+            "P1-5 Object.create opaque proto props": (
+                "import { createElement } from 'react'\n"
+                "export const E = ({ proto }: { proto: object }) => "
+                "createElement('p', Object.create(proto))\n"
+            ),
+            "P1-5 Object.create opaque proto setRead": (
+                "export function E({ proto }: { proto: object }) {\n"
+                "  const [, setRead] = useState<any>(null)\n"
+                "  return <button onClick={() => setRead(Object.create(proto))}>x</button>\n"
+                "}\n"
+            ),
+            "P1-6 object property createElement alias": (
+                "import { createElement } from 'react'\n"
+                "const o = { h: createElement }\n"
+                "export const E = () => o.h('p', null, 'Why this notice, in your words')\n"
+            ),
+            "P1-6 IIFE createElement alias": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => (() => createElement)()('p', null, 'Why this notice, in your words')\n"
+            ),
+            "P1-6 comma side expression in template hole": (
+                "export const E = ({ x }: { x: string }) => <p>{`${(atob('V2h5'), x)}`}</p>\n"
+            ),
+            "P1-6 comma side expression in concat": (
+                "export const E = ({ x }: { x: string }) => <p>{'ok '.concat((atob('V2h5'), x))}</p>\n"
+            ),
+            "P1-6 && side expression in template hole": (
+                "export const E = ({ x }: { x: string }) => <p>{`${atob('V2h5') && x}`}</p>\n"
+            ),
+            "P1-6 ternary condition in template hole": (
+                "export const E = ({ x, y }: { x: string; y: string }) => <p>{`${atob('V2h5') ? x : y}`}</p>\n"
+            ),
+            "P2-2 DOM innerHTML dynamic call": (
+                "export function E(el: HTMLElement) {\n"
+                "  el.innerHTML = atob('V2h5')\n"
+                "  return <p>Queue overview</p>\n"
+                "}\n"
+            ),
+            "P2-2 renamed string useState setter dynamic call": (
+                "export function E() {\n"
+                "  const [msg, setMsg] = useState('')\n"
+                "  return <button onClick={() => setMsg(atob('V2h5'))}>{msg}</button>\n"
+                "}\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in fail_closed_cases.items():
+            with self.subTest(shape=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                res = self.check_panel("unsupported")
+                self.assertIn("fixtures/Example.tsx:", res.stderr)
+
+        safe_controls = {
+            "imported chan and join punctuation": (
+                "import { chan } from '../CaseRoom'\n"
+                "export const E = ({ ch, xs }: { ch: string; xs: string[] }) => "
+                "<p>{chan(ch)} {xs.join(' · ')} {`${xs.join(', ')}`}</p>\n"
+            ),
+            "renamed useState setter with ordinary text": (
+                "export function E() {\n"
+                "  const [msg, setMsg] = useState('')\n"
+                "  return <button onClick={() => setMsg('Queue overview')}>{msg}</button>\n"
+                "}\n"
+            ),
+        }
+        for label, body in safe_controls.items():
+            with self.subTest(control=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel()
+
 
 if __name__ == "__main__":
     unittest.main()
