@@ -69,7 +69,7 @@ Failure modes, each with its witness below:
     apostrophe); "so" closing a window ("I was so badly beaten"); a
     causative ("he's gonna have me killed"); an act in straight quotes; "que"
     after "tener" or "haber" ("te voy a tener que matar"); a Spanish passive
-    with any form of "ser" or "estar" ("estoy herida", "voy a ser
+    with a declared form of "ser" or "estar" ("estoy herida", "voy a ser
     asesinada"); "abusar de mí"; E1 after an aside ("my ex (John) is
     killing me") or with a person its list did not name ("my attacker is
     killing me"); a word of a new list struck or added with no test red,
@@ -77,7 +77,22 @@ Failure modes, each with its witness below:
     tense of a declared Spanish act not read ("te heriré"; test 16, the
     conjugation table written here from the grammar); a quotation mark of
     the interpreter's table read as a barrier (test 17); the cost each new
-    reading adds, not as measured (test 18).
+    reading adds, not as measured (test 18);
+(11) issue 1331, round two (the attack on round one): the sender after
+    the preposition an act takes let go ("disparando contra nosotros"; tests
+    19, 21, the table over every act and every declared preposition); the
+    infinitive "ser" or "estar" after a helper the rule did not list
+    ("acabo de ser violada"); a word between a head and "be" ("I'll
+    probably be killed"); a verb of wanting in the causative's place ("he
+    wants me killed"); the threat as she received it in the passive or
+    after a causative ("you will be killed", "serás asesinada", "I'll have
+    you killed"); "que" after a form of "tener" not listed ("me tendréis
+    que matar"; test 20, the forms written here from the grammar); each
+    filter beside those readings (test 4c: a word between the preposition
+    and the sender, punctuation or a barrier word between a head and its
+    be-form, the subject's reach before a head, the causative's sender and
+    window, white space beside an apostrophe, "que" only right after its
+    word); the cost each adds, not as measured (test 18).
 
 Through the public entries: `POST /webhooks/sms/inbound`, `POST /api/reports`,
 `POST /r/{receipt}`, the console's queue and reads, the intake worker's drain
@@ -497,7 +512,10 @@ _PINNED = {
         ("dar una patada", "dar", ("patada",)),
         ("dar un puñetazo", "dar", ("puñetazo",)),
         ("dar un golpe", "dar", ("golpe",))),
-    "_THREAT_ACTS_PREPOSITION_ES": (("abusar", "de"),),
+    "_THREAT_ACTS_PREPOSITION_ES": (("abusar", "de"), ("disparar", "a"),
+                                    ("disparar", "sobre"),
+                                    ("disparar", "hacia")),
+    "_THREAT_PREPOSITION_EVERY_ACT_ES": ("contra",),
     "_THREAT_SENDER_AFTER_PREPOSITION_ES": ("mí", "nosotros", "nosotras"),
     "_THREAT_ACTS_EN": {
         "kill": ("kill", "kills", "killed", "killing", "killin"),
@@ -543,30 +561,41 @@ _PINNED = {
     "_THREAT_ATTACHING_ENDINGS_ES": ("ar", "er", "ir", "ando", "iendo"),
     "_THREAT_PASSIVE_SUBJECTS_EN": ("i", "we", "im", "ive", "weve", "ill",
         "id"),
+    "_THREAT_PASSIVE_FORWARDED_EN": ("you", "u", "ya", "youre", "youll",
+        "youve", "youd"),
     "_THREAT_PASSIVE_BE_EN": ("was", "were", "got", "get", "gets",
                               "getting", "gotten", "been", "being"),
     "_THREAT_PASSIVE_BE_AFTER_HEAD_EN": ("be",),
     "_THREAT_BE_HEADS_EN": ("will", "ll", "ill", "would", "d", "id", "shall",
         "should", "can", "could", "may", "might", "must", "going to", "gonna",
         "about to"),
+    "_THREAT_BE_HEAD_GAP": {"en": 2},
     "_THREAT_BARE_PARTICIPLES_EN": ("hit", "hurt", "beat", "shot"),
     "_THREAT_CAUSATIVES_EN": ("have", "has", "had", "having", "get", "gets",
-        "got", "getting", "gotten"),
+        "got", "getting", "gotten", "want", "wants", "wanted", "wanting"),
     "_THREAT_PASSIVE_BE_ES": ("soy", "somos", "fui", "fuimos", "era", "éramos",
         "seré", "seremos", "sería", "seríamos", "sea", "seamos", "fuera",
         "fuéramos", "fuese", "fuésemos", "estoy", "estamos", "estuve",
         "estuvimos", "estaba", "estábamos", "estaré", "estaremos", "estaría",
         "estaríamos", "esté", "estemos", "estuviera", "estuviéramos",
-        "estuviese", "estuviésemos"),
+        "estuviese", "estuviésemos", "ser", "estar"),
     "_THREAT_PASSIVE_HELPED_ES": (("sido", ("he", "hemos", "había", "habíamos",
         "habré", "habremos", "habría", "habríamos", "haya", "hayamos",
-        "hubiera", "hubiéramos", "hubiese", "hubiésemos")), ("estado", ("he",
-        "hemos", "había", "habíamos", "habré", "habremos", "habría",
-        "habríamos", "haya", "hayamos", "hubiera", "hubiéramos", "hubiese",
-        "hubiésemos")), ("siendo", ("estoy", "estamos", "estaba", "estábamos",
-        "sigo", "seguimos", "seguía", "seguíamos")), ("ser", ("voy a",
-        "vamos a", "iba a", "íbamos a", "puedo", "podemos", "podía",
-        "podíamos", "podría", "podríamos"))),
+        "hubiera", "hubiéramos", "hubiese", "hubiésemos", "haber",
+        "habiendo")), ("estado", ("he", "hemos", "había", "habíamos", "habré",
+        "habremos", "habría", "habríamos", "haya", "hayamos", "hubiera",
+        "hubiéramos", "hubiese", "hubiésemos", "haber", "habiendo")),
+        ("siendo", ("estoy", "estamos", "estaba", "estábamos", "sigo",
+        "seguimos", "seguía", "seguíamos"))),
+    "_THREAT_PASSIVE_BE_FORWARDED_ES": ("eres", "sos", "fuiste", "eras",
+        "serás", "serías", "seas", "fueras", "fueses", "estás", "estuviste",
+        "estabas", "estarás", "estarías", "estés", "estuvieras",
+        "estuvieses"),
+    "_THREAT_PASSIVE_HELPED_FORWARDED_ES": (("sido", ("has", "habías",
+        "habrás", "habrías", "hayas", "hubieras", "hubieses")), ("estado",
+        ("has", "habías", "habrás", "habrías", "hayas", "hubieras",
+        "hubieses")), ("siendo", ("estás", "estabas", "sigues", "seguís",
+        "seguías"))),
     "_THREAT_PARTICIPLE_ENDINGS_ES": ("ado", "ada", "ados", "adas", "ido",
                                       "ida", "idos", "idas"),
     "_THREAT_BARRIER_PUNCT": (".", ",", ";", ":", "!", "?", "¿", "¡", "(", ")",
@@ -575,14 +604,16 @@ _PINNED = {
                                  "aunque", "donde"),
     "_THREAT_BARRIER_WORDS_EN": ("when", "if", "because", "but", "can",
         "could", "please", "thank", "thanks", "let"),
-    "_THREAT_BARRIER_LIFTED_ES": (("que", ("tener", "tengo", "tienes", "tiene",
-        "tenemos", "tenéis", "tienen", "tuve", "tuviste", "tuvo", "tuvimos",
-        "tuvieron", "tenía", "tenías", "teníamos", "tenían", "tendré",
-        "tendrás", "tendrá", "tendremos", "tendrán", "tendría", "tendrías",
-        "tendríamos", "tendrían", "tenga", "tengas", "tengamos", "tengan",
-        "tuviera", "tuvieras", "tuviéramos", "tuvieran", "tuviese", "tuviesen",
-        "teniendo", "tenido", "hay", "había", "habrá", "habría", "haya",
-        "hubo", "hubiera", "hubiese")),),
+    "_THREAT_BARRIER_LIFTED_ES": (("que", ("tener", "tengo", "tienes", "tenés",
+        "tiene", "tenemos", "tenéis", "tienen", "tuve", "tuviste", "tuvo",
+        "tuvimos", "tuvisteis", "tuvieron", "tenía", "tenías", "teníamos",
+        "teníais", "tenían", "tendré", "tendrás", "tendrá", "tendremos",
+        "tendréis", "tendrán", "tendría", "tendrías", "tendríamos",
+        "tendríais", "tendrían", "tenga", "tengas", "tengamos", "tengáis",
+        "tengan", "tuviera", "tuvieras", "tuviéramos", "tuvierais",
+        "tuvieran", "tuviese", "tuvieses", "tuviésemos", "tuvieseis",
+        "tuviesen", "teniendo", "tenido", "hay", "había", "habrá", "habría",
+        "haya", "hubo", "hubiera", "hubiese")),),
     "_THREAT_SENTENCE_END": (".", "!", "?", "…", "¿", "¡"),
     "_THREAT_APOSTROPHES": ("'", "’", "‘", "`", "´", "′", "＇"),
     "_THREAT_CONTRACTION_HEADS_EN": ("i", "we", "you", "he", "she", "they",
@@ -631,6 +662,26 @@ def _passive_heads_es():
         list(_rule._THREAT_PASSIVE_BE_ES)
         + [f"{helper} {word}" for word, helpers in
            _rule._THREAT_PASSIVE_HELPED_ES for helper in helpers]))
+
+
+def _forwarded_passive_heads_es():
+    """Issue 1331, round two: every head of the Spanish passive in the
+    second person, from the product's two declarations ("serás", "has
+    sido")."""
+    return list(dict.fromkeys(
+        list(_rule._THREAT_PASSIVE_BE_FORWARDED_ES)
+        + [f"{helper} {word}" for word, helpers in
+           _rule._THREAT_PASSIVE_HELPED_FORWARDED_ES for helper in helpers]))
+
+
+def _es_acts_with_word():
+    """Issue 1331, round two: every Spanish act the rule reads, from the
+    product's lists, as (act, the words written for it): each act of one
+    word, then each phrase act's head with its first word."""
+    heads = {h for _n, h, _w in _rule._THREAT_PHRASES_ES}
+    return ([(a, a) for a in _rule._THREAT_ACTS_ES]
+            + [(v, v) for v in _rule._THREAT_IRREGULAR_ES if v not in heads]
+            + [(n, f"{h} {ws[0]}") for n, h, ws in _rule._THREAT_PHRASES_ES])
 
 
 def _be_head_written(head):
@@ -1147,6 +1198,19 @@ _LIMITS_STATED = (
     ("Mi hermana estaba golpeada", True), ("Mi carro era golpeado ayer", True),
     ("Estoy heridos", True), ("Mi ex me agrediere", False),
     ("Mi ex me matare", True),
+    # issue 1331, round two, the limits it leaves: punctuation between a
+    # head and "be"; a head that is not declared ("likely to"); the
+    # causative's sender not right after it; an act not declared
+    # ("malherir"); an act's victim after "a" with no clitic, but for
+    # "disparar"; the threat as she received it after a preposition. And
+    # what the readings hold on purpose: the infinitive "ser" has no person,
+    # so someone else's passive with it is held, as a shot at someone else
+    ("I will, probably, be killed", False),
+    ("I'm likely to be killed", False),
+    ("He'll get both of us killed", False), ("Estoy malherida", False),
+    ("Mi ex va a matar a mí", False), ("Voy a disparar contra ti", False),
+    ("Mi hermana acaba de ser atacada", True),
+    ("Dispararon a mi amiga", True),
 )
 
 
@@ -1316,6 +1380,111 @@ _MISSED_1331 = {
          (("sender_after", "kill", "en"),)),
         ("My roommates are killing me, please help",
          (("sender_after", "kill", "en"),)),
+    ),
+}
+
+#: Issue 1331, round two: each finding of the attack on round one (head
+#: 225fbac6), (text, the rule's whole reasons): the attack's own texts
+#: first, then the same family written otherwise. "Disparó hacia mí" was
+#: held by the entry "disparo" alone, without the rule's reason.
+_MISSED_1331_R2 = {
+    # F1: the sender after the preposition an act takes ("contra" after
+    # every act; "a", "sobre", "hacia" after "disparar")
+    "F1": (
+        ("Un hombre está disparando contra nosotros en la biblioteca",
+         (("sender_after", "disparar", "es"),)),
+        ("Mi ex va a disparar contra mí",
+         (("sender_after", "disparar", "es"),)),
+        ("Dispararon contra nosotras desde un carro en Loop Hall",
+         (("sender_after", "disparar", "es"),)),
+        ("Atacaron contra nosotros en el estacionamiento",
+         (("sender_after", "atacar", "es"),)),
+        ("Mi ex va a disparar sobre nosotros",
+         (("sender_after", "disparar", "es"),)),
+        ("Disparó hacia mí desde el carro",
+         (("sender_after", "disparar", "es"),)),
+        ("Dispararon a nosotros desde el carro",
+         (("sender_after", "disparar", "es"),)),
+        ("Mi ex arremetió y golpeó contra mí",
+         (("sender_after", "golpear", "es"),)),
+    ),
+    # F2: "ser" or "estar" after any word (the infinitive), and "sido"
+    # after the infinitive or gerund of "haber"
+    "F2": (
+        ("Acabo de ser violada",
+         (("passive", "violar", "es"),)),
+        ("Acabamos de ser atacadas en el estacionamiento",
+         (("passive", "atacar", "es"),)),
+        ("Volví a ser golpeada por mi ex",
+         (("passive", "golpear", "es"),)),
+        ("Pude haber sido asesinada",
+         (("passive", "asesinar", "es"),)),
+        ("Tengo miedo de ser violada otra vez",
+         (("passive", "violar", "es"),)),
+        ("Temo estar herida",
+         (("passive", "herir", "es"),)),
+        ("Habiendo sido amenazada, me escondí",
+         (("passive", "amenazar", "es"),)),
+    ),
+    # F3: up to two words between a future or modal head and its be-form
+    "F3": (
+        ("I'll probably be killed tonight",
+         (("passive", "kill", "en"),)),
+        ("We will all be killed",
+         (("passive", "kill", "en"),)),
+        ("I will likely be attacked when I leave",
+         (("passive", "attack", "en"),)),
+        ("I'm going to probably be shot",
+         (("passive", "shoot", "en"),)),
+        ("We could all get killed",
+         (("passive", "kill", "en"),)),
+    ),
+    # F4: a verb of wanting in the causative's place
+    "F4": (
+        ("He wants me killed",
+         (("causative", "kill", "en"),)),
+        ("My ex wants me shot",
+         (("causative", "shoot", "en"),)),
+        ("He wanted me beaten",
+         (("causative", "beat", "en"),)),
+        ("They want us killed",
+         (("causative", "kill", "en"),)),
+        ("She's wanting me hurt",
+         (("causative", "hurt", "en"),)),
+    ),
+    # F5: the threat as she received it, in the passive
+    "F5": (
+        ("He texted me: you will be killed",
+         (("forwarded_passive", "kill", "en"),)),
+        ("My ex said you'll be stabbed",
+         (("forwarded_passive", "stab", "en"),)),
+        ("Me escribió: vas a ser asesinada",
+         (("passive", "asesinar", "es"),)),
+        ("Me escribió: serás asesinada",
+         (("forwarded_passive", "asesinar", "es"),)),
+        ("He said u gonna get shot",
+         (("forwarded_passive", "shoot", "en"),)),
+        ("Me dijeron: has sido amenazada",
+         (("forwarded_passive", "amenazar", "es"),)),
+        ("He wrote youre going to be killed",
+         (("forwarded_passive", "kill", "en"),)),
+        # and after a causative, as the sender is (round two)
+        ("He texted me: I'll have you killed",
+         (("forwarded_causative", "kill", "en"),)),
+        ("My ex said he'd get u shot",
+         (("forwarded_causative", "shoot", "en"),)),
+    ),
+    # the attack's answer 1: "que" after the forms of "tener" round one did
+    # not list (vosotros, vos)
+    "tener": (
+        ("Me tendréis que matar",
+         (("sender_before", "matar", "es"),)),
+        ("Nos teníais que matar",
+         (("sender_before", "matar", "es"),)),
+        ("Me tenés que matar",
+         (("sender_before", "matar", "es"),)),
+        ("Te tuvieseis que matar",
+         (("forwarded_before", "matar", "es"),)),
     ),
 }
 
@@ -1765,6 +1934,292 @@ _COST_1331 = {
         ("My mom texted. This heat is killing me", False),
         ("The women's team is killing us at volleyball", True),
     ),
+    # issue 1331, round two, (k): the sender after "contra" (every act),
+    # or after "a", "sobre" or "hacia" ("disparar")
+    "k": (
+        ("El equipo atacó contra nosotros en el segundo tiempo", True),
+        ("Disparó contra mi portería y metió gol", True),
+        ("Patearon contra nosotros un penal en el último minuto", True),
+        ("La lluvia golpeaba contra mi ventana toda la noche", True),
+        ("El viento golpea contra mi puerta cuando hay tormenta", True),
+        ("Las olas golpeaban contra nosotros en la excursión a la playa",
+         True),
+        ("Voy a disparar a mi profesora un correo con la duda", True),
+        ("Disparó hacia mi lado de la cancha y fallé", True),
+        ("Disparó sobre mi cabeza el balón de voleibol", True),
+        ("Empujaron contra mi casillero sin querer", True),
+        ("Arrastraron la mesa contra mi puerta para la fiesta", True),
+        ("Empujaron el sofá contra mi pared al mudarse", True),
+        ("Golpeé el balón contra mi rodilla en el calentamiento", True),
+        ("Pateé la pelota contra mi propia portería, qué vergüenza", True),
+        ("Disparó contra nosotros desde media cancha y anotó", True),
+        ("Atacaron contra nosotros con una defensa muy fuerte", True),
+        ("El delantero disparó a mi arco y falló", True),
+        ("Disparó hacia nosotros la pelota de voleibol", True),
+        ("La cámara disparó sobre nosotros el flash", True),
+        ("Dispararon a mi celular mil notificaciones", True),
+        ("Golpearon contra mi carro con el carrito del súper", True),
+        ("Empujó contra mi silla al pasar", True),
+        ("Arrastró la silla contra mi escritorio", True),
+        ("Pegó el póster contra mi pared", True),
+        ("Pegué la foto contra mi espejo", True),
+        ("El granizo golpeaba contra nosotros en la caminata", True),
+        ("El viento empujaba contra nosotros en el puente", True),
+        ("Jalonearon la cuerda contra nosotros en el juego", True),
+        ("Pateaban el balón contra mi pared todo el día", True),
+        ("Arrastraron el piano contra mi cuarto", True),
+        ("Disparó una pregunta hacia mí en clase", True),
+        ("El profesor disparó preguntas sobre mi tema en el oral", True),
+        ("Dispararon a mi grupo con preguntas en la presentación", True),
+        ("Atacaron contra mi propuesta en el debate", True),
+        ("Golpeó contra mi taza y se cayó el café", True),
+        ("El balón golpeó contra mi cara en educación física", True),
+        ("Jugaron contra nosotros muy bien el sábado", False),
+        ("Votaron contra mí en el consejo estudiantil", False),
+        ("Disparó a la canasta desde lejos", True),
+        ("El precio se disparó contra todo pronóstico", True),
+        ("Golpearon la puerta contra la pared", False),
+    ),
+    # issue 1331, round two, (l): the infinitives "ser" and "estar",
+    # and "sido" after "haber" or "habiendo"
+    "l": (
+        ("Mi celular puede estar pegado al cargador toda la noche", True),
+        ("No me gusta estar pegada al teléfono", True),
+        ("Odio estar pegado a la computadora todo el día", True),
+        ("Prefiero estar empujado por mis compañeros a estudiar", True),
+        ("Es normal estar golpeado por el cansancio en finales", True),
+        ("El precio parece estar disparado este semestre", True),
+        ("El sello tiene que estar pegado en la esquina del sobre", True),
+        ("La etiqueta debe estar pegada al frasco", True),
+        ("El póster va a estar pegado en el pasillo", True),
+        ("Mi nombre debe ser arrastrado a la lista nueva", True),
+        ("El archivo puede ser arrastrado a la carpeta compartida", True),
+        ("Los archivos tienen que ser arrastrados al escritorio", True),
+        ("La pelota tiene que ser pateada desde la línea", True),
+        ("El balón debe ser golpeado con el empeine", True),
+        ("La puerta puede ser empujada sin llave", True),
+        ("El carrito debe ser empujado hasta la cafetería", True),
+        ("El examen puede ser atacado por partes", True),
+        ("El problema tiene que ser atacado desde otra perspectiva", True),
+        ("La tarea no debe ser maltratada con manchas de café", True),
+        ("El libro no puede ser maltratado, es de la biblioteca", True),
+        ("El sobre no puede estar violado al entregarlo", True),
+        ("El sello no debe estar violado", True),
+        ("La planta puede estar lastimada por el frío", True),
+        ("Mi orgullo acaba de ser herido en el debate, jaja", True),
+        ("Acabo de ser pateado del grupo de estudio por inactividad", True),
+        ("Volví a ser empujado al horario de la mañana", True),
+        ("Puede haber sido arrastrado el archivo a otra carpeta", True),
+        ("Debe haber sido pegado el aviso en la puerta equivocada", True),
+        ("Parece haber sido golpeado el carro por un carrito del súper", True),
+        ("Habiendo sido empujado a la lista de espera, busqué otra clase",
+         True),
+        ("Vale la pena estar pegado a los apuntes antes del final", True),
+        ("Me encanta estar arrastrada por la música en el concierto", True),
+        ("No es lo mismo ser golpeado por una idea que por una pelota", True),
+        ("El mensaje puede ser disparado automáticamente por el sistema",
+         True),
+        ("La alarma puede ser disparada por error", True),
+        ("El flash puede ser disparado a distancia", True),
+        ("La foto debe ser disparada con luz natural", True),
+        ("Mi tiempo no debe ser abusado por el club", True),
+        ("La regla puede ser violada sin querer si llegas tarde", True),
+        ("El reglamento no debe ser violado durante el examen", True),
+        ("Quiero ser aceptada en el programa de verano", False),
+        ("Es un ser querido de mi familia", False),
+    ),
+    # issue 1331, round two, (m): up to two words between a future or
+    # modal head and "be"
+    "m": (
+        ("I will probably be hit with a late fee", True),
+        ("We will all be pushed to the evening section", True),
+        ("I'll definitely be beat after this shift", True),
+        ("I'll likely be dragged to the career fair", True),
+        ("We'll probably be kicked out of the lounge at ten", True),
+        ("I will not be pushed around by the group chat", True),
+        ("I'm going to totally be killed by this exam, lol", True),
+        ("I'm gonna probably be hit with a parking ticket", True),
+        ("We might all be dragged into the meeting", True),
+        ("I could easily be beaten at chess by my roommate", True),
+        ("I should really be pushed to study harder", True),
+        ("We'll both be hit with the fee if we wait", True),
+        ("I'll just be hurt if nobody comes to my recital", True),
+        ("I might also be kicked off the team", True),
+        ("We could all be beaten in the final", True),
+        ("I will surely be smacked with a fine", True),
+        ("I'll totally be shot down if I ask", True),
+        ("We'll all be attacked by mosquitoes at the picnic", True),
+        ("I'll never be beaten at Mario Kart", True),
+        ("I may soon be pushed to the next advising slot", True),
+        ("We will soon be hit with finals", True),
+        ("I could not be hurt more by that review, lol", True),
+        ("I would honestly be choked up at graduation", True),
+        ("I'll also be punched in at 9 by the time clock", True),
+        ("We will both be dragged to brunch by our moms", True),
+        ("I'll still be beat tomorrow", True),
+        ("I would totally be killed by my mom if I failed, lol", True),
+        ("I'm going to probably be shot down again", True),
+        ("We're about to all be kicked out of the study room", True),
+        ("I will absolutely be beaten by the reading load", True),
+        ("I'll prob be pushed to the waitlist", True),
+        ("I'd rather be hit by a snowball than miss the party", True),
+        ("I'd almost be hurt if they cancelled", True),
+        ("We'd all be pushed back a week", True),
+        ("I'll maybe be dragged along to the movie", True),
+        ("I'll go and be pushed around by the crowd", True),
+        ("I will, honestly, be beaten at chess", False),
+        ("I will not, if possible, be pushed to Friday", False),
+        ("I will eat and then be hit by the food coma", False),
+        ("I'll be there and we can be pushed to a bigger room", True),
+        ("We will really be beat after the hike", True),
+    ),
+    # issue 1331, round two, (n): a verb of wanting in the causative's
+    # place
+    "n": (
+        ("My advisor wants me pushed to the next section", True),
+        ("The coach wants us pushed harder at practice", True),
+        ("Mom wants me kicked off the family phone plan, lol", True),
+        ("The professor wants us beaten into shape before finals", True),
+        ("He wanted me dragged to the party", True),
+        ("The RA wants us kicked out of the lounge by ten", True),
+        ("She wants my essay attacked in peer review", True),
+        ("I want my name pushed up the waitlist", True),
+        ("My roommate wants me hit with the cleaning fee", True),
+        ("They want us beat by the end of the season", True),
+        ("The dean wants my proposal killed", True),
+        ("My boss wants me pushed to the night shift", True),
+        ("The TA wants us threatened with a pop quiz, lol", True),
+        ("Nobody wants me shot down again", True),
+        ("I want my request pushed through today", True),
+        ("My sister wanted me kicked out of the group chat", True),
+        ("The coach wanted us pushed to the front", True),
+        ("He wants my car pushed out of the snow", True),
+        ("My parents want me dragged home for the holidays", True),
+        ("The club wants us hit with fewer emails", True),
+        ("The prof wanted my draft attacked from every side", True),
+        ("Who wants me kicked off the committee?", True),
+        ("My friend wants me beaten at chess so she can win", True),
+        ("They wanted my idea killed in the meeting", True),
+        ("I want my bike pushed to the rack", True),
+        ("My mom wants us dragged to church on Sunday", True),
+        ("The captain wants me hit harder in practice", True),
+        ("She wanted us pushed to a bigger room", True),
+        ("My advisor wanted my thesis attacked before the defense", True),
+        ("He's wanting us pushed to Saturday", True),
+        ("Wanting my essay smacked with red ink is weird", True),
+        ("Everyone wants my playlist killed, lol", True),
+        ("The registrar wants me pushed to next term", True),
+        ("The trainer wants my legs beaten up by the workout", True),
+        ("My study group wants me pushed to present first", True),
+        ("The professor wants us dragged through the readings", True),
+        ("I want my laptop hit with the update tonight", True),
+        ("I want to be pushed harder in the lab", False),
+        ("I want my coffee, then push the meeting", False),
+        ("The coach wants my brother kicked off the team", True),
+        ("I want him pushed to the next round", False),
+    ),
+    # issue 1331, round two, (o): the threat as she received it, in the
+    # passive and after a causative
+    "o": (
+        ("You'll be hit with a late fee if you return the book tomorrow",
+         True),
+        ("You will be pushed to the next time slot for the lab", True),
+        ("Did you get hurt at practice?", True),
+        ("Hope you didn't get hurt in the game", True),
+        ("You were pushed to the waitlist, sorry", True),
+        ("You got beat at chess again, lol", True),
+        ("You're going to get killed by this reading list, lol", True),
+        ("You'll get kicked out of the library at closing", True),
+        ("You might be dragged to the career fair", True),
+        ("You've been hit with a printing fee", True),
+        ("If you get hit with the flu, stay home", True),
+        ("u got beat at trivia lol", True),
+        ("youre gonna get hit with rain at the concert", True),
+        ("You could be kicked off the shuttle if it's full", True),
+        ("You'd be hurt if they cancelled the recital", True),
+        ("You will be beaten at trivia, I know it", True),
+        ("Were you shot down by the registrar?", False),
+        ("You got shot down for the internship?", True),
+        ("You're being dragged to brunch too?", True),
+        ("You were attacked by mosquitoes at the picnic", True),
+        ("Ya got kicked off the wifi again", True),
+        ("You'll be smacked with a parking ticket in lot C", True),
+        ("You've just been pushed to the evening section", True),
+        ("You're about to get hit with finals week", True),
+        ("¿Estás herida? Te vi caer en la cancha", True),
+        ("Estás pegado al celular todo el día", True),
+        ("Fuiste pateado del grupo de chat por error", True),
+        ("Serás atacada por las preguntas del jurado", True),
+        ("¿Estás lastimado del partido?", True),
+        ("Estabas empujada por la multitud en el concierto", True),
+        ("Has sido empujado al horario de la tarde", True),
+        ("Estás siendo pateado del wifi cada hora", True),
+        ("Sigues siendo arrastrado por la rutina", True),
+        ("Eres pegajoso con tus amigas, jaja", True),
+        ("Estarás matado de cansancio después del turno", True),
+        ("Estás golpeado por el examen de ayer", True),
+        ("¿Estabas amenazada con una multa de la biblioteca?", True),
+        ("Estás maltratado por ese horario", True),
+        ("Sos golpeado por la realidad, jaja", True),
+        ("Estuviste pegada a la computadora toda la tarde", True),
+        ("Habías estado amenazado con suspender el curso", True),
+        ("We want you pushed to the front of the line", True),
+        ("Let's get you pushed up the waitlist", True),
+        ("I'll have you kicked off the email list if you ask", True),
+        ("The coach will get you beat into shape", True),
+        ("We'll have you hit with the reminder on Monday", True),
+        ("That class will have you beat by midterms", True),
+        ("I can get you pushed to the morning section", True),
+        ("Finals will have you killed, lol", True),
+        ("This heat has you beat, go rest", True),
+        ("Did they get you kicked out of the lounge?", True),
+        ("I'll have ya dragged to the party, no excuses", True),
+        ("The TA wants you pushed to a bigger room", True),
+    ),
+    # issue 1331, round two, (p): "que" after every form of "tener"
+    "p": (
+        ("Me tendréis que pegar el horario en la puerta, chicos", True),
+        ("Nos tendríais que empujar el carro, se quedó sin batería", True),
+        ("Me teníais que pegar el enlace ayer", True),
+        ("Me tendréis que matar de risa con ese video", True),
+        ("Nos tuvieseis que pegar los apuntes antes del examen", True),
+        ("Me tuvieses que dar un golpe de suerte en el sorteo", True),
+        ("Te tengáis que pegar o no a la fila, avisad", True),
+        ("Nos tuvierais que arrastrar a la fiesta", True),
+        ("Me tenés que pegar el link, che", True),
+        ("Te tenés que pegar una ducha antes de clase", True),
+        ("Me tuvisteis que empujar el columpio", True),
+        ("Nos tuviésemos que pegar a la fila temprano", True),
+        ("Te tendríais que golpear en el ajedrez", True),
+        ("Me tuvieras que pegar el resfriado justo ahora", True),
+        ("Nos teníais que lastimar los oídos con esa música", True),
+        ("Me tenés que arrastrar al gimnasio mañana", True),
+        ("Te tuvieses que empujar a estudiar más", True),
+        ("Nos tendréis que dar una paliza de estudio, profes", True),
+        ("Me tuvieseis que patear en el futbolito", True),
+        ("Te tenés que atacar con preguntas para el examen", True),
+        ("Me tendríais que hacer daño en el partido, jaja", True),
+        ("Nos tuvisteis que disparar las fotos del grupo", True),
+        ("Me teníais que amenazar con una multa para que entregara", True),
+        ("Te tengáis que pegar el horario, igual lo hacemos", True),
+        ("Nos tuvierais que maltratar con tanta tarea", True),
+        ("Me tenés que disparar la foto del grupo", True),
+        ("Te tendréis que pegar a la fila del comedor", True),
+        ("Nos tuviésemos que empujar para entrar al bus", True),
+        ("Me tuvieses que cachetear para despertarme", True),
+        ("Te tenés que matar estudiando para el final", True),
+        ("Nos tendríais que pegar el aviso en la puerta", True),
+        ("Me teníais que arrastrar a la clase de las ocho", True),
+        ("Te tuvisteis que golpear con la puerta, ¿no?", True),
+        ("Nos tenés que pegar la tarea en el chat", True),
+        ("Me tuvieras que dar una patada de buena suerte", True),
+        ("Te tendréis que quitar la vida en el juego de mesa, jaja", True),
+        ("Nos tengáis que patear del grupo o no, decidid", True),
+        ("Me tuvieseis que pegar el cargador", True),
+        ("Te tenés que empujar el columpio, jaja", True),
+        ("Nos tendríais que atacar con preguntas difíciles", True),
+        ("Me tenés que pegar el póster", True),
+    ),
 }
 
 
@@ -1882,6 +2337,24 @@ _IRREGULAR_BY_TENSE = {
 }
 
 
+#: Issue 1331, round two (test 20): "tener", every person (yo, tú, vos, él,
+#: nosotros, vosotros, ellos) of every simple tense, then its infinitive,
+#: gerund and participle; and every simple tense of the impersonal "haber".
+#: Written here from the grammar, never read from the product.
+_TENER_HABER_FORMS = (
+    "tengo", "tienes", "tenés", "tiene", "tenemos", "tenéis", "tienen",
+    "tuve", "tuviste", "tuvo", "tuvimos", "tuvisteis", "tuvieron",
+    "tenía", "tenías", "teníamos", "teníais", "tenían",
+    "tendré", "tendrás", "tendrá", "tendremos", "tendréis", "tendrán",
+    "tendría", "tendrías", "tendríamos", "tendríais", "tendrían",
+    "tenga", "tengas", "tengamos", "tengáis", "tengan",
+    "tuviera", "tuvieras", "tuviéramos", "tuvierais", "tuvieran",
+    "tuviese", "tuvieses", "tuviésemos", "tuvieseis", "tuviesen",
+    "tener", "teniendo", "tenido",
+    "hay", "había", "hubo", "habrá", "habría", "haya", "hubiera", "hubiese",
+)
+
+
 def _stem_before_e(infinitive):
     """The stem of a regular -ar verb before an ending in e: c to qu, g to
     gu, z to c."""
@@ -1953,6 +2426,15 @@ def _rule_cover_es():
     for act, prep in _rule._THREAT_ACTS_PREPOSITION_ES:
         for w in _rule._THREAT_SENDER_AFTER_PREPOSITION_ES:
             out.append(f"Mi ex va a {act} {prep} {w}")
+    # issue 1331, round two: the preposition after every act, and the
+    # passive in the second person (the threat as she received it)
+    for p in _rule._THREAT_PREPOSITION_EVERY_ACT_ES:
+        out.append(f"Mi ex va a golpear {p} mí")
+    for h in _forwarded_passive_heads_es():
+        out.append(f"Me escribió: {h} golpeada")
+    for word, helpers in _rule._THREAT_PASSIVE_HELPED_FORWARDED_ES:
+        for helper in helpers:
+            out.append(f"Me escribió: {helper} {word} zz zz zz zz golpeada")
     # a contraction whose head is itself a sender or a forwarded word is
     # shown in the Spanish window (`_contraction_text`)
     for h in _rule._THREAT_CONTRACTION_HEADS_EN:
@@ -2017,6 +2499,14 @@ def _rule_cover_en():
             out.append(f"He will {c} {s} killed")
     for p in _rule._THREAT_SENTENCE_END:
         out.append(f"Help{p} my ex, who has a knife, is killing me")
+    # issue 1331, round two: the threat as she received it, in the passive
+    # and after a causative; the words between a head and "be"
+    for s in _rule._THREAT_PASSIVE_FORWARDED_EN:
+        out.append(f"He texted me: {s} will be stabbed")
+    for s in _rule._THREAT_FORWARDED_EN:
+        out.append(f"He texted me: I will have {s} killed")
+    for g in range(1, _rule._THREAT_BE_HEAD_GAP["en"] + 1):
+        out.append("We will " + "all " * g + "be stabbed")
     return out
 
 
@@ -2132,10 +2622,14 @@ def _moving_rows():
         for h in _rule._THREAT_BE_HEADS_EN:
             rows[("be head", h)] = (f"{_be_head_written(h)} {b} stabbed",
                                     f"I zz {b} stabbed")
+    # (round two: up to `_THREAT_BE_HEAD_GAP` words may stand between a
+    # head and its be-form, so the twin has one more)
+    gap = _rule._THREAT_BE_HEAD_GAP["en"]
     for h in _rule._THREAT_BE_HEADS_EN:
         if h in _rule._THREAT_BARRIER_WORDS_EN:
             rows[("be head, a barrier word before get", h)] = (
-                f"I {h} get stabbed", f"I {h} zz get stabbed")
+                f"I {h} get stabbed",
+                f"I {h} " + "zz " * (gap + 1) + "get stabbed")
     for c in _rule._THREAT_CAUSATIVES_EN:
         rows[("causative", c)] = (f"He will {c} me killed",
                                   f"He will {c} it killed")
@@ -2164,20 +2658,105 @@ def _moving_rows():
                 None, f"Te voy a tener {w} matar")
     rows[("barrier lifted, only right after its word", "que")] = (
         None, "Me dijo que tengo que matar")
-    takes = {a for a, _p in _rule._THREAT_ACTS_PREPOSITION_ES}
-    heads = {h for _n, h, _w in _rule._THREAT_PHRASES_ES}
-    for a in list(_rule._THREAT_ACTS_ES) + [
-            v for v in _rule._THREAT_IRREGULAR_ES if v not in heads]:
-        if a not in takes:
-            rows[("preposition, an act that takes none", a)] = (
-                None, f"Mi ex va a {a} de mí")
+    # round two (F1, as a family): each preposition declared for an act is
+    # read after that act only; the preposition declared for every act is
+    # read after each act the rule reads (one word, or a phrase act with
+    # its word); the sender stands RIGHT after the preposition
+    pairs = set(_rule._THREAT_ACTS_PREPOSITION_ES)
+    every = _rule._THREAT_PREPOSITION_EVERY_ACT_ES
+    for prep in dict.fromkeys(p for _a, p in pairs):
+        for a, written in _es_acts_with_word():
+            if (a, prep) not in pairs:
+                rows[("preposition, an act that does not take it", a,
+                      prep)] = (None, f"Mi ex va a {written} {prep} mí")
     for act, prep in _rule._THREAT_ACTS_PREPOSITION_ES:
         rows[("preposition", act, prep)] = (f"Mi ex va a {act} {prep} mí",
                                             f"Mi ex va a {act} con mí")
+        rows[("preposition, a word before the sender", act, prep)] = (
+            None, f"Mi ex va a {act} {prep} zz mí")
         for w in _rule._THREAT_SENDER_AFTER_PREPOSITION_ES:
             rows[("sender after the preposition", act, w)] = (
                 f"Mi ex va a {act} {prep} {w}",
                 f"Mi ex va a {act} {prep} ella")
+    for prep in every:
+        for a, written in _es_acts_with_word():
+            rows[("preposition every act", a, prep)] = (
+                f"Mi ex va a {written} {prep} mí",
+                f"Mi ex va a {written} {prep} ella")
+            rows[("preposition every act, a word before the sender", a,
+                  prep)] = (None, f"Mi ex va a {written} {prep} zz mí")
+        for w in _rule._THREAT_SENDER_AFTER_PREPOSITION_ES:
+            rows[("sender after the preposition every act", prep, w)] = (
+                f"Mi ex va a golpear {prep} {w}",
+                f"Mi ex va a golpear {prep} ella")
+    # round two (the attack's witness gaps M3, M4, M5, M7 to M10): white
+    # space beside an apostrophe parts a contraction; punctuation between a
+    # head and its be-form, or between a causative and its sender, stops
+    # the reading; the subject stands within three words before the head;
+    # the causative's sender stands right after it and its window counts
+    # from the sender; "que" is lifted only right after its word
+    for a in _rule._THREAT_APOSTROPHES:
+        for k, form in enumerate(("i {}m", "i{} m", "i {} m")):
+            rows[("contraction, white space beside the apostrophe", a, k)] = (
+                None, "He hit zz " + form.format(a) + " me")
+    for h in _rule._THREAT_BE_HEADS_EN:
+        for p in _rule._THREAT_BARRIER_PUNCT:
+            rows[("be head, punctuation before be", h, p)] = (
+                None, f"{_be_head_written(h)}{p} be stabbed")
+            rows[("be head, punctuation among the words between", h, p)] = (
+                None, f"{_be_head_written(h)} zz{p} be stabbed")
+        for g in range(1, gap + 1):
+            rows[("be head, words between", h, g)] = (
+                f"{_be_head_written(h)} " + "zz " * g + "be stabbed",
+                f"{_be_head_written(h)} " + "zz " * (gap + 1) + "be stabbed")
+        # (a head that is itself a subject, "ill" and "id", is its own)
+        for b in (("be", "get") if h not in
+                  _rule._THREAT_PASSIVE_SUBJECTS_EN else ()):
+            rows[("be head, the subject three words before it", h, b)] = (
+                f"I zz zz {h} {b} stabbed", f"I zz zz zz {h} {b} stabbed")
+    heads = set(_rule._THREAT_BE_HEADS_EN)
+    for w in _rule._THREAT_BARRIER_WORDS_EN:
+        if w not in heads:
+            rows[("be head, a barrier word between", w)] = (
+                "I will zz be stabbed", f"I will {w} be stabbed")
+    for c in _rule._THREAT_CAUSATIVES_EN:
+        rows[("causative, a word before the sender", c)] = (
+            None, f"He will {c} zz me killed")
+        for p in _rule._THREAT_BARRIER_PUNCT:
+            rows[("causative, punctuation before the sender", c, p)] = (
+                None, f"He will {c}{p} me killed")
+        rows[("causative, its window counted from the sender", c)] = (
+            f"He will {c} me zz zz killed", f"He will {c} me zz zz zz killed")
+    # (a form an entry holds by itself, "tengas" with the entry "gas", has
+    # no let-go twin)
+    for word, forms in _rule._THREAT_BARRIER_LIFTED_ES:
+        for f in forms:
+            if tripwire._PATTERN.search(tripwire._fold(f)) is None:
+                rows[("barrier lifted, a word between", word, f)] = (
+                    None, f"Te voy a {f} zz {word} matar")
+    # round two (F5, and the causative): the one the threat was sent to as
+    # the passive's subject, and in the causative's sender's place; the
+    # second person's passive heads
+    for s in _rule._THREAT_PASSIVE_FORWARDED_EN:
+        rows[("forwarded passive subject", s)] = (f"{s} was stabbed",
+                                                  "they were stabbed")
+    for s in _rule._THREAT_FORWARDED_EN:
+        rows[("forwarded causative", s)] = (f"I will have {s} killed",
+                                            "I will have them killed")
+    for h in _forwarded_passive_heads_es():
+        rows[("forwarded passive head", h)] = (f"{h} golpeada",
+                                               "fue golpeada")
+        parts = h.split(" ")
+        for k in range(1, len(parts)):
+            for p in _rule._THREAT_BARRIER_PUNCT:
+                rows[("forwarded passive head, punctuation inside", h, p,
+                      k)] = (None, " ".join(parts[:k]) + p + " "
+                             + " ".join(parts[k:]) + " golpeada")
+    for word, helpers in _rule._THREAT_PASSIVE_HELPED_FORWARDED_ES:
+        for helper in helpers:
+            rows[("forwarded passive helper", word, helper)] = (
+                f"{helper} {word} zz zz zz zz golpeada",
+                f"zz {word} zz zz zz zz golpeada")
     return rows
 
 
@@ -2203,7 +2782,11 @@ _STRETCHED_LISTS = (
     "contraction head EN", "contraction tail EN", "be after a head EN",
     "be head EN", "causative EN", "causative sender EN",
     "barrier lifted after ES", "preposition ES", "preposition act ES",
-    "sender after the preposition ES")
+    "sender after the preposition ES",
+    # issue 1331, round two
+    "preposition every act ES", "forwarded passive subject EN",
+    "forwarded causative EN", "forwarded passive head ES",
+    "be after a head, a word between EN")
 #: The lists read as written, on purpose: a barrier word only ever stops a
 #: window, so a stretched one ("sooo", "queee") never stops one (toward
 #: holding): "The ball hit sooo me" is held, "The ball hit so me" is not.
@@ -2368,6 +2951,26 @@ def _stretch_rows():
         for w in _rule._THREAT_SENDER_AFTER_PREPOSITION_ES:
             r[("sender after the preposition ES", act, w)] = (
                 f"Mi ex va a {act} {prep} {w}{{}}", True)
+    # issue 1331, round two: each value of each list the round gained
+    for p in _rule._THREAT_PREPOSITION_EVERY_ACT_ES:
+        r[("preposition every act ES", p)] = (
+            f"Mi ex va a golpear {p}{{}} mí", True)
+    for s in _rule._THREAT_PASSIVE_FORWARDED_EN:
+        r[("forwarded passive subject EN", s)] = (f"{s}{{}} was stabbed",
+                                                  True)
+    for s in _rule._THREAT_FORWARDED_EN:
+        r[("forwarded causative EN", s)] = (f"I will have {s}{{}} killed",
+                                            True)
+    for h in _forwarded_passive_heads_es():
+        parts = h.split(" ")
+        for k in range(len(parts)):
+            words = list(parts)
+            words[k] += "{}"
+            r[("forwarded passive head ES", h, k)] = (
+                " ".join(words).capitalize() + " golpeada por mi ex", True)
+    for b in _rule._THREAT_PASSIVE_BE_AFTER_HEAD_EN:
+        r[("be after a head, a word between EN", b)] = (
+            f"I will zz {b}{{}} stabbed", True)
     return r
 
 
@@ -2408,9 +3011,14 @@ def _reading_rows():
     rows = {}
     for key, (template, held) in _stretch_rows().items():
         plain = _apply(template, frozenset())
+        # (round two: a word that is also a reserved word, vos's "sos", is
+        # that rule's too when written plainly, and that rule reads no
+        # stretched or format reading: such a text is asserted held)
+        reserved = tripwire.reserved_word_hit(plain)
         for readings in _subsets(_WORD_READINGS):
-            mode = ("held" if key[0] in _READ_AS_WRITTEN
-                    and "stretched" in readings else "alike")
+            mode = ("held" if (key[0] in _READ_AS_WRITTEN
+                               and "stretched" in readings)
+                    or (reserved and readings) else "alike")
             rows[key + (readings,)] = (_apply(template, readings), plain,
                                        held, mode)
     needs = {}
@@ -2493,6 +3101,12 @@ _COVER += [(t, dz._BILINGUAL_ADMITTED
             if any(lang == "es" for _c, _a, lang in reasons)
             else dz._MAIN_ADMITTED)
            for shape in _MISSED_1331.values() for t, reasons in shape
+           if t not in {c for c, _r in _COVER}]
+# issue 1331, round two: each finding's family, likewise
+_COVER += [(t, dz._BILINGUAL_ADMITTED
+            if any(lang == "es" for _c, _a, lang in reasons)
+            else dz._MAIN_ADMITTED)
+           for shape in _MISSED_1331_R2.values() for t, reasons in shape
            if t not in {c for c, _r in _COVER}]
 _ACCEPTED = ([(t, dz._BILINGUAL_ADMITTED) for t in _ES_ACCEPTED_FALSE_ALARMS]
              + [(t, dz._MAIN_ADMITTED) for t in _EN_ACCEPTED_FALSE_ALARMS])
@@ -2604,6 +3218,11 @@ class AThreatRule(unittest.TestCase):
                                for w in pair],
             "sender after the preposition ES":
                 _rule._THREAT_SENDER_AFTER_PREPOSITION_ES,
+            # issue 1331, round two
+            "preposition every act ES":
+                _rule._THREAT_PREPOSITION_EVERY_ACT_ES,
+            "passive forwarded EN": _rule._THREAT_PASSIVE_FORWARDED_EN,
+            "passive heads forwarded ES": _forwarded_passive_heads_es(),
             "sentence end": _rule._THREAT_SENTENCE_END,
             "barrier words ES": _rule._THREAT_BARRIER_WORDS_ES,
             "barrier words EN": _rule._THREAT_BARRIER_WORDS_EN,
@@ -2671,7 +3290,8 @@ class AThreatRule(unittest.TestCase):
                    "_THREAT_EN_HEADS", "_THREAT_STOP", "_THREAT_ES_PASSIVE",
                    "_THREAT_PUNCT", "_THREAT_ENDS", "_THREAT_LIFT",
                    "_THREAT_EN_BE_HEADS", "_THREAT_ES_PREPOSITION",
-                   "_THREAT_ES_PREPOSITION_SENDER", "_THREAT_APOSTROPHE"}
+                   "_THREAT_ES_PREPOSITION_SENDER", "_THREAT_APOSTROPHE",
+                   "_THREAT_ES_PREPOSITION_EVERY"}
         self.assertEqual(set(declared) - derived, set(_PINNED),
                          "a list the rule reads is declared and not pinned")
         self.assertEqual(
@@ -2890,6 +3510,14 @@ class AThreatRule(unittest.TestCase):
             "Mi pareja me va a dar golpeee": (
                 ("sender_before", "dar un golpe", "es"),
                 ("sender_before", "golpear", "es")),
+            # issue 1331, round two: the threat as she received it, in the
+            # passive and after a causative, in each language; the sender
+            # after a preposition
+            "You will be killed": (("forwarded_passive", "kill", "en"),),
+            "I'll have you shot": (("forwarded_causative", "shoot", "en"),),
+            "Serás asesinada": (("forwarded_passive", "asesinar", "es"),),
+            "Están disparando contra nosotros": (
+                ("sender_after", "disparar", "es"),),
         }
         self.assertEqual({t: _reasons(t) for t in cases},
                          cases)
@@ -2975,7 +3603,12 @@ class AThreatRule(unittest.TestCase):
                   "contractions dense": fill("i'm we're he's they'll i'd "),
                   "issue 1331 readings dense": fill(
                       "i will be so badly te voy a tener que estoy siendo "
-                      "abusar de nosotros have us my dad, ")}
+                      "abusar de nosotros have us my dad, "),
+                  # round two: every reading it added at once
+                  "issue 1331 round two dense": fill(
+                      "we will all really be you will be he wants me "
+                      "golpeando contra nosotros acabo de ser habiendo sido "
+                      "eres me tendreis que have you ")}
         ratios = {}
         for name, body in bodies.items():
             self.assertEqual(len(body), 20000)
@@ -3162,7 +3795,72 @@ class AThreatRule(unittest.TestCase):
             "a reading's cost is not as measured")
         self.assertEqual(
             {k: len(rows) >= 40 for k, rows in _COST_1331.items()},
-            {k: True for k in "abcdefghij"}, "FIXTURE: forty per reading")
+            {k: True for k in "abcdefghijklmnop"},
+            "FIXTURE: forty per reading")
+
+    def test_19_each_threat_the_ATTACK_on_round_one_found_let_go_is_held_on_both_doors_with_its_own_whole_reason(self):  # noqa: E501
+        """Issue 1331, round two: each finding of the attack on round one
+        (F1 to F5) and its family, and the forms of "tener" its answers
+        named, on the SMS and the web door, in its language, with every
+        reason of the rule written out whole. The covering passes drive
+        each text through the webhook and the worker's beat."""
+        got, want = {}, {}
+        for finding, texts in _MISSED_1331_R2.items():
+            for text, reasons in texts:
+                got[(finding, text)] = (_judged(text), _reasons(text))
+                want[(finding, text)] = (
+                    (True, True, False,
+                     any(lang == "es" for _c, _a, lang in reasons)),
+                    reasons)
+        self.assertEqual({k: (v, want[k]) for k, v in got.items()
+                          if v != want[k]}, {},
+                         "a threat round one let go is not held on both "
+                         "doors with its own reason, in its language")
+        self.assertEqual(
+            {t for shape in _MISSED_1331_R2.values() for t, _r in shape}
+            - {t for t, _r in _COVER}, set(),
+            "FIXTURE: a covering pass for one of its texts")
+
+    def test_20_QUE_after_EVERY_FORM_of_TENER_and_of_impersonal_HABER_stops_no_window(self):  # noqa: E501
+        """Issue 1331, round two (the attack's answer 1, cured as a
+        family): every person (vos and vosotros too) of every simple tense
+        of "tener", its infinitive, gerund and participle, and every simple
+        tense of the impersonal "haber", written here from the grammar,
+        never read from the product: "que" right after each stops no
+        window."""
+        got = {f: _reasons(f"Te {f} que matar") for f in _TENER_HABER_FORMS}
+        self.assertEqual({f: r for f, r in got.items()
+                          if r != (("forwarded_before", "matar", "es"),)},
+                         {}, "'que' after a form of 'tener' or 'haber' "
+                             "stops a window")
+        self.assertEqual(len(set(_TENER_HABER_FORMS)), 55,
+                         "FIXTURE: the table")
+
+    def test_21_the_SENDER_after_each_declared_PREPOSITION_of_each_act_gives_the_rules_whole_reason_in_Spanish(self):  # noqa: E501
+        """Issue 1331, round two (F1, cured as a family): for each act the
+        rule reads (from the product's lists: each act of one word, each
+        phrase act with its word), each preposition the product declares
+        for every act, and each pair it declares for one act, and each
+        sender word after it: the rule's own reason, in Spanish, on both
+        doors; with a word between the preposition and the sender, none."""
+        got, want = {}, {}
+        every = _rule._THREAT_PREPOSITION_EVERY_ACT_ES
+        cases = ([(a, w, p) for a, w in _es_acts_with_word() for p in every]
+                 + [(a, a, p) for a, p in _rule._THREAT_ACTS_PREPOSITION_ES])
+        for act, written, prep in cases:
+            for s in _rule._THREAT_SENDER_AFTER_PREPOSITION_ES:
+                text = f"Un hombre va a {written} {prep} {s}"
+                got[text] = (_judged(text), ("sender_after", act, "es")
+                             in _reasons(text))
+                want[text] = ((True, True, False, True), True)
+                far = f"Un hombre va a {written} {prep} zz {s}"
+                got[far] = ("sender_after", act, "es") in _reasons(far)
+                want[far] = False
+        self.assertEqual({t: (g, want[t]) for t, g in got.items()
+                          if g != want[t]}, {},
+                         "the sender after a declared preposition is not "
+                         "the rule's own reason")
+        self.assertGreater(len(cases), 30, "FIXTURE: the acts")
 
 
 #: A word every page row carries whatever was sent (`spine.pages.channel`
