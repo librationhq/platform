@@ -52,7 +52,7 @@ class ReceiptReview(unittest.TestCase):
             ("2026-08-14T03:15:00+24:00", True, []),
         ):
             for pair in ((acquisition.STAMP, clock), (clock, acquisition.STAMP)):
-                answer = "channel: member_sms, " + ", ".join("received: " + value for value in pair)
+                answer = "member_sms, " + ", ".join("received: " + value for value in pair)
                 with self.subTest(answer=answer):
                     observation = self.observed(answer)
                     self.assertEqual(observation["channels"], ["member_sms"])
