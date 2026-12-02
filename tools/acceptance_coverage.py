@@ -17,10 +17,14 @@ Two-stage architecture:
     With --run-proof (or --write-proof <path>), executes every annotated test
     in an isolated `python -I` subprocess (immune to PYTHONPATH shadowing) over
     a private pipe FD, using real unittest discovery (so load_tests() runs),
-    a closure-backed non-skipping TestResult, and sys.settrace/sys.setprofile
-    verification that each annotated method body actually executed, returned
-    cleanly without an uncaught escaping exception, and left tracing intact.
-    Any skipped, failing, missing, or unexecuted annotated test exits 2.
+    a closure-backed non-skipping TestResult, a permanent sys.addaudithook,
+    and sys.settrace/sys.setprofile verification that each annotated method
+    body actually executed on the real TestCase instance and module globals,
+    returned cleanly without an uncaught escaping exception, and left tracing
+    intact. Any skipped, failing, missing, or unexecuted annotated test exits 2.
+    Note: tracing runs inside the isolated worker process and therefore shares
+    the inherent Python same-process reflection limit (e.g. a test inspecting
+    sys.gettrace().__closure__).
 
     With --proof <path>, validates a previously generated proof receipt against
     exact file SHA-256 hashes, source lines, qualnames, and non-skipping pass
@@ -34,14 +38,17 @@ from dataclasses import dataclass
 import dis
 import hashlib
 import importlib
+import inspect
 import io
 import json
 import os
 from pathlib import Path
 import re
+import select
 import subprocess
 import sys
 import tempfile
+import time
 import tokenize
 import types
 import unittest
@@ -120,6 +127,8 @@ def _contains_static_skip_ref(func_node: ast.AST) -> bool:
 def _target_names(target: ast.AST) -> list[str]:
     if isinstance(target, ast.Name):
         return [target.id]
+    if isinstance(target, ast.Starred):
+        return _target_names(target.value)
     if isinstance(target, (ast.Tuple, ast.List)):
         out: list[str] = []
         for elt in target.elts:
@@ -131,6 +140,8 @@ def _target_names(target: ast.AST) -> list[str]:
 def _scope_rebound_names(stmts: list[ast.stmt]) -> set[str]:
     rebound: set[str] = set()
     for stmt in stmts:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
         if isinstance(stmt, ast.Assign):
             for target in stmt.targets:
                 rebound.update(_target_names(target))
@@ -142,6 +153,27 @@ def _scope_rebound_names(stmts: list[ast.stmt]) -> set[str]:
         elif isinstance(stmt, (ast.Import, ast.ImportFrom)):
             for alias in stmt.names:
                 rebound.add(alias.asname or alias.name.split(".", 1)[0])
+        elif isinstance(stmt, (ast.For, ast.AsyncFor)):
+            rebound.update(_target_names(stmt.target))
+        elif isinstance(stmt, (ast.With, ast.AsyncWith)):
+            for item in stmt.items:
+                if item.optional_vars is not None:
+                    rebound.update(_target_names(item.optional_vars))
+        for field in ("body", "orelse", "finalbody"):
+            sub = getattr(stmt, field, None)
+            if isinstance(sub, list):
+                rebound.update(_scope_rebound_names(sub))
+        for handler in getattr(stmt, "handlers", ()):
+            if handler.name:
+                rebound.add(handler.name)
+            rebound.update(_scope_rebound_names(handler.body))
+        for case in getattr(stmt, "cases", ()):
+            for pat in ast.walk(case.pattern):
+                if isinstance(pat, (ast.MatchAs, ast.MatchStar)) and pat.name:
+                    rebound.add(pat.name)
+                elif isinstance(pat, ast.MatchMapping) and pat.rest:
+                    rebound.add(pat.rest)
+            rebound.update(_scope_rebound_names(case.body))
     return rebound
 
 
@@ -421,8 +453,10 @@ def _execute_target_case(
     case: unittest.TestCase,
     abs_path: str,
     expected_code: types.CodeType,
+    expected_module_dict: dict | None,
     def_lineno: int,
     end_lineno: int,
+    audit_state: dict[str, bool],
 ) -> dict:
     flags = {"body": False, "completed": False, "escaped": False, "tampered": False}
     counts = {
@@ -430,15 +464,7 @@ def _execute_target_case(
         "expected_failures": 0, "unexpected_successes": 0, "subtest_problems": 0,
     }
     filename_cache: dict[str, str] = {}
-    exp_firstlineno = expected_code.co_firstlineno
-    exp_name = expected_code.co_name
     exp_qualname = expected_code.co_qualname
-    exp_code_bytes = expected_code.co_code
-    exp_names = expected_code.co_names
-    exp_varnames = expected_code.co_varnames
-    exp_freevars = expected_code.co_freevars
-    exp_cellvars = expected_code.co_cellvars
-    exp_flags = expected_code.co_flags
 
     monitoring_mod = getattr(sys, "monitoring", None)
     monitoring_funcs = tuple(
@@ -462,18 +488,20 @@ def _execute_target_case(
     def tracer(frame, event, arg):
         code = frame.f_code
         if (
-            code.co_firstlineno != exp_firstlineno
-            or code.co_name != exp_name
+            code != expected_code
             or code.co_qualname != exp_qualname
             or _resolve_co_filename(code.co_filename) != abs_path
-            or code.co_code != exp_code_bytes
-            or code.co_names != exp_names
-            or code.co_varnames != exp_varnames
-            or code.co_freevars != exp_freevars
-            or code.co_cellvars != exp_cellvars
-            or code.co_flags != exp_flags
+            or expected_module_dict is None
+            or frame.f_globals is not expected_module_dict
         ):
             return None
+        if code.co_argcount + code.co_posonlyargcount >= 1:
+            if frame.f_locals.get(code.co_varnames[0]) is not case:
+                return None
+        elif code.co_flags & inspect.CO_VARARGS:
+            varargs = frame.f_locals.get(code.co_varnames[0])
+            if not isinstance(varargs, tuple) or not varargs or varargs[0] is not case:
+                return None
         if event == "line":
             if def_lineno <= frame.f_lineno <= end_lineno:
                 flags["body"] = True
@@ -525,14 +553,22 @@ def _execute_target_case(
             super().addSubTest(test, subtest, outcome)
 
     result = _PrivateResult()
+    audit_state["tampered"] = False
     sys.settrace(tracer)
     sys.setprofile(profiler)
+    audit_state["active"] = True
     try:
         unittest.TestSuite([case]).run(result)
     except BaseException:
         counts["errors"] += 1
     finally:
-        trace_intact = (not flags["tampered"]) and (sys.gettrace() is tracer) and (sys.getprofile() is profiler)
+        audit_state["active"] = False
+        trace_intact = (
+            (not flags["tampered"])
+            and (not audit_state["tampered"])
+            and (sys.gettrace() is tracer)
+            and (sys.getprofile() is profiler)
+        )
         sys.setprofile(None)
         sys.settrace(None)
 
@@ -559,6 +595,14 @@ def _execute_target_case(
 def _proof_worker(tree_arg: str, out_fd_arg: str) -> int:
     tree = Path(tree_arg).resolve()
     out_fd = int(out_fd_arg)
+    sys.argv[:] = [sys.argv[0]]
+    audit_state = {"active": False, "tampered": False}
+
+    def _audit_hook(event: str, _args: tuple) -> None:
+        if audit_state["active"] and event in ("sys.settrace", "sys.setprofile"):
+            audit_state["tampered"] = True
+
+    sys.addaudithook(_audit_hook)
     try:
         targets = json.loads(sys.stdin.read())
         compiled_cache: dict[str, dict[str, list[types.CodeType]]] = {}
@@ -585,9 +629,17 @@ def _proof_worker(tree_arg: str, out_fd_arg: str) -> int:
                 })
                 continue
             expected_code = expected_codes[0]
+            target_mod = sys.modules.get(target["module"])
+            expected_module_dict = target_mod.__dict__ if target_mod is not None else None
             outcomes = [
                 _execute_target_case(
-                    case, target["abs_path"], expected_code, target["def_lineno"], target["end_lineno"]
+                    case,
+                    target["abs_path"],
+                    expected_code,
+                    expected_module_dict,
+                    target["def_lineno"],
+                    target["end_lineno"],
+                    audit_state,
                 )
                 for case in matches
             ]
@@ -707,6 +759,7 @@ def run_execution_proof(tree: Path, annotated: list[AnnotatedMethod]) -> dict:
         for item in annotated
     ]
     spec_bytes = json.dumps(targets).encode("utf-8")
+    deadline = time.monotonic() + PROOF_TIMEOUT_SECONDS
     r_fd, w_fd = os.pipe()
     with tempfile.TemporaryFile() as stderr_file:
         try:
@@ -730,6 +783,16 @@ def run_execution_proof(tree: Path, annotated: list[AnnotatedMethod]) -> dict:
                 pass
             chunks: list[bytes] = []
             while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    proc.kill()
+                    proc.wait()
+                    raise ValueError("Execution proof subprocess timed out")
+                ready, _, _ = select.select([r_fd], [], [], remaining)
+                if not ready:
+                    proc.kill()
+                    proc.wait()
+                    raise ValueError("Execution proof subprocess timed out")
                 chunk = os.read(r_fd, 65536)
                 if not chunk:
                     break
@@ -737,7 +800,7 @@ def run_execution_proof(tree: Path, annotated: list[AnnotatedMethod]) -> dict:
         finally:
             os.close(r_fd)
         try:
-            rc = proc.wait(timeout=PROOF_TIMEOUT_SECONDS)
+            rc = proc.wait(timeout=max(0.0, deadline - time.monotonic()))
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()

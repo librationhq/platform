@@ -207,6 +207,29 @@ class Stage1StaticScanTest(unittest.TestCase):
                     def test_m(self): self.fail("rebound")
                     test_m = lambda self: None
             """,
+            "rebound_method_starred_target": """
+                import unittest
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    def test_m(self): self.fail("starred rebound")
+                    *test_m, = [lambda self: None]
+            """,
+            "rebound_method_in_compound_if": """
+                import unittest
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    def test_m(self): self.fail("if rebound")
+                    if True:
+                        test_m = lambda self: None
+            """,
+            "rebound_method_in_for_loop": """
+                import unittest
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    def test_m(self): self.fail("for rebound")
+                    for test_m in [lambda self: None]:
+                        pass
+            """,
             "static_skip_decorator": """
                 import unittest
                 class T(unittest.TestCase):
@@ -1073,6 +1096,79 @@ class SideKickRound5AttackResistanceTest(unittest.TestCase):
                 )
                 T.test_m = types.FunctionType(forged, globals(), orig.co_name)
             """,
+            "spoofed_self_decorator": """
+                import unittest
+                class _Fake:
+                    def fail(self, msg=None):
+                        return None
+                def spoof_self(fn):
+                    def inner(self):
+                        return fn(_Fake())
+                    return inner
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    @spoof_self
+                    def test_m(self):
+                        self.fail("spoofed receiver must not certify")
+            """,
+            "replaced_co_exceptiontable_swallow": """
+                import types, unittest
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    def test_m(self):
+                        self.fail("swallowed by forged exception table")
+                def _donor(self):
+                    try:
+                        self.fail("swallowed")
+                    except BaseException:
+                        pass
+                orig = T.test_m.__code__
+                forged = orig.replace(co_exceptiontable=_donor.__code__.co_exceptiontable)
+                T.test_m = types.FunctionType(forged, globals(), orig.co_name)
+            """,
+            "replaced_co_consts_rewrite": """
+                import types, unittest
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    def test_m(self):
+                        self.assertEqual("actual", "expected")
+                orig = T.test_m.__code__
+                new_consts = tuple("actual" if c == "expected" else c for c in orig.co_consts)
+                forged = orig.replace(co_consts=new_consts)
+                T.test_m = types.FunctionType(forged, globals(), orig.co_name)
+            """,
+            "forged_f_globals_wrapper": """
+                import types, unittest
+                SENTINEL = "real"
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    def test_m(self):
+                        self.assertEqual(SENTINEL, "forged")
+                orig = T.test_m.__code__
+                fake_globals = {**globals(), "SENTINEL": "forged"}
+                T.test_m = types.FunctionType(orig, fake_globals, orig.co_name)
+            """,
+            "partial_settrace_save_and_restore": """
+                import functools, sys, unittest
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    def test_m(self):
+                        prev = sys.gettrace()
+                        functools.partial(sys.settrace, None)()
+                        functools.partial(sys.settrace, prev)()
+            """,
+            "partial_setprofile_then_settrace_save_and_restore": """
+                import functools, sys, unittest
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    def test_m(self):
+                        prev_prof = sys.getprofile()
+                        prev_trace = sys.gettrace()
+                        functools.partial(sys.setprofile, None)()
+                        sys.settrace(None)
+                        sys.settrace(prev_trace)
+                        sys.setprofile(prev_prof)
+            """,
         }
 
         with TemporaryDirectory() as tmp:
@@ -1088,6 +1184,57 @@ class SideKickRound5AttackResistanceTest(unittest.TestCase):
                         f"attack {name!r} was NOT blocked! rc={proc.returncode} out={proc.stdout!r} err={proc.stderr!r}",
                     )
                     self.assertNotIn("Traceback", proc.stderr, f"attack {name!r} crashed with traceback!")
+
+    def test_hanging_worker_enforces_proof_timeout_deadline(self):
+        import importlib.util
+        import time
+        from unittest import mock
+
+        spec = importlib.util.spec_from_file_location("_ac_cov_timeout", TOOL)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod
+        try:
+            spec.loader.exec_module(mod)
+            with TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                tree = _make_tree(root, {
+                    "test_hang.py": """
+                        import time, unittest
+
+                        class HangTest(unittest.TestCase):
+                            # acceptance-floor: AC-5 measurement
+                            def test_sleeps_too_long(self):
+                                time.sleep(2.5)
+                    """,
+                })
+                annotated = mod.scan_tree(tree)
+                start = time.monotonic()
+                with mock.patch.object(mod, "PROOF_TIMEOUT_SECONDS", 0.5):
+                    with self.assertRaisesRegex(ValueError, "timed out"):
+                        mod.run_execution_proof(tree, annotated)
+                elapsed = time.monotonic() - start
+                self.assertLess(elapsed, 1.8, f"timeout took too long: {elapsed:.2f}s")
+        finally:
+            sys.modules.pop(spec.name, None)
+
+    def test_worker_scrubs_pipe_fd_from_sys_argv(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            issues = _write_issues(root, closed={AC5_ISSUE})
+            tree = _make_tree(root, {
+                "test_argv.py": """
+                    import sys, unittest
+
+                    class ArgvTest(unittest.TestCase):
+                        # acceptance-floor: AC-5 measurement
+                        def test_argv_is_scrubbed(self):
+                            self.assertEqual(len(sys.argv), 1, f"unexpected argv: {sys.argv!r}")
+                """,
+            })
+            proc = _run_tool("--tree", str(tree), "--issues", str(issues), "--run-proof")
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("AC-5  MEASUREMENT TEST", proc.stdout)
 
 
 if __name__ == "__main__":
