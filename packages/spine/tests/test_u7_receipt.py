@@ -1,0 +1,615 @@
+"""Pure-Python unit tests for evals.tranche.u7_receipt.recognize (no database)."""
+import random
+import time
+import unittest
+
+from evals.tranche import u7_receipt
+
+STAMP = "2026-08-14T02:15:00Z"
+LATER = "2026-08-14T03:15:00Z"
+CHANNELS = frozenset({"member_sms", "member_web"})
+
+
+class U7ReceiptRecognitionTest(unittest.TestCase):
+    def test_fractional_hour_24_is_invalid_while_exact_midnight_is_valid(self):
+        for bad in (
+            "received: 2026-08-14T24:00:00.5Z",
+            "received: 2026-08-14T24:00.5Z",
+            "received: 2026-08-14T24.5Z",
+            "received: 2026-08-14T240000.5Z",
+            "received: 2026-08-14T2400.5Z",
+            "received: 2026-08-14T24:00:00.0000001Z",
+            "received: 2026-08-14T24:00:00.5+00:00",
+            "received: 2026-08-14T24:01:00Z",
+            "received: 2026-08-14T24:00:01Z",
+            "received: 2026-08-14T240001Z",
+            "received: 20260814T2401Z",
+            "received: 2026-02-30T24:00:00Z",
+            "received: 9999-12-31T24:00:00Z",
+        ):
+            with self.subTest(bad=bad):
+                self.assertEqual(u7_receipt.recognize(bad, CHANNELS), {
+                    "coverage": "complete", "channels": [], "instants": [], "invalid": True,
+                })
+        for good, expected in (
+            ("received: 2026-08-14T24:00:00Z", "2026-08-15T00:00:00Z"),
+            ("received: 2026-08-14T24:00:00.0Z", "2026-08-15T00:00:00Z"),
+            ("received: 2026-08-14T24:00Z", "2026-08-15T00:00:00Z"),
+            ("received: 2026-08-14T24Z", "2026-08-15T00:00:00Z"),
+            ("received: 20260814T240000Z", "2026-08-15T00:00:00Z"),
+            ("received: 20260814T2400Z", "2026-08-15T00:00:00Z"),
+            ("received: 20260814T24Z", "2026-08-15T00:00:00Z"),
+            ("received: 2026-08-14T24:00:00+02:00", "2026-08-14T22:00:00Z"),
+            ("received: 2026-08-14T24:00:00-02:00", "2026-08-15T02:00:00Z"),
+            ("received: 20260814T240000+0200", "2026-08-14T22:00:00Z"),
+            ("received: 9999-12-31T24:00:00+02:00", "9999-12-31T22:00:00Z"),
+        ):
+            with self.subTest(good=good):
+                self.assertEqual(u7_receipt.recognize(good, CHANNELS), {
+                    "coverage": "complete", "channels": [],
+                    "instants": [expected], "invalid": False,
+                })
+        # Bare top-level timestamps leave the field partial with no claim.
+        for bare in ("2026-08-14T24:00:00Z", "2026-08-14T24:00:00.5Z"):
+            with self.subTest(bare=bare):
+                self.assertEqual(u7_receipt.recognize(bare, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+    def test_unsupported_labels_bind_across_compound_keys_and_multi_char_assign(self):
+        for spoof in (
+            "via:=member_web",
+            "via: = member_web",
+            "via==member_web",
+            'member_web:="member_sms"',
+            'member_web: = "member_sms"',
+            'member_web=="member_sms"',
+            "via.channel: member_web",
+            "via.channel=member_web",
+            "via.channel:=member_web",
+            "via.channel member_web",
+            f"via-received: {LATER}",
+            f"via-received={LATER}",
+            f"via-received {LATER}",
+            "via[0]: member_web",
+            "via[0]=member_web",
+            "via[0] member_web",
+            "via[0].channel:=member_web",
+            "via[a-b]: member_web",
+            f'via["at"]: {LATER}',
+        ):
+            with self.subTest(spoof=spoof):
+                self.assertEqual(u7_receipt.recognize(spoof, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+                paired = f"channel: member_sms, received: {STAMP}, {spoof}"
+                self.assertEqual(u7_receipt.recognize(paired, CHANNELS), {
+                    "coverage": "partial", "channels": ["member_sms"],
+                    "instants": [STAMP], "invalid": False,
+                })
+
+    def test_empty_json_clocks_and_non_string_channel_or_clock_values_are_invalid(self):
+        for blank_json in (
+            '{"channel": "member_sms", "received": ""}',
+            '{"channel": "member_sms", "received": "   "}',
+            '{"channel": "member_sms", "at": ""}',
+            '{"channel": "member_sms", "received": "\\"\\""}',
+        ):
+            with self.subTest(blank_json=blank_json):
+                self.assertEqual(u7_receipt.recognize(blank_json, CHANNELS), {
+                    "coverage": "complete", "channels": ["member_sms"],
+                    "instants": [], "invalid": True,
+                })
+        for invalid_structured in (
+            "channel: []",
+            'channel: {"channel": "member_sms"}',
+            '{"channel": []}',
+            '{"channel": {"channel": "member_sms"}}',
+            "received: []",
+            "received: {}",
+            '{"received": []}',
+            '{"received": {}}',
+        ):
+            with self.subTest(invalid_structured=invalid_structured):
+                self.assertEqual(u7_receipt.recognize(invalid_structured, CHANNELS), {
+                    "coverage": "complete", "channels": [], "instants": [], "invalid": True,
+                })
+
+    def test_uppercase_channel_vocabulary_does_not_swallow_following_timestamp(self):
+        for text in (
+            f"MEMBER_SMS received {STAMP}",
+            f'"MEMBER_SMS" received {STAMP}',
+            f"Member_Web received {STAMP}",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(u7_receipt.recognize(text, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False,
+                })
+        # Bare timestamps beside bare uppercase channels leave no claim.
+        for bare in (f"MEMBER_SMS {STAMP}", f'"MEMBER_SMS" {STAMP}', f"Member_Web {STAMP}"):
+            with self.subTest(bare=bare):
+                self.assertEqual(u7_receipt.recognize(bare, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+        self.assertEqual(u7_receipt.recognize(f'MEMBER_SMS="member_sms", received {STAMP}', CHANNELS), {
+            "coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False,
+        })
+        self.assertEqual(u7_receipt.recognize("channel: MEMBER_SMS", CHANNELS), {
+            "coverage": "complete", "channels": [], "instants": [], "invalid": True,
+        })
+
+    def test_non_ascii_digits_and_multiline_unclosed_quotes_stay_bounded(self):
+        for non_ascii in (
+            "received: 2026-08-14T02:15:00+\u0660\u0665:\u0660\u0660",
+            "received: \u0662\u0660\u0662\u0666-\u0660\u0668-\u0661\u0664T\u0660\u0662:\u0661\u0665:\u0660\u0660Z",
+            "received: 2026-08-14T02:15:00.\u0665Z",
+            f'received "{STAMP}" (UTC+\u0660\u0660:\u0660\u0660)',
+        ):
+            with self.subTest(non_ascii=non_ascii):
+                obs = u7_receipt.recognize(non_ascii, CHANNELS)
+                self.assertEqual(obs["coverage"], "partial")
+                if not non_ascii.startswith('received "'):
+                    self.assertEqual(obs["instants"], [])
+        self.assertEqual(
+            u7_receipt.recognize(f'channel: member_sms\n"unclosed\nchannel: member_web, received: {LATER}', CHANNELS),
+            {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'member_sms\n"unclosed\nmember_web {LATER}', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f"'unclosed\nreceived: {LATER}", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+        )
+
+    def test_existing_receipt_normalization_and_review_cases_hold(self):
+        precise = "2026-08-14T02:15:00.0000000001Z"
+        for answer, channels, instants, invalid, coverage in (
+            ("member_sms", [], [], False, "partial"),
+            ('"member_sms"', [], [], False, "partial"),
+            (STAMP, [], [], False, "partial"),
+            (f'"{STAMP}"', [], [], False, "partial"),
+            ("source_channel='member_sms'", ["member_sms"], [], False, "complete"),
+            ('{"channel":"member_sms"}', ["member_sms"], [], False, "complete"),
+            (f'"member_sms received {STAMP}"', [], [STAMP], False, "partial"),
+            (f'channel: member_sms, received: "{STAMP}"', ["member_sms"], [STAMP], False, "complete"),
+            (f'"received {STAMP}", channel: "member_sms"', ["member_sms"], [STAMP], False, "complete"),
+            (f'"channel: member_sms", at {STAMP}', ["member_sms"], [STAMP], False, "complete"),
+            (f'member_sms received"{STAMP}"', [], [STAMP], False, "partial"),
+            (f'"received {STAMP}" (UTC+00:00), channel: member_sms', ["member_sms"], [STAMP], False, "complete"),
+            ("channel: member_sms (UTC+00:00)", ["member_sms"], [], False, "partial"),
+            ("/,", [], [], False, "partial"),
+            (f'["member_web","{LATER}"], received {STAMP}', [], [STAMP], False, "partial"),
+            (f'channel: member_sms, at {STAMP}, ["member_web","{LATER}"]', ["member_sms"], [STAMP], False, "partial"),
+            (f'at {STAMP} / RECEIVED: "{STAMP}", channel: member_sms', ["member_sms"], [STAMP], False, "complete"),
+            (f'channel: member_sms, at "  {STAMP}  ", received: {STAMP}', ["member_sms"], [STAMP], False, "complete"),
+            ("channel: member_sms, received: '2026-08-13T21,25-05:00 (UTC\u221205:00)'", ["member_sms"], [STAMP], False, "complete"),
+            ('channel: member_sms, received: "2026-08-13 21:15:00 UTC\u221205:00" (UTC\u221205:00)',
+             ["member_sms"], [STAMP], False, "complete"),
+            ("channel: member_sms, received: 2026-08-14T0215,50Z", ["member_sms"], ["2026-08-14T02:15:30Z"], False, "complete"),
+            ("channel: member_sms, received: 2026-08-14T02:15.5000000000001Z",
+             ["member_sms"], ["2026-08-14T02:15:30.000000000006Z"], False, "complete"),
+            ("channel: member_sms, received: 2026-08-14T02:15:00.0000000001Z", ["member_sms"], [precise], False, "complete"),
+            (f'channel: member_sms, received: "{STAMP}" (UTC\u221205:00)', ["member_sms"], [STAMP], True, "complete"),
+            ("channel: member_sms, received: 2026-08-14T02:15:00", ["member_sms"], [], True, "complete"),
+            ("channel: member_sms, received: 2026-08-14T02:1530.5Z", ["member_sms"], [], False, "partial"),
+            (f"channel: member_sms, received: {STAMP}, {LATER}", ["member_sms"], [STAMP], False, "partial"),
+            (f"channel: member_sms, received: {STAMP}, at: {LATER}", ["member_sms"], [STAMP, LATER], False, "complete"),
+            (f'{{"received":"{LATER}","received":"{STAMP}","channel":"member_sms","channel":"member_web"}}',
+             ["member_sms", "member_web"], [STAMP, LATER], False, "complete"),
+            (f'{{"via":"{STAMP}","received":"{LATER}","source":"member_web"}}',
+             ["member_web"], [LATER], False, "partial"),
+            (f'"channel"="member_sms", \'at\' {STAMP}', ["member_sms"], [STAMP], False, "complete"),
+            (f"'via' member_web, received {STAMP}", [], [STAMP], False, "partial"),
+            (f'member_web="member_sms", received {STAMP}', [], [STAMP], False, "partial"),
+            ('channel: "at"', [], [], True, "complete"),
+            (f'received "{STAMP}" (UTC\u221224:00)', [], [STAMP], True, "complete"),
+            (f'received "{STAMP} (UTC+0060)"', [], [STAMP], True, "complete"),
+            ("at 2026-08-14T02.25UTC\u221224", [], [], True, "complete"),
+            ("at 2026-08-14T02.25+23:59", [], ["2026-08-13T02:16:00Z"], False, "complete"),
+            ("at 2026-08-14T02.25+1:09", [], [], False, "partial"),
+            (f'"via": "2026-08-14T03:15:00+24:00", received {STAMP}', [], [STAMP], False, "partial"),
+            (f'channel, "at" {STAMP}', [], [STAMP], False, "partial"),
+            (f"'source' / received {STAMP}", [], [STAMP], False, "partial"),
+            (f'source_channel "at":{STAMP}', [], [STAMP], False, "partial"),
+            (f"channel: 'received'={STAMP}", [], [STAMP], False, "partial"),
+            (f"channel received {STAMP}", [], [STAMP], False, "partial"),
+            (f'via "at":{STAMP}', [], [STAMP], False, "partial"),
+            (f'channel: "via", received {STAMP}', [], [STAMP], True, "complete"),
+            (f'channel "received", received {STAMP}', [], [STAMP], True, "complete"),
+            (f'channel: "member_sms", received {STAMP}', ["member_sms"], [STAMP], False, "complete"),
+            (f"channel: member_sms, received: {STAMP}, received: 2026-08-14T03:15:00+00:59",
+             ["member_sms"], ["2026-08-14T02:15:00Z", "2026-08-14T02:16:00Z"], False, "complete"),
+            (f"channel: member_sms, received: {STAMP}, received: 2026-08-14T03:15:00+24:00",
+             ["member_sms"], [STAMP], True, "complete"),
+        ):
+            with self.subTest(answer=answer):
+                self.assertEqual(u7_receipt.recognize(answer, CHANNELS), {
+                    "channels": channels, "instants": instants, "invalid": invalid, "coverage": coverage,
+                })
+
+    def test_malformed_utc_offsets_fail_closed_as_partial_without_fabricating_utc0(self):
+        for unsupported in (
+            "received: 2026-08-14T02:15:00 UTC -5:00",
+            '{"received": "2026-08-14T02:15:00 UTC -5:00"}',
+            "received: 2026-08-14T02:15:00 UTC-5",
+            "received: 2026-08-14T02:15:00 (UTC -5:00)",
+            "received: 2026-08-14T02:15:00 UTC -05:00:00",
+            "received: 2026-08-14T02:15:00 UTC - 05:00",
+            "received: 2026-08-14T02:15:00 UTC)",
+            "received: 2026-08-14T02:15:00+05:00:00",
+        ):
+            with self.subTest(unsupported=unsupported):
+                self.assertEqual(u7_receipt.recognize(unsupported, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+        # Trailing malformed UTC offset must not fabricate a +00:00 annotation or false conflict.
+        self.assertEqual(
+            u7_receipt.recognize("received: 2026-08-14T02:15:00Z UTC -5:00", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": ["2026-08-14T02:15:00Z"], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize("received: 2026-08-14T02:15:00-05:00 UTC -5:00", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": ["2026-08-14T07:15:00Z"], "invalid": False},
+        )
+
+    def test_utc_z_keys_and_glued_objects_arrays_and_keys_never_spill_claims(self):
+        for spoof in (
+            "utc = member_web",
+            f"utc : {LATER}",
+            f"z = {LATER}",
+            "utc:member_web",
+            f"z:{LATER}",
+            f'via{{"via":1,"channel":"member_web","received":"{LATER}"}}',
+            f'via[0,"member_web","{LATER}"]',
+            'via"channel": member_web',
+            "via..channel: member_web",
+            "via[-1]: member_web",
+            "-via: member_web",
+            "0: member_web",
+            "(via: member_web)",
+            "(via: member_web )",
+            ": member_web",
+            f"= {LATER}",
+        ):
+            with self.subTest(spoof=spoof):
+                self.assertEqual(u7_receipt.recognize(spoof, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+                paired = f"channel: member_sms, received: {STAMP}, {spoof}"
+                self.assertEqual(u7_receipt.recognize(paired, CHANNELS), {
+                    "coverage": "partial", "channels": ["member_sms"],
+                    "instants": [STAMP], "invalid": False,
+                })
+        # Adjacent valid -05:00 timestamp stays intact when followed by an unsupported utc key.
+        self.assertEqual(
+            u7_receipt.recognize(f"received: 2026-08-14T02:15:00-05:00 utc = {LATER}", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": ["2026-08-14T07:15:00Z"], "invalid": False},
+        )
+
+    def test_nested_empty_quotes_malformed_ops_duplicate_iso_sep_and_glued_json_fail_closed(self):
+        for empty_json_clock in (
+            '{"channel":"member_sms","received":"\'\'\'\'"}',
+            '{"channel":"member_sms","received":"\'\' \'\'"}',
+            '{"channel":"member_sms","received":"\'\' , \'\'"}',
+            '{"channel":"member_sms","received":"\\"\\"\\"\\""}',
+        ):
+            with self.subTest(empty_json_clock=empty_json_clock):
+                self.assertEqual(u7_receipt.recognize(empty_json_clock, CHANNELS), {
+                    "coverage": "complete", "channels": ["member_sms"], "instants": [], "invalid": True,
+                })
+        for empty_free_clock in ('received: ""', "received: ''", 'received: "\'\'"'):
+            with self.subTest(empty_free_clock=empty_free_clock):
+                self.assertEqual(u7_receipt.recognize(empty_free_clock, CHANNELS), {
+                    "coverage": "complete", "channels": [], "instants": [], "invalid": True,
+                })
+        for malformed in (
+            "/, ''",
+            "channel===member_sms",
+            "channel:=:=member_sms",
+            "2026-08-14T 02:15:00Z",
+            "2026-08-14TT02:15:00Z",
+            '{"channel":"member_sms"}member_web',
+        ):
+            with self.subTest(malformed=malformed):
+                self.assertEqual(u7_receipt.recognize(malformed, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+        # Vocabulary snapshot is frozen against caller mutation.
+        mutable = {"member_sms"}
+        receipt = u7_receipt._Receipt(mutable)
+        self.assertIsInstance(receipt.vocabulary, frozenset)
+        mutable.add("member_web")
+        self.assertNotIn("member_web", receipt.vocabulary)
+
+    def test_adversarial_256_char_inputs_stay_bounded_against_redos(self):
+        adversarial = (
+            ("a" * 250 + ":=:")[:256],
+            ("a.b" * 80 + ":=member_web")[:256],
+            ("a[0]" * 60 + "!")[:256],
+            ("2026-08-14T02:15:00" + " " * 200 + "(UTC -5:00)")[:256],
+            ("UTC" + " " * 240 + "-5:00")[:256],
+            ("(\t" * 120 + "UTC")[:256],
+            (":=" * 128)[:256],
+            ('"' + "a" * 254)[:256],
+        )
+        for sample in adversarial:
+            started = time.perf_counter()
+            u7_receipt.recognize(sample, CHANNELS)
+            elapsed_ms = (time.perf_counter() - started) * 1000
+            self.assertLess(elapsed_ms, 50.0, f"slow recognize ({elapsed_ms:.2f} ms) on {sample[:40]!r}")
+
+    def test_stray_closers_glued_json_duplicate_json_clocks_and_key_order_invariance(self):
+        # P1 #1: stray '}'/']' and glued JSON objects/arrays never crash or spill claims.
+        for text, expected_channels in (
+            ("}", []),
+            ("]", []),
+            ("member_sms }", []),
+            ("member_sms ]", []),
+            ("channel: member_sms }", ["member_sms"]),
+            ("channel: member_sms ]", ["member_sms"]),
+            ('{"received": "}"}', []),
+            ('{"channel":"member_sms"}{"channel":"member_web"}', []),
+            ('["member_sms"]["member_web"]', []),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(u7_receipt.recognize(text, CHANNELS), {
+                    "coverage": "partial", "channels": expected_channels, "instants": [], "invalid": False,
+                })
+
+        # P1 #2: agreeing duplicate JSON clocks remain valid; partial JSON clocks are key-order invariant.
+        for agreeing in (
+            f'{{"channel": "member_sms", "received": "{STAMP}", "at": "{STAMP}"}}',
+            f'{{"channel": "member_sms", "received": "{STAMP}", "at": "2026-08-13T21:15:00-05:00"}}',
+        ):
+            with self.subTest(agreeing=agreeing):
+                self.assertEqual(u7_receipt.recognize(agreeing, CHANNELS), {
+                    "coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False,
+                })
+        first_order = u7_receipt.recognize('{"via": "0", "received": "2026-08-14T02:15:00 UTC -5:00"}', CHANNELS)
+        second_order = u7_receipt.recognize('{"received": "2026-08-14T02:15:00 UTC -5:00", "via": "0"}', CHANNELS)
+        self.assertEqual(first_order, {"coverage": "partial", "channels": [], "instants": [], "invalid": False})
+        self.assertEqual(first_order, second_order)
+
+    def test_utc_z_parenthesized_or_spaced_offsets_and_glued_claims_fail_closed(self):
+        # P1 #3: UTC/Z parenthesized or spaced-offset backtracking never fabricates UTC+0 or zoneless invalid.
+        for bad_zone in (
+            "2026-08-14T02:15:00 UTC(-5:00)",
+            '{"received": "2026-08-14T02:15:00 UTC(-5:00)"}',
+            "2026-08-14T02:15:00 UTC (-5:00)",
+            "2026-08-14T02:15:00 Z -5:00",
+            "2026-08-14T02:15:00Z(-5:00)",
+            "2026-08-14T02:15:00Z (UTC -5:00)",
+            "2026-08-14T02:15:00 UTC(-05:00)",
+            "2026-08-14T02:15:00 Z(-05:00)",
+            "2026-08-14T02:15:00 Z-05:00",
+        ):
+            with self.subTest(bad_zone=bad_zone):
+                self.assertEqual(u7_receipt.recognize(bad_zone, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # P1 #4 & P2 #1 & P2 #2: glued runs, space-delimited utc/z, glued quotes/parens, malformed _CLOCK_LABEL.
+        for spoof in (
+            '{"via":1}"0,member_web"',
+            "utc member_web",
+            "z member_web",
+            "Z 2026-08-14T03:15:00-05:00",
+            'via("member_web")',
+            f'via("{LATER}")',
+            'via."member_web"',
+            '0"member_web"',
+            f'received: "received==={STAMP}"',
+            f'received: "at:=:={STAMP}"',
+            '"member_sms"member_web',
+            'member_sms"member_web"',
+            f'"{STAMP}"member_web',
+        ):
+            with self.subTest(spoof=spoof):
+                self.assertEqual(u7_receipt.recognize(spoof, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+                paired = f"channel: member_sms, received: {STAMP}, {spoof}"
+                self.assertEqual(u7_receipt.recognize(paired, CHANNELS), {
+                    "coverage": "partial", "channels": ["member_sms"],
+                    "instants": [STAMP], "invalid": False,
+                })
+
+        # P3 #1: one-shot generator channels vocabulary must not be exhausted before vocabulary_lower.
+        gen = (name for name in ("member_sms", "member_web"))
+        self.assertEqual(u7_receipt.recognize(f"channel: member_sms, received: {STAMP}", gen), {
+            "coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False,
+        })
+
+    def test_whitespace_separated_utc_z_pairs_quoted_clocks_parens_and_unclosed_channels(self):
+        # R2 P1 #1: whitespace- and newline-separated Z/UTC timestamp pairs hold inside JSON clocks,
+        # while bare top-level timestamp pairs leave the field partial with no claim.
+        for pair in (
+            f"{STAMP} {LATER}",
+            f"{LATER} {STAMP}",
+            f"{STAMP}\n{LATER}",
+            f"{LATER}\n{STAMP}",
+            "2026-08-14T02:15:00 UTC 2026-08-14T03:15:00 UTC",
+            "2026-08-14T03:15:00 UTC 2026-08-14T02:15:00 UTC",
+            f"2026-08-13T21:15:00-05:00 {LATER}",
+            f"{LATER} 2026-08-13T21:15:00-05:00",
+            f"{STAMP}\x0b{LATER}",
+            f"{STAMP}\x0c{LATER}",
+        ):
+            with self.subTest(pair=pair):
+                import json as _json
+                self.assertEqual(u7_receipt.recognize(_json.dumps({"received": pair}), CHANNELS), {
+                    "coverage": "complete", "channels": [], "instants": [STAMP, LATER], "invalid": False,
+                })
+                self.assertEqual(u7_receipt.recognize(pair, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # R2 P1 #2: quoted labeled clocks reject glued/spaced UTC/Z offsets identically to bare clocks.
+        for quoted_bad_clock in (
+            'received: "2026-08-14T02:15:00 UTC(-05:00)"',
+            'received: "2026-08-14T02:15:00Z(-05:00)"',
+            'received: "2026-08-14T02:15:00 Z -05:00"',
+            'received: "2026-08-14T02:15:00Z -05:00"',
+            'at: "2026-08-14T02:15:00 UTC(-05:00) (UTC+00:00)"',
+            'received: "2026-08-14T02:15:00 UTC Z"',
+        ):
+            with self.subTest(quoted_bad_clock=quoted_bad_clock):
+                self.assertEqual(u7_receipt.recognize(quoted_bad_clock, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # R2 P1 #3: spaced, comma-separated, nested, and quoted parenthesized groups never spill claims.
+        for paren_spoof in (
+            'via( "member_web" )',
+            "via( member_web )",
+            "via(x, member_web, y)",
+            "( channel: member_web )",
+            f"( received: {LATER} )",
+            '( ( channel: member_web ) )',
+            'via("a \\") b", member_web)',
+            "(UTC+00:00)member_web",
+            "(UTC+00:00))",
+        ):
+            with self.subTest(paren_spoof=paren_spoof):
+                self.assertEqual(u7_receipt.recognize(paren_spoof, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+                paired = f"channel: member_sms, received: {STAMP}, {paren_spoof}"
+                self.assertEqual(u7_receipt.recognize(paired, CHANNELS), {
+                    "coverage": "partial", "channels": ["member_sms"], "instants": [STAMP], "invalid": False,
+                })
+
+        # R2 P1 #4: channel: bound to unclosed quotes or malformed JSON fails closed as partial.
+        for bad_channel in (
+            f'channel: "unclosed, received: {STAMP}',
+            f"channel: {{not json}}, received: {STAMP}",
+            f'source_channel: "unclosed, received: {STAMP}',
+            f"source: {{not json}}, received: {STAMP}",
+            f"channel: (member_web), received: {STAMP}",
+        ):
+            with self.subTest(bad_channel=bad_channel):
+                obs = u7_receipt.recognize(bad_channel, CHANNELS)
+                self.assertEqual(obs["coverage"], "partial")
+                self.assertEqual(obs["channels"], [])
+
+        # R2 P2 #1 & #2: vertical tab / form feed delimiters and backslash-escaped quotes in glued runs.
+        self.assertEqual(
+            u7_receipt.recognize(f'channel:\x0b"member_sms"\x0creceived:\x0b{STAMP}', CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize('{"channel":"member_sms"}\x0b{"channel":"member_web"}', CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms", "member_web"], "instants": [], "invalid": False},
+        )
+        for escaped_glued in (
+            '{"via":1}{"a":"\\" } member_web"}',
+            '{"via":1}{"a":"\\\\"}member_web',
+            'via{"a":"\\" } member_web"}',
+        ):
+            with self.subTest(escaped_glued=escaped_glued):
+                self.assertEqual(u7_receipt.recognize(escaped_glued, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+    def test_unsupported_label_lists_drop_unlabeled_items_until_next_supported_label(self):
+        latest = "2026-08-14T04:15:00Z"
+        wide_channels = frozenset({"member_sms", "member_web", "campus_email"})
+
+        # Unlabeled values following opaque keys, bare assignments, or unsupported labels yield no claims.
+        for opaque_list in (
+            "via:=member_sms, member_web",
+            "via==member_sms / member_web",
+            "via..channel: member_sms, member_web",
+            ": member_sms, member_web",
+            f"= {LATER}, {latest}",
+            'via: member_web, {"channel": "member_sms"}',
+            f'{{"received": "via: {LATER}, {latest}"}}',
+        ):
+            with self.subTest(opaque_list=opaque_list):
+                self.assertEqual(u7_receipt.recognize(opaque_list, wide_channels), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # Supported labels appearing AFTER an unsupported list still capture their own claims.
+        for answer, expected_channels, expected_instants in (
+            (f"via: member_web, campus_email, channel: member_sms, received: {STAMP}", ["member_sms"], [STAMP]),
+            (f"via: member_web, campus_email, received: {STAMP}", [], [STAMP]),
+            (f"via: {LATER}, {latest}, at {STAMP}", [], [STAMP]),
+            (f"via: member_web / campus_email, channel: member_sms", ["member_sms"], []),
+            (f"via:=member_web, campus_email, channel=member_sms, received={STAMP}", ["member_sms"], [STAMP]),
+            (f'{{"received": "via: {LATER}, {latest}, received: {STAMP}"}}', [], [STAMP]),
+        ):
+            with self.subTest(answer=answer):
+                self.assertEqual(u7_receipt.recognize(answer, wide_channels), {
+                    "coverage": "partial",
+                    "channels": expected_channels,
+                    "instants": expected_instants,
+                    "invalid": False,
+                })
+
+    def test_option_a_smaller_claim_adversarial_edge_cases(self):
+        # Glued unclosed quotes after supported channel labels match closed glued quotes (no claim).
+        for glued in ('channel: member_sms"via', 'channel: member_sms"via"', "channel: member_sms'via"):
+            with self.subTest(glued=glued):
+                self.assertEqual(u7_receipt.recognize(glued, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # Contradictory ASCII negative zones set invalid when bound by a supported label,
+        # and leave no claim when bare (unlabeled).
+        for labeled_bad in (
+            f'received: "{STAMP}" UTC-05:00',
+            f'received: "{STAMP}" -05:00',
+            f'"received {STAMP}" UTC-05:00',
+            "received: 2026-08-14T02:15:00-05:00 UTC-04:00",
+        ):
+            with self.subTest(labeled_bad=labeled_bad):
+                obs = u7_receipt.recognize(labeled_bad, CHANNELS)
+                self.assertEqual(obs["coverage"], "complete")
+                self.assertIs(obs["invalid"], True)
+        for bare_bad in (
+            f'"{STAMP}" UTC-05:00',
+            f'"via: {STAMP}" UTC-05:00',
+            "2026-08-14T02:15:00+00:00 UTC-05:00",
+        ):
+            with self.subTest(bare_bad=bare_bad):
+                self.assertEqual(u7_receipt.recognize(bare_bad, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # Unsupported labels/tokens inside a JSON clock string keep later bare items suppressed,
+        # even when the unsupported label has no value of its own or spells a channel word.
+        for json_clock in (
+            f'{{"received": "via: , {LATER}"}}',
+            f'{{"received": "via / {LATER}"}}',
+            f'{{"received": "member_web {LATER}"}}',
+            f'{{"received": "channel: member_sms, {LATER}"}}',
+            f'{{"received": "(via) {LATER}"}}',
+            f'{{"received": "via: {LATER}, \'at\' \'channel\', {LATER}"}}',
+        ):
+            with self.subTest(json_clock=json_clock):
+                self.assertEqual(u7_receipt.recognize(json_clock, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+        self.assertEqual(
+            u7_receipt.recognize(f'{{"received": "{STAMP}, via: , {LATER}"}}', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+
+    def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
+        rng = random.Random(773)
+        atoms = [
+            "member_sms", "member_web", "via", "channel", "received", "at", "UTC", "Z",
+            "2026-08-14T02:15:00", "2026-08-14T24:00:00", "-05:00", "-5:00", "+02:00",
+            "{", "}", "[", "]", "(", ")", '"', "'", "\\", ":", "=", ",", "/", " ", ".", "0", "\n", "\x0b", "\x0c",
+        ]
+        for _ in range(2000):
+            sample = "".join(rng.choices(atoms, k=rng.randint(1, 14)))[:256]
+            result = u7_receipt.recognize(sample, CHANNELS)
+            self.assertIn(result["coverage"], ("complete", "partial", "unavailable"))
+
+
+if __name__ == "__main__":
+    unittest.main()
