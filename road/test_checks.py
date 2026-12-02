@@ -4169,6 +4169,85 @@ class WeeklyComputeCredit(Tmp):
         line, = self.credit_lines(future_micro)
         self.assertIn("outside the reporting cutoff", line)
 
+    def test_exact_24h_boundary_month_mismatch_account_pattern_and_default_window_edges(self):
+        # Exactly 24h old is current (quiet, not stale); 24h + 1us is stale.
+        at_24h = self.report(
+            self.snapshot(used_usd="79.90", as_of="2026-06-07T11:00:00Z"),
+            end="2026-06-08", read_at="2026-06-08T11:00:00Z",
+        )
+        self.assertEqual(at_24h.returncode, 0, at_24h.stdout + at_24h.stderr)
+        line, = self.credit_lines(at_24h)
+        self.assertTrue(line.endswith("quiet"), line)
+        self.assertNotIn("stale", line)
+
+        past_24h = self.report(
+            self.snapshot(used_usd="79.90", as_of="2026-06-07T10:59:59.999999Z"),
+            end="2026-06-08", read_at="2026-06-08T11:00:00Z",
+        )
+        self.assertEqual(past_24h.returncode, 0, past_24h.stdout + past_24h.stderr)
+        line, = self.credit_lines(past_24h)
+        self.assertIn("stale", line)
+        self.assertIn("unknown", line)
+
+        # June label with a May as_of is refused as outside the billing month.
+        wrong_month = self.report(
+            self.snapshot(billing_month="2026-06", as_of="2026-05-31T23:59:59Z", used_usd="90.00"),
+            end="2026-06-01", read_at="2026-06-01T11:00:00Z",
+        )
+        self.assertEqual(wrong_month.returncode, 0, wrong_month.stdout + wrong_month.stderr)
+        line, = self.credit_lines(wrong_month)
+        self.assertIn("outside the reporting cutoff or billing month", line)
+
+        # A newline or invalid billing account name is refused as incompatible.
+        for bad_account in ("example-billing\ninjected", "-leading-dash", ""):
+            with self.subTest(bad_account=bad_account):
+                bad = self.report(self.snapshot(billing_account=bad_account))
+                self.assertEqual(bad.returncode, 0, bad.stdout + bad.stderr)
+                line, = self.credit_lines(bad)
+                self.assertIn("incompatible owner reading", line)
+
+        # Default runs across Monday midnight: --weeks 3 marks only the final page latest; --days 1 is not latest.
+        import datetime
+        utc = datetime.timezone.utc
+        started = datetime.datetime(2026, 6, 7, 23, 58, tzinfo=utc)
+
+        class Fixed(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return started if tz is None else started.astimezone(tz)
+
+        fake_dt = types.ModuleType("datetime")
+        fake_dt.__dict__.update(datetime.__dict__)
+        fake_dt.datetime = Fixed
+        credit = put(self.dir, "midnight_credit.json", json.dumps(
+            self.snapshot(billing_month="2026-06", as_of="2026-06-07T23:50:00Z", used_usd="95.00")))
+        reading = {"repo": "example/work", "read_at": "2026-06-08T00:00:30.250000Z",
+                   "runs_from": "2026-05-01", "runs_through": "2026-06-08",
+                   "calls": 0, "prs": [], "runs": [], "commits": {}}
+        with (patch.object(weekly, "datetime", fake_dt),
+              patch.object(weekly, "fetch", return_value=dict(reading)),
+              patch.object(weekly, "fetch_expected_failure_counts", return_value={}),
+              patch.object(weekly, "gh", side_effect=AssertionError("no call")),
+              contextlib.redirect_stdout(io.StringIO()) as out):
+            code = weekly.main(["--weeks", "3", "--functional-since", "2026-07-01", "--compute-credit", credit])
+        lines = [l for l in out.getvalue().splitlines() if "monthly included compute credit" in l]
+        self.assertEqual(code, 1, lines)
+        self.assertEqual(len(lines), 3, lines)
+        self.assertIn("2026-05", lines[0]); self.assertIn("unknown", lines[0])
+        self.assertIn("2026-05", lines[1]); self.assertIn("unknown", lines[1])
+        self.assertTrue(lines[2].endswith("FIRED"), lines[2])
+
+        with (patch.object(weekly, "datetime", fake_dt),
+              patch.object(weekly, "fetch", return_value=dict(reading)),
+              patch.object(weekly, "fetch_expected_failure_counts", return_value={}),
+              patch.object(weekly, "gh", side_effect=AssertionError("no call")),
+              contextlib.redirect_stdout(io.StringIO()) as out):
+            code = weekly.main(["--days", "1", "--functional-since", "2026-07-01", "--compute-credit", credit])
+        lines = [l for l in out.getvalue().splitlines() if "monthly included compute credit" in l]
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("2026-05", lines[0]); self.assertIn("unknown", lines[0])
+
 
 if __name__ == "__main__":
     unittest.main()

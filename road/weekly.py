@@ -420,10 +420,13 @@ def read_compute_credit(path):
         return None, "unreadable or incompatible owner reading"
 
 
-def compute_credit_tripwire(credit, start, end, read_at):
-    read_monday = (read_at.replace(hour=0, minute=0, second=0, microsecond=0)
-                   - datetime.timedelta(days=read_at.weekday()))
-    latest_week = end == read_monday and end - start == datetime.timedelta(days=7)
+def compute_credit_tripwire(credit, start, end, read_at, latest=None):
+    if latest is None:
+        read_monday = (read_at.replace(hour=0, minute=0, second=0, microsecond=0)
+                       - datetime.timedelta(days=read_at.weekday()))
+        latest_week = end == read_monday and end - start == datetime.timedelta(days=7)
+    else:
+        latest_week = bool(latest) and end - start == datetime.timedelta(days=7)
     cutoff = read_at if latest_week else min(end, read_at)
     month = f"{read_at if latest_week else end - datetime.timedelta(seconds=1):%Y-%m}"
     limit = COMPUTE_CREDIT_LIMIT
@@ -559,7 +562,7 @@ def functional_week(data, start, end, explicit_date):
 
 
 def week(data, start, end, functional_since=None,
-         credit=(None, "supply an owner reading with --compute-credit")):
+         credit=(None, "supply an owner reading with --compute-credit"), latest=None):
     """-> (the page's lines, the table's rows, tripwires fired, unknown daily evidence)"""
     prs, runs = data["prs"], data["runs"]
     landings = sorted((p for p in prs if start <= T(p["merged"]) < end), key=lambda p: github_instant(p["merged"]))
@@ -675,7 +678,7 @@ def week(data, start, end, functional_since=None,
         wires.append((what, count, 0, None))
         if details:
             L.append(f"  {details}")
-    credit_line, credit_fired = compute_credit_tripwire(credit, start, end, read_at)
+    credit_line, credit_fired = compute_credit_tripwire(credit, start, end, read_at, latest=latest)
     L.append(credit_line)
     fired = int(credit_fired)
     L += ["", "TRIPWIRES (fires when over its limit)"]
@@ -809,8 +812,9 @@ def main(argv=None):
     credit = read_compute_credit(a.compute_credit)
     for i in range(a.weeks - 1, -1, -1):
         start, stop = end - (i + 1) * span, end - i * span
+        latest = None if a.end else (i == 0 and a.days == 7)
         try:
-            lines, rows, fired, unknown = week(data, start, stop, functional_since, credit)
+            lines, rows, fired, unknown = week(data, start, stop, functional_since, credit, latest=latest)
         except ValueError as error:
             print(f"weekly.py: {error}", file=sys.stderr)
             return 2
