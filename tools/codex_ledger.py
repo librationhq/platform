@@ -55,12 +55,20 @@ fetches the heads first, with a filter that brings no blob.
 THE DOCKET FLAG (on top of any fate): the pull request touches a path the repository treats as protected, read from
 main and never listed here: a class of `road/path_map.toml` that is a wall (WALL-*), a floor (FLOOR-*, FLOOR) or
 asks for the founder or an approver (main's `road/tier.py` judges each path, letter case and Unicode folding
-included); a file one of his word pins reads (every Python file main's map classes WALL-WORDS: a folder or file it
-builds from string parts, `REPO / "web" / "src"`; a module it imports; a file name it quotes); a file
-`PRODUCT_RULINGS.md` names (a `kept by` test or a path in backticks, matched by its trailing name, in any letter
-case); or its paths could not be read (a wall applies when unsure). And a proposed retirement is on the docket
-unless every path it touches is of class TOOL or PROSE: a test kept behind a ruling's "(+N more)", code that keeps
-a promise, or words no pin reads yet are his to see before a retirement, at the cost of a line on his docket.
+included); a file one of his word pins reads, as the pin spells it (below); a file `PRODUCT_RULINGS.md` names (a
+`kept by` test or a path in backticks, matched by its trailing name, in any letter case); or its paths could not be
+read (a wall applies when unsure). And a proposed retirement is on the docket unless every path it touches is a
+tool's code: of class TOOL and no document (`.md`, `.txt`, `.rst`, `.html`). Prose is not free: his rulings are kept
+in prose too (FORKS.md). So a test kept behind a ruling's "(+N more)", code that keeps a promise, and words no pin
+reads are his to see before a retirement, at the cost of a line on his docket.
+
+WHAT A WORD PIN READS: the pins are the Python files main's map classes WALL-WORDS, and each pin's text is read,
+never run, in four spellings only: a path built from string parts (`REPO / "web" / "src"`), a path written as one
+string (`REPO / "notes/seated.md"`), a module it imports (`from packages.spine.understand import prompts`: that
+module's file or its package's `__init__.py`), and a file name it quotes (`"CaseRoom.tsx"`). A path matches where
+the pin's folders or names appear whole within it, so a path joined to any root is found. A read in any other
+spelling (`importlib`, `os.path.join` or `read_text` over a variable, a glob over a folder built that way) is NOT
+seen: such a file is on the docket only through the retirement rule, and under any other fate it is not.
 
 MAIN is the clone's `refs/remotes/origin/main` or an ancestor of it, or the tool refuses (nothing is fetched to
 check): main's road/tier.py and road/attack_status.py run in this process.
@@ -100,7 +108,12 @@ SHOWN = 5  # paths named in one evidence line
 READS = 5  # how often the list of pull requests is read before it is said never to settle
 MOVED = "it changed on GitHub while the ledger was read: run the tool again"
 UNREAD = "its paths could not be read here (a wall applies when unsure)"
-FREE = ("TOOL", "PROSE")  # the classes a retirement may touch off the docket
+FREE = ("TOOL",)  # the class a retirement may touch off the docket (its code only: DOCUMENT is never free)
+DOCUMENT = re.compile(r"\.(?:md|markdown|txt|rst|html?)$", re.IGNORECASE)
+SPELLINGS = ("a path built from string parts", "a path written as one string", "a module it imports",
+             "a file name it quotes")
+PIN_READING = (f"Word pins are read in four spellings: {', '.join(SPELLINGS)}. A read in any other spelling is not "
+               "seen; only the retirement rule catches it.")
 PROBE = "codex-ledger-probe"  # a neutral name, matched by no rule of its own: what a folder holds, as the map reads it
 Entry = namedtuple("Entry", "mode type oid")
 
@@ -308,7 +321,7 @@ class Walls:
                       or "founder" in needs or "approval" in needs):
                     self._judged[p] = (False, klass)
                 elif self.pin_of(p):
-                    self._judged[p] = (False, f"read by a word pin ({self.pin_of(p)})")
+                    self._judged[p] = (False, "read by a word pin ({}: {})".format(*self.pin_of(p)))
                 else:
                     name = next((n for n in self.ruled if (p.casefold() + "/").endswith("/" + n.casefold() + "/")
                                  or p.casefold() == n.casefold()), None)
@@ -339,17 +352,20 @@ class Walls:
                 if entry_at(git, self, root, p) is not None]
 
     def pin_of(self, p):
-        """The first word pin that reads path `p`, or None."""
-        name = p.rsplit("/", 1)[-1]
-        for pin, places, modules, names in self.read_by:
-            if any(p == q or p.startswith(q + "/") for q in places) or p in modules or name in names:
-                return pin
+        """(the first word pin that reads path `p`, in which of SPELLINGS), or None."""
+        name, whole = p.rsplit("/", 1)[-1], "/" + p + "/"
+        for pin, parts, strings, modules, names in self.read_by:
+            for spelling, hit in zip(SPELLINGS, (any("/" + q + "/" in whole for q in parts),
+                                                 any("/" + q + "/" in whole for q in strings),
+                                                 p in modules, name in names)):
+                if hit:
+                    return pin, spelling
         return None
 
     def free(self, p):
         """May a retirement touch `p` off the docket? Only a tool or prose that nothing above protects."""
         try:
-            return self.tier.classify(p, self.map)[0] in FREE and not self.judge(p)[1]
+            return self.tier.classify(p, self.map)[0] in FREE and not DOCUMENT.search(p) and not self.judge(p)[1]
         except self.tier.PortableNameError:
             return False
 
@@ -361,8 +377,8 @@ class Walls:
 
 
 def pin_reads(text):
-    """What a word pin's text reads: (folders and files built from string parts, the module files it imports,
-    file names in quotes). Read as text, never run."""
+    """What a word pin's text reads, in the four SPELLINGS: (paths built from string parts, paths written as one
+    string, the module files it imports, file names in quotes). Read as text, never run."""
     places = {"/".join(re.findall(r"[\"']([^\"'\n/]+)[\"']", chain))
               for chain in re.findall(r"(?:/\s*(?:\"[^\"\n/]+\"|'[^'\n/]+')\s*)+", text)}
     dotted = set(re.findall(r"^\s*import\s+([\w.]+)", text, re.M))
@@ -372,7 +388,8 @@ def pin_reads(text):
     # an import reads one module: its file, or its package's __init__.py; never the package's other files
     modules = {m.replace(".", "/") + end for m in dotted for end in (".py", "/__init__.py")}
     names = set(re.findall(r"[\"']([\w.-]+\.[A-Za-z]{1,5})[\"']", text))
-    return {p for p in places if p}, modules, names
+    strings = set(re.findall(r"[\"']([\w.-]+(?:/[\w.-]+)+)[\"']", text))  # `"a/b.md"`, joined to any root
+    return {p for p in places if p}, strings, modules, names
 
 
 def files_in(git, walls, tree, prefix):
@@ -655,7 +672,7 @@ class Ledger:
         fate = ("not checkable here" if proof["walled"] else "on main" if proof["proven"] else
                 "in flight" if found else "retire (proposed)" if retire else "needs a successor")
         if fate == "retire (proposed)" and not all(self.walls.free(path) for path in proof["paths"]):
-            docket["a retirement of more than tools and prose"] = 1
+            docket["a retirement of more than a tool's code"] = 1
         if self.comments_missing and fate in ("retire (proposed)", "needs a successor"):
             said.append("a successor may be missing: not everything was read")
         return dict(fate=fate, evidence=proof["evidence"] + said, successors=found, retire_reasons=retire,
@@ -721,7 +738,8 @@ def build(reader, git, main, read_at, workers=8):
     rows.sort(key=lambda r: (ORDER[r["fate"]], not r["journey"], r["number"]))
     return dict(repo=reader.repo, main=main, read_at=read_at, total=len(rows),
                 counts={f: sum(r["fate"] == f for r in rows) for f in FATES},
-                docket=sum(r["docket"] for r in rows), not_read=sorted(ledger.not_read), rows=rows)
+                docket=sum(r["docket"] for r in rows), pin_reading=PIN_READING, not_read=sorted(ledger.not_read),
+                rows=rows)
 
 
 _SAFE = frozenset(string.ascii_letters + string.digits + " ,.-/'();=?%+")
@@ -757,7 +775,7 @@ def render_md(ledger):
         "nothing.",
         "",
         "Counts: " + ", ".join(f"{f} {c[f]}" for f in FATES) + f"; total {ledger['total']}. "
-        f"Docket: {ledger['docket']}.",
+        f"Docket: {ledger['docket']}. {md(ledger['pin_reading'], 2000)}",
         *(["", f"Not read: {md('; '.join(ledger['not_read']), 2000)}."] if ledger["not_read"] else []),
         "",
         "| PR | title | fate | evidence | successor | draft | mergeable | age (days) | docket |",

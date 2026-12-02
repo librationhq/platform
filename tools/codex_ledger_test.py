@@ -9,7 +9,7 @@ GitHub that answers GET only. No test reads the real repository or the network. 
   NoFetch      the tool fetches anything at all (so a walled object could arrive)
   Successors   a word that is absent, negated or about something else; a retired pull request as a successor; CI
   Walls        a walled path read, fetched or named; a protected path that escapes the docket
-  Words        a file a pin of his words reads, or a retirement of more than tools and prose, off the docket
+  Words        a file a pin of his words reads, or a retirement of more than a tool's code, off the docket
   Output       injected Markdown; counts by hand; the wall clock; the order of the rows
   Retire       a retirement proposed without its ground, or beside a hidden path
   Pages        a pull request dropped or listed twice while the pages move
@@ -702,16 +702,20 @@ class Walls(LedgerCase):
 
 class Words(LedgerCase):
     """Round 1, finding 1: a pin of his words (WALL-WORDS at main) reads files outside its class: a folder of
-    them, a module it imports, a file it names. Each is docketed, under any fate, with the pin named; and a
-    proposed retirement goes to the docket unless every path it touches is a tool or prose."""
+    them, a module it imports, a file it names. Each is docketed, under any fate, with the pin and the spelling
+    named; and a proposed retirement goes to the docket unless every path it touches is a tool's code."""
     PIN = "packages/spine/tests/test_prompts.py"
 
     def setUp(self):
         super().setUp()
-        pin = (b"import pathlib\nREPO = pathlib.Path(__file__).resolve().parents[3]\n"
+        pin = (b"import importlib, os, pathlib\nREPO = pathlib.Path(__file__).resolve().parents[3]\n"
                b"SHEETS = REPO / \"docs\" / \"words\"\nBOOK = REPO / 'notes' / 'ruled.md'\n"
+               b"SEATED = REPO / \"notes/seated.md\"\nSRC = REPO.joinpath(\"web\", \"src\")  # a root it does not read\n"
+               b"PANEL = SRC / \"console/Panel.tsx\"\n"
                b"from packages.spine.understand import prompts as P  # noqa: E402\n"
-               b"from packages.spine.notify.templates import (\n    NOTICE,\n)\nSTORE = \"lines.json\"\n")
+               b"from packages.spine.notify.templates import (\n    NOTICE,\n)\nSTORE = \"lines.json\"\n"
+               b"HIDDEN = importlib.import_module(\"packages.spine.\" + \"hidden\")  # a spelling not read\n"
+               b"NAME = \"kept\" + \".md\"\nKEPT = os.path.join(REPO, \"notes\", NAME)  # nor this one\n")
         self.base = self.land(self.root, {self.PIN: pin})
         self.main = self.land(self.base, {"README.md": b"main moved on\n"})
 
@@ -721,26 +725,52 @@ class Words(LedgerCase):
         return self.run_ledger(self.main)
 
     def test_what_a_word_pin_reads_is_docketed_under_any_fate(self):
-        cases = {151: "docs/words/one.md", 152: "notes/ruled.md", 153: "packages/spine/understand/prompts.py",
-                 154: "packages/spine/notify/templates.py", 155: "tools/lines.json", 156: "docs/other.md",
-                 157: "packages/spine/understand/other.py"}
-        rows = self.rows(cases)
-        for n in (151, 152, 153, 154, 155):
-            with self.subTest(cases[n]):
+        """Each spelling the tool reads, pinned with its name in the docket reason."""
+        parts, one, imported, quoted = ("a path built from string parts", "a path written as one string",
+                                        "a module it imports", "a file name it quotes")
+        cases = {151: ("docs/words/one.md", parts), 152: ("notes/ruled.md", parts),
+                 158: ("notes/seated.md", one), 159: ("web/src/console/Panel.tsx", one),  # joined to a root
+                 153: ("packages/spine/understand/prompts.py", imported),
+                 154: ("packages/spine/notify/templates.py", imported), 155: ("tools/lines.json", quoted)}
+        rows = self.rows({n: path for n, (path, _how) in cases.items()} | {156: "docs/other.md",
+                                                                           157: "packages/spine/understand/other.py"})
+        for n, (path, how) in cases.items():
+            with self.subTest(path):
                 self.assertEqual(rows[n]["fate"], "needs a successor")
-                self.assertIn(f"read by a word pin ({self.PIN}) (1)", rows[n]["docket_reasons"])
+                self.assertEqual(rows[n]["docket_reasons"], [f"read by a word pin ({self.PIN}: {how}) (1)"])
         self.assertEqual([rows[n]["docket"] for n in (156, 157)], [False, False])
 
-    def test_a_retirement_of_more_than_tools_and_prose_goes_to_the_docket(self):
+    def test_a_read_in_another_spelling_is_not_claimed(self):
+        """The tool's claim is what it reads, and says so: a read through importlib, or os.path.join over a variable,
+        is not seen. Under a fate that is no retirement it is not claimed as docketed; the ledger names the
+        spellings it reads and says that any other is caught only by the retirement rule. (Widen the reading, and
+        this test, the docstring and the ledger's words change together.)"""
+        rows = self.rows({171: "packages/spine/hidden.py", 172: "notes/kept.md"})
+        for n in (171, 172):
+            self.assertEqual((rows[n]["fate"], rows[n]["docket"], rows[n]["docket_reasons"]),
+                             ("needs a successor", False, []))
+        said = ("Word pins are read in four spellings: a path built from string parts, a path written as one "
+                "string, a module it imports, a file name it quotes. A read in any other spelling is not seen; "
+                "only the retirement rule catches it.")
+        self.assertEqual(self.data["pin_reading"], said)
+        self.assertIn(L.md(said, 2000), self.md)
+
+    def test_a_retirement_of_more_than_a_tools_code_goes_to_the_docket(self):
         """When unsure, the docket: a test behind a ruling's "(+N more)", code that keeps a promise, any product file."""
         self.gh.issues[7] = {"state": "closed"}
         cases = {161: "packages/spine/tests/test_hidden_ruling.py", 162: "packages/spine/route/apply_more.py",
-                 163: "web/src/Other.tsx", 164: "tools/plain.py", 165: "docs/other.md"}
+                 163: "web/src/Other.tsx", 164: "tools/plain.py", 165: "docs/other.md", 166: "tools/notes.md",
+                 167: "specs/rulings.json"}
         rows = self.rows(cases, body="For #7.")
-        for n, docket in ((161, True), (162, True), (163, True), (164, False), (165, False)):
+        # 165: prose is not free. Round 2: his rulings are kept in prose too (FORKS.md, "the founder decides every
+        # fork"), which main's map classes PROSE and no ruling names. 166: nor is a document kept in a tool folder,
+        # which main's map classes TOOL. 167: nor prose that is no document (main's map classes all of specs/ as
+        # prose): the class itself is not free. Only a tool's code retires off the docket.
+        for n, docket in ((161, True), (162, True), (163, True), (164, False), (165, True), (166, True), (167, True)):
             with self.subTest(cases[n]):
                 self.assertEqual((rows[n]["fate"], rows[n]["docket"]), ("retire (proposed)", docket))
-        self.assertIn("a retirement of more than tools and prose (1)", rows[161]["docket_reasons"])
+        self.assertIn("a retirement of more than a tool's code (1)", rows[161]["docket_reasons"])
+        self.assertEqual(rows[165]["docket_reasons"], ["a retirement of more than a tool's code (1)"])
 
 
 class Output(LedgerCase):
