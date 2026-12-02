@@ -14,6 +14,7 @@ const firstMethod = 'Target.createTarget'
 const deadlineMs = 8000
 const deadlineCeilingMs = 120000
 const deadlineArgument = '--deadline-ms'
+const versionDeadlineArgument = '--version-deadline-ms'
 const versionPattern = /(?:Google Chrome(?: for Testing)?|Chrome(?: for Testing)?|Chromium)\s+\d+(?:\.\d+){0,3}/
 
 function cacheEntries(directory) {
@@ -34,7 +35,28 @@ function installedShells(cache, depth = 0) {
   })
 }
 
-export function findChromium(env = process.env) {
+// How a version check that gave no version ended, one record per candidate that is there. A candidate that is not
+// there at all (ENOENT) has no record: only when every candidate is absent is the browser unavailable.
+export const versionCheckOutcomes = Object.freeze([
+  'version-deadline', 'version-error', 'version-signal', 'version-exit', 'version-missing',
+])
+
+function versionCheckRecord(command, versionDeadlineMs, result) {
+  const errorCode = result.error ? (Object.hasOwn(osConstants.errno, result.error.code) ? result.error.code
+    : 'unknown error') : null
+  let outcome = 'version-missing'
+  if (errorCode === 'ETIMEDOUT') outcome = 'version-deadline'
+  else if (errorCode) outcome = 'version-error'
+  else if (result.signal) outcome = 'version-signal'
+  else if (result.status !== 0) outcome = 'version-exit'
+  return { command, outcome, versionDeadlineMs, status: result.status ?? null, signal: result.signal ?? null,
+    errorCode, stdout: result.stdout ?? null, stderr: result.stderr ?? null }
+}
+
+// options.versionDeadlineMs: the time limit of each candidate's `--version`, judged as the first-reply deadline is;
+// the module's 8000 ms when it is not given. A refused value is refused before any candidate is asked.
+export function findChromium(env = process.env, { versionDeadlineMs: passed } = {}) {
+  const versionDeadlineMs = judgedDeadline(passed, 'invalid-version-deadline')
   const required = Boolean(env.CI || env.LIBRATION_REQUIRE_BROWSER === '1')
   const configured = env.LIBRATION_BROWSER_SHELL || env.CHROME_BIN
   const cache = env.PLAYWRIGHT_BROWSERS_PATH
@@ -45,12 +67,17 @@ export function findChromium(env = process.env) {
       .flatMap(entry => installedShells(join(cache, entry.name)))
     : []
   const commands = configured ? [configured] : [...cached, 'google-chrome', 'chromium', 'chromium-browser']
+  const checks = []
   for (const command of commands) {
-    const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: 5000, env: { PATH: env.PATH } })
-    const version = result.status === 0 && result.stdout.match(versionPattern)?.[0]
+    const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: versionDeadlineMs,
+      env: { PATH: env.PATH } })
+    if (result.error?.code === 'ENOENT') continue
+    const version = !result.error && result.status === 0 && result.stdout.match(versionPattern)?.[0]
     if (version) return { required, command, version }
+    checks.push(versionCheckRecord(command, versionDeadlineMs, result))
   }
-  return { required, error: 'Chromium unavailable.' }
+  return checks.length ? { required, error: 'Chromium version check failed.', checks }
+    : { required, error: 'Chromium unavailable.' }
 }
 
 export function chromiumPlatformArguments(platform = process.platform) {
@@ -205,12 +232,16 @@ async function removeProfile(directory) {
 
 // What the entry refuses, each under its own condition, and the sentence its one JSON line carries.
 export const probeRefusals = Object.freeze({
-  'unknown-argument': `The startup probe takes no argument other than ${deadlineArgument}=N.`,
-  'repeated-argument': `The startup probe takes ${deadlineArgument}=N once at most.`,
+  'unknown-argument':
+    `The startup probe takes no argument other than ${deadlineArgument}=N and ${versionDeadlineArgument}=N.`,
+  'repeated-argument': `The startup probe takes ${deadlineArgument}=N and ${versionDeadlineArgument}=N once each at most.`,
   'invalid-deadline': 'A first-reply deadline is a whole number of milliseconds from 1 to 120000, in plain decimal digits.',
+  'invalid-version-deadline':
+    'A version-check deadline is a whole number of milliseconds from 1 to 120000, in plain decimal digits.',
 })
 
-// One judgment of a passed deadline, used by the entry for its argument and by withChromiumTarget for its option:
+// One judgment of a passed deadline, used by the entry for its arguments and by withChromiumTarget and findChromium
+// for their options:
 // plain decimal digits without a leading zero, 1 to 120000. Node turns a timer past 2^31 - 1 ms into 1 ms, so no
 // value reaches setTimeout without it. Returns the deadline in ms, or null when it is refused.
 function passedDeadline(text) {
@@ -219,24 +250,39 @@ function passedDeadline(text) {
   return value <= deadlineCeilingMs ? value : null
 }
 
-// The entry's arguments: none, or --deadline-ms=N once. Returns { options } or { refusal }.
+// A passed option judged, or the module's default when it is not given; a refused one throws its refusal's sentence.
+function judgedDeadline(passed, refusal) {
+  const value = passed === undefined ? deadlineMs : typeof passed === 'number' ? passedDeadline(String(passed)) : null
+  if (value === null) throw new RangeError(probeRefusals[refusal])
+  return value
+}
+
+// The entry's arguments, each once at most and in any order: the option it sets and the refusal its value can earn.
+const probeArgumentNames = Object.freeze({
+  [deadlineArgument]: ['deadlineMs', 'invalid-deadline'],
+  [versionDeadlineArgument]: ['versionDeadlineMs', 'invalid-version-deadline'],
+})
+
+// Returns { options } or { refusal }.
 function probeArguments(argv) {
-  const prefix = `${deadlineArgument}=`
-  if (argv.some(argument => argument !== deadlineArgument && !argument.startsWith(prefix))) {
-    return { refusal: 'unknown-argument' }
+  const named = argv.map(argument => Object.keys(probeArgumentNames)
+    .find(name => argument === name || argument.startsWith(`${name}=`)))
+  if (named.includes(undefined)) return { refusal: 'unknown-argument' }
+  if (new Set(named).size < named.length) return { refusal: 'repeated-argument' }
+  const options = {}
+  for (const [index, name] of named.entries()) {
+    const [option, refusal] = probeArgumentNames[name]
+    const passed = passedDeadline(argv[index].slice(name.length + 1))
+    if (passed === null) return { refusal }
+    options[option] = passed
   }
-  if (argv.length > 1) return { refusal: 'repeated-argument' }
-  if (argv.length === 0) return { options: {} }
-  const passed = passedDeadline(argv[0].slice(prefix.length))
-  return passed === null ? { refusal: 'invalid-deadline' } : { options: { deadlineMs: passed } }
+  return { options }
 }
 
 // options.deadlineMs: the deadline of every request of this session, the first included; the module's 8000 ms
 // when it is not given. A value the judgment above refuses is refused before anything is made or started.
 export async function withChromiumTarget(command, useTarget, { deadlineMs: passed } = {}) {
-  const requestDeadlineMs = passed === undefined ? deadlineMs
-    : typeof passed === 'number' ? passedDeadline(String(passed)) : null
-  if (requestDeadlineMs === null) throw new RangeError(probeRefusals['invalid-deadline'])
+  const requestDeadlineMs = judgedDeadline(passed, 'invalid-deadline')
   const directory = await mkdtemp(join(tmpdir(), 'libration-wcag-'))
   let child
   let shutdown
@@ -315,18 +361,24 @@ export async function withChromiumTarget(command, useTarget, { deadlineMs: passe
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // The arguments are judged before anything else: a refusal starts no browser, not even its version probe.
   const asked = probeArguments(process.argv.slice(2))
-  const browser = asked.refusal ? null : findChromium()
+  const browser = asked.refusal ? null
+    : findChromium(process.env, { versionDeadlineMs: asked.options.versionDeadlineMs })
   if (asked.refusal) {
     process.stdout.write(JSON.stringify({ outcome: 'arguments-refused', refusal: asked.refusal,
       reason: probeRefusals[asked.refusal] }) + '\n')
     process.exitCode = 2
+  } else if (browser.checks) {
+    // A browser is there but its version check gave no version: each such candidate's whole record, never
+    // "unavailable".
+    process.stdout.write(JSON.stringify({ outcome: 'version-check-failed', checks: browser.checks }) + '\n')
+    process.exitCode = 4
   } else if (!browser.command) {
     process.stdout.write(JSON.stringify({ outcome: 'browser-unavailable' }) + '\n')
     process.exitCode = 3
   } else {
     try {
       const startup = await withChromiumTarget(browser.command, (_directory, _send, _target, record) => record,
-        asked.options)
+        { deadlineMs: asked.options.deadlineMs })
       process.stdout.write(JSON.stringify({ browser: browser.version, startup, cleanup: 'complete' }) + '\n')
     } catch (error) {
       process.stdout.write(JSON.stringify({ browser: browser.version, startup: error.startup ?? null,
