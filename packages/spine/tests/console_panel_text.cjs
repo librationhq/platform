@@ -134,6 +134,7 @@ const FORBIDDEN_DOM_WINDOW_PROPS = new Set([
   'contentDocument',
   'view',
   'source',
+  'composedPath',
 ])
 const DOM_TEXT_METHODS = new Set(['append', 'prepend', 'after', 'before', 'replaceChildren', 'replaceWith'])
 const DOM_FORBIDDEN_METHODS = new Set([
@@ -164,9 +165,11 @@ const DOM_FORBIDDEN_METHODS = new Set([
   'attachShadow',
   'adoptNode',
   'importNode',
+  'open',
 ])
 const ALLOWED_WINDOW_PROPS = new Set(['addEventListener', 'removeEventListener', 'location'])
 const FORBIDDEN_BROWSER_DIALOGS = new Set(['alert', 'confirm', 'prompt'])
+const FORBIDDEN_TIMER_FUNCS = new Set(['setTimeout', 'setInterval'])
 const GLOBAL_OBJECT_NAMES = new Set(['globalThis', 'window', 'self', 'frames', 'top', 'parent', 'opener', 'global'])
 const FORBIDDEN_GLOBAL_MEMBERS = new Set([
   'eval',
@@ -1774,7 +1777,11 @@ function scan(file, text) {
             : undefined
         if (
           propKey &&
-          (FORBIDDEN_GLOBAL_MEMBERS.has(propKey) || propKey === 'Object' || FORBIDDEN_DOM_WINDOW_PROPS.has(propKey))
+          (FORBIDDEN_GLOBAL_MEMBERS.has(propKey) ||
+            propKey === 'Object' ||
+            FORBIDDEN_DOM_WINDOW_PROPS.has(propKey) ||
+            FORBIDDEN_BROWSER_DIALOGS.has(propKey) ||
+            FORBIDDEN_TIMER_FUNCS.has(propKey))
         ) {
           failUnsupported(binding, 'forbidden member destructuring', propKey)
         }
@@ -5183,7 +5190,7 @@ function scan(file, text) {
           }
         }
         if (
-          FORBIDDEN_BROWSER_DIALOGS.has(node.text) &&
+          (FORBIDDEN_BROWSER_DIALOGS.has(node.text) || node.text === 'open') &&
           !isNonValueIdentifierPosition(node) &&
           !isLexicallyBound(node, node.text)
         ) {
@@ -5227,11 +5234,30 @@ function scan(file, text) {
       if (prop && FORBIDDEN_DOM_WINDOW_PROPS.has(prop)) {
         failUnsupported(node, 'DOM window/document escape property access', prop)
       }
+      if (prop && FORBIDDEN_BROWSER_DIALOGS.has(prop)) {
+        failUnsupported(node, 'browser dialog member access', prop)
+      }
+      if (prop && FORBIDDEN_TIMER_FUNCS.has(prop)) {
+        const isDirectCall = ts.isCallExpression(node.parent) && node.parent.expression === node
+        if (!isDirectCall) {
+          failUnsupported(node, 'escaped timer member reference', prop)
+        }
+      }
       if (prop && (FORBIDDEN_GLOBAL_MEMBERS.has(prop) || prop === 'Object')) {
         failUnsupported(node, 'forbidden global or Object member access', prop)
       }
       if (prop && FORBIDDEN_DECODE_CALLS.has(prop)) {
         failUnsupported(node, 'dynamic string decoding member access', prop)
+      }
+      if (ts.isIdentifier(obj) && obj.text === 'window' && prop === 'location') {
+        const p = node.parent
+        const isSearchRead =
+          (ts.isPropertyAccessExpression(p) || ts.isElementAccessExpression(p)) &&
+          p.expression === node &&
+          memberName(p) === 'search'
+        if (!isSearchRead) {
+          failUnsupported(node, 'non-search window.location access')
+        }
       }
       if (ts.isIdentifier(obj) && obj.text === 'Object') {
         if (!prop) {
@@ -5499,19 +5525,22 @@ function scan(file, text) {
         if (ts.isCallExpression(node) && decodeName && FORBIDDEN_DECODE_CALLS.has(decodeName)) {
           failUnsupported(node, 'dynamic string decoding call', decodeName)
         }
-        if (
-          ts.isCallExpression(node) &&
-          (isGlobalNamed(branch, 'setTimeout') || isGlobalNamed(branch, 'setInterval')) &&
-          args.length >= 1 &&
-          args[0]
-        ) {
+        const timerName = isGlobalNamed(branch, 'setTimeout')
+          ? 'setTimeout'
+          : isGlobalNamed(branch, 'setInterval')
+            ? 'setInterval'
+            : (ts.isPropertyAccessExpression(branch) || ts.isElementAccessExpression(branch)) &&
+                FORBIDDEN_TIMER_FUNCS.has(memberName(branch))
+              ? memberName(branch)
+              : undefined
+        if (ts.isCallExpression(node) && timerName && args.length >= 1 && args[0]) {
           const first = unwrapExpression(args[0])
           if (
             !isFunctionExpr(first) &&
             !(ts.isIdentifier(first) && localCallableNames.has(first.text)) &&
             !isNullishLiteral(first)
           ) {
-            failUnsupported(args[0], `non-function callback in ${calleeName(branch)}()`)
+            failUnsupported(args[0], `non-function callback in ${timerName}()`)
           }
         }
         if (

@@ -3166,8 +3166,8 @@ class PanelPlacement(unittest.TestCase):
                 "  return <button onClick={() => confirm()}>Confirm</button>\n"
                 "}\n"
             ),
-            "destructured prop alert": (
-                "export function E({ alert }: { alert: () => void }) {\n"
+            "parameter alert": (
+                "export function E(alert: () => void) {\n"
                 "  return <button onClick={() => alert()}>Notify</button>\n"
                 "}\n"
             ),
@@ -3175,9 +3175,9 @@ class PanelPlacement(unittest.TestCase):
                 "import { prompt } from './helpers'\n"
                 "export const E = () => <button onClick={() => prompt()}>Ask</button>\n"
             ),
-            "member method obj.confirm and JSX prop confirm": (
-                "type Props = { confirm: () => void; alert?: string }\n"
-                "export const E = (p: Props) => <button onClick={() => p.confirm()} data-x={p.alert}>Go</button>\n"
+            "type-only confirm/alert fields and JSX prop": (
+                "type Props = { confirm: () => void; alert?: string; label: string }\n"
+                "export const E = (p: Props) => <button data-x={p.label}>Go</button>\n"
             ),
         }
         for label, body in allowed_cases.items():
@@ -3289,38 +3289,46 @@ class PanelPlacement(unittest.TestCase):
                     self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
 
         event_window_refused = {
+            "React nativeEvent.view standalone": (
+                "export const E = () => <button onClick={(e: any) => { void e.nativeEvent.view }}>Refuse</button>\n",
+                "DOM window/document escape property access",
+            ),
+            "window message listener e.source standalone": (
+                "export function E() { window.addEventListener('message', (e: any) => { void e.source }); return <div /> }\n",
+                "DOM window/document escape property access",
+            ),
             "React nativeEvent.view confirm": (
                 "export const E = () => <button onClick={(e: any) => { "
                 f"if (!e.nativeEvent.view?.confirm('{phrase}')) return }}>Refuse</button>\n",
-                "DOM window/document escape property access",
+                "browser dialog member access",
             ),
             "React e.view confirm": (
                 f"export const E = () => <button onClick={{(e: any) => e.view?.confirm('{phrase}')}}>Refuse</button>\n",
-                "DOM window/document escape property access",
+                "browser dialog member access",
             ),
             "React e.view alert": (
                 f"export const E = () => <button onClick={{(e: any) => e.view?.alert('{phrase}')}}>Refuse</button>\n",
-                "DOM window/document escape property access",
+                "browser dialog member access",
             ),
             "React e.view prompt": (
                 f"export const E = () => <button onClick={{(e: any) => e.view?.prompt('{phrase}')}}>Refuse</button>\n",
-                "DOM window/document escape property access",
+                "browser dialog member access",
             ),
             "window click listener e.view confirm": (
                 f"export function E() {{ window.addEventListener('click', (e: any) => e.view?.confirm('{phrase}')); return <div /> }}\n",
-                "DOM window/document escape property access",
+                "browser dialog member access",
             ),
             "window message listener e.source alert": (
                 f"export function E() {{ window.addEventListener('message', (e: any) => e.source?.alert('{phrase}')); return <div /> }}\n",
-                "DOM window/document escape property access",
+                "browser dialog member access",
             ),
             "bracket access view": (
                 f"export const E = () => <button onClick={{(e: any) => e['view']?.confirm('{phrase}')}}>Refuse</button>\n",
-                "DOM window/document escape property access",
+                "browser dialog member access",
             ),
             "bracket access source": (
                 f"export const E = () => <button onClick={{(e: any) => e['source']?.alert('{phrase}')}}>Refuse</button>\n",
-                "DOM window/document escape property access",
+                "browser dialog member access",
             ),
             "param destructuring view": (
                 f"export const E = () => <button onClick={{({{ view }}: any) => view?.confirm('{phrase}')}}>Refuse</button>\n",
@@ -3345,6 +3353,130 @@ class PanelPlacement(unittest.TestCase):
                     res = runner({"fixtures/Example.tsx": body})
                     self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
                     self.assertIn(expected_err, res.stderr)
+
+    def test_r16_browser_dialog_members_destructuring_composed_path_open_member_timers_and_location(self):
+        """Pin R16 [P1]: dialog member/destructuring, composedPath, open(), member string timers, and window.location."""
+        phrase = "A refusal ends this notice. It can never be signed or sent afterwards."
+        refused_cases = {
+            "window listener this.confirm": (
+                f"function onClick(this: Window) {{ this.confirm('{phrase}') }}\n"
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "browser dialog member access",
+            ),
+            "window listener bracket this['confirm']": (
+                f"function onClick(this: any) {{ this['confirm']('{phrase}') }}\n"
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "browser dialog member access",
+            ),
+            "destructured this confirm": (
+                f"function onClick(this: Window) {{ const {{ confirm: ask }} = this; ask('{phrase}') }}\n"
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "forbidden member destructuring",
+            ),
+            "window listener currentTarget.confirm": (
+                "export function E() {\n"
+                f"  window.addEventListener('click', (e: MouseEvent) => {{ (e.currentTarget as Window).confirm('{phrase}') }})\n"
+                "  return <div />\n"
+                "}\n",
+                "browser dialog member access",
+            ),
+            "React composedPath().at(-1)?.confirm": (
+                "export const E = () => <button onClick={(e: any) => {\n"
+                "  const w = e.nativeEvent.composedPath().at(-1) as Window | undefined\n"
+                f"  w?.confirm('{phrase}')\n"
+                "}}>Refuse</button>\n",
+                "DOM window/document escape property access",
+            ),
+            "composedPath destructuring": (
+                "export const E = () => <button onClick={(e: any) => { const { composedPath } = e.nativeEvent; void composedPath }}>Go</button>\n",
+                "forbidden member destructuring",
+            ),
+            "bare open('', '_self')?.confirm": (
+                f"export const E = () => <button onClick={{() => open('', '_self')?.confirm('{phrase}')}}>Refuse</button>\n",
+                "browser dialog member access",
+            ),
+            "bare open('', '_self') standalone": (
+                "export const E = () => <button onClick={() => { void open('', '_self') }}>Go</button>\n",
+                "unshadowed browser dialog reference",
+            ),
+            "member this.open('', '_self')": (
+                "function onClick(this: Window) { void this.open('', '_self') }\n"
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "DOM mutation/creation method open()",
+            ),
+            "member string timer this.setTimeout": (
+                f'function onClick(this: Window) {{ this.setTimeout("confirm(\'{phrase}\')", 0) }}\n'
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "non-function callback in setTimeout()",
+            ),
+            "member string timer this.setInterval": (
+                f'function onClick(this: Window) {{ this.setInterval("alert(\'{phrase}\')", 0) }}\n'
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "non-function callback in setInterval()",
+            ),
+            "destructured setTimeout": (
+                "function onClick(this: Window) { const { setTimeout: st } = this; void st }\n"
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "forbidden member destructuring",
+            ),
+            "escaped member timer reference this.setTimeout.call": (
+                f'function onClick(this: Window) {{ this.setTimeout.call(this, "confirm(\'{phrase}\')", 0) }}\n'
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "non-function callback in setTimeout()",
+            ),
+            "aliased member timer reference const st = this.setTimeout": (
+                "function onClick(this: Window) { const st = this.setTimeout; void st }\n"
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "escaped timer member reference",
+            ),
+            "non-search window.location.href": (
+                f"export const E = () => <button onClick={{() => {{ window.location.href = 'javascript:confirm(\"{phrase}\")' }}}}>Go</button>\n",
+                "non-search window.location access",
+            ),
+            "aliased window.location": (
+                "export function E() { const loc = window.location; void loc; return <div /> }\n",
+                "non-search window.location access",
+            ),
+        }
+        for label, (body, expected_err) in refused_cases.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(r16_refused=label, mode=mode):
+                    res = runner({"fixtures/Example.tsx": body})
+                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
+                    self.assertIn(expected_err, res.stderr)
+
+        allowed_cases = {
+            "RecordRequests local bare async function confirm": (
+                "export function E() {\n"
+                "  async function confirm() { return }\n"
+                "  return <button onClick={() => { void confirm() }}>Confirm</button>\n"
+                "}\n"
+            ),
+            "lexically bound open prop and property read": (
+                "export function E({ open }: { open: boolean }) {\n"
+                "  return open ? <p>ok</p> : null\n"
+                "}\n"
+                "export const F = (p: { open: boolean }) => (p.open ? <p>ok</p> : null)\n"
+            ),
+            "read-only window.location.search (ConsoleShell pattern)": (
+                "export function E() {\n"
+                "  const q = new URLSearchParams(window.location.search).get('card')\n"
+                "  return <div data-q={q ?? ''} />\n"
+                "}\n"
+            ),
+            "bare setTimeout with local callable": (
+                "export function E() {\n"
+                "  function commit() { return }\n"
+                "  return <button onClick={() => { setTimeout(commit, 100) }}>Hold</button>\n"
+                "}\n"
+            ),
+        }
+        for label, body in allowed_cases.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(r16_allowed=label, mode=mode):
+                    res = runner({"fixtures/Example.tsx": body})
+                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
+                    self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
 
 
 if __name__ == "__main__":
