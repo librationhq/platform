@@ -80,7 +80,7 @@ class BlockingShapes(Named):
 class OpenShapes(Named):
     @unittest.expectedFailure
     def test_a_ruled_sentence_around_a_piece_that_renders_nothing_is_refused(self):
-        """EXPECTED_FAILURE: the placement reader reads the alternative in which a guard is false or a branch is null, where the text on both sides joins.
+        """EXPECTED_FAILURE: #447, the placement reader reads the alternative in which a guard is false or a branch is null, where the text on both sides joins.
         EXPECTED_FAILURE_PATH: packages/spine/tests/console_panel_text.cjs
         """
         self.run_cases({
@@ -92,7 +92,7 @@ class OpenShapes(Named):
 
     @unittest.expectedFailure
     def test_a_ruled_sentence_followed_by_another_separator_is_refused(self):
-        """EXPECTED_FAILURE: the placement reader also ends a clause at a spaced hyphen, a comma or a full stop.
+        """EXPECTED_FAILURE: #447, the placement reader also ends a clause at a spaced hyphen, a comma or a full stop.
         EXPECTED_FAILURE_PATH: packages/spine/tests/console_panel_text.cjs
         """
         self.run_cases({
@@ -103,7 +103,7 @@ class OpenShapes(Named):
 
     @unittest.expectedFailure
     def test_an_ordinary_label_that_holds_one_ruled_word_is_allowed(self):
-        """EXPECTED_FAILURE: the clause split compares only ruled sentences, not a ruled single word that begins or ends an ordinary label on another screen.
+        """EXPECTED_FAILURE: #447, the clause split compares only ruled sentences, not a ruled single word that begins or ends an ordinary label on another screen.
         EXPECTED_FAILURE_PATH: packages/spine/tests/console_panel_text.cjs
         """
         for label in ("Reason: late", "Owner (night desk)", "Report (destroyed)"):
