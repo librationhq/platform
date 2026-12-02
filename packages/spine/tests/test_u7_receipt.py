@@ -1315,6 +1315,96 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
         self.assertEqual(obs_deep, {"coverage": "partial", "channels": [], "instants": [], "invalid": False})
         self.assertLess(elapsed_ms, 50.0)
 
+    def test_round10_unquoted_json_trailing_zones_dotted_unclosed_empty_key_nested_array_slash_and_iana(self):
+        # Side-Kick R9 [P1] #1: unquoted JSON receipt objects with a clock claim refuse trailing zones,
+        # matching their quoted twins and preserving prefix monotonicity.
+        for unquoted_json_contradiction in (
+            f'{{"received": "{STAMP}"}} (UTC-05:00)',
+            f'{{"received": "{STAMP}"}} -05:00',
+            f'{{"received": "{STAMP}"}} UTC-05:00',
+            f'{{"received": "{STAMP}"}} Z -05:00',
+            f'{{"received": "{STAMP}"}} UTC-5',
+            f'{{"received": "{STAMP}"}} "-05:00"',
+            f'{{"received": "{STAMP}"}} (UTC)',
+            f'{{"received": "{STAMP}"}} UTC',
+            f'{{"received": "{STAMP}"}} Z',
+            f'{{"channel": "member_sms", "received": "{STAMP}"}} (UTC-05:00)',
+            f'{{"at": "{STAMP}"}} -05:00',
+        ):
+            with self.subTest(unquoted_json=unquoted_json_contradiction):
+                obs = u7_receipt.recognize(unquoted_json_contradiction, CHANNELS)
+                self.assertEqual(obs, {"coverage": "partial", "channels": [], "instants": [], "invalid": False})
+        # Prefix monotonicity on unquoted JSON with pure vs bare-zone trailing tokens.
+        self.assertEqual(
+            u7_receipt.recognize(f'{{"received": "{STAMP}"}} (UTC-05:00), {{"channel": "member_sms"}}', CHANNELS),
+            {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'{{"received": "{STAMP}"}} Z -05:00, {{"channel": "member_sms"}}', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+        )
+        # Safe controls for unquoted JSON objects without trailing same-item zones or without clock claims.
+        self.assertEqual(
+            u7_receipt.recognize('{"channel": "member_sms"} (UTC-05:00)', CHANNELS),
+            {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'{{"received": "{STAMP}"}}, (UTC-05:00)', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'{{"received": "{STAMP}"}} via: member_web', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+
+        # Side-Kick R9 [P1] #2A-#2D & [P2] #1-#3: dotted UTC/Z offsets, unclosed quoted zones,
+        # empty-quote keys before zones, nested zone arrays, comma-separated quoted zones,
+        # slash-separated dual-zones, non-leading unicode JSON in quotes, and Etc/UTC-05:00.
+        for bad_tail_case in (
+            f"received: {STAMP} UTC.-05:00",
+            f"received: {STAMP} Z.-05:00",
+            f"received: {STAMP} GMT.-05:00",
+            f'received: {STAMP} "-05:00',
+            f'{{"received": "{STAMP} \'-05:00"}}',
+            f'received: {STAMP} "" : -05:00',
+            f'received: {STAMP} "": -05:00',
+            f"received: {STAMP} ''= -05:00",
+            f'received: {STAMP} "":: -05:00',
+            f'received: {STAMP} [["-05:00"]]',
+            f'received: {STAMP} [[["UTC-05:00"]]]',
+            f'received: {STAMP} "UTC, -05:00"',
+            f"received: {STAMP} (UTC)/-05:00",
+            f"received: {STAMP} UTC+00:00/-05:00",
+            f"received: {STAMP}/-05:00",
+            f'\'channel: member_sms, {{"\\u0072eceived": "{STAMP}"}}\' (UTC-05:00)',
+            f"received: {STAMP} Etc/UTC-05:00",
+        ):
+            with self.subTest(bad_tail_case=bad_tail_case):
+                obs = u7_receipt.recognize(bad_tail_case, CHANNELS)
+                self.assertTrue(obs["invalid"] or not obs["instants"], obs)
+
+        # Safe controls: non-zone RHS after empty-quote key, non-zone slash-separated items, and non-zone quoted commas.
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} "": member_web', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} / channel: member_sms", CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} / received: {LATER}", CHANNELS),
+            {"coverage": "complete", "channels": [], "instants": [STAMP, LATER], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} / via: member_web", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} "channel: member_sms, -05:00"', CHANNELS),
+            {"coverage": "partial", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+        )
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
