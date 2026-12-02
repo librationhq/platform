@@ -28,7 +28,10 @@ Two-stage architecture:
 
     With --proof <path>, validates a previously generated proof receipt against
     exact file SHA-256 hashes, source lines, qualnames, and non-skipping pass
-    fields; stale, incomplete, or forged receipts exit 2.
+    fields (malformed, tampered, or mismatched receipts exit 2), but NEVER
+    certifies MEASUREMENT TEST: only a live --run-proof on the reported tree
+    may certify measurement tests; closed floors report UNPROVEN MEASUREMENT
+    (exit 1) under --proof.
 """
 from __future__ import annotations
 
@@ -854,7 +857,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tree", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--issues", type=Path, required=True)
-    parser.add_argument("--proof", type=Path, help="verified JSON execution proof receipt")
+    parser.add_argument(
+        "--proof",
+        type=Path,
+        help="validate saved JSON proof receipt structure (non-certifying; run --run-proof to certify)",
+    )
     parser.add_argument("--run-proof", action="store_true", help="execute annotated tests in isolated subprocess")
     parser.add_argument("--write-proof", type=Path, help="run --run-proof and atomically write JSON proof receipt")
     args = parser.parse_args(raw_argv)
@@ -873,7 +880,7 @@ def main(argv: list[str] | None = None) -> int:
             proven = True
         elif args.proof is not None:
             load_and_validate_proof(args.proof, annotated)
-            proven = True
+            proven = False
     except (OSError, ValueError, SyntaxError, tokenize.TokenError, json.JSONDecodeError) as error:
         parser.exit(2, f"{error}\n")
 
@@ -884,8 +891,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if proven:
         print("Verified non-skipping execution proof for all annotated acceptance tests.")
+    elif args.proof is not None:
+        print(
+            "Validated saved proof receipt structure (unproven: saved receipts never certify "
+            "measurement tests). Supply --run-proof on this tree to certify measurement tests."
+        )
     else:
-        print("Static test and issue references only (unproven). Supply --run-proof or --proof to certify measurement tests.")
+        print("Static test and issue references only (unproven). Supply --run-proof to certify measurement tests.")
     print(f"Issue map: {SOURCE}")
     print(f"Issue state snapshot: {args.issues}")
 

@@ -384,8 +384,9 @@ class Stage2ExecutionProofTest(unittest.TestCase):
             self.assertTrue(proof_path.is_file())
 
             proc_read = _run_tool("--tree", str(tree), "--issues", str(issues), "--proof", str(proof_path))
-            self.assertEqual(proc_read.returncode, 0, proc_read.stdout + proc_read.stderr)
-            self.assertIn("AC-5  MEASUREMENT TEST", proc_read.stdout)
+            self.assertEqual(proc_read.returncode, 1, proc_read.stdout + proc_read.stderr)
+            self.assertIn("AC-5  UNPROVEN MEASUREMENT", proc_read.stdout)
+            self.assertNotIn("AC-5  MEASUREMENT TEST", proc_read.stdout)
 
             # Tamper checks against --proof
             base_proof = json.loads(proof_path.read_text(encoding="utf-8"))

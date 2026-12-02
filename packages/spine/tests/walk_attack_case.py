@@ -177,7 +177,9 @@ class Breaks(ReadsTheResult):
         # (#483, EX1's cure: ~~"5.2": "NOT BUILT #483"~~: an expired
         # dispatch leaves its follow-ups, so a sound walk walks 5.2, which
         # is no longer marked)
-        "F": "NOT BUILT #461",
+        # (#461: ~~"F": "NOT BUILT #461"~~: tools/acceptance_coverage.py prints
+        # all sixteen floors' rows, so a sound walk walks F, which is no longer
+        # marked)
         "R1": "REFUSED AS EXPECTED", "R2": "REFUSED AS EXPECTED",
         "R5a": "REFUSED AS EXPECTED"}
 
