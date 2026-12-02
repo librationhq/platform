@@ -260,6 +260,9 @@ def _runtime_instance_implies_html(obj: object) -> bool:
             return True
         if type(obj) is FileResponse and not (isinstance(media_type, str) and media_type.strip()):
             return True
+        if type(obj) in (Response, StreamingResponse) and not (isinstance(media_type, str) and media_type.strip()):
+            if type(obj) is StreamingResponse or bool(getattr(obj, "body", None)):
+                return True
         raw_hdrs = getattr(obj, "raw_headers", None)
         if raw_hdrs is not None and _runtime_headers_imply_html(raw_hdrs):
             return True
@@ -1129,6 +1132,37 @@ def _check_http_exception_call(
     return False
 
 
+def _is_static_empty_content(expr: ast.AST, env: dict[str, object], local_ast: dict[str, ast.AST]) -> bool:
+    if isinstance(expr, ast.Constant) and expr.value in (None, "", b""):
+        return True
+    ok, val = _resolve_const_str(expr, env, local_ast)
+    if ok and val in (None, ""):
+        return True
+    if isinstance(expr, ast.Name) and expr.id not in local_ast and expr.id in env and env[expr.id] in (None, "", b""):
+        return True
+    return False
+
+
+def _call_carries_nonempty_content(
+    call_args: list[ast.AST],
+    call_keywords: list[ast.keyword],
+    env: dict[str, object],
+    local_ast: dict[str, ast.AST],
+    *,
+    partial_args: tuple[object, ...] = (),
+    partial_keywords: dict[str, object] | None = None,
+) -> bool:
+    p_kw = partial_keywords or {}
+    if partial_args:
+        return partial_args[0] not in (None, "", b"")
+    if "content" in p_kw:
+        return p_kw["content"] not in (None, "", b"")
+    content_present, content_expr = _extract_call_arg(call_args, call_keywords, "content", 0)
+    if not content_present or content_expr is None:
+        return False
+    return not _is_static_empty_content(content_expr, env, local_ast)
+
+
 def _check_response_call(
     resolved: object,
     canonical_name: str | None,
@@ -1223,13 +1257,45 @@ def _check_response_call(
         else:
             return True
     else:
+        is_redirect_response = (
+            resolved is RedirectResponse
+            or canonical_name == "RedirectResponse"
+        )
+        cls_mt = getattr(resolved, "media_type", None) if isinstance(resolved, type) else None
+        cls_has_safe_default_mt = (
+            isinstance(cls_mt, str) and bool(cls_mt.strip()) and not _is_broad_or_html_media(cls_mt)
+        )
+        carries_content = (
+            False
+            if is_redirect_response
+            else _call_carries_nonempty_content(
+                call_args,
+                call_keywords,
+                env,
+                local_ast,
+                partial_args=partial_args,
+                partial_keywords=p_kw,
+            )
+        )
         if mt_present:
             ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
             if not ok_mt or _is_broad_or_html_media(mt_val):
                 return True
+            if carries_content and not cls_has_safe_default_mt and (
+                not isinstance(mt_val, str) or not mt_val.strip()
+            ):
+                return True
         elif p_mt_present:
             if p_mt_val is not None and (not isinstance(p_mt_val, str) or _is_broad_or_html_media(p_mt_val)):
                 return True
+            if carries_content and not cls_has_safe_default_mt and (
+                not isinstance(p_mt_val, str) or not p_mt_val.strip()
+            ):
+                return True
+        elif carries_content and not cls_has_safe_default_mt:
+            # A Response/StreamingResponse carrying a body with no media_type emits no
+            # Content-Type header; browsers sniff the body as HTML (WHATWG MIME Sniffing).
+            return True
         # Guard 3-arg StreamingResponse subclass invocations if resolved signature wasn't available.
         if (
             canonical_name == "StreamingResponse"
@@ -1367,6 +1433,13 @@ def _extract_param_types(target: object, env: dict[str, object], fn_module: str 
             dep_cls = _factory_return_type(dep_obj.dependency, env, fn_module)
             if dep_cls is not None:
                 param_types[param.name] = dep_cls
+        elif isinstance(param.default, type) and _is_same_module_or_first_party_type(param.default, fn_module):
+            param_types[param.name] = param.default
+        elif (
+            param.default is not inspect.Parameter.empty
+            and _is_same_module_or_first_party_type(type(param.default), fn_module)
+        ):
+            param_types[param.name] = type(param.default)
     return param_types
 
 
@@ -1395,8 +1468,11 @@ def _resolve_receiver_owner(
         break
     if isinstance(cur, ast.Call):
         callee = _resolve_ast_target(cur.func, env)
-        if callee is None and isinstance(cur.func, ast.Name) and cur.func.id in local_ast:
-            callee = _resolve_ast_target(local_ast[cur.func.id], env)
+        if callee is None and isinstance(cur.func, ast.Name):
+            if cur.func.id in local_ast:
+                callee = _resolve_ast_target(local_ast[cur.func.id], env)
+            if callee is None and cur.func.id in param_types:
+                callee = param_types[cur.func.id]
         if isinstance(callee, type):
             return callee
         if callable(callee):
@@ -1404,11 +1480,64 @@ def _resolve_receiver_owner(
     return None
 
 
+def _iter_referenced_objects(root: object, *, max_depth: int = 4) -> Iterator[object]:
+    """Yield `root` plus any values held in dict/list/tuple/set/frozenset/partial containers."""
+    seen: set[int] = set()
+    stack: list[tuple[object, int]] = [(root, 0)]
+    while stack:
+        obj, depth = stack.pop()
+        if obj is None or id(obj) in seen:
+            continue
+        seen.add(id(obj))
+        yield obj
+        if depth >= max_depth:
+            continue
+        if isinstance(obj, functools.partial):
+            stack.append((obj.func, depth + 1))
+            for arg in obj.args or ():
+                stack.append((arg, depth + 1))
+            for val in (obj.keywords or {}).values():
+                stack.append((val, depth + 1))
+        elif isinstance(obj, dict):
+            for k, v in obj.items():
+                stack.append((v, depth + 1))
+                if callable(k):
+                    stack.append((k, depth + 1))
+        elif isinstance(obj, (list, tuple, set, frozenset)):
+            for item in obj:
+                stack.append((item, depth + 1))
+
+
+def _is_first_party_or_closure_callable(
+    cand: object,
+    fn_module: str | None,
+    closure_ids: set[int],
+) -> bool:
+    if not callable(cand) or isinstance(cand, type) or inspect.isbuiltin(cand):
+        return False
+    base = cand.func if isinstance(cand, functools.partial) else cand
+    if not callable(base) or isinstance(base, type) or inspect.isbuiltin(base):
+        return False
+    for h_layer, _ in _iter_callable_layers(base):
+        h_mod = getattr(h_layer, "__module__", None) or ""
+        if (
+            (bool(fn_module) and h_mod == fn_module)
+            or h_mod == "packages"
+            or h_mod.startswith("packages.")
+            or id(cand) in closure_ids
+            or id(base) in closure_ids
+            or id(h_layer) in closure_ids
+        ):
+            return True
+    return False
+
+
 def _inspect_single_layer(
     target: object,
     bound_self: object | None,
     *,
     active: set[tuple[int, int]],
+    call_seen: set[tuple[int, int]],
     require_source: bool,
     memo: dict[tuple[int, int], bool] | None,
 ) -> tuple[bool, str | None, bool]:
@@ -1416,7 +1545,7 @@ def _inspect_single_layer(
     visit_key = (id(target), id(bound_self) if bound_self is not None else 0)
     if memo is not None and visit_key in memo:
         return (memo[visit_key], None, False)
-    if visit_key in active:
+    if visit_key in active or visit_key in call_seen:
         return (False, None, True)
 
     tree, parse_err = _parse_callable_ast(target)
@@ -1440,21 +1569,67 @@ def _inspect_single_layer(
             except ValueError:
                 pass
 
+        referenced_callables: list[object] = []
+        referenced_seen: set[int] = set()
+        checked_ref_ids: set[int] = set()
+
         for node in ast.walk(tree):
-            # 0. Flag any direct reference to `HTMLResponse` or pre-constructed HTML-capable
-            #    `Response` / `HTTPException` runtime constants anywhere in the AST.
+            # 0. Flag any direct reference to `HTMLResponse`, pre-constructed HTML-capable
+            #    `Response` / `HTTPException` runtime constants, or container tables holding
+            #    HTML responses / first-party helper callables anywhere in the AST (covering
+            #    threadpool arguments, table lookups, and callables returned by dependencies).
             if isinstance(node, (ast.Name, ast.Attribute)):
                 ref_raw = node.attr if isinstance(node, ast.Attribute) else node.id
                 ref_canon = local_import_names.get(ref_raw, ref_raw)
                 ref_obj = _resolve_ast_target(node, env)
-                if (
-                    ref_canon == "HTMLResponse"
-                    or (isinstance(ref_obj, type) and issubclass(ref_obj, HTMLResponse))
-                    or _runtime_instance_implies_html(ref_obj)
-                ):
+                if ref_obj is None and isinstance(node, ast.Attribute):
+                    ref_owner = _resolve_receiver_owner(
+                        node.value, env, local_ast, param_types, fn_module, bound_self
+                    )
+                    if ref_owner is not None and hasattr(ref_owner, node.attr):
+                        ref_obj = getattr(ref_owner, node.attr, None)
+                if ref_canon == "HTMLResponse":
                     if memo is not None:
                         memo[visit_key] = True
                     return (True, None, False)
+                if ref_obj is not None and id(ref_obj) not in checked_ref_ids:
+                    checked_ref_ids.add(id(ref_obj))
+                    for item in _iter_referenced_objects(ref_obj):
+                        if (
+                            (isinstance(item, type) and issubclass(item, HTMLResponse))
+                            or _runtime_instance_implies_html(item)
+                        ):
+                            if memo is not None:
+                                memo[visit_key] = True
+                            return (True, None, False)
+                        if isinstance(item, functools.partial):
+                            p_base, p_args, p_kw = _unwrap_runtime_partial(item)
+                            if _partial_bindings_imply_html(p_args, p_kw):
+                                if memo is not None:
+                                    memo[visit_key] = True
+                                return (True, None, False)
+                            if isinstance(p_base, type) and issubclass(p_base, (Response, StarletteHTTPException)):
+                                if _check_response_call(
+                                    p_base,
+                                    p_base.__name__,
+                                    [],
+                                    [],
+                                    env,
+                                    local_ast,
+                                    partial_args=p_args,
+                                    partial_keywords=p_kw,
+                                ):
+                                    if memo is not None:
+                                        memo[visit_key] = True
+                                    return (True, None, False)
+                        if (
+                            callable(item)
+                            and not isinstance(item, type)
+                            and not inspect.isbuiltin(item)
+                            and id(item) not in referenced_seen
+                        ):
+                            referenced_seen.add(id(item))
+                            referenced_callables.append(item)
 
             # 1. Detect post-construction response/header mutations (`*.media_type = ...`,
             #    `*.headers = ...`, `*.headers[...] = ...`, `*.headers |= ...`,
@@ -1652,6 +1827,7 @@ def _inspect_single_layer(
                                     h_layer,
                                     h_self if h_self is not None else call_owner,
                                     active=active,
+                                    call_seen=call_seen,
                                     require_source=False,
                                     memo=memo,
                                 )
@@ -1662,7 +1838,7 @@ def _inspect_single_layer(
                                 any_cycle = any_cycle or sub_cycle
                         else:
                             sub_html, _, sub_cycle = _inspect_endpoint_body_impl(
-                                target_cand, active=active, require_source=False, memo=memo
+                                target_cand, active=active, call_seen=call_seen, require_source=False, memo=memo
                             )
                             if sub_html:
                                 if memo is not None:
@@ -1670,6 +1846,26 @@ def _inspect_single_layer(
                                 return (True, None, False)
                             any_cycle = any_cycle or sub_cycle
 
+        # Inspect every first-party / same-module / closure callable referenced anywhere in the
+        # body (e.g., passed to `run_in_threadpool(render, ...)`, returned by a `Depends(...)`
+        # factory, or stored in a module/local dict/list/tuple/set table).
+        for ref_fn in referenced_callables:
+            base_ref = ref_fn.func if isinstance(ref_fn, functools.partial) else ref_fn
+            if _endpoint_annotation_declares_html(base_ref):
+                if memo is not None:
+                    memo[visit_key] = True
+                return (True, None, False)
+            if _is_first_party_or_closure_callable(ref_fn, fn_module, closure_ids):
+                sub_html, _, sub_cycle = _inspect_endpoint_body_impl(
+                    base_ref, active=active, call_seen=call_seen, require_source=False, memo=memo
+                )
+                if sub_html:
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+                any_cycle = any_cycle or sub_cycle
+
+        call_seen.add(visit_key)
         if memo is not None and not any_cycle:
             memo[visit_key] = False
         return (False, None, any_cycle)
@@ -1681,6 +1877,7 @@ def _inspect_endpoint_body_impl(
     fn: object,
     *,
     active: set[tuple[int, int]],
+    call_seen: set[tuple[int, int]],
     require_source: bool,
     memo: dict[tuple[int, int], bool] | None,
 ) -> tuple[bool, str | None, bool]:
@@ -1717,6 +1914,7 @@ def _inspect_endpoint_body_impl(
             layer_target,
             layer_self,
             active=active,
+            call_seen=call_seen,
             require_source=require_source,
             memo=memo,
         )
@@ -1741,9 +1939,13 @@ def _inspect_endpoint_body(
     to inspect Python source fails closed with a non-None `inspect_error`.
     """
     active = set() if visited is None else visited
+    call_seen: set[tuple[int, int]] = set()
     returns_html, inspect_err, _ = _inspect_endpoint_body_impl(
-        fn, active=active, require_source=require_source, memo=memo
+        fn, active=active, call_seen=call_seen, require_source=require_source, memo=memo
     )
+    if not returns_html and inspect_err is None and not active and memo is not None:
+        for key in call_seen:
+            memo[key] = False
     return (returns_html, inspect_err)
 
 
@@ -3883,6 +4085,51 @@ class _RouteCensusContractMixin:
             seam_app_2.router._match_low_priority = lambda *a, **kw: None  # type: ignore[method-assign]
             seam_v2 = _audit_non_route_seams(seam_app_2)
             self.assertTrue(any("app.router._match_low_priority override" in v for v in seam_v2), seam_v2)
+
+    def test_referenced_callables_and_content_bearing_response_without_media_type_are_refused(self):
+        from starlette.concurrency import run_in_threadpool
+
+        app = FastAPI(openapi_url=None)
+        app.router.routes.extend(campus_routes())
+
+        @app.post("/api/fictional-r7-no-mt-kw")
+        def no_mt_kw():
+            return Response(content="<main><h1>No MT KW</h1></main>", media_type=None)
+
+        @app.post("/api/fictional-r7-stream-no-mt")
+        def stream_no_mt():
+            return StreamingResponse(iter([b"<main><h1>Stream No MT</h1></main>"]))
+
+        @app.post("/api/fictional-r7-threadpool-svc")
+        async def threadpool_svc():
+            return await run_in_threadpool(_FictionalPageService().render)
+
+        @app.post("/api/fictional-r7-threadpool-dep-svc")
+        async def threadpool_dep_svc(svc=Depends(_get_fictional_page_service)):
+            return await run_in_threadpool(svc.render)
+
+        for route in list(app.router.routes)[-4:]:
+            path = getattr(route, "path", "")
+            with self.subTest(path=path), _restored_routes(api.app):
+                _insert_before_catchall(api.app, route)
+                _, violations = html_route_inventory(api.app)
+                self.assertTrue(
+                    any(path in v for v in violations),
+                    f"expected census violation for {path}, got {violations}",
+                )
+
+        # Control: empty-body Response(status_code=204) remains cleanly non-HTML.
+        empty_app = FastAPI(openapi_url=None)
+
+        @empty_app.post("/api/fictional-r7-empty-204")
+        def empty_204():
+            return Response(status_code=204)
+
+        empty_route = [r for r in empty_app.router.routes if getattr(r, "path", "") == "/api/fictional-r7-empty-204"][0]
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, empty_route)
+            _, violations = html_route_inventory(api.app)
+            self.assertEqual(violations, [], f"unexpected FP on empty 204 Response: {violations}")
 
 
 _FICTIONAL_CACHED_HTML = HTMLResponse("<main><h1>Cached HTML</h1></main>")
