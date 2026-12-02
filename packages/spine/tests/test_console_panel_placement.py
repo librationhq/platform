@@ -971,6 +971,246 @@ class PanelPlacement(unittest.TestCase):
         )
         self.check_panel()
 
+    def test_children_prop_arrays_maps_portals_and_dynamic_key_handlers_are_refused(self):
+        cases = {
+            "children array element": (
+                "export const E = () => "
+                "<div children={[<p key='1'>{'Why this notice, ' + 'in your words'}</p>]} />\n"
+            ),
+            "children array map": (
+                "export const E = () => "
+                "<div children={[1].map((i) => <p key={i}>{'Why this notice, ' + 'in your words'}</p>)} />\n"
+            ),
+            "children createPortal": (
+                "import { createPortal } from 'react-dom'\n"
+                "export const E = () => "
+                "<div children={createPortal(<p>{'Why this notice, ' + 'in your words'}</p>, document.body)} />\n"
+            ),
+            "dynamic key handler": (
+                "export function E({ k }: { k: string }) {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <section {...{ [k]: () => setRefused('the read answered with ' + 'no record') }}>x</section>\n"
+                "}\n"
+            ),
+            "createPortal raw string": (
+                "import { createPortal } from 'react-dom'\n"
+                "export const E = () => "
+                "createPortal('Why this notice, ' + 'in your words', document.body)\n"
+            ),
+            "ReactDOM.createPortal raw string": (
+                "import ReactDOM from 'react-dom'\n"
+                "export const E = () => "
+                "ReactDOM.createPortal('Why this notice, ' + 'in your words', document.body)\n"
+            ),
+            "datalist createPortal raw string": (
+                "import { createPortal } from 'react-dom'\n"
+                "export const E = () => "
+                "<datalist>{createPortal('Why this notice, ' + 'in your words', document.body)}</datalist>\n"
+            ),
+            "createPortal inline-joined array": (
+                "import { createPortal } from 'react-dom'\n"
+                "export const E = () => "
+                "createPortal(['the read answered with ', <strong key='1'>no record</strong>], document.body)\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(case=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+        # cloneElement with an IIFE base element fails closed loudly with file:line.
+        self.new_screen(
+            "fixtures/Example.tsx",
+            "import { cloneElement } from 'react'\n"
+            "export const E = () => cloneElement((() => <p>{'Why this notice, ' + 'in your words'}</p>)(), {})\n",
+            dated=False,
+        )
+        refused = self.check_panel("unsupported")
+        self.assertIn("fixtures/Example.tsx:", refused.stderr)
+
+    def test_functional_updaters_set_read_case_insensitive_tags_area_datalist_and_fn_proto_are_refused(self):
+        cases = {
+            "setRefused updater": (
+                "export function E() {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <button onClick={() => setRefused(() => 'Why this notice, ' + 'in your words')}>x</button>\n"
+                "}\n"
+            ),
+            "setRefusal updater": (
+                "export function E() {\n"
+                "  const [, setRefusal] = useState('')\n"
+                "  return <button onClick={() => setRefusal(() => 'Why this notice, ' + 'in your words')}>x</button>\n"
+                "}\n"
+            ),
+            "setRetired updater": (
+                "export function E() {\n"
+                "  const [, setRetired] = useState('')\n"
+                "  return <button onClick={() => setRetired(() => 'Why this notice, ' + 'in your words')}>x</button>\n"
+                "}\n"
+            ),
+            "setRefused prev fallback updater": (
+                "export function E() {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <button onClick={() => setRefused((prev) => prev || 'Why this notice, ' + 'in your words')}>x</button>\n"
+                "}\n"
+            ),
+            "setInputError updater": (
+                "export function E() {\n"
+                "  const [, setInputError] = useState<string | null>(null)\n"
+                "  return <button onClick={() => setInputError(() => 'Why this notice, ' + 'in your words')}>x</button>\n"
+                "}\n"
+            ),
+            "setSaid updater": (
+                "export function E() {\n"
+                "  const [, setSaid] = useState('')\n"
+                "  return <button onClick={() => setSaid(() => 'Why this notice, ' + 'in your words')}>x</button>\n"
+                "}\n"
+            ),
+            "setRead error object": (
+                "export function E() {\n"
+                "  const [, setRead] = useState<any>(null)\n"
+                "  return <button onClick={() => setRead({ card: 'c', identity: 'i', error: 'Why this notice, ' + 'in your words' })}>x</button>\n"
+                "}\n"
+            ),
+            "setRead updater error object": (
+                "export function E() {\n"
+                "  const [, setRead] = useState<any>(null)\n"
+                "  return <button onClick={() => setRead((prev: any) => ({ ...prev, error: 'Why this notice, ' + 'in your words' }))}>x</button>\n"
+                "}\n"
+            ),
+            "uppercase DIALOG": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => createElement('DIALOG', { open: true }, 'Why this notice, ' + 'in your words')\n"
+            ),
+            "uppercase HEAD TITLE": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => createElement('HEAD', null, createElement('TITLE', null, 'Why this notice, ' + 'in your words'))\n"
+            ),
+            "area alt attribute": (
+                "export const E = () => <map name='m'><area alt={'Why this notice, ' + 'in your words'} /></map>\n"
+            ),
+            "styled datalist text": (
+                "export const E = () => <datalist style={{ display: 'block' }}>{'Why this notice, ' + 'in your words'}</datalist>\n"
+            ),
+            "new bound Error": (
+                "export function fail() { throw new (Error.bind(null))('Why this notice, ' + 'in your words') }\n"
+            ),
+            "Function.prototype.call.call createElement": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => Function.prototype.call.call(createElement, null, 'p', null, 'Why this notice, ' + 'in your words')\n"
+            ),
+            "Function.prototype.apply.call createElement": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => Function.prototype.apply.call(createElement, null, ['p', null, 'Why this notice, ' + 'in your words'])\n"
+            ),
+            "Function.prototype.bind.call createElement": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => Function.prototype.bind.call(createElement, null, 'p', null)('Why this notice, ' + 'in your words')\n"
+            ),
+            "comma callee base side-effect": (
+                "import React from 'react'\n"
+                "export function E() {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return (setRefused('the read answered with ' + 'no record'), React).createElement('p', null, 'ok')\n"
+                "}\n"
+            ),
+            "comma callee key side-effect": (
+                "import React from 'react'\n"
+                "export function E() {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return React[(setRefused('the read answered with ' + 'no record'), 'createElement')]('p', null, 'ok')\n"
+                "}\n"
+            ),
+            "iframe srcDoc HTML": (
+                "export const E = () => <iframe srcDoc={'<p>Why this notice, <strong>in your words</strong></p>'} />\n"
+            ),
+            "dangerouslySetInnerHTML area alt": (
+                "export const E = () => <div dangerouslySetInnerHTML={{ __html: '<map name=\"m\"><area alt=\"Why this notice, in your words\" /></map>' }} />\n"
+            ),
+            "conditional cloneElement inline join": (
+                "import { cloneElement } from 'react'\n"
+                "export const E = ({ f }: { f: boolean }) => "
+                "<p>the read answered with {cloneElement(f ? <strong /> : <em />, null, 'no record')}</p>\n"
+            ),
+            "Object.create descriptor props": (
+                "export const E = () => "
+                "<section {...Object.create(null, { title: { value: 'Why this notice, ' + 'in your words' } })}>x</section>\n"
+            ),
+            "Object.fromEntries Map props": (
+                "export const E = () => "
+                "<section {...Object.fromEntries(new Map([['title', 'Why this notice, ' + 'in your words']]))}>x</section>\n"
+            ),
+            "array literal join": (
+                "export const E = () => <p>{['Why this notice, ', 'in your words'].join('')}</p>\n"
+            ),
+            "string concat": (
+                "export const E = () => <p>{'Why this notice, '.concat('in your words')}</p>\n"
+            ),
+            "inline component raw string return": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => createElement(() => 'Why this notice, ' + 'in your words', null)\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(case=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+    def test_unrecognized_prose_bearing_ast_shapes_fail_closed_with_file_and_line(self):
+        cases = {
+            "unrecognized child call atob": (
+                "export const E = () => <p>{atob('V2h5')}</p>\n"
+            ),
+            "embedded template call String.fromCharCode": (
+                "export const E = () => <p>{`${String.fromCharCode(87)}`}</p>\n"
+            ),
+            "dynamic props spread": (
+                "export const E = ({ props }: { props: Record<string, string> }) => <section {...props}>x</section>\n"
+            ),
+            "dynamic dangerouslySetInnerHTML": (
+                "export const E = ({ getHtml }: { getHtml: () => { __html: string } }) => "
+                "<div dangerouslySetInnerHTML={getHtml()} />\n"
+            ),
+            "dynamic iframe srcDoc": (
+                "export const E = ({ getHtml }: { getHtml: () => string }) => <iframe srcDoc={getHtml()} />\n"
+            ),
+            "dynamic text attribute call": (
+                "export const E = ({ build }: { build: () => string }) => <section title={build()}>x</section>\n"
+            ),
+            "dynamic setter call argument": (
+                "export function E({ build }: { build: () => string }) {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <button onClick={() => setRefused(build())}>x</button>\n"
+                "}\n"
+            ),
+            "dynamic Error call argument": (
+                "export function fail(build: () => string) { throw new Error(build()) }\n"
+            ),
+            "dynamic createElement spread": (
+                "import { createElement } from 'react'\n"
+                "export const E = ({ args }: { args: any[] }) => createElement(...args)\n"
+            ),
+            "dynamic Reflect.apply arg list": (
+                "import { createElement } from 'react'\n"
+                "export const E = ({ args }: { args: any[] }) => Reflect.apply(createElement, null, args)\n"
+            ),
+            "dynamic React namespace bracket call": (
+                "import React from 'react'\n"
+                "export const E = ({ k }: { k: string }) => (React as any)[k]('p', null, 'ok')\n"
+            ),
+            "dynamic eval": (
+                "export const E = ({ code }: { code: string }) => <p>{eval(code)}</p>\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(shape=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                res = self.check_panel("unsupported")
+                self.assertIn("fixtures/Example.tsx:", res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
