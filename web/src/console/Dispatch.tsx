@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
-  known, useAct, useConsoleRead, useDraft, useInFlight,
+  useAct, useConsoleRead, useDraft, useInFlight,
 } from './session'
 import type { Lost } from './session'
 
@@ -303,17 +303,17 @@ function HoldToSign(
  *  surfaced whole (§7.3 — never narrowed), a machine fallback only when a
  *  response carries no sentence at all (⚑ build-authored fallbacks). */
 async function post(url: string, body: unknown, fallback: string,
-                    answer: (r: Response) => Response) {
+                    answer: (r: Response) => Response, lost: Lost) {
   // The act's answer passes through its `useAct` (ruling 213, issue 534): a
   // 401 asks the session seam, and an accepted act empties the drafts it
   // carried. The act still throws its own refusal below. A request with no
-  // answer, or a 5xx, is NOT KNOWN, never a refusal (issue 941): `known`
-  // throws it before any of this, and the act's form takes it.
-  const r = answer(await known(fetch(url, {
+  // answer, or a 5xx, is NOT KNOWN, never a refusal (issue 941): its
+  // form's `lost` judges the request, and the form takes what is thrown.
+  const r = answer(await lost.known(fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  })))
+  }), fallback))
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
     // A validation 422's detail is a LIST, not a sentence — only a
@@ -345,7 +345,7 @@ function LostAnswer({ lost }: { lost: Lost }) {
     <>
       <div role="status">
         <p className="refused">{NOT_KNOWN}</p>
-        {lost.doubt.detail !== null && <p className="refused">{lost.doubt.detail}</p>}
+        {lost.doubt.said !== null && <p className="refused">{lost.doubt.said}</p>}
       </div>
       <button type="button" className="quiet" onClick={lost.again}>{OFFER_AGAIN}</button>
       <p className="exportnote">DRAFT, not locked</p>
@@ -392,7 +392,7 @@ function AckPageAct(
       // THE BODY IS EMPTY AND THE SERVER FORBIDS MORE (`AckIn`,
       // extra=forbid) — the actor comes from the session or the request
       // is refused.
-      await post(url, {}, 'the acknowledgment was refused', answer)
+      await post(url, {}, 'the acknowledgment was refused', answer, lost)
       onActed()
     } catch (err) {
       // not known (issue 941): the mark is set and the lane reads again
@@ -466,7 +466,7 @@ function ManualFallbackAct(
       const body = outcome === 'reached'
         ? { outcome, reached_ref: reachedRef }
         : { outcome }
-      await post(url, body, 'the manual-path record was refused', answer)
+      await post(url, body, 'the manual-path record was refused', answer, lost)
       onActed()
     } catch (err) {
       // not known (issue 941): the mark is set and the lane reads again
@@ -581,7 +581,7 @@ function OnBehalfAct(
       // The reason is the body's ONE fact — both names come from the
       // record (`OnBehalfIn`, extra=forbid: `by` is the session's
       // witnessed operator, `for` is the assignee on the row).
-      await post(url, { reason }, 'the close was refused', answer)
+      await post(url, { reason }, 'the close was refused', answer, lost)
       onActed()
     } catch (err) {
       // not known (issue 941): the mark is set and the lane reads again
@@ -678,7 +678,7 @@ function ReassignAct(
       await post(url,
                  { assignee_ref: assignee.trim(), ack_minutes: mins,
                    reason },
-                 'the reassignment was refused', answer)
+                 'the reassignment was refused', answer, lost)
       onActed()
     } catch (err) {
       // not known (issue 941): the mark is set and the lane reads again
@@ -781,7 +781,7 @@ function AckAssignmentAct(
   async function acknowledge() {
     setRefused(null)
     try {
-      await post(url, {}, 'the acknowledgment was refused', answer)
+      await post(url, {}, 'the acknowledgment was refused', answer, lost)
       onActed()
     } catch (err) {
       // not known (issue 941): the mark is set and the lane reads again
@@ -866,7 +866,7 @@ function AssignAct(
       // FORBIDS a body that names one (`AssignIn`, extra=forbid).
       await post(url,
                  { assignee_ref: assignee.trim(), ack_minutes: mins },
-                 'the assignment was refused', answer)
+                 'the assignment was refused', answer, lost)
       setMinutes('30')  // back to the ratified default, not to empty
       onActed()
     } catch (err) {

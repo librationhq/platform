@@ -111,8 +111,8 @@ export type DraftStore = {
 }
 
 /** What a lost answer left: the server's own sentence when a 5xx carried
- *  one as a string `detail` (shown whole, never narrowed), else null. */
-export type Doubt = { detail: string | null }
+ *  one (shown whole, never narrowed), else null. */
+export type Doubt = { said: string | null }
 
 export const Drafts = createContext<DraftStore | null>(null)
 
@@ -215,37 +215,28 @@ export function useDraft(key: string): [string, (value: string) => void] {
 // the act: the server may have written it and lost the answer on the way
 // back. Shown as a refusal, it left her words armed, and one more hold
 // sealed a second act in her name that she never made. So such an answer
-// is its own outcome, NOT KNOWN, decided here and nowhere else (`known`),
-// and taken only by the act forms that opt in at their own call site
-// (`useInFlight(route, at)`): the five acts of the holds panel and the six
-// of the dispatch list. Every other form is as it was. A 401 asks the
+// is its own outcome, NOT KNOWN, decided here and nowhere else (`lost`,
+// below), and taken only by the act forms that opt in at their own call
+// site (`useInFlight(route, at)`): the five acts of the holds panel and the
+// six of the dispatch list. Every other form is as it was. A 401 asks the
 // session seam and every other 4xx is a refusal, as before; a 2xx is
 // accepted, whatever its body. Nothing is ever sent again by itself.
+//
+// A 5xx's own sentence is still read where every refusal's is, by the
+// form's `post` and W-1's typeof rule (`test_console_lexicon.py` pins every
+// reader of the field): this hook only knows the fallback that reader shows
+// when there is no sentence, and so whether there was one.
 export class NotKnown extends Error {
-  readonly detail: string | null
-  constructor(detail: string | null) {
+  constructor() {
     super('')
     this.name = 'NotKnown'
-    this.detail = detail
   }
 }
 
-/** THE ONE PLACE an opted-in act's answer is judged NOT KNOWN: the request
- *  rejected, or answered any 5xx. A 5xx's string `detail`, when it carries
- *  one, rides along to be shown whole. Any other answer is handed back. */
-export async function known(request: Promise<Response>): Promise<Response> {
-  let r: Response
-  try {
-    r = await request
-  } catch {
-    throw new NotKnown(null)
-  }
-  if (r.status >= 500) {
-    const parsed = await r.json().catch(() => null)
-    throw new NotKnown(typeof parsed?.detail === 'string' && parsed.detail
-      ? parsed.detail : null)
-  }
-  return r
+/** THE ONE RULE: an answer is NOT KNOWN when there is none (`null`: the
+ *  request rejected) or it is any 5xx. */
+export function notKnown(r: Response | null): boolean {
+  return r === null || r.status >= 500
 }
 
 // THE DISARM, ONE NAMED PIECE. While an act is not known, its form keeps
@@ -257,13 +248,20 @@ export const NOT_KNOWN_DISARMS = true
 
 /** What an opted-in form reads of its act's not-known mark. */
 export type Lost = {
+  /** Its request, judged: a rejected fetch throws `NotKnown`; a 5xx is
+   *  handed back for the form's reader to throw its refusal, and noted, so
+   *  `took` takes that refusal as not known. `fallback` is the form's own,
+   *  as its reader spells it. A form that did not opt in gets its answer as
+   *  on main. */
+  known: (request: Promise<Response>, fallback: string) => Promise<Response>
   /** The mark standing for this act, or null. */
   doubt: Doubt | null
   /** Whether the form is disarmed for it (`NOT_KNOWN_DISARMS`). */
   disarmed: boolean
   /** In the act's own handling of its answer: true, and the mark set, for
-   *  an answer `known` judged not known; false for anything else. Called
-   *  inside `once`, so the mark is set before the in-flight mark clears. */
+   *  an answer `known` judged not known (a 5xx's own sentence kept, its
+   *  bare fallback not); false for anything else. Called inside `once`, so
+   *  the mark is set before the in-flight mark clears. */
   took: (err: unknown) => boolean
   /** Her "Offer this again": clears the mark; her words stay. */
   again: () => void
@@ -294,9 +292,26 @@ export function useInFlight(
     store ? store.subscribe : NOBODY,
     () => (store && at !== undefined ? store.doubt(at) : null))
   const doubt = at === undefined ? null : store ? stored : ownDoubt
+  // the refusal a 5xx's reader shows when the 5xx carries no sentence of
+  // its own, for the one request this form has out (`once` lets one out)
+  const bare = useRef<string | null>(null)
+  const known = useCallback(async (request: Promise<Response>, fallback: string) => {
+    if (at === undefined) return request
+    bare.current = null
+    const r = await request.catch(() => null)
+    if (r === null) throw new NotKnown()
+    if (notKnown(r)) bare.current = `${fallback} (${r.status})`
+    return r
+  }, [at])
   const took = useCallback((err: unknown) => {
-    if (at === undefined || !(err instanceof NotKnown)) return false
-    const left: Doubt = { detail: err.detail }
+    if (at === undefined) return false
+    const five = bare.current
+    bare.current = null
+    let said: string | null
+    if (err instanceof NotKnown) said = null
+    else if (five !== null && err instanceof Error) said = err.message === five ? null : err.message
+    else return false
+    const left: Doubt = { said }
     if (store) store.doubted(at, left)
     else setOwnDoubt(left)
     return true
@@ -307,8 +322,8 @@ export function useInFlight(
     else setOwnDoubt(null)
   }, [store, at])
   const lost = useMemo<Lost>(() => ({
-    doubt, disarmed: NOT_KNOWN_DISARMS && doubt !== null, took, again,
-  }), [doubt, took, again])
+    known, doubt, disarmed: NOT_KNOWN_DISARMS && doubt !== null, took, again,
+  }), [known, doubt, took, again])
   const once = useCallback(async (send: () => Promise<void>) => {
     if (store ? store.sending(route) : going.current) return
     const done = store ? store.send(route) : alone()
@@ -344,7 +359,7 @@ export function useInFlight(
 //     fails is still an act that happened.
 //   * NO ANSWER, OR A 5xx, IS NEITHER (issue 941): a network failure is
 //     not a refusal. It never reaches this hook's answer; on the forms that
-//     opt in it is NOT KNOWN (`known`, above): her words are kept and not
+//     opt in it is NOT KNOWN (`useInFlight`, above): her words are kept and not
 //     emptied, and they are not offered armed until she says so. On every
 //     other form it is shown as before.
 // `test_console_design.py` fails for a `useDraft` setter that its component

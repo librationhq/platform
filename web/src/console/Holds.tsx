@@ -4,7 +4,7 @@ import {
 
 import { hasVisibleCharacter } from './reason'
 import {
-  known, useAct, useConsoleRead, useDraft, useInFlight,
+  useAct, useConsoleRead, useDraft, useInFlight,
 } from './session'
 import type { Lost } from './session'
 
@@ -334,17 +334,17 @@ function HoldToSign(
  *  surfaced whole (§7.3 — never narrowed), a machine fallback only when a
  *  response carries no sentence at all (⚑ build-authored fallbacks). */
 async function post(url: string, body: unknown, fallback: string,
-                    answer: (r: Response) => Response) {
+                    answer: (r: Response) => Response, lost: Lost) {
   // The act's answer passes through its `useAct` (ruling 213, issue 534): a
   // 401 asks the session seam, and an accepted act empties the drafts it
   // carried. The act still throws its own refusal below. A request with no
-  // answer, or a 5xx, is NOT KNOWN, never a refusal (issue 941): `known`
-  // throws it before any of this, and the act's form takes it.
-  const r = answer(await known(fetch(url, {
+  // answer, or a 5xx, is NOT KNOWN, never a refusal (issue 941): its
+  // form's `lost` judges the request, and the form takes what is thrown.
+  const r = answer(await lost.known(fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  })))
+  }), fallback))
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
     // A validation 422's detail is a LIST, not a sentence — only a string
@@ -373,7 +373,7 @@ function LostAnswer({ lost }: { lost: Lost }) {
     <>
       <div role="status">
         <p className="refused">{NOT_KNOWN}</p>
-        {lost.doubt.detail !== null && <p className="refused">{lost.doubt.detail}</p>}
+        {lost.doubt.said !== null && <p className="refused">{lost.doubt.said}</p>}
       </div>
       <button type="button" className="quiet" onClick={lost.again}>{OFFER_AGAIN}</button>
       <p className="exportnote">DRAFT, not locked</p>
@@ -419,7 +419,7 @@ function ReleaseAct(
     try {
       // The reason is the body's ONE fact — the human is the session's
       // witnessed operator, and every one of these bodies FORBIDS extras.
-      await post(url, { reason }, 'the act was refused', answer)
+      await post(url, { reason }, 'the act was refused', answer, lost)
       onActed()
     } catch (err) {
       // not known: the mark is set, and the panel reads what the record
