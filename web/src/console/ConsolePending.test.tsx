@@ -1090,7 +1090,7 @@ describe('issue 941 slice 0b — P11: a freeze reason belongs to the episode it 
   // she typed for freeze one is sent while freeze two stands. Its cure is
   // the founder's: a lift that names its episode, refused by the server when
   // another stands, narrows R2's lift.
-  // EXPECTED_FAILURE: #TBD-console-freeze-lift-names-its-episode (a lift carries the campus episode its reason was typed for, and the server refuses it when another stands: a narrowing of R2's lift, for the founder)
+  // EXPECTED_FAILURE: issue 1180, console freeze lift names its episode (a lift carries the campus episode its reason was typed for, and the server refuses it when another stands: a narrowing of R2's lift, for the founder)
   // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
   // EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
   it.fails('on one mount, a lift reason typed while freeze one stood is not sent once freeze '
