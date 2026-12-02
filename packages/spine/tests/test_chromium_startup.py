@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 WEB = Path(__file__).resolve().parents[3] / "web"
 ENTRY = "src/chromium.target.mjs"
@@ -54,10 +55,51 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
 });
 '''
 
+# A fictional browser for the version-check tests (issue 1349: a version check bounded by a fixed 5 s reported a slow
+# browser as unavailable). Its mode is written into it. Every start goes to its trace, as above. On `--version`:
+#   answers-at-once     prints a version at once
+#   answers-after-5500  prints a version 5500 ms after it started, longer than the old fixed 5000 ms
+#   never-answers       prints nothing and stays alive until it is stopped
+#   exits-seven         prints a line on each stream and exits with status 7
+#   killed              prints a line and is ended by SIGKILL
+#   no-version          prints a line without a version and exits 0
+# Started for a session, it answers Target.createTarget at once and on Browser.close answers and exits.
+VERSION_BROWSER = r'''#!/usr/bin/env node
+const fs = require('node:fs');
+const mode = MODE;
+fs.appendFileSync(__filename + '.trace', (process.argv.includes('--version') ? '--version' : 'launch') + '\n');
+const say = (fd, text) => fs.writeSync(fd, text + '\n');
+if (process.argv.includes('--version')) {
+  if (mode === 'never-answers') setInterval(() => {}, 1 << 30);
+  else if (mode === 'exits-seven') { say(1, 'Fictional output'); say(2, 'Fictional complaint'); process.exit(7); }
+  else if (mode === 'killed') { say(1, 'Fictional output'); process.kill(process.pid, 'SIGKILL'); }
+  else if (mode === 'no-version') { say(1, 'Fictional Browser 1.0'); process.exit(0); }
+  else {
+    if (mode === 'answers-after-5500') Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5500);
+    say(1, 'Chromium 159.0.0.0');
+    process.exit(0);
+  }
+} else {
+  let input = '';
+  fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
+    input += part;
+    let end;
+    while ((end = input.indexOf('\0')) !== -1) {
+      const {id, method} = JSON.parse(input.slice(0, end));
+      input = input.slice(end + 1);
+      fs.appendFileSync(__filename + '.trace', method + '\n');
+      fs.writeSync(4, JSON.stringify({id, result: method === 'Target.createTarget' ? {targetId: 'fictional'} : {}}) + '\0');
+      if (method === 'Browser.close') process.exit(0);
+    }
+  });
+}
+'''
+
 # Loaded into the Node process under test (the entry, or the exported function's caller) with --require, never into a
 # fictional browser: each timer that process arms with the global setTimeout (the module's request timers, and no
 # other code of it uses that global) and each unref of one goes to <this file>.armed, one JSON line each. So the value
-# a timer is armed with is read as it is armed, with no race against the clock.
+# a timer is armed with is read as it is armed, with no race against the clock. Each spawnSync of that process (the
+# version check) goes to <this file>.spawned with its command, its arguments and its time limit, read as it is made.
 TIMER_RECORDER = r'''const fs = require('node:fs')
 const record = __filename + '.armed'
 const arm = globalThis.setTimeout
@@ -73,7 +115,45 @@ globalThis.setTimeout = function setTimeout(callback, delay, ...rest) {
   }
   return timer
 }
+const childProcess = require('node:child_process')
+const spawnSync = childProcess.spawnSync
+childProcess.spawnSync = function (command, args, options) {
+  fs.appendFileSync(__filename + '.spawned', JSON.stringify([command, args, options?.timeout ?? null]) + '\n')
+  return spawnSync.apply(this, arguments)
+}
+require('node:module').syncBuiltinESMExports()
 '''
+
+# The exported version check, called as a module caller would: argv[1] is a JSON spec (env; versionDeadlineMs when the
+# call passes the option). Prints one JSON line.
+CALL_FIND_CHROMIUM = r'''
+import { findChromium } from './src/chromium.target.mjs'
+const spec = JSON.parse(process.argv[1])
+try {
+  const found = Object.hasOwn(spec, 'versionDeadlineMs')
+    ? findChromium(spec.env, { versionDeadlineMs: spec.versionDeadlineMs })
+    : findChromium(spec.env)
+  console.log(JSON.stringify({ result: 'returned', ...found }))
+} catch (error) {
+  console.log(JSON.stringify({ result: 'threw', name: error.constructor.name, message: error.message }))
+}
+'''
+
+
+def version_record(command, outcome, limit, status=None, signal=None, error=None, stdout="", stderr=""):
+    """The whole record the probe gives for one candidate whose version check did not give a version."""
+    return {"command": command, "outcome": outcome, "versionDeadlineMs": limit, "status": status, "signal": signal,
+            "errorCode": error, "stdout": stdout, "stderr": stderr}
+
+
+def candidate_count(env):
+    """How many candidates the probe can ask for a version under this environment (web/src/chromium.target.mjs,
+    findChromium): the configured one, or the three names and each cached headless shell (counted generously)."""
+    if env.get("LIBRATION_BROWSER_SHELL") or env.get("CHROME_BIN"):
+        return 1
+    cache = env.get("PLAYWRIGHT_BROWSERS_PATH")
+    cached = list(Path(cache).glob("chromium_headless_shell-*/**/chrome-headless-shell")) if cache else []
+    return 3 + len(cached)
 
 # The exported function, called as a module caller would: argv[1] is a JSON spec (command; deadlineMs when the call
 # passes the option; second, a request the caller sends once the target is open). Prints one JSON line.
@@ -113,6 +193,17 @@ class ChromiumStartup(unittest.TestCase):
         """What the fictional browser recorded of its starts and requests; [] when it never started."""
         trace = browser.parent / (browser.name + ".trace")
         return trace.read_text().splitlines() if trace.exists() else []
+
+    def version_browser(self, folder, mode, name=None, executable=True):
+        browser = folder / (name or mode)
+        browser.write_text(VERSION_BROWSER.replace("MODE", json.dumps(mode), 1), encoding="utf-8")
+        browser.chmod(0o700 if executable else 0o600)
+        return browser
+
+    def version_checks(self, recorder):
+        """The version checks the process under test made, in order: [command, arguments, time limit]."""
+        record = recorder.parent / (recorder.name + ".spawned")
+        return [json.loads(line) for line in (record.read_text().splitlines() if record.exists() else [])]
 
     def timer_recorder(self, folder):
         recorder = folder / "timers.cjs"
@@ -159,10 +250,13 @@ class ChromiumStartup(unittest.TestCase):
         self.assertEqual(list(folder.glob("libration-wcag-*")), [], "Owned profile remained after the call")
         return out, self.armed(recorder)
 
-    def probe(self, folder, executable=None, deadline=None, closes=True):
+    def probe(self, folder, executable=None, deadline=None, closes=True, version_deadline=None):
         """Runs the entry. With a fictional browser, the entry's process also records each timer it arms: through the
         entry the requests are Target.createTarget and, while the browser still runs at shutdown (`closes`),
-        Browser.close, whose timer alone is unref'd; each is armed at exactly the deadline the record reports."""
+        Browser.close, whose timer alone is unref'd; each is armed at exactly the deadline the record reports. It also
+        records its one version check, made with exactly the version-check limit passed (the product's 8000 when
+        none is). A version check that ended without a version fails, in any mode, with its whole record; only a
+        browser that is not there at all skips, and only where a browser is not required."""
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node is required for Chromium startup qualification")
         env = {k: os.environ[k] for k in ("PATH", "CI", "LIBRATION_REQUIRE_BROWSER", "LIBRATION_BROWSER_SHELL",
@@ -172,15 +266,25 @@ class ChromiumStartup(unittest.TestCase):
         if executable:
             env["LIBRATION_BROWSER_SHELL"] = str(executable)
             recorder = self.timer_recorder(folder)
-        # Passed nothing, the bound stays 18 s: a default that silently grew turns red. Passed a value, the bound
-        # leaves 30 s beyond it for the version probes (5 s each), the three 1 s shutdown waits and the profile's
-        # removal, so a hung browser still ends in the module's own record.
-        arguments, timeout = ([], 18) if deadline is None else ([f"--deadline-ms={deadline}"], deadline / 1000 + 30)
+        # Passed nothing, the bound stays 18 s: a default that silently grew turns red (every fictional browser run
+        # this way answers its version check at once). Passed a value, the bound is the first-reply deadline, the
+        # version-check limit for each candidate the probe can ask (8000 ms each where none is passed), and 30 s for
+        # the three 1 s shutdown waits and the profile's removal, so a hung browser still ends in the probe's record.
+        arguments = ([] if deadline is None else [f"--deadline-ms={deadline}"]) + \
+            ([] if version_deadline is None else [f"--version-deadline-ms={version_deadline}"])
+        timeout = 18 if not arguments else ((deadline or 8000) + candidate_count(env) * (version_deadline or 8000)) \
+            / 1000 + 30
         preload = ["--require", str(recorder)] if recorder else []
         run = subprocess.run([node, *preload, ENTRY, *arguments], cwd=WEB, env=env, capture_output=True, text=True,
                              timeout=timeout)
         self.assertFalse(bool(run.stderr), "Unexpected Chromium startup output")
+        if recorder:
+            self.assertEqual(self.version_checks(recorder), [[str(executable), ["--version"],
+                                                              8000 if version_deadline is None else version_deadline]],
+                             run.stdout)
         record = json.loads(run.stdout)
+        if run.returncode == 4:
+            self.fail("Chromium version check failed: " + json.dumps(record, sort_keys=True))
         if run.returncode == 3:
             self.assertTrue(record == {"outcome": "browser-unavailable"}, "Unexpected missing-browser report")
             if env.get("CI") or env.get("LIBRATION_REQUIRE_BROWSER") == "1":
@@ -222,7 +326,8 @@ class ChromiumStartup(unittest.TestCase):
 
     def test_installed_chromium_opens_a_target_and_removes_its_profile(self):
         with tempfile.TemporaryDirectory(prefix="startup-real-") as directory:
-            code, startup = self.probe(Path(directory), deadline=COLD_RUNNER_DEADLINE_MS)
+            code, startup = self.probe(Path(directory), deadline=COLD_RUNNER_DEADLINE_MS,
+                                       version_deadline=COLD_RUNNER_DEADLINE_MS)
         self.assertEqual(code, 0, startup)
         self.assertEqual(startup["deadlineMs"], COLD_RUNNER_DEADLINE_MS, startup)
         self.assertEqual(startup["outcome"], "reply")
@@ -381,22 +486,34 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
     def test_the_probe_refuses_an_argument_it_cannot_honour_and_starts_nothing(self):
         # Each refusal the entry declares, its whole sentence, and the arguments that must earn it. A refusal the
         # entry adds later fails here until its row is written.
+        refused_values = ("0", "00", "-1", "+1", "1.5", "3e4", "1e3", "030000", "abc", "", "120001", str(2 ** 31),
+                          "99999999999999999999", " 30000", "30000 ", "0x10", "30_000",
+                          "\uff13\uff10\uff10\uff10\uff10", "30000\n")
         refusals = {
             "unknown-argument": (
-                "The startup probe takes no argument other than --deadline-ms=N.",
+                "The startup probe takes no argument other than --deadline-ms=N and --version-deadline-ms=N.",
                 (["--deadline"], ["--deadline-ms-extra=5"], ["30000"], ["--DEADLINE-MS=30000"], [""],
                  ["-deadline-ms=30000"], ["--deadline_ms=30000"], ["--deadline-ms=30000", "--verbose"],
-                 ["--verbose", "--deadline-ms=30000"], ["--deadline-ms=30000", "--deadline-ms=30000", "--x"])),
+                 ["--verbose", "--deadline-ms=30000"], ["--deadline-ms=30000", "--deadline-ms=30000", "--x"],
+                 ["--version-deadline"], ["--version-deadline-ms-extra=5"], ["--version=30000"],
+                 ["--VERSION-DEADLINE-MS=30000"], ["--version-deadline_ms=30000"],
+                 ["--version-deadline-ms=30000", "--deadline-ms=30000", "--verbose"])),
             "repeated-argument": (
-                "The startup probe takes --deadline-ms=N once at most.",
+                "The startup probe takes --deadline-ms=N and --version-deadline-ms=N once each at most.",
                 (["--deadline-ms=30000", "--deadline-ms=30000"], ["--deadline-ms=30000", "--deadline-ms=abc"],
-                 ["--deadline-ms=1", "--deadline-ms"], ["--deadline-ms", "--deadline-ms"])),
+                 ["--deadline-ms=1", "--deadline-ms"], ["--deadline-ms", "--deadline-ms"],
+                 ["--version-deadline-ms=30000", "--version-deadline-ms=30000"],
+                 ["--version-deadline-ms=1", "--version-deadline-ms"],
+                 ["--deadline-ms=30000", "--version-deadline-ms=30000", "--deadline-ms=30000"],
+                 ["--version-deadline-ms=30000", "--deadline-ms=30000", "--version-deadline-ms=0"])),
             "invalid-deadline": (
                 "A first-reply deadline is a whole number of milliseconds from 1 to 120000, in plain decimal digits.",
-                tuple([f"--deadline-ms={value}"] for value in (
-                    "0", "00", "-1", "+1", "1.5", "3e4", "1e3", "030000", "abc", "", "120001", str(2 ** 31),
-                    "99999999999999999999", " 30000", "30000 ", "0x10", "30_000", "\uff13\uff10\uff10\uff10\uff10",
-                    "30000\n")) + (["--deadline-ms"],)),
+                tuple([f"--deadline-ms={value}"] for value in refused_values) +
+                (["--deadline-ms"], ["--version-deadline-ms=30000", "--deadline-ms=0"])),
+            "invalid-version-deadline": (
+                "A version-check deadline is a whole number of milliseconds from 1 to 120000, in plain decimal digits.",
+                tuple([f"--version-deadline-ms={value}"] for value in refused_values) +
+                (["--version-deadline-ms"], ["--deadline-ms=30000", "--version-deadline-ms=0"])),
         }
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node is required for Chromium startup qualification")
@@ -485,3 +602,149 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
         self.assertEqual(out["second"], "Chromium did not answer Page.navigate.", out)
         self.assertGreaterEqual(out["secondAfterMs"], passed - 1, out)
         self.assertEqual(trace, ["launch", "Target.createTarget", "Page.navigate", "Browser.close"])
+
+    def test_a_version_answer_after_five_seconds_passes_within_the_passed_limit(self):
+        # Issue 1349: the version check had a fixed 5000 ms and reported a slow browser as unavailable. This browser
+        # answers --version 5500 ms after it starts, by its own clock; the limit passed is the real test's cold-runner
+        # budget, so a loaded runner has about 24 s to spare.
+        with tempfile.TemporaryDirectory(prefix="startup-version-") as directory:
+            folder = Path(directory)
+            browser = self.version_browser(folder, "answers-after-5500")
+            code, startup = self.probe(folder, browser, deadline=COLD_RUNNER_DEADLINE_MS,
+                                       version_deadline=COLD_RUNNER_DEADLINE_MS)
+            trace = self.started(browser)
+        self.assertEqual((code, startup["outcome"]), (0, "reply"), startup)
+        self.assertEqual(trace, ["--version", "launch", "Target.createTarget", "Browser.close"])
+
+    def test_each_end_of_a_version_check_fails_with_its_own_record_in_either_mode(self):
+        # One row for each outcome the probe declares; one it adds later fails here until its row is written. A browser
+        # that never answers is given 1500 ms (it is stopped at that limit whatever the load); the others end by
+        # themselves and are given the cold-runner budget, so a slow start cannot turn them into a deadline.
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node is required for Chromium startup qualification")
+        declared = subprocess.run(
+            [node, "--input-type=module", "-e", "import { versionCheckOutcomes } from './src/chromium.target.mjs';"
+             " console.log(JSON.stringify(versionCheckOutcomes))"], cwd=WEB, capture_output=True, text=True, timeout=18)
+        self.assertEqual((declared.returncode, declared.stderr), (0, ""), declared.stdout)
+        cold = COLD_RUNNER_DEADLINE_MS
+        rows = {
+            "version-deadline": ("never-answers", True, 1500, {"signal": "SIGTERM", "error": "ETIMEDOUT"}),
+            "version-error": ("answers-at-once", False, cold, {"error": "EACCES", "stdout": None, "stderr": None}),
+            "version-signal": ("killed", True, cold, {"signal": "SIGKILL", "stdout": "Fictional output\n"}),
+            "version-exit": ("exits-seven", True, cold, {"status": 7, "stdout": "Fictional output\n",
+                                                         "stderr": "Fictional complaint\n"}),
+            "version-missing": ("no-version", True, cold, {"status": 0, "stdout": "Fictional Browser 1.0\n"}),
+        }
+        self.assertEqual(sorted(json.loads(declared.stdout)), sorted(rows))
+        for outcome, (mode, executable, limit, fields) in rows.items():
+            for required in (False, True):
+                with self.subTest(outcome=outcome, required=required), \
+                        tempfile.TemporaryDirectory(prefix="startup-version-") as directory, \
+                        mock.patch.dict(os.environ):
+                    for name in ("CI", "LIBRATION_REQUIRE_BROWSER"):
+                        os.environ.pop(name, None)
+                    if required:
+                        os.environ["LIBRATION_REQUIRE_BROWSER"] = "1"
+                    folder = Path(directory)
+                    browser = self.version_browser(folder, mode, executable=executable)
+                    with self.assertRaises(AssertionError) as caught:
+                        self.probe(folder, browser, deadline=cold, version_deadline=limit)
+                    expected = {"outcome": "version-check-failed",
+                                "checks": [version_record(str(browser), outcome, limit, **fields)]}
+                    self.assertEqual(str(caught.exception),
+                                     "Chromium version check failed: " + json.dumps(expected, sort_keys=True))
+                    trace = self.started(browser)
+                    if outcome == "version-deadline":  # stopped at 1500 ms, perhaps before its first statement
+                        self.assertIn(trace, ([], ["--version"]))
+                    else:
+                        self.assertEqual(trace, [] if outcome == "version-error" else ["--version"])
+                    self.assertEqual(list(folder.glob("libration-wcag-*")), [], "A failed version check made a profile")
+
+    def test_only_a_browser_that_is_not_there_is_unavailable_and_only_that_skips(self):
+        for required in (False, True):
+            with self.subTest(required=required), tempfile.TemporaryDirectory(prefix="startup-absent-") as directory, \
+                    mock.patch.dict(os.environ):
+                for name in ("CI", "LIBRATION_REQUIRE_BROWSER"):
+                    os.environ.pop(name, None)
+                if required:
+                    os.environ["LIBRATION_REQUIRE_BROWSER"] = "1"
+                folder = Path(directory)
+                with self.assertRaises(AssertionError if required else unittest.SkipTest) as caught:
+                    self.probe(folder, folder / "absent", deadline=COLD_RUNNER_DEADLINE_MS,
+                               version_deadline=COLD_RUNNER_DEADLINE_MS)
+                self.assertEqual(str(caught.exception), "Chromium unavailable in required mode" if required
+                                 else "Chromium unavailable on this machine")
+
+    def test_the_candidates_are_asked_in_order_each_for_its_own_answer(self):
+        # Without a configured browser the probe asks google-chrome, chromium and chromium-browser on PATH, in that
+        # order. PATH here holds only these fictional browsers and node, so no browser of the machine is asked.
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node is required for Chromium startup qualification")
+        cold = COLD_RUNNER_DEADLINE_MS
+        names = ("google-chrome", "chromium", "chromium-browser")
+        exits = version_record("google-chrome", "version-exit", cold, status=7, stdout="Fictional output\n",
+                               stderr="Fictional complaint\n")
+        rows = (
+            ({"google-chrome": "exits-seven", "chromium-browser": "no-version"}, 4, names,
+             {"outcome": "version-check-failed", "checks": [exits, version_record(
+                 "chromium-browser", "version-missing", cold, status=0, stdout="Fictional Browser 1.0\n")]}),
+            ({"google-chrome": "exits-seven", "chromium": "answers-at-once", "chromium-browser": "no-version"}, 0,
+             names[:2], None),
+            ({}, 3, names, {"outcome": "browser-unavailable"}),
+        )
+        for present, code, asked, expected in rows:
+            with self.subTest(present=present), tempfile.TemporaryDirectory(prefix="startup-path-") as directory:
+                folder = Path(directory)
+                path = folder / "bin"
+                path.mkdir()
+                (path / "node").symlink_to(node)
+                browsers = {name: self.version_browser(path, mode, name=name) for name, mode in present.items()}
+                recorder = self.timer_recorder(folder)
+                run = subprocess.run([node, "--require", str(recorder), ENTRY, f"--deadline-ms={cold}",
+                                      f"--version-deadline-ms={cold}"], cwd=WEB,
+                                     env={"PATH": str(path), "TMPDIR": str(folder)}, capture_output=True, text=True,
+                                     timeout=(cold + 3 * cold) / 1000 + 30)
+                self.assertEqual((run.returncode, run.stderr), (code, ""), run.stdout)
+                self.assertEqual(self.version_checks(recorder), [[name, ["--version"], cold] for name in asked])
+                record = json.loads(run.stdout)
+                traces = {name: self.started(browser) for name, browser in browsers.items()}
+                if expected is None:
+                    self.assertEqual((record["browser"], record["startup"]["outcome"], record["cleanup"]),
+                                     ("Chromium 159.0.0.0", "reply", "complete"), record)
+                    self.assertEqual(traces, {"google-chrome": ["--version"], "chromium-browser": [],
+                                              "chromium": ["--version", "launch", "Target.createTarget",
+                                                           "Browser.close"]})
+                else:
+                    self.assertEqual(record, expected)
+                    self.assertEqual(traces, {name: ["--version"] for name in present})
+                self.assertEqual(list(folder.glob("libration-wcag-*")), [], "Owned profile remained")
+
+    def test_the_exported_version_check_judges_its_limit_as_the_entry_does(self):
+        sentence = ("A version-check deadline is a whole number of milliseconds from 1 to 120000, "
+                    "in plain decimal digits.")
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node is required for Chromium startup qualification")
+        refused = (0, -1, 1.5, 120001, 2 ** 31, 1e21, None, True, "30000", "030000", [30000], {})
+        for value in (*refused, "not passed", 9000, 120000):
+            with self.subTest(value=value), tempfile.TemporaryDirectory(prefix="startup-find-") as directory:
+                folder = Path(directory)
+                browser = self.version_browser(folder, "answers-at-once")
+                recorder = self.timer_recorder(folder)
+                spec = {"env": {"PATH": os.environ["PATH"], "LIBRATION_BROWSER_SHELL": str(browser)}}
+                if value != "not passed":
+                    spec["versionDeadlineMs"] = value
+                run = subprocess.run([node, "--require", str(recorder), "--input-type=module", "-e",
+                                      CALL_FIND_CHROMIUM, json.dumps(spec)], cwd=WEB,
+                                     env={"PATH": os.environ["PATH"], "TMPDIR": str(folder)}, capture_output=True,
+                                     text=True, timeout=150)
+                self.assertEqual((run.returncode, run.stderr), (0, ""), run.stdout)
+                out = json.loads(run.stdout)
+                if value in refused:
+                    self.assertEqual(out, {"result": "threw", "name": "RangeError", "message": sentence})
+                    self.assertEqual((self.version_checks(recorder), self.started(browser)), ([], []))
+                else:
+                    limit = 8000 if value == "not passed" else value
+                    self.assertEqual(out, {"result": "returned", "required": False, "command": str(browser),
+                                           "version": "Chromium 159.0.0.0"})
+                    self.assertEqual(self.version_checks(recorder), [[str(browser), ["--version"], limit]])
+                    self.assertEqual(self.started(browser), ["--version"])
