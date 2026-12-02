@@ -12,15 +12,16 @@ Declared read scope (fail-closed):
        `route_ctx.responses` and `openapi_extra["responses"]`),
      - media types `text/html`, `application/xhtml+xml`, and broad `text/*`
        or `*/*` wildcards on machine routes,
-     - endpoint return annotations (`-> HTMLResponse`), and
-     - endpoint AST bodies (tracing same-module helpers for `HTMLResponse(...)`
-       or `Response(..., media_type=...)` returning HTML/broad media).
-     NOTE (static ceiling): AST inspection covers Python-source endpoints and
-     same-module helpers; dynamically compiled or cross-module untyped helpers
-     that return `HTMLResponse` without a declaration or annotation lie outside
-     this static check.
-  2. Duplicate `(method, path)` `APIRoute` registrations (which would shadow
-     an enrolled HTML route in Starlette's first-match dispatch) fail closed.
+     - endpoint return annotations (`-> HTMLResponse`, broad/HTML `Response`
+       subclasses, and PEP 695 `typing.TypeAliasType`), and
+     - endpoint AST bodies (tracing local imports, `__closure__` cells,
+       `inspect.unwrap` / callable `__call__`, same-module helpers, positional
+       and keyword `media_type` / `headers` `content-type` literals, and
+       unpinned `FileResponse(...)`), failing closed whenever an `/api/`
+       endpoint's source cannot be inspected.
+  2. Duplicate `(method, path)` `APIRoute` registrations and earlier
+     overlapping parameterized/wildcard routes (e.g. `POST /api/{target}` ahead
+     of `POST /api/reports`) that shadow an enrolled HTML route fail closed.
   3. Every remaining FastAPI `APIRoute` is either:
      - a non-HTML machine route under `/api/`, `/webhooks/`, or `/healthz`
        declaring and returning no HTML or broad `text/*` / `*/*` media, OR
@@ -36,8 +37,13 @@ Declared read scope (fail-closed):
      `(path, qualname)` entries (`/openapi.json`, `/docs`,
      `/docs/oauth2-redirect`, `/redoc`).
   6. Non-route ASGI seams are allowlisted strictly:
+     - `app.debug`: must be `False` (no Starlette 500 HTML tracebacks),
      - `app.user_middleware`: only `packages.spine.api.ask_door.DoorPolicy`,
      - `app.exception_handlers`: only FastAPI defaults + `packages.spine.api.app.validation_refused`,
+     - `app.middleware_stack`: `None` or the exact middleware chain constructed
+       from the allowlisted `user_middleware` / `exception_handlers` with
+       `debug=False` terminating at `app.router`,
+     - `app.router.middleware_stack`: unmodified `app.router.app`,
      - `app.router.default`: unmodified `starlette.routing.Router.not_found`.
   7. Everything else FAILS CLOSED:
      - EVERY `app.frontend(...)` / `router.frontend(...)` (`_low_priority_routes`),
@@ -54,8 +60,11 @@ are inserted ahead of any `/{spa_path:path}` catch-all and restored verbatim.
 from __future__ import annotations
 
 import ast
+import functools
+import importlib
 import inspect
 import pathlib
+import re
 import shutil
 import tempfile
 import textwrap
@@ -67,12 +76,15 @@ from urllib.parse import unquote
 
 from fastapi import APIRouter, FastAPI
 from fastapi.datastructures import DefaultPlaceholder
-from fastapi.responses import HTMLResponse, Response
-from fastapi.routing import APIRoute, iter_route_contexts
+from fastapi.middleware.asyncexitstack import AsyncExitStackMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
+from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
 from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.routing import BaseRoute, Host, Mount, Route, Router
+from starlette.middleware.errors import ServerErrorMiddleware
+from starlette.middleware.exceptions import ExceptionMiddleware
+from starlette.routing import BaseRoute, Host, Match, Mount, Route, Router
 
 from packages.spine.api import app as api
 
@@ -122,10 +134,22 @@ ALLOWED_EXCEPTION_HANDLERS: frozenset[tuple[str, str]] = frozenset({
     ("packages.spine.api.app", "validation_refused"),
 })
 
+ALLOWED_STARLETTE_DEFAULT_EXCEPTION_HANDLERS: frozenset[tuple[str, str]] = frozenset({
+    ("starlette.middleware.exceptions", "ExceptionMiddleware.http_exception"),
+    ("starlette.middleware.exceptions", "ExceptionMiddleware.websocket_exception"),
+})
+
 FIXTURE_SPA_INDEX = (
     "<!doctype html><html lang='en'><head><title>Fictional Console Shell</title></head>"
     "<body><main><h1>Fictional Console Shell</h1><div id='root'></div></main></body></html>"
 )
+
+
+class _FictionalXhtmlResponse(Response):
+    media_type = "application/xhtml+xml"
+
+
+_FictionalXhtmlAlias = typing.TypeAliasType("_FictionalXhtmlAlias", _FictionalXhtmlResponse)
 
 
 def is_html(media_type: str | None) -> bool:
@@ -140,6 +164,10 @@ def _is_broad_or_html_media(media_type: str | None) -> bool:
         return False
     essence = media_type.split(";", 1)[0].strip().lower()
     return essence in HTML_MEDIA_TYPES or essence.startswith("text/") or essence == "*/*" or essence.endswith("/*")
+
+
+def _callable_ident(obj: object) -> tuple[str | None, str | None]:
+    return (getattr(obj, "__module__", None), getattr(obj, "__qualname__", None))
 
 
 def _schema_objects(schema: dict, node: object) -> Iterator[dict]:
@@ -176,11 +204,27 @@ def _schema_declares_html(schema: dict, path: str | None, method: str) -> bool:
     return False
 
 
+def _response_class_is_html_capable(response_cls: object) -> bool:
+    if not isinstance(response_cls, type) or not issubclass(response_cls, Response):
+        return False
+    if issubclass(response_cls, HTMLResponse):
+        return True
+    media_type = getattr(response_cls, "media_type", None)
+    if _is_broad_or_html_media(media_type):
+        return True
+    if issubclass(response_cls, FileResponse) and not (isinstance(media_type, str) and media_type.strip()):
+        return True
+    return False
+
+
 def _live_declares_html(route_ctx, schema: dict) -> bool:
     response_cls = getattr(route_ctx, "response_class", None)
     if isinstance(response_cls, DefaultPlaceholder):
         response_cls = response_cls.value
-    if response_cls is not None and _is_broad_or_html_media(getattr(response_cls, "media_type", None)):
+    if response_cls is not None and (
+        _response_class_is_html_capable(response_cls)
+        or _is_broad_or_html_media(getattr(response_cls, "media_type", None))
+    ):
         return True
     responses = getattr(route_ctx, "responses", None) or {}
     for details in responses.values():
@@ -196,34 +240,56 @@ def _live_declares_html(route_ctx, schema: dict) -> bool:
     return False
 
 
-def _type_contains_html_response(annotation: object) -> bool:
+def _type_contains_html_response(annotation: object, *, seen: set[int] | None = None) -> bool:
     if annotation is None or annotation is inspect.Parameter.empty:
         return False
+    if seen is None:
+        seen = set()
+    ann_id = id(annotation)
+    if ann_id in seen:
+        return False
+    seen.add(ann_id)
+    type_alias_type = getattr(typing, "TypeAliasType", None)
+    if type_alias_type is not None and isinstance(annotation, type_alias_type):
+        return _type_contains_html_response(annotation.__value__, seen=seen)
     if isinstance(annotation, str):
         return "HTMLResponse" in annotation
     if isinstance(annotation, type):
-        return issubclass(annotation, HTMLResponse)
+        return _response_class_is_html_capable(annotation)
     origin = typing.get_origin(annotation)
     if origin is not None:
-        return any(_type_contains_html_response(arg) for arg in typing.get_args(annotation))
+        if _type_contains_html_response(origin, seen=seen):
+            return True
+        return any(_type_contains_html_response(arg, seen=seen) for arg in typing.get_args(annotation))
     return False
 
 
 def _endpoint_annotation_declares_html(endpoint) -> bool:
     if endpoint is None:
         return False
-    try:
-        sig = inspect.signature(endpoint)
-        if _type_contains_html_response(sig.return_annotation):
-            return True
-    except (TypeError, ValueError):
-        pass
-    try:
-        hints = typing.get_type_hints(endpoint)
-        if _type_contains_html_response(hints.get("return")):
-            return True
-    except Exception:  # noqa: BLE001 — unresolvable forward ref falls back to signature check above
-        pass
+    targets = [endpoint]
+    if (
+        not inspect.isfunction(endpoint)
+        and not inspect.ismethod(endpoint)
+        and not isinstance(endpoint, type)
+        and callable(endpoint)
+    ):
+        call_method = getattr(type(endpoint), "__call__", None)
+        if call_method is not None:
+            targets.append(call_method)
+    for target in targets:
+        try:
+            sig = inspect.signature(target)
+            if _type_contains_html_response(sig.return_annotation):
+                return True
+        except (TypeError, ValueError):
+            pass
+        try:
+            hints = typing.get_type_hints(target)
+            if _type_contains_html_response(hints.get("return")):
+                return True
+        except Exception:  # noqa: BLE001 — unresolvable forward ref falls back to signature check above
+            pass
     return False
 
 
@@ -237,54 +303,335 @@ def _resolve_ast_target(node: ast.AST, env: dict):
     return None
 
 
-def _endpoint_body_returns_html(fn, *, visited: set[int] | None = None) -> bool:
-    """Statically inspect `fn` and same-module helper calls for HTML/broad-media Response construction."""
-    if fn is None or not callable(fn):
+def _unwrap_inspectable_callable(fn: object) -> object:
+    """Unwrap functools.partial, __wrapped__ decorators, and callable object __call__."""
+    cur = fn
+    seen: set[int] = set()
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, functools.partial):
+            cur = cur.func
+            continue
+        if hasattr(cur, "__wrapped__"):
+            try:
+                unwrapped = inspect.unwrap(cur)
+                if unwrapped is not cur:
+                    cur = unwrapped
+                    continue
+            except ValueError:
+                pass
+        if (
+            not inspect.isfunction(cur)
+            and not inspect.ismethod(cur)
+            and not inspect.isbuiltin(cur)
+            and not isinstance(cur, type)
+            and callable(cur)
+        ):
+            call_fn = getattr(type(cur), "__call__", None)
+            if call_fn is not None and call_fn is not object.__call__:
+                cur = call_fn
+                continue
+        break
+    return cur
+
+
+def _collect_symbol_env(target: object, tree: ast.AST) -> tuple[dict[str, object], dict[str, str], dict[str, ast.AST]]:
+    """Collect globals, closure cells, local imports, and simple local aliases/AST bindings."""
+    env: dict[str, object] = dict(getattr(target, "__globals__", {}) or {})
+    local_import_names: dict[str, str] = {}
+    local_ast_bindings: dict[str, ast.AST] = {}
+
+    code = getattr(target, "__code__", None)
+    closure = getattr(target, "__closure__", None)
+    if code is not None and closure is not None:
+        for var_name, cell in zip(code.co_freevars, closure):
+            try:
+                env[var_name] = cell.cell_contents
+            except ValueError:
+                pass
+
+    fn_module = getattr(target, "__module__", None) or ""
+    package = fn_module.rsplit(".", 1)[0] if "." in fn_module else fn_module
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                bound = alias.asname or alias.name.split(".", 1)[0]
+                local_import_names[bound] = alias.name
+                try:
+                    mod_name = alias.name if alias.asname else alias.name.split(".", 1)[0]
+                    env[bound] = importlib.import_module(mod_name)
+                except Exception:  # noqa: BLE001 — fall back to symbolic name tracking
+                    pass
+        elif isinstance(node, ast.ImportFrom):
+            mod_name = node.module or ""
+            if node.level:
+                rel_prefix = "." * node.level + mod_name
+                try:
+                    resolved_mod = importlib.import_module(rel_prefix, package=package)
+                except Exception:  # noqa: BLE001
+                    resolved_mod = None
+            else:
+                try:
+                    resolved_mod = importlib.import_module(mod_name) if mod_name else None
+                except Exception:  # noqa: BLE001
+                    resolved_mod = None
+            for alias in node.names:
+                if alias.name == "*":
+                    continue
+                bound = alias.asname or alias.name
+                local_import_names[bound] = alias.name
+                if resolved_mod is not None and hasattr(resolved_mod, alias.name):
+                    env[bound] = getattr(resolved_mod, alias.name)
+        elif isinstance(node, ast.Assign):
+            for lhs in node.targets:
+                if isinstance(lhs, ast.Name):
+                    local_ast_bindings[lhs.id] = node.value
+                    resolved_rhs = _resolve_ast_target(node.value, env)
+                    if resolved_rhs is not None:
+                        env[lhs.id] = resolved_rhs
+                    elif isinstance(node.value, ast.Constant):
+                        env[lhs.id] = node.value.value
+
+    return env, local_import_names, local_ast_bindings
+
+
+def _resolve_const_str(expr: ast.AST | None, env: dict[str, object], local_ast: dict[str, ast.AST]) -> tuple[bool, str | None]:
+    """Return `(is_literal_or_none, value)` for a media_type or header value expression."""
+    if expr is None:
+        return (True, None)
+    if isinstance(expr, ast.Constant):
+        if expr.value is None or isinstance(expr.value, str):
+            return (True, expr.value)
+        return (False, None)
+    if isinstance(expr, ast.Name):
+        if expr.id in local_ast and local_ast[expr.id] is not expr:
+            bound = local_ast[expr.id]
+            if isinstance(bound, ast.Constant) and (bound.value is None or isinstance(bound.value, str)):
+                return (True, bound.value)
+        if expr.id in env:
+            val = env[expr.id]
+            if val is None or isinstance(val, str):
+                return (True, val)
+    return (False, None)
+
+
+def _headers_ast_implies_html(
+    expr: ast.AST | None,
+    env: dict[str, object],
+    local_ast: dict[str, ast.AST],
+) -> bool:
+    """Return True if a `headers` AST expression sets `content-type` to HTML/broad/dynamic."""
+    if expr is None:
         return False
+    if isinstance(expr, ast.Constant) and expr.value is None:
+        return False
+    if isinstance(expr, ast.Name) and expr.id in local_ast and local_ast[expr.id] is not expr:
+        expr = local_ast[expr.id]
+    if isinstance(expr, ast.Dict):
+        for key_node, val_node in zip(expr.keys, expr.values):
+            if key_node is None:
+                if _headers_ast_implies_html(val_node, env, local_ast):
+                    return True
+                continue
+            ok_k, k_val = _resolve_const_str(key_node, env, local_ast)
+            if ok_k and isinstance(k_val, str) and k_val.strip().lower() == "content-type":
+                ok_v, v_val = _resolve_const_str(val_node, env, local_ast)
+                if not ok_v or _is_broad_or_html_media(v_val):
+                    return True
+        return False
+    if isinstance(expr, ast.Call):
+        if isinstance(expr.func, ast.Name) and expr.func.id == "dict":
+            for arg in expr.args:
+                if _headers_ast_implies_html(arg, env, local_ast):
+                    return True
+            for kw in expr.keywords:
+                if kw.arg is None:
+                    if _headers_ast_implies_html(kw.value, env, local_ast):
+                        return True
+                elif kw.arg.replace("_", "-").lower() == "content-type":
+                    ok_v, v_val = _resolve_const_str(kw.value, env, local_ast)
+                    if not ok_v or _is_broad_or_html_media(v_val):
+                        return True
+        return False
+    if isinstance(expr, (ast.List, ast.Tuple)):
+        for elt in expr.elts:
+            if isinstance(elt, (ast.List, ast.Tuple)) and len(elt.elts) == 2:
+                ok_k, k_val = _resolve_const_str(elt.elts[0], env, local_ast)
+                if ok_k and isinstance(k_val, str) and k_val.strip().lower() == "content-type":
+                    ok_v, v_val = _resolve_const_str(elt.elts[1], env, local_ast)
+                    if not ok_v or _is_broad_or_html_media(v_val):
+                        return True
+        return False
+    if isinstance(expr, ast.Name) and isinstance(env.get(expr.id), dict):
+        for k, v in env[expr.id].items():
+            if isinstance(k, str) and k.strip().lower() == "content-type":
+                if not isinstance(v, str) or _is_broad_or_html_media(v):
+                    return True
+    return False
+
+
+def _response_param_positions(resolved: object, func_name: str | None) -> tuple[int | None, int | None]:
+    """Return `(headers_pos, media_type_pos)` (0-based excluding `self`) for a Response constructor."""
+    if isinstance(resolved, type) and issubclass(resolved, Response):
+        try:
+            params = [
+                p for p in inspect.signature(resolved).parameters.values()
+                if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+            ]
+            names = [p.name for p in params]
+            return (
+                names.index("headers") if "headers" in names else None,
+                names.index("media_type") if "media_type" in names else None,
+            )
+        except (TypeError, ValueError):
+            pass
+    if func_name in {"Response", "StreamingResponse", "FileResponse"}:
+        return (2, 3)
+    return (None, None)
+
+
+def _extract_call_arg(
+    node: ast.Call,
+    kw_name: str,
+    pos_index: int | None,
+) -> tuple[bool, ast.AST | None]:
+    """Return `(present, expr)` from keyword or positional arguments of `node`."""
+    for kw in node.keywords:
+        if kw.arg == kw_name:
+            return (True, kw.value)
+    if pos_index is not None:
+        # Stop positional mapping before any starred argument.
+        pos_args: list[ast.AST] = []
+        for arg in node.args:
+            if isinstance(arg, ast.Starred):
+                break
+            pos_args.append(arg)
+        if pos_index < len(pos_args):
+            return (True, pos_args[pos_index])
+    return (False, None)
+
+
+def _inspect_endpoint_body(
+    fn: object,
+    *,
+    visited: set[int] | None = None,
+    require_source: bool = True,
+) -> tuple[bool, str | None]:
+    """Return `(returns_html, inspect_error)` for `fn` and same-module/closure helper calls.
+
+    When `require_source=True` (for the endpoint itself), failure to inspect
+    Python source fails closed with a non-None `inspect_error`.
+    """
+    if fn is None or not callable(fn):
+        return (False, "endpoint is not callable" if require_source else None)
+    target = _unwrap_inspectable_callable(fn)
     if visited is None:
         visited = set()
-    if id(fn) in visited:
-        return False
-    visited.add(id(fn))
+    if id(target) in visited:
+        return (False, None)
+    visited.add(id(target))
     try:
-        source = textwrap.dedent(inspect.getsource(fn))
+        source = textwrap.dedent(inspect.getsource(target))
         tree = ast.parse(source)
-    except (OSError, TypeError, SyntaxError):
-        return False
+    except (OSError, TypeError, SyntaxError) as exc:
+        if require_source:
+            return (False, f"{type(exc).__name__}: {exc}")
+        return (False, None)
 
-    env = getattr(fn, "__globals__", {}) or {}
-    fn_module = getattr(fn, "__module__", None)
+    env, local_import_names, local_ast = _collect_symbol_env(target, tree)
+    fn_module = getattr(target, "__module__", None)
+    closure_ids: set[int] = set()
+    for cell in getattr(target, "__closure__", None) or ():
+        try:
+            closure_ids.add(id(cell.cell_contents))
+        except ValueError:
+            pass
+
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        func_name = node.func.attr if isinstance(node.func, ast.Attribute) else (
+        raw_name = node.func.attr if isinstance(node.func, ast.Attribute) else (
             node.func.id if isinstance(node.func, ast.Name) else None
         )
+        canonical_name = local_import_names.get(raw_name, raw_name) if raw_name else None
         resolved = _resolve_ast_target(node.func, env)
-        if func_name == "HTMLResponse" or (isinstance(resolved, type) and issubclass(resolved, HTMLResponse)):
-            return True
-        if isinstance(resolved, type) and issubclass(resolved, Response):
+
+        if canonical_name == "HTMLResponse" or (isinstance(resolved, type) and issubclass(resolved, HTMLResponse)):
+            return (True, None)
+
+        is_response_cls = isinstance(resolved, type) and issubclass(resolved, Response)
+        is_file_response = (
+            (isinstance(resolved, type) and issubclass(resolved, FileResponse))
+            or canonical_name == "FileResponse"
+        )
+        if is_response_cls and not is_file_response:
             if _is_broad_or_html_media(getattr(resolved, "media_type", None)):
-                return True
-            for kw in node.keywords:
-                if kw.arg == "media_type" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
-                    if _is_broad_or_html_media(kw.value.value):
-                        return True
-        elif func_name in {"Response", "StreamingResponse", "PlainTextResponse", "FileResponse"}:
-            for kw in node.keywords:
-                if kw.arg == "media_type" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
-                    if _is_broad_or_html_media(kw.value.value):
-                        return True
-        # Trace same-module helper functions (e.g. create_report -> _appeal).
+                return (True, None)
+
+        if is_response_cls or canonical_name in {"Response", "StreamingResponse", "PlainTextResponse", "FileResponse"}:
+            if canonical_name == "PlainTextResponse":
+                return (True, None)
+            headers_pos, media_pos = _response_param_positions(resolved, canonical_name)
+            has_starred = any(isinstance(a, ast.Starred) for a in node.args) or any(
+                kw.arg is None for kw in node.keywords
+            )
+            _hdr_present, hdr_expr = _extract_call_arg(node, "headers", headers_pos)
+            if _headers_ast_implies_html(hdr_expr, env, local_ast):
+                return (True, None)
+            mt_present, mt_expr = _extract_call_arg(node, "media_type", media_pos)
+            if is_file_response:
+                # Unpinned FileResponse guesses media type from filename at runtime:
+                # fail closed unless media_type is explicitly pinned to a non-HTML machine type.
+                cls_mt = getattr(resolved, "media_type", None) if isinstance(resolved, type) else None
+                if mt_present:
+                    ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
+                    if not ok_mt or not isinstance(mt_val, str) or not mt_val.strip() or _is_broad_or_html_media(mt_val):
+                        return (True, None)
+                elif isinstance(cls_mt, str) and cls_mt.strip() and not _is_broad_or_html_media(cls_mt):
+                    pass
+                else:
+                    return (True, None)
+                if has_starred:
+                    return (True, None)
+            else:
+                if mt_present:
+                    ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
+                    if ok_mt and _is_broad_or_html_media(mt_val):
+                        return (True, None)
+                # Also guard 3-arg StreamingResponse/Response invocations where a literal
+                # HTML/broad media_type string is passed as the 3rd positional arg.
+                if (
+                    canonical_name == "StreamingResponse"
+                    or (isinstance(resolved, type) and issubclass(resolved, StreamingResponse))
+                ) and len(node.args) >= 3 and not isinstance(node.args[2], ast.Starred):
+                    ok_alt, alt_val = _resolve_const_str(node.args[2], env, local_ast)
+                    if ok_alt and _is_broad_or_html_media(alt_val):
+                        return (True, None)
+
+        # Trace same-module and closure helper callables (e.g. create_report -> _appeal).
         if (
             callable(resolved)
             and not isinstance(resolved, type)
-            and getattr(resolved, "__module__", None) == fn_module
-            and id(resolved) not in visited
+            and not inspect.isbuiltin(resolved)
         ):
-            if _endpoint_body_returns_html(resolved, visited=visited):
-                return True
-    return False
+            helper_target = _unwrap_inspectable_callable(resolved)
+            same_mod = getattr(helper_target, "__module__", None) == fn_module
+            from_closure = id(resolved) in closure_ids or id(helper_target) in closure_ids
+            if (same_mod or from_closure) and id(helper_target) not in visited:
+                sub_html, _ = _inspect_endpoint_body(
+                    resolved, visited=visited, require_source=False
+                )
+                if sub_html:
+                    return (True, None)
+
+    return (False, None)
+
+
+def _endpoint_body_returns_html(fn, *, visited: set[int] | None = None) -> bool:
+    """Statically inspect `fn` and same-module/closure helpers for HTML/broad-media Response construction."""
+    returns_html, inspect_err = _inspect_endpoint_body(fn, visited=visited, require_source=True)
+    return returns_html or bool(inspect_err)
 
 
 def _is_fastapi_builtin_route(ctx, orig: BaseRoute) -> bool:
@@ -361,19 +708,120 @@ def _low_priority_label(item: object) -> str:
     return f"{type(orig).__name__}(path={getattr(item, 'path', None)!r})"
 
 
+def _audit_middleware_stack(app: FastAPI) -> list[str]:
+    """Verify `app.middleware_stack` is None or the exact unmodified chain from allowlisted layers."""
+    stack = getattr(app, "middleware_stack", None)
+    if stack is None:
+        return []
+    violations: list[str] = []
+    user_mw = list(getattr(app, "user_middleware", ()))
+    expected_exc_handlers = ALLOWED_EXCEPTION_HANDLERS | ALLOWED_STARLETTE_DEFAULT_EXCEPTION_HANDLERS
+
+    # Expected chain built by FastAPI.build_middleware_stack():
+    #   ServerErrorMiddleware(debug=False)
+    #     -> user_middleware[0..n-1] (in order)
+    #     -> ExceptionMiddleware(debug=False)
+    #     -> AsyncExitStackMiddleware
+    #     -> app.router
+    expected_steps: list[tuple[str, type | None]] = [("ServerErrorMiddleware", ServerErrorMiddleware)]
+    for idx, mw in enumerate(user_mw):
+        expected_steps.append((f"user_middleware[{idx}]", getattr(mw, "cls", None)))
+    expected_steps.append(("ExceptionMiddleware", ExceptionMiddleware))
+    expected_steps.append(("AsyncExitStackMiddleware", AsyncExitStackMiddleware))
+
+    cur: object = stack
+    seen_ids: set[int] = set()
+    for step_label, expected_cls in expected_steps:
+        if cur is None or id(cur) in seen_ids:
+            violations.append(
+                f"forbidden app.middleware_stack modification: chain terminated early before {step_label}"
+            )
+            return violations
+        seen_ids.add(id(cur))
+        cur_type = type(cur)
+        if expected_cls is None or cur_type is not expected_cls:
+            ident = _callable_ident(cur_type)
+            exp_ident = _callable_ident(expected_cls) if expected_cls is not None else (None, None)
+            violations.append(
+                f"forbidden app.middleware_stack layer at {step_label}: "
+                f"got {ident[0]}.{ident[1]}, expected {exp_ident[0]}.{exp_ident[1]}"
+            )
+            return violations
+        if step_label == "ServerErrorMiddleware":
+            if bool(getattr(cur, "debug", False)):
+                violations.append(
+                    "forbidden app.middleware_stack ServerErrorMiddleware(debug=True) serves 500 HTML tracebacks"
+                )
+            err_handler = getattr(cur, "handler", None)
+            if err_handler is not None and _callable_ident(err_handler) not in ALLOWED_EXCEPTION_HANDLERS:
+                h_id = _callable_ident(err_handler)
+                violations.append(
+                    f"forbidden app.middleware_stack ServerErrorMiddleware handler {h_id[0]}.{h_id[1]}"
+                )
+        elif step_label.startswith("user_middleware["):
+            if _callable_ident(cur_type) not in ALLOWED_MIDDLEWARE:
+                u_id = _callable_ident(cur_type)
+                violations.append(
+                    f"forbidden app.middleware_stack user layer {u_id[0]}.{u_id[1]}"
+                )
+        elif step_label == "ExceptionMiddleware":
+            if bool(getattr(cur, "debug", False)):
+                violations.append(
+                    "forbidden app.middleware_stack ExceptionMiddleware(debug=True)"
+                )
+            for map_name in ("_status_handlers", "_exception_handlers"):
+                for key, handler in (getattr(cur, map_name, None) or {}).items():
+                    h_id = _callable_ident(handler)
+                    if h_id not in expected_exc_handlers:
+                        violations.append(
+                            f"forbidden app.middleware_stack ExceptionMiddleware handler "
+                            f"for {key!r}: {h_id[0]}.{h_id[1]}"
+                        )
+        if not hasattr(cur, "app"):
+            violations.append(
+                f"forbidden app.middleware_stack layer at {step_label} missing .app link"
+            )
+            return violations
+        cur = getattr(cur, "app")
+
+    if cur is not app.router:
+        t_id = _callable_ident(type(cur))
+        violations.append(
+            f"forbidden app.middleware_stack terminal target: got {t_id[0]}.{t_id[1]} instead of app.router"
+        )
+    return violations
+
+
 def _audit_non_route_seams(app: FastAPI) -> list[str]:
     violations: list[str] = []
+    if bool(getattr(app, "debug", False)):
+        violations.append(
+            "forbidden app.debug=True — Starlette ServerErrorMiddleware serves 500 text/html tracebacks"
+        )
     for mw in getattr(app, "user_middleware", ()):
         cls = getattr(mw, "cls", None)
-        ident = (getattr(cls, "__module__", None), getattr(cls, "__qualname__", None))
+        ident = _callable_ident(cls)
         if ident not in ALLOWED_MIDDLEWARE:
             violations.append(f"forbidden middleware {ident[0]}.{ident[1]}")
     for exc_or_status, handler in (getattr(app, "exception_handlers", {}) or {}).items():
-        ident = (getattr(handler, "__module__", None), getattr(handler, "__qualname__", None))
+        ident = _callable_ident(handler)
         if ident not in ALLOWED_EXCEPTION_HANDLERS:
             violations.append(
                 f"forbidden exception handler for {exc_or_status!r}: {ident[0]}.{ident[1]}"
             )
+    violations.extend(_audit_middleware_stack(app))
+    router_mw = getattr(app.router, "middleware_stack", None)
+    router_mw_fn = getattr(router_mw, "__func__", router_mw)
+    router_mw_self = getattr(router_mw, "__self__", None)
+    if (
+        router_mw != app.router.app
+        or router_mw_self is not app.router
+        or router_mw_fn not in (APIRouter.app, Router.app)
+    ):
+        r_id = _callable_ident(router_mw_fn)
+        violations.append(
+            f"forbidden app.router.middleware_stack replacement: {r_id[0]}.{r_id[1]}"
+        )
     default_handler = getattr(app.router, "default", None)
     default_fn = getattr(default_handler, "__func__", default_handler)
     if default_fn is not Router.not_found:
@@ -381,6 +829,113 @@ def _audit_non_route_seams(app: FastAPI) -> list[str]:
             f"forbidden app.router.default replacement: "
             f"{getattr(default_fn, '__module__', None)}.{getattr(default_fn, '__qualname__', None)}"
         )
+    return violations
+
+
+def _iter_route_entries(
+    routes,
+    router_prefix: str = "",
+) -> Iterator[tuple[RouteContext, str]]:
+    """Yield `(RouteContext, enclosing_own_router_prefixes)` in exact Starlette dispatch order."""
+    for route in routes:
+        if isinstance(route, RouteContext):
+            yield route, router_prefix
+            continue
+        if hasattr(route, "effective_candidates") and hasattr(route, "original_router"):
+            own_prefix = getattr(getattr(route, "original_router", None), "prefix", "") or ""
+            next_prefix = router_prefix + own_prefix
+            for cand in route.effective_candidates():
+                if hasattr(cand, "effective_candidates") and hasattr(cand, "original_router"):
+                    yield from _iter_route_entries([cand], next_prefix)
+                else:
+                    yield RouteContext(cand.original_route, cand), next_prefix
+            continue
+        yield RouteContext(route), router_prefix
+
+
+def _reconstruct_mount_path(ctx: RouteContext, orig: Mount, router_prefix: str) -> tuple[str, str | None]:
+    """Return `(display_path, effective_path_if_different)` preserving parent router prefixes."""
+    starlette_route = getattr(ctx._route_context, "starlette_route", None)
+    effective = (
+        getattr(starlette_route, "path", None)
+        or ctx.path
+        or getattr(orig, "path", None)
+        or ""
+    )
+    if router_prefix and effective and not effective.startswith(router_prefix):
+        full = f"{router_prefix.rstrip('/')}/{effective.lstrip('/')}"
+        return full, effective
+    return effective or router_prefix, None
+
+
+def _sample_paths_for_route(path_format: str, param_convertors: dict) -> list[str]:
+    """Generate concrete sample paths exercising Starlette convertor matching on an enrolled route."""
+    has_str_param = any(
+        type(conv).__name__.lower() not in {"intconvertor", "floatconvertor", "uuidconvertor"}
+        for conv in (param_convertors or {}).values()
+    )
+    str_samples = ("fictional-sample", "1", "00000000-0000-0000-0000-000000000000") if has_str_param else ("fictional-sample",)
+    paths: list[str] = []
+    for str_val in str_samples:
+        def _repl(match: re.Match[str], _str_val: str = str_val) -> str:
+            name = match.group(1)
+            conv = (param_convertors or {}).get(name)
+            cname = type(conv).__name__.lower() if conv is not None else ""
+            if "int" in cname:
+                return "1"
+            if "float" in cname:
+                return "1.0"
+            if "uuid" in cname:
+                return "00000000-0000-0000-0000-000000000000"
+            return _str_val
+
+        candidate = re.sub(r"\{([^}:]+)(?::[^}]+)?\}", _repl, path_format)
+        if candidate not in paths:
+            paths.append(candidate)
+    return paths
+
+
+def _check_enrolled_route_shadowing(
+    entries: list[tuple[RouteContext, str]],
+    enrolled_entries: list[tuple[int, str, str, RouteContext]],
+) -> list[str]:
+    """Verify every enrolled HTML route resolves to itself and is not shadowed by an earlier route."""
+    violations: list[str] = []
+    reported: set[tuple[int, int, str, str]] = set()
+    for enrolled_idx, method, enrolled_path, enrolled_ctx in enrolled_entries:
+        path_format = enrolled_ctx.path_format or enrolled_path
+        sample_paths = _sample_paths_for_route(path_format, getattr(enrolled_ctx, "param_convertors", {}) or {})
+        for sample_path in sample_paths:
+            scope = {
+                "type": "http",
+                "method": method,
+                "path": sample_path,
+                "root_path": "",
+                "headers": [],
+            }
+            self_match, _ = enrolled_ctx.matches(scope)
+            if self_match != Match.FULL:
+                continue
+            for earlier_idx in range(enrolled_idx):
+                earlier_ctx, _ = entries[earlier_idx]
+                earlier_orig = earlier_ctx.original_route
+                if _is_fastapi_builtin_route(earlier_ctx, earlier_orig):
+                    continue
+                if isinstance(earlier_orig, (Host, Mount)):
+                    continue
+                earlier_match, _ = earlier_ctx.matches(scope)
+                if earlier_match == Match.FULL:
+                    earlier_path = earlier_ctx.path or getattr(earlier_orig, "path", None)
+                    # Exact duplicates are already reported by seen_api_routes; report distinct shadowing routes.
+                    if earlier_path == enrolled_path and type(earlier_orig) is APIRoute:
+                        continue
+                    key = (earlier_idx, enrolled_idx, method, enrolled_path)
+                    if key not in reported:
+                        reported.add(key)
+                        violations.append(
+                            f"route {method} {earlier_path} shadows enrolled HTML route "
+                            f"{method} {enrolled_path} (matched sample path {sample_path!r})"
+                        )
     return violations
 
 
@@ -395,6 +950,7 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
 
     observed_html: set[tuple[str, str]] = set()
     seen_api_routes: set[tuple[str, str]] = set()
+    enrolled_entries: list[tuple[int, str, str, RouteContext]] = []
     violations: list[str] = []
     assets_mounts = 0
     spa_routes = 0
@@ -407,7 +963,8 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
             "app.frontend/router.frontend mounts are refused"
         )
 
-    for ctx in iter_route_contexts(app.routes):
+    entries = list(_iter_route_entries(app.routes))
+    for entry_idx, (ctx, router_prefix) in enumerate(entries):
         orig = ctx.original_route
         if _is_fastapi_builtin_route(ctx, orig):
             continue
@@ -424,12 +981,13 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                 if assets_mounts > 1:
                     violations.append(f"duplicate console-assets Mount at {ctx.path!r}")
             else:
-                mount_path = ctx.path or getattr(orig, "path", None)
+                mount_path, effective_path = _reconstruct_mount_path(ctx, orig, router_prefix)
+                eff_note = f", effective={effective_path!r}" if effective_path is not None else ""
                 violations.append(
                     f"forbidden Mount at {mount_path!r} "
                     f"(name={getattr(orig, 'name', None)!r}, app={type(getattr(orig, 'app', None)).__name__}, "
                     f"html={getattr(getattr(orig, 'app', None), 'html', None)!r}, "
-                    f"top_level={ctx._route_context is None})"
+                    f"top_level={ctx._route_context is None}{eff_note})"
                 )
             continue
 
@@ -444,10 +1002,11 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                 if spa_routes > 1:
                     violations.append(f"duplicate SPA catch-all route at {path!r}")
                 continue
+            body_html, inspect_err = _inspect_endpoint_body(orig.endpoint, require_source=True)
             live_html = (
                 _live_declares_html(ctx, schema)
                 or _endpoint_annotation_declares_html(orig.endpoint)
-                or _endpoint_body_returns_html(orig.endpoint)
+                or body_html
             )
             for method in sorted(methods):
                 pair = (method, path)
@@ -455,9 +1014,15 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                     violations.append(f"duplicate APIRoute {method} {path} shadows an existing route")
                 else:
                     seen_api_routes.add(pair)
+                if pair in ENROLLED_HTML_ROUTES:
+                    enrolled_entries.append((entry_idx, method, path, ctx))
                 declares_html = live_html or _schema_declares_html(schema, ctx.path_format, method)
                 if declares_html:
                     observed_html.add(pair)
+                elif inspect_err is not None:
+                    violations.append(
+                        f"uninspectable endpoint source for {method} {path}: {inspect_err}"
+                    )
                 elif not _is_machine_path(path):
                     violations.append(
                         f"unclassified non-machine route {method} {path} outside enrolled HTML census"
@@ -465,8 +1030,10 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
             continue
 
         if isinstance(orig, Route):
+            starlette_route = getattr(ctx._route_context, "starlette_route", None)
+            route_path = getattr(starlette_route, "path", None) or ctx.path or getattr(orig, "path", None)
             violations.append(
-                f"forbidden raw Starlette Route at {ctx.path or getattr(orig, 'path', None)!r} "
+                f"forbidden raw Starlette Route at {route_path!r} "
                 f"(methods={sorted(getattr(orig, 'methods', ()) or ())})"
             )
             continue
@@ -474,6 +1041,8 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
         violations.append(
             f"forbidden unknown BaseRoute subclass {type(orig).__name__} at {ctx.path or getattr(orig, 'path', None)!r}"
         )
+
+    violations.extend(_check_enrolled_route_shadowing(entries, enrolled_entries))
 
     if bool(assets_mounts) != bool(spa_routes):
         violations.append(
@@ -515,9 +1084,11 @@ def _restored_routes(app: FastAPI):
     saved_fg = getattr(app.router, "_frontend_routes", None)
     saved_fg_routes = list(saved_fg.routes) if saved_fg is not None else None
     saved_schema = app.openapi_schema
+    saved_debug = app.debug
     saved_middleware = list(app.user_middleware)
     saved_exc_handlers = dict(app.exception_handlers)
     saved_default = app.router.default
+    saved_router_mw = app.router.middleware_stack
     try:
         yield
     finally:
@@ -531,10 +1102,12 @@ def _restored_routes(app: FastAPI):
         if hasattr(app.router, "_mark_routes_changed"):
             app.router._mark_routes_changed()
         app.openapi_schema = saved_schema
+        app.debug = saved_debug
         app.user_middleware[:] = saved_middleware
         app.exception_handlers.clear()
         app.exception_handlers.update(saved_exc_handlers)
         app.router.default = saved_default
+        app.router.middleware_stack = saved_router_mw
         app.middleware_stack = None
 
 
@@ -939,6 +1512,289 @@ class _RouteCensusContractMixin:
             ]
             _, violations = html_route_inventory(api.app)
         self.assertTrue(any("missing enrolled HTML route GET /n/{token}" in v for v in violations), violations)
+
+    def test_debug_and_middleware_stack_and_router_middleware_stack_are_refused(self):
+        # Cures R2 [P1] #1: app.debug=True, app.middleware_stack replacement/debug=True,
+        # and app.router.middleware_stack replacement.
+
+        # 0. A freshly built allowlisted middleware_stack must pass cleanly (zero false positives).
+        with _restored_routes(api.app):
+            api.app.middleware_stack = api.app.build_middleware_stack()
+            _, violations = html_route_inventory(api.app)
+        self.assertEqual(violations, [], violations)
+
+        # 1. `app.debug = True` enables Starlette's ServerErrorMiddleware(debug=True).
+        with _restored_routes(api.app):
+            api.app.debug = True
+            api.app.middleware_stack = api.app.build_middleware_stack()
+            _, violations = html_route_inventory(api.app)
+        self.assertTrue(any("forbidden app.debug=True" in v for v in violations), violations)
+        self.assertTrue(any("ServerErrorMiddleware(debug=True)" in v for v in violations), violations)
+
+        # 2. Pre-built ServerErrorMiddleware(debug=True) while app.debug=False still fails closed.
+        with _restored_routes(api.app):
+            api.app.debug = True
+            api.app.middleware_stack = api.app.build_middleware_stack()
+            api.app.debug = False
+            _, violations = html_route_inventory(api.app)
+        self.assertTrue(any("ServerErrorMiddleware(debug=True)" in v for v in violations), violations)
+
+        # 3. Direct wrapping/replacement of `app.middleware_stack` serving live 200 text/html.
+        with _restored_routes(api.app):
+            inner = api.app.build_middleware_stack()
+
+            async def wrapped_stack(scope, receive, send):
+                if scope.get("type") == "http" and scope.get("path") == "/fictional-stack-wrap":
+                    resp = HTMLResponse("<main><h1>Wrapped stack</h1></main>")
+                    await resp(scope, receive, send)
+                    return
+                await inner(scope, receive, send)
+
+            api.app.middleware_stack = wrapped_stack
+            with TestClient(api.app, base_url="http://example.edu") as client:
+                resp = client.get("/fictional-stack-wrap")
+                self.assertEqual(resp.status_code, 200)
+                self.assertTrue(is_html(resp.headers["content-type"]))
+                self.assertIn("Wrapped stack", resp.text)
+            _, violations = html_route_inventory(api.app)
+        self.assertTrue(any("forbidden app.middleware_stack" in v for v in violations), violations)
+
+        # 4. Direct replacement of `app.router.middleware_stack` serving live 200 text/html.
+        with _restored_routes(api.app):
+            orig_router_mw = api.app.router.middleware_stack
+
+            async def wrapped_router_mw(scope, receive, send):
+                if scope.get("type") == "http" and scope.get("path") == "/fictional-router-mw":
+                    resp = HTMLResponse("<main><h1>Wrapped router stack</h1></main>")
+                    await resp(scope, receive, send)
+                    return
+                await orig_router_mw(scope, receive, send)
+
+            api.app.router.middleware_stack = wrapped_router_mw
+            api.app.middleware_stack = None
+            with TestClient(api.app, base_url="http://example.edu") as client:
+                resp = client.get("/fictional-router-mw")
+                self.assertEqual(resp.status_code, 200)
+                self.assertTrue(is_html(resp.headers["content-type"]))
+                self.assertIn("Wrapped router stack", resp.text)
+            _, violations = html_route_inventory(api.app)
+        self.assertTrue(any("forbidden app.router.middleware_stack" in v for v in violations), violations)
+
+    def test_api_endpoint_html_patterns_and_uninspectable_source_are_refused(self):
+        # Cures R2 [P1] #2: FileResponse, positional media_type, headers content-type,
+        # local import aliases, closure helpers, callable objects, unreadable source,
+        # custom Response subclasses, and PEP 695 TypeAliasType.
+        tmp_dir = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        html_file = tmp_dir / "fictional.html"
+        html_file.write_text("<!doctype html><main><h1>File HTML</h1></main>", encoding="utf-8")
+        bin_file = tmp_dir / "fictional.bin"
+        bin_file.write_bytes(b"binary-fixture")
+
+        # 0. Pinned non-HTML FileResponse on `/api/` stays clean (no false positive).
+        scratch_ok = FastAPI()
+
+        @scratch_ok.get("/api/fictional-pinned-file")
+        def pinned_file():
+            return FileResponse(bin_file, media_type="application/octet-stream")
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, scratch_ok.router.routes[-1])
+            _, violations = html_route_inventory(api.app)
+        self.assertEqual(violations, [], violations)
+
+        # 1. Unpinned FileResponse serving live 200 text/html.
+        scratch_file = FastAPI()
+
+        @scratch_file.get("/api/fictional-file-html")
+        def unpinned_file():
+            return FileResponse(html_file)
+
+        # 2. Positional media_type on Response (4th positional) and StreamingResponse (4th & 3rd subclass).
+        scratch_pos = FastAPI()
+
+        @scratch_pos.get("/api/fictional-pos-response")
+        def pos_response():
+            return Response("<main><h1>Positional Response</h1></main>", 200, None, "text/html")
+
+        @scratch_pos.get("/api/fictional-pos-stream")
+        def pos_stream():
+            return StreamingResponse(iter([b"<main><h1>Positional Stream</h1></main>"]), 200, None, "text/html")
+
+        class ThreeArgStream(StreamingResponse):
+            def __init__(self, content, status_code=200, media_type=None):
+                super().__init__(content, status_code=status_code, media_type=media_type)
+
+        @scratch_pos.get("/api/fictional-pos-stream-3arg")
+        def pos_stream_3arg():
+            return ThreeArgStream(iter([b"<main><h1>3-Arg Stream</h1></main>"]), 200, "text/html")
+
+        # 3. `headers={"Content-Type": "text/html; charset=utf-8"}` dict literal.
+        scratch_hdr = FastAPI()
+
+        @scratch_hdr.get("/api/fictional-header-html")
+        def header_html():
+            return Response(
+                "<main><h1>Header HTML</h1></main>",
+                headers={"Content-Type": "text/html; charset=utf-8"},
+            )
+
+        # 4. Local import alias (`from fastapi.responses import HTMLResponse as Page`) + closure helper.
+        scratch_local = FastAPI()
+
+        @scratch_local.get("/api/fictional-local-import")
+        def local_import_html():
+            from fastapi.responses import HTMLResponse as Page
+            return Page("<main><h1>Local Import HTML</h1></main>")
+
+        def _make_closure_endpoint():
+            def _hidden_helper():
+                return HTMLResponse("<main><h1>Closure Helper HTML</h1></main>")
+
+            def _closure_ep():
+                return _hidden_helper()
+
+            return _closure_ep
+
+        scratch_local.add_api_route("/api/fictional-closure-helper", _make_closure_endpoint(), methods=["GET"])
+
+        # 5. Callable object endpoint (`__call__` returns HTMLResponse).
+        class CallableHtmlEndpoint:
+            def __call__(self):
+                return HTMLResponse("<main><h1>Callable Object HTML</h1></main>")
+
+        scratch_callable = FastAPI()
+        scratch_callable.add_api_route("/api/fictional-callable-obj", CallableHtmlEndpoint(), methods=["GET"])
+
+        # 6. Custom broad/HTML Response subclass + PEP 695 TypeAliasType annotation delegating to helper.
+        def _opaque_machine_helper():
+            return {"ok": True}
+
+        scratch_ann = FastAPI()
+
+        @scratch_ann.get("/api/fictional-custom-subclass-ann")
+        def custom_subclass_ann() -> _FictionalXhtmlResponse:
+            return _opaque_machine_helper()  # type: ignore[return-value]
+
+        @scratch_ann.get("/api/fictional-type-alias-ann", response_model=None)
+        def type_alias_ann() -> _FictionalXhtmlAlias:
+            return _opaque_machine_helper()  # type: ignore[return-value]
+
+        def type_alias_direct_ann():
+            return _opaque_machine_helper()
+
+        type_alias_direct_ann.__annotations__["return"] = _FictionalXhtmlAlias
+        scratch_ann.add_api_route(
+            "/api/fictional-type-alias-direct-ann",
+            type_alias_direct_ann,
+            methods=["GET"],
+            response_model=None,
+        )
+
+        cases = [
+            ("unpinned_file", "/api/fictional-file-html", scratch_file.router.routes[-1], True),
+            ("pos_response", "/api/fictional-pos-response", scratch_pos.router.routes[-3], True),
+            ("pos_stream", "/api/fictional-pos-stream", scratch_pos.router.routes[-2], True),
+            ("pos_stream_3arg", "/api/fictional-pos-stream-3arg", scratch_pos.router.routes[-1], True),
+            ("header_html", "/api/fictional-header-html", scratch_hdr.router.routes[-1], True),
+            ("local_import", "/api/fictional-local-import", scratch_local.router.routes[-2], True),
+            ("closure_helper", "/api/fictional-closure-helper", scratch_local.router.routes[-1], True),
+            ("callable_obj", "/api/fictional-callable-obj", scratch_callable.router.routes[-1], True),
+            ("custom_subclass_ann", "/api/fictional-custom-subclass-ann", scratch_ann.router.routes[-3], False),
+            ("type_alias_ann", "/api/fictional-type-alias-ann", scratch_ann.router.routes[-2], False),
+            ("type_alias_direct_ann", "/api/fictional-type-alias-direct-ann", scratch_ann.router.routes[-1], False),
+        ]
+        for label, path, route, check_live_html in cases:
+            with self.subTest(pattern=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, route)
+                if check_live_html:
+                    with TestClient(api.app, base_url="http://example.edu") as client:
+                        resp = client.get(path)
+                        self.assertEqual(resp.status_code, 200)
+                        self.assertTrue(is_html(resp.headers["content-type"]), resp.headers.get("content-type"))
+                _, violations = html_route_inventory(api.app)
+                self.assertTrue(any(f"unlisted declared HTML route GET {path}" in v for v in violations), violations)
+
+        # 7. Uninspectable dynamically-compiled `/api/` endpoint fails closed.
+        ns: dict[str, object] = {}
+        exec("def dynamic_api_endpoint():\n    return {'ok': True}\n", ns)
+        scratch_dyn = FastAPI()
+        scratch_dyn.add_api_route("/api/fictional-dynamic-unreadable", ns["dynamic_api_endpoint"], methods=["GET"])
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, scratch_dyn.router.routes[-1])
+            _, violations = html_route_inventory(api.app)
+        self.assertTrue(
+            any("uninspectable endpoint source for GET /api/fictional-dynamic-unreadable" in v for v in violations),
+            violations,
+        )
+
+    def test_parameterized_machine_route_shadowing_enrolled_html_route_is_refused(self):
+        # Cures R2 [P2] #1: parameterized `/api/{target}` ahead of `POST /api/reports`
+        # (and typed `/ask/{item_id:int}` ahead of `GET /ask/{token}`) fail closed.
+        scratch_api = FastAPI()
+
+        @scratch_api.post("/api/{target}")
+        def shadow_api_target(target: str):
+            return {"shadowed": target}
+
+        with _restored_routes(api.app):
+            api.app.router.routes.insert(0, scratch_api.router.routes[-1])
+            with TestClient(api.app, base_url="http://example.edu") as client:
+                resp = client.post("/api/reports")
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp.json(), {"shadowed": "reports"})
+            _, violations = html_route_inventory(api.app)
+        self.assertTrue(
+            any("route POST /api/{target} shadows enrolled HTML route POST /api/reports" in v for v in violations),
+            violations,
+        )
+
+        scratch_int = FastAPI()
+
+        @scratch_int.get("/ask/{item_id:int}")
+        def shadow_ask_int(item_id: int):
+            return {"shadowed": item_id}
+
+        with _restored_routes(api.app):
+            api.app.router.routes.insert(0, scratch_int.router.routes[-1])
+            _, violations = html_route_inventory(api.app)
+        self.assertTrue(
+            any("route GET /ask/{item_id:int} shadows enrolled HTML route GET /ask/{token}" in v for v in violations),
+            violations,
+        )
+
+    def test_prefixed_mount_violation_reconstructs_full_mounted_path(self):
+        # Cures R2 [P2] #2: prefixed Mount violations reconstruct `/fictional-member/docs`.
+        sub = FastAPI()
+
+        @sub.get("/index", response_class=HTMLResponse)
+        def sub_index():
+            return "<main><h1>Mounted Docs</h1></main>"
+
+        # Case A: APIRouter(prefix="/fictional-member") carrying Mount("/docs", ...).
+        with _restored_routes(api.app):
+            router_a = APIRouter(prefix="/fictional-member")
+            router_a.routes.append(Mount("/docs", app=sub, name="fictional-docs-a"))
+            scratch_a = FastAPI()
+            scratch_a.include_router(router_a)
+            _insert_before_catchall(api.app, scratch_a.router.routes[-1])
+            _, violations = html_route_inventory(api.app)
+        self.assertTrue(
+            any("forbidden Mount at '/fictional-member/docs'" in v for v in violations),
+            violations,
+        )
+
+        # Case B: include_router(router, prefix="/fictional-member") carrying Mount("/docs", ...).
+        with _restored_routes(api.app):
+            router_b = APIRouter()
+            router_b.routes.append(Mount("/docs", app=sub, name="fictional-docs-b"))
+            scratch_b = FastAPI()
+            scratch_b.include_router(router_b, prefix="/fictional-member")
+            _insert_before_catchall(api.app, scratch_b.router.routes[-1])
+            _, violations = html_route_inventory(api.app)
+        self.assertTrue(
+            any("forbidden Mount at '/fictional-member/docs'" in v for v in violations),
+            violations,
+        )
 
 
 class LiveCheckoutRouteCensus(unittest.TestCase):
