@@ -23,10 +23,23 @@ strike" (decision 3 of his sitting that day, recorded on issue 563 in Buildout's
   edited or removed: it gets a dated line "STRUCK" with his words, and what it built is rebuilt.
 - Before any real use he ratifies the surviving entries in one sitting; only then may one be copied into
   `PRODUCT_RULINGS.md`, by a change he approves.
+- A change in an area he has ruled that keeps every protection a ruling gives and adds to it (more people reached,
+  a tighter permission, an earlier page, one more human told) Buildout decides (his answer 5 of 1 December 2026),
+  recorded here as a numbered entry that quotes the ruling it extends, for him to strike. First an independent
+  reader (one that proposed, made and orchestrated none of the decision or of the change that builds it, and names
+  itself in the entry) certifies, in the entry, the ruling as he was shown it; that for every class of person
+  nothing they are sent, asked, shown or owed becomes rarer, later or narrower or goes to someone new; that no
+  class is sent, asked or paged more often, or given a new duty, so that another is protected; and that no new
+  recipient, audience, data flow or refusal of a send is created. The certificate binds those examples too: a
+  person not sent or told it before is a new recipient, even of a class already reached, so 'more people reached'
+  and 'one more human told' are his until he says otherwise. Anything else, and anything the reader cannot
+  certify, is a trade, and his.
 
-**Still his alone, and never decided here:** anything that narrows a protection he has ruled; real people's data;
-going live; money, accounts and paid services; keys and tokens; anything published or sent in Libration's name; the
-Vision and the law. A question of that kind is brought to him once, with a first and a second recommendation.
+**Still his alone, and never decided here:** anything that narrows a ruled protection, changes a sentence he has
+seated, or trades one protected person against another (for example more pages for the on-call to protect a
+reporter), and in doubt whether it narrows, it is his; real people's data; going live; money, accounts and paid
+services; keys and tokens; anything published or sent in Libration's name; the Vision and the law. A question of
+that kind is brought to him once, with a first and a second recommendation.
 
 **Words.** A sentence a person reads about safety, consent, privacy, rights or appeals may land marked DRAFT on
 fictional campuses (his decision 4 of the same sitting); the product refuses to render an unseated sentence on a

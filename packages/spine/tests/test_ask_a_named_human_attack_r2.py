@@ -78,7 +78,7 @@ class ClosedFloodPages(base._Flooding):
         receives one page per marked request, thirty on one beat, where the
         open episode paged once. The flood mark's bound (20 an hour, one
         page per episode) does not reach them once the episode is closed.
-        EXPECTED_FAILURE: #938, record-request pages join the one-page-per-beat batch, so a closed flood's marked requests page the on-call once on a beat, not once each
+        EXPECTED_FAILURE: #1522, record-request pages join the one-page-per-beat batch of pull request #938, so a closed flood's marked requests page the on-call once on a beat, not once each
         EXPECTED_FAILURE_PATH: packages/spine/paging.py
         EXPECTED_FAILURE_PATH: packages/spine/record_requests.py
         """
@@ -117,7 +117,7 @@ class NoSeatPages(base._Door):
         who can reach `/ask` on such a campus makes the on-call's phone ring
         at will, at night or by day, up to the flood mark (20 an hour, then
         one page per episode).
-        EXPECTED_FAILURE: #938, record-request pages join the one-page-per-beat batch, so a campus with no shield seat pages the on-call once on a beat, not once per question
+        EXPECTED_FAILURE: #1522, record-request pages join the one-page-per-beat batch of pull request #938, so a campus with no shield seat pages the on-call once on a beat, not once per question
         EXPECTED_FAILURE_PATH: packages/spine/paging.py
         """
         for i in range(10):
