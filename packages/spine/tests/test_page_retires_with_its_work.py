@@ -908,14 +908,20 @@ class TheRaces(_Campus):
                       "the resolve never waited on the held row")
 
     def test_F15_one_read_lists_a_page_waiting_or_retired_never_both(self):
-        """The lane's read is one snapshot: a page retired while the read is
-        between its lists is listed once, as the read's moment saw it. The
-        read is held between its waiting pages and its retired ones by a
-        lock the test takes on the delivery attempts table (which the
-        resolve does not touch); the resolve commits in between."""
+        """One read of the lane lists a page once: a page retired while the
+        read is between its waiting list and its retired list is listed as
+        waiting, as the read's first list saw it, and the next read lists it
+        as retired. Beside it in the same read: an older page still waiting
+        (listed first) and a page retired before the read began (listed
+        retired). The read is held between its lists by a lock the test
+        takes on the delivery attempts table (which the resolve does not
+        touch); the resolve commits in between."""
         from fastapi.testclient import TestClient
-        card, task, page = self._quiet_page()
-        self._deliver(Wire())       # an attempt: retired, it is listed
+        _, _, older = self._quiet_page()
+        _, before_task, before = self._quiet_page()
+        _, task, page = self._quiet_page()
+        self._deliver(Wire())       # an attempt each: retired, each is listed
+        self._resolve(before_task)
         reader = TestClient(self.client.app)
         r = reader.post("/api/console/session/login",
                         json={"handle": loop.SEAT, "password": loop.PW})
@@ -931,16 +937,22 @@ class TheRaces(_Campus):
         finally:
             locker.rollback()
         body = read.join().json()
-        listed = ([p["page_id"] for p in body["pages"]].count(page),
-                  [x["page_id"] for x in body["retired"]].count(page))
-        self.assertEqual(listed, (1, 0),
-                         "one read listed the page as of two moments")
+
+        def listed(lane, p):
+            return ([w["page_id"] for w in lane["pages"]].count(p),
+                    [x["page_id"] for x in lane["retired"]].count(p))
+        self.assertEqual(
+            {p: listed(body, p) for p in (older, before, page)},
+            {older: (1, 0), before: (0, 1), page: (1, 0)},
+            "one read listed a page as of two moments, or lost one")
+        waiting = [w["page_id"] for w in body["pages"]]
+        self.assertLess(waiting.index(older), waiting.index(page))
         self.assertIn("page_delivery_attempts", seen or "",
                       "the read was never held between its lists")
         after = self._lane()
         self.assertEqual(
-            ([p["page_id"] for p in after["pages"]].count(page),
-             [x["page_id"] for x in after["retired"]].count(page)), (0, 1))
+            {p: listed(after, p) for p in (older, before, page)},
+            {older: (1, 0), before: (0, 1), page: (0, 1)})
 
     def test_F9_the_worker_dies_between_intent_and_send(self):
         card, task, page = self._quiet_page()

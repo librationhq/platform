@@ -61,7 +61,6 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from psycopg.pq import TransactionStatus
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.owed import SEAT_HOLDS
@@ -167,11 +166,14 @@ ORDER BY t.high_need DESC, t.opened_at, t.task_id
 # THE RETIRED PAGES A WOKEN HUMAN MAY LOOK FOR (#1066): with an attempt or an
 # escalation row, until both ack clocks (newest policy rows) have run from the
 # later of retirement and newest attempt; no end if a clock row is missing.
+# Never a page this read's `_PAGES` already listed as waiting (`listed`): a
+# page retired between the two statements is listed once, as waiting.
 _RETIRED = """
 SELECT p.page_id, p.subject_kind, p.subject_id, p.card_id, p.retired_act,
        p.retired_by, p.retired_at
 FROM spine.pages p
 WHERE p.tenant_id = %(t)s AND p.retired_at IS NOT NULL
+  AND NOT (p.page_id = ANY(%(listed)s::uuid[]))
   AND (EXISTS (SELECT 1 FROM spine.page_delivery_attempts a
                WHERE a.tenant_id = p.tenant_id AND a.page_id = p.page_id)
        OR EXISTS (SELECT 1 FROM spine.page_deliveries d
@@ -344,23 +346,13 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
     """The unanswered pages, unacknowledged assignments and open
     follow-ups, together, and the retired pages a woken human may look for.
 
-    Read-only; never raises `LookupError` — this is a seat-scoped read like
-    `read_escalations`, and its empty answer is a truthful calm, not a
-    missing record. ONE SNAPSHOT (#1066): on an idle connection (the
-    route's) every list is read in one REPEATABLE READ, READ ONLY
-    transaction, so a page retired while the read runs is listed once, as
-    waiting or as retired, never both; a caller already in a transaction
-    reads in its own.
+    Read-only; opens no transaction; never raises `LookupError` — this is a
+    seat-scoped read like `read_escalations`, and its empty answer is a
+    truthful calm, not a missing record. Each statement reads its own moment
+    (the attempts' declared limit); a page the waiting list carried is not
+    listed again under `retired` by a later statement of the same read
+    (#1066), so a page retired while the read runs is listed once.
     """
-    if conn.info.transaction_status != TransactionStatus.IDLE:
-        return _read(conn, tenant_id=tenant_id)
-    with conn.transaction():
-        conn.execute(
-            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        return _read(conn, tenant_id=tenant_id)
-
-
-def _read(conn, *, tenant_id: str) -> OpenDispatch:
     with conn.cursor() as cur:
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW — the
         # tenancy tooth, first, the sibling reads' verbatim posture.
@@ -381,7 +373,8 @@ def _read(conn, *, tenant_id: str) -> OpenDispatch:
         assignment_rows = cur.fetchall()
         cur.execute(_FOLLOW_UPS, {"t": tenant_id})
         follow_up_rows = cur.fetchall()
-        cur.execute(_RETIRED, {"t": tenant_id})
+        cur.execute(_RETIRED, {"t": tenant_id,
+                               "listed": [row[0] for row in page_rows]})
         retired_rows = cur.fetchall()
     return OpenDispatch(
         retired=[
