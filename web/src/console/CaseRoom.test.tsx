@@ -1026,7 +1026,9 @@ describe('issue 493, round three — a refused signature never strands her', () 
     // the 409 and the other card arrive in one batch
     await act(async () => {
       settle([{ detail: STALE }, 409])
-      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
+      // the answer's own promise chain (the wire, its body, the panel's
+      // catch) settles on microtasks, before the room is asked again
+      for (let i = 0; i < 50; i++) await Promise.resolve()
       rerender(
         <main className="console"><CaseRoom cardId={OTHER} seat={SEAT} /></main>,
       )
