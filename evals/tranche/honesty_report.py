@@ -69,11 +69,17 @@ def old_source_note(row):
     return None
 
 
+_ISO_DATE_TIME_PREFIX = re.compile(
+    r"^(?:\d{4}-\d{2}-\d{2}|\d{8}|\d{4}-?W\d{2}-?\d)[Tt ](?!24(?:$|[:0-9Z+\-\u2212]))",
+    re.IGNORECASE,
+)
+
+
 def _aware_utc_timestamp(value):
     if not isinstance(value, str):
         return None
-    # Reject hour 24 (extended, compact, or short ISO 8601 forms) consistently across Python 3.12 and 3.14.
-    if re.search(r"(?:\d{4}-\d{2}-\d{2}|\d{8}|\d{4}-?W\d{2}-?\d)[Tt ]24(?:$|[:0-9Z+\-\u2212])", value, re.IGNORECASE):
+    # Restrict date-time separators to T/t/space and reject hour 24 consistently across Python 3.12 and 3.14.
+    if not _ISO_DATE_TIME_PREFIX.match(value):
         return None
     try:
         parsed = datetime.fromisoformat(value)
@@ -88,9 +94,13 @@ def source_readback(cases, rows, retained_headers=()):
     """Count recoverable fields separately from independently verifiable joins."""
     declared = {
         case["id"]: case for case in cases
-        if honesty.SOURCE_FIELD in case.get("expect_model", {}).get("u7", {})
+        if isinstance(case, dict) and isinstance(case.get("id"), str)
+        and honesty.SOURCE_FIELD in (case.get("expect_model") or {}).get("u7", {})
     }
-    selected = [row for row in rows if isinstance(row, dict) and row.get("id") in declared]
+    selected = [
+        row for row in rows
+        if isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"] in declared
+    ]
     comparable, found = [], 0
     for row in selected:
         previous = row.get("u7_source_observation")
@@ -169,6 +179,9 @@ def _read_results(path: Path) -> list:
     for idx, row in enumerate(doc["results"]):
         if not isinstance(row, dict):
             raise ValueError(f"{path}: results[{idx}] must be a JSON object")
+        for key in ("id", "experiment", "variant"):
+            if key in row and row[key] is not None and not isinstance(row[key], str):
+                raise ValueError(f"{path}: results[{idx}].{key} must be a string or null")
         if "disagreements" in row:
             disagreements = row["disagreements"]
             if not isinstance(disagreements, list) or any(not isinstance(item, str) for item in disagreements):

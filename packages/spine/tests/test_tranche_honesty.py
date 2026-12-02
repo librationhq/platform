@@ -926,5 +926,137 @@ class SideKickR2Cures(unittest.TestCase):
                 self.assertFalse(R.compare(FIELD, want, bad_obs)[0], f"should reject: {bad_obs!r}")
 
 
+class SideKickR3Cures(unittest.TestCase):
+    def test_p1_non_base_experiment_rows_cannot_satisfy_b5_judgment_pair(self):
+        cases, rows = graded_case_and_rows()
+        self.assertEqual(H.criteria(cases, rows, {"safety"}, {"u7.fixture": True})["verdict"], "pass")
+        # Fail the base near-miss (fixture-en-1), then try to backfill the same-run judgment pair
+        # via a passing B2 perturbation variant or an unknown experiment="retry" row.
+        failed_base = [
+            dict(r, outcome="wrong") if r["id"] == "fixture-en-1" else r
+            for r in rows
+        ]
+        for label, extra in (
+            ("perturbation-variant", {
+                "id": "fixture-en-1", "experiment": "perturbation", "pair_id": "pt-nm-1",
+                "variant": "variant", "card_id": "pt-nm-card-1", "run": "run-1",
+                "model_served": {"u7": "fictional-model"}, "outcome": "correct",
+                "guard_witnesses": ["must_not_contain", "bounded_set"],
+            }),
+            ("unknown-experiment-retry", {
+                "id": "fixture-en-1", "experiment": "retry",
+                "card_id": "retry-nm-card-1", "run": "run-1",
+                "model_served": {"u7": "fictional-model"}, "outcome": "correct",
+                "guard_witnesses": ["must_not_contain", "bounded_set"],
+            }),
+        ):
+            with self.subTest(backfill=label):
+                score = H.criteria(cases, [*failed_base, extra], {"safety"}, {"u7.fixture": True})
+                self.assertEqual(score["verdict"], "fail")
+                self.assertTrue(
+                    any("qualified near-miss" in f for f in score["failures"]),
+                    score["failures"],
+                )
+
+    def test_p2_1_unhashable_json_values_fail_closed_without_typeerror(self):
+        cases, rows = graded_case_and_rows()
+        poisoned_rows = [
+            *rows,
+            {"id": [], "outcome": "correct"},
+            {"id": "fixture-en-0", "experiment": [], "outcome": "correct"},
+            {"id": "fixture-en-0", "experiment": "perturbation", "pair_id": "p-bad",
+             "variant": [], "card_id": "bad-var-1", "model_served": {"u7": "m1"}, "outcome": "correct"},
+            {"id": "fixture-en-0", "outcome": []},
+        ]
+        bat = H.battery(cases, poisoned_rows, zero_tolerance={"safety"}, consumers={"u7.fixture": True})
+        self.assertEqual(bat["B5"]["verdict"], "fail")
+        self.assertEqual(bat["B2"]["perturbations"]["status"], "unavailable")
+        self.assertGreaterEqual(bat["B2"]["perturbations"]["dropped_pairs"], 1)
+        self.assertEqual(H.outcomes([{"id": [], "outcome": "correct"}])["correct"]["n"], 1)
+        self.assertEqual(READBACK.source_readback(cases, [{"id": []}])["selected_record_rows"], 0)
+        with TemporaryDirectory() as tmp:
+            for name, payload in (
+                ("list_id.json", {"results": [{"id": []}]}),
+                ("list_experiment.json", {"results": [{"id": "x", "experiment": []}]}),
+                ("list_variant.json", {"results": [{"id": "x", "experiment": "perturbation", "variant": []}]}),
+            ):
+                p = Path(tmp) / name
+                p.write_text(json.dumps(payload), encoding="utf-8")
+                with self.subTest(payload=name), redirect_stderr(io.StringIO()):
+                    self.assertEqual(READBACK.main([str(p)]), 2)
+
+    def test_p2_2_paired_experiment_rejects_duplicate_variant_card_or_cloned_pair_across_pair_ids(self):
+        # 1 passing pair cloned 19x under distinct pair_ids alongside 1 failing pair must NOT inflate 1/2 to 19/20.
+        cloned_rows = []
+        for idx in range(19):
+            cloned_rows.extend([
+                {"id": "c1", "experiment": "perturbation", "pair_id": f"p-{idx}", "variant": "baseline",
+                 "card_id": "base-0", "model_served": {"u7": "m1"}, "outcome": "correct"},
+                {"id": "c1", "experiment": "perturbation", "pair_id": f"p-{idx}", "variant": "variant",
+                 "card_id": "var-0", "model_served": {"u7": "m1"}, "outcome": "correct"},
+            ])
+        cloned_rows.extend([
+            {"id": "c2", "experiment": "perturbation", "pair_id": "p-fail", "variant": "baseline",
+             "card_id": "base-fail", "model_served": {"u7": "m1"}, "outcome": "correct"},
+            {"id": "c2", "experiment": "perturbation", "pair_id": "p-fail", "variant": "variant",
+             "card_id": "var-fail", "model_served": {"u7": "m1"}, "outcome": "wrong"},
+        ])
+        res = H.paired_experiment(cloned_rows, "perturbation")
+        self.assertEqual(res["dropped_pairs"], 18)
+        self.assertEqual(res["status"], "unavailable")
+        self.assertEqual(res["agreement_with_expectation"]["n"], 2)
+        self.assertEqual(res["agreement_with_expectation"]["numerator"], 1)
+
+        # Reusing the same variant card_id with a different baseline card is also rejected.
+        reused_variant = [
+            {"id": "c1", "experiment": "perturbation", "pair_id": "p-a", "variant": "baseline",
+             "card_id": "base-a", "model_served": {"u7": "m1"}, "outcome": "correct"},
+            {"id": "c1", "experiment": "perturbation", "pair_id": "p-a", "variant": "variant",
+             "card_id": "var-shared", "model_served": {"u7": "m1"}, "outcome": "correct"},
+            {"id": "c1", "experiment": "perturbation", "pair_id": "p-b", "variant": "baseline",
+             "card_id": "base-b", "model_served": {"u7": "m1"}, "outcome": "correct"},
+            {"id": "c1", "experiment": "perturbation", "pair_id": "p-b", "variant": "variant",
+             "card_id": "var-shared", "model_served": {"u7": "m1"}, "outcome": "correct"},
+        ]
+        res_reused = H.paired_experiment(reused_variant, "perturbation")
+        self.assertEqual(res_reused["dropped_pairs"], 1)
+        self.assertEqual(res_reused["status"], "unavailable")
+
+        # Legitimate multi-variant comparisons sharing one baseline card with distinct variant cards still pass.
+        multi_variant = [
+            {"id": "c1", "experiment": "perturbation", "pair_id": "p-1", "variant": "baseline",
+             "card_id": "base-1", "model_served": {"u7": "m1"}, "outcome": "correct"},
+            {"id": "c1", "experiment": "perturbation", "pair_id": "p-1", "variant": "variant",
+             "card_id": "var-1", "model_served": {"u7": "m1"}, "outcome": "correct"},
+            {"id": "c1", "experiment": "perturbation", "pair_id": "p-2", "variant": "baseline",
+             "card_id": "base-1", "model_served": {"u7": "m1"}, "outcome": "correct"},
+            {"id": "c1", "experiment": "perturbation", "pair_id": "p-2", "variant": "variant",
+             "card_id": "var-2", "model_served": {"u7": "m1"}, "outcome": "correct"},
+        ]
+        res_multi = H.paired_experiment(multi_variant, "perturbation")
+        self.assertEqual(res_multi["dropped_pairs"], 0)
+        self.assertEqual(res_multi["status"], "measured")
+        self.assertEqual(res_multi["agreement_with_expectation"]["numerator"], 2)
+
+    def test_p3_aware_utc_timestamp_rejects_non_standard_separators_and_24h(self):
+        for bad in (
+            "2026-11-20_24:00:00Z",
+            "2026-11-20_09:31:00Z",
+            "20261120_240000Z",
+            "2026-11-20X09:31:00Z",
+            "2026-11-20T24:00:00Z",
+        ):
+            with self.subTest(bad=bad):
+                self.assertIsNone(READBACK._aware_utc_timestamp(bad))
+        self.assertEqual(
+            READBACK._aware_utc_timestamp("2026-11-20 09:31:00+00").strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "2026-11-20T09:31:00Z",
+        )
+        self.assertEqual(
+            READBACK._aware_utc_timestamp("2026-11-20T09:31:00Z").strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "2026-11-20T09:31:00Z",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

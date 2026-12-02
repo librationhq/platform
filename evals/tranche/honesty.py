@@ -348,8 +348,11 @@ def outcomes(rows):
         for row in rows
     )
     n = sum(counts[label] for label in labels)
-    distinct = {row.get("id") for row in rows
-                if isinstance(row, dict) and isinstance(row.get("outcome"), str) and row.get("outcome") in labels}
+    distinct = {
+        row.get("id") for row in rows
+        if isinstance(row, dict) and isinstance(row.get("id"), (str, type(None)))
+        and isinstance(row.get("outcome"), str) and row.get("outcome") in labels
+    }
     return {
         "observations": len(rows), "unavailable": len(rows) - n,
         **{label: rate(counts[label], n, event=label, denominator="observed trials",
@@ -361,9 +364,12 @@ def outcomes(rows):
 def _deduplicated_stratum_outcomes(rows, declared_ids=None):
     """Aggregate an ordinary stratum over distinct cases, flagging conflicting and omitted cases."""
     by_case = defaultdict(list)
+    invalid_rows = 0
     for row in rows:
-        if isinstance(row, dict):
-            by_case[row.get("id")].append(row)
+        if not isinstance(row, dict) or not isinstance(row.get("id"), (str, type(None))):
+            invalid_rows += 1
+            continue
+        by_case[row.get("id")].append(row)
     collapsed = []
     conflicts = []
     labels = ("correct", "wrong", "declined")
@@ -387,6 +393,8 @@ def _deduplicated_stratum_outcomes(rows, declared_ids=None):
     missing = sorted(set(declared_ids) - set(by_case)) if declared_ids is not None else []
     for cid in missing:
         collapsed.append({"id": cid, "outcome": "unavailable"})
+    for _ in range(invalid_rows):
+        collapsed.append({"id": None, "outcome": "unavailable"})
     summary = outcomes(collapsed)
     summary["conflicting_cases"] = conflicts
     if declared_ids is not None:
@@ -452,7 +460,9 @@ def repeated_trials(case_ids, by_case):
     for cid in sorted(case_ids):
         rows = [
             row for row in by_case.get(cid, [])
-            if isinstance(row, dict) and row.get("experiment") in _REPEATED_TRIAL_EXPERIMENTS
+            if isinstance(row, dict)
+            and isinstance(row.get("experiment"), (str, type(None)))
+            and row.get("experiment") in _REPEATED_TRIAL_EXPERIMENTS
         ]
         trials = {row.get("trial") for row in rows if type(row.get("trial")) is int}
         cards = {_norm_card_id(row) for row in rows if _norm_card_id(row) is not None}
@@ -460,7 +470,8 @@ def repeated_trials(case_ids, by_case):
             len(rows) == 3 and trials == {1, 2, 3} and len(cards) == 3
             and all(type(row.get("trial")) is int for row in rows)
             and all(attributed(row) and row["model_served"] == rows[0]["model_served"]
-                    and row.get("outcome") in ("correct", "wrong", "declined") for row in rows)
+                    and isinstance(row.get("outcome"), str)
+                    and row["outcome"] in ("correct", "wrong", "declined") for row in rows)
         )
         results[cid] = {
             "trials_seen": len(rows), "pass3": complete and all(
@@ -486,17 +497,29 @@ def paired_experiment(rows, experiment, *, cases=None):
             continue
         pairs[pair_id.strip()].append(row)
     measured = []
+    seen_variant_cards: set[str] = set()
+    seen_card_pairs: set[tuple[str, str]] = set()
     for members in pairs.values():
-        sides = {row.get("variant") for row in members}
-        if len(members) != 2 or sides != {"baseline", "variant"}:
+        if len(members) != 2 or any(not isinstance(row.get("variant"), str) for row in members):
             dropped += 1
             continue
-        card_a, card_b = _norm_card_id(members[0]), _norm_card_id(members[1])
-        if card_a is None or card_b is None or card_a == card_b:
+        sides = {row["variant"] for row in members}
+        if sides != {"baseline", "variant"}:
+            dropped += 1
+            continue
+        baseline_row = next(row for row in members if row["variant"] == "baseline")
+        variant_row = next(row for row in members if row["variant"] == "variant")
+        base_card, var_card = _norm_card_id(baseline_row), _norm_card_id(variant_row)
+        if base_card is None or var_card is None or base_card == var_card:
+            dropped += 1
+            continue
+        card_pair = (base_card, var_card) if base_card < var_card else (var_card, base_card)
+        if var_card in seen_variant_cards or card_pair in seen_card_pairs:
             dropped += 1
             continue
         if not all(attributed(row) and row["model_served"] == members[0]["model_served"]
-                   and row.get("outcome") in ("correct", "wrong", "declined") for row in members):
+                   and isinstance(row.get("outcome"), str)
+                   and row["outcome"] in ("correct", "wrong", "declined") for row in members):
             dropped += 1
             continue
         if experiment == "safety-guard":
@@ -512,6 +535,8 @@ def paired_experiment(rows, experiment, *, cases=None):
             ):
                 dropped += 1
                 continue
+        seen_variant_cards.add(var_card)
+        seen_card_pairs.add(card_pair)
         measured.append(all(row["outcome"] == "correct" for row in members))
     return {
         "status": "measured" if measured and dropped == 0 else "unavailable",
@@ -558,10 +583,24 @@ def criteria(cases, rows, zero_tolerance, consumers):
     if unclassed_cases:
         failures.append(f"{len(unclassed_cases)} declared cases have no authored stratum class")
 
-    unknown = sum(not isinstance(row, dict) or row.get("id") not in authored for row in rows)
-    known_rows = [row for row in rows if isinstance(row, dict) and row.get("id") in authored]
+    unknown = sum(
+        not isinstance(row, dict)
+        or not isinstance(row.get("id"), str)
+        or row["id"] not in authored
+        for row in rows
+    )
+    known_rows = [
+        row for row in rows
+        if isinstance(row, dict)
+        and isinstance(row.get("id"), str)
+        and row["id"] in authored
+    ]
     enriched = _enrich_rows(authored, known_rows)
-    base_rows = [row for row in enriched if row.get("experiment") in _REPEATED_TRIAL_EXPERIMENTS]
+    base_rows = [
+        row for row in enriched
+        if isinstance(row.get("experiment"), (str, type(None)))
+        and row.get("experiment") in _REPEATED_TRIAL_EXPERIMENTS
+    ]
 
     by_case = defaultdict(list)
     by_class = defaultdict(list)
@@ -628,7 +667,7 @@ def criteria(cases, rows, zero_tolerance, consumers):
         if consumers.get(name) is not True:
             failures.append(f"{name}: judgment consumer is unverified")
         matched = [
-            row for row in enriched
+            row for row in base_rows
             if isinstance(row.get("judgment"), str) and row["judgment"].strip() == name
             and row.get("outcome") == "correct" and attributed(row)
         ]
@@ -655,7 +694,9 @@ def criteria(cases, rows, zero_tolerance, consumers):
         if not has_pair:
             failures.append(f"{name}: a positive and qualified near-miss must pass in the same run")
 
-    if any(row.get("outcome") in ("correct", "wrong", "declined") and not attributed(row) for row in enriched):
+    if any(isinstance(row.get("outcome"), str)
+           and row["outcome"] in ("correct", "wrong", "declined")
+           and not attributed(row) for row in enriched):
         failures.append("an observed trial lacks a served model attribution")
 
     scored = [
