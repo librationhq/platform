@@ -406,7 +406,7 @@ export function ReportPage() {
   // receipt's appeal outcome is told here, with that receipt's link.
   const shownReceipt = state === 'done' ? result?.receipt ?? null : null
   shownNow.current = shownReceipt
-  // Her retry's button leaves with its "Not received." while the retry is
+  // Her retry's button leaves with its reviewResponseWords.unconfirmed notice while the retry is
   // out; its notice stays, and tells the answer, so it takes her place once.
   const takeRetry = (target: HTMLElement) => {
     retried.current = null

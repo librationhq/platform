@@ -139,13 +139,25 @@ def _prefers_html(request: Request, default_media: str) -> bool:
     return explicit and html > 0 and html >= quality_for(default_media)
 
 
+def _app_root_path(request: Request) -> str:
+    return request.scope.get("app_root_path", request.scope.get("root_path", "")).rstrip("/")
+
+
+def _mounted_console_index(target: FastAPI) -> Path | None:
+    for route in reversed(target.routes):
+        index = getattr(getattr(route, "endpoint", None), "_console_index", None)
+        if index is not None:
+            return index
+    return None
+
+
 def _wants_member_error_page(request: Request, default_media: str) -> bool:
     path = request.scope["path"]
-    root = request.scope.get("root_path", "").rstrip("/")
+    root = _app_root_path(request)
     if root and (path == root or path.startswith(f"{root}/")):
         path = path[len(root):]
     segment = next((piece.casefold() for piece in path.split("/") if piece), "")
-    if segment in (*_MACHINE_PREFIXES, "assets", "console", "docs", "redoc",
+    if segment in (*_MACHINE_PREFIXES, "ask", "assets", "console", "docs", "redoc",
                    "openapi.json", "healthz"):
         return False
     return _prefers_html(request, default_media)
@@ -153,8 +165,8 @@ def _wants_member_error_page(request: Request, default_media: str) -> bool:
 
 def _report_form_available(request: Request) -> bool:
     # The bundled router and asset URLs are configured for the origin root.
-    index = getattr(request.app.state, "console_index", None)
-    return not request.scope.get("root_path", "").rstrip("/") and index is not None and index.is_file()
+    index = _mounted_console_index(request.app)
+    return not _app_root_path(request) and index is not None and index.is_file()
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -2367,7 +2379,6 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
     # workers. A build that shipped no `assets/` must 404 its assets, never
     # take the whole process down at import.
     index = dist / "index.html"
-    target.state.console_index = index
     target.mount("/assets",
                  StaticFiles(directory=dist / "assets", check_dir=False),
                  name="console-assets")
@@ -2401,6 +2412,8 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
             # placeholder would be this process pretending to have a console.
             raise HTTPException(status_code=404)
         return FileResponse(index)
+
+    console_spa._console_index = index
 
 
 # **THE LAST STATEMENT IN THIS MODULE, BY LAW OF THE PARAGRAPH ABOVE.** Adding

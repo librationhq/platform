@@ -147,3 +147,76 @@ class MemberErrorWords(unittest.TestCase):
         with patch.object(api, "_safety_line_elevated", side_effect=RuntimeError("Fictional failure")):
             crashed = self.client.get("/api/intake/safety-posture", headers=HTML)
         self.assertEqual((crashed.status_code, crashed.text), (500, "Internal Server Error"))
+
+    def test_ask_framework_responses_stay_neutral_under_browser_accept(self):
+        for method, path in (("PUT", "/ask"), ("DELETE", "/ask"), ("PUT", "/ask/report")):
+            with self.subTest(method=method, path=path):
+                reply = self.client.request(method, path, headers=HTML)
+                self.assertEqual((reply.status_code, reply.json()), (405, {"detail": "Method Not Allowed"}))
+                self.assertNotIn("tel:911", reply.text)
+                self.assertNotIn("DRAFT, not locked", reply.text)
+
+        is_file = Path.is_file
+
+        def no_spa_index(path):
+            return path != api.CONSOLE_DIST / "index.html" and is_file(path)
+
+        with patch.object(Path, "is_file", no_spa_index):
+            for path in ("/ask/a/b", "/ASK/a/b"):
+                with self.subTest(path=path):
+                    reply = self.client.get(path, headers=HTML)
+                    self.assertEqual((reply.status_code, reply.json()), (404, {"detail": "Not Found"}))
+                    self.assertNotIn("tel:911", reply.text)
+                    self.assertNotIn("DRAFT, not locked", reply.text)
+
+    def test_missing_console_assets_keep_json_404_under_root_and_prefixed_mounts(self):
+        with TemporaryDirectory() as directory:
+            dist = Path(directory)
+            (dist / "assets").mkdir()
+            (dist / "index.html").write_text("<!doctype html><title>Fictional shell</title>", encoding="utf-8")
+            for prefix in ("", "/campus"):
+                with self.subTest(prefix=prefix):
+                    app = FastAPI(exception_handlers={
+                        StarletteHTTPException: api.browser_http_error,
+                        Exception: api.browser_server_error,
+                    })
+                    api.mount_console(app, dist)
+                    with TestClient(app, root_path=prefix, raise_server_exceptions=False) as client:
+                        for path in ("/assets/missing.js", "/assets/"):
+                            with self.subTest(path=path):
+                                reply = client.get(prefix + path, headers=HTML)
+                                self.assertEqual(
+                                    (reply.status_code, reply.json()),
+                                    (404, {"detail": "Not Found"}),
+                                )
+
+    def test_report_form_availability_tracks_router_route_restoration(self):
+        with TemporaryDirectory() as directory:
+            dist = Path(directory)
+            (dist / "assets").mkdir()
+            (dist / "index.html").write_text("<!doctype html><title>Fictional shell</title>", encoding="utf-8")
+            app = FastAPI(exception_handlers={
+                StarletteHTTPException: api.browser_http_error,
+                Exception: api.browser_server_error,
+            })
+
+            @app.get("/fictional-page")
+            def page():
+                raise HTTPException(status_code=404)
+
+            saved = list(app.router.routes)
+            api.mount_console(app, dist)
+            self.assertFalse(hasattr(app.state, "console_index"))
+            with TestClient(app, raise_server_exceptions=False) as client:
+                mounted_reply = client.get("/fictional-page", headers=HTML)
+                self.assertEqual(mounted_reply.status_code, 404)
+                mounted_links = ReportFormLinks()
+                mounted_links.feed(mounted_reply.text)
+                self.assertEqual(mounted_links.destinations, ["/"])
+
+                app.router.routes[:] = saved
+                restored_reply = client.get("/fictional-page", headers=HTML)
+                self.assertEqual(restored_reply.status_code, 404)
+                restored_links = ReportFormLinks()
+                restored_links.feed(restored_reply.text)
+                self.assertEqual(restored_links.destinations, [])
