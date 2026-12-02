@@ -48,9 +48,11 @@ a write the database must refuse.
   beat, exactly the four rows derived from the card's own seqs just after
   it, and the same rows after the stranger's export and at the story's
   end. Each beat's chain report (`worker.beat`'s `out["chain"]`) is asserted
-  exactly: the first two beats anchor nothing, the ending beat anchors one
-  card. So a re-anchor before the ending beat turns the story red whatever
-  route it takes, and one after it adds a row that the later reads refuse.
+  exactly: every beat before the ending beat anchors nothing, the ending beat
+  anchors one card (the two beats past the deadline: their sealed counts as
+  a sum, every other field per beat). So a re-anchor before the ending
+  beat turns the story red whatever route it takes, and one after it adds
+  a row that the later reads refuse.
 - The tooth, an `ast` check over this file. The class's own methods are the
   only homes: a node at module level, in another class or in a module-level
   function has no home, and every clause that permits by home refuses it;
@@ -73,6 +75,7 @@ a write the database must refuse.
 | (a) belt, fresh | the positive controls (refused writes, a refused `SET ROLE`); the catalog witnesses; reads of `spine.checkpoints`, `spine.cards` and `spine.events` | the story's reader connection; the health factory's connection |
 | (b) report | `POST /api/reports` | the MEMBER |
 | (b) understand, route, draft | **BEAT 1** (the stub mind, the fake wire) | the WORKER |
+| (b) the window passes | **TWO BEATS** past the sealed ack deadline | the WORKER |
 | (c) notice | `POST /api/console/notices/{id}/approve` | NAMED HUMAN |
 | (c) send | **BEAT 2** (the fake wire) | the WORKER |
 | (c) notice ends | `POST /api/console/notices/{id}/resolve` | NAMED HUMAN |
@@ -88,13 +91,15 @@ and stand-ins this file hands the product:
 - the stub mind, `worker.beat`'s `understanding` argument on the first beat
   only, with a fake prompt builder, the model name `stub-model` and the
   taxonomy release `issue-taxonomy/v0` (the worker's own assembly reads the
-  release in force instead, `packages/spine/worker.py:2129`);
+  release in force in `worker._ingredients`);
 - the mind's fixed `"business_hours"` window;
 - a `DbProviderHealth` the test builds over its own connection factory,
   which logs in as `ac1_story_health`;
 - the beats' `window_at=None`;
-- the fixed beat clock `now=living.NOW` (2026-08-12 14:00 UTC); the routes
-  are handed no clock and run on the real one;
+- the beat clock: `now=living.NOW` (2026-08-12 14:00 UTC) for beat 1, then
+  one microsecond past the ack deadline routing sealed, read from the seal,
+  for every later beat; the routes are handed no clock and run on the real
+  one;
 - the fake wire (`test_living_loop.FakeWire`);
 - the local test authority (`openssl`) for the ending beat and the verifier;
 - the in-process transport: every route is called through
@@ -108,8 +113,8 @@ and stand-ins this file hands the product:
   it before any dispatch for want of a recall producer
   (`packages/spine/understand/pipeline.py`, `STEPS_WITHOUT_AN_INPUT`).
 - The wire is a fake, so nothing reaches a person.
-- The clocks are split: the beats run at `living.NOW`, the routes at the
-  real time.
+- The clocks are split: the beats run on the story's clock (`living.NOW`,
+  then just past the sealed ack deadline), the routes at the real time.
 - One audience member: the protect road with more than one recipient is not
   walked here.
 - A stand-in reached through an object the story holds, rather than
@@ -191,12 +196,20 @@ FIXTURE_COUNTS = (
     "SELECT (SELECT count(*) FROM spine.memberships WHERE tenant_id = %s), "
     "(SELECT count(*) FROM spine.member_contacts WHERE tenant_id = %s)")
 #: Each beat's chain report (`worker.beat`'s `out["chain"]`, the dict
-#: `worker._seal` returns), measured at these bytes. Beats 1 and 2 pass no
-#: signer, so they fold but anchor nothing; the ending beat's chain organ
-#: anchors this one card (the terminal's own anchor is not in `out`).
+#: `worker._seal` returns), measured at these bytes. Beat 1, the two beats
+#: past the deadline and the send beat pass no signer, so they fold but
+#: anchor nothing; the ending beat's chain organ anchors this one card (the
+#: terminal's own anchor is not in `out`). The send beat's 4 was 8 before
+#: the two beats past the deadline were added; they fold the other 4, so
+#: the story's total stays 27.
 CHAIN_BEAT_1 = {"sealed": 13, "quarantined": 0, "anchored": 0,
                 "anchoring": "unconfigured"}
-CHAIN_BEAT_2 = {"sealed": 8, "quarantined": 0, "anchored": 0,
+#: The two beats past the deadline: every field but `sealed`, per beat, and
+#: their sealed counts' sum.
+CHAIN_PAST_FIELDS = {"quarantined": 0, "anchored": 0,
+                     "anchoring": "unconfigured"}
+CHAIN_PAST_SEALED = 4
+CHAIN_BEAT_2 = {"sealed": 4, "quarantined": 0, "anchored": 0,
                 "anchoring": "unconfigured"}
 CHAIN_BEAT_3 = {"sealed": 6, "quarantined": 0, "anchored": 1,
                 "anchoring": "on", "tenant_anchored": 1}
@@ -357,11 +370,11 @@ class EntranceOpener(unittest.TestCase):
                                         password=ROLE_PASSWORD,
                                         autocommit=True)))
 
-    def _beat(self, mind=None, sign=None, ca=None):
+    def _beat(self, mind=None, sign=None, ca=None, now=living.NOW):
         wire = living.FakeWire()
         out = worker.beat(self.machine, tenant_id=T, adapter=wire,
                           understanding=mind, sign=sign, trusted_ca_pem=ca,
-                          window_at=None, now=living.NOW)
+                          window_at=None, now=now)
         return out, wire
 
     # ── THE STORY ────────────────────────────────────────────────────────
@@ -473,6 +486,33 @@ class EntranceOpener(unittest.TestCase):
         self.assertEqual([s for _n, s in drafts], ["draft"],
                          f"not exactly one notice was drafted: {drafts}")
         notice = drafts[0][0]
+        # ── (b) THE WINDOW PASSES ON THE STORY'S OWN CLOCK (issue 1055).
+        # Routing sealed the card's ack deadline on the beat's clock; the
+        # story moves its clock one microsecond past that deadline, read
+        # from the seal the sweep reads (never retyped), and runs two beats
+        # there: by them a beat has opened the routed clock's task, and a
+        # beat has folded its seal. Every later beat stays on this clock.
+        [(sealed,)] = self._q(
+            "SELECT (payload->>'ack_deadline')::timestamptz FROM "
+            "spine.event_staging WHERE tenant_id = %s AND card_id = %s AND "
+            "literal = 'route.resolved' ORDER BY created_at DESC, "
+            "staging_seq DESC LIMIT 1", T, card)
+        later = sealed + timedelta(microseconds=1)
+        past = [self._beat(now=later)[0] for _ in range(2)]
+        for out in past:
+            self.assertEqual(out["errors"], {},
+                             f"a beat past the deadline refused: {out}")
+            self.assertEqual(
+                {k: v for k, v in out["chain"].items() if k != "sealed"},
+                CHAIN_PAST_FIELDS, "a beat past the deadline's chain report "
+                                   "is not the measured one (it anchors "
+                                   "nothing)")
+        # Sum only: main stages the routed seal on beat 1, issue 1055's cure
+        # on a later beat; the change landing the cure asserts 3, then 1.
+        self.assertEqual(
+            sum(out["chain"]["sealed"] for out in past), CHAIN_PAST_SEALED,
+            f"the two beats past the deadline do not fold the measured "
+            f"{CHAIN_PAST_SEALED} together: {[o['chain'] for o in past]}")
 
         # ── (c) PROTECT BY THE PRODUCT: approve, send, the notice ends.
         self._sign_in()
@@ -481,7 +521,7 @@ class EntranceOpener(unittest.TestCase):
                                              "entrance must be told"})
         self.assertEqual(r.status_code, 200,
                          f"the seat's approval was refused: {r.text}")
-        out, wire = self._beat()
+        out, wire = self._beat(now=later)
         self.assertEqual(out["errors"], {}, f"the send beat refused: {out}")
         self.assertEqual(out["chain"], CHAIN_BEAT_2,
                          "the send beat's chain report is not the measured "
@@ -578,7 +618,7 @@ class EntranceOpener(unittest.TestCase):
         sign, ca, ca_path = self._authority()
         self.assertEqual(self._checkpoints(), [],
                          "the card was re-anchored before its ending")
-        out, _wire = self._beat(sign=sign, ca=ca)
+        out, _wire = self._beat(sign=sign, ca=ca, now=later)
         self.assertEqual(out["errors"], {},
                          f"the ending beat refused: {out}")
         self.assertEqual(out["chain"], CHAIN_BEAT_3,

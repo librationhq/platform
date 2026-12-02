@@ -1,9 +1,10 @@
 # The path map: the weight a change must carry, computed from the paths it touches. Read by road/tier.py and
 # road/trust.py. Ordered; the FIRST rule whose glob matches a path gives its class; a path no rule names is UNKNOWN
 # and carries the full weight. Globs: `*` and `?` stay inside one path segment, `**` crosses segments, `**/` also
-# matches nothing. Rules of the classes that need the founder (WALL-*, FLOOR-TEST) and of FLOOR match without
-# regard to letter case. `retired = true`: a path the reform sets aside. What each class needs is the table in
-# road/tier.py; it is the same for every kind of change (added, modified, deleted, renamed).
+# matches nothing. Rules of the walls (WALL-*, FLOOR-TEST: the classes that ask for the founder or for an approver)
+# and of FLOOR match without regard to letter case. `retired = true`: a path the reform sets aside. What each class
+# needs, and whose approval it asks for, is the table in road/tier.py; it is the same for every kind of change
+# (added, modified, deleted, renamed). APPROVAL.md says who approves.
 
 rules = [
   # WALL-FOUNDER: the founder's own paths (the patterns of the clone's sparse-checkout wall). The bare names
@@ -19,38 +20,70 @@ rules = [
   { glob = "**/.env*", class = "WALL-FOUNDER" },
   { glob = "**/.env*/**", class = "WALL-FOUNDER" },
 
-  # WALL-CHECKS: the checks themselves. A change to them needs the suite, attack and the founder: attack before
-  # the merge, always (trust never moves this class).
+  # WALL-RULE: the files that say who must approve, and a harness's settings: an agent's own guard rails (#959).
+  # The programs that compute what a change needs and judge the statuses, with every file of road/ they import
+  # (road/test_road.py holds this closed under import), this map, the deciding workflow, the code-owner files and
+  # the reviewer's charge; the files that tell git what bytes to write at checkout; the files a harness reads at a
+  # session's start; and, below, EVERYTHING ELSE UNDER road/ but the two identity files. A change to one needs the
+  # suite, attack and the founder. They come before the rules they would otherwise fall under.
+  { glob = "road/tier.py", class = "WALL-RULE" },
+  { glob = "road/decide.py", class = "WALL-RULE" },
+  { glob = "road/path_map.toml", class = "WALL-RULE" },
+  { glob = "road/codeowners.py", class = "WALL-RULE" },
+  { glob = "road/attack_status.py", class = "WALL-RULE" },
+  { glob = "road/approval_status.py", class = "WALL-RULE" },
+  { glob = "road/scan.py", class = "WALL-RULE" },   # imported by road/decide.py and road/approval_status.py
+  { glob = "road/trust.py", class = "WALL-RULE" },  # imported by road/tier.py; it reads the widening switch
+  { glob = ".github/workflows/road.yml", class = "WALL-RULE" },
+  # Every workflow file (#959, line B): a workflow can hold a job named `road` or `checks` that answers for the
+  # required check by its name. Until the organisation rule that requires the two workflow files from main exists
+  # (the law, wall 9: OWED), no workflow is handed over; publishing one needs the founder in any case.
+  { glob = ".github/workflows/**", class = "WALL-RULE" },
+  { glob = ".github/CODEOWNERS", class = "WALL-RULE" },
+  { glob = "CODEOWNERS", class = "WALL-RULE" },
+  { glob = "docs/CODEOWNERS", class = "WALL-RULE" },
+  { glob = "REVIEW.md", class = "WALL-RULE" },
+  # The files that tell git what bytes to write at checkout (#748): at any level, an attributes file can make every
+  # clone write other bytes at a wall file (an encoding, line endings, an expanded keyword) while `git status` stays
+  # clean, or, through a filter the agents' machine requires, stop the clone. `.lfsconfig` steers that filter.
+  # They can rewrite the bytes of every file this class and the law hold, so they are the founder's (#959).
+  { glob = "**/.gitattributes", class = "WALL-RULE" },
+  { glob = "**/.lfsconfig", class = "WALL-RULE" },
+  # A harness reads its settings from the folder a session starts in, so these are walls at any depth: a file
+  # that switches a harness's sandbox, adds tools or hooks to every session, or changes what the second harness
+  # may do. Hooks and skills are code that runs in a session: attacked, as before this change, and his.
+  { glob = ".claude/**", class = "WALL-RULE" },
+  { glob = "**/.claude/**", class = "WALL-RULE" },
+  { glob = "**/.mcp.json", class = "WALL-RULE" },
+  { glob = "**/.codex/**", class = "WALL-RULE" },
+
+  # WALL-CHECKS: the other checks (the files of .github/ that are neither workflows nor the code-owner file, the
+  # evals' checks, the test runner's settings, the ignore files). A change to them needs the suite, attack and an
+  # approver's status on its head (APPROVAL.md): attack before the merge, always (trust never moves this class).
   { glob = ".github/**", class = "WALL-CHECKS" },
-  # The ONE check path that is not attacked (the founder alone, class WALL-LAW): this file says whose attack
-  # counts, and while it is closed nobody's does, so a change to it cannot wait for an attack.
+  # The check paths that are not attacked (the founder alone, class WALL-LAW): these files say whose attack and
+  # whose approval count, and while one is closed nobody's does, so a change to it cannot wait for one.
   { glob = "road/attack_identity.toml", class = "WALL-LAW" },
-  { glob = "road/**", class = "WALL-CHECKS" },
-  { glob = "REVIEW.md", class = "WALL-CHECKS" },
-  { glob = "CODEOWNERS", class = "WALL-CHECKS" },
-  { glob = "docs/CODEOWNERS", class = "WALL-CHECKS" },
+  { glob = "road/approval_identity.toml", class = "WALL-LAW" },
+  # EVERYTHING ELSE UNDER road/ IS HIS (WALL-RULE): every file and folder, a new one too: a package folder, a cache, a
+  # compiled or cached module, a file named like a standard module. `python3 road/decide.py` puts road/ first on its
+  # path, so any of them could be loaded in a rule program's place (#959, the attacks' lines A and C); and a name
+  # handed over inside road/ cannot be told to GitHub's code-owner file without giving his ground to nobody (the
+  # second attack). The protected runner's folder is named on its own line, his like the rest.
+  { glob = "road/runner/**", class = "WALL-RULE" },
+  { glob = "road/**", class = "WALL-RULE" },
   { glob = "evals/run_evals.py", class = "WALL-CHECKS" },
   { glob = "evals/check_pins.py", class = "WALL-CHECKS" },
   { glob = "evals/statespec_shards.py", class = "WALL-CHECKS" },
   { glob = "web/vitest.config.*", class = "WALL-CHECKS" },
   { glob = "**/.gitignore", class = "WALL-CHECKS" },
-  # The files that tell git what bytes to write at checkout (#748): at any level, an attributes file can make every
-  # clone write other bytes at a wall file (an encoding, line endings, an expanded keyword) while `git status` stays
-  # clean, or, through a filter the agents' machine requires, stop the clone. `.lfsconfig` steers that filter.
-  { glob = "**/.gitattributes", class = "WALL-CHECKS" },
-  { glob = "**/.lfsconfig", class = "WALL-CHECKS" },
-  { glob = ".claude/**", class = "WALL-CHECKS" },
-  # A harness reads its settings from the folder a session starts in, so these are walls at any depth: a file
-  # that switches a harness's sandbox, adds tools to every session, or changes what the second harness may do.
-  { glob = "**/.claude/**", class = "WALL-CHECKS" },
-  { glob = "**/.mcp.json", class = "WALL-CHECKS" },
-  { glob = "**/.codex/**", class = "WALL-CHECKS" },
 
-  # WALL-LAW: the law and the entry files an agent reads at its start.
+  # WALL-LAW: the law and the entry files an agent reads at its start, and who approves (the founder alone).
   { glob = "1_Vision.md", class = "WALL-LAW" },
   { glob = "3_Engineering.md", class = "WALL-LAW" },
   { glob = "GOAL.md", class = "WALL-LAW" },        # the goal's digest: the founder's goal, not an agent's to reword
   { glob = "OPERATIONS.md", class = "WALL-LAW" },  # the orchestrator's page: it says what reaches the founder
+  { glob = "APPROVAL.md", class = "WALL-LAW" },    # who approves a change, and what they check (#959)
   # Not only the entry file: one harness reads `AGENTS.override.md` INSTEAD of `AGENTS.md`; the other loads
   # `CLAUDE.local.md` after `CLAUDE.md`. A file that replaces or adds to the entry file is the entry file's wall:
   # the name, a dot, anything, `.md`. (Not every name that begins so: a note named `claude-<x>.md` is no entry file.)
@@ -65,7 +98,8 @@ rules = [
   { glob = "session/harness/**", class = "WALL-LAW" },
 
   # WALL-WORDS: the founder-ratified words. The live strings sit in product files; these are the sheets and
-  # sources the pinning tests read, and the pinning tests themselves (which carry the ratified bytes).
+  # sources the pinning tests read, and the pinning tests themselves (which carry the ratified bytes). A change
+  # needs the suite and an approver's status (APPROVAL.md: no sentence of his moves without his word).
   { glob = "PROMPTS_RATIFICATION.md", class = "WALL-WORDS" },
   { glob = "PRODUCT_RULINGS.md", class = "WALL-WORDS" },  # the founder's product rulings, word for word
   { glob = "A35_RATIFICATION.md", class = "WALL-WORDS" },
@@ -90,8 +124,7 @@ rules = [
   { glob = "packages/spine/tests/test_console_lexicon.py", class = "WALL-WORDS" },
 
   # FLOOR-TEST: the floors' own probes: four test modules and the schema's harness, which holds the schema's
-  # refusal probes. Any change needs the suite, attack and the founder. (Owed: the harness is split, so that a
-  # new migration's probes go to a new file and only a change of an existing probe file needs him.)
+  # refusal probes. Any change needs the suite, attack and an approver's status (APPROVAL.md).
   { glob = "db/apply_harness.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_appeal_permanence.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_fictional_register.py", class = "FLOOR-TEST" },

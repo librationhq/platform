@@ -77,7 +77,34 @@ sys.path.insert(0, HERE)
 import expected_failures  # noqa: E402
 
 CALLS = 0
-T = lambda s: datetime.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc) if s else None
+
+
+def github_instant(value, delta=datetime.timedelta(0)):
+    """UTC datetime and sub-microsecond digits, ordered together without rounding."""
+    match = re.fullmatch(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})",
+                         value, re.ASCII | re.IGNORECASE) if isinstance(value, str) else None
+    if not match:
+        raise ValueError("GitHub timestamp requires a date, time and UTC offset")
+    second, fraction, offset = match.groups()
+    fraction = fraction or ""
+    moment = datetime.datetime.strptime(second.upper() + offset.upper(), "%Y-%m-%dT%H:%M:%S%z")
+    moment = moment.replace(microsecond=int(fraction[:6].ljust(6, "0")))
+    try:
+        return moment.astimezone(datetime.timezone.utc) + delta, fraction[6:].rstrip("0")
+    except OverflowError as error:
+        raise ValueError("GitHub timestamp is outside the supported UTC range") from error
+
+
+def T(value):
+    """Calendar calculations at datetime precision."""
+    return github_instant(value)[0] if value else None
+
+
+def instant_text(instant):
+    moment, tail = instant
+    second = moment.replace(tzinfo=None, microsecond=0).isoformat()
+    fraction = (f"{moment.microsecond:06d}" + tail).rstrip("0")
+    return second + ("." + fraction if fraction else "") + "Z"
 
 
 def gh(args, what):
@@ -189,7 +216,7 @@ def fetch(start, end):
             commits[s] = {"jobs": suites, "suites": c["checkSuites"]["totalCount"],
                           "statuses": [(x["context"], x["state"], x["description"], (x["creator"] or {}).get("__typename"),
                                         (x["creator"] or {}).get("login")) for x in ((c["status"] or {}).get("contexts") or [])]}
-    return {"repo": REPO, "read_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    return {"repo": REPO, "read_at": instant_text((datetime.datetime.now(datetime.timezone.utc), "")),
             "runs_from": str(lo), "runs_through": end.date().isoformat(), "runs_incomplete": incomplete,
             "prs": prs, "runs": runs, "commits": commits, "calls": CALLS}
 
@@ -292,9 +319,7 @@ def functional_activation():
                       "daily functional workflow registration")
         if metadata["path"] != FUNCTIONAL_WORKFLOW or type(metadata["id"]) is not int or metadata["id"] < 1:
             raise ValueError("metadata does not identify the workflow")
-        registered = T(metadata["created_at"])
-        if registered is None:
-            raise ValueError("workflow registration time is absent")
+        registered = github_instant(metadata["created_at"])
         facts.update(workflow_id=metadata["id"], workflow_created_at=metadata["created_at"],
                      workflow_state=metadata["state"])
         disabled = metadata["state"] in {"disabled_manually", "disabled_inactivity", "disabled_fork"}
@@ -311,21 +336,21 @@ def functional_activation():
         if len(landings) != 1:
             raise ValueError("path introduction needs one main landing")
         landing = landings[0]
-        merged = T(landing["mergedAt"])
+        merged = github_instant(landing["mergedAt"])
         if (type(landing["number"]) is not int or landing["number"] < 1 or
                 not re.fullmatch("[0-9a-f]{40}", landing["mergeCommit"]["oid"])):
             raise ValueError("main landing is not identifiable")
         active = max(registered, merged)
         return {**facts, "state": "interrupted" if disabled else "active", "introduced_by": introduction["oid"],
                 "landing_pr": landing["number"], "landing_commit": landing["mergeCommit"]["oid"],
-                "landing_merged_at": landing["mergedAt"], "active_from": active.strftime("%Y-%m-%dT%H:%M:%SZ")}
+                "landing_merged_at": landing["mergedAt"], "active_from": instant_text(active)}
     except (RuntimeError, KeyError, TypeError, ValueError, AttributeError):
         return {**facts, "state": "unknown", "reason": stage}
 
 
 def functional_start(data, explicit_date):
     if explicit_date is not None:
-        return datetime.datetime.combine(explicit_date, FUNCTIONAL_UTC), None, False
+        return (datetime.datetime.combine(explicit_date, FUNCTIONAL_UTC), ""), None, False
     if "functional_activation" not in data:
         return None, "UNKNOWN (activation date unavailable in this reading)", False
     evidence = data["functional_activation"]
@@ -336,8 +361,9 @@ def functional_start(data, explicit_date):
             return None, "inactive on main", False
         if trusted_main and state in ("active", "interrupted"):
             try:
-                active = T(evidence.get("active_from"))
-                if active and active == max(T(evidence["workflow_created_at"]), T(evidence["landing_merged_at"])):
+                active = github_instant(evidence["active_from"])
+                if active == max(github_instant(evidence["workflow_created_at"]),
+                                 github_instant(evidence["landing_merged_at"])):
                     explanation = "interrupted on main (Actions workflow disabled)" if state == "interrupted" else None
                     return active, explanation, False
             except (KeyError, ValueError, TypeError):
@@ -352,7 +378,12 @@ def functional_start(data, explicit_date):
 # ---------------------------------------------------------------- computing
 
 def minutes(a, b):
-    return max(0.0, (T(b) - T(a)).total_seconds() / 60) if a and b else 0.0
+    if not a or not b:
+        return 0.0
+    start, start_tail = github_instant(a)
+    end, end_tail = github_instant(b)
+    extra_microseconds = float("0." + end_tail) - float("0." + start_tail)
+    return max(0.0, ((end - start).total_seconds() + extra_microseconds / 1_000_000) / 60)
 
 
 def run_jobs(data, run):
@@ -378,10 +409,11 @@ def functional_run(data, run, deadline, observed):
     if len(jobs) != 1:
         return False, "error" if run["conclusion"] in RED else "job evidence unavailable"
     _, start, finish, conclusion = jobs[0]
-    started, finished = T(start), T(finish)
+    started = github_instant(start) if start else None
+    finished = github_instant(finish) if finish else None
     if started is None:
         return False, "error" if run["conclusion"] in RED else "queued"
-    if not T(run["created"]) <= started <= observed:
+    if not github_instant(run["created"]) <= started <= observed:
         return False, "job evidence unavailable"
     if run["conclusion"] in RED or (conclusion and conclusion != "SUCCESS"):
         return True, "error"
@@ -390,7 +422,7 @@ def functional_run(data, run, deadline, observed):
     if not started <= finished <= observed:
         return True, "job evidence unavailable"
     if run["conclusion"] == "success" and conclusion == "SUCCESS":
-        return True, "passed on time" if finished <= deadline else "late pass"
+        return True, "passed on time" if finished <= (deadline, "") else "late pass"
     return True, "job evidence unavailable"
 
 
@@ -398,7 +430,7 @@ def functional_week(data, start, end, explicit_date):
     active_from, message, activation_unknown = functional_start(data, explicit_date)
     if active_from is None:
         return f"Daily functional checks: {message}", None, activation_unknown
-    observed = T(data["read_at"])
+    observed = github_instant(data["read_at"])
     # The REST date range includes both days. A slot can receive a run on
     # its deadline day before 03:37, so both days must have been read.
     # Older readings without the upper bound can still prove a timely run.
@@ -411,7 +443,7 @@ def functional_week(data, start, end, explicit_date):
     except (KeyError, TypeError, ValueError):
         lower = upper = None
         gaps = []
-    runs = [(T(run["created"]), run) for run in data["runs"]
+    runs = [(github_instant(run["created"]), run) for run in data["runs"]
             if run.get("workflow_path") == FUNCTIONAL_WORKFLOW
             and run["event"] == "schedule" and run["branch"] == "main"]
     slot = datetime.datetime.combine(start.date() - ONE_DAY, FUNCTIONAL_UTC)
@@ -420,16 +452,16 @@ def functional_week(data, start, end, explicit_date):
     priority = ("late pass", "error", "job evidence unavailable", "incomplete", "queued")
     while slot + ONE_DAY < end:
         deadline = slot + ONE_DAY
-        if slot >= active_from and start <= deadline:
+        if (slot, "") >= active_from and start <= deadline:
             scheduled += 1
-            candidates = [run for at, run in runs if slot <= at < deadline and at <= observed]
+            candidates = [run for at, run in runs if (slot, "") <= at < (deadline, "") and at <= observed]
             created += bool(candidates)
             reports = [functional_run(data, run, deadline, observed) for run in candidates]
             started += any(began for began, _ in reports)
             outcomes = {outcome for _, outcome in reports}
             if "passed on time" in outcomes:
                 passed += 1
-            elif deadline > observed:
+            elif (deadline, "") > observed:
                 waiting.append(f"{slot.date()} pending deadline")
             elif (upper is None or not lower <= slot.date() <= deadline.date() <= upper
                   or any(first <= deadline.date() and slot.date() <= last for first, last in gaps)):
@@ -440,7 +472,7 @@ def functional_week(data, start, end, explicit_date):
         slot = deadline
     line = f"Daily functional checks: {scheduled} scheduled, {created} created, {started} started, {passed} passed on time"
     if explicit_date is None:
-        line += f" (active from {active_from.strftime('%Y-%m-%dT%H:%M:%SZ')})"
+        line += f" (active from {instant_text(active_from)})"
     if message:
         line += f" — {message}"
     if waiting:
@@ -457,9 +489,9 @@ def functional_week(data, start, end, explicit_date):
 def week(data, start, end, functional_since=None):
     """-> (the page's lines, the table's rows, tripwires fired, unknown daily evidence)"""
     prs, runs = data["prs"], data["runs"]
-    landings = sorted((p for p in prs if start <= T(p["merged"]) < end), key=lambda p: p["merged"])
+    landings = sorted((p for p in prs if start <= T(p["merged"]) < end), key=lambda p: github_instant(p["merged"]))
     by_branch = {}
-    for p in sorted(prs, key=lambda p: p["merged"]):
+    for p in sorted(prs, key=lambda p: github_instant(p["merged"])):
         by_branch.setdefault(p["branch"], []).append(p)
     by_merge = {p["merge_commit"]: p for p in prs if p["merge_commit"]}
     slack = datetime.timedelta(minutes=5)
@@ -472,7 +504,7 @@ def week(data, start, end, functional_since=None):
         if m:
             return int(m.group(1))
         for p in by_branch.get(r["branch"], []):       # the earliest landing of that branch that merged after the run
-            if T(r["created"]) <= T(p["merged"]) + slack:
+            if github_instant(r["created"]) <= github_instant(p["merged"], slack):
                 return p["number"]
         return None
 
@@ -486,7 +518,7 @@ def week(data, start, end, functional_since=None):
             jobs = [("(the run, by its own clock)", minutes(r["started"], r["updated"]))]
         reruns += this_week and r["attempt"] > 1
         cost[r["id"]], owner[r["id"]] = jobs, owner_of(r)
-    read_at = T(data["read_at"])
+    read_at, read_tail = github_instant(data["read_at"])
 
     def attack_of(p):
         """-> (needed attack, its commits that carry an `attack` status, the landed head has an `attack` success, head's jobs)"""
@@ -502,15 +534,15 @@ def week(data, start, end, functional_since=None):
     for p in landings:
         mine = [r for r in runs if owner[r["id"]] == p["number"]]
         attack, st, attacked, head_jobs = attack_of(p)
-        later = [q for q in prs if T(q["merged"]) > T(p["merged"]) and q["reverts_title_key"] is not None
+        later = [q for q in prs if q["reverts_title_key"] is not None and github_instant(q["merged"]) > github_instant(p["merged"])
                  and (p["number"] in q["reverts_numbers"] or q["reverts_title_key"] == p["title_key"])]
         rows.append({
             "number": p["number"], "merged": p["merged"], "hours": minutes(p["created"], p["merged"]) / 60,
-            "commits_after": sum(1 for _, d in p["commits"] if d and T(d) > T(p["created"])),
+            "commits_after": sum(1 for _, d in p["commits"] if d and github_instant(d) > github_instant(p["created"])),
             "runs": len(mine), "runner_min": sum(m for r in mine for _, m in cost[r["id"]]),
             "suite": any(w == "checks" and n.startswith("suite ") for w, n in head_jobs),
             "attack": attack, "verdicts": len(st),
-            "overdue": attack and not attacked and read_at >= T(p["merged"]) + ATTACK_DUE,
+            "overdue": attack and not attacked and (read_at, read_tail) >= github_instant(p["merged"], ATTACK_DUE),
             "founder": any(s == "APPROVED" and typ == "User" for s, typ, _ in p["reviews"]),
             "reverted": bool(later),
             "revert_minutes": min((minutes(p["merged"], q["merged"]) for q in later), default=None)})
@@ -548,8 +580,9 @@ def week(data, start, end, functional_since=None):
             and (r["conclusion"] in RED or r["attempt"] > 1)]
     late = 0
     for r in reds:
-        since = T(r["created"]) if r["attempt"] > 1 else T(r["updated"])   # a re-run's red moment is not listed
-        fix = [q for q in prs if q["reverts_title_key"] is not None and since <= T(q["merged"]) <= T(r["updated"]) + datetime.timedelta(minutes=TRIPWIRES["red_main_min"])]
+        since = github_instant(r["created"] if r["attempt"] > 1 else r["updated"])   # a re-run's red moment is not listed
+        limit = github_instant(r["updated"], datetime.timedelta(minutes=TRIPWIRES["red_main_min"]))
+        fix = [q for q in prs if q["reverts_title_key"] is not None and since <= github_instant(q["merged"]) <= limit]
         late += not fix
     due = [p for p in prs if start <= T(p["merged"]) + ATTACK_DUE < end and attack_of(p)[0]]   # their day ran out this week
     overdue = sorted(p["number"] for p in due if not attack_of(p)[2])
@@ -697,7 +730,11 @@ def main(argv=None):
     unknown_daily_evidence = False
     for i in range(a.weeks - 1, -1, -1):
         start, stop = end - (i + 1) * span, end - i * span
-        lines, rows, fired, unknown = week(data, start, stop, functional_since)
+        try:
+            lines, rows, fired, unknown = week(data, start, stop, functional_since)
+        except ValueError as error:
+            print(f"weekly.py: {error}", file=sys.stderr)
+            return 2
         lines.append(f"({data['calls']} calls to GitHub for the whole reading)")
         any_fired += fired
         unknown_daily_evidence |= unknown

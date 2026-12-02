@@ -30,7 +30,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
-                      field_validator, model_validator)
+                      field_validator, model_serializer, model_validator)
 from starlette.concurrency import run_in_threadpool
 
 from packages.spine import appeal, ride_back
@@ -40,7 +40,8 @@ from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.intake import engages
-from packages.spine.intake.tripwire import spanish_entry_hit, tripwire_hit
+from packages.spine.intake.tripwire import (
+    spanish_cry_hit, spanish_entry_hit, tripwire_hit)
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
                                         MalformedSeal,
@@ -489,6 +490,32 @@ class ReportOut(BaseModel):
     # Purpose-specific capability, returned only to the submitting page.
     # Calm reports need it too if a later contest renders a deflection.
     render_token: str | None = None
+    # Issue 1063 (DD-009), on the JSON contest door only: the emergency her
+    # contest was born on, or folded into, when her own card could not be
+    # held; her page confirms the render on THAT report (ruling 160: the
+    # server never seals on this answer). Absent otherwise, and then left
+    # out of the JSON, so every other reply is byte for byte as before.
+    emergency_report: "EmergencyReportOut | None" = None
+
+    @model_serializer(mode="wrap")
+    def _absent_is_left_out(self, handler):
+        # no return annotation: the OpenAPI document keeps the fields
+        data = handler(self)
+        if self.emergency_report is None:
+            data.pop("emergency_report", None)
+        return data
+
+
+class EmergencyReportOut(BaseModel):
+    """The born emergency, as her page needs it to confirm the deflection it
+    showed her: its report and a render capability for that report, as the
+    report door mints one. Nothing else of the born card: no card id, no
+    receipt."""
+    report_id: str
+    render_token: str | None
+
+
+ReportOut.model_rebuild()
 
 
 # Same audited HMAC framing as receipts, a different purpose. A status-link
@@ -717,7 +744,10 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     whose render never confirmed (ruling 246's lane), which J6's unlanded
     pass 1c closes (door 5063's round-7 A1). The lesser case, a fault
     during `status` after the contest committed, answers MB-1's outage
-    page, whose safety line leads, and leaves the card the same way."""
+    page, whose safety line leads, and leaves the card the same way.
+    (2026-11-30, issue 1063: where her card could not be held, the seal is
+    made on the emergency card her contest was born on, and a refused seal
+    is said at ERROR, never passed silently.)"""
     # `req`, not `request`: test_notice_templates.OnlyReader matches source text
     req = request
     fields = parse_qs((await req.body()).decode("utf-8", "replace"))
@@ -767,18 +797,34 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
             # the member page's own seal, at this render (§5.8). It records
             # that the deflection was SENT, not that she saw it (doors 5063
             # and 5064, round-7 A2; door 5063's round-8 A1)
+            # (2026-11-30, issue 1063: on the card that holds her emergency:
+            # her own, or, where hers could not be held, the emergency card
+            # her contest was born on, `appeal._born_emergency`)
+            born = out.get("emergency")
+            sealed_on = born["report_id"] if born else report_id
             try:
-                _seal_deflection(tenant_id, uuid.UUID(report_id))
-            except HTTPException:
-                pass   # nothing live to seal (a closed card): never false
+                _seal_deflection(tenant_id, uuid.UUID(sealed_on))
+            except HTTPException as exc:
+                # ~~pass   # nothing live to seal (a closed card): never
+                # false~~ (issue 1063): a closed card's emergency is born
+                # held now, so a refusal here is never passed silently. The
+                # seal stays unwritten (a false one is never written), she
+                # is still told 911, and it is said at ERROR, by status and
+                # card only, never her words or her receipt; her appeal,
+                # its hit sealed, leads the appeals read for its holder.
+                logging.getLogger(__name__).error(
+                    "receipt door: the seal was refused (%s) on card %s",
+                    exc.status_code, born["card_id"] if born else st.card_id)
             except psycopg.Error as exc:
                 # the seal's own database failed (door 5063's round-7 A1): a
                 # dropped seal never costs her the guidance; logged, by class
                 # and card only, as the contest's catch above is (door
                 # 5064's round-8 A1) — never her words or her receipt
+                # (issue 1063, A-2: ~~`st.card_id`~~ the card whose seal
+                # failed: the born emergency card, where there is one)
                 logging.getLogger(__name__).warning(
                     "receipt door: the seal failed (%s) on card %s",
-                    type(exc).__name__, st.card_id)
+                    type(exc).__name__, born["card_id"] if born else st.card_id)
         return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
     return HTMLResponse(receipt_door.render(st),
                         status_code=200 if body is not None else 422,
@@ -925,7 +971,15 @@ def _appeal(body: ReportIn) -> ReportOut:
     (§5.1a: guidance never waits) ~~; an appeal engages no overlay, so
     nothing is held and no deflection is sealed~~ — door 5011's B4: the
     appeal's card is held as a report's is, and the hit is sealed
-    (`appeal.py`)."""
+    (`appeal.py`).
+
+    (Issue 1063, second change; DD-009: where her contest's emergency was
+    born on, or folded into, a new card because her own could not be held,
+    the reply names that card's report and a render capability for it,
+    `emergency_report`, which her page confirms through `POST
+    /api/reports/{id}/deflection-rendered` as it confirms an emergency
+    report's. Nothing is sealed here (ruling 160): a page that never
+    confirms is paged by pass 1c's clock, as before.)"""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         with conn.cursor() as cur:
@@ -982,7 +1036,26 @@ def _appeal(body: ReportIn) -> ReportOut:
         words=(appeal.HELD if held else appeal.UNHELD) if fictional else None,
         mark=ride_back.DRAFT_MARK if fictional else None, receipt=receipt,
         emergency_redirect=tripwire_hit(body.content_text),
-        safety_line_elevated=_safety_line_elevated())
+        safety_line_elevated=_safety_line_elevated(),
+        emergency_report=_born_report(tenant_id, out.get("emergency")))
+
+
+def _born_report(tenant_id: str, born: dict | None) -> EmergencyReportOut | None:
+    """Issue 1063: the born emergency her page confirms, or None. Its render
+    capability is minted as the report door mints one; a mint that fails
+    leaves it None (her reply and its 911 flag still return, and her page
+    confirms nothing), logged as the report door logs it."""
+    if not born:
+        return None
+    render_token = None
+    try:
+        render_token = receipt_door.token(tenant_id, born["report_id"],
+                                          domain=_RENDER_DOMAIN)
+    except Exception:  # noqa: BLE001 — her appeal is saved; never a 500
+        logging.getLogger(__name__).warning(
+            "deflection: a render capability could not be minted")
+    return EmergencyReportOut(report_id=born["report_id"],
+                              render_token=render_token)
 
 
 # §5.6/§5.9's notice lifecycle (the CHECK in `0003_cards_and_tuple.sql`),
@@ -1189,7 +1262,9 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
                         **({"sms_keyword": "HELP"}
                            if keyword == "HELP" else {})})
         spanish = False
-        if spanish_entry_hit(body.body):
+        # #1068 (DD-012): a held text with a Spanish cry as its own word
+        # gets the same Spanish DRAFT as a Spanish danger word.
+        if spanish_entry_hit(body.body) or spanish_cry_hit(body.body):
             try:
                 with conn.cursor() as cur:
                     spanish = ride_back._fictional(cur, tenant_id)
@@ -1529,10 +1604,10 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
         (delivery_id, owner_ref, expiry, notice_state,
          approver_ref, approved_at, card_id) = row
         # **A NOTICE ENDS TWO WAYS, AND THE CLOCK IS THE RARER ONE.** The
-        # first version of this read `expiry < now()` alone — and
-        # `run_send` stamps `expiry = COALESCE(expiry, now() + 7 days)` on
-        # every dispatch, so a notice RESOLVED on day one still had six
-        # days on its clock. A resident forwarding the link would have been
+        # first version of this read only the expiry. When expiry is NULL,
+        # `run_send` sets it to seven days after the send clock. A notice
+        # with that default could be RESOLVED with six days left on its
+        # clock. A resident forwarding the link would have been
         # shown "This notice is valid until <six days out>" with no banner
         # — the institution's own page asserting a closed notice is live —
         # while every stranger's tap kept counting against that one named

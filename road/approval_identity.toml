@@ -1,0 +1,17 @@
+# road/approval_identity.toml: WHOSE commit status `approval` counts (#959; APPROVAL.md says who approves). Read by
+# road/decide.py (the `approval` job of the required workflow road.yml, which reads main's copy of this file) and by
+# road/approval_status.py, as road/attack_status.py reads road/attack_identity.toml.
+#   creator = "<a GitHub login>"   a status counts only when that login created it; and none counts on a pull
+#                                  request that login itself opened (nobody approves what they made).
+#   creator = "" and unbound_allowed = false   no status can count: a change that asks for an approval cannot pass.
+#                                              This is also what a missing or unreadable file means.
+#   creator = "" and unbound_allowed = true    any creator's status counts, and the job's summary says that the
+#                                              separation of approver from maker rests on the record.
+creator = ""
+# THE UNBOUND MODE, for the interim. On 22 November 2026 the founder selected a separately held reviewer identity
+# (issue #625); it is not yet registered. Until he names its login above, any creator's status counts, and keeping
+# the approver apart from the maker and the orchestrator rests on the record, which the check says each time. His
+# approval of the pull request that adds this file is his choice of that interim. To close it: false.
+# This file is a wall path with a rule of its own in road/path_map.toml: a change to it needs the founder and no
+# attack and no approval (while it is closed nobody's approval counts, so its own change could not wait for one).
+unbound_allowed = true

@@ -1,0 +1,295 @@
+// Shared by the startup qualification and the retained-document Chromium driver.
+import { spawn, spawnSync } from 'node:child_process'
+import { readdirSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { constants as osConstants, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
+import { fileURLToPath } from 'node:url'
+import { setTimeout as delay } from 'node:timers/promises'
+
+export class BrowserDiagnostic extends Error {}
+
+const firstMethod = 'Target.createTarget'
+const deadlineMs = 8000
+const versionPattern = /(?:Google Chrome(?: for Testing)?|Chrome(?: for Testing)?|Chromium)\s+\d+(?:\.\d+){0,3}/
+
+function cacheEntries(directory) {
+  try {
+    return readdirSync(directory, { withFileTypes: true })
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return []
+    throw error
+  }
+}
+
+function installedShells(cache, depth = 0) {
+  return cacheEntries(cache).flatMap((entry) => {
+    const path = join(cache, entry.name)
+    if (entry.isFile() && entry.name === 'chrome-headless-shell') return [path]
+    if (entry.isDirectory() && depth < 2) return installedShells(path, depth + 1)
+    return []
+  })
+}
+
+export function findChromium(env = process.env) {
+  const required = Boolean(env.CI || env.LIBRATION_REQUIRE_BROWSER === '1')
+  const configured = env.LIBRATION_BROWSER_SHELL || env.CHROME_BIN
+  const cache = env.PLAYWRIGHT_BROWSERS_PATH
+  const cached = cache && !configured
+    ? cacheEntries(cache)
+      .filter(entry => entry.isDirectory() && /^chromium_headless_shell-\d+$/.test(entry.name))
+      .sort((a, b) => Number(b.name.split('-')[1]) - Number(a.name.split('-')[1]))
+      .flatMap(entry => installedShells(join(cache, entry.name)))
+    : []
+  const commands = configured ? [configured] : [...cached, 'google-chrome', 'chromium', 'chromium-browser']
+  for (const command of commands) {
+    const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: 5000, env: { PATH: env.PATH } })
+    const version = result.status === 0 && result.stdout.match(versionPattern)?.[0]
+    if (version) return { required, command, version }
+  }
+  return { required, error: 'Chromium unavailable.' }
+}
+
+export function chromiumPlatformArguments(platform = process.platform) {
+  // The installed macOS headless shell runs inside the agent's OS sandbox.
+  // Use Chrome's normal process model and browser sandbox on Linux.
+  return platform === 'darwin' ? ['--single-process', '--no-zygote', '--no-sandbox'] : []
+}
+
+function startupClass(stderr) {
+  if (/No usable sandbox|Failed to move to new namespace|SUID sandbox helper binary/i.test(stderr)) {
+    return 'sandbox unavailable'
+  }
+  if (/Remote debugging pipe file descriptors are not open/i.test(stderr)) {
+    return 'DevTools pipe unavailable'
+  }
+  if (/error while loading shared libraries|Library not loaded:/i.test(stderr)) {
+    return 'browser library unavailable'
+  }
+  return 'unclassified startup failure'
+}
+
+// The headless shell does not apply --force-dark-mode to the media query.
+// Its private CDP pipe also sets the exact CSS viewport without an iframe.
+function chromiumPipe(child, first, elapsed) {
+  const pending = new Map()
+  let input = ''
+  let stderr = ''
+  let sequence = 0
+  let lastMethod = 'launch'
+  let answered = false
+  let pipeClosed = false
+  let failure
+  function stop(error) {
+    failure ??= error
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer)
+      reject(failure)
+    }
+    pending.clear()
+  }
+  child.stderr.setEncoding('utf8').on('data', chunk => {
+    stderr = (stderr + chunk).slice(-8192)
+  })
+  child.once('error', error => {
+    first.launchError = true
+    const code = ['ENOENT', 'EACCES', 'EPERM', 'ENOEXEC'].includes(error.code) ? error.code : 'unknown error'
+    stop(new BrowserDiagnostic(`Chromium could not launch (${code}).`))
+  })
+  // A pipe may close before Node delivers the child's stderr and status.
+  // Report the result on child close, after its stdio streams have drained.
+  const notePipeClosure = () => { pipeClosed = true }
+  child.stdio[3].on('error', notePipeClosure)
+  child.stdio[4].on('error', notePipeClosure)
+  child.stdio[4].once('close', () => {
+    first.replyPipeClosedMs ??= elapsed()
+    notePipeClosure()
+  })
+  child.once('close', (code, signal) => {
+    const status = signal ? `signal ${signal}` : `exit ${code}`
+    const phase = answered ? 'audit' : 'startup'
+    const category = answered ? 'DevTools connection closed' : startupClass(stderr)
+    stop(new BrowserDiagnostic(`Chromium ${phase} failed at ${lastMethod} (${status}): ${category}.`))
+  })
+  const decoder = new StringDecoder('utf8')
+  child.stdio[4].on('data', (chunk) => {
+    const observed = first.observing
+    if (observed) observed.receivedBytes = true
+    if (failure) return
+    input += decoder.write(chunk)
+    let end
+    while ((end = input.indexOf('\0')) !== -1) {
+      let message
+      try {
+        message = JSON.parse(input.slice(0, end))
+      } catch {
+        first.unreadable = true
+        stop(new Error('Chromium returned an unreadable DevTools message.'))
+        return
+      }
+      input = input.slice(end + 1)
+      if (observed) observed.parsedFrames++
+      const { id, error, result } = message
+      if (observed === first.replyPipe.duringShutdown && first.deadlineExpired && id === 1 &&
+          (Object.hasOwn(message, 'result') || Object.hasOwn(message, 'error'))) {
+        first.replyPipe.lateFirstReplyMs ??= elapsed()
+      }
+      const call = pending.get(id)
+      if (!call) continue
+      if (id === 1) {
+        first.firstReplyMs = elapsed()
+        first.rejected = Boolean(error)
+      }
+      answered = true
+      pending.delete(id)
+      clearTimeout(call.timer)
+      if (error) call.reject(new Error(error.message))
+      else call.resolve(result)
+    }
+  })
+  return (method, params, sessionId) => new Promise((resolve, reject) => {
+    if (failure) {
+      reject(failure)
+      return
+    }
+    lastMethod = method
+    const id = ++sequence
+    if (id === 1) first.requestSentMs = elapsed()
+    const timer = setTimeout(() => {
+      if (id === 1) first.deadlineExpired = true
+      pending.delete(id)
+      const category = pipeClosed ? ' (DevTools pipe closed before the process exited)'
+        : answered ? '' : ` (${startupClass(stderr)})`
+      reject(new BrowserDiagnostic(`Chromium did not answer ${method}${category}.`))
+    }, deadlineMs)
+    if (method === 'Browser.close') timer.unref()
+    pending.set(id, { resolve, reject, timer })
+    child.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0')
+  })
+}
+
+async function closeChromium(child, closed, send) {
+  const running = () => child.pid && child.exitCode === null && child.signalCode === null
+  const waitForClose = () => Promise.race([closed, delay(1000, false, { ref: false })])
+  // Chromium can close its DevTools pipe before replying to Browser.close.
+  // Wait for the process and its inherited stdio, then escalate if necessary.
+  if (running()) void send('Browser.close').catch(() => {})
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    if (await waitForClose()) return
+    if (running()) child.kill(signal)
+  }
+  if (await waitForClose()) return
+  for (const stream of child.stdio) stream?.destroy()
+  child.unref()
+  throw new BrowserDiagnostic('Chromium did not close before the shutdown deadline. Its profile was retained.')
+}
+
+async function removeProfile(directory) {
+  // A Chromium helper can finish writing after the browser closes its pipes.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await rm(directory, { force: true, recursive: true })
+      return
+    } catch (error) {
+      if (error.code !== 'ENOTEMPTY' || attempt === 4) {
+        const code = Object.hasOwn(osConstants.errno, error.code) ? error.code : 'unknown error'
+        throw new BrowserDiagnostic(`Chromium profile removal failed (${code}).`, { cause: error })
+      }
+      await delay(50 * attempt)
+    }
+  }
+}
+
+export async function withChromiumTarget(command, useTarget) {
+  const directory = await mkdtemp(join(tmpdir(), 'libration-wcag-'))
+  let child
+  let shutdown
+  let auditError
+  let startup
+  const start = performance.now()
+  const elapsed = () => Math.round(performance.now() - start)
+  const replyPipe = {
+    beforeOutcome: { receivedBytes: false, parsedFrames: 0 },
+    duringShutdown: { receivedBytes: false, parsedFrames: 0 },
+    lateFirstReplyMs: null,
+  }
+  const first = { spawnMs: null, requestSentMs: null, firstReplyMs: null, replyPipeClosedMs: null,
+    observing: replyPipe.beforeOutcome, replyPipe }
+  const snapshot = outcome => ({
+    method: firstMethod, deadlineMs, outcome, elapsedMs: elapsed(),
+    spawnMs: first.spawnMs, requestSentMs: first.requestSentMs, firstReplyMs: first.firstReplyMs,
+    replyPipeClosedMs: first.replyPipeClosedMs, deadlineExpired: Boolean(first.deadlineExpired),
+    exitCode: child?.exitCode ?? null, signal: child?.signalCode ?? null, replyPipe,
+  })
+  try {
+    child = spawn(command, [
+      '--headless', ...chromiumPlatformArguments(), '--disable-gpu',
+      '--remote-debugging-pipe', '--no-first-run', '--disable-background-networking',
+      '--disable-component-update', '--disable-sync', '--disable-background-timer-throttling',
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+      `--user-data-dir=${join(directory, 'profile')}`, 'about:blank',
+    ], {
+      env: { PATH: process.env.PATH, HOME: directory, TMPDIR: directory, MAC_CHROMIUM_TMPDIR: directory },
+      stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
+    })
+    const closed = new Promise(resolve => child.once('close', () => resolve(true)))
+    child.once('spawn', () => { first.spawnMs = elapsed() })
+    const send = chromiumPipe(child, first, elapsed)
+    shutdown = () => closeChromium(child, closed, send)
+    const response = await send(firstMethod, { url: 'about:blank' })
+    if (typeof response?.targetId !== 'string' || !response.targetId) {
+      throw new BrowserDiagnostic('Chromium first reply did not identify a target.')
+    }
+    startup = snapshot('reply')
+    first.observing = null // Later audit traffic belongs to neither startup nor shutdown.
+    return await useTarget(directory, send, response.targetId, startup)
+  } catch (error) {
+    if (!startup) {
+      let outcome = 'startup-error'
+      if (first.launchError || !child?.pid) outcome = 'launch-failed'
+      else if (first.unreadable) outcome = 'unreadable-reply'
+      else if (first.rejected) outcome = 'command-rejected'
+      else if (first.firstReplyMs !== null) outcome = 'invalid-reply'
+      else if (child.exitCode !== null || child.signalCode !== null) outcome = 'process-exited'
+      else if (first.replyPipeClosedMs !== null) outcome = 'reply-pipe-closed'
+      else if (first.deadlineExpired) outcome = 'deadline'
+      startup = snapshot(outcome)
+    }
+    error.startup = startup
+    auditError = error
+    throw error
+  } finally {
+    first.observing = replyPipe.duringShutdown
+    try {
+      await shutdown?.()
+      await removeProfile(directory)
+    } catch (cleanupError) {
+      const failure = auditError ? new AggregateError([auditError, cleanupError],
+        `${auditError.message} ${cleanupError.message}`, { cause: auditError }) : cleanupError
+      failure.startup = startup
+      failure.cleanupFailed = true
+      throw failure
+    } finally {
+      first.observing = null
+    }
+  }
+}
+
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const browser = findChromium()
+  if (!browser.command) {
+    process.stdout.write(JSON.stringify({ outcome: 'browser-unavailable' }) + '\n')
+    process.exitCode = 3
+  } else {
+    try {
+      const startup = await withChromiumTarget(browser.command, (_directory, _send, _target, record) => record)
+      process.stdout.write(JSON.stringify({ browser: browser.version, startup, cleanup: 'complete' }) + '\n')
+    } catch (error) {
+      process.stdout.write(JSON.stringify({ browser: browser.version, startup: error.startup ?? null,
+        cleanup: error.cleanupFailed ? 'failed' : error.startup ? 'complete' : 'not-started' }) + '\n')
+      process.exitCode = 1
+    }
+  }
+}

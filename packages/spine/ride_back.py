@@ -75,9 +75,9 @@ from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
-from packages.spine.verification import (RIDE_BACK_CLASS, ROUTING_LITERALS,
-                                         leaf_and_class, leaf_class_and_source,
-                                         stage_class_selection)
+from packages.spine.verification import (RIDE_BACK_CLASS, leaf_and_class,
+                                         leaf_class_and_source,
+                                         stage_class_selection, walk_facts)
 
 # ── THE FOUNDER'S WORDS (SEATED §1, 2026-09-24), byte for byte ──────────
 SMS = ("If this is an emergency, call 911 or campus safety now. Campus "
@@ -328,15 +328,9 @@ def _place_of(conn, tenant_id: str, card_id: str) -> str:
     entity the card was routed on (the routing seal's `reached`), through
     `templates._place`'s NAMEABLE gate and the person-data register."""
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT payload->'reached' FROM spine.event_staging "
-            "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
-            "AND payload ? 'reached' "
-            "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
-            (tenant_id, card_id, list(ROUTING_LITERALS)))
-        row = cur.fetchone()
+        walk = walk_facts(cur, tenant_id, card_id)
     place = _place(conn, tenant_id=tenant_id,
-                   entities=list(row[0]) if row else [])
+                   entities=list(walk.reached) if walk else [])
     dirty = non_fictional_pii(place)
     if dirty:
         raise PersonDataInNotice(where="the {place} of a ride-back ask",

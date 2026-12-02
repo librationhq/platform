@@ -326,13 +326,11 @@ function whereIs(link: Element) {
   if (link.closest('.safety-line')) return 'standing line'
   return 'elsewhere'
 }
-// Excluded, by name. Issue 1038: main itself removes the in-form guidance on
-// a completion. And a completion replaces B's pending banner: neither
+// Excluded, by name: a completion replaces B's pending banner, and neither
 // "Received." nor her own report's emergency direction carries Campus
-// Facilities' number, so there is no same link to keep her on (main and
-// pull request 681 do the same).
+// Facilities' number, so there is no link with that number to keep her on
+// (main and pull request 681 do the same).
 function excluded(where: string, href: string | null, late: Late) {
-  if (where === 'in-form guidance' && late.startsWith('completion')) return 'issue 1038'
   if (where === 'status' && href === 'tel:555-0100' && (late === 'completion admitted' || late === 'completion emergency')) {
     return 'the pending banner is replaced by content without that number'
   }
@@ -416,7 +414,10 @@ it.each(table)('B %s, %s an earlier direction, in-form guidance %s: %s keeps her
       expect(now?.matches('a[href^="tel:"]'), `${late} took her off ${where} ${href}`).toBe(true)
       expect(now?.isConnected).toBe(true)
       expect(now?.getAttribute('href')).toBe(href)
-      expect(whereIs(now!), 'she was moved to another part of the page').toBe(where)
+      // Issue 1038: her own emergency replaces the page that held the in-form
+      // guidance; the nearest link with her number is in the direction.
+      const part = where === 'in-form guidance' && late === 'completion emergency' ? 'direction' : where
+      expect(whereIs(now!), 'she was moved to another part of the page').toBe(part)
       checked++
     }
     expect(checked).toBeGreaterThan(0)
