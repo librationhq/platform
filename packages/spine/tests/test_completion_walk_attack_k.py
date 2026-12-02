@@ -224,6 +224,9 @@ NEGATIVE = [
 #: (row, source, its whole list of calls): limits of the narrow read
 #: itself, which the old read did not admit either.
 LIMITS = [
+    ("a let, even one never written",
+     "function W2() {\n  let url = '/api/walk/lt'\n  fetch(url)\n}\n",
+     []),
     ("a component that fetches another url than its own prop",
      "function Shows({ url }: { url: string }) {\n"
      "  const go = (url: string) => fetch(url, { method: 'DELETE' })\n"
@@ -356,6 +359,9 @@ UNREAD = [
     ("shadow", "a declarator after another", _shadow(
         "  function inner() {\n    let a = 1, url = list[0]\n"
         "    fetch(url, { method: 'POST' })\n  }")),
+    ("shadow", "a declarator with no value, after another", _shadow(
+        "  function inner() {\n    let a = 1, url\n"
+        "    fetch(url, { method: 'POST' })\n  }")),
     ("shadow", "a destructured declarator", _shadow(
         "  function inner() {\n    const { url } = o\n"
         "    fetch(url, { method: 'POST' })\n  }")),
@@ -392,6 +398,9 @@ UNREAD = [
     ("text", "a url prop written as JSX text",
      _ACT2 + "export function L() {\n"
      "  return <p>Act url={'/api/walk/l'}</p>\n}\n"),
+    ("text", "a JSX element that does not close",
+     "export function M2() {\n  return <div>\n"
+     "    {fetch('/api/walk/m2')}\n}\n"),
     ("text", "a fetch written in a regular expression",
      "export function M(s: string) {\n"
      "  return /[fetch('/api/walk/m')]/.test(s)\n}\n"),
@@ -483,6 +492,12 @@ UNREAD = [
 #: (family, row, source, its whole list of calls): the neighbours of
 #: those rows that still call.
 READ = [
+    ("helper", "a generic helper",
+     "async function post<T extends Record<string, unknown>>(url: string,\n"
+     "                                                       body: T) {\n"
+     "  return fetch(url, { method: 'POST', body: JSON.stringify(body) })\n"
+     "}\nexport function BI() {\n  post('/api/walk/bi', {})\n}\n",
+     [("POST", "/api/walk/bi")]),
     ("element", "a spread before the url prop: the prop wins",
      _ACT2 + "export function BA(over: object) {\n"
      "  return <Act {...over} url={'/api/walk/ba'} />\n}\n",
