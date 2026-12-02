@@ -1,4 +1,7 @@
 """Fictional screen census and panel placement cases from the #575 review."""
+import atexit
+import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -6,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -14,6 +18,139 @@ PARSER = PANEL.with_name("console_panel_text.cjs")
 CONSOLE = Path("web/src/console")
 DESIGN = Path("design/console")
 CENSUS = DESIGN / "SCREEN_CENSUS.md"
+
+
+class _NodeStreamWorker:
+    """Persistent `--stream` Node worker reused across panel placement checks."""
+
+    def __init__(self, parser_path: Path) -> None:
+        self._parser_path = parser_path
+        self._lock = threading.Lock()
+        self._proc: subprocess.Popen[str] | None = None
+
+    def _start(self) -> subprocess.Popen[str]:
+        proc = subprocess.Popen(
+            ["node", str(self._parser_path), "--stream"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+        self._proc = proc
+        return proc
+
+    def _ensure(self) -> subprocess.Popen[str]:
+        if self._proc is None or self._proc.poll() is not None:
+            return self._start()
+        return self._proc
+
+    def close(self) -> None:
+        with self._lock:
+            proc = self._proc
+            self._proc = None
+            if proc is None:
+                return
+            try:
+                if proc.stdin is not None and not proc.stdin.closed:
+                    proc.stdin.close()
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=2)
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None and not stream.closed:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
+
+    def run(self, payload: dict, *, max_branches: str | None = None) -> subprocess.CompletedProcess[str]:
+        req = dict(payload)
+        if max_branches is not None:
+            req["maxBranches"] = max_branches
+        wire = json.dumps(req) + "\n"
+        cmd = ["node", str(self._parser_path), "--stream"]
+        with self._lock:
+            last_err = ""
+            for attempt in range(2):
+                proc = self._ensure()
+                assert proc.stdin is not None and proc.stdout is not None
+                try:
+                    proc.stdin.write(wire)
+                    proc.stdin.flush()
+                    line = proc.stdout.readline()
+                except (BrokenPipeError, OSError) as exc:
+                    last_err = str(exc)
+                    line = ""
+                if line:
+                    resp = json.loads(line)
+                    if resp.get("ok"):
+                        return subprocess.CompletedProcess(
+                            cmd, 0, json.dumps(resp["result"], ensure_ascii=False, separators=(",", ":")) + "\n", ""
+                        )
+                    return subprocess.CompletedProcess(cmd, 1, "", str(resp.get("error", "")))
+                # Worker exited unexpectedly; capture stderr and restart once cleanly.
+                stderr_text = ""
+                if proc.stderr is not None and not proc.stderr.closed:
+                    try:
+                        stderr_text = proc.stderr.read()
+                    except OSError:
+                        pass
+                last_err = stderr_text or last_err or "console_panel_text.cjs stream worker exited unexpectedly"
+                try:
+                    proc.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=1)
+                self._proc = None
+                if attempt == 1:
+                    return subprocess.CompletedProcess(cmd, 1, "", last_err)
+            return subprocess.CompletedProcess(cmd, 1, "", last_err)
+
+
+_NODE_WORKER = _NodeStreamWorker(ROOT / PARSER)
+atexit.register(_NODE_WORKER.close)
+
+_PANEL_LOCK = threading.Lock()
+_PANEL_MODULE = None
+_SURFACE_FRAGMENTS_CACHE = None
+_HUMAN_STRINGS_CACHE: dict[str, tuple[str, ...]] = {}
+_MARKERS_IN_CACHE: dict[str, tuple[tuple[str, str, int], ...]] = {}
+_PURE_CACHE_MAX = 256
+
+
+def _bounded_cache_put(cache: dict, key: str, value) -> None:
+    if len(cache) >= _PURE_CACHE_MAX and key not in cache:
+        cache.pop(next(iter(cache)))
+    cache[key] = value
+
+
+def _get_panel_module():
+    global _PANEL_MODULE
+    if _PANEL_MODULE is None:
+        spec = importlib.util.spec_from_file_location("_console_panel_sentences_inproc", ROOT / PANEL)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _PANEL_MODULE = mod
+    return _PANEL_MODULE
+
+
+class _SubprocessProxy:
+    def __init__(self, real_mod, run_fn):
+        self._real = real_mod
+        self.run = run_fn
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
 
 
 class PanelPlacement(unittest.TestCase):
@@ -40,11 +177,116 @@ class PanelPlacement(unittest.TestCase):
                 census.write(f"\n| `{name}` | 2026-11-22 | Fictional layout preview. |\n")
 
     def check_panel(self, expected=None, *, env=None):
-        run_env = os.environ.copy()
-        if env:
-            run_env.update(env)
-        result = subprocess.run([sys.executable, "-B", str(PANEL)], cwd=self.tree,
-                                env=run_env, capture_output=True, text=True)
+        max_branches = None
+        if env and "CONSOLE_PANEL_MAX_BRANCHES" in env:
+            max_branches = env["CONSOLE_PANEL_MAX_BRANCHES"]
+        elif "CONSOLE_PANEL_MAX_BRANCHES" in os.environ:
+            max_branches = os.environ["CONSOLE_PANEL_MAX_BRANCHES"]
+
+        def _intercept_run(args, *pargs, **kwargs):
+            if (
+                isinstance(args, (list, tuple))
+                and len(args) >= 2
+                and args[0] == "node"
+                and Path(args[1]).name == PARSER.name
+                and "input" in kwargs
+            ):
+                return _NODE_WORKER.run(json.loads(kwargs["input"]), max_branches=max_branches)
+            return subprocess.run(args, *pargs, **kwargs)
+
+        with _PANEL_LOCK:
+            global _SURFACE_FRAGMENTS_CACHE
+            mod = _get_panel_module()
+            orig_source = mod.source
+            orig_rendered_source = mod.rendered_source
+            orig_markers_in = mod.markers_in
+            orig_human_strings = mod.human_strings
+            orig_surface_fragments = mod.surface_fragments
+            saved = (
+                mod.__file__,
+                mod.REPO,
+                mod.CONSOLE,
+                mod.DESIGN_MD,
+                mod.CANDIDATE,
+                mod.subprocess,
+                orig_source,
+                orig_rendered_source,
+                orig_markers_in,
+                orig_human_strings,
+                orig_surface_fragments,
+            )
+            per_run_source: dict[str, str] = {}
+            per_run_rendered: dict[str, str] = {}
+
+            def _cached_source(name: str) -> str:
+                text = per_run_source.get(name)
+                if text is None:
+                    text = orig_source(name)
+                    per_run_source[name] = text
+                return text
+
+            def _cached_rendered_source(name: str) -> str:
+                text = per_run_rendered.get(name)
+                if text is None:
+                    text = orig_rendered_source(name)
+                    per_run_rendered[name] = text
+                return text
+
+            def _cached_markers_in(text: str):
+                cached = _MARKERS_IN_CACHE.get(text)
+                if cached is None:
+                    cached = tuple(orig_markers_in(text))
+                    _bounded_cache_put(_MARKERS_IN_CACHE, text, cached)
+                return list(cached)
+
+            def _cached_human_strings(text: str):
+                cached = _HUMAN_STRINGS_CACHE.get(text)
+                if cached is None:
+                    cached = tuple(orig_human_strings(text))
+                    _bounded_cache_put(_HUMAN_STRINGS_CACHE, text, cached)
+                return list(cached)
+
+            def _cached_surface_fragments():
+                global _SURFACE_FRAGMENTS_CACHE
+                if _SURFACE_FRAGMENTS_CACHE is None:
+                    _SURFACE_FRAGMENTS_CACHE = orig_surface_fragments()
+                return dict(_SURFACE_FRAGMENTS_CACHE)
+
+            try:
+                mod.__file__ = str(self.tree / PANEL)
+                mod.REPO = self.tree
+                mod.CONSOLE = self.tree / CONSOLE
+                mod.DESIGN_MD = self.tree / DESIGN / "DESIGN.md"
+                mod.CANDIDATE = self.tree / DESIGN / "variants/LOCK-CANDIDATE-the-quiet-cockpit.html"
+                mod.subprocess = _SubprocessProxy(subprocess, _intercept_run)
+                mod.source = _cached_source
+                mod.rendered_source = _cached_rendered_source
+                mod.markers_in = _cached_markers_in
+                mod.human_strings = _cached_human_strings
+                mod.surface_fragments = _cached_surface_fragments
+                suite = unittest.defaultTestLoader.loadTestsFromModule(mod)
+                buf = io.StringIO()
+                run_result = unittest.TextTestRunner(stream=buf, verbosity=1).run(suite)
+            finally:
+                (
+                    mod.__file__,
+                    mod.REPO,
+                    mod.CONSOLE,
+                    mod.DESIGN_MD,
+                    mod.CANDIDATE,
+                    mod.subprocess,
+                    mod.source,
+                    mod.rendered_source,
+                    mod.markers_in,
+                    mod.human_strings,
+                    mod.surface_fragments,
+                ) = saved
+        result = subprocess.CompletedProcess(
+            [sys.executable, "-B", str(PANEL)],
+            0 if run_result.wasSuccessful() else 1,
+            "",
+            buf.getvalue(),
+        )
         if expected is None:
             self.assertEqual(result.returncode, 0, result.stderr)
         else:
@@ -1444,18 +1686,14 @@ class PanelPlacement(unittest.TestCase):
                 self.check_panel()
 
     def _run_reader(self, sources):
-        return subprocess.run(
-            ["node", str(self.tree / PARSER)],
-            input=json.dumps({
-                "sources": sources,
-                "protectedWords": [
-                    "Why this notice, in your words",
-                    "the read answered with no record",
-                ],
-                "attributes": ["title", "alt", "placeholder", "aria-label", "aria-description"],
-            }),
-            capture_output=True, text=True, timeout=30,
-        )
+        return _NODE_WORKER.run({
+            "sources": sources,
+            "protectedWords": [
+                "Why this notice, in your words",
+                "the read answered with no record",
+            ],
+            "attributes": ["title", "alt", "placeholder", "aria-label", "aria-description"],
+        })
 
     def test_r7_six_classes_phrase_detection_and_cross_file_components(self):
         # Single batched node invocation verifies all 20 phrase-producing R7 reproducers across all 6 classes.

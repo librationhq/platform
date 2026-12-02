@@ -1,22 +1,51 @@
 'use strict'
 
+const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('../../../web/node_modules/typescript')
-const { JSDOM } = require('../../../web/node_modules/jsdom')
 
-const { sources, protectedWords, attributes } = JSON.parse(fs.readFileSync(0, 'utf8'))
-const rawBudget = process.env.CONSOLE_PANEL_MAX_BRANCHES
-const MAX_BRANCHES = rawBudget === undefined ? 4096 : Number(rawBudget)
-if (!Number.isInteger(MAX_BRANCHES) || MAX_BRANCHES < 1) {
-  throw new Error(`console_panel_text.cjs: invalid CONSOLE_PANEL_MAX_BRANCHES=${JSON.stringify(rawBudget)}`)
+let jsdomWindow = null
+function getJsdomWindow() {
+  if (jsdomWindow === null) {
+    const { JSDOM } = require('../../../web/node_modules/jsdom')
+    jsdomWindow = new JSDOM('').window
+  }
+  return jsdomWindow
 }
-const words = new Set(protectedWords)
-const textAttributes = new Set([...attributes, 'defaultValue'])
-const textAttributesLower = new Set(Array.from(textAttributes, (a) => a.toLowerCase()))
-const htmlTextAttributes = new Set([...textAttributesLower, 'value', 'srcdoc'])
-const { window } = new JSDOM('')
-const displays = new Map()
+
+// Derived verbatim from jsdom's default-stylesheet.css so tag display lookups
+// stay 100% identical to JSDOM without paying JSDOM startup cost (~585ms) when
+// no HTML string parsing (dangerouslySetInnerHTML / innerHTML / srcdoc) runs.
+const DEFAULT_TAG_DISPLAY = new Map([
+  ...[
+    'address', 'article', 'aside', 'blockquote', 'body', 'center', 'dd',
+    'details', 'dialog', 'dir', 'div', 'dl', 'dt', 'fieldset', 'figcaption',
+    'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head',
+    'header', 'hgroup', 'hr', 'html', 'legend', 'listing', 'main', 'menu',
+    'nav', 'ol', 'p', 'plaintext', 'pre', 'search', 'section', 'summary',
+    'title', 'ul', 'xmp',
+  ].map((t) => [t, 'block']),
+  ...[
+    'area', 'base', 'basefont', 'datalist', 'link', 'meta', 'noembed',
+    'noframes', 'param', 'rp', 'script', 'style', 'template',
+  ].map((t) => [t, 'none']),
+  ...['button', 'input', 'marquee'].map((t) => [t, 'inline-block']),
+  ['caption', 'table-caption'],
+  ['col', 'table-column'],
+  ['colgroup', 'table-column-group'],
+  ['li', 'list-item'],
+  ['rt', 'ruby-text'],
+  ['ruby', 'ruby'],
+  ['slot', 'contents'],
+  ['table', 'table'],
+  ['tbody', 'table-row-group'],
+  ['td', 'table-cell'],
+  ['tfoot', 'table-footer-group'],
+  ['th', 'table-cell'],
+  ['thead', 'table-header-group'],
+  ['tr', 'table-row'],
+])
 const sentences = new Intl.Segmenter('en', { granularity: 'sentence' })
 const element = '__console_panel_element'
 const fragment = '__console_panel_fragment'
@@ -91,19 +120,8 @@ function resolveConsoleImport(fromRelFile, specifier) {
 function displayOf(tag) {
   if (typeof tag !== 'string') return undefined
   const lower = tag.toLowerCase()
-  if (lower === 'dialog' || lower === 'title' || lower === 'head') return 'block'
-  if (!displays.has(lower)) {
-    let display
-    if (/^[a-z][a-z0-9-]*$/.test(lower)) {
-      try {
-        display = window.getComputedStyle(window.document.createElement(lower)).display
-      } catch {
-        display = undefined
-      }
-    }
-    displays.set(lower, display)
-  }
-  return displays.get(lower)
+  if (DEFAULT_TAG_DISPLAY.has(lower)) return DEFAULT_TAG_DISPLAY.get(lower)
+  return /^[a-z][a-z0-9-]*$/.test(lower) ? 'inline' : undefined
 }
 
 function isInlineDisplay(display) {
@@ -274,6 +292,7 @@ function isBenignRuntimeLeaf(expr) {
 }
 
 function rejectJsxPragmas(file, text) {
+  if (!/@jsx/i.test(text)) return
   const raw = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   if (raw.pragmas) {
     for (const [key, entry] of raw.pragmas.entries()) {
@@ -310,54 +329,6 @@ function rejectJsxPragmas(file, text) {
   walkComments(raw)
 }
 
-function htmlBranchToChunks(branch, depth = 0) {
-  const html = branch.map((chunk) => (chunk === null ? HTML_HOLE : chunk)).join('')
-  const tpl = window.document.createElement('template')
-  tpl.innerHTML = html
-  const chunks = []
-  const attrChunks = []
-  function walkDom(domNode) {
-    if (domNode.nodeType === 3) {
-      const parts = (domNode.nodeValue ?? '').split(HTML_HOLE)
-      for (let i = 0; i < parts.length; i++) {
-        if (i > 0) chunks.push(null)
-        if (parts[i]) chunks.push(parts[i])
-      }
-      return
-    }
-    if (domNode.nodeType !== 1) return
-    const tag = domNode.tagName.toLowerCase()
-    if (NON_PROSE_TAGS.has(tag)) return
-    if (tag === 'br') {
-      chunks.push(' ')
-      return
-    }
-    const display = displayOf(tag)
-    for (const attr of domNode.attributes) {
-      const attrLower = attr.name.toLowerCase()
-      if (!htmlTextAttributes.has(attrLower)) continue
-      if (attrLower === 'srcdoc' && depth < 8) {
-        const sub = htmlBranchToChunks([attr.value ?? ''], depth + 1)
-        attrChunks.push(null, ...sub.chunks, null, ...sub.attrChunks, null)
-        continue
-      }
-      const parts = (attr.value ?? '').split(HTML_HOLE)
-      attrChunks.push(null)
-      for (let i = 0; i < parts.length; i++) {
-        if (i > 0) attrChunks.push(null)
-        if (parts[i]) attrChunks.push(parts[i])
-      }
-      attrChunks.push(null)
-    }
-    if (!isInlineDisplay(display)) chunks.push(null)
-    const children = tag === 'template' && domNode.content ? domNode.content.childNodes : domNode.childNodes
-    for (const child of children) walkDom(child)
-    if (!isInlineDisplay(display)) chunks.push(null)
-  }
-  for (const child of tpl.content.childNodes) walkDom(child)
-  return { chunks, attrChunks }
-}
-
 function transpileConsoleFile(file, text) {
   rejectJsxPragmas(file, text)
   // TypeScript's JSX emit supplies the same decoded text and line joining
@@ -380,6 +351,7 @@ function indexModuleExports(sourceFile) {
   const localDefs = new Map()
   const namedExports = new Map()
   const reExports = []
+  const importSpecifiers = []
   let defaultExport
   function addLocal(name, decl) {
     const list = localDefs.get(name) ?? []
@@ -387,6 +359,9 @@ function indexModuleExports(sourceFile) {
     localDefs.set(name, list)
   }
   for (const stmt of sourceFile.statements) {
+    if (ts.isImportDeclaration(stmt) && stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier)) {
+      importSpecifiers.push(stmt.moduleSpecifier.text)
+    }
     const mods = ts.canHaveModifiers(stmt) ? ts.getModifiers(stmt) : undefined
     const isExported = Boolean(mods?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
     const isDefault = Boolean(mods?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword))
@@ -423,6 +398,7 @@ function indexModuleExports(sourceFile) {
       const mod = stmt.moduleSpecifier && ts.isStringLiteralLike(stmt.moduleSpecifier)
         ? stmt.moduleSpecifier.text
         : undefined
+      if (mod) importSpecifiers.push(mod)
       if (stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
         for (const spec of stmt.exportClause.elements) {
           const local = (spec.propertyName ?? spec.name).text
@@ -438,15 +414,105 @@ function indexModuleExports(sourceFile) {
       }
     }
   }
-  return { localDefs, namedExports, reExports, defaultExport }
+  return { localDefs, namedExports, reExports, defaultExport, importSpecifiers }
 }
 
-const parsedModules = new Map()
-for (const [file, text] of Object.entries(sources)) {
-  const relFile = normalizeRelFile(file)
-  const sf = transpileConsoleFile(file, text)
-  parsedModules.set(relFile, { file, relFile, source: sf, ...indexModuleExports(sf) })
+const STREAM_PARSE_CACHE_MAX = 256
+const STREAM_SCAN_CACHE_MAX = 512
+
+function createStreamCaches() {
+  return { parseCache: new Map(), scanCache: new Map() }
 }
+
+function boundedSet(map, key, value, maxSize) {
+  if (map.size >= maxSize && !map.has(key)) {
+    const oldest = map.keys().next().value
+    map.delete(oldest)
+  }
+  map.set(key, value)
+}
+
+function analyze(payload, caches = null) {
+  const { sources, protectedWords, attributes, maxBranches } = payload
+  const rawBudget = maxBranches !== undefined && maxBranches !== null ? maxBranches : process.env.CONSOLE_PANEL_MAX_BRANCHES
+  const MAX_BRANCHES = rawBudget === undefined ? 4096 : Number(rawBudget)
+  if (!Number.isInteger(MAX_BRANCHES) || MAX_BRANCHES < 1) {
+    throw new Error(`console_panel_text.cjs: invalid CONSOLE_PANEL_MAX_BRANCHES=${JSON.stringify(rawBudget)}`)
+  }
+  const words = new Set(protectedWords)
+  const textAttributes = new Set([...attributes, 'defaultValue'])
+  const textAttributesLower = new Set(Array.from(textAttributes, (a) => a.toLowerCase()))
+  const htmlTextAttributes = new Set([...textAttributesLower, 'value', 'srcdoc'])
+
+  function htmlBranchToChunks(branch, depth = 0) {
+    const html = branch.map((chunk) => (chunk === null ? HTML_HOLE : chunk)).join('')
+    const tpl = getJsdomWindow().document.createElement('template')
+    tpl.innerHTML = html
+    const chunks = []
+    const attrChunks = []
+    function walkDom(domNode) {
+      if (domNode.nodeType === 3) {
+        const parts = (domNode.nodeValue ?? '').split(HTML_HOLE)
+        for (let i = 0; i < parts.length; i++) {
+          if (i > 0) chunks.push(null)
+          if (parts[i]) chunks.push(parts[i])
+        }
+        return
+      }
+      if (domNode.nodeType !== 1) return
+      const tag = domNode.tagName.toLowerCase()
+      if (NON_PROSE_TAGS.has(tag)) return
+      if (tag === 'br') {
+        chunks.push(' ')
+        return
+      }
+      const display = displayOf(tag)
+      for (const attr of domNode.attributes) {
+        const attrLower = attr.name.toLowerCase()
+        if (!htmlTextAttributes.has(attrLower)) continue
+        if (attrLower === 'srcdoc' && depth < 8) {
+          const sub = htmlBranchToChunks([attr.value ?? ''], depth + 1)
+          attrChunks.push(null, ...sub.chunks, null, ...sub.attrChunks, null)
+          continue
+        }
+        const parts = (attr.value ?? '').split(HTML_HOLE)
+        attrChunks.push(null)
+        for (let i = 0; i < parts.length; i++) {
+          if (i > 0) attrChunks.push(null)
+          if (parts[i]) attrChunks.push(parts[i])
+        }
+        attrChunks.push(null)
+      }
+      if (!isInlineDisplay(display)) chunks.push(null)
+      const children = tag === 'template' && domNode.content ? domNode.content.childNodes : domNode.childNodes
+      for (const child of children) walkDom(child)
+      if (!isInlineDisplay(display)) chunks.push(null)
+    }
+    for (const child of tpl.content.childNodes) walkDom(child)
+    return { chunks, attrChunks }
+  }
+
+  const parsedModules = new Map()
+  const sourceHashByRel = caches ? new Map() : null
+  for (const [file, text] of Object.entries(sources)) {
+    const relFile = normalizeRelFile(file)
+    let entry
+    if (caches) {
+      const textHash = crypto.createHash('sha256').update(text).digest('hex')
+      sourceHashByRel.set(relFile, textHash)
+      const parseKey = `${file}\0${textHash}`
+      entry = caches.parseCache.get(parseKey)
+      if (!entry) {
+        const sf = transpileConsoleFile(file, text)
+        entry = { file, relFile, source: sf, ...indexModuleExports(sf) }
+        boundedSet(caches.parseCache, parseKey, entry, STREAM_PARSE_CACHE_MAX)
+      }
+    } else {
+      const sf = transpileConsoleFile(file, text)
+      entry = { file, relFile, source: sf, ...indexModuleExports(sf) }
+    }
+    parsedModules.set(relFile, entry)
+  }
 
 function resolveParsedModule(fromRelFile, specifier) {
   const base = resolveConsoleImport(fromRelFile, specifier)
@@ -3797,6 +3863,86 @@ function scan(file, text) {
   return Object.fromEntries(counts)
 }
 
-console.log(JSON.stringify(Object.fromEntries(
-  Object.entries(sources).map(([file, text]) => [file, scan(file, text)]),
-)))
+  if (!caches) {
+    return Object.fromEntries(
+      Object.entries(sources).map(([file, text]) => [file, scan(file, text)]),
+    )
+  }
+
+  const configHash = crypto
+    .createHash('sha256')
+    .update(JSON.stringify([MAX_BRANCHES, protectedWords, attributes]))
+    .digest('hex')
+
+  function scanCacheKey(file) {
+    const startRel = normalizeRelFile(file)
+    const h = crypto.createHash('sha256')
+    h.update(configHash)
+    h.update('\0')
+    h.update(file)
+    h.update('\0')
+    h.update(sourceHashByRel.get(startRel) ?? '')
+    const visited = new Set([startRel])
+    const queue = [startRel]
+    while (queue.length) {
+      const curRel = queue.shift()
+      const mod = parsedModules.get(curRel)
+      if (!mod) continue
+      for (const spec of mod.importSpecifiers) {
+        if (!(spec.startsWith('./') || spec.startsWith('../'))) continue
+        const target = resolveParsedModule(curRel, spec)
+        h.update('\0')
+        h.update(curRel)
+        h.update('>')
+        h.update(spec)
+        h.update('=')
+        if (target) {
+          h.update(target.relFile)
+          h.update(':')
+          h.update(sourceHashByRel.get(target.relFile) ?? '')
+          if (!visited.has(target.relFile)) {
+            visited.add(target.relFile)
+            queue.push(target.relFile)
+          }
+        } else {
+          h.update('<MISSING>')
+        }
+      }
+    }
+    return h.digest('hex')
+  }
+
+  const out = {}
+  for (const [file, text] of Object.entries(sources)) {
+    const key = scanCacheKey(file)
+    const cached = caches.scanCache.get(key)
+    if (cached !== undefined) {
+      out[file] = { ...cached }
+    } else {
+      const res = scan(file, text)
+      boundedSet(caches.scanCache, key, { ...res }, STREAM_SCAN_CACHE_MAX)
+      out[file] = res
+    }
+  }
+  return out
+}
+
+if (process.argv.includes('--stream')) {
+  const readline = require('node:readline')
+  const streamCaches = createStreamCaches()
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity })
+  rl.on('line', (line) => {
+    if (!line.trim()) return
+    try {
+      const payload = JSON.parse(line)
+      const result = analyze(payload, streamCaches)
+      process.stdout.write(JSON.stringify({ ok: true, result }) + '\n')
+    } catch (err) {
+      const error = err && err.stack ? String(err.stack) : String(err)
+      process.stdout.write(JSON.stringify({ ok: false, error }) + '\n')
+    }
+  })
+} else {
+  const payload = JSON.parse(fs.readFileSync(0, 'utf8'))
+  console.log(JSON.stringify(analyze(payload)))
+}
