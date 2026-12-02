@@ -43,6 +43,7 @@ import subprocess
 import sys
 import tempfile
 import tokenize
+import types
 import unittest
 
 # Published issue map, verified 2026-11-21.
@@ -72,6 +73,7 @@ class AnnotatedMethod:
     abs_path: str
     sha256: str
     firstlineno: int
+    def_lineno: int
     end_lineno: int
     markers: tuple[tuple[int, str, str], ...]
 
@@ -143,15 +145,23 @@ def _scope_rebound_names(stmts: list[ast.stmt]) -> set[str]:
     return rebound
 
 
-def _extract_markers(source: str, rel_path: str) -> dict[int, tuple[int, str, str]]:
+def _extract_markers_and_decorator_ats(
+    source: str, rel_path: str
+) -> tuple[dict[int, tuple[int, str, str]], list[tuple[int, int]]]:
     markers: dict[int, tuple[int, str, str]] = {}
+    decorator_ats: list[tuple[int, int]] = []
     tokens = tokenize.generate_tokens(io.StringIO(source).readline)
-    for tok_type, tok_str, (lineno, _), _, _ in tokens:
+    for tok_type, tok_str, (lineno, col), _, line in tokens:
+        if tok_type == tokenize.OP and tok_str == "@" and not line[:col].strip():
+            decorator_ats.append((lineno, col))
+            continue
         if tok_type != tokenize.COMMENT:
             continue
         stripped = tok_str.strip()
         if not MARKER_CANDIDATE.match(stripped):
             continue
+        if line[:col].strip():
+            raise ValueError(f"{rel_path}:{lineno}: acceptance-floor marker must be on its own line")
         match = MARKER.fullmatch(stripped)
         if not match:
             raise ValueError(f"{rel_path}:{lineno}: malformed acceptance-floor marker: {stripped}")
@@ -159,7 +169,21 @@ def _extract_markers(source: str, rel_path: str) -> dict[int, tuple[int, str, st
         if floor not in ISSUES:
             raise ValueError(f"{rel_path}:{lineno}: unknown acceptance floor AC-{floor}")
         markers[lineno] = (floor, match.group(2), f"{rel_path}:{lineno}")
-    return markers
+    return markers, decorator_ats
+
+
+def _method_start_line(
+    method_node: ast.FunctionDef | ast.AsyncFunctionDef,
+    decorator_ats: list[tuple[int, int]],
+) -> int:
+    if not method_node.decorator_list:
+        return method_node.lineno
+    first_dec = method_node.decorator_list[0]
+    dec_pos = (first_dec.lineno, first_dec.col_offset)
+    preceding = [ln for ln, col in decorator_ats if (ln, col) < dec_pos]
+    if preceding:
+        return min(method_node.lineno, preceding[-1])
+    return min([method_node.lineno, *(d.lineno for d in method_node.decorator_list)])
 
 
 def _collect_defs(
@@ -192,7 +216,7 @@ def _scan_file(path: Path, tree: Path) -> list[AnnotatedMethod]:
         return []
     rel_path = path.relative_to(tree).as_posix()
     source = raw.decode("utf-8")
-    markers_by_line = _extract_markers(source, rel_path)
+    markers_by_line, decorator_ats = _extract_markers_and_decorator_ats(source, rel_path)
     if not markers_by_line:
         return []
     module_ast = ast.parse(source, filename=str(path))
@@ -221,7 +245,7 @@ def _scan_file(path: Path, tree: Path) -> list[AnnotatedMethod]:
         for method_node, method_conditional in methods:
             if not method_node.name.startswith(TEST_PREFIX):
                 continue
-            start_line = min([method_node.lineno, *(d.lineno for d in method_node.decorator_list)])
+            start_line = _method_start_line(method_node, decorator_ats)
             attached_lines: list[int] = []
             cursor = start_line - 1
             while cursor in markers_by_line:
@@ -265,6 +289,7 @@ def _scan_file(path: Path, tree: Path) -> list[AnnotatedMethod]:
                     abs_path=abs_path,
                     sha256=sha256,
                     firstlineno=start_line,
+                    def_lineno=method_node.lineno,
                     end_lineno=method_node.end_lineno or method_node.lineno,
                     markers=attached,
                 )
@@ -375,13 +400,45 @@ def _matches_target(case: unittest.TestCase, target: dict) -> bool:
     )
 
 
-def _execute_target_case(case: unittest.TestCase, abs_path: str, firstlineno: int) -> dict:
+def _extract_compiled_method_codes(abs_path: str, expected_sha256: str) -> dict[str, list[types.CodeType]]:
+    raw = Path(abs_path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise ValueError(f"{abs_path}: source file changed during execution proof")
+    source = raw.decode("utf-8")
+    mod_code = compile(ast.parse(source, filename=abs_path), abs_path, "exec", dont_inherit=True)
+    by_qualname: dict[str, list[types.CodeType]] = {}
+    stack: list[types.CodeType] = [mod_code]
+    while stack:
+        code = stack.pop()
+        by_qualname.setdefault(code.co_qualname, []).append(code)
+        for const in code.co_consts:
+            if isinstance(const, types.CodeType):
+                stack.append(const)
+    return by_qualname
+
+
+def _execute_target_case(
+    case: unittest.TestCase,
+    abs_path: str,
+    expected_code: types.CodeType,
+    def_lineno: int,
+    end_lineno: int,
+) -> dict:
     flags = {"body": False, "completed": False, "escaped": False, "tampered": False}
     counts = {
         "passed": 0, "skipped": 0, "failures": 0, "errors": 0,
         "expected_failures": 0, "unexpected_successes": 0, "subtest_problems": 0,
     }
     filename_cache: dict[str, str] = {}
+    exp_firstlineno = expected_code.co_firstlineno
+    exp_name = expected_code.co_name
+    exp_qualname = expected_code.co_qualname
+    exp_code_bytes = expected_code.co_code
+    exp_names = expected_code.co_names
+    exp_varnames = expected_code.co_varnames
+    exp_freevars = expected_code.co_freevars
+    exp_cellvars = expected_code.co_cellvars
+    exp_flags = expected_code.co_flags
 
     monitoring_mod = getattr(sys, "monitoring", None)
     monitoring_funcs = tuple(
@@ -404,10 +461,22 @@ def _execute_target_case(case: unittest.TestCase, abs_path: str, firstlineno: in
 
     def tracer(frame, event, arg):
         code = frame.f_code
-        if code.co_firstlineno != firstlineno or _resolve_co_filename(code.co_filename) != abs_path:
+        if (
+            code.co_firstlineno != exp_firstlineno
+            or code.co_name != exp_name
+            or code.co_qualname != exp_qualname
+            or _resolve_co_filename(code.co_filename) != abs_path
+            or code.co_code != exp_code_bytes
+            or code.co_names != exp_names
+            or code.co_varnames != exp_varnames
+            or code.co_freevars != exp_freevars
+            or code.co_cellvars != exp_cellvars
+            or code.co_flags != exp_flags
+        ):
             return None
         if event == "line":
-            flags["body"] = True
+            if def_lineno <= frame.f_lineno <= end_lineno:
+                flags["body"] = True
         elif event == "return":
             lasti = frame.f_lasti
             op = dis.opname[code.co_code[lasti]] if 0 <= lasti < len(code.co_code) else ""
@@ -492,6 +561,11 @@ def _proof_worker(tree_arg: str, out_fd_arg: str) -> int:
     out_fd = int(out_fd_arg)
     try:
         targets = json.loads(sys.stdin.read())
+        compiled_cache: dict[str, dict[str, list[types.CodeType]]] = {}
+        for target in targets:
+            abs_path = target["abs_path"]
+            if abs_path not in compiled_cache:
+                compiled_cache[abs_path] = _extract_compiled_method_codes(abs_path, target["sha256"])
         _isolate_sys_path(tree)
         discovered = _discover_cases(tree)
         records: list[dict] = []
@@ -499,14 +573,24 @@ def _proof_worker(tree_arg: str, out_fd_arg: str) -> int:
             meta = {k: target[k] for k in ("module", "class_name", "method_name", "qualname",
                                            "rel_path", "sha256", "firstlineno", "end_lineno")}
             matches = [case for case in discovered if _matches_target(case, target)]
-            if not matches:
+            expected_codes = [
+                c for c in compiled_cache[target["abs_path"]].get(target["qualname"], ())
+                if c.co_name == target["method_name"]
+            ]
+            if not matches or len(expected_codes) != 1:
                 records.append({
                     **meta, "status": "missing", "body_line_executed": False, "completed_return": False,
                     "escaped_exception": False, "trace_intact": False, "skipped": 0, "failures": 0,
-                    "errors": 1, "expected_failures": 0, "unexpected_successes": 0, "collected_instances": 0,
+                    "errors": 1, "expected_failures": 0, "unexpected_successes": 0, "collected_instances": len(matches),
                 })
                 continue
-            outcomes = [_execute_target_case(case, target["abs_path"], target["firstlineno"]) for case in matches]
+            expected_code = expected_codes[0]
+            outcomes = [
+                _execute_target_case(
+                    case, target["abs_path"], expected_code, target["def_lineno"], target["end_lineno"]
+                )
+                for case in matches
+            ]
             records.append({
                 **meta,
                 "status": "passed" if all(o["status"] == "passed" for o in outcomes) else "failed",
@@ -617,6 +701,7 @@ def run_execution_proof(tree: Path, annotated: list[AnnotatedMethod]) -> dict:
             "abs_path": item.abs_path,
             "sha256": item.sha256,
             "firstlineno": item.firstlineno,
+            "def_lineno": item.def_lineno,
             "end_lineno": item.end_lineno,
         }
         for item in annotated

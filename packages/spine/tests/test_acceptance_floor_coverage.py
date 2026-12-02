@@ -157,6 +157,13 @@ class Stage1StaticScanTest(unittest.TestCase):
                     def test_m(self):  # acceptance-floor: AC-5 measurement
                         pass
             """,
+            "inline_trailing_marker_above_def": """
+                import unittest
+                class T(unittest.TestCase):
+                    x = 1  # acceptance-floor: AC-5 measurement
+                    def test_m(self):
+                        self.assertEqual(self.x, 1)
+            """,
             "nested_class_marker": """
                 import unittest
                 class Outer:
@@ -442,6 +449,58 @@ class Stage2ExecutionProofTest(unittest.TestCase):
             proc = _run_tool("--tree", str(tree), "--issues", str(issues), "--write-proof", str(proof_out))
             self.assertEqual(proc.returncode, 2)
             self.assertFalse(proof_out.exists())
+
+    def test_pep614_multiline_parenthesized_decorator_static_and_run_proof_pass(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            open_issues_path = _write_issues(root, name="open.json")
+            closed_issues_path = _write_issues(root, closed={AC5_ISSUE}, name="closed.json")
+            tree = _make_tree(root, {
+                "test_pep614.py": """
+                    import asyncio
+                    import functools
+                    import unittest
+
+                    def wrap_sync(fn):
+                        @functools.wraps(fn)
+                        def inner(self, *a, **kw):
+                            return fn(self, *a, **kw)
+                        return inner
+
+                    def wrap_async(fn):
+                        @functools.wraps(fn)
+                        async def inner(self, *a, **kw):
+                            return await fn(self, *a, **kw)
+                        return inner
+
+                    class MultiLineDecSync(unittest.TestCase):
+                        # acceptance-floor: AC-5 measurement
+                        @(
+                            wrap_sync
+                        )
+                        def test_sync_multiline_dec(self):
+                            self.assertEqual(1 + 1, 2)
+
+                    class MultiLineDecAsync(unittest.IsolatedAsyncioTestCase):
+                        # acceptance-floor: AC-5 measurement
+                        @(
+                            # comment inside parenthesized decorator
+                            wrap_async
+                        )
+                        async def test_async_multiline_dec(self):
+                            await asyncio.sleep(0)
+                            self.assertTrue(True)
+                """,
+            }, with_package_inits=True)
+
+            proc_static = _run_tool("--tree", str(tree), "--issues", str(open_issues_path))
+            self.assertEqual(proc_static.returncode, 0, proc_static.stdout + proc_static.stderr)
+            self.assertIn("MultiLineDecSync.test_sync_multiline_dec", proc_static.stdout)
+            self.assertIn("MultiLineDecAsync.test_async_multiline_dec", proc_static.stdout)
+
+            proc_proof = _run_tool("--tree", str(tree), "--issues", str(closed_issues_path), "--run-proof")
+            self.assertEqual(proc_proof.returncode, 0, proc_proof.stdout + proc_proof.stderr)
+            self.assertIn("AC-5  MEASUREMENT TEST", proc_proof.stdout)
 
 
 class SideKickRound5AttackResistanceTest(unittest.TestCase):
@@ -963,6 +1022,56 @@ class SideKickRound5AttackResistanceTest(unittest.TestCase):
                         prev = sys.gettrace()
                         sys.settrace(None)
                         sys.settrace(prev)
+            """,
+            "inline_lambda_decorator_sync": """
+                import unittest
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    @(lambda fn: lambda self: None)
+                    def test_m(self):
+                        self.fail("never runs")
+            """,
+            "inline_lambda_decorator_async": """
+                import unittest
+                class T(unittest.IsolatedAsyncioTestCase):
+                    # acceptance-floor: AC-5 measurement
+                    @(lambda fn: lambda self: None)
+                    async def test_m(self):
+                        self.fail("never runs")
+            """,
+            "decorator_factory_inline_lambda": """
+                import unittest
+                def replace_with(replacement):
+                    return lambda fn: replacement
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    @replace_with(lambda self: None)
+                    def test_m(self):
+                        self.fail("never runs")
+            """,
+            "default_arg_lambda_on_def_line": """
+                import unittest
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    def test_m(self, _f=lambda self: None):
+                        self.fail("never runs")
+                T.test_m = T.test_m.__defaults__[0]
+            """,
+            "compile_codetype_replace_stub": """
+                import types, unittest
+                class T(unittest.TestCase):
+                    # acceptance-floor: AC-5 measurement
+                    def test_m(self):
+                        self.fail("never runs")
+                orig = T.test_m.__code__
+                ns = {}
+                exec(compile("def stub(self):\\n    pass\\n", __file__, "exec"), ns)
+                forged = ns["stub"].__code__.replace(
+                    co_firstlineno=orig.co_firstlineno,
+                    co_name=orig.co_name,
+                    co_qualname=orig.co_qualname,
+                )
+                T.test_m = types.FunctionType(forged, globals(), orig.co_name)
             """,
         }
 
