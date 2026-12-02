@@ -1862,7 +1862,7 @@ class Orders(_Campus):
             campus, card, campus, aid, tenant=campus)
         self.assertEqual(chain_before, before, "the chain's order")
 
-    @unittest.expectedFailure
+    # (2026-12-03, #813's cure: mark removed; the reading follows the sealed chain's order)
     def test_O2_an_act_dated_before_her_contest_sealed_after_a_fold_that_sealed_her_contest(self):  # noqa: E501
         """THE ORDER OUTSIDE THE TABLE, stated as a test. The fold seals
         each batch in `created_at, staging_seq`, the reading's order; but it
@@ -1876,9 +1876,6 @@ class Orders(_Campus):
         a stranger reads puts the act after her contest. The chain keeps no
         link to the staged row (0131 names `events.staging_id` as a later
         unit), so the reading cannot follow the chain without a migration.
-        EXPECTED_FAILURE: #813, the order the reading counts and the chain's sealed order agree for an act dated before her contest that commits after a fold has sealed her contest's opening
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/store/fold.py
         """
         self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
         os.environ["SPINE_TENANT_ID"] = SOLO
