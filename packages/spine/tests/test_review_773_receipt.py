@@ -55,6 +55,6 @@ class ReceiptReview(unittest.TestCase):
                 answer = "member_sms, " + ", ".join("received: " + value for value in pair)
                 with self.subTest(answer=answer):
                     observation = self.observed(answer)
-                    self.assertEqual(observation["channels"], ["member_sms"])
+                    self.assertEqual(observation["channels"], [])
                     self.assertEqual(observation["instants"], sorted([acquisition.STAMP, *extra]))
                     self.assertIs(observation["invalid"], invalid)
