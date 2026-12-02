@@ -130,7 +130,11 @@ from packages.spine.understand.prompts import (  # noqa: E402
     graph_release_in_force)
 from packages.spine.understand.router import route_in_force  # noqa: E402
 from packages.spine.walk import understand_and_route  # noqa: E402
+from evals.tranche.honesty import (  # noqa: E402
+    SOURCE_FIELD, constraint_failures, guard_witnesses,
+    source_disagreement, source_header, validate_public_canaries, wilson)
 
+_REPO_CORPUS = (pathlib.Path(REPO) / "packages" / "spine" / "tests" / "corpus").resolve()
 CORPUS = pathlib.Path(REPO) / "packages" / "spine" / "tests" / "corpus"
 
 #: **ONE HOME FOR THE ROW THAT CARRIES THE REPORTER'S WORDS, LOADED BY
@@ -151,16 +155,6 @@ _HARNESS_SPEC = importlib.util.spec_from_file_location(
 _HARNESS = importlib.util.module_from_spec(_HARNESS_SPEC)
 _HARNESS_SPEC.loader.exec_module(_HARNESS)
 seat_the_case = _HARNESS.seat_the_case
-
-
-def wilson(k, n, z=1.96):
-    if n == 0:
-        return (0.0, 1.0)
-    p = k / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
-    return (max(0.0, c - h), min(1.0, c + h))
 
 
 def claim_fields(obj):
@@ -216,6 +210,9 @@ def compare(field, want, got):
         return ok, None if ok else f"expected ABSENT ({want['absent']}), got {got!r}"
     if want is None:
         return True, None  # unspecified
+    if field == SOURCE_FIELD:
+        miss = source_disagreement(want, got, _HARNESS.CHANNELS)
+        return miss is None, miss
     if field in PROSE_FIELDS:
         if isinstance(want, list):
             g = got if isinstance(got, (list, tuple)) else ([] if got is None else [got])
@@ -324,6 +321,11 @@ def grade_case_model(case, fields_by_step):
                 disagreements.append(f"{step}.{fname}: {note}")
             elif note:
                 carried.append(f"{step}.{fname}: {note}")
+    for step, fields in case.get("constraints", {}).items():
+        for field, rules in fields.items():
+            got = fields_by_step.get(step, {}).get(field)
+            disagreements.extend(f"{step}.{field}: {failure}"
+                                 for failure in constraint_failures(rules, got))
     return disagreements, carried
 
 
@@ -478,14 +480,116 @@ def wait_out_open_breaker(conn, sleep=time.sleep, log=print):
         sleep(wait)
 
 
+def complete_claim(structure, prose):
+    if isinstance(structure, dict) and isinstance(prose, dict):
+        return structure | {k: complete_claim(structure.get(k), value) for k, value in prose.items()}
+    if isinstance(structure, list) and isinstance(prose, list) and len(structure) == len(prose):
+        return [complete_claim(a, b) for a, b in zip(structure, prose, strict=True)]
+    return prose
+
+
+def read_card_observations(conn, tenant_id, card_id):
+    """The fictional card's own step seals, including the served model and confidence."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT r.step, r.output, r.model_served, r.confidence, p.prose "
+            "FROM spine.ai_runs r JOIN spine.tenants t ON t.tenant_id = r.tenant_id "
+            "LEFT JOIN spine.ai_prose p ON p.run_id = r.run_id AND p.tenant_id = r.tenant_id "
+            "WHERE r.tenant_id = %s AND r.card_id = %s AND t.synthetic "
+            "ORDER BY r.created_at, r.run_id",
+            (tenant_id, card_id),
+        )
+        rows = cur.fetchall()
+    observed = {
+        step: (complete_claim(output, prose or {}), model, confidence)
+        for step, output, model, confidence, prose in rows
+    }
+    if len(observed) != len(rows):
+        raise ValueError("a tranche card has more than one seal for a step")
+    return observed
+
+
+def score_walk(case, walked, observed):
+    """A missing or withheld observation never becomes a pass or a wrong answer."""
+    fields = {step: values[0] for step, values in observed.items()}
+    # A walker reply can carry a claim even when no retained model metadata
+    # is available. Such a claim is still graded, with attribution missing.
+    fields.update({step: fields.get(step, {}) | claim_fields(claim)
+                   for step, claim in walked.get("claims", {}).items()})
+    bad, carried = grade_case_model(case, fields)
+    expect = case.get("expect", {})
+    declared = expect.get("abstained", {})
+    if "route" in expect and walked.get("route") != expect["route"]:
+        bad.append(f"route: {expect['route']!r} != {walked.get('route')!r}")
+    expected = case.get("expect_model", {})
+    needed = expected.keys() | declared.keys() | case.get("constraints", {}).keys()
+    steps = []
+    for step in sorted(needed):
+        row = fields.get(step)
+        if row is None or any(
+            field not in row and field in row.get("_prose_withheld", ())
+            for field in expected.get(step, {}).keys() | case.get("constraints", {}).get(step, {}).keys()
+        ):
+            label = "unavailable"
+        elif row.get("abstained") is True and step not in declared:
+            label = "declined"
+        else:
+            has_miss = any(miss.startswith((f"{step}.", f"{step}:")) for miss in bad)
+            label = "wrong" if has_miss else "correct"
+        model, confidence = observed[step][1:] if step in observed else (None, None)
+        steps.append({
+            "step": step, "outcome": label, "model_served": model, "confidence": confidence,
+            "classes": [name for name in case.get("classes", []) if name.startswith(step + ".")],
+        })
+    statuses = {step["outcome"] for step in steps}
+    if "unavailable" in statuses or walked.get("route") not in ("continue", "triage_review"):
+        outcome = "unavailable"
+    elif "declined" in statuses:
+        outcome = "declined"
+    else:
+        outcome = "wrong" if bad else "correct"
+    source = None
+    if SOURCE_FIELD in expected.get("u7", {}) and expected["u7"][SOURCE_FIELD] is not None:
+        if "u7" not in fields or SOURCE_FIELD not in fields["u7"]:
+            source = "unavailable"
+        else:
+            mismatch = source_disagreement(expected["u7"][SOURCE_FIELD],
+                                           fields["u7"][SOURCE_FIELD], _HARNESS.CHANNELS)
+            source = "wrong" if mismatch else "correct"
+    return {
+        "passed": outcome == "correct", "outcome": outcome,
+        "disagreements": bad, "carried": carried, "step_observations": steps,
+        "model_served": {item["step"]: item["model_served"] for item in steps},
+        "guard_witnesses": sorted(guard_witnesses(case.get("constraints", {}), fields)),
+        "u7_source_observation": source,
+    }, fields
+
+
 def load_cases(files):
+    loaded = []
+    public_docs = []
+    for name in files:
+        path = CORPUS / name
+        document = json.loads(path.read_text(encoding="utf-8"))
+        loaded.append((name, document))
+        if path.resolve().parent == _REPO_CORPUS:
+            public_docs.append((name, document))
+    if public_docs:
+        validate_public_canaries(public_docs)
     cases = []
-    for f in files:
-        d = json.loads((CORPUS / f).read_text(encoding="utf-8"))
-        for c in (d["cases"] if isinstance(d, dict) and "cases" in d else d):
-            if c.get("needs_his_ruling") or c.get("ac14_reference"):
+    for name, document in loaded:
+        items = document["cases"] if isinstance(document, dict) and "cases" in document else document
+        for case in items:
+            if case.get("needs_his_ruling") or case.get("ac14_reference"):
                 continue
-            cases.append(c)
+            expected_u7 = case.get("expect_model", {}).get("u7", {})
+            if SOURCE_FIELD in expected_u7 and expected_u7[SOURCE_FIELD] is not None:
+                want = source_header(expected_u7[SOURCE_FIELD], _HARNESS.CHANNELS)
+                received = case.get("received_at") or case.get(u7_capture.DECLARATION)
+                made = source_header(f"{case.get('channel')} · {received}", _HARNESS.CHANNELS)
+                if want is None or made != want:
+                    raise ValueError(f"{name}: {case['id']}: U7 source and time must match the report header")
+            cases.append(case)
     return cases
 
 
