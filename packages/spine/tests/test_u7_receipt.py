@@ -1723,6 +1723,119 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             {"coverage": "partial", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
         )
 
+    def test_round14_iana_tail_zspace_posix_unicode_hyphen_deep_wrappers_and_vocab_guard(self):
+        # Side-Kick R13 [P1] #1: IANA + signed-offset trailing closers, punctuation, zone suffixes,
+        # and malformed minute widths (plain, quoted, 3-segment, and JSON-followed).
+        for iana_tail_case in (
+            f"received: {STAMP} America/New_York-05:00)",
+            f"received: {STAMP} America/New_York-05:00]",
+            f"received: {STAMP} America/New_York-05:00}}",
+            f"received: {STAMP} America/New_York-05:00.",
+            f"received: {STAMP} America/New_York-05:00;",
+            f"received: {STAMP} America/New_York-05:00Z",
+            f"received: {STAMP} America/New_York-05:00UTC",
+            f"received: {STAMP} America/New_York-05:0",
+            f"received: {STAMP} America/New_York-05:000",
+            f"received: {STAMP} America/New_York+05:00)",
+            f"received: {STAMP} America/Argentina/Buenos_Aires-03:00)",
+            f'received: {STAMP} "America/New_York-05:00)"',
+            f'{{"received": "{STAMP}"}} America/New_York-05:00)',
+        ):
+            with self.subTest(iana_tail=iana_tail_case):
+                self.assertEqual(
+                    u7_receipt.recognize(iana_tail_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R13 [P1] #2: leading & inline Unicode horizontal spaces and invisibles (\u200b, \ufeff).
+        for zspace_case in (
+            f"received: {STAMP} \u00a0UTC-05:00",
+            f"received: {STAMP} \u202fUTC-05:00",
+            f"received: {STAMP} \u3000UTC-05:00",
+            f"received: {STAMP} \u00a0GMT-05:00",
+            f"received: {STAMP} \u00a0Z-05:00",
+            f"received: {STAMP} \u00a0EST-05:00",
+            f"received: {STAMP} \u00a0CLT-04:00",
+            f"received: {STAMP} EST\u00a0-05:00",
+            f"received: {STAMP} CLT\u00a0-04:00",
+            f"received: {STAMP} UTC\u200b-05:00",
+            f"received: {STAMP} \ufeff-05:00",
+            f"received: {STAMP} \u200b-05:00",
+        ):
+            with self.subTest(zspace=zspace_case):
+                self.assertEqual(
+                    u7_receipt.recognize(zspace_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R13 [P1] #3: POSIX TZ + attached signed offsets and lowercase POSIX TZ parity.
+        for posix_case in (
+            f"received: {STAMP} EST5EDT-05:00",
+            f"received: {STAMP} PST8PDT-08:00",
+            f"received: {STAMP} UTC0-05:00",
+            f"received: {STAMP} UTC0+00:00",
+            f"received: {STAMP} GMT0-05:00",
+            f"received: {STAMP} GMT0+00:00",
+            f'{{"received": "{STAMP}"}} EST5EDT-05:00',
+            f'{{"received": "{STAMP}"}} UTC0-05:00',
+            f"received: {STAMP} est5edt",
+            f"received: {STAMP} pst8pdt",
+            f"received: {STAMP} cst6cdt",
+            f"received: {STAMP} mst7mdt",
+            f"received: {STAMP} est5:00",
+        ):
+            with self.subTest(posix=posix_case):
+                self.assertEqual(
+                    u7_receipt.recognize(posix_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R13 [P2] #4: Unicode hyphens \u2010, \u2011, \u2012.
+        for uhyphen in ("\u2010", "\u2011", "\u2012"):
+            for hyphen_case in (
+                f"received: {STAMP} {uhyphen}05:00",
+                f"received: {STAMP} UTC{uhyphen}05:00",
+                f"received: {STAMP} Z{uhyphen}05:00",
+                f"received: {STAMP} America/New_York{uhyphen}05:00",
+                f'{{"received": "{STAMP}"}} {uhyphen}05:00',
+            ):
+                with self.subTest(hyphen=hyphen_case):
+                    self.assertEqual(
+                        u7_receipt.recognize(hyphen_case, CHANNELS),
+                        {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                    )
+        # Safe control: standalone Unicode hyphen prose separator does not refuse a valid clock.
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} \u2010 channel: member_sms", CHANNELS),
+            {"coverage": "partial", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+        )
+
+        # Side-Kick R13 [P2] #5: depth-9..30 nested `{...}` braces and unclosed wrapper chains.
+        for depth in (9, 15, 30):
+            for wrap_case in (
+                f"received: {STAMP} / " + "{" * depth + "-05:00" + "}" * depth,
+                f'received: {STAMP} "' + "{" * depth + "-05:00" + "}" * depth + '"',
+                f"received: {STAMP} / " + "{" * depth + "-05:00",
+                f"received: {STAMP} / " + "(" * depth + "-05:00",
+                f"received: {STAMP} / " + "[" * depth + '"-05:00"',
+            ):
+                with self.subTest(depth=depth, wrap=wrap_case[:48]):
+                    self.assertEqual(
+                        u7_receipt.recognize(wrap_case, CHANNELS),
+                        {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                    )
+        # Safe control: valid JSON object inside quotes or standalone `{}` stays non-zone.
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} \'{{"channel": "member_sms"}}\'', CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+        )
+
+        # Side-Kick R13 [P2] #6: channel vocabulary entry sharing a TZ-like spelling is not treated as a zone tail.
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} EST", ("member_sms", "EST")),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [

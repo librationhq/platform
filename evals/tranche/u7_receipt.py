@@ -8,8 +8,9 @@ _CHANNEL_LABELS = {"channel", "source_channel", "source"}
 _CLOCK_LABELS = {"received", "at"}
 _LABELS = _CHANNEL_LABELS | _CLOCK_LABELS
 _SIGN_UNAMBIG = r"[+\uff0b−\uff0d-]"
-_SIGN = r"[+\uff0b−\uff0d\u2013\u2014-]"
-_ZSPACE = r"[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]"
+_SIGN = r"[+\uff0b−\uff0d\u2010-\u2014-]"
+_ZSPACE_NON_ASCII = r"[\u00a0\u1680\u2000-\u200b\u202f\u205f\u2060\u3000\ufeff]"
+_ZSPACE = r"[\s\u00a0\u1680\u2000-\u200b\u202f\u205f\u2060\u3000\ufeff]"
 _OFFSET = r"[+−-]\d{2}(?::?\d{2})?(?![:\d])"
 _BASE_ZONE = rf"(?:UTC\s*{_OFFSET}|UTC(?!\s*[+−-]|[\d(])|Z(?!\s*[+−-]|[\d(])|{_OFFSET})"
 _BAD_PAREN = rf"\s*\((?!\s*{_BASE_ZONE}\s*\))"
@@ -20,7 +21,7 @@ _DATE = r"(?:\d{4}-\d{2}-\d{2}|\d{8})"
 _CLOCK = r"(?:\d{2}(?::\d{2}){1,2}|\d{2}(?:\d{2}){0,2})"
 _INSTANT = re.compile(
     rf"(?P<date>{_DATE})[T ](?P<clock>{_CLOCK})(?:[.,](?P<fraction>\d+))?"
-    rf"(?:\s*(?P<zone>{_ZONE})|(?!\s*(?:UTC\b|Z\b|{_SIGN_UNAMBIG}|[\u2013\u2014]\d|\((?!\s*{_BASE_ZONE}\s*\)))))",
+    rf"(?:\s*(?P<zone>{_ZONE})|(?!\s*(?:UTC\b|Z\b|{_SIGN_UNAMBIG}|[\u2010-\u2014]\d|\((?!\s*{_BASE_ZONE}\s*\)))))",
     re.I | re.ASCII,
 )
 _ANNOTATION = re.compile(rf"(?:\s+\(\s*({_BASE_ZONE})\s*\)|\s+({_BASE_ZONE}))$", re.I | re.ASCII)
@@ -37,13 +38,13 @@ _ZONE_ABBREVS = frozenset({
 })
 _ZONE_ABBREV_ALT = "|".join(sorted(_ZONE_ABBREVS))
 _TZ_SIGNED_OFFSET = (
-    rf"(?:{_ZONE_ABBREV_ALT}|(?-i:[A-Z]{{2,4}}T))"
-    rf"{_SIGN}+\d+(?:[^\s,/=:'\"({{\[]|:(?=\d))*"
+    rf"(?:(?:{_ZONE_ABBREV_ALT}|(?-i:[A-Z]{{2,4}}T))(?:[0-9]{{1,2}}(?:[A-Z]{{2,5}})?)?|(?:UTC|GMT)[0-9]{{1,2}}(?:[A-Z]{{2,5}})?)"
+    rf"{_ZSPACE_NON_ASCII}*{_SIGN}+{_ZSPACE_NON_ASCII}*\d+(?:[^\s,/=:'\"({{\[]|:(?=\d))*"
     rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))"
 )
 _POSIX_TZ_COLON = (
-    rf"(?:UTC|GMT|(?-i:(?:{_ZONE_ABBREV_ALT}|[A-Z]{{2,4}}T)))"
-    rf"\d{{1,2}}:\d{{2}}(?::\d{{2}})?(?:(?-i:[A-Z]{{2,5}})(?:{_SIGN}?\d{{1,2}}(?::\d{{2}}){{0,2}})?)?"
+    rf"(?:UTC|GMT|{_ZONE_ABBREV_ALT}|(?-i:[A-Z]{{2,4}}T))"
+    rf"\d{{1,2}}:\d{{2}}(?::\d{{2}})?(?:[A-Z]{{2,5}}(?:{_SIGN}?\d{{1,2}}(?::\d{{2}}){{0,2}})?)?"
     rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))"
 )
 _BAD_ZONE = (
@@ -51,7 +52,10 @@ _BAD_ZONE = (
     rf"(?:UTC|GMT|Z){_ZSPACE}*(?:{_SIGN}+{_ZSPACE}+\d(?:[^\s,/=:'\"({{\[]|:(?=\d))*|{_SIGN}(?:[^\s,/=:'\"({{\[]|:(?=\d))*)"
     rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))|{_TZ_SIGNED_OFFSET}|{_POSIX_TZ_COLON})"
 )
-_ZONE_OTHER_PREFIX = rf"(?:{_ZSPACE}*[.)\]}}]*(?:{_SIGN_UNAMBIG}|[\u2013\u2014](?=\d)|(?:UTC|GMT|Z)\.+)|{_ZSPACE}*[.)\]}}]+(?:UTC|GMT|Z))"
+_ZONE_OTHER_PREFIX = (
+    rf"(?:{_ZSPACE}*[.)\]}}]*(?:{_SIGN_UNAMBIG}|[\u2010-\u2014](?=\d)|(?:UTC|GMT|Z)\.+)"
+    rf"|(?:{_ZSPACE}+[.)\]}}]*|[.)\]}}]+)(?:UTC|GMT|Z|{_ZONE_ABBREV_ALT}|(?-i:[A-Z]{{2,4}}T)))"
+)
 _CLOCK_LABEL = re.compile(r"\b(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
 _QUOTED = r"""(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')"""
 # Quoted values and complete timestamps are single tokens, including their
@@ -372,32 +376,30 @@ _IANA_AREAS = frozenset({
 })
 _UPPER_TZ_ABBREV = re.compile(r"^[A-Z]{2,4}T$")
 _POSIX_TZ = re.compile(
-    rf"^(?:(?:UTC|GMT)|{_ZONE_ABBREV_ALT}|[A-Z]{{2,4}}T)"
+    rf"^(?:(?i:UTC|GMT|{_ZONE_ABBREV_ALT})|[A-Z]{{2,4}}T)"
     rf"(?:{_SIGN}?\d{{1,2}}(?::\d{{2}}){{0,2}})"
-    rf"(?:[A-Z]{{2,5}}(?:{_SIGN}?\d{{1,2}}(?::\d{{2}}){{0,2}})?)?$"
-)
-_UTC_GMT_POSIX = re.compile(
-    rf"^(?:UTC|GMT)\d{{1,2}}(?::\d{{2}}){{0,2}}(?:[A-Z]{{2,5}}(?:{_SIGN}?\d{{1,2}}(?::\d{{2}}){{0,2}})?)?$",
-    re.I | re.ASCII,
+    rf"(?:(?i:[A-Z]{{2,5}})(?:{_SIGN}?\d{{1,2}}(?::\d{{2}}){{0,2}})?)?$"
 )
 _ZONE_LIKE_OTHER = re.compile(
-    rf"^{_ZSPACE}*[.)\]}}]*(?:{_SIGN_UNAMBIG}|[\u2013\u2014]\d"
+    rf"^{_ZSPACE}*[.)\]}}]*(?:{_SIGN_UNAMBIG}|[\u2010-\u2014]\d"
     rf"|(?:UTC|GMT|Z|{_ZONE_ABBREV_ALT})(?![A-Za-z_])"
-    rf"|(?-i:[A-Z]{{2,4}}T)(?={_SIGN}|\d))",
+    rf"|(?-i:[A-Z]{{2,4}}T)(?={_ZSPACE}*{_SIGN}|\d))",
     re.I | re.ASCII,
 )
 _TRAILING_ASSIGN_OPS = re.compile(r"(?:\s*[:=])+$")
 _CLOCK_WORD = re.compile(r"\b(?:received|at)\b", re.I | re.ASCII)
 _IANA_OFFSET_STEM = re.compile(rf"{_SIGN}\d{{1,2}}$")
-_IANA_OFFSET_TAIL_DIGITS = re.compile(r"^\d{2}(?::\d{2})?$")
-_IANA_OFFSET_TAIL_GLUED = re.compile(r"^\d{2}(?::\d{2})?([\"'()\[\]{}\s.;!?]*)$")
+_IANA_OFFSET_TAIL = re.compile(
+    r"^\d+(?::\d+)*(?:UTC|GMT|Z|[\"'()\[\]{}\s.;!?])*$",
+    re.I | re.ASCII,
+)
 
 
 def _is_tz_abbrev(raw):
     upper = raw.upper()
     if upper in _ZONE_ABBREVS:
         return True
-    if _POSIX_TZ.match(raw) or _UTC_GMT_POSIX.match(raw):
+    if _POSIX_TZ.match(raw):
         return True
     return bool(_UPPER_TZ_ABBREV.match(raw)) and raw.lower() not in (_LABELS | {"via"})
 
@@ -442,11 +444,23 @@ def _matching_close(text, start=0):
     return None
 
 
+def _is_full_json_object(text, lo, hi):
+    """Return True iff `text[lo:hi + 1]` is a complete valid JSON object."""
+    if text[lo] != "{" or text[hi] != "}":
+        return False
+    try:
+        _, end = _JSON.raw_decode(text, lo)
+    except ValueError:
+        return False
+    return end == hi + 1
+
+
 def _peel_outer_wrappers(text):
-    """Strip all consecutive full-span balanced `(...)` / `[...]` outer wrappers in O(n)."""
-    if len(text) < 2 or text[0] not in ("(", "["):
+    """Strip all consecutive full-span balanced `(...)`, `[...]`, and non-JSON `{...}` wrappers in O(n)."""
+    closers = {"(": ")", "[": "]", "{": "}"}
+    if len(text) < 2 or text[0] not in closers:
         return text
-    if text[-1] != (")" if text[0] == "(" else "]"):
+    if text[-1] != closers[text[0]]:
         return text
     stack = []
     pairs = {}
@@ -457,9 +471,9 @@ def _peel_outer_wrappers(text):
         if ch in ("'", '"'):
             pos = _skip_quoted(text, pos)
             continue
-        if ch in ("(", "["):
-            stack.append((pos, ")" if ch == "(" else "]"))
-        elif ch in (")", "]"):
+        if ch in closers:
+            stack.append((pos, closers[ch]))
+        elif ch in (")", "]", "}"):
             if stack and stack[-1][1] == ch:
                 open_pos, _ = stack.pop()
                 pairs[open_pos] = pos
@@ -468,6 +482,8 @@ def _peel_outer_wrappers(text):
         pos += 1
     lo, hi = 0, n - 1
     while lo < hi and pairs.get(lo) == hi:
+        if text[lo] == "{" and _is_full_json_object(text, lo, hi):
+            break
         lo += 1
         hi -= 1
         while lo <= hi and text[lo] in _ASCII_SPACE:
@@ -494,7 +510,16 @@ def _split_glued_segments(text):
                 segs.append(("wrap", text[pos + 1:close].strip()))
                 pos = close + 1
             else:
-                segs.append(("unclosed", text[pos + 1:].strip()))
+                pos += 1
+                while pos < n:
+                    if text[pos] in _ASCII_SPACE:
+                        pos += 1
+                        continue
+                    if text[pos] in ("(", "[", "{") and _matching_close(text, pos) is None:
+                        pos += 1
+                        continue
+                    break
+                segs.append(("unclosed", text[pos:].strip()))
                 break
         elif ch in ('"', "'"):
             end = _skip_quoted(text, pos)
@@ -562,7 +587,7 @@ def _is_zone_opaque_key(raw, vocabulary_lower=frozenset(), *, _depth=0):
 
 def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0):
     """Return True iff `text` (after peeling outer quotes/wrappers) tokenizes into non-empty zone-like tokens only."""
-    if _depth > 8:
+    if _depth > 64:
         return False
     inner = text.strip()
     # Iteratively peel outer quotes and full-span balanced `(...)` / `[...]` wrappers in O(n).
@@ -680,11 +705,7 @@ def _is_zone_array(arr, vocabulary_lower=frozenset(), *, _depth=0):
 
 def _is_iana_offset_tail(tok):
     tk, tr = tok
-    if tk == "other" and _IANA_OFFSET_TAIL_DIGITS.match(tr):
-        return True
-    if tk == "unknown" and _IANA_OFFSET_TAIL_GLUED.match(tr):
-        return True
-    return False
+    return tk in ("other", "unknown") and bool(_IANA_OFFSET_TAIL.match(tr))
 
 
 def _iana_zone_end(tokens, idx):
@@ -731,7 +752,7 @@ def _is_bad_zone_continuation(tok):
             tok[0] == "other"
             and (
                 tok[1][:1] in "+\uff0b−\uff0d-"
-                or (tok[1][:1] in "\u2013\u2014" and len(tok[1]) > 1 and tok[1][1].isdigit())
+                or (tok[1][:1] in "\u2010\u2011\u2012\u2013\u2014" and len(tok[1]) > 1 and tok[1][1].isdigit())
             )
         )
         or (tok[0] == "unknown" and tok[1].startswith("("))
@@ -777,7 +798,10 @@ def _is_zone_lhs(tokens, idx, vocabulary_lower):
     if tok_kind == "other":
         return bool(_ZONE_LIKE_OTHER.match(tok_raw))
     if tok_kind == "word":
-        return tok_raw.upper() in ("UTC", "GMT", "Z") or _is_tz_abbrev(tok_raw)
+        return (
+            tok_raw.lower() not in (_LABELS | vocabulary_lower)
+            and (tok_raw.upper() in ("UTC", "GMT", "Z") or _is_tz_abbrev(tok_raw))
+        )
     if tok_kind == "quoted":
         return _is_quoted_zone_token(tok_raw, vocabulary_lower)
     if tok_kind == "unclosed":
@@ -819,7 +843,10 @@ def _is_zone_value_at(tokens, idx, vocabulary_lower):
     if tok_kind == "other":
         return bool(_ZONE_LIKE_OTHER.match(tok_raw))
     if tok_kind == "word":
-        return tok_raw.upper() in ("UTC", "GMT", "Z") or _is_tz_abbrev(tok_raw)
+        return (
+            tok_raw.lower() not in (_LABELS | vocabulary_lower)
+            and (tok_raw.upper() in ("UTC", "GMT", "Z") or _is_tz_abbrev(tok_raw))
+        )
     if tok_kind == "quoted":
         return _is_quoted_zone_token(tok_raw, vocabulary_lower)
     if tok_kind == "unclosed":
@@ -958,12 +985,16 @@ def _zone_like_tail_end(tokens, start, vocabulary_lower=frozenset(), *, clocks_o
         elif _is_real_assignment(tokens, iana_end - 1) and not _is_zone_value_at(tokens, iana_end + 1, vocabulary_lower):
             return None
         return start
-    if tok_kind == "word" and (
-        _is_tz_abbrev(tok_raw)
-        or (
-            tok_raw.upper() in ("UTC", "GMT", "Z")
-            and start + 1 < len(tokens)
-            and _is_bad_zone_continuation(tokens[start + 1])
+    if (
+        tok_kind == "word"
+        and tok_raw.lower() not in (_LABELS | vocabulary_lower)
+        and (
+            _is_tz_abbrev(tok_raw)
+            or (
+                tok_raw.upper() in ("UTC", "GMT", "Z")
+                and start + 1 < len(tokens)
+                and _is_bad_zone_continuation(tokens[start + 1])
+            )
         )
     ):
         return start
