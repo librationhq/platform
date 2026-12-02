@@ -1,4 +1,5 @@
 """AC-5 capture via tools/ac5_collector.py against the real ASGI router and fictional persistence."""
+from __future__ import annotations
 
 import os
 import unittest
@@ -27,6 +28,40 @@ TENANT = "00000000-0000-4000-8000-000000000001"
 OPERATOR_ID = "00000000-0000-4000-8000-0000000000a5"
 
 
+def _fake_conn(*, default_row=None, rows=None):
+    """Fake psycopg connection honoring app.tenant_id binding and access seal writes."""
+    pending = iter(rows) if rows is not None else None
+    state = {"tenant": None, "next_row": None, "sealed": []}
+
+    class _Cur:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def execute(self, sql, params=()):
+            if "set_config('app.tenant_id'" in sql:
+                state["tenant"] = params[0] if params else None
+                state["next_row"] = (state["tenant"],)
+            elif "spine.current_tenant()" in sql or "current_setting('app.tenant_id'" in sql:
+                state["next_row"] = (state["tenant"],)
+            elif "INSERT INTO spine.event_staging" in sql:
+                state["sealed"].append(params)
+                state["next_row"] = None
+            elif pending is not None:
+                state["next_row"] = next(pending)
+            else:
+                state["next_row"] = default_row
+
+        def fetchone(self):
+            return state["next_row"]
+
+    conn = MagicMock()
+    conn.cursor.side_effect = lambda *a, **kw: _Cur()
+    return conn
+
+
 class CollectorRoutes(unittest.TestCase):
     completed_window = 32
 
@@ -34,8 +69,7 @@ class CollectorRoutes(unittest.TestCase):
         self.rows = {}
         self.submitted = []
         self.enterContext(patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT}))
-        conn = MagicMock()
-        conn.cursor.return_value.__enter__.return_value.fetchone.return_value = ("quiet", True)
+        conn = _fake_conn(default_row=("quiet", True))
         self.enterContext(patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)))
         self.enterContext(patch.object(api, "submit_report", side_effect=self.submit))
         self.enterContext(patch.object(api, "_safety_line_elevated", return_value=False))
@@ -286,9 +320,7 @@ class CollectorRoutes(unittest.TestCase):
                          "waiting_deferred": 0, "oldest_enqueued_at": None},
             )
 
-        conn = MagicMock()
-        cur = conn.cursor.return_value.__enter__.return_value
-        cur.fetchone.side_effect = [(True,), (OPERATOR_ID,)]
+        conn = _fake_conn(rows=[(True,), (OPERATOR_ID,)])
         with (
             patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
             patch.object(api, "read_queue", return_value=fake_queue(198, 2)),
@@ -302,7 +334,7 @@ class CollectorRoutes(unittest.TestCase):
         self.assertEqual(self.submitted, [])
 
         # Below cap (198 + 1 = 199 < 200) proceeds to collect_run
-        cur.fetchone.side_effect = [(True,), (OPERATOR_ID,)]
+        conn = _fake_conn(rows=[(True,), (OPERATOR_ID,)])
         sentinel_run = qualifier.Run("fictional-backlog-ok", ())
         with (
             patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
