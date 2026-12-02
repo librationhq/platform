@@ -33,7 +33,17 @@ What these tests do NOT assert, because the founder's two cures that keep
 the automatic attempt differ on it (the charge's decision 3): whether a
 manual episode exists for the older card before its clock has run; whether
 the on-call was paged before her page confirmed; when a named human's own
-attempt opens; any sentence a seat reads.
+attempt opens; any sentence a seat reads. Nor which origin her older card's
+handoff carries, nor that its read equals the young card's field for field:
+a discovery writes the origin `discovery_only` and a staged callback
+`callback_stage` (migration 0146's `spine.eh_episode_guard`), and the cure
+that keeps the page by hand and lets a confirmed page re-enter the automatic
+ladder is not designed, so nobody can say which origin its episode would
+carry. The marked test asserts what any cure that keeps the automatic attempt
+must reach: her card's handoff is not held as manual (no manual reason, and
+a phase the young card in the same beats passed through), and the contact
+seam was asked to make the automatic attempt for HER card, as it was for the
+young card's. The control describes main and keeps the origin.
 
 Entries are public: a seat's ratification of the campus's handoff authority
 (`POST /api/console/emergency-handoff/artifacts`); her report through `POST
@@ -286,10 +296,11 @@ class OlderCardKeepsTheAutomaticAttempt(unittest.TestCase):
     def _drive(self, cases, beats):
         """`cases`: {name: (older, her page confirms)}. Every card engaged;
         ONE beat; the pages that confirm, confirm; then up to `beats`
-        beats, all cards in the same beats. Returns ({name: outcome},
-        {name: outcome after the first of those beats}): for a card whose
-        page confirmed, its outcome read after the first beat at which the
-        seam had been asked for it (else after the last beat); for any
+        beats, all cards in the same beats, every card read after each.
+        Returns ({name: outcome}, {name: outcome after the first of those
+        beats}, {name: [outcome after each of those beats]}): the outcome of
+        a card whose page confirmed is read after the first beat at which
+        the seam had been asked for it (else after the last beat); of any
         other, after the last beat."""
         engaged = {name: (self._engaged(older=older), confirms)
                    for name, (older, confirms) in cases.items()}
@@ -303,22 +314,20 @@ class OlderCardKeepsTheAutomaticAttempt(unittest.TestCase):
         for (report, _), confirms in engaged.values():
             if confirms:
                 self._confirms(report)
-        seen, first = {}, {}
+        seen, path = {}, {name: [] for name in engaged}
         for _ in range(beats):
             self._beat()
-            if not first:
-                first = {name: self._read_card(card)
-                         for name, ((_, card), _) in engaged.items()}
             for name, ((_, card), confirms) in engaged.items():
-                if confirms and name not in seen:
-                    outcome = self._read_card(card)
-                    if outcome["asked"]:
-                        seen[name] = outcome
+                outcome = self._read_card(card)
+                path[name].append(outcome)
+                if confirms and name not in seen and outcome["asked"]:
+                    seen[name] = outcome
             if all(name in seen for name, (_, confirms) in engaged.items()
                    if confirms):
                 break
-        return {name: seen.get(name) or self._read_card(card)
-                for name, ((_, card), _) in engaged.items()}, first
+        return ({name: seen.get(name) or reads[-1]
+                 for name, reads in path.items()},
+                {name: reads[0] for name, reads in path.items()}, path)
 
     # ── the control: passes on main ──────────────────────────────────────
     def test_a_young_card_her_alarm_engages_is_tried_automatically_once_her_page_confirms(self):
@@ -329,10 +338,10 @@ class OlderCardKeepsTheAutomaticAttempt(unittest.TestCase):
         `YOUNG_BEATS` beats, the seam asked once for each, for the first
         ratified contact; one whose page never confirms is asked nothing and
         stays engaged. Green on main."""
-        got, first = self._drive({"confirmed": (False, True),
-                                  "confirmed_too": (False, True),
-                                  "never_confirmed": (False, False)},
-                                 YOUNG_BEATS)
+        got, first, _ = self._drive({"confirmed": (False, True),
+                                     "confirmed_too": (False, True),
+                                     "never_confirmed": (False, False)},
+                                    YOUNG_BEATS)
         for name in ("confirmed", "confirmed_too"):
             self.assertEqual(
                 first[name],
@@ -357,25 +366,38 @@ class OlderCardKeepsTheAutomaticAttempt(unittest.TestCase):
         `UNRENDERED_MINUTES` + `OLDER_BY` minutes ago) and a young card,
         each a calm report her alarm engages; ONE beat runs before either
         page confirms; both pages confirm; the next beats run, both cards in
-        them. The young card reaches the automatic ladder; her older card
-        must reach the same: the same phase and origin, no manual reason,
-        and its seam asked once for the first ratified contact. On main the
-        first beat takes her older card as never rendered and it stays
+        them. The young card reaches the automatic ladder. Her older card
+        must be on it too: no manual reason, a phase the young card passed
+        through in the same beats, and the contact seam asked to make the
+        automatic attempt for HER card as it was for the young card's (the
+        campus ratified one contact, so that attempt is the first contact's).
+        Neither her card's origin nor its read field for field is asserted:
+        the two cures may differ on them (the module's docstring). On main
+        the first beat takes her older card as never rendered and it stays
         manual, so its seam is asked nothing: red at the last assertion.
         EXPECTED_FAILURE: #1390, the founder's choice of a cure that keeps the automatic attempt for an older card her alarm engages whose page confirms within the clock
         EXPECTED_FAILURE_PATH: packages/spine/triage/handoff.py
         EXPECTED_FAILURE_PATH: packages/spine/triage/release.py
         """
-        got, _ = self._drive({"older": (True, True), "young": (False, True)},
-                             LADDER_BEATS)
+        got, _, path = self._drive({"older": (True, True),
+                                    "young": (False, True)}, LADDER_BEATS)
         self.assertEqual(got["young"], self._on_the_ladder(),
                          "fixture: the young card in the same beats was not "
                          "tried automatically")
-        self.assertEqual(got["older"], got["young"],
-                         "her older card, engaged by her alarm and confirmed "
-                         "by her page within the clock, was held as manual "
-                         "where the young card is on the automatic ladder: "
-                         "the automatic attempt is lost for her card")
+        ladder = {read["phase"] for read in path["young"]
+                  if read["phase"] is not None and read["manual_reason"] is None}
+        older = got["older"]
+        self.assertEqual(
+            {"manual_reason": older["manual_reason"],
+             "phase_on_the_ladder": older["phase"] in ladder,
+             "asked": older["asked"]},
+            {"manual_reason": None, "phase_on_the_ladder": True,
+             "asked": got["young"]["asked"]},
+            f"her older card, engaged by her alarm and confirmed by her page "
+            f"within the clock, was held as manual where the young card is "
+            f"on the automatic ladder: the automatic attempt is lost for her "
+            f"card (her card's phase {older['phase']!r}; the young card's "
+            f"phases {sorted(ladder)!r})")
 
 
 if __name__ == "__main__":
