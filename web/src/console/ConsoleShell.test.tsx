@@ -1472,6 +1472,7 @@ function focusIs(): string {
   if (at.matches('.signin #op-handle')) return 'the handle field'
   if (at.matches('.signin [role="status"]')) return `the sentence: ${at.textContent}`
   if (at.matches('.signin [role="alert"]')) return 'the ended alert'
+  if (at.matches('.signin a.fill')) return 'the campus link'
   if (at.matches('a[href^="tel:"]')) return `the telephone link ${at.getAttribute('href')}`
   return at.outerHTML.slice(0, 80)
 }
@@ -1546,11 +1547,11 @@ const LOGIN_DOOR: [string, Door][] = [
      said: [ANTI_ORACLE], controls: FORM, focus: 'the button' }],
   ['410 with the server\'s sentence: that sentence, the crossing, no form',
    { answer: () => Promise.resolve(jsonResponse({ detail: RETIREMENT }, 410)),
-     said: [RETIREMENT], controls: CROSSING, focus: 'nowhere' }],
+     said: [RETIREMENT], controls: CROSSING, focus: 'the campus link' }],
   ['410 with a body that is not JSON: its fallback, the crossing, no form',
    { answer: () => Promise.resolve(new Response('<html>gone</html>',
        { status: 410, headers: { 'Content-Type': 'text/html' } })),
-     said: [RETIRED_FALLBACK], controls: CROSSING, focus: 'nowhere' }],
+     said: [RETIRED_FALLBACK], controls: CROSSING, focus: 'the campus link' }],
   ['503 with the server\'s sentence: that sentence, no form, no crossing, focus on it',
    { answer: () => Promise.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503)),
      said: [LATCH_REFUSAL], controls: [], focus: sentence(LATCH_REFUSAL) }],
@@ -2090,5 +2091,38 @@ describe('issue 1111, round two — the closed door is asked again when she come
       { focus: resting.focus + 1, visibilitychange: resting.visibilitychange + 1 })
     view.unmount()
     expect(count()).toEqual({ focus: 0, visibilitychange: 0 })
+  })
+})
+
+
+// ============================================================================
+// ATTACK ON ISSUE 1111, round two (head a1c44520): witnesses that pass on the
+// head. The change says a detail SHOWS when it holds one character outside
+// the C, Z and M classes and the default-ignorables. Every worded detail in
+// its tables holds Latin letters, so a judgment that counted only ASCII
+// letters, or no digits, or no symbols, still passed every one of them.
+// ============================================================================
+const SAID_IN_ANY_SCRIPT: [string, string][] = [
+  ['Greek', 'η πόρτα είναι κλειστή'],
+  ['Arabic', 'الباب مغلق الآن'],
+  ['Devanagari', 'द्वार अभी बंद है'],
+  ['Japanese', '扉は閉まっています'],
+  ['digits alone', '503'],
+  ['an emoji alone', '⚠️'],
+]
+
+describe('attack on issue 1111 round two: witnesses that pass on the head', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it.each(SAID_IN_ANY_SCRIPT.flatMap(([how, detail]) => [
+    [`503, ${how}`, 503, detail, [] as string[], sentence(detail)] as const,
+    [`429, ${how}`, 429, detail, FORM, 'the button'] as const,
+  ]))('%s: the detail is said', async (_row, status, detail, controls, focus) => {
+    const world = signInWorld([() => Promise.resolve(jsonResponse({ detail }, status))])
+    await at('/console')
+    await signIn()
+    await answered(world, 1)
+    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
+      said: [['status', detail, 0]], controls, focus })
   })
 })

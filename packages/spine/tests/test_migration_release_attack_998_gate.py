@@ -121,7 +121,7 @@ class BundleGateAttack998(_MigrationReleaseFixture):
 
     @unittest.expectedFailure
     def test_bootstrap_code_changed_after_the_check_does_not_run(self):
-        """EXPECTED_FAILURE: The bundled runner runs only the bytes of db/__init__.py and db/bootstrap.py that
+        """EXPECTED_FAILURE: #556, The bundled runner runs only the bytes of db/__init__.py and db/bootstrap.py that
         check_release() hashed (loaded from those bytes, or refused when the file read again differs before any of
         its code runs). Today `_bootstrap()` in infra/migrate.py imports both files again after the check, so a
         writer who changes db/bootstrap.py between the check and the import runs code under an accepted bundle.
@@ -143,7 +143,7 @@ class BundleGateAttack998(_MigrationReleaseFixture):
 
     @unittest.expectedFailure
     def test_bridge_sql_changed_after_the_check_never_reaches_psql(self):
-        """EXPECTED_FAILURE: The bundled runner sends psql only bridge SQL whose SHA-256 is the manifest's digest
+        """EXPECTED_FAILURE: #556, The bundled runner sends psql only bridge SQL whose SHA-256 is the manifest's digest
         for db/bootstrap/pre0046_ri_always_v1.sql, or refuses before psql starts. Today db/bootstrap.py reads the
         bridge file again after check_release() (the declared limit) and infra/migrate.py sends those bytes to
         psql with no comparison and no lexing, so a statement, or a psql meta-command such as a shell escape,

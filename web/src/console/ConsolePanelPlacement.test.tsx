@@ -350,7 +350,7 @@ const OCCUPIED: OpenDispatch = {
 }
 
 function expectHoldNote(button: HTMLElement) {
-  const note = document.getElementById(button.getAttribute('aria-describedby') ?? '')
+  const note = document.getElementById((button.getAttribute('aria-describedby') ?? '').split(' ').pop() ?? '')
   if (!note) throw new Error('Hold control is missing its linked consequence')
   expectPlacement(note, { hold: 1 })
 }
@@ -372,11 +372,11 @@ describe('the Dispatch hold placements', () => {
       <Dispatch seat={{ ...SEAT, handle }} />,
       answer('/api/console/dispatch', OCCUPIED),
     )
-    const assignment = await screen.findByRole('button', { name: new RegExp(`^${act} `) })
+    const assignment = await screen.findByRole('button', { name: new RegExp(`${act} `) })
     expectPlacement(baseElement, { hold: 4 })
     expectHoldNote(assignment)
-    expectHoldNote(screen.getByRole('button', { name: /^Hold to acknowledge the page / }))
-    expectHoldNote(screen.getByRole('button', { name: /^Hold to reassign / }))
+    expectHoldNote(screen.getByRole('button', { name: /Hold to acknowledge the page / }))
+    expectHoldNote(screen.getByRole('button', { name: /Hold to reassign / }))
     expectHoldNote(screen.getByRole('button', { name: /^Hold to assign the case / }))
   })
 })

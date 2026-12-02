@@ -102,7 +102,8 @@ _BILINGUAL_QUEUED = (_MAIN_QUEUED + "\n" + _ES_REDIRECT + " " + _ES_QUEUED
                      + " " + _MARK)
 
 #: The labels a held text seals: the lexicon's moves, the rule's does not.
-_LEXICON_LABEL = "v1.18"
+#: (v1.20 since issue 1068's fifth change; v1.19 did not land.)
+_LEXICON_LABEL = "v1.20"
 _RESERVED_LABEL = "v1.16"
 
 _ES_DANGER = ("estoy en peligro", "estamos en peligro", "corro peligro",
@@ -267,10 +268,14 @@ def _numbers(first):
 
 def _words_of(text):
     """Her words as a reader would search for them: folded, four letters or
-    more (a part of what she sent, not only the whole)."""
+    more (a part of what she sent, not only the whole). A word made only of
+    the letters a to f ("face", "dead", "cafe") is left out: the records
+    and pages carry hex ids, which spell it by chance (issue 1068's fifth
+    change; the check then failed at random)."""
     folded = unicodedata.normalize("NFKD", text.lower())
     folded = "".join(c for c in folded if not unicodedata.combining(c))
-    return {w for w in re.findall(r"[a-z]+", folded) if len(w) >= 4}
+    return {w for w in re.findall(r"[a-z]+", folded)
+            if len(w) >= 4 and not set(w) <= set("abcdef")}
 
 
 def _values(blob):
