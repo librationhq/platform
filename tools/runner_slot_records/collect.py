@@ -22,6 +22,11 @@ PAGE = "?per_page=100&page=1"
 def get(app, path, query):
     command = [str(app), "api", "--method", "GET", "--include", "--header", "Cache-Control: no-cache",
                path, "--jq", query]
+    return response(command)
+
+
+def response(command):
+    """Require one fresh HTTP 200 and a complete JSON response from the scoped command."""
     result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=45, check=True)
     head, body = re.split(rb"\r?\n\r?\n", result.stdout, maxsplit=1)
     status, headers = head.decode("ascii").split("\n", maxsplit=1)
