@@ -23,11 +23,26 @@ _INSTANT = re.compile(
 _ANNOTATION = re.compile(rf"(?:\s+\(\s*({_BASE_ZONE})\s*\)|\s+({_BASE_ZONE}))$", re.I | re.ASCII)
 _BARE_UTC_Z_END = re.compile(r"(?:UTC|Z)$", re.I | re.ASCII)
 _UTC_OFFSET = re.compile(rf"UTC\s*{_OFFSET}$", re.I | re.ASCII)
-_BAD_ZONE = (
-    rf"(?!Z\s+{_OFFSET}(?=$|[\s,/]))"
-    rf"(?:UTC|GMT|Z)\s*(?:[+−\uff0d-]+\s+\d(?:[^\s,/=:'\"({{\[]|:(?=\d))*|[+−\uff0d-](?:[^\s,/=:'\"({{\[]|:(?=\d))*)"
+_ZONE_ABBREVS = frozenset({
+    "GMT", "EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT",
+    "AST", "ADT", "HST", "HDT", "AKST", "AKDT", "NST", "NDT",
+    "CET", "CEST", "EET", "EEST", "WET", "WEST", "BST", "IST",
+    "JST", "KST", "HKT", "SGT", "PKT", "MSK", "BRT", "ART",
+    "AEST", "AEDT", "ACST", "ACDT", "AWST", "NZST", "NZDT",
+    "SAST", "CAT", "EAT", "WAT", "ICT", "WIB", "WITA", "WIT",
+    "PHT", "CHST", "SST",
+})
+_TZ_SIGNED_OFFSET = (
+    rf"(?:{'|'.join(sorted(_ZONE_ABBREVS))})"
+    rf"[+−\uff0d-]+\d+(?:[^\s,/=:'\"({{\[]|:(?=\d))*"
     rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))"
 )
+_BAD_ZONE = (
+    rf"(?:(?!Z\s+{_OFFSET}(?=$|[\s,/]))"
+    rf"(?:UTC|GMT|Z)\s*(?:[+−\uff0d-]+\s+\d(?:[^\s,/=:'\"({{\[]|:(?=\d))*|[+−\uff0d-](?:[^\s,/=:'\"({{\[]|:(?=\d))*)"
+    rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))|{_TZ_SIGNED_OFFSET})"
+)
+_ZONE_OTHER_PREFIX = r"(?:\.*(?:[+−\uff0d-]|(?:UTC|GMT|Z)\.+)|\.+(?:UTC|GMT|Z))"
 _CLOCK_LABEL = re.compile(r"\b(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
 _QUOTED = r"""(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')"""
 # Quoted values and complete timestamps are single tokens, including their
@@ -44,7 +59,7 @@ _TOKEN = re.compile(
     rf"(?P<quoted>{_QUOTED})|(?P<unclosed>['\"][\s\S]*)|"
     rf"""(?P<word>{_COMPOUND_NAME})(?=$|[\s,:=/'"])|"""
     rf"(?P<assign>(?:\s*[:=])+)|(?P<separator>[,/])|"
-    rf"(?P<other>(?:{_DATE}T|\d{{1,2}}:\d|(?:\.+(?:(?:UTC|GMT|Z)(?:\.+\s*|\s*))?|(?:UTC|GMT|Z)\.+\s*)?[+−\uff0d-]+\d+(?:[+−\uff0d-]+\d+)*:\d)(?:[^\s,/({{[:='\"]|:(?=\d))*|[^\s,/({{[:='\"]+)",
+    rf"(?P<other>(?:{_DATE}T|\d{{1,2}}:\d|{_ZONE_OTHER_PREFIX})(?:[^\s,/({{[:='\"]|:(?=\d))*|[^\s,/({{[:='\"]+)",
     re.I | re.ASCII,
 )
 _JSON = json.JSONDecoder(object_pairs_hook=list)  # preserves duplicate keys
@@ -129,8 +144,12 @@ def _consume_paren_group(text, pos):
     return n
 
 
+_NO_GLUE_PREV = ("assign", "separator", "key", "opaque_key")
+
+
 def _tokens(text):
     tokens = []
+    starts = []
     pos = 0
     while pos < len(text):
         if text[pos] in "{[":
@@ -140,31 +159,42 @@ def _tokens(text):
             try:
                 value, end = _JSON.raw_decode(text, pos)
             except ValueError:
-                if glued_left and tokens:
+                start = pos
+                if glued_left and tokens and tokens[-1][0] not in _NO_GLUE_PREV:
                     tokens.pop()
-                tokens.append(("unknown", text[pos:]))
+                    start = starts.pop()
+                tokens.append(("unknown", text[start:]))
+                starts.append(start)
                 break
             glued_right = end < len(text) and not _is_delim(text[end])
             if glued_left or glued_right:
-                if glued_left and tokens:
+                start = pos
+                if glued_left and tokens and tokens[-1][0] not in _NO_GLUE_PREV:
                     tokens.pop()
+                    start = starts.pop()
                 end = _consume_glued_run(text, end)
-                tokens.append(("unknown", text[pos:end]))
+                tokens.append(("unknown", text[start:end]))
+                starts.append(start)
             else:
                 kind = "object" if text[pos] == "{" else "array"
                 tokens.append((kind, value))
+                starts.append(pos)
             pos = end
         elif text[pos] == "(":
             glued_left = pos > 0 and not _is_delim(text[pos - 1])
             ann = None if glued_left else _PAREN_ANNOTATION.match(text, pos)
             if ann:
                 tokens.append(("annotation", ann[0]))
+                starts.append(pos)
                 pos = ann.end()
             else:
-                if glued_left and tokens:
+                start = pos
+                if glued_left and tokens and tokens[-1][0] not in _NO_GLUE_PREV:
                     tokens.pop()
+                    start = starts.pop()
                 end = _consume_paren_group(text, pos)
-                tokens.append(("unknown", text[pos:end]))
+                tokens.append(("unknown", text[start:end]))
+                starts.append(start)
                 pos = end
         else:
             match = _TOKEN.match(text, pos)
@@ -173,13 +203,18 @@ def _tokens(text):
                 glued_left = pos > 0 and not _is_key_sep(text[pos - 1])
                 valid_op = match["key_op"].strip() in (":", "=")
                 if glued_left:
-                    if tokens:
+                    start = pos
+                    if tokens and tokens[-1][0] not in _NO_GLUE_PREV:
                         tokens.pop()
-                    tokens.append(("opaque_key", raw))
+                        start = starts.pop()
+                    tokens.append(("opaque_key", text[start:match.end()]))
+                    starts.append(start)
                 elif not valid_op:
                     tokens.append(("opaque_key", raw))
+                    starts.append(pos)
                 else:
                     tokens.append(("key", _unquote(match["key_name"]).lower()))
+                    starts.append(pos)
                 pos = match.end()
             elif kind == "quoted":
                 end = match.end()
@@ -195,13 +230,17 @@ def _tokens(text):
                 )
                 next_ok = end == len(text) or _is_delim(text[end])
                 if not prev_ok or not next_ok:
-                    if not prev_ok and tokens:
+                    start = pos
+                    if not prev_ok and tokens and tokens[-1][0] not in _NO_GLUE_PREV:
                         tokens.pop()
+                        start = starts.pop()
                     end = _consume_glued_run(text, end)
-                    tokens.append(("unknown", text[pos:end]))
+                    tokens.append(("unknown", text[start:end]))
+                    starts.append(start)
                     pos = end
                 else:
                     tokens.append((kind, raw))
+                    starts.append(pos)
                     pos = end
             elif kind == "unclosed":
                 prev_ok = (
@@ -214,12 +253,18 @@ def _tokens(text):
                         and not (len(tokens) >= 2 and tokens[-2][0] in ("key", "opaque_key", "assign"))
                     )
                 )
-                if not prev_ok and tokens:
+                if not prev_ok and tokens and tokens[-1][0] not in _NO_GLUE_PREV:
                     tokens.pop()
-                tokens.append(("unclosed", raw))
+                    start = starts.pop()
+                    tokens.append(("unknown", text[start:match.end()]))
+                    starts.append(start)
+                else:
+                    tokens.append(("unclosed", raw))
+                    starts.append(pos)
                 pos = match.end()
             elif kind != "space":
                 tokens.append((kind, raw))
+                starts.append(pos)
                 pos = match.end()
             else:
                 pos = match.end()
@@ -316,15 +361,6 @@ def _clock(text):
         return set(), True
 
 
-_ZONE_ABBREVS = frozenset({
-    "GMT", "EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT",
-    "AST", "ADT", "HST", "HDT", "AKST", "AKDT", "NST", "NDT",
-    "CET", "CEST", "EET", "EEST", "WET", "WEST", "BST", "IST",
-    "JST", "KST", "HKT", "SGT", "PKT", "MSK", "BRT", "ART",
-    "AEST", "AEDT", "ACST", "ACDT", "AWST", "NZST", "NZDT",
-    "SAST", "CAT", "EAT", "WAT", "ICT", "WIB", "WITA", "WIT",
-    "PHT", "CHST", "SST",
-})
 _IANA_AREAS = frozenset({
     "africa", "america", "antarctica", "arctic", "asia", "atlantic",
     "australia", "brazil", "canada", "chile", "etc", "europe",
@@ -421,6 +457,73 @@ def _peel_outer_wrappers(text):
     return text[lo:hi + 1]
 
 
+def _is_empty_wrapper(text):
+    return not text.strip("'\"()[] \t\n\r\f\v.;!?")
+
+
+def _split_glued_segments(text):
+    """Split a glued opaque token at quote, paren, and bracket boundaries in O(n)."""
+    segs = []
+    pos = 0
+    n = len(text)
+    while pos < n:
+        ch = text[pos]
+        if ch in ("(", "["):
+            close = _matching_close(text, pos)
+            if close is not None:
+                segs.append(("wrap", text[pos + 1:close].strip()))
+                pos = close + 1
+            else:
+                segs.append(("unclosed", text[pos + 1:].strip()))
+                break
+        elif ch in ('"', "'"):
+            end = _skip_quoted(text, pos)
+            chunk = text[pos:end]
+            if re.fullmatch(_QUOTED, chunk):
+                segs.append(("quote", chunk))
+                pos = end
+            else:
+                segs.append(("unclosed", text[pos + 1:].strip()))
+                break
+        else:
+            end = pos + 1
+            while end < n and text[end] not in ("(", "[", '"', "'"):
+                end += 1
+            segs.append(("plain", text[pos:end].strip()))
+            pos = end
+    return segs
+
+
+def _is_zone_glued(r, vocabulary_lower, _depth):
+    segs = _split_glued_segments(r)
+    if not segs:
+        return False
+    if len(segs) == 1 and segs[0][0] == "plain":
+        return bool(re.fullmatch(_BAD_ZONE, r, re.I | re.ASCII) or _ZONE_LIKE_OTHER.match(r))
+    saw_zone = False
+    for kind, content in segs:
+        if kind == "quote":
+            inner = _strip_quotes(content)
+            if _is_empty_wrapper(inner):
+                continue
+            if not _is_zone_text(inner, vocabulary_lower, _depth=_depth + 1):
+                return False
+            saw_zone = True
+        elif kind in ("wrap", "unclosed"):
+            if _is_empty_wrapper(content):
+                continue
+            if not _is_zone_text(content, vocabulary_lower, _depth=_depth + 1):
+                return False
+            saw_zone = True
+        else:
+            if not content or all(ch in ".;!?" for ch in content):
+                continue
+            if not _is_zone_text(content, vocabulary_lower, _depth=_depth + 1):
+                return False
+            saw_zone = True
+    return saw_zone
+
+
 def _is_zone_opaque_key(raw, vocabulary_lower=frozenset(), *, _depth=0):
     stripped = raw.strip()
     lhs = _TRAILING_ASSIGN_OPS.sub("", stripped).strip()
@@ -479,34 +582,7 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0):
             idx += 1
             continue
         if k == "unknown":
-            if r.startswith(("(", "[")):
-                close = _matching_close(r, 0)
-                if close is not None:
-                    head = r[1:close].strip()
-                    rest = r[close + 1:].strip()
-                    if not _is_zone_text(head, vocabulary_lower, _depth=_depth + 1):
-                        return False
-                    if rest and not all(ch in ".;!?" for ch in rest):
-                        if not _is_zone_text(rest, vocabulary_lower, _depth=_depth + 1):
-                            return False
-                elif not _is_zone_text(r[1:], vocabulary_lower, _depth=_depth + 1):
-                    return False
-            elif r.startswith(('"', "'")):
-                end = _skip_quoted(r, 0)
-                if end < len(r):
-                    head = r[:end]
-                    rest = r[end:].strip()
-                    if _strip_quotes(head):
-                        if not _is_zone_text(head, vocabulary_lower, _depth=_depth + 1):
-                            return False
-                        if rest and not all(ch in ".;!?" for ch in rest):
-                            if not _is_zone_text(rest, vocabulary_lower, _depth=_depth + 1):
-                                return False
-                    elif not rest or not _is_zone_text(rest, vocabulary_lower, _depth=_depth + 1):
-                        return False
-                elif not _is_zone_text(r[1:], vocabulary_lower, _depth=_depth + 1):
-                    return False
-            elif not (re.fullmatch(_BAD_ZONE, r, re.I | re.ASCII) or _ZONE_LIKE_OTHER.match(r)):
+            if not _is_zone_glued(r, vocabulary_lower, _depth):
                 return False
             saw_zone = True
             idx += 1

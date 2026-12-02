@@ -1493,6 +1493,87 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
         )
 
+    def test_round12_glued_assign_preservation_signed_utc_offsets_and_glued_wrappers(self):
+        # Side-Kick R11 [P1] #1: glued_left on `key` never pops `assign`, refusing assignment-LHS
+        # timestamps consistently across unquoted, quoted, JSON, and `=`/`:`/`:=` operators.
+        for assign_lhs_case in (
+            f"received: {LATER} =via:member_web",
+            f"received: {LATER} :=via:member_web",
+            f"received: {LATER} :via:member_web",
+            f'received: "{LATER}" =via:member_web',
+            f"received: {LATER} =received:{STAMP}",
+            f'{{"received": "{LATER} =via:member_web"}}',
+            f'{{"received": "{LATER} :=via:member_web"}}',
+            f'{{"received": "{LATER} :via:member_web"}}',
+        ):
+            with self.subTest(assign_lhs_case=assign_lhs_case):
+                obs = u7_receipt.recognize(assign_lhs_case, CHANNELS)
+                self.assertEqual(obs, {"coverage": "partial", "channels": [], "instants": [], "invalid": False})
+
+        # Side-Kick R11 [P1] #2 & [P2]: signed/mixed UTC/GMT/Z and TZ-abbrev numeric offsets
+        # tokenize atomically across ASCII and Unicode minus without colon-splitting into keys.
+        for offset_case in (
+            "received: 2026-08-14T02:15:00+00:00 +UTC-05:00",
+            "received: 2026-08-14T02:15:00+00:00 +UTC\u221205:00",
+            f'received: "{STAMP}" +UTC-05:00',
+            f'received: "{STAMP}" +UTC\u221205:00',
+            "received: 2026-08-14T02:15:00+00:00 -05UTC-05:00",
+            "received: 2026-08-14T02:15:00+00:00 \u221205UTC\u221205:00",
+            f"received: {STAMP} EST-05:00",
+            f"received: {STAMP} EST\u221205:00",
+            f"received: {STAMP} / EST-05:00",
+        ):
+            with self.subTest(offset_case=offset_case):
+                obs = u7_receipt.recognize(offset_case, CHANNELS)
+                self.assertEqual(obs, {"coverage": "partial", "channels": [], "instants": [], "invalid": False})
+
+        # Side-Kick R11 [P1] #3: glued_left preserves the popped left zone text and `_is_zone_text`
+        # splits glued quote/paren/bracket wrappers while keeping non-zone wrappers safe.
+        for glued_wrapper_case in (
+            f'received: {STAMP} / -05:00""',
+            f'received: {STAMP} / -05:00"" =via:member_web',
+            f'received: {STAMP} / \u221205:00""',
+            f"received: {STAMP} / -05:00''",
+            f"received: {STAMP} / -05:00[]",
+            f'received: {STAMP} / -05:00("")',
+            f'received: {STAMP} / (-05:00)""',
+            f'{{"received": "{STAMP}, -05:00()"}}',
+            f'{{"received": "{STAMP}, -05:00[]"}}',
+            f'{{"received": "{STAMP}, -05:00\'\'"}}',
+            f'received: {STAMP} UTC: ""-05:00""',
+            f'received: {STAMP} UTC: ""\u221205:00""',
+            f'received: {STAMP} UTC: (-05:00)""',
+        ):
+            with self.subTest(glued_wrapper_case=glued_wrapper_case):
+                obs = u7_receipt.recognize(glued_wrapper_case, CHANNELS)
+                self.assertEqual(obs, {"coverage": "partial", "channels": [], "instants": [], "invalid": False})
+
+        # Safe controls: non-zone wrappers after `/` preserve order invariance and non-zone keys stay intact.
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} / (via)", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f"(via) / received: {STAMP}", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} / (via)""', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'received: "{STAMP}" +UTC-05:00 = member_web', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize("received: 2026-08-14T02:15:00+00:00 +UTC-05:00 = member_web", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} foo"": -05:00', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
