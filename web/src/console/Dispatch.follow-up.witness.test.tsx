@@ -48,7 +48,7 @@ const SERVED: Record<FollowUpState, DispatchFollowUp> = {
 
 /** The dispatch read's other lists, empty. Every lane body below is built
  *  from it, so a list the read gains is one line here. */
-const LANE = { pages: [], assignments: [] }
+const LANE = { pages: [], assignments: [], retired: [] }
 
 const TOLD = /\b(told|tell\w*|pag(e|ed|es|ing)|acknowledg\w*|ack\w*|notif\w*|alert\w*|answer\w*|reach\w*|call(ed)?|sent|contact\w*)\b/i
 

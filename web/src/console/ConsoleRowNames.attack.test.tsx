@@ -81,7 +81,7 @@ function serve(l: Lists) {
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
     const url = String(input)
     if (url.endsWith('/dispatch')) {
-      return Promise.resolve(json({ pages: l.pages, assignments: l.assignments, follow_ups: [] }))
+      return Promise.resolve(json({ pages: l.pages, assignments: l.assignments, follow_ups: [], retired: [] }))
     }
     if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: l.quarantined }))
     if (url.endsWith('/record-requests')) {
