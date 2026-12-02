@@ -376,8 +376,10 @@ class SuppressionMint(_ClockHeld, unittest.TestCase):
                 self.conn.execute("ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
                 self.conn.execute("REVOKE spine_console_reader FROM spine_app")
                 self.conn.execute("GRANT spine_console_reader TO CURRENT_USER")
+                self.conn.execute("GRANT CONNECT ON DATABASE template1 TO PUBLIC")
 
         self.addCleanup(restore_role)
+        self.conn.execute("REVOKE CONNECT ON DATABASE template1 FROM PUBLIC")
         database = self.conn.execute("SELECT current_database()").fetchone()[0]
         enable_fictional_role(self.conn, database=database)
         enable_fictional_role(self.conn, database=database)
@@ -628,7 +630,7 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
              ORDER BY member::regrole::text, admin_option, set_option, inherit_option
         """).fetchall()
 
-    def _non_superuser_owner(self):
+    def _non_superuser_owner(self, *, revoke_template1=True):
         owner_role = "spine_master_sim"
         password = secrets.token_urlsafe(32)
         owner_conn = None
@@ -636,6 +638,8 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
         def cleanup():
             if owner_conn is not None and not owner_conn.closed:
                 owner_conn.close()
+            if revoke_template1:
+                self.admin.execute("GRANT CONNECT ON DATABASE template1 TO PUBLIC")
             self.admin.execute("ALTER TABLE spine.tenants OWNER TO postgres")
             self.admin.execute("ALTER TABLE spine.tenants ENABLE ROW LEVEL SECURITY")
             self.admin.execute("ALTER TABLE spine.tenants FORCE ROW LEVEL SECURITY")
@@ -648,6 +652,8 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
             self.admin.execute(f"DROP ROLE IF EXISTS {owner_role}")
 
         self.addCleanup(cleanup)
+        if revoke_template1:
+            self.admin.execute("REVOKE CONNECT ON DATABASE template1 FROM PUBLIC")
         self.admin.execute(
             sql.SQL(
                 "CREATE ROLE {} LOGIN NOSUPERUSER NOBYPASSRLS CREATEROLE "
@@ -792,6 +798,59 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
             enable_fictional_role(mconn, database=database)
         self.assertFalse(self._app_can_login())
         self.assertEqual(self._rls_flags(), (True, True))
+
+    def test_public_connect_on_template1_refuses_before_enabling_login(self):
+        mconn, _dsn, database = self._non_superuser_owner(revoke_template1=False)
+        with self.assertRaisesRegex(Refused, "template1"):
+            enable_fictional_role(mconn, database=database)
+        self.assertFalse(self._app_can_login())
+        self.assertEqual(self._rls_flags(), (True, True))
+
+    def test_public_connect_on_postgres_refuses_and_revoking_postgres_and_template1_succeeds(self):
+        fictional_db = "fictional_confined_1285"
+        templates = self.admin.execute(
+            "SELECT datname FROM pg_database "
+            "WHERE datistemplate AND NOT datallowconn AND starts_with(datname, 'spine_tmpl_')"
+        ).fetchall()
+        self.assertEqual(len(templates), 1, templates)
+        fconn = None
+
+        def cleanup():
+            if fconn is not None and not fconn.closed:
+                fconn.close()
+            self.admin.execute("GRANT CONNECT ON DATABASE postgres, template1 TO PUBLIC")
+            self.admin.execute("ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
+            self.admin.execute("REVOKE spine_console_reader FROM spine_app")
+            self.admin.execute("GRANT spine_console_reader TO CURRENT_USER")
+            self.admin.execute(
+                sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(fictional_db))
+            )
+
+        self.addCleanup(cleanup)
+        self.admin.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
+                sql.Identifier(fictional_db), sql.Identifier(templates[0][0])
+            )
+        )
+        fconn = psycopg.connect(make_conninfo(db_util.DSN, dbname=fictional_db), autocommit=True)
+        with self.assertRaisesRegex(Refused, r"postgres.*template1"):
+            enable_fictional_role(fconn, database=fictional_db)
+        self.assertFalse(self._app_can_login())
+
+        self.admin.execute("REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC")
+        enable_fictional_role(fconn, database=fictional_db)
+        self.assertTrue(self._app_can_login())
+        self.assertFalse(
+            self.admin.execute("SELECT has_database_privilege('spine_app', 'postgres', 'CONNECT')").fetchone()[0]
+        )
+        self.assertFalse(
+            self.admin.execute("SELECT has_database_privilege('spine_app', 'template1', 'CONNECT')").fetchone()[0]
+        )
+        self.assertTrue(
+            self.admin.execute(
+                "SELECT has_database_privilege('spine_app', %s, 'CONNECT')", (fictional_db,)
+            ).fetchone()[0]
+        )
 
 
 if __name__ == "__main__":
