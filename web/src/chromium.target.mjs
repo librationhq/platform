@@ -12,6 +12,8 @@ export class BrowserDiagnostic extends Error {}
 
 const firstMethod = 'Target.createTarget'
 const deadlineMs = 8000
+const deadlineCeilingMs = 120000
+const deadlineArgument = '--deadline-ms'
 const versionPattern = /(?:Google Chrome(?: for Testing)?|Chrome(?: for Testing)?|Chromium)\s+\d+(?:\.\d+){0,3}/
 
 function cacheEntries(directory) {
@@ -72,7 +74,7 @@ function startupClass(stderr) {
 
 // The headless shell does not apply --force-dark-mode to the media query.
 // Its private CDP pipe also sets the exact CSS viewport without an iframe.
-function chromiumPipe(child, first, elapsed) {
+function chromiumPipe(child, first, elapsed, requestDeadlineMs) {
   const pending = new Map()
   let input = ''
   let stderr = ''
@@ -162,7 +164,7 @@ function chromiumPipe(child, first, elapsed) {
       const category = pipeClosed ? ' (DevTools pipe closed before the process exited)'
         : answered ? '' : ` (${startupClass(stderr)})`
       reject(new BrowserDiagnostic(`Chromium did not answer ${method}${category}.`))
-    }, deadlineMs)
+    }, requestDeadlineMs)
     if (method === 'Browser.close') timer.unref()
     pending.set(id, { resolve, reject, timer })
     child.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0')
@@ -201,7 +203,40 @@ async function removeProfile(directory) {
   }
 }
 
-export async function withChromiumTarget(command, useTarget) {
+// What the entry refuses, each under its own condition, and the sentence its one JSON line carries.
+export const probeRefusals = Object.freeze({
+  'unknown-argument': `The startup probe takes no argument other than ${deadlineArgument}=N.`,
+  'repeated-argument': `The startup probe takes ${deadlineArgument}=N once at most.`,
+  'invalid-deadline': 'A first-reply deadline is a whole number of milliseconds from 1 to 120000, in plain decimal digits.',
+})
+
+// One judgment of a passed deadline, used by the entry for its argument and by withChromiumTarget for its option:
+// plain decimal digits without a leading zero, 1 to 120000. Node turns a timer past 2^31 - 1 ms into 1 ms, so no
+// value reaches setTimeout without it. Returns the deadline in ms, or null when it is refused.
+function passedDeadline(text) {
+  if (typeof text !== 'string' || !/^[1-9][0-9]*$/.test(text)) return null
+  const value = Number(text)
+  return value <= deadlineCeilingMs ? value : null
+}
+
+// The entry's arguments: none, or --deadline-ms=N once. Returns { options } or { refusal }.
+function probeArguments(argv) {
+  const prefix = `${deadlineArgument}=`
+  if (argv.some(argument => argument !== deadlineArgument && !argument.startsWith(prefix))) {
+    return { refusal: 'unknown-argument' }
+  }
+  if (argv.length > 1) return { refusal: 'repeated-argument' }
+  if (argv.length === 0) return { options: {} }
+  const passed = passedDeadline(argv[0].slice(prefix.length))
+  return passed === null ? { refusal: 'invalid-deadline' } : { options: { deadlineMs: passed } }
+}
+
+// options.deadlineMs: the deadline of every request of this session, the first included; the module's 8000 ms
+// when it is not given. A value the judgment above refuses is refused before anything is made or started.
+export async function withChromiumTarget(command, useTarget, { deadlineMs: passed } = {}) {
+  const requestDeadlineMs = passed === undefined ? deadlineMs
+    : typeof passed === 'number' ? passedDeadline(String(passed)) : null
+  if (requestDeadlineMs === null) throw new RangeError(probeRefusals['invalid-deadline'])
   const directory = await mkdtemp(join(tmpdir(), 'libration-wcag-'))
   let child
   let shutdown
@@ -217,7 +252,7 @@ export async function withChromiumTarget(command, useTarget) {
   const first = { spawnMs: null, requestSentMs: null, firstReplyMs: null, replyPipeClosedMs: null,
     observing: replyPipe.beforeOutcome, replyPipe }
   const snapshot = outcome => ({
-    method: firstMethod, deadlineMs, outcome, elapsedMs: elapsed(),
+    method: firstMethod, deadlineMs: requestDeadlineMs, outcome, elapsedMs: elapsed(),
     spawnMs: first.spawnMs, requestSentMs: first.requestSentMs, firstReplyMs: first.firstReplyMs,
     replyPipeClosedMs: first.replyPipeClosedMs, deadlineExpired: Boolean(first.deadlineExpired),
     exitCode: child?.exitCode ?? null, signal: child?.signalCode ?? null, replyPipe,
@@ -235,7 +270,7 @@ export async function withChromiumTarget(command, useTarget) {
     })
     const closed = new Promise(resolve => child.once('close', () => resolve(true)))
     child.once('spawn', () => { first.spawnMs = elapsed() })
-    const send = chromiumPipe(child, first, elapsed)
+    const send = chromiumPipe(child, first, elapsed, requestDeadlineMs)
     shutdown = () => closeChromium(child, closed, send)
     const response = await send(firstMethod, { url: 'about:blank' })
     if (typeof response?.targetId !== 'string' || !response.targetId) {
@@ -278,13 +313,20 @@ export async function withChromiumTarget(command, useTarget) {
 
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const browser = findChromium()
-  if (!browser.command) {
+  // The arguments are judged before anything else: a refusal starts no browser, not even its version probe.
+  const asked = probeArguments(process.argv.slice(2))
+  const browser = asked.refusal ? null : findChromium()
+  if (asked.refusal) {
+    process.stdout.write(JSON.stringify({ outcome: 'arguments-refused', refusal: asked.refusal,
+      reason: probeRefusals[asked.refusal] }) + '\n')
+    process.exitCode = 2
+  } else if (!browser.command) {
     process.stdout.write(JSON.stringify({ outcome: 'browser-unavailable' }) + '\n')
     process.exitCode = 3
   } else {
     try {
-      const startup = await withChromiumTarget(browser.command, (_directory, _send, _target, record) => record)
+      const startup = await withChromiumTarget(browser.command, (_directory, _send, _target, record) => record,
+        asked.options)
       process.stdout.write(JSON.stringify({ browser: browser.version, startup, cleanup: 'complete' }) + '\n')
     } catch (error) {
       process.stdout.write(JSON.stringify({ browser: browser.version, startup: error.startup ?? null,
