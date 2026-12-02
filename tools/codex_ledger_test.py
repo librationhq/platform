@@ -8,14 +8,15 @@ GitHub that answers GET only. No test reads the real repository or the network. 
   Settings     a user's, the machine's or the clone's setting, attribute, replaced or forged history moves a fate
   NoFetch      the tool fetches anything at all (so a walled object could arrive)
   Successors   a word that is absent, negated or about something else; a retired pull request as a successor; CI
-  Walls        a walled path read, fetched or named
-  NoRetirement a retirement proposed, or a docket kept: that is a separate change
+  Walls        a walled path read, fetched or named; a protected path that escapes the docket
+  Words        a file a pin of his words reads, or any proposed retirement, off the docket
   Output       injected Markdown; counts by hand; the wall clock; the order of the rows
+  Retire       a retirement proposed without its ground, or beside a hidden path
   Pages        a pull request dropped or listed twice while the pages move
   Faults       one pull request's error, missing value or moving head stops or changes another
   Transport    anything but a GET
 """
-import json, os, re, struct, subprocess, sys, tempfile, unittest, urllib.parse
+import json, os, struct, subprocess, sys, tempfile, unittest, urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -297,7 +298,8 @@ class Proof(LedgerCase):
                 ("the merge dropped main's change", theirs, refused),
                 ("no commit of its own", land(root, {"README.md": b"moved\n"}), root)):
             with self.subTest(name):
-                self.assertEqual(self.fates(main, {name: head})[name], "needs a successor")
+                self.assertEqual(self.fates(main, {name: head})[name],
+                                 "retire (proposed)" if name == "no commit of its own" else "needs a successor")
         self.assertEqual(self.fates(squashed, {"landed": merged})["landed"], "on main")
         wrote = self.repo.commit(theirs, {"tools/a.py": b"a = 29\n"}, parents=[feature, theirs])  # a merge's own words
         for name, a, fate in (("landed", b"a = 29\n", "on main"), ("not landed", b"a = 9\n", "needs a successor")):
@@ -376,6 +378,7 @@ class Proof(LedgerCase):
         self.assertEqual([rows[n]["fate"] for n in (41, 42)], ["not checkable here"] * 2)
         self.assertEqual(rows[41]["evidence"], ["its head commit is not in the clone"])
         self.assertEqual(rows[42]["evidence"], ["no merge base with main"])
+        self.assertTrue(rows[41]["docket"] and rows[42]["docket"])
 
 
 class Settings(LedgerCase):
@@ -636,7 +639,7 @@ class Successors(LedgerCase):
 
 class Walls(LedgerCase):
     def test_walled_paths_are_never_opened_fetched_or_named(self):
-        """A change to the founder's own paths (any letter case, any depth) is not checkable here, its
+        """A change to the founder's own paths (any letter case, any depth) is not checkable here, docketed, its
         objects never read or asked for, its names never written; a change ONLY there is not "on main"."""
         walled = {"sheets/zz-hidden-sheet.md": b"fictional sheet\n",
                   "Exchange/Founder-Lane/zz-hidden-lane.md": b"fictional lane\n",
@@ -656,40 +659,117 @@ class Walls(LedgerCase):
         rows = self.run_ledger(main)
         for n in (61, 62):
             self.assertEqual(rows[n]["fate"], "not checkable here")
+            self.assertTrue(rows[n]["docket"])
             self.assertEqual(rows[n]["walled_paths"], 3)
+        self.assertIn("the founder's own paths (not named) (3)", rows[61]["docket_reasons"])
         touched = self.land(self.root, {"sheets/zz-hidden-two.md": b"fictional\n", "tools/a.py": b"a = 7\n"})
         self.gh.add_pull(63, self.land(touched, {"sheets/zz-hidden-two.md": None}), "codex/touched-then-undone")
         row = self.run_ledger(main)[63]
-        self.assertEqual((row["fate"], row["walled_paths"]), ("not checkable here", 1))
+        self.assertEqual((row["fate"], row["walled_paths"], row["docket"]), ("not checkable here", 1, True))
         text = self.md + json.dumps(self.data)
         self.assertNotIn("zz-hidden", text)
         asked = " ".join(self.gh.calls)
         self.assertFalse([o for o in secret if o in asked])
 
-class NoRetirement(LedgerCase):
-    def test_no_retirement_is_proposed_and_no_docket_is_kept(self):
-        """Retirement, and the founder's docket that goes with it, are a separate change: on every ground that change
-        weighs, this ledger proposes nothing, reads no issue, and says so."""
+    def test_protected_paths_are_docketed_from_mains_own_files(self):
+        """Every path main's map walls or floors, PRODUCT_RULINGS.md names, or the road folds onto a wall is
+        docketed; a plain tool is not; and a rule main's map gains is followed, so nothing is hand-listed."""
+        cases = {71: {"PRODUCT_RULINGS.md": RULINGS + b"more\n"},                       # WALL-WORDS
+                 72: {"packages/spine/tests/test_appeals.py": b"x = 1\n"},               # FLOOR
+                 73: {"road/helper.py": b"x = 1\n"},                                     # WALL-RULE
+                 74: {"ROAD/helper.py": b"x = 1\n"},                                     # a twin of road/
+                 75: {"packages/spine/tests/test_zebra.py": b"x = 1\n"},                 # kept by a ruling
+                 76: {"packages/spine/route/apply.py": b"x = 1\n"},                      # named by a ruling
+                 79: {"packages/spine/tests/Test_Zebra.py": b"x = 1\n"},                # the same, in other case
+                 77: {"tools/plain.py": b"x = 1\n"},                                     # no wall
+                 78: {"notes/words.md": b"x = 1\n"}}                                     # walled only by main's map
+        for n, files in cases.items():
+            self.gh.add_pull(n, self.land(self.root, files), f"codex/p{n}")
+        rows = self.run_ledger(self.root)
+        self.assertEqual({n for n in cases if rows[n]["docket"]}, {71, 72, 73, 74, 75, 76, 79})
+        self.assertEqual(rows[71]["docket_reasons"], ["WALL-WORDS (1)"])
+        self.assertEqual(rows[72]["docket_reasons"], ["FLOOR (1)"])
+        self.assertEqual(rows[75]["docket_reasons"], ["named by PRODUCT_RULINGS.md (test_zebra.py) (1)"])
+        self.assertEqual(self.data["docket"], 7)
+        grown = (TREE / "road" / "path_map.toml").read_text().replace(
+            '  { glob = "PRODUCT_RULINGS.md", class = "WALL-WORDS" },',
+            '  { glob = "PRODUCT_RULINGS.md", class = "WALL-WORDS" },\n  { glob = "notes/words.md", class = "WALL-WORDS" },')
+        main = self.land(self.root, {"road/path_map.toml": grown.encode()})
+        rows = self.run_ledger(main)
+        self.assertEqual(rows[78]["docket_reasons"], ["WALL-WORDS (1)"])
+        self.assertFalse(rows[77]["docket"])
+
+
+class Words(LedgerCase):
+    """Round 1, finding 1: a pin of his words (WALL-WORDS at main) reads files outside its class: a folder of
+    them, a module it imports, a file it names. Each is docketed, under any fate, with the pin and the spelling
+    named; and every proposed retirement goes to the docket."""
+    PIN = "packages/spine/tests/test_prompts.py"
+
+    def setUp(self):
+        super().setUp()
+        pin = (b"import importlib, os, pathlib\nREPO = pathlib.Path(__file__).resolve().parents[3]\n"
+               b"SHEETS = REPO / \"docs\" / \"words\"\nBOOK = REPO / 'notes' / 'ruled.md'\n"
+               b"SEATED = REPO / \"notes/seated.md\"\nSRC = REPO.joinpath(\"web\", \"src\")  # a root it does not read\n"
+               b"PANEL = SRC / \"console/Panel.tsx\"\n"
+               b"from packages.spine.understand import prompts as P  # noqa: E402\n"
+               b"from packages.spine.notify.templates import (\n    NOTICE,\n)\nSTORE = \"lines.json\"\n"
+               b"HIDDEN = importlib.import_module(\"packages.spine.\" + \"hidden\")  # a spelling not read\n"
+               b"NAME = \"kept\" + \".md\"\nKEPT = os.path.join(REPO, \"notes\", NAME)  # nor this one\n")
+        self.base = self.land(self.root, {self.PIN: pin})
+        self.main = self.land(self.base, {"README.md": b"main moved on\n"})
+
+    def rows(self, cases, **pull):
+        for n, path in cases.items():
+            self.gh.add_pull(n, self.land(self.base, {path: f"x = {n}\n".encode()}), f"codex/w{n}", **pull)
+        return self.run_ledger(self.main)
+
+    def test_what_a_word_pin_reads_is_docketed_under_any_fate(self):
+        """Each spelling the tool reads, pinned with its name in the docket reason."""
+        parts, one, imported, quoted = ("a path built from string parts", "a path written as one string",
+                                        "a module it imports", "a file name it quotes")
+        cases = {151: ("docs/words/one.md", parts), 152: ("notes/ruled.md", parts),
+                 158: ("notes/seated.md", one), 159: ("web/src/console/Panel.tsx", one),  # joined to a root
+                 153: ("packages/spine/understand/prompts.py", imported),
+                 154: ("packages/spine/notify/templates.py", imported), 155: ("tools/lines.json", quoted)}
+        rows = self.rows({n: path for n, (path, _how) in cases.items()} | {156: "docs/other.md",
+                                                                           157: "packages/spine/understand/other.py"})
+        for n, (path, how) in cases.items():
+            with self.subTest(path):
+                self.assertEqual(rows[n]["fate"], "needs a successor")
+                self.assertEqual(rows[n]["docket_reasons"], [f"read by a word pin ({self.PIN}: {how}) (1)"])
+        self.assertEqual([rows[n]["docket"] for n in (156, 157)], [False, False])
+
+    def test_a_read_in_another_spelling_is_not_claimed(self):
+        """The tool's claim is what it reads, and says so: a read through importlib, or os.path.join over a variable,
+        is not seen. Under a fate that is no retirement it is not claimed as docketed; the ledger names the
+        spellings it reads and says that any other is caught only by the retirement rule. (Widen the reading, and
+        this test, the docstring and the ledger's words change together.)"""
+        rows = self.rows({171: "packages/spine/hidden.py", 172: "notes/kept.md"})
+        for n in (171, 172):
+            self.assertEqual((rows[n]["fate"], rows[n]["docket"], rows[n]["docket_reasons"]),
+                             ("needs a successor", False, []))
+        said = ("Word pins are read in four spellings: a path built from string parts, a path written as one "
+                "string, a module it imports, a file name it quotes. A read in any other spelling is not seen; "
+                "only the retirement rule catches it (every proposed retirement is on the docket).")
+        self.assertEqual(self.data["pin_reading"], said)
+        self.assertIn(L.md(said, 2000), self.md)
+
+    def test_every_proposed_retirement_goes_to_the_docket(self):
+        """When unsure, the docket, and a path's class cannot say where his rulings are kept: every one."""
         self.gh.issues[7] = {"state": "closed"}
-        grounds = {301: ("Throwaway probe", {"tools/run.sh": b"echo 301\n"}), 302: ("No change", None),
-                   303: ("Paths gone", {"tools/a.py": b"a = 303\n"}), 304: ("Issues closed", {"tools/run.sh": b"echo 304\n"}),
-                   305: ("His rulings", {"PRODUCT_RULINGS.md": RULINGS + b"more\n"}),
-                   306: ("Walled", {"sheets/zz-hidden.md": b"fictional\n"})}
-        for n, (title, files) in grounds.items():
-            self.gh.add_pull(n, self.land(self.root, files) if files else self.root, f"codex/g{n}", title=title,
-                             body="For #7.")
-        rows = self.run_ledger(self.land(self.root, {"tools/a.py": None, "README.md": b"main moved on\n"}))
-        self.assertEqual({n: rows[n]["fate"] for n in grounds},
-                         {**{n: "needs a successor" for n in range(301, 306)}, 306: "not checkable here"})
-        self.assertIn("it has no change of its own to prove on main", rows[302]["evidence"])
-        self.assertEqual(list(self.data["counts"]), ["on main", "in flight", "needs a successor", "not checkable here"])
-        self.assertEqual({k for r in self.data["rows"] for k in r} & {"docket", "docket_reasons", "retire_reasons"}, set())
-        self.assertEqual(set(self.data) & {"docket", "pin_reading"}, set())
-        self.assertNotIn("ocket", self.md)
-        self.assertNotIn("retire (proposed)", self.md + json.dumps(self.data))
-        self.assertIn("retirement is a separate change", self.md)
-        self.assertFalse([c for c in self.gh.calls if re.search(r"/issues/\d+$", c)])
-        self.assertIn("RETIREMENT is a separate change", L.__doc__)
+        cases = {161: "packages/spine/tests/test_hidden_ruling.py", 162: "packages/spine/route/apply_more.py",
+                 163: "web/src/Other.tsx", 164: "tools/plain.py", 165: "docs/other.md", 166: "tools/notes.md",
+                 167: "specs/rulings.json"}
+        rows = self.rows(cases, body="For #7.")
+        # No class is free (#1214's three rounds): his rulings are kept in product files, in prose (FORKS.md, and
+        # all of specs/), in a tool folder's documents, and in a tool's code (crucible/check_census.py, round 3).
+        # 164: a tool's code too goes to his docket; whether it may ever leave it is his to widen.
+        for n, docket in ((161, True), (162, True), (163, True), (164, True), (165, True), (166, True), (167, True)):
+            with self.subTest(cases[n]):
+                self.assertEqual((rows[n]["fate"], rows[n]["docket"]), ("retire (proposed)", docket))
+        for n in (161, 164, 165):
+            self.assertIn("a proposed retirement: every one is his to see (1)", rows[n]["docket_reasons"])
 
 
 class Output(LedgerCase):
@@ -702,13 +782,13 @@ class Output(LedgerCase):
         rows = self.run_ledger(self.root)
         self.assertEqual(rows[81]["title"], title)
         row = next(line for line in self.md.splitlines() if line.startswith("| #81 "))
-        self.assertEqual(row.count("|"), 9)
+        self.assertEqual(row.count("|"), 10)
         for raw in ("<img", "<b>", "**", "](", "[link", "@someone", "#563", "GH-563", "`", "www.example", "\u202e", "https:"):
             self.assertNotIn(raw, row)
         self.assertFalse([line for line in self.md.splitlines() if line.startswith("next line")])
 
     def test_counts_are_generated_and_stamped_with_the_time_passed_in(self):
-        """Counts are tallied from the rows; main's commit and the read time passed in are
+        """Counts and the docket count are tallied from the rows; main's commit and the read time passed in are
         the stamp; the age is the read time's, not the machine's clock."""
         self.gh.add_pull(85, self.land(self.root, {"tools/a.py": b"a = 9\n"}), "codex/one")
         self.gh.add_pull(86, self.land(self.root, {"tools/a.py": b"a = 8\n"}), "codex/two")
@@ -718,10 +798,12 @@ class Output(LedgerCase):
         rows = self.run_ledger(main, read_at="2030-01-01T00:00:00Z")
         self.assertEqual(set(rows), {85, 86, 87})
         self.assertEqual(self.data["counts"], {"on main": 1, "in flight": 0, "needs a successor": 2,
-                                               "not checkable here": 0})
-        self.assertEqual((self.data["main"], self.data["read_at"]), (main, "2030-01-01T00:00:00Z"))
+                                               "retire (proposed)": 0, "not checkable here": 0})
+        self.assertEqual((self.data["main"], self.data["read_at"], self.data["docket"]),
+                         (main, "2030-01-01T00:00:00Z", 1))
         self.assertEqual(rows[85]["age_days"], 1136)
-        self.assertIn("Counts: on main 1, in flight 0, needs a successor 2, not checkable here 0; total 3.", self.md)
+        self.assertIn("Counts: on main 1, in flight 0, needs a successor 2, retire (proposed) 0, not checkable here 0; "
+                      "total 3. Docket: 1.", self.md)
         self.run_ledger(main, read_at="2026-11-22T12:00:00+00:00")
         self.assertEqual(self.data["rows"][0]["age_days"], 1)
 
@@ -748,7 +830,7 @@ class Output(LedgerCase):
                 self.run_ledger(self.root, read_at=bad)
 
     def test_rows_are_ordered_by_fate_then_journey_work_then_number(self):
-        """Journey work is known by its title, its branch or a path, and comes first in its fate."""
+        """The P3 note: journey work is known by its title, its branch or a path, and comes first in its fate."""
         for n, ref, title, path in ((131, "codex/plain", "Plain", "tools/a.py"),
                                     (132, "codex/Journey-2", "Branch", "tools/a.py"),
                                     (133, "codex/title", "The second journey", "tools/a.py"),
@@ -756,7 +838,7 @@ class Output(LedgerCase):
                                     (135, "codex/fixture", "Fixture: a probe", "tools/a.py")):
             self.gh.add_pull(n, self.land(self.root, {path: f"n = {n}\n".encode()}), ref, title=title)
         self.run_ledger(self.root)
-        self.assertEqual([r["number"] for r in self.data["rows"]], [132, 133, 134, 131, 135])
+        self.assertEqual([r["number"] for r in self.data["rows"]], [135, 132, 133, 134, 131])
         self.assertEqual([r["number"] for r in self.data["rows"] if r["journey"]], [132, 133, 134])
 
     def test_mergeable_is_asked_once_more_when_github_has_not_computed_it(self):
@@ -764,10 +846,59 @@ class Output(LedgerCase):
         when GitHub still has no answer."""
         self.gh.add_pull(95, self.root, "codex/later")
         self.gh.add_pull(96, self.root, "codex/never")
-        self.gh.mergeable_later = {95: [None, False], 96: [None]}
+        self.gh.mergeable_later = {95: [None, False], 96: [None]}  # no change of its own: proposed for retirement
         rows = self.run_ledger(self.root)
         self.assertEqual((rows[95]["mergeable"], rows[96]["mergeable"]), ("no", "unknown"))
         self.assertRegex(self.md, r"\| #95 \|.*\| ready \| no \| 10 \|")
+
+
+class Retire(LedgerCase):
+    def test_retire_is_proposed_only_on_its_ground(self):
+        """Proposed for a throwaway or fixture title, for paths all gone from main, or for named issues all
+        closed, each with its evidence; one open issue, or a pull request named, keeps it off."""
+        a = self.land(self.root, {"tools/a.py": b"a = 10\n"})
+        self.gh.add_pull(101, a, "codex/x", title="Throwaway probe")
+        self.gh.add_pull(102, self.land(self.root, {"tools/a.py": b"a = 11\n"}), "codex/y")
+        self.gh.add_pull(103, self.land(self.root, {"tools/run.sh": b"echo 12\n"}), "codex/z",
+                         body="For #7 and #8; see https://github.com/librationhq/platform/issues/9")
+        self.gh.add_pull(104, self.land(self.root, {"tools/run.sh": b"echo 13\n"}), "codex/w", body="For #7 and #10.")
+        self.gh.add_pull(105, self.land(self.root, {"tools/run.sh": b"echo 14\n"}), "codex/v", body="After #11.")
+        self.gh.add_pull(106, self.land(self.root, {"tools/new_tool.py": b"x = 15\n"}), "codex/u")  # added: never "gone"
+        self.gh.issues.update({7: {"state": "closed"}, 8: {"state": "closed"}, 9: {"state": "closed"},
+                               10: {"state": "open"}, 11: {"state": "closed", "pull_request": {}}})
+        for n, title in ((108, "Fictional fixtures for the intake journey"), (109, "Pin the fixture clock in the console tests"),
+                         (110, "Fix the fixture loader's clock")):
+            self.gh.add_pull(n, self.land(self.root, {"tools/run.sh": f"echo {n}\n".encode()}), f"codex/t{n}", title=title)
+        for n, title in ((111, "Fixture: probe the runner"), (112, "[fixture] a branch for the stand-in"),
+                         (113, "Throw-away check of the queue")):
+            self.gh.add_pull(n, self.land(self.root, {"tools/run.sh": f"echo {n}\n".encode()}), f"codex/t{n}", title=title)
+        self.gh.add_pull(114, self.land(self.root, {"tools/run.sh": b"echo 114\n"}), "codex/journey-4-probe",
+                         title="Fixture: the journey 4 probe")
+        self.gh.add_pull(115, self.land(self.root, {"tools/run.sh": b"echo 115\n"}), "codex/t115",
+                         title="Remove the throwaway cache from the appeal path")
+        main = self.land(self.root, {"tools/a.py": None})
+        rows = self.run_ledger(main)
+        self.assertEqual((rows[114]["fate"], rows[114]["retire_reasons"]), ("needs a successor", []))
+        self.assertIn("journey work is never proposed for retirement (its ground: the title says fixture)",
+                      rows[114]["evidence"])
+        self.assertEqual((rows[115]["fate"], rows[115]["retire_reasons"]), ("needs a successor", []))
+        self.assertEqual([rows[n]["fate"] for n in (108, 109, 110)], ["needs a successor"] * 3)
+        self.assertEqual([rows[n]["fate"] for n in (111, 112, 113)], ["retire (proposed)"] * 3)
+        self.assertEqual(rows[101]["fate"], "retire (proposed)")
+        self.assertEqual(rows[101]["retire_reasons"][0], "the title says throwaway")
+        self.assertEqual(rows[102]["retire_reasons"], ["every path it changes is gone from main: tools/a.py"])
+        self.assertEqual(rows[103]["retire_reasons"], ["every issue it names is closed: #7, #8, #9"])
+        self.assertEqual([rows[n]["fate"] for n in (104, 105, 106)], ["needs a successor"] * 3)
+
+    def test_nothing_is_proposed_beside_a_hidden_path(self):
+        """P2-7: where a walled path is hidden, "every path is gone" would be said of the others alone."""
+        base = self.land(self.root, {"sheets/zz-hidden.md": b"fictional\n"})
+        head = self.land(base, {"sheets/zz-hidden.md": b"fictional, changed\n", "tools/a.py": b"a = 12\n"})
+        self.gh.add_pull(107, head, "codex/hidden", title="Throwaway probe", body="For #7.")
+        self.gh.issues[7] = {"state": "closed"}
+        row = self.run_ledger(self.land(base, {"tools/a.py": None}))[107]
+        self.assertEqual((row["fate"], row["retire_reasons"], row["docket"]), ("not checkable here", [], True))
+        self.assertNotIn("retire:", self.md)
 
 
 class Pages(LedgerCase):
@@ -837,7 +968,7 @@ class Faults(LedgerCase):
         self.gh.add_pull(205, self.land(self.root, {"tools/a.py": b"a = 2\n", "README.md": b"victim\n"}), "codex/victim",
                          body="For #7.")
         self.victim = self.gh.pulls[-1]
-        self.others = {201: "on main", 202: "in flight", 203: "needs a successor", 204: "needs a successor"}
+        self.others = {201: "on main", 202: "in flight", 203: "retire (proposed)", 204: "needs a successor"}
 
     def check(self, victim="not checkable here"):
         rows = self.run_ledger(self.main)
@@ -853,23 +984,23 @@ class Faults(LedgerCase):
                              ("no state", {**self.victim, "state": None})):
             with self.subTest(what):
                 self.gh.instead = {"pulls/205": answer}
-                self.check()
+                self.assertTrue(self.check()["docket"])
                 self.assertNotIn("zz-home", self.md + json.dumps(self.data))
 
     def test_an_error_nobody_foresaw_is_its_own_row(self):
         """An error of any kind while one pull request is judged: only its row is "not checkable here"."""
-        real, victim = L.prove, self.victim["head"]["sha"]
+        real = L.named_issues
 
-        def proving(git, walls, main, head):
-            if head == victim:
+        def named(repo, number, text):
+            if number == 205:
                 raise KeyError("fictional fault")
-            return real(git, walls, main, head)
-        with mock.patch.object(L, "prove", proving):
+            return real(repo, number, text)
+        with mock.patch.object(L, "named_issues", named):
             self.assertEqual(self.check()["evidence"], ["it could not be judged here (KeyError)"])
 
     def test_a_head_git_cannot_read_is_its_own_row(self):
         self.repo.drop(self.repo.oid(f"{self.victim['head']['sha']}^{{tree}}"))
-        self.check()
+        self.assertTrue(self.check()["docket"])
         self.assertNotIn(str(self.dir), self.md + json.dumps(self.data))
 
     def test_missing_values_in_the_list_stop_nothing(self):
@@ -923,6 +1054,9 @@ class Faults(LedgerCase):
                                RuntimeError("fictional outage")}
             self.check("needs a successor")
             self.assertEqual({r["number"]: r for r in self.data["rows"]}[202]["successors"][0]["ci"], "unknown")
+        with self.subTest("an issue"):
+            self.gh.instead = {"issues/7": RuntimeError("fictional outage")}
+            self.assertEqual(self.check("needs a successor")["retire_reasons"], [])
 
     def test_no_list_is_no_ledger(self):
         self.gh.instead = {"pulls": RuntimeError("fictional outage")}

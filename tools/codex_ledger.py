@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/codex_ledger.py: one fate for each open pull request of the retired Codex sessions, with its proof.
+"""tools/codex_ledger.py: one proposed fate for each open pull request of the retired Codex sessions.
 
     python3 tools/codex_ledger.py --clone DIR --main SHA --read-at 2026-12-01T12:00:00Z \\
         --out-md ledger.md --out-json ledger.json [--gh gh] [--repo librationhq/platform]
@@ -16,18 +16,19 @@ THE FATES (one each; the first that holds):
   not checkable here  the pull request touches a path the map classes as the founder's own (WALL-FOUNDER: his
                       sheets, his lanes, dossiers, answer files, `.env*`), in any letter case; or something needed
                       to judge it could not be read; or GitHub's last answer for it is not what was judged.
-                      A walled path is never opened, fetched or named: it is only counted.
+                      A walled path is never opened, fetched or named: it is only counted, and nothing is proposed
+                      beside it.
   on main             proven, by the rule below, at every path the pull request touches, and at one path or more.
   in flight           an OPEN pull request that is not itself a retired `codex/` one names it, in its body or a
                       comment: "supersedes", "carries", "replaces", "closes", "folds" or "successor to/of/for",
                       then the reference (or a list that holds it) with only linking words between, and no negation
                       or condition earlier in the clause; quoted lines do not count. That pull request is read again
                       before it counts. A successor, open or merged, is no proof of "on main".
-  needs a successor   everything else (its evidence says why it is not proven; a pull request with no change of its
-                      own says so); journey work is listed first.
-
-RETIREMENT is a separate change: this ledger proposes no retirement and keeps no docket of the founder's. Every
-pull request not proven on main, not in flight and not walled is listed as needing a successor, with its evidence.
+  retire (proposed)   the title begins with throwaway or fixture; or it has no change of its own (nothing to
+                      carry); or every path it touches existed before it and is gone from main; or it names issues and
+                      every one is closed. Proposed only, with its evidence; journey work is never proposed for
+                      retirement (it needs a successor, and the ground is said).
+  needs a successor   everything else; journey work is listed first.
 
 THE RULE OF "ON MAIN". The paths a pull request touches are those where its head differs from ANY merge base with
 main, and those where any commit the head has and main has not differs from its parent (for a merge commit: from
@@ -51,12 +52,31 @@ FETCH: none. No git command here talks to a remote, and the API is never asked f
 so no walled object can arrive through this tool. A head the clone lacks is "not checkable here": whoever runs it
 fetches the heads first, with a filter that brings no blob.
 
+THE DOCKET FLAG (on top of any fate): the pull request touches a path the repository treats as protected, read from
+main and never listed here: a class of `road/path_map.toml` that is a wall (WALL-*), a floor (FLOOR-*, FLOOR) or
+asks for the founder or an approver (main's `road/tier.py` judges each path, letter case and Unicode folding
+included); a file one of his word pins reads, as the pin spells it (below); a file `PRODUCT_RULINGS.md` names (a
+`kept by` test or a path in backticks, matched by its trailing name, in any letter case); or its paths could not be
+read (a wall applies when unsure). And EVERY proposed retirement is on the docket: no class of path is free
+(`FREE` is empty), because his rulings and words are kept in every kind of file: product code, tests behind a
+ruling's "(+N more)", prose (FORKS.md), and a tool's own code (crucible/check_census.py). Whether a retirement that
+touches only some class may ever leave his docket is the founder's to widen, by naming the class in `FREE`.
+
+WHAT A WORD PIN READS: the pins are the Python files main's map classes WALL-WORDS, and each pin's text is read,
+never run, in four spellings only: a path built from string parts (`REPO / "web" / "src"`), a path written as one
+string (`REPO / "notes/seated.md"`), a module it imports (`from packages.spine.understand import prompts`: that
+module's file or its package's `__init__.py`), and a file name it quotes (`"CaseRoom.tsx"`). A path matches where
+the pin's folders or names appear whole within it, so a path joined to any root is found. A read in any other
+spelling (`importlib`, `os.path.join` or `read_text` over a variable, a glob over a folder built that way) is NOT
+seen: such a file is on the docket only when it is retired (every retirement is), and under any other fate it is
+not.
+
 MAIN is the clone's `refs/remotes/origin/main` or an ancestor of it, or the tool refuses (nothing is fetched to
 check): main's road/tier.py and road/attack_status.py run in this process.
 
 A FAULT IS ONE ROW'S. A pull request that cannot be read, or that moves while the ledger is read, is "not checkable
-here" and changes no other row. A source that could not be read for a successor (comments, checks) is listed
-under "Not read"; where comments are missing, a row that found no successor says one may be missing. The
+here" and changes no other row. A source that could not be read for a successor (comments, checks) or an issue is
+listed under "Not read"; where comments are missing, a row that found no successor says one may be missing. The
 list of pull requests itself must be read whole, or there is no ledger.
 
 OTHER COLUMNS. A successor's `attack` is the newest status that main's `road/attack_status.py` counts for that
@@ -64,28 +84,36 @@ commit, by main's `road/attack_identity.toml`; its CI is the check runs and the 
 approval's. `mergeable` is GitHub's answer at the last read: it says null while it computes it, and the first read
 sets it to work, so "unknown" means it still had none.
 
-OUTPUT: a Markdown ledger and a JSON file holding the same rows, with counts per fate, stamped
+OUTPUT: a Markdown ledger and a JSON file holding the same rows, with counts per fate and the docket count, stamped
 with main's commit and the read time passed in (the logic never reads the wall clock). The output depends on what
 GitHub answers, the commits and that time alone. Titles, bodies, branch and path names are an author's text: in the
 Markdown each is escaped character by character, in the JSON it is data; none is executed or followed. (Main's own
 road/tier.py and road/attack_status.py ARE run, from main's commit; nothing of a pull request is.)
 
 Standard library only; Python 3.12 or later."""
-import argparse, concurrent.futures, datetime, json, os, re, string, subprocess, sys, tempfile, types
+import argparse, concurrent.futures, datetime, itertools, json, os, re, string, subprocess, sys, tempfile, types
 import unicodedata
-from collections import namedtuple
+from collections import Counter, namedtuple
 
-FATES = ("on main", "in flight", "needs a successor", "not checkable here")
-ORDER = {f: i for i, f in enumerate(("not checkable here", "on main", "in flight", "needs a successor"))}
+FATES = ("on main", "in flight", "needs a successor", "retire (proposed)", "not checkable here")
+ORDER = {f: i for i, f in enumerate(("not checkable here", "on main", "in flight", "retire (proposed)",
+                                     "needs a successor"))}
 PREFIX = "codex/"
 WORD = re.compile(r"\b(?:supersedes|carries|replaces|closes|folds|successor(?=\W+(?:to|of|for)\b))\b", re.IGNORECASE)
 LINK = r"(?:[\s`*_,:&\[\]]|\b(?:to|of|for|in|into|the|work|and|forward|pull|requests?|prs?)\b)*"
 BLOCK = re.compile(r"\b(?:no|not|never|neither|nor|without|cannot|whether|if|unless|until|may|might|could|should|would|"
                    r"needs?|needed|lacks?|awaits?|wants?)\b|n['\u2019]t\b", re.IGNORECASE)
+THROWAWAY = re.compile(r"^\W*(?:throw[\s-]?away|fixtures?)\b", re.IGNORECASE)  # its first word: not one it mentions
 HEX40 = re.compile(r"[0-9a-f]{40}")
 SHOWN = 5  # paths named in one evidence line
 READS = 5  # how often the list of pull requests is read before it is said never to settle
 MOVED = "it changed on GitHub while the ledger was read: run the tool again"
+UNREAD = "its paths could not be read here (a wall applies when unsure)"
+FREE = ()  # the classes a retirement may touch off his docket: none; widening it is the founder's
+SPELLINGS = ("a path built from string parts", "a path written as one string", "a module it imports",
+             "a file name it quotes")
+PIN_READING = (f"Word pins are read in four spellings: {', '.join(SPELLINGS)}. A read in any other spelling is not "
+               "seen; only the retirement rule catches it (every proposed retirement is on the docket).")
 PROBE = "codex-ledger-probe"  # a neutral name, matched by no rule of its own: what a folder holds, as the map reads it
 Entry = namedtuple("Entry", "mode type oid")
 
@@ -152,6 +180,12 @@ class Reader:
 
     def comments(self, number):
         return self._pages(f"issues/{int(number)}/comments")
+
+    def issue(self, number):
+        try:
+            return self.t.get(f"repos/{self.repo}/issues/{int(number)}")
+        except NotFound:
+            return None
 
     def check_runs(self, sha):
         return self._pages(f"commits/{_sha(sha)}/check-runs", key="check_runs")
@@ -229,6 +263,9 @@ class Git:
         """[[commit, its parents...]] of the commits the head has and main has not."""
         return [line.split() for line in self.run("rev-list", "--parents", head, f"^{main}").stdout.decode().splitlines()]
 
+    def show_entry(self, entry):
+        return self.run("cat-file", "blob", entry.oid).stdout
+
     def show(self, commit, name, check=True):
         return self.run("cat-file", "blob", f"{commit}:{name}", check=check).stdout
 
@@ -245,8 +282,8 @@ class Git:
 
 
 class Walls:
-    """The repository's own judgment of a path, read from main: main's road/tier.py over main's road/path_map.toml.
-    Here it says only whether a path is the founder's own (WALL-FOUNDER), never to be opened."""
+    """The repository's own judgment of a path, read from main: main's road/tier.py over main's road/path_map.toml,
+    and the names PRODUCT_RULINGS.md gives."""
 
     def __init__(self, git, main):
         with tempfile.TemporaryDirectory() as folder:
@@ -263,24 +300,122 @@ class Walls:
             self.tier, self.attack = load("tier"), load("attack_status")
             self.map = self.tier.load_map(write("path_map.toml"))
             self.reviewer = self.attack.identity(write("attack_identity.toml", check=False))
-        self._judged = {}
+        self.ruled = ruled_names(git.show(main, "PRODUCT_RULINGS.md").decode("utf-8", "replace"))
+        self._judged, self.read_by = {}, []  # read_by: (pin, folders and files it builds, modules, quoted names)
+        self.read_by = [(pin, *pin_reads(text)) for pin, text in self.word_pins(git, git.root(main))]
+        self._judged = {}  # judged again now that the pins are known
         approval = re.search(rb'^CONTEXT = "([^"\n]+)"$', git.show(main, "road/approval_status.py", check=False), re.M)
         self.verdicts = {self.attack.CONTEXT, approval.group(1).decode() if approval else None}
 
     def judge(self, p):
-        """-> is `p` walled: the founder's own, or a name the road cannot judge."""
+        """-> (walled, protected reason or None). Walled: the founder's own, or a name the road cannot judge."""
         if p not in self._judged:
             try:
-                self._judged[p] = self.tier.measure(p, self.map)[0] == "WALL-FOUNDER"
+                klass, _rule, needs = self.tier.measure(p, self.map)
             except self.tier.PortableNameError:
-                self._judged[p] = True
+                self._judged[p] = (True, "a name the road cannot judge")
+            else:
+                if klass == "WALL-FOUNDER":
+                    self._judged[p] = (True, "WALL-FOUNDER")
+                elif (klass.startswith(("WALL-", "FLOOR")) or self.tier.walled(klass)
+                      or "founder" in needs or "approval" in needs):
+                    self._judged[p] = (False, klass)
+                elif self.pin_of(p):
+                    self._judged[p] = (False, "read by a word pin ({}: {})".format(*self.pin_of(p)))
+                else:
+                    name = next((n for n in self.ruled if (p.casefold() + "/").endswith("/" + n.casefold() + "/")
+                                 or p.casefold() == n.casefold()), None)
+                    self._judged[p] = (False, f"named by PRODUCT_RULINGS.md ({name})" if name else None)
         return self._judged[p]
+
+    def word_pins(self, git, root):
+        """[(path, text)] of main's word pins: the Python files main's map classes WALL-WORDS, found by each such
+        rule from the folder its glob fixes (the whole tree when it fixes none); walled folders are not opened."""
+        found = set()
+        for rule in self.map["rules"]:
+            if rule["class"] != "WALL-WORDS":
+                continue
+            segs = rule["glob"].split("/")
+            fixed = [seg for seg in itertools.takewhile(lambda seg: not set(seg) & set("*?["), segs)]
+            if len(fixed) == len(segs):
+                found.add(rule["glob"])
+                continue
+            tree = root
+            for i, seg in enumerate(fixed):
+                e = None if self.walled("/".join(fixed[:i + 1]), folder=True) else git.tree(tree).get(seg)
+                tree = e.oid if e and e.type == "tree" else None
+                if tree is None:
+                    break
+            found |= set(files_in(git, self, tree, "".join(f + "/" for f in fixed))) if tree else set()
+        pins = sorted(p for p in found if p.endswith(".py") and self.judge(p)[1] == "WALL-WORDS")
+        return [(p, git.show_entry(entry_at(git, self, root, p)).decode("utf-8", "replace")) for p in pins
+                if entry_at(git, self, root, p) is not None]
+
+    def pin_of(self, p):
+        """(the first word pin that reads path `p`, in which of SPELLINGS), or None."""
+        name, whole = p.rsplit("/", 1)[-1], "/" + p + "/"
+        for pin, parts, strings, modules, names in self.read_by:
+            for spelling, hit in zip(SPELLINGS, (any("/" + q + "/" in whole for q in parts),
+                                                 any("/" + q + "/" in whole for q in strings),
+                                                 p in modules, name in names)):
+                if hit:
+                    return pin, spelling
+        return None
+
+    def free(self, p):
+        """May a retirement touch `p` off the docket? Only a path of a class in FREE (none: the founder's to widen)
+        that nothing above protects."""
+        try:
+            return self.tier.classify(p, self.map)[0] in FREE and not self.judge(p)[1]
+        except self.tier.PortableNameError:
+            return False
 
     def walled(self, p, folder=False):
         """A file (or link, or submodule) at `p` is walled when main's map gives it to the founder. A FOLDER at `p`
         is walled when what it holds is his: the map's word for a neutral name inside it (a folder named like one of
         his files is not his; `measure` of the bare name answers for a file standing there)."""
-        return self.judge(p + "/" + PROBE if folder else p)
+        return self.judge(p + "/" + PROBE if folder else p)[0]
+
+
+def pin_reads(text):
+    """What a word pin's text reads, in the four SPELLINGS: (paths built from string parts, paths written as one
+    string, the module files it imports, file names in quotes). Read as text, never run."""
+    places = {"/".join(re.findall(r"[\"']([^\"'\n/]+)[\"']", chain))
+              for chain in re.findall(r"(?:/\s*(?:\"[^\"\n/]+\"|'[^'\n/]+')\s*)+", text)}
+    dotted = set(re.findall(r"^\s*import\s+([\w.]+)", text, re.M))
+    for base, names in re.findall(r"^\s*from\s+([\w.]+)\s+import\s+(\([^)]*\)|[^\n#]*)", text, re.M):
+        names = re.sub(r"\bas\s+\w+", "", names.strip("() \n"))
+        dotted |= {base} | {f"{base}.{n.split()[0]}" for n in names.split(",") if n.strip()}
+    # an import reads one module: its file, or its package's __init__.py; never the package's other files
+    modules = {m.replace(".", "/") + end for m in dotted for end in (".py", "/__init__.py")}
+    names = set(re.findall(r"[\"']([\w.-]+\.[A-Za-z]{1,5})[\"']", text))
+    strings = set(re.findall(r"[\"']([\w.-]+(?:/[\w.-]+)+)[\"']", text))  # `"a/b.md"`, joined to any root
+    return {p for p in places if p}, strings, modules, names
+
+
+def files_in(git, walls, tree, prefix):
+    """The paths of the files under one tree, walled folders and files left out (and never opened)."""
+    for name, e in git.tree(tree).items():
+        p = prefix + name
+        if e.type == "tree":
+            if not walls.walled(p, folder=True):
+                yield from files_in(git, walls, e.oid, p + "/")
+        elif not walls.walled(p):
+            yield p
+
+
+def ruled_names(text):
+    """The files PRODUCT_RULINGS.md names: every test on a `kept by` line, and every path in backticks with an
+    extension (a line range or `::` part cut off)."""
+    names = set()
+    for line in text.splitlines():
+        if re.match(r"\s*kept by\b", line, re.IGNORECASE):
+            names.update(re.findall(r"[\w.-]+\.(?:py|tsx?|jsx?|mjs)\b", line))
+    for token in re.findall(r"`([^`\s]+)`", text):
+        token = re.split(r"::|:\d", token)[0].strip("/")
+        if re.fullmatch(r"[\w./-]+\.[A-Za-z]{1,5}", token) and ".." not in token:
+            names.add(token)
+    return sorted(names)
 
 
 def tree_diff(git, walls, a, b, prefix=""):
@@ -362,19 +497,20 @@ def unproven(on_main, on_head, starts, ends):
 
 
 def prove(git, walls, main, head):
-    """-> dict(proven, evidence, paths, walled, bases); Unsure when it cannot be judged here."""
+    """-> dict(proven, evidence, paths, gone, walled, bases); Unsure when it cannot be judged here."""
     if not git.commit(head):
         raise Unsure("its head commit is not in the clone")
     bases = git.merge_bases(main, head)
     if not bases:
         raise Unsure("no merge base with main")
     paths, walled = touched(git, walls, main, head, bases)
-    out = dict(proven=False, paths=sorted(paths), walled=len(walled), bases=sorted(bases))
+    out = dict(proven=False, paths=sorted(paths), gone=False, walled=len(walled), bases=sorted(bases))
     if walled:
         return dict(out, evidence=[f"it changes {len(walled)} walled path(s): not read, fetched or named here"])
     if not paths:
         return dict(out, evidence=["it has no change of its own to prove on main"])
     at = {p: entry_at(git, walls, git.root(main), p) for p in paths}
+    out["gone"] = all(at[p] is None and None not in paths[p][0] for p in paths)
     short = [(p, unproven(at[p], entry_at(git, walls, git.root(head), p), *paths[p])) for p in sorted(paths)]
     short = [f"{p} ({why})" for p, why in short if why]
     if short:
@@ -398,6 +534,13 @@ def carried(repo, text):
                 found.add(int(named.group(1)))
                 named = ref.match(clause, named.end())
     return found
+
+
+def named_issues(repo, number, text):
+    found = {int(n) for n in re.findall(r"(?<![\w/&])#(\d{1,7})(?!\d)", text or "")}
+    found |= {int(n) for n in re.findall(rf"github\.com/{re.escape(repo)}/(?:issues|pull)/(\d{{1,7}})(?!\d)",
+                                         text or "", re.IGNORECASE)}
+    return sorted(found - {number})
 
 
 def ci_state(walls, sha, runs, statuses):
@@ -497,19 +640,45 @@ class Ledger:
                               named_in=where, head_ref=str(_get(s, "head", "ref") or "")))
         return found, said
 
+    def retire(self, n, title, body, gone, paths):
+        reasons = []
+        if THROWAWAY.search(title):
+            reasons.append(f"the title says {THROWAWAY.search(title).group(0).strip(' [(:').lower()}")
+        if not paths:
+            reasons.append("it has no change of its own: nothing to carry")
+        if gone:
+            reasons.append(f"every path it changes is gone from main: {_names(paths)}")
+        named = [(k, self.once(f"issue #{k}", self.reader.issue, k))
+                 for k in named_issues(self.reader.repo, n, title + "\n" + body)]
+        named = [(k, i) for k, i in named if not isinstance(i, dict) or "pull_request" not in i]
+        if named and all(_get(i, "state") == "closed" for _k, i in named):
+            reasons.append("every issue it names is closed: " + ", ".join(f"#{k}" for k, _i in named))
+        return reasons
+
     def judge(self, p):
         """-> the parts of the row that a proof needs."""
-        n, title = p["number"], str(_get(p, "title") or "")
+        n, title, body = p["number"], str(_get(p, "title") or ""), str(_get(p, "body") or "")
         if not (isinstance(_get(p, "head", "ref"), str) and HEX40.fullmatch(str(_get(p, "head", "sha")))):
             raise Unsure("GitHub gave no head for it")
         proof = prove(self.git, self.walls, self.main, p["head"]["sha"])
+        docket = Counter(why for why in (self.walls.judge(path)[1] for path in proof["paths"]) if why)
+        if proof["walled"]:
+            docket["the founder's own paths (not named)"] = proof["walled"]
         found, said = self.successors(n)
+        retire = [] if proof["walled"] else self.retire(n, title, body, proof["gone"], proof["paths"])
         journey = any("journey" in text.lower() for text in (title, p["head"]["ref"], *proof["paths"]))
+        if retire and journey and not proof["proven"] and not found:
+            said.append(f"journey work is never proposed for retirement (its ground: {retire[0]})")
+            retire = []
         fate = ("not checkable here" if proof["walled"] else "on main" if proof["proven"] else
-                "in flight" if found else "needs a successor")
-        if self.comments_missing and fate == "needs a successor":
+                "in flight" if found else "retire (proposed)" if retire else "needs a successor")
+        if fate == "retire (proposed)" and not all(self.walls.free(path) for path in proof["paths"]):
+            docket["a proposed retirement: every one is his to see"] = 1
+        if self.comments_missing and fate in ("retire (proposed)", "needs a successor"):
             said.append("a successor may be missing: not everything was read")
-        return dict(fate=fate, evidence=proof["evidence"] + said, successors=found, journey=journey,
+        return dict(fate=fate, evidence=proof["evidence"] + said, successors=found, retire_reasons=retire,
+                    docket=bool(docket), docket_reasons=[f"{k} ({v})" for k, v in sorted(docket.items())],
+                    journey=journey,
                     changed_paths=len(proof["paths"]), walled_paths=proof["walled"], merge_bases=proof["bases"])
 
     def unsure(self, p, why):
@@ -518,8 +687,8 @@ class Ledger:
         return dict(number=p["number"], title=title, head_ref=ref, base_ref=str(_get(p, "base", "ref") or ""),
                     head_sha=_get(p, "head", "sha"), draft=bool(_get(p, "draft")), mergeable="unknown",
                     mergeable_state="unknown", age_days=_age(self.read, _get(p, "created_at")),
-                    fate="not checkable here", evidence=[why], successors=[],
-                    journey="journey" in (title + " " + ref).lower(),
+                    fate="not checkable here", evidence=[why], successors=[], retire_reasons=[], docket=True,
+                    docket_reasons=[f"{UNREAD} (1)"], journey="journey" in (title + " " + ref).lower(),
                     changed_paths=None, walled_paths=0, merge_bases=[])
 
     def row(self, p):
@@ -569,7 +738,8 @@ def build(reader, git, main, read_at, workers=8):
         ledger.not_read.add(f"{nameless} listed pull request(s) without a number")
     rows.sort(key=lambda r: (ORDER[r["fate"]], not r["journey"], r["number"]))
     return dict(repo=reader.repo, main=main, read_at=read_at, total=len(rows),
-                counts={f: sum(r["fate"] == f for r in rows) for f in FATES}, not_read=sorted(ledger.not_read),
+                counts={f: sum(r["fate"] == f for r in rows) for f in FATES},
+                docket=sum(r["docket"] for r in rows), pin_reading=PIN_READING, not_read=sorted(ledger.not_read),
                 rows=rows)
 
 
@@ -602,23 +772,28 @@ def render_md(ledger):
         "# Codex pull requests: one fate each",
         "",
         f"Generated by `tools/codex_ledger.py` from main `{ledger['main']}`, read at `{ledger['read_at']}`. "
-        "Generated: run the tool again rather than editing it. The tool closes nothing; retirement is a separate "
-        "change.",
+        "Generated: run the tool again rather than editing it. Fates are proposals for review; the tool closes "
+        "nothing.",
         "",
-        "Counts: " + ", ".join(f"{f} {c[f]}" for f in FATES) + f"; total {ledger['total']}.",
+        "Counts: " + ", ".join(f"{f} {c[f]}" for f in FATES) + f"; total {ledger['total']}. "
+        f"Docket: {ledger['docket']}. {md(ledger['pin_reading'], 2000)}",
         *(["", f"Not read: {md('; '.join(ledger['not_read']), 2000)}."] if ledger["not_read"] else []),
         "",
-        "| PR | title | fate | evidence | successor | draft | mergeable | age (days) |",
-        "|---|---|---|---|---|---|---|---|",
+        "| PR | title | fate | evidence | successor | draft | mergeable | age (days) | docket |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for r in ledger["rows"]:
-        evidence = "; ".join(r["evidence"] + (["journey work"] if r["journey"] else []))
+        evidence = "; ".join(r["evidence"] + [f"retire: {x}" for x in r["retire_reasons"]]
+                             + (["journey work"] if r["journey"] else []))
         succ = "; ".join(f"#{s['number']} open{' draft' if s['draft'] else ''}, CI {s['ci']}, attack {s['attack']}"
                          for s in r["successors"]) or "none"
         lines.append("| " + " | ".join([
             f"#{int(r['number'])}", md(r["title"], 120), md(r["fate"]), md(evidence, 600), md(succ),
-            "draft" if r["draft"] else "ready", md(r["mergeable"]),
-            md("unknown" if r["age_days"] is None else r["age_days"])]) + " |")
+            "draft" if r["draft"] else "ready", md(r["mergeable"]), md("unknown" if r["age_days"] is None else r["age_days"]),
+            md("yes: " + "; ".join(r["docket_reasons"]) if r["docket"] else "no")]) + " |")
+    lines += ["", f"## Docket ({ledger['docket']})", ""]
+    lines += [f"- #{int(r['number'])} ({md(r['fate'])}): {md('; '.join(r['docket_reasons']))}"
+              for r in ledger["rows"] if r["docket"]] or ["- none"]
     return "\n".join(lines) + "\n"
 
 
@@ -640,8 +815,8 @@ def main(argv=None, transport=None):
         fh.write("\n")
     with open(a.out_md, "w", encoding="utf-8") as fh:
         fh.write(render_md(ledger))
-    print(json.dumps({"total": ledger["total"], "counts": ledger["counts"], "main": ledger["main"],
-                      "read_at": ledger["read_at"]}))
+    print(json.dumps({"total": ledger["total"], "counts": ledger["counts"], "docket": ledger["docket"],
+                      "main": ledger["main"], "read_at": ledger["read_at"]}))
     return 0
 
 
