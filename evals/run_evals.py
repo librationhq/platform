@@ -1,32 +1,14 @@
 #!/usr/bin/env python3
 """
-run_evals.py — the oracle / success condition, with zero dependencies.
+run_evals.py — the legacy oracle and the shared registry for its checks.
 
-This file defines, in machine-checkable form, what "done and correct" means.
-The loop runs it after every iteration; CI runs the same thing on every PR.
-Exit 0 = green. Anything else = keep working.
+The fast checks read the Card pin here. The required workflow's other jobs
+use road/suite.py for shard discovery and the fixed checks in this registry.
+The law governing a change to this file is 3_Engineering.md, sections 2 and 3.
 
-Four layers:
-
-  0.5  CARD   — the covenant kernel embedded in the canon must hash-match the pinned
-                constant below. The Card changes only via the constitution's
-                amendment process; tampering or drift fails RED.
-  1.   GATES  — the repo's REAL commands (tests, typecheck, lint, build), each of which
-                must exit 0. This is the ONLY place real commands live — the canon
-                never names them in prose.
-  1.5  GATE_CHECKS — the covenant's machine-representable shadow (§E3.4):
-                schema invariants, action-plane typing, policy floors, PII lint,
-                exit-drill freshness. Wire as the repo gains the surfaces; unwired
-                entries warn and never count as a pass.
-  2.   SCORED — plain-language assertions scored by a check function with a pass
-                threshold, for behavior a unit test can't express. Start with
-                exact/contains checks; swap in a model-graded check later if needed.
-
-An UNWIRED oracle fails RED by design: if no gate executes and no scored case exists,
-the result is a failure — an empty oracle must never look green.
-
-Edit GATES, GATE_CHECKS, and CASES here, then:
-python evals/run_evals.py
+The legacy entry runs the Card pin, repository commands, product checks and
+scored cases. A missing command fails unless its row has a specific waiver.
+Section 7 of 3_Engineering.md records the two still-owed product checks.
 """
 from __future__ import annotations
 import hashlib, os, re, subprocess, sys, shlex
@@ -196,13 +178,13 @@ PASS_THRESHOLD = 1.0  # fraction of CASES that must pass (1.0 = all)
 # by the founder's written amendment of 2026-08-19: the two oracle sites under
 # FO-1 order 5, and `loop.sh` — which FO-1 expressly DEFERRED — ratified at
 # `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`
-# (vault `f17bd89`). A hand that wants a different canon edits this line in the
-# embedded block and re-materializes, which the §22 seal then sees.
+# (vault `f17bd89`). The current law has one home in this repository
+# (3_Engineering.md, section 9).
 CANON = "3_Engineering.md"
 
 # ── Layer 0.5: the Card — covenant kernel, present and untampered ────────────
 # sha256 of the canon's Card block (between the CARD markers, exclusive).
-# Changes ONLY when 1_Truth/3_Engineering.md §0 changes via its amendment process.
+# A Card change follows 3_Engineering.md, section 9.
 CARD_SHA256 = "e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a"
 _CB = "<!-- CARD:" + "BEGIN -->"
 _CE = "<!-- CARD:" + "END -->"
@@ -212,12 +194,12 @@ def run_card_guard() -> bool:
         text = open(CANON, encoding="utf-8").read()
         block = text.split(_CB)[1].split(_CE)[0]
     except (FileNotFoundError, IndexError):
-        print("• card:  ✗ Card block missing from the canon"); return False
+        print("• card:  ✗ Card block missing from 3_Engineering.md, section 0"); return False
     h = hashlib.sha256(block.encode("utf-8")).hexdigest()
     if h == CARD_SHA256:
         print("• card:  ✓ intact"); return True
-    print("• card:  ✗ TAMPERED or out of date — restore verbatim from 1_Truth/3_Engineering.md §0;")
-    print("          the Card is amended only through the constitution's process, never here.")
+    print("• card:  ✗ Card hash differs. Restore 3_Engineering.md, section 0, from main.")
+    print("          A change to the Card follows 3_Engineering.md, section 9.")
     return False
 
 # ─────────────────────────────────────────────────────────────────────────────
