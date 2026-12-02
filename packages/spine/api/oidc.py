@@ -70,6 +70,7 @@ import json
 import math
 import os
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -223,11 +224,29 @@ def _assert_reachable(url: str) -> None:
 
 def _fetch(url: str, *, data: bytes | None = None,
            headers: dict[str, str] | None = None) -> dict:
-    """One request, one JSON document, bounded and un-redirected."""
+    """One request, one JSON document, bounded and un-redirected.
+
+    **EVERY ANSWER IS CLOSED HERE, ON EVERY PATH.** A 2xx is closed by the
+    `with` once its bounded body is read, whatever that body turns out to be.
+    An error status (a refused code, a provider having a bad minute, a
+    redirect we will not follow) does not come back at all: the opener RAISES
+    `HTTPError`, and that error carries the provider's answer, still open.
+    Nobody reads its body (the callback logs the error and refuses flatly), so
+    it is closed before it is re-raised, unchanged: the same object, type,
+    status and message the caller and its log saw before. Left open, it was a
+    connection per failed sign-in waiting on the garbage collector. A timeout
+    leaves nothing to close: the opener closes its own connection when no
+    answer comes, and one that stalls mid-body is inside the `with`.
+    """
     _assert_reachable(url)
     req = urllib.request.Request(url, data=data, headers=headers or {},
                                  method="POST" if data else "GET")
-    with _OPENER.open(req, timeout=HTTP_TIMEOUT_SECONDS) as resp:
+    try:
+        answer = _OPENER.open(req, timeout=HTTP_TIMEOUT_SECONDS)
+    except urllib.error.HTTPError as refused:
+        refused.close()
+        raise
+    with answer as resp:
         body = resp.read(MAX_DOCUMENT_BYTES + 1)
     if len(body) > MAX_DOCUMENT_BYTES:
         raise ValueError(f"the provider's document exceeds "
