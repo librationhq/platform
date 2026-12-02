@@ -9,7 +9,8 @@ attack_after_merge), `reasons` (for each true flag the first three causes), `unk
 Exit code 0 unless it could not compute (2): it reports, the workflow decides.
 
 WHO APPROVES (#959; APPROVAL.md). `founder`: the founder's approval, which GitHub asks for through the code-owner file
-(road/codeowners.py writes it from the classes whose row names `founder`): his own paths, the law, and the files that
+(road/codeowners.py writes it from the classes whose row names `founder`): his own paths, the law, his rulings
+(WALL-RULINGS, with the suite), and the files that
 say who must approve with a harness's settings, every workflow file and all of road/ (WALL-RULE). `approval`: an approver's status on the head commit,
 which road.yml's `approval` job asks for: the other checks, his words as implemented, the floors' probes. No class
 asks for both. A class that asks for either is a WALL: its rules match in any letter case and Unicode form a file
@@ -47,6 +48,7 @@ NEEDS = {  # what ANY change of a path of the class needs, beyond the fast check
     "WALL-FOUNDER": ("founder",),
     "WALL-LAW": ("founder",),
     "WALL-RULE": ("suite", "attack", "founder"),  # the files that say who must approve: attacked, and his
+    "WALL-RULINGS": ("suite", "founder"),  # his rulings: his alone (his answer 20), and a floor test reads them
     "WALL-CHECKS": ("suite", "attack", "approval"),  # a change to the checks is attacked, whatever trust says
     "WALL-WORDS": ("suite", "approval"),
     "FLOOR-TEST": ("suite", "attack", "approval"),  # the floors' own probes

@@ -40,7 +40,6 @@
 /GOAL.md                     @librationhq/keepers
 /OPERATIONS.md               @librationhq/keepers
 /APPROVAL.md                 @librationhq/keepers
-/PRODUCT_RULINGS.md          @librationhq/keepers
 **/CLAUDE.md                 @librationhq/keepers
 **/AGENTS.md                 @librationhq/keepers
 **/CLAUDE.*.md               @librationhq/keepers
@@ -50,3 +49,4 @@
 /.windsurf/                  @librationhq/keepers
 /session/harness             @librationhq/keepers
 /session/harness/            @librationhq/keepers
+/PRODUCT_RULINGS.md          @librationhq/keepers

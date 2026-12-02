@@ -84,7 +84,6 @@ rules = [
   { glob = "GOAL.md", class = "WALL-LAW" },        # the goal's digest: the founder's goal, not an agent's to reword
   { glob = "OPERATIONS.md", class = "WALL-LAW" },  # the orchestrator's page: it says what reaches the founder
   { glob = "APPROVAL.md", class = "WALL-LAW" },    # who approves a change, and what they check (#959)
-  { glob = "PRODUCT_RULINGS.md", class = "WALL-LAW" },  # his rulings: his alone (his answer 20 of 1 December 2026)
   # Not only the entry file: one harness reads `AGENTS.override.md` INSTEAD of `AGENTS.md`; the other loads
   # `CLAUDE.local.md` after `CLAUDE.md`. A file that replaces or adds to the entry file is the entry file's wall:
   # the name, a dot, anything, `.md`. (Not every name that begins so: a note named `claude-<x>.md` is no entry file.)
@@ -97,6 +96,10 @@ rules = [
   { glob = ".windsurf/**", class = "WALL-LAW" },
   { glob = "session/harness", class = "WALL-LAW" },
   { glob = "session/harness/**", class = "WALL-LAW" },
+
+  # WALL-RULINGS: the founder's product rulings, word for word: his alone (his answer 20 of 1 December 2026), so no
+  # approver's status is asked. A change needs the suite and the founder: a floor test reads every file of the tree.
+  { glob = "PRODUCT_RULINGS.md", class = "WALL-RULINGS" },
 
   # WALL-WORDS: the founder-ratified words. The live strings sit in product files; these are the sheets and
   # sources the pinning tests read, and the pinning tests themselves (which carry the ratified bytes). A change
