@@ -251,13 +251,27 @@ def collect_run(
     return Run(run_id, tuple(observations))
 
 
-def _retire_card(client: TestClient, receipt: Receipt, intake_data: dict, row: dict) -> None:
+def _require_fictional_tenant(conn_factory: Callable[[], object], tenant_id: str) -> None:
+    """Fail closed unless `tenant_id` is still marked synthetic in Postgres."""
+    with conn_factory() as conn, conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s", (tenant_id,))
+        if cur.fetchone() != (True,):
+            raise ValueError("AC-5 collection requires a fictional test tenant")
+
+
+def _retire_card(
+    client: TestClient, receipt: Receipt, intake_data: dict, row: dict, *,
+    require_fictional: Callable[[], None],
+) -> None:
     """Close an observed AC-5 rehearsal card via public routes so the 200-row queue never saturates."""
     overlay_live = (
         bool(intake_data.get("emergency_redirect"))
         or row.get("overlay") in ("engaged", "contact_attempted")
     )
     if not overlay_live:
+        require_fictional()
         closed = client.post(
             f"/api/console/cards/{receipt.card_id}/not-campus",
             json={"reason": _RETIRE_REASON},
@@ -274,6 +288,7 @@ def _retire_card(client: TestClient, receipt: Receipt, intake_data: dict, row: d
         raise RuntimeError(
             f"AC-5 cleanup cannot seal deflection for {receipt.report_id}: missing render_token"
         )
+    require_fictional()
     sealed = client.post(
         f"/api/reports/{receipt.report_id}/deflection-rendered",
         json={"render_token": render_token},
@@ -283,6 +298,7 @@ def _retire_card(client: TestClient, receipt: Receipt, intake_data: dict, row: d
             f"AC-5 cleanup deflection-rendered failed for {receipt.report_id}: "
             f"HTTP {sealed.status_code} {sealed.text}"
         )
+    require_fictional()
     handoff = client.post(
         f"/api/console/cards/{receipt.card_id}/handoff-confirmed",
         json={"reason": _RETIRE_REASON},
@@ -292,6 +308,7 @@ def _retire_card(client: TestClient, receipt: Receipt, intake_data: dict, row: d
             f"AC-5 cleanup handoff-confirmed failed for {receipt.card_id}: "
             f"HTTP {handoff.status_code} {handoff.text}"
         )
+    require_fictional()
     closed = client.post(
         f"/api/console/cards/{receipt.card_id}/not-campus",
         json={"reason": _RETIRE_REASON},
@@ -375,7 +392,10 @@ def collect_database_run(
             )
         return collect_run(
             client, run_id, drive, roster=roster, pace_seconds=pace_seconds,
-            after_observation=partial(_retire_card, client),
+            after_observation=partial(
+                _retire_card, client,
+                require_fictional=partial(_require_fictional_tenant, _conn, tenant_id),
+            ),
         )
 
 
