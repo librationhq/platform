@@ -335,14 +335,24 @@ class DispatchExpiryAttackR6(unittest.TestCase):
         the end (a second worker's whole beat inside Zed's call) neither is
         tasked and nobody is paged: a queued text is live and a surviving
         suppression is not her moment. At the end each is tasked once,
-        `dispatch_expired`; Hugh is paged once; a later beat adds nothing;
-        both queued texts were withdrawn, never sent."""
+        `dispatch_expired`; Hugh is paged once, and of the notice's people
+        only the high-need ones the end left unreached are paged; a later
+        beat adds nothing; both queued texts were withdrawn, never sent.
+
+        Re-aimed for the one sending queue (#945, its reviewer's finishing
+        round; the founder's R3 A): a declared high-need person's rows go
+        in the first group, so Hugh is no longer behind Zed by name. Zed is
+        declared high-need too: in the first group the names decide, Zed's
+        text goes first, and Hugh's (first group) and Opal's (urgent work)
+        are still queued while Zed's call is in the provider's hands. Zed,
+        high-need and unproven at the end, is paged once as well; Opal
+        never is."""
         self._oncall()
         tag = wf._letters()
         zed, opal, hugh = (f"wf-m-zed-{tag}", f"wf-q-opal-{tag}",
                            f"wf-r-hugh-{tag}")
         notice, phone = self._drafted("elevated", {
-            zed: {"email": False}, opal: {},
+            zed: {"email": False, "high_need": True}, opal: {},
             hugh: {"email": False, "high_need": True}})
         self._opted_out(opal, "email", f"{opal}@example.edu")
         self._approve(notice)
@@ -373,7 +383,7 @@ class DispatchExpiryAttackR6(unittest.TestCase):
         self.assertEqual({m: tasks.get(m) for m in (opal, hugh)},
                          {opal: [(REASON, False, True)],
                           hugh: [(REASON, True, True)]})
-        self.assertEqual(self._pages_for(notice), [hugh])
+        self.assertEqual(self._pages_for(notice), sorted([zed, hugh]))
         rows = self._rows(notice)
         for who in (opal, hugh):
             self.assertEqual(rows[(who, "sms")][0], "endpoint_suppressed")
