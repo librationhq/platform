@@ -3952,8 +3952,9 @@ class TheRulingsFileOnTheRoad(RoadRun):
     own approval and is never approved by an agent. A change shaped like pull request 1545 (that file alone, lines
     appended) is driven through road.yml's own steps (RoadRun), then through road/landing_guard.py `land` over what those
     jobs concluded: the tier names the founder, whom GitHub asks through the code-owner file (road/test_road.py holds that
-    the file owns this path); the `approval` job is skipped; `road` passes with no approver's status on the head; the guard
-    reads none. What no test in this tree can show: that GitHub requires his review before the merge (the branch rule
+    the file owns this path), and the suite, which checks.yml runs (a floor test reads every file of the tree: reviewer
+    B's module, road/test_rulings_row_attack_b.py); the `approval` job is skipped; `road` passes with no approver's status
+    on the head; the guard reads none. What no test in this tree can show: that GitHub requires his review before the merge (the branch rule
     "require review from code owners": the law, section 2, the settings). `road` never reads whether he approved."""
     RULINGS = "".join(f"ruling {i}, word for word\n" for i in range(1, 31))
     APPENDED = "\nruling 31 of a later sitting, appended\n"
@@ -3979,7 +3980,7 @@ class TheRulingsFileOnTheRoad(RoadRun):
         done = subprocess.run(args, capture_output=True, text=True, env=dict(os.environ, PATH=""))  # no gh: files only
         return done.returncode, done.stdout + done.stderr
 
-    def test_a_change_shaped_like_1545_asks_for_the_founder_skips_the_approval_and_the_guard_reads_no_status(self):
+    def test_a_change_shaped_like_1545_asks_for_the_suite_and_the_founder_skips_the_approval_and_the_guard_reads_no_status(self):
         head = self.rulings_change()
         for name, served in (("no status on the head", []),
                              ("an approver's refusal on the head", [approval("failure", "refused", "approver-bot", head)])):
@@ -3989,9 +3990,9 @@ class TheRulingsFileOnTheRoad(RoadRun):
                 result, outputs, summary, log = r.jobs["tier"]
                 self.assertEqual(result, "success", log)
                 self.assertEqual({k: outputs[k] for k in ("suite", "attack", "founder", "approval", "run_attack", "run_approval")},
-                                 {"suite": "false", "attack": "false", "founder": "true", "approval": "false",
+                                 {"suite": "true", "attack": "false", "founder": "true", "approval": "false",
                                   "run_attack": "false", "run_approval": "false"})
-                self.assertIn("1 changed paths (WALL-LAW 1): needs the fast checks and founder", summary)
+                self.assertIn("1 changed paths (WALL-RULINGS 1): needs the fast checks and suite, founder", summary)
                 self.assertEqual(list(r.jobs), ["tier", "road"])                # the attack and the approval: skipped
                 self.assertEqual(r.jobs["road"][0], "success", r.jobs["road"][3])
                 code, said = self.landing(head, r)                              # no statuses given, and no gh to read them

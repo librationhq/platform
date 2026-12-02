@@ -36,8 +36,9 @@ WALLS = {
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
                  "session/harness", "session/harness/**",
                  "road/attack_identity.toml",  # the check paths that are not attacked: the founder alone
-                 "road/approval_identity.toml", "APPROVAL.md",
-                 "PRODUCT_RULINGS.md"],  # his rulings: his alone (his answer 20 of 1 December 2026)
+                 "road/approval_identity.toml", "APPROVAL.md"],
+    # his rulings: his alone (his answer 20 of 1 December 2026), and the suite, for a floor test reads every file
+    "WALL-RULINGS": ["PRODUCT_RULINGS.md"],
     "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
                    "A45_NOTICE_TEMPLATES.md", "design/console/DESIGN.md",
                    "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
@@ -179,9 +180,8 @@ HANDED_OVER = (".github/**", "evals/run_evals.py", "evals/check_pins.py", "evals
 NOT_HANDED_OVER = (".github/workflows/**", ".github/workflows", ".github/CODEOWNERS", "**/CLAUDE.md", "**/AGENTS.md",
                    "**/CLAUDE.*.md", "**/AGENTS.*.md", "**/.claude/**", "**/.mcp.json", "**/.codex/**", "**/.gitattributes",
                    "**/.lfsconfig", "**DOSSIER**", "**/.env*", "**/.env*/**", "**/.claude", "**/.codex")
-# three files the founder keeps alone by design: they ask for him and nothing else (the rulings file by his answer 20 of
-# 1 December 2026; on main before #959 it asked for the suite too, and now it does not)
-FOUNDER_ALONE = ("road/approval_identity.toml", "APPROVAL.md", "PRODUCT_RULINGS.md")
+# two files the founder keeps alone by design: they ask for him and nothing else
+FOUNDER_ALONE = ("road/approval_identity.toml", "APPROVAL.md")
 
 
 def _on(globs, path):
@@ -197,7 +197,7 @@ def _on(globs, path):
 
 def no_lighter(was, now, path):
     """True when `now` asks for what `was` asked or more; or for `was` with the founder replaced by an approval, on
-    a path of this test's own HANDED_OVER list (and of none of NOT_HANDED_OVER); or, for the three files kept by
+    a path of this test's own HANDED_OVER list (and of none of NOT_HANDED_OVER); or, for the two files kept by
     design, for the founder."""
     if now >= was:
         return True
@@ -324,6 +324,9 @@ class TheMap(unittest.TestCase):
         self.assertTrue(no_lighter({"suite", "attack", "founder"}, {"suite", "attack", "approval"}, ".github/actions/x.yml"))
         self.assertFalse(no_lighter({"suite", "attack", "founder"}, {"suite", "attack", "approval"}, ".github/workflows/x.yml"))
         self.assertFalse(no_lighter({"suite", "attack", "founder"}, {"suite", "attack", "approval"}, ".github/actions/CLAUDE.md"))
+        # the rulings file is kept by no exemption: dropping its suite, or handing it to an approver, is lighter
+        self.assertFalse(no_lighter({"suite", "founder"}, {"founder"}, "PRODUCT_RULINGS.md"))
+        self.assertFalse(no_lighter({"suite", "founder"}, {"suite", "approval"}, "PRODUCT_RULINGS.md"))
         # and its list is its own: were the map under test to hand REVIEW.md over, the guard still refuses it
         kept = globals()["M"]
         globals()["M"] = handed = copy.deepcopy(kept)
@@ -425,8 +428,8 @@ class OnePath(unittest.TestCase):
         ("OPERATIONS.md", F, "WALL-LAW"),
         ("goal.md", F, "WALL-LAW"),
         ("docs/OPERATIONS.md", (), "PROSE"),
-        ("PRODUCT_RULINGS.md", F, "WALL-LAW"),  # the founder's product rulings, word for word: his alone (answer 20)
-        ("product_rulings.md", F, "WALL-LAW"),
+        ("PRODUCT_RULINGS.md", SF, "WALL-RULINGS"),  # the founder's product rulings, word for word: his (answer 20), and the suite
+        ("product_rulings.md", SF, "WALL-RULINGS"),
         ("docs/PRODUCT_RULINGS.md", (), "PROSE"),
         # a file that replaces or adds to the entry file is the entry file's wall: at the root, at depth, in any case
         ("AGENTS.override.md", F, "WALL-LAW"),   # one harness reads it INSTEAD of AGENTS.md
@@ -822,6 +825,7 @@ class WhoIsAsked(unittest.TestCase):
         self.assertEqual(tier.FLAGS, ("suite", "attack", "founder", "approval", "attack_after_merge"))
         self.assertEqual({k: tier.NEEDS[k] for k in WALLS}, {
             "WALL-FOUNDER": ("founder",), "WALL-LAW": ("founder",), "WALL-RULE": ("suite", "attack", "founder"),
+            "WALL-RULINGS": ("suite", "founder"),
             "WALL-CHECKS": ("suite", "attack", "approval"), "WALL-WORDS": ("suite", "approval"),
             "FLOOR-TEST": ("suite", "attack", "approval")})
         self.assertFalse([k for k, v in tier.NEEDS.items() if "founder" in v and "approval" in v])  # one asker per class
@@ -868,19 +872,21 @@ class WhoIsAsked(unittest.TestCase):
                 self.assertEqual(got, SAF)
                 self.assertNotIn("approval", out["reasons"])
 
-    def test_the_rulings_file_asks_for_the_founder_alone_and_never_for_an_approvers_status(self):
+    def test_the_rulings_file_asks_for_the_suite_and_the_founder_and_never_for_an_approvers_status(self):
         """His answer 20 of 1 December 2026 (APPROVAL.md, item 5; the law, section 9): a change to `PRODUCT_RULINGS.md`
         waits for his own approval and is never approved by an agent. Alone, in any letter case, it asks for the founder
-        and for nothing an agent can give: no approver's status. Beside other paths it asks for him as well, and the
-        change still asks for whatever its other paths need, an approver's status for his other words included."""
+        and for nothing an agent can give: no approver's status, no attack. It keeps the suite it asked for before: a
+        floor test that only the suite runs reads every file of the tree, this one too (reviewer B's module,
+        road/test_rulings_row_attack_b.py). Beside other paths it asks for him and the suite as well, and the change
+        still asks for whatever its other paths need, an approver's status for his other words included."""
         for path in ("PRODUCT_RULINGS.md", "product_rulings.md", "Product_Rulings.MD"):
             with self.subTest(path=path):
                 got, out = self.asked(path)
-                self.assertEqual(got, F)
-                self.assertEqual(out["classes"], {"WALL-LAW": 1})
-                self.assertEqual(out["reasons"], {"founder": [path]})
-                self.assertEqual(out["line"], "1 changed paths (WALL-LAW 1): needs the fast checks and founder")
-        for paths, want in ((("PRODUCT_RULINGS.md", "docs/notes.md"), F),
+                self.assertEqual(got, SF)
+                self.assertEqual(out["classes"], {"WALL-RULINGS": 1})
+                self.assertEqual(out["reasons"], {"suite": [path], "founder": [path]})
+                self.assertEqual(out["line"], "1 changed paths (WALL-RULINGS 1): needs the fast checks and suite, founder")
+        for paths, want in ((("PRODUCT_RULINGS.md", "docs/notes.md"), SF),
                             (("PRODUCT_RULINGS.md", "packages/spine/x.py"), SAF),
                             (("PRODUCT_RULINGS.md", "road/tier.py"), SAF),
                             (("PRODUCT_RULINGS.md", "PROMPTS_RATIFICATION.md"), ("suite", "founder", "approval")),
@@ -890,7 +896,9 @@ class WhoIsAsked(unittest.TestCase):
                 got, out = self.asked(*paths)
                 self.assertEqual(got, want)
                 self.assertEqual(out["reasons"]["founder"][0], "PRODUCT_RULINGS.md")
+                self.assertEqual(out["reasons"]["suite"][0], "PRODUCT_RULINGS.md")
                 self.assertNotIn("PRODUCT_RULINGS.md", out["reasons"].get("approval", []))
+                self.assertNotIn("PRODUCT_RULINGS.md", out["reasons"].get("attack", []))
                 self.assertEqual(out["reasons"].get("approval", []), [p for p in paths[1:] if "approval" in want])
 
     def test_the_code_owner_file_owns_the_rulings_file(self):
