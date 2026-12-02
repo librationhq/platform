@@ -411,13 +411,16 @@ STEPS = {
         "0s", "the screens the result names exist under web/src, and each "
         "CALLS the method and route its step acts through, which the "
         "running app's own route matching takes: a call read narrow from "
-        "its code, comments removed, only where a fetch receives the "
-        "literal (as fetch's first argument; through the console's read "
+        "its code, comments, JSX text and regular expressions removed, only "
+        "where the code as written hands the literal, unchanged, to a fetch "
+        "(as fetch's first argument; through the console's imported read "
         "hook, GET; through a function of the file that passes its url to "
         "one fetch; through a const its own scope passes to one of these; "
         "as the url prop of a component of the file that passes it to one "
-        "of these; or an <a> link's href, GET), its method only from that "
-        "fetch's own literal options; no named screen calls a route the app "
+        "of these, no spread or same prop after it; or an <a> link's href, "
+        "GET), nothing on the way written after it is bound, its method "
+        "only from that fetch's own literal options; whether that code runs "
+        "is not read; no named screen calls a route the app "
         "does not take, nor holds, read wide (every literal, comments "
         "removed, + joined), a route-shaped literal on a path the app takes "
         "under no method; the API-served pages are routes of the app; the "
@@ -445,15 +448,17 @@ STEPS = {
         "server's own refusal to assume the console's reader role, and any "
         "other failure of the read fails the step"),
     "test_15_a_stranger_cannot_reach_her_report": (
-        "R1", "refusal: a stranger with no receipt gets the one refused "
-        "page, held in the walk's own words (its every text node, in order: "
-        "the title, the safety line, the title, the refusal, the DRAFT "
-        "mark) and carrying none of her report's id, card id, receipt, "
-        "reporter, place, desk or role, whole or in part, in its bytes, "
-        "decoded, or in its headers; with her report's id, and with another "
-        "campus's receipt over her report, the stranger's read, contest and "
-        "contest through her page's own form (POST /r) each get those same "
-        "bytes and headers, and the campus's contests and reports and her "
+        "R1", "refusal: each answer a stranger gets is read as given, a "
+        "redirect never followed; with no receipt she gets the one refused "
+        "page: status 404, held in the walk's own words (its every text "
+        "node, in order: the title, the safety line, the title, the "
+        "refusal, the DRAFT mark) and carrying none of her report's id, card "
+        "id, receipt, reporter, place, desk or role, whole or in part, in "
+        "its bytes, decoded, or in its headers; with her report's id, and "
+        "with another campus's receipt over her report, the stranger's read, "
+        "contest and contest through her page's own form (POST /r) each get "
+        "that page's same status, bytes and headers, and the campus's "
+        "contests and reports and her "
         "card's staged events are as they were; another report's receipt "
         "opens that report's page, never hers"),
     "test_16_no_session_a_forged_session_and_another_campus_are_refused": (
@@ -1404,9 +1409,10 @@ class CompletionWalk(unittest.TestCase):
         """What each screen CALLS, parsed from its code with its comments
         removed (`walk_case.screen_calls`), never a substring of its text;
         every call put to the running app's own route matching. (#812) The
-        per-step check reads NARROW (only a literal a fetch receives); the
-        two checks that would err quietly if that read missed a route read
-        WIDE (`walk_case.route_literals`: every literal, `+` joined)."""
+        per-step check reads NARROW (only a literal the code as written
+        hands, unchanged, to a fetch); the two checks that would err
+        quietly if that read missed a route read WIDE
+        (`walk_case.route_literals`: every literal, `+` joined)."""
         src = case.REPO / "web" / "src"
         self.assertTrue(src.is_dir(), f"{src} is not in this tree")
         calls, named_anyhow = {}, {}
@@ -1547,7 +1553,10 @@ class CompletionWalk(unittest.TestCase):
 
     def test_15_a_stranger_cannot_reach_her_report(self):
         report, receipt, card = self.need("a_report", "a_receipt", "a_card")
-        stranger = self.TestClient(self.app)
+        # (#812, round two) every answer the stranger gets is read as it is
+        # given: a redirect is never followed, so a refusal that sends her
+        # receipt in a Location is not the page it leads to
+        stranger = self.TestClient(self.app, follow_redirects=False)
         self.addCleanup(stranger.close)
         # (#812) what a refused contest could leave, read before the first
         # refusal and after the last: the campus's contests and reports,

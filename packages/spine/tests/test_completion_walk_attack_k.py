@@ -1,11 +1,18 @@
 """THE COMPLETION WALK, ATTACKED (#640; #812, the cure of its marks 21 and
 24): rows R1 and 0s say only what they read.
 
-Three classes. `TheParseReadsOnlyWhatAFetchReceives` is one table over
+`TheParseReadsOnlyWhatAFetchReceives` is one table over
 `walk_case.screen_calls` (and its wide reading, `walk_case.route_literals`),
 no database: each form the narrow read admits as a crafted source, each
-over-admission the old read made as another, each row asserting its whole
-list. `TheRefusalHeldToTheWalksOwnWords` is one table over
+over-admission the old read made as another, and (round two) each family a
+literal can be lost by on its way to a fetch (a write after its binding,
+a binding that shadows it, text that is no code, an element that may
+replace its prop, options whose method cannot be read, a helper, hook or
+fetch that is not the one it seems), each row asserting its whole list.
+`TheScreensStepAlone` and `TheStrangerStepAlone` drive steps 0s and R1's
+own code alone, no database: 0s on the tree with one screen's text changed
+in memory, R1 on a stand-in app over each door a stranger knocks on.
+`TheRefusalHeldToTheWalksOwnWords` is one table over
 `test_completion_walk.refusal_faults`, no database: the product's own
 refused page, sound and broken each way a refusal can show her report.
 `TheCureOf812Attacked` runs the whole walk once with one break on each step
@@ -20,7 +27,9 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.testclient import TestClient
 
 from packages.spine.api import app as api
 from packages.spine.api import receipt_door as door
@@ -65,6 +74,9 @@ function Gone({ url }: { url: string }) {
 }
 """
 
+#: The console's read hook, imported as every screen imports it.
+_HOOK = "import { useConsoleRead } from './session'\n"
+
 #: (row, source, its whole list of calls): each form decision 3 admits.
 POSITIVE = [
     ("a literal as fetch's first argument, no options: GET",
@@ -77,7 +89,7 @@ POSITIVE = [
      "      body: JSON.stringify({ method: 'DELETE' }),\n    },\n  )\n}\n",
      [("POST", "/api/walk/b/{}")]),
     ("a literal through the read hook bound in its scope: GET",
-     "function C({ id }: { id: string }) {\n"
+     _HOOK + "function C({ id }: { id: string }) {\n"
      "  const read = useConsoleRead()\n"
      "  useEffect(() => {\n    read(`/api/walk/c/${id}`)\n  }, [read])\n}\n",
      [("GET", "/api/walk/c/{}")]),
@@ -94,7 +106,7 @@ POSITIVE = [
      "        body: JSON.stringify({ reason }),\n      },\n    ))\n  }\n}\n",
      [("POST", "/api/walk/f/{}/resolve")]),
     ("a const ternary through the read hook (the Ledger shape)",
-     "function F({ id }: { id: string }) {\n"
+     _HOOK + "function F({ id }: { id: string }) {\n"
      "  const consoleRead = useConsoleRead()\n  useEffect(() => {\n"
      "    const url = cutoff === null\n      ? `/api/walk/g/${id}/ledger`\n"
      "      : `/api/walk/g/${id}/ledger/as-recorded?before=${cutoff}`\n"
@@ -159,7 +171,7 @@ NEGATIVE = [
      "function O3() {\n  return fetch(url)\n}\n",
      []),
     ("a read hook's name reused as another function's parameter",
-     "function P() {\n  const read = useConsoleRead()\n"
+     _HOOK + "function P() {\n  const read = useConsoleRead()\n"
      "  read('/api/walk/p')\n}\n"
      "function Q(read: (u: string) => void) {\n  read('/api/walk/q')\n}\n",
      [("GET", "/api/walk/p")]),
@@ -241,6 +253,276 @@ WIDE = [
 ]
 
 
+# ── round two (#812): each family a literal can be lost by on its way to a
+# fetch, one row per form; every row is no call, unless READ says it is ──
+#: A helper with one fetch of its url, for the rows below.
+_H2 = """
+async function post(url: string, body: unknown) {
+  const r = await fetch(url, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+  return r
+}
+"""
+_FETCH2 = "  const r = await fetch(url, {"
+
+
+def _helper_with(line):
+    """The helper with one line before its one fetch, and a call of it."""
+    return (_H2.replace(_FETCH2, line + "\n" + _FETCH2)
+            + "export function A() {\n  post('/api/walk/a', {})\n}\n")
+
+
+#: A component that passes its url prop to that helper.
+_ACT2 = (_H2 + "function Act({ url }: { url: string }) {\n"
+         "  async function go() {\n    await post(url, {})\n  }\n"
+         "  return <button onClick={go}>Go</button>\n}\n")
+
+
+def _act_with(line):
+    """The component with one line before its nested call, and a use."""
+    return (_ACT2.replace("  async function go",
+                          line + "\n  async function go")
+            + "export function B() {\n  return <Act url={'/api/walk/b'} />\n}"
+            "\n")
+
+
+def _shadow(inner):
+    """A const bound to a literal, and `inner` in its scope, whose own
+    binding of `url` is what the fetch receives."""
+    return ("export function C(list: string[], o: Record<string, string>) {\n"
+            "  const url = '/api/walk/c'\n" + inner + "\n}\n")
+
+
+#: (family, row, source): nothing the code as written hands on reaches a
+#: fetch unchanged, or its method cannot be read; the whole list is [].
+UNREAD = [
+    # ── each binding the read relies on, written after it is bound ──
+    ("write", "a helper's url, by =", _helper_with(
+        "  url = url.replace('a', 'b')")),
+    ("write", "a helper's url, by +=", _helper_with("  url += '/other'")),
+    ("write", "a helper's url, by ??=", _helper_with("  url ??= '/other'")),
+    ("write", "a helper's url, by ||= on a line of its own", _helper_with(
+        "  url ||=\n    '/other'")),
+    ("write", "a helper's url, by ++", _helper_with("  url++")),
+    ("write", "a helper's url, by a prefix --", _helper_with("  --url")),
+    ("write", "a helper's url, destructured from an array", _helper_with(
+        "  ;[url] = ['/other']")),
+    ("write", "a helper's url, destructured from an object", _helper_with(
+        "  ;({ url } = { url: '/other' })")),
+    ("write", "a helper's url, in parentheses", _helper_with(
+        "  ;(url) = '/other'")),
+    ("write", "a helper's url, as a for...of target", _helper_with(
+        "  for (url of ['/other']) {}")),
+    ("write", "a helper's url, as a for...in target", _helper_with(
+        "  for (url in { x: 1 }) {}")),
+    ("write", "a helper's url, by a non-null assignment", _helper_with(
+        "  url! = '/other'")),
+    ("write", "a component's url prop, by =", _act_with(
+        "  url = '/api/walk/other'")),
+    ("write", "a component's url prop, by +=", _act_with("  url += '/x'")),
+    ("write", "the helper's own name, rebound",
+     _helper_with("") + "post = async (u: string) => u\n"),
+    ("write", "the component's own name, rebound",
+     _act_with("") + "Act = function Shown() { return null }\n"),
+    ("write", "the global fetch, by name",
+     "fetch = (u: string) => u\n"
+     "export function D() {\n  fetch('/api/walk/d')\n}\n"),
+    ("write", "the global fetch, as a member",
+     "window.fetch = (u: string) => u\n"
+     "export function E() {\n  fetch('/api/walk/e')\n}\n"),
+    ("write", "the global fetch, as a quoted member",
+     "globalThis['fetch'] = (u: string) => u\n"
+     "export function F() {\n  fetch('/api/walk/f')\n}\n"),
+    ("write", "a source that names eval",
+     "export function G(code: string) {\n  const url = '/api/walk/g'\n"
+     "  eval(code)\n  fetch(url)\n}\n"),
+    # ── each binding form that shadows the const ──
+    ("shadow", "a for...of const", _shadow(
+        "  for (const url of list) {\n    fetch(url, { method: 'POST' })\n"
+        "  }")),
+    ("shadow", "a for...in let", _shadow(
+        "  for (let url in o) {\n    fetch(url, { method: 'POST' })\n  }")),
+    ("shadow", "a for head's let", _shadow(
+        "  for (let url = list[0]; url; url = '') {\n"
+        "    fetch(url, { method: 'POST' })\n  }")),
+    ("shadow", "a catch parameter", _shadow(
+        "  try {\n    go()\n  } catch (url) {\n"
+        "    fetch(url, { method: 'POST' })\n  }")),
+    ("shadow", "a catch parameter, destructured", _shadow(
+        "  try {\n    go()\n  } catch ({ url }) {\n"
+        "    fetch(url, { method: 'POST' })\n  }")),
+    ("shadow", "a declarator after another", _shadow(
+        "  function inner() {\n    let a = 1, url = list[0]\n"
+        "    fetch(url, { method: 'POST' })\n  }")),
+    ("shadow", "a destructured declarator", _shadow(
+        "  function inner() {\n    const { url } = o\n"
+        "    fetch(url, { method: 'POST' })\n  }")),
+    ("shadow", "a var in a nested block, hoisted to its function", _shadow(
+        "  function inner() {\n    fetch(url, { method: 'POST' })\n"
+        "    if (list.length) {\n      var url = list[0]\n    }\n  }")),
+    ("shadow", "an object method's parameter", _shadow(
+        "  const acts = {\n    go(url: string) {\n"
+        "      return fetch(url, { method: 'POST' })\n    },\n  }")),
+    ("shadow", "a class method's parameter", _shadow(
+        "  class Acts {\n    go(url: string) {\n"
+        "      return fetch(url, { method: 'POST' })\n    }\n  }")),
+    ("shadow", "a generic function's parameter", _shadow(
+        "  function inner<T extends Array<string>>(url: T) {\n"
+        "    return fetch(url, { method: 'POST' })\n  }")),
+    ("shadow", "an arrow's parameter, before a return type", _shadow(
+        "  const go = (url: string): Promise<Response> =>\n"
+        "    fetch(url, { method: 'POST' })")),
+    ("shadow", "an arrow's one parameter, in a ternary", _shadow(
+        "  const go = list.length ? null : url => fetch(url, "
+        "{ method: 'POST' })")),
+    ("shadow", "a const used before its line", (
+        "export function H() {\n  fetch(url, { method: 'POST' })\n"
+        "  const url = '/api/walk/h'\n}\n")),
+    # ── text, not code ──
+    ("text", "a fetch written as JSX text",
+     "export function I() {\n  return <pre>fetch('/api/walk/i')</pre>\n}\n"),
+    ("text", "a helper call written as JSX text after an element",
+     _H2 + "export function J() {\n"
+     "  return <>\n    <b>Try</b> post('/api/walk/j', {})\n  </>\n}\n"),
+    ("text", "a read hook's call written as JSX text",
+     _HOOK + "export function K() {\n  const read = useConsoleRead()\n"
+     "  return <p>\n    read('/api/walk/k')\n  </p>\n}\n"),
+    ("text", "a url prop written as JSX text",
+     _ACT2 + "export function L() {\n"
+     "  return <p>Act url={'/api/walk/l'}</p>\n}\n"),
+    ("text", "a fetch written in a regular expression",
+     "export function M(s: string) {\n"
+     "  return /[fetch('/api/walk/m')]/.test(s)\n}\n"),
+    # ── the element ──
+    ("element", "a url prop a later spread may replace",
+     _ACT2 + "export function N(over: { url?: string }) {\n"
+     "  return <Act url={'/api/walk/n'} {...over} />\n}\n"),
+    ("element", "an href a later spread may replace",
+     "export function O(over: { href?: string }) {\n"
+     "  return <a href={'/api/walk/o'} {...over}>o</a>\n}\n"),
+    ("element", "an element that is a member of a component",
+     _ACT2 + "export function P() {\n"
+     "  return <Act.Shown url={'/api/walk/p'} />\n}\n"),
+    ("element", "an href on an element whose name begins with a",
+     "export function Q() {\n"
+     "  return <abbr href={'/api/walk/q'}>q</abbr>\n}\n"),
+    ("element", "a component whose first parameter is its whole props",
+     _H2 + "function Act(url: { url: string }) {\n"
+     "  post(url, {})\n  return null\n}\n"
+     "export function R() {\n  return <Act url={'/api/walk/r'} />\n}\n"),
+    ("element", "a component that renames another prop to url",
+     _H2 + "function Act({ href: url }: { href: string }) {\n"
+     "  post(url, {})\n  return null\n}\n"
+     "export function S() {\n  return <Act url={'/api/walk/s'} />\n}\n"),
+    ("element", "a component whose url is a nested prop",
+     _H2 + "function Act({ link: { url } }: { link: { url: string } }) {\n"
+     "  post(url, {})\n  return null\n}\n"
+     "export function T() {\n  return <Act url={'/api/walk/t'} />\n}\n"),
+    ("element", "a component whose url is its second parameter",
+     _H2 + "function Act(props: object, url: string) {\n"
+     "  post(url, {})\n  return null\n}\n"
+     "export function U() {\n  return <Act url={'/api/walk/u'} />\n}\n"),
+    ("element", "a component that is a function expression",
+     _H2 + "const Act = function Act({ url }: { url: string }) {\n"
+     "  post(url, {})\n  return null\n}\n"
+     "export function V() {\n  return <Act url={'/api/walk/v'} />\n}\n"),
+    # ── the options ──
+    ("options", "a method under a computed key",
+     "export function W() {\n"
+     "  fetch('/api/walk/w', { ['method']: 'DELETE' })\n}\n"),
+    ("options", "a method under a key with an escape",
+     "export function X() {\n"
+     "  fetch('/api/walk/x', { 'meth\\u006fd': 'DELETE' })\n}\n"),
+    ("options", "a spread after the method",
+     "export function Y(o: RequestInit) {\n"
+     "  fetch('/api/walk/y', { method: 'POST', ...o })\n}\n"),
+    ("options", "a method defined as a method",
+     "export function Z() {\n"
+     "  fetch('/api/walk/z', { method() { return 'DELETE' } })\n}\n"),
+    ("options", "a method as an accessor",
+     "export function AA() {\n"
+     "  fetch('/api/walk/aa', { get method() { return 'DELETE' } })\n}\n"),
+    ("options", "a method given as a name",
+     "export function AB(method: string) {\n"
+     "  fetch('/api/walk/ab', { method })\n}\n"),
+    ("options", "a method's value cast",
+     "export function AC() {\n"
+     "  fetch('/api/walk/ac', { method: 'POST' as const })\n}\n"),
+    ("options", "a method read through __proto__",
+     "export function AI() {\n"
+     "  fetch('/api/walk/ai', { __proto__: { method: 'DELETE' } })\n}\n"),
+    ("shadow", "a class declaration", _shadow(
+        "  function inner() {\n    class url {}\n"
+        "    return fetch(url, { method: 'POST' })\n  }")),
+    # ── the helper, the hook, the fetch ──
+    ("helper", "a helper whose fetch the file binds",
+     "const fetch = (u: string, o?: unknown) => u\n"
+     "async function post(url: string) {\n"
+     "  return fetch(url, { method: 'POST' })\n}\n"
+     "export function AD() {\n  post('/api/walk/ad')\n}\n"),
+    ("helper", "a helper that fetches its url twice",
+     "async function post(url: string) {\n"
+     "  await fetch(url, { method: 'HEAD' })\n"
+     "  return fetch(url, { method: 'POST' })\n}\n"
+     "export function AE() {\n  post('/api/walk/ae')\n}\n"),
+    ("helper", "a helper that is a named function expression",
+     "const send = function post(url: string) {\n"
+     "  return fetch(url, { method: 'POST' })\n}\n"
+     "export function AF() {\n  post('/api/walk/af')\n}\n"),
+    ("helper", "an imported fetch",
+     "import { fetch } from './wire'\n"
+     "export function AG() {\n  fetch('/api/walk/ag')\n}\n"),
+    ("helper", "a read hook the file defines itself",
+     "function useConsoleRead() {\n  return (u: string) => u\n}\n"
+     "export function AH() {\n  const read = useConsoleRead()\n"
+     "  read('/api/walk/ah')\n}\n"),
+]
+
+#: (family, row, source, its whole list of calls): the neighbours of
+#: those rows that still call.
+READ = [
+    ("element", "a spread before the url prop: the prop wins",
+     _ACT2 + "export function BA(over: object) {\n"
+     "  return <Act {...over} url={'/api/walk/ba'} />\n}\n",
+     [("POST", "/api/walk/ba")]),
+    ("element", "the same prop twice: the last wins",
+     _ACT2 + "export function BB() {\n"
+     "  return <Act url={'/api/walk/bb-first'} url={'/api/walk/bb'} />\n}\n",
+     [("POST", "/api/walk/bb")]),
+    ("options", "a spread before the method",
+     "export function BC(o: RequestInit) {\n"
+     "  fetch('/api/walk/bc', { ...o, method: 'PATCH' })\n}\n",
+     [("PATCH", "/api/walk/bc")]),
+    ("shadow", "a for...of and a catch over other names",
+     "export function BD(list: string[]) {\n  const url = '/api/walk/bd'\n"
+     "  for (const x of list) {\n    try {\n"
+     "      fetch(url, { method: 'POST' })\n    } catch (e) {\n"
+     "      x.trim()\n    }\n  }\n}\n",
+     [("POST", "/api/walk/bd")]),
+    ("write", "a helper that writes other names and reads its url",
+     _H2.replace(_FETCH2, "  const cache: Record<string, number> = {}\n"
+                 "  cache[url] = 1\n  let tries = 0\n  tries += 1\n"
+                 + _FETCH2)
+     + "export function BE() {\n  post('/api/walk/be', {})\n}\n",
+     [("POST", "/api/walk/be")]),
+    ("text", "a fetch in a JSX expression, beside JSX text",
+     "export function BF() {\n  return <p>\n    Send it: <button "
+     "onClick={() => fetch('/api/walk/bf', { method: 'POST' })}>\n"
+     "      fetch('/api/walk/not-this')\n    </button>\n  </p>\n}\n",
+     [("POST", "/api/walk/bf")]),
+    ("text", "a regular expression before a fetch",
+     "export function BG(s: string) {\n  const slash = /a\\/b/\n"
+     "  fetch('/api/walk/bg')\n  return slash.test(s)\n}\n",
+     [("GET", "/api/walk/bg")]),
+    ("helper", "a read hook imported",
+     _HOOK + "export function BH() {\n  const read = useConsoleRead()\n"
+     "  read('/api/walk/bh')\n}\n",
+     [("GET", "/api/walk/bh")]),
+]
+
+
 class TheParseReadsOnlyWhatAFetchReceives(unittest.TestCase):
     """Decision 3 and 4 of #812's charge: each admitted form calls, each
     over-admission does not, each wide reading names what it names."""
@@ -270,6 +552,19 @@ class TheParseReadsOnlyWhatAFetchReceives(unittest.TestCase):
                                  sorted(literals))
         # a display literal is named wide and called by nobody
         self.assertEqual(case.screen_calls(WIDE[2][1]), [])
+
+    def test_each_form_no_fetch_receives_unchanged_is_no_call(self):
+        """Round two: every family the reviewer's round one found a member
+        of (#812), each of its forms a row."""
+        for family, row, source in UNREAD:
+            with self.subTest(f"{family}: {row}"):
+                self.assertEqual(case.screen_calls(source), [])
+
+    def test_each_neighbour_that_still_calls(self):
+        for family, row, source, calls in READ:
+            with self.subTest(f"{family}: {row}"):
+                self.assertEqual(sorted(case.screen_calls(source)),
+                                 sorted(calls))
 
     def test_a_source_whose_brackets_do_not_pair_calls_nothing(self):
         self.assertEqual(case.screen_calls(
@@ -311,6 +606,14 @@ class TheScreensStepAlone(unittest.TestCase):
         self.assertIn("a screen now offers a confession (#638): give its "
                       "step a keyboard row", said)
 
+    def test_a_route_shaped_literal_outside_the_api(self):
+        """Every route-shaped literal of a named screen, not only `/api/`
+        ones, is held to a path the app takes."""
+        said = self.step_with("Ledger.tsx", (
+            "\nexport const ELSEWHERE = '/walk/never-taken'\n"))
+        self.assertIn("web/src/console/Ledger.tsx: a literal "
+                      "/walk/never-taken", said)
+
     def test_a_screenless_act_assembled_by_plus(self):
         said = self.step_with("Ledger.tsx", _SHOWN)
         self.assertIn("a screen now offers a correction (#638): give its "
@@ -343,6 +646,7 @@ def _with(old, new):
 
 
 _REFUSAL_P = f"<p>{case.REFUSAL}</p>"
+_SAFETY_P = f"<p>{case.SAFETY_LINE}</p>"
 
 
 class TheRefusalHeldToTheWalksOwnWords(unittest.TestCase):
@@ -356,6 +660,22 @@ class TheRefusalHeldToTheWalksOwnWords(unittest.TestCase):
             ("the product's refused page", _served(door.refused_page()), []),
             ("answered 200", _served(door.refused_page(), 200),
              ["status 200"]),
+            ("answered 303, a redirect", _served(door.refused_page(), 303),
+             ["status 303"]),
+            ("answered 410", _served(door.refused_page(), 410),
+             ["status 410"]),
+            ("the safety line after the refusal", _served(_with(
+                _SAFETY_P, "").replace(_REFUSAL_P, _REFUSAL_P + _SAFETY_P)),
+             [WORDS + repr([OWN[0], OWN[2], OWN[3], OWN[1], OWN[4]])]),
+            ("a node after the DRAFT mark", _served(_with(
+                "</body>", "<p>Closed</p></body>")),
+             [WORDS + repr(OWN + ["Closed"])]),
+            ("a node before the title", _served(_with(
+                "<title>", "Open<title>")),
+             [WORDS + repr(["Open"] + OWN)]),
+            ("the DRAFT mark dropped", _served(_with(
+                case.RIDE_BACK_MARK, "")),
+             [WORDS + repr(OWN[:4])]),
             ("her status in a paragraph (mark 21's break)",
              _served(_with(_REFUSAL_P, _REFUSAL_P + f"<p>{HER_STATUS}</p>")),
              [WORDS + repr(OWN[:4] + [HER_STATUS] + OWN[4:]),
@@ -402,6 +722,9 @@ class TheRefusalHeldToTheWalksOwnWords(unittest.TestCase):
             ("two words of her role in a header",
              _served(door.refused_page(), **{"X-Who": "Campus-Access"}),
              ["her role that has it, in part, in its headers"]),
+            ("her card id as a header's name",
+             _served(door.refused_page(), **{f"X-{h['card id']}": "1"}),
+             ["her card id, whole, in its headers"]),
         ]
         for row, served, faults in rows:
             with self.subTest(row):
@@ -419,6 +742,14 @@ class TheRefusalHeldToTheWalksOwnWords(unittest.TestCase):
                 "X-Card": HERS["card id"]}), ["its headers"]),
             ("answered 200", _served(door.refused_page(), 200),
              ["its status"]),
+            ("answered 303, a redirect", _served(door.refused_page(), 303),
+             ["its status"]),
+            ("a header's value changed", _served(door.refused_page(), **{
+                "Cache-Control": "public, max-age=86400"}), ["its headers"]),
+            ("a header dropped", SimpleNamespace(
+                status_code=404, text=door.refused_page(), headers={
+                    k: v for k, v in api._PAGE_HEADERS.items()
+                    if k != "Referrer-Policy"}), ["its headers"]),
             ("all three", _served(leak, 200, **{"X-Seen": "1"}),
              ["its status", "its bytes", "its headers"]),
         ]
@@ -426,6 +757,87 @@ class TheRefusalHeldToTheWalksOwnWords(unittest.TestCase):
             with self.subTest(row):
                 self.assertEqual(walk.refusal_faults(served, nowhere),
                                  faults)
+
+
+# ── step R1 alone: one table over the stranger's doors, no database ────────
+#: The refused link's path, and the stand-in's receipt for the passer-by's
+#: report (fictional).
+_NOWHERE = "/r/" + "A" * 43
+_THEIRS = "UGFzc2VyLWJ5LWZpY3Rpb25hbC1yZWNlaXB0LWhlcmUx"
+#: Each door step R1 knocks on with a guess over her report, and the words
+#: the step fails with when that door's answer is not the refused page.
+DOORS = {
+    "GET /r": "a stranger opened her page",
+    "the JSON contest": "a stranger contested her report",
+    "POST /r": "a stranger's contest through her page's form is not the "
+               "refused page",
+}
+
+
+def _stand_in(redirecting=None):
+    """A stand-in for the app at step R1's doors: each refusal is the
+    product's refused page with the page's own headers, and a passer-by's
+    report opens its own page; the door `redirecting` (one of `DOORS`)
+    answers instead with a 303 to the refused link, its query carrying her
+    receipt, which a client that follows it reads as the refused page."""
+    app = FastAPI()
+
+    def refused(door_name=None):
+        if door_name is not None and door_name == redirecting:
+            return RedirectResponse(f"{_NOWHERE}?r={HERS['receipt']}",
+                                    status_code=303)
+        return HTMLResponse(door.refused_page(), status_code=404,
+                            headers=dict(api._PAGE_HEADERS))
+
+    @app.get("/r/{receipt}")
+    def read(receipt: str):
+        if receipt == _THEIRS:
+            return HTMLResponse("<p>A passer-by's report</p>")
+        return refused(None if receipt == "A" * 43 else "GET /r")
+
+    @app.post("/api/reports")
+    async def report(request: Request):
+        if "appeal" in await request.json():
+            return refused("the JSON contest")
+        return JSONResponse({"receipt": _THEIRS})
+
+    @app.post("/r/{receipt}")
+    def form(receipt: str):
+        return refused("POST /r")
+    return app
+
+
+class TheStrangerStepAlone(unittest.TestCase):
+    """Step R1's own code (`CompletionWalk.test_15_...`), driven alone on a
+    stand-in app with no database (#812, round two): its counts read as
+    unchanged, its result's DRAFT line not kept. Each door a stranger
+    knocks on, answering a redirect that carries her receipt, fails the
+    step on that door's own words; the sound stand-in passes it."""
+
+    TestClient = TestClient
+    case = {"a_report": HERS["report id"], "a_receipt": HERS["receipt"],
+            "a_card": HERS["card id"]}
+    need = walk.CompletionWalk.need
+
+    def read(self, sql, *params):
+        return [(0, 0, 0)]
+
+    def drafted(self, html):
+        pass
+
+    def step(self, redirecting=None):
+        self.app = _stand_in(redirecting)
+        walk.CompletionWalk.test_15_a_stranger_cannot_reach_her_report(self)
+
+    def test_the_sound_stand_in_passes_the_step(self):
+        self.step()
+
+    def test_each_door_answering_a_redirect_that_carries_her_receipt(self):
+        for door_name, words in DOORS.items():
+            with self.subTest(door_name):
+                with self.assertRaises(AssertionError) as got:
+                    self.step(door_name)
+                self.assertIn(words, str(got.exception))
 
 
 # ── one whole walk: one break on each step the cure changed ────────────────
