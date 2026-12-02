@@ -738,17 +738,122 @@ class RoundThree(base._Campus):
         self.assertEqual(read, {OKAFOR: False, DEAN: True})
         self.assertEqual(read, chain, "the reading and the chain disagree")
 
+    # (#814's listing, 814.1 L: K11 is re-aimed to its told branch, what an
+    # operator is told beside her listed contest; its wait assertion moves,
+    # unchanged, to K11w below, which keeps the half #814 still owns.)
+    def test_K11_another_campus_s_open_transaction_is_shown_beside_her_contest(self):  # noqa: E501
+        """#814's told branch, as the listing (814.1 L) shows it. K11's own
+        state: a session of another fictional campus left inside a
+        transaction that has read nothing of hers and written nothing.
+        Beside her listed contest, the console's read of her campus's open
+        contests (`GET /api/console/appeals`, as her holder) shows what
+        holds it, in facts only: the session; since when its transaction
+        began; that it has written nothing yet, never that ending it loses
+        nothing; that it is idle; that nothing waits behind it; that it
+        uses the product's own login; each in the module's declared words,
+        filled with those facts, under the DRAFT mark. Her contest is
+        unchanged; nothing of the far campus shows (its last statement
+        carries the far campus's fixture values as literals, sent with no
+        parameters, so a leak of the session's statement fails here); and
+        once its transaction ends, the cause is no longer shown.
+        """
+        import datetime
+        import string
+
+        from packages.spine import appeal, ride_back
+        self._on_call(OPS)
+        mine = self._report("k11-shown")
+        far = self._connection(autocommit=False)
+        far.execute("SELECT set_config('app.tenant_id', %s, false)",
+                    (base.FAR,))
+        [(began,)] = far.execute("SELECT now()").fetchall()
+        far.execute(            # no parameters: its text holds the literals
+            "SELECT count(*) FROM spine.cards c JOIN spine.tenants t ON "
+            f"t.tenant_id = c.tenant_id WHERE c.tenant_id = '{base.FAR}' "
+            "AND t.slug = 'appeal-far' "
+            "AND t.display_name = 'Appeal Far College'")
+        aid = self._contest(mine)["appeal_id"]
+        row = self._row(aid)
+
+        def listed():
+            r = self._as(OPS, "GET", "/api/console/appeals")
+            self.assertEqual(r.status_code, 200, r.text)
+            hers = [a for a in r.json()["appeals"] if a["appeal_id"] == aid]
+            self.assertEqual(len(hers), 1, "fixture: her contest is not "
+                                           "listed once")
+            return r.text, hers[0]
+
+        text, item = listed()
+        self.assertIn("what_holds_it", item,
+                      "the cause is not shown beside her listed contest")
+        holds = item["what_holds_it"]
+        self.assertIs(holds.get("read"), True,
+                      f"the sessions were not read: {holds}")
+        shown = [s for s in holds.get("sessions") or []
+                 if s.get("pid") == far.info.backend_pid]
+        self.assertEqual(len(shown), 1, "the session that holds her contest "
+                                        f"is not shown once: {holds}")
+        [held] = shown
+        self.assertEqual(
+            {k: held.get(k) for k in ("by_the_wait", "written", "activity",
+                                      "waited_on_by", "login")},
+            {"by_the_wait": True, "written": "nothing_yet",
+             "activity": "idle", "waited_on_by": [], "login": "same"},
+            "the facts shown are not the session's")
+        try:
+            since = datetime.datetime.fromisoformat(
+                held.get("transaction_started_at"))
+        except (TypeError, ValueError):
+            since = None
+        self.assertEqual(since, began, "not when its transaction began: "
+                                       f"{held.get('transaction_started_at')}")
+        words = getattr(appeal, "WHAT_HOLDS_IT_WORDS", None)
+        said = ("id", "holds", "nothing_yet", "idle", "behind_none",
+                "login_same", "head")
+        self.assertIsInstance(words, dict, "the module declares no words "
+                                           "for what holds her contest")
+        self.assertLessEqual(set(said), set(words), "the module's words lack "
+                                                    "a fact shown")
+        facts = {k: v for k, v in held.items() if k not in ("words", "mark")}
+        for key in said:
+            named = {f for _, f, _, _ in string.Formatter().parse(words[key])
+                     if f}
+            self.assertLessEqual(named, set(facts), f"{key}: its words name "
+                                                    "what the session lacks")
+        self.assertEqual(held.get("words"),
+                         {k: words[k].format(**facts) for k in said},
+                         "not the module's words, filled with its facts, "
+                         "whole")
+        self.assertEqual(held.get("mark"), ride_back.DRAFT_MARK,
+                         "the words are not under the DRAFT mark")
+        for literal in (base.FAR, "appeal-far", "Appeal Far College"):
+            self.assertNotIn(literal.lower(), text.lower(),
+                             "the far campus shows in her campus's listing")
+        for claim in ("loses nothing", "safe", "campus"):
+            self.assertNotIn(claim, text.lower(),
+                             "the listing says more than the facts")
+        far.rollback()
+        _, after = listed()
+        self.assertEqual((after.get("what_holds_it") or {}).get("sessions"),
+                         [], "the cause is still shown after the far "
+                             "transaction ended")
+        self.assertEqual(
+            {k: v for k, v in after.items() if k != "what_holds_it"},
+            {k: v for k, v in item.items() if k != "what_holds_it"},
+            "her listed contest changed")
+        self.assertEqual(self._row(aid), row, "her contest's row changed")
+
     @unittest.expectedFailure
-    def test_K11_another_campus_s_open_transaction_refuses_her_holder_at_all(self):  # noqa: E501
+    def test_K11w_another_campus_s_open_transaction_refuses_her_holder_at_all(self):  # noqa: E501
         """OPEN (the wait's database-wide scope, decided on #651 as issue
-        #814 and not cured here; under a condition nobody has said we
-        support: a session left inside a transaction, here one of another
-        fictional campus that has read nothing of hers). While it stays
-        open, her holder's answer and every take-over are refused, and no
-        operator is told why every campus's contests wait. Round two's K9
-        asserted the sentence or the scope; the sentence is now true, so
-        this keeps the scope, the half #814 owns.
-        EXPECTED_FAILURE: #814, a transaction that has not written and cannot write her card does not hold her holder's answer or a take-over (or an operator is told what holds them)
+        #814, which stays open for the wait itself; under a condition
+        nobody has said we support: a session left inside a transaction,
+        here one of another fictional campus that has read nothing of
+        hers). While it stays open, her holder's answer and every take-over
+        are refused 503. K11, re-aimed, asserts that an operator is told
+        what holds her contest; this keeps K11's wait assertion, unchanged,
+        so the half #814 owns keeps a failing test of its own.
+        EXPECTED_FAILURE: #814, a transaction that has not written and cannot write her card does not hold her holder's answer or a take-over
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         self._on_call(OPS)
