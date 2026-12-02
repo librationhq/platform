@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -95,6 +96,33 @@ if (process.argv.includes('--version')) {
 }
 '''
 
+# Fictional browsers for the ways a version check can print a version, or outlive its limit, without ending well
+# (issue 1349, round two: a browser that survived SIGTERM kept the probe running past its limit with no record). Each
+# is a shell script, so it starts in milliseconds. From its first statement it ignores SIGTERM (and so do the `sleep`
+# processes it starts) and writes its pid to <file>.pid, so a test can show that its process was not left running and
+# stop it if it was. Started for a session, it exits 9. On `--version`, by mode:
+#   survives-sigterm                     prints nothing and ends itself after about 120 s
+#   version-then-survives-sigterm        prints a version, then as above
+#   version-while-a-child-holds-output   prints a version and exits 0, while a `sleep 10` it started (pid in
+#                                        <file>.child) holds its output open
+#   version-then-exit-three              prints a version and exits 3
+#   version-then-killed                  prints a version and is ended by SIGKILL
+SH_VERSION_BROWSER = r'''#!/bin/sh
+trap '' TERM
+echo $$ > "$0.pid"
+case " $* " in *" --version "*) ;; *) echo launch >> "$0.trace"; exit 9 ;; esac
+echo --version >> "$0.trace"
+BODY
+'''
+SURVIVE = 'i=0; while [ "$i" -lt 120 ]; do sleep 1; i=$((i + 1)); done'
+SH_VERSION_BODIES = {
+    "survives-sigterm": SURVIVE,
+    "version-then-survives-sigterm": "echo 'Chromium 159.0.0.0'\n" + SURVIVE,
+    "version-while-a-child-holds-output": "echo 'Chromium 159.0.0.0'\nsleep 10 &\necho $! > \"$0.child\"\nexit 0",
+    "version-then-exit-three": "echo 'Chromium 159.0.0.0'\nexit 3",
+    "version-then-killed": "echo 'Chromium 159.0.0.0'\nkill -KILL $$",
+}
+
 # Loaded into the Node process under test (the entry, or the exported function's caller) with --require, never into a
 # fictional browser: each timer that process arms with the global setTimeout (the module's request timers, and no
 # other code of it uses that global) and each unref of one goes to <this file>.armed, one JSON line each. So the value
@@ -144,6 +172,15 @@ def version_record(command, outcome, limit, status=None, signal=None, error=None
     """The whole record the probe gives for one candidate whose version check did not give a version."""
     return {"command": command, "outcome": outcome, "versionDeadlineMs": limit, "status": status, "signal": signal,
             "errorCode": error, "stdout": stdout, "stderr": stderr}
+
+
+def running(pid):
+    """Whether a process with this pid exists; a process the version check stopped has been reaped by it."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
 
 
 def candidate_count(env):
@@ -637,7 +674,7 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
         self.assertEqual((declared.returncode, declared.stderr), (0, ""), declared.stdout)
         cold = COLD_RUNNER_DEADLINE_MS
         rows = {
-            "version-deadline": ("never-answers", True, 1500, {"signal": "SIGTERM", "error": "ETIMEDOUT"}),
+            "version-deadline": ("never-answers", True, 1500, {"signal": "SIGKILL", "error": "ETIMEDOUT"}),
             "version-error": ("answers-at-once", False, cold, {"error": "EACCES", "stdout": None, "stderr": None}),
             "version-signal": ("killed", True, cold, {"signal": "SIGKILL", "stdout": "Fictional output\n"}),
             "version-exit": ("exits-seven", True, cold, {"status": 7, "stdout": "Fictional output\n",
@@ -666,6 +703,58 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
                         self.assertIn(trace, ([], ["--version"]))
                     else:
                         self.assertEqual(trace, [] if outcome == "version-error" else ["--version"])
+                    self.assertEqual(list(folder.glob("libration-wcag-*")), [], "A failed version check made a profile")
+
+    def test_a_version_is_used_only_from_a_check_that_exits_zero_within_its_limit_and_none_outlives_it(self):
+        # Issue 1349, round two. Every way this module knows for a version check to print a version, or to outlive its
+        # limit, without ending well; each through the entry, passed only the version limit (no first-reply deadline),
+        # in both modes, with its whole record. At its limit the check's own process is stopped whatever it does with
+        # SIGTERM (by SIGKILL, which it cannot ignore), so the entry ends at the limit and leaves that process not
+        # running. A process the check started (the `sleep 10` that holds its output) is not the check's own: it is
+        # stopped here by its pid, and the probe does not claim to stop it. The two rows that must print before their
+        # limit are given 5000 ms, a shell's echo against five seconds; the row that prints nothing gets 1500 ms.
+        cold = COLD_RUNNER_DEADLINE_MS
+        version = "Chromium 159.0.0.0\n"
+        rows = (
+            ("survives-sigterm", 1500, "version-deadline", {"signal": "SIGKILL", "error": "ETIMEDOUT"}),
+            ("version-then-survives-sigterm", 5000, "version-deadline",
+             {"signal": "SIGKILL", "error": "ETIMEDOUT", "stdout": version}),
+            ("version-while-a-child-holds-output", 5000, "version-deadline",
+             {"status": 0, "error": "ETIMEDOUT", "stdout": version}),
+            ("version-then-exit-three", cold, "version-exit", {"status": 3, "stdout": version}),
+            ("version-then-killed", cold, "version-signal", {"signal": "SIGKILL", "stdout": version}),
+        )
+        self.assertEqual(sorted(mode for mode, *_ in rows), sorted(SH_VERSION_BODIES))
+        for mode, limit, outcome, fields in rows:
+            for required in (False, True):
+                with self.subTest(mode=mode, required=required), \
+                        tempfile.TemporaryDirectory(prefix="startup-version-") as directory, \
+                        mock.patch.dict(os.environ):
+                    for name in ("CI", "LIBRATION_REQUIRE_BROWSER"):
+                        os.environ.pop(name, None)
+                    if required:
+                        os.environ["LIBRATION_REQUIRE_BROWSER"] = "1"
+                    folder = Path(directory)
+                    browser = folder / mode
+                    browser.write_text(SH_VERSION_BROWSER.replace("BODY", SH_VERSION_BODIES[mode], 1), encoding="utf-8")
+                    browser.chmod(0o700)
+                    pids = {}
+                    try:
+                        failure = self.probe_failure(folder, browser, version_deadline=limit)
+                    finally:
+                        for suffix in (".pid", ".child"):
+                            written = folder / (mode + suffix)
+                            pid = int(written.read_text()) if written.exists() else None
+                            pids[suffix] = pid is not None and running(pid)
+                            if pids[suffix]:  # a process this test's fixture started, by the pid it wrote
+                                os.kill(pid, signal.SIGKILL)
+                    expected = {"outcome": "version-check-failed",
+                                "checks": [version_record(str(browser), outcome, limit, **fields)]}
+                    self.assertEqual(failure, ("AssertionError",
+                                               "Chromium version check failed: " + json.dumps(expected, sort_keys=True)))
+                    self.assertFalse(pids[".pid"], "The version check's own process was left running")
+                    # Stopped at 1500 ms, the row that prints nothing may be stopped before its first statement.
+                    self.assertIn(self.started(browser), ([], ["--version"]) if limit == 1500 else (["--version"],))
                     self.assertEqual(list(folder.glob("libration-wcag-*")), [], "A failed version check made a profile")
 
     def test_only_a_browser_that_is_not_there_is_unavailable_and_only_that_skips(self):
