@@ -1414,10 +1414,12 @@ class AlarmNeverWaitsOnACardLock(unittest.TestCase):
         committed (her key counted once more, no new contest), and another
         member's emergency report at the web door is answered, not held
         behind her campus's locks. Her page then is the deflection, whole.
-        (Her page itself still waits for the holder at the seal after her
+        ~~(Her page itself still waits for the holder at the seal after her
         contest committed: the description's stated limit; this test does
-        not depend on it.) Green on round two's head; red when the web
-        door's own connection is not given the fold."""
+        not depend on it.)~~ (Issue 690's next change: her page is sent at
+        once and the seal is written after it, once the row is free; this
+        test does not depend on it.) Green on round two's head; red when the
+        web door's own connection is not given the fold."""
         from packages.spine.api import receipt_door
         report, alarm, first, tag = self._held()
         self._burst_live(report["report_id"], alarm)
