@@ -90,9 +90,8 @@ function auditFocus(doc: Document, requireTargets: boolean) {
     if (!controls.length) {
       throw new AuditFailure('missing-focus-targets', 'No rendered focus targets were found.')
     }
-    const visibleForms = Array.from(doc.querySelectorAll<HTMLFormElement>('form'))
-      .filter((form) => isRendered(form, view))
-    if (visibleForms.some((form) => !controls.some((control) => belongsToForm(control, form)))) {
+    const forms = Array.from(doc.querySelectorAll<HTMLFormElement>('form'))
+    if (forms.some((form) => !controls.some((control) => belongsToForm(control, form)))) {
       throw new AuditFailure('missing-focus-targets', 'No rendered focus targets were found.')
     }
   }
