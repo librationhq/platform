@@ -12,18 +12,22 @@ Static-read scope (fail-closed):
   For each annotated test (including mixin methods inherited by a collected
   unittest.TestCase subclass), it certifies the reference only when:
   - No duplicate/conditional class or method shadowing occurs and the live
-    callable reaches the annotated source method (preserving valid decorators
+    callable invokes the annotated source method (preserving valid decorators
     with or without @functools.wraps, callable-class decorators, and sync
-    runners wrapping async def).
-  - The live test is neither a generator nor an async generator, and is not a
-    coroutine function on a non-IsolatedAsyncioTestCase class.
-  - unittest.TestCase.run / IsolatedAsyncioTestCase.run is not overridden.
+    runners wrapping async def via a real coroutine runner).
+  - The live test and annotated method are neither a generator nor an async
+    generator, and an async test on a non-IsolatedAsyncioTestCase class is
+    actually executed by a coroutine runner.
+  - unittest.TestCase lifecycle hooks (run, __call__, __init__, _callTestMethod,
+    _callSetUp, _callTearDown, _callCleanup, doCleanups) are not overridden.
   - No skip/expectedFailure decorator (direct, aliased, pre-built, or
     wrapper-returned) appears on the method, class, or any MRO base.
-  - No skipTest call, SkipTest raise (including subclasses, aliases, and
-    factories), or skip-inducing helper appears in the test, its wrapper
-    layers, or its fixtures (setUp, setUpClass, setUpModule, asyncSetUp,
-    tearDown, tearDownClass, tearDownModule, asyncTearDown).
+  - No reference to skipTest, SkipTest (or subclasses/aliases), unittest skip
+    flags, dynamic code execution (eval/exec/compile), or skip-inducing
+    helpers/hooks/properties/containers appears in the test, its wrapper
+    layers, its referenced local classes/callables, or its fixtures (setUp,
+    setUpClass, setUpModule, asyncSetUp, tearDown, tearDownClass,
+    tearDownModule, asyncTearDown).
   - Any unreadable or dynamic construct outside this static-read scope on an
     annotated test, its decorators, or its fixtures fails closed (exit 2).
 
@@ -33,6 +37,7 @@ reports the source it was given.
 """
 import argparse
 import ast
+import asyncio
 import builtins
 import collections
 import contextlib
@@ -41,6 +46,7 @@ import importlib
 import inspect
 import io
 import json
+import operator
 import re
 import sys
 import tokenize
@@ -67,6 +73,11 @@ SKIP_DECORATORS = tuple(
 )
 SKIP_CALLABLES = (unittest.TestCase.skipTest,)
 SKIP_ATTRS = {"__unittest_skip__", "__unittest_expecting_failure__"}
+FORBIDDEN_SKIP_NAMES = {"skipTest", "SkipTest"}
+CLASS_PROTOCOL_HOOKS = (
+    "__new__", "__init__", "__call__", "__enter__", "__exit__",
+    "__aenter__", "__aexit__", "__get__", "__getattr__", "__getattribute__",
+)
 CLEANUP_METHODS = {"addCleanup", "addClassCleanup", "addModuleCleanup", "addAsyncCleanup"}
 STDLIB_NOOP_FIXTURES = (
     unittest.TestCase.setUp,
@@ -81,8 +92,10 @@ COROUTINE_RUNNER_NAMES = {"run", "run_until_complete"}
 PROJECT_SOURCE_DIRS = ("packages", "tools", "road", "evals")
 EXCLUDED_PATH_PARTS = frozenset({".venv", "venv", "site-packages", "dist-packages"})
 MAX_CALLABLE_LAYERS = 256
+MAX_CONTAINER_ITEMS = 128
 TEST_PREFIX = unittest.TestLoader.testMethodPrefix
 SUITE_GLOB = "test*.py"
+_MISSING = object()
 
 
 def _in_identity(obj, items) -> bool:
@@ -94,11 +107,12 @@ def _is_mock(obj) -> bool:
 
 
 def _static_attr(obj, name: str, default=None):
+    """Read an attribute without triggering @property / custom __getattr__ side effects."""
     if obj is None or _is_mock(obj):
         return default
     try:
         static = inspect.getattr_static(obj, name)
-    except AttributeError:
+    except Exception:
         return default
     if isinstance(static, (types.GetSetDescriptorType, types.MemberDescriptorType)):
         if isinstance(obj, type):
@@ -108,6 +122,21 @@ def _static_attr(obj, name: str, default=None):
         except Exception:
             return default
     return static
+
+
+def _safe_module_attr(obj, name: str, default=None):
+    """Safely look up `name` on a module, type, or object without ever raising."""
+    if obj is None or _is_mock(obj):
+        return default
+    if inspect.ismodule(obj):
+        mod_dict = _static_attr(obj, "__dict__", None)
+        if isinstance(mod_dict, dict) and name in mod_dict:
+            return mod_dict[name]
+        try:
+            return getattr(obj, name)
+        except Exception:
+            return default
+    return _static_attr(obj, name, default)
 
 
 def named(node):
@@ -141,7 +170,7 @@ def _safe_getsourcefile(obj) -> str | None:
         return None
     try:
         return inspect.getsourcefile(obj)
-    except (OSError, TypeError):
+    except Exception:
         return None
 
 
@@ -206,6 +235,23 @@ def _is_trusted_wrapper(obj) -> bool:
     return any(mod == prefix or mod.startswith(prefix + ".") for prefix in TRUSTED_WRAPPER_MODULES)
 
 
+def _is_skip_exception(obj) -> bool:
+    if obj is None or _is_mock(obj):
+        return False
+    if isinstance(obj, unittest.SkipTest):
+        return True
+    return isinstance(obj, type) and issubclass(obj, unittest.SkipTest)
+
+
+def _is_skip_callable(obj) -> bool:
+    if obj is None or _is_mock(obj):
+        return False
+    if isinstance(obj, (functools.partial, functools.partialmethod)):
+        return _is_skip_callable(obj.func)
+    cur = _unwrap_callable(obj)
+    return _in_identity(cur, SKIP_CALLABLES)
+
+
 def _is_stdlib_or_builtin(obj) -> bool:
     if obj is None or _is_mock(obj) or isinstance(obj, (functools.partial, functools.partialmethod)):
         return False
@@ -226,6 +272,20 @@ def _is_stdlib_or_builtin(obj) -> bool:
     if code is not None and code.co_filename in {"<string>", "<stdin>"}:
         return False
     return True
+
+
+def _is_project_obj(obj, tree: Path) -> bool:
+    if obj is None or _is_mock(obj):
+        return False
+    src = _safe_getsourcefile(obj)
+    if not src:
+        entry = _callable_entry(obj)
+        code = _static_attr(entry, "__code__", None) if entry is not None else None
+        src = _safe_getsourcefile(entry) or (code.co_filename if code is not None else None)
+    if not src:
+        return False
+    path = Path(src)
+    return path.is_file() and _is_project_source(path, tree)
 
 
 def _iter_callable_layers(obj, *, tree: Path | None = None, max_nodes: int = MAX_CALLABLE_LAYERS):
@@ -256,13 +316,11 @@ def _iter_callable_layers(obj, *, tree: Path | None = None, max_nodes: int = MAX
             if inner_wrapped is not None and id(inner_wrapped) not in seen:
                 queue.append(inner_wrapped)
 
-        # functools.partial and functools.partialmethod wrap .func directly.
         if isinstance(raw, (functools.partial, functools.partialmethod)):
             if id(raw.func) not in seen:
                 queue.append(raw.func)
             continue
 
-        # Callable-class decorator instances (including method descriptors with __get__ + __call__).
         if _is_callable_instance(raw):
             for dunder in ("__call__", "__get__", "__init__"):
                 fn = _unwrap_callable(_static_attr(type(raw), dunder, None))
@@ -290,8 +348,6 @@ def _iter_callable_layers(obj, *, tree: Path | None = None, max_nodes: int = MAX
                 ):
                     queue.append(val)
 
-        # Follow callable closure cells on project-local wrapper functions and
-        # functools.partialmethod bound _method closures (which do not set __wrapped__).
         target = unwrapped if unwrapped is not None else raw
         if _is_mock(target):
             continue
@@ -318,9 +374,6 @@ def _iter_callable_layers(obj, *, tree: Path | None = None, max_nodes: int = MAX
                         queue.append(val)
 
 
-_MISSING = object()
-
-
 def _target_names(target) -> set[str]:
     if isinstance(target, ast.Name):
         return {target.id}
@@ -343,9 +396,7 @@ def _stmt_bound_names(stmt) -> set[str]:
         for target in stmt.targets:
             names.update(_target_names(target))
         return names
-    if isinstance(stmt, ast.AnnAssign):
-        return _target_names(stmt.target)
-    if isinstance(stmt, ast.AugAssign):
+    if isinstance(stmt, (ast.AnnAssign, ast.AugAssign)):
         return _target_names(stmt.target)
     if isinstance(stmt, ast.Delete):
         names = set()
@@ -354,7 +405,7 @@ def _stmt_bound_names(stmt) -> set[str]:
         return names
     if isinstance(stmt, (ast.Import, ast.ImportFrom)):
         return {alias.asname or alias.name.split(".")[0] for alias in stmt.names if alias.name != "*"}
-    if isinstance(stmt, ast.If):
+    if isinstance(stmt, (ast.If, ast.While)):
         names = set()
         for child in (*stmt.body, *stmt.orelse):
             names.update(_stmt_bound_names(child))
@@ -369,11 +420,6 @@ def _stmt_bound_names(stmt) -> set[str]:
         return names
     if isinstance(stmt, (ast.For, ast.AsyncFor)):
         names = _target_names(stmt.target)
-        for child in (*stmt.body, *stmt.orelse):
-            names.update(_stmt_bound_names(child))
-        return names
-    if isinstance(stmt, ast.While):
-        names = set()
         for child in (*stmt.body, *stmt.orelse):
             names.update(_stmt_bound_names(child))
         return names
@@ -536,6 +582,8 @@ class _FileAstCache:
         self._funcs = {}
         self._classes = {}
         self._modules = {}
+        self._class_skip_cache = {}
+        self._import_cache = {}
 
     def _load(self, path: Path):
         resolved = path.resolve()
@@ -590,7 +638,7 @@ class _FileAstCache:
             return None
         try:
             _, lineno = inspect.getsourcelines(cls_obj)
-        except (OSError, TypeError):
+        except Exception:
             return None
         path = Path(source_file)
         if not path.is_file() or not _is_project_source(path, self.tree):
@@ -600,7 +648,7 @@ class _FileAstCache:
         return self._classes[resolved].get((lineno, cls_obj.__name__))
 
     def module_ast(self, mod):
-        source_file = _safe_getsourcefile(mod) or getattr(mod, "__file__", None)
+        source_file = _safe_getsourcefile(mod) or _static_attr(mod, "__file__", None)
         if not source_file:
             return None
         path = Path(source_file)
@@ -610,19 +658,40 @@ class _FileAstCache:
         self._load(resolved)
         return self._modules.get(resolved)
 
+    def resolve_module(self, mod_name: str):
+        if mod_name in sys.modules:
+            return sys.modules[mod_name]
+        if mod_name in self._import_cache:
+            return self._import_cache[mod_name]
+        try:
+            mod = importlib.import_module(mod_name)
+        except Exception:
+            mod = None
+        self._import_cache[mod_name] = mod
+        return mod
 
-def _local_imports(node):
+
+def _local_imports(node, cache: _FileAstCache | None = None):
     bindings = {}
     for child in ast.walk(node):
         if isinstance(child, ast.Import):
             for alias in child.names:
+                mod = None
                 if alias.name == "unittest":
-                    bindings[alias.asname or "unittest"] = unittest
+                    mod = unittest
                 elif alias.name == "unittest.case":
-                    bindings[alias.asname or "unittest.case"] = unittest.case
+                    mod = unittest.case
                 elif alias.name in sys.modules:
-                    bindings[alias.asname or alias.name.split(".")[0]] = sys.modules[alias.name]
-        elif isinstance(child, ast.ImportFrom) and child.module:
+                    mod = sys.modules[alias.name]
+                elif cache is not None:
+                    mod = cache.resolve_module(alias.name)
+                if mod is not None:
+                    target_name = alias.asname or alias.name.split(".")[0]
+                    if alias.asname is None and "." in alias.name:
+                        top = alias.name.split(".")[0]
+                        mod = sys.modules.get(top, mod)
+                    bindings[target_name] = mod
+        elif isinstance(child, ast.ImportFrom) and child.module and child.level == 0:
             mod = None
             if child.module == "unittest":
                 mod = unittest
@@ -630,14 +699,23 @@ def _local_imports(node):
                 mod = unittest.case
             elif child.module in sys.modules:
                 mod = sys.modules[child.module]
+            elif cache is not None:
+                mod = cache.resolve_module(child.module)
             if mod is not None:
                 for alias in child.names:
-                    if alias.name != "*" and hasattr(mod, alias.name):
-                        bindings[alias.asname or alias.name] = getattr(mod, alias.name)
+                    if alias.name == "*":
+                        continue
+                    val = _safe_module_attr(mod, alias.name, _MISSING)
+                    if val is _MISSING and cache is not None:
+                        val = cache.resolve_module(f"{child.module}.{alias.name}")
+                    if val is not _MISSING and val is not None:
+                        bindings[alias.asname or alias.name] = val
     return bindings
 
 
 def _fn_param_names(fn_node) -> tuple[str, ...]:
+    if not isinstance(fn_node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        return ()
     args = fn_node.args
     names = [a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)]
     if args.vararg:
@@ -647,18 +725,40 @@ def _fn_param_names(fn_node) -> tuple[str, ...]:
     return tuple(names)
 
 
-def _fn_param_defaults(fn_node) -> dict[str, ast.AST]:
-    """Map parameter name -> default AST expression for positional & kwonly defaults."""
-    args = fn_node.args
-    pos_params = [a.arg for a in (*args.posonlyargs, *args.args)]
-    out = {}
-    if args.defaults:
-        for pname, default in zip(pos_params[-len(args.defaults):], args.defaults):
-            out[pname] = default
-    for kw_arg, kw_default in zip(args.kwonlyargs, args.kw_defaults):
-        if kw_default is not None:
-            out[kw_arg.arg] = kw_default
-    return out
+def _is_staticmethod_node(fn_node, owner_cls) -> bool:
+    if any(named(d) == "staticmethod" for d in getattr(fn_node, "decorator_list", ())):
+        return True
+    name = getattr(fn_node, "name", None)
+    if owner_cls is not None and name:
+        return isinstance(owner_cls.__dict__.get(name), staticmethod)
+    return False
+
+
+def _walk_value_nodes(node):
+    """Yield AST nodes in `node` excluding pure type annotations."""
+    queue = collections.deque([node])
+    while queue:
+        cur = queue.popleft()
+        yield cur
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for arg in (*cur.args.posonlyargs, *cur.args.args, *cur.args.kwonlyargs):
+                queue.append(arg)
+            if cur.args.vararg:
+                queue.append(cur.args.vararg)
+            if cur.args.kwarg:
+                queue.append(cur.args.kwarg)
+            for expr in (*cur.args.defaults, *(d for d in cur.args.kw_defaults if d is not None)):
+                queue.append(expr)
+            queue.extend(cur.decorator_list)
+            queue.extend(cur.body)
+        elif isinstance(cur, ast.arg):
+            continue
+        elif isinstance(cur, ast.AnnAssign):
+            queue.append(cur.target)
+            if cur.value is not None:
+                queue.append(cur.value)
+        else:
+            queue.extend(ast.iter_child_nodes(cur))
 
 
 def _resolve_expr(
@@ -669,21 +769,46 @@ def _resolve_expr(
     local_env=None,
     receiver_names=(),
     local_types=None,
+    fixture_attr_types=None,
 ):
+    """Resolve an AST expression to its runtime object using safe static inspection (never raises)."""
     if isinstance(node, ast.Name):
         if local_env and node.id in local_env:
             return local_env[node.id]
         if node.id in env:
             return env[node.id]
-        return getattr(builtins, node.id, None)
+        return _safe_module_attr(builtins, node.id, None)
+    if isinstance(node, ast.Subscript):
+        base = _resolve_expr(
+            node.value, env, cls_obj=cls_obj, owner_cls=owner_cls,
+            local_env=local_env, receiver_names=receiver_names,
+            local_types=local_types, fixture_attr_types=fixture_attr_types,
+        )
+        if isinstance(node.slice, ast.Constant):
+            key = node.slice.value
+            if isinstance(base, (dict, types.MappingProxyType)) and key in base:
+                return base[key]
+            if isinstance(base, (list, tuple)) and isinstance(key, int) and -len(base) <= key < len(base):
+                return base[key]
+        return None
     if isinstance(node, ast.Attribute):
         if isinstance(node.value, ast.Name):
             if local_types and node.value.id in local_types:
-                return getattr(local_types[node.value.id], node.attr, None)
+                return _safe_module_attr(local_types[node.value.id], node.attr, None)
+            if node.value.id in receiver_names and fixture_attr_types and node.attr in fixture_attr_types:
+                return fixture_attr_types[node.attr]
             if cls_obj is not None and node.value.id in receiver_names:
-                found = getattr(cls_obj, node.attr, None)
+                found = _safe_module_attr(cls_obj, node.attr, None)
                 if found is not None:
                     return found
+        if (
+            isinstance(node.value, ast.Attribute)
+            and isinstance(node.value.value, ast.Name)
+            and node.value.value.id in receiver_names
+            and fixture_attr_types
+            and node.value.attr in fixture_attr_types
+        ):
+            return _safe_module_attr(fixture_attr_types[node.value.attr], node.attr, None)
         if (
             isinstance(node.value, ast.Call)
             and isinstance(node.value.func, ast.Name)
@@ -696,7 +821,8 @@ def _resolve_expr(
             if node.value.args:
                 cand = _resolve_expr(
                     node.value.args[0], env, cls_obj=cls_obj, owner_cls=owner_cls,
-                    local_env=local_env, receiver_names=receiver_names, local_types=local_types,
+                    local_env=local_env, receiver_names=receiver_names,
+                    local_types=local_types, fixture_attr_types=fixture_attr_types,
                 )
                 if isinstance(cand, type):
                     explicit_cls = cand
@@ -705,36 +831,29 @@ def _resolve_expr(
                 start = mro.index(pivot) + 1
             for base in mro[start:]:
                 if node.attr in base.__dict__:
-                    return getattr(base, node.attr)
+                    return _safe_module_attr(base, node.attr, None)
             return None
-        # Handle direct instantiation calls: `Gate().check(...)`
         if isinstance(node.value, ast.Call):
             ctor = _resolve_expr(
                 node.value.func, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                local_env=local_env, receiver_names=receiver_names, local_types=local_types,
+                local_env=local_env, receiver_names=receiver_names,
+                local_types=local_types, fixture_attr_types=fixture_attr_types,
             )
             if isinstance(ctor, type):
-                return getattr(ctor, node.attr, None)
+                return _safe_module_attr(ctor, node.attr, None)
         base = _resolve_expr(
             node.value, env, cls_obj=cls_obj, owner_cls=owner_cls,
-            local_env=local_env, receiver_names=receiver_names, local_types=local_types,
+            local_env=local_env, receiver_names=receiver_names,
+            local_types=local_types, fixture_attr_types=fixture_attr_types,
         )
         if base is not None and not _is_mock(base):
-            return getattr(base, node.attr, None)
+            return _safe_module_attr(base, node.attr, None)
     return None
 
 
 def _resolve_call_owner_cls(
-    func_node,
-    callee,
-    env,
-    cls_obj,
-    owner_cls,
-    local_env,
-    receiver_names,
-    local_types,
+    func_node, callee, env, cls_obj, owner_cls, local_env, receiver_names, local_types, fixture_attr_types=None
 ):
-    """Determine the class `self` binds to inside `callee` (e.g. `Gate` for `Gate().check(self)`)."""
     if isinstance(func_node, ast.Attribute):
         val = func_node.value
         if isinstance(val, ast.Name):
@@ -742,25 +861,36 @@ def _resolve_call_owner_cls(
                 return local_types[val.id]
             if cls_obj is not None and val.id in receiver_names:
                 return cls_obj
+        if (
+            isinstance(val, ast.Attribute)
+            and isinstance(val.value, ast.Name)
+            and val.value.id in receiver_names
+            and fixture_attr_types
+            and val.attr in fixture_attr_types
+        ):
+            bound = fixture_attr_types[val.attr]
+            return bound if isinstance(bound, type) else cls_obj
         if isinstance(val, ast.Call):
             if isinstance(val.func, ast.Name) and val.func.id == "super":
                 return cls_obj
             ctor = _resolve_expr(
                 val.func, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                local_env=local_env, receiver_names=receiver_names, local_types=local_types,
+                local_env=local_env, receiver_names=receiver_names,
+                local_types=local_types, fixture_attr_types=fixture_attr_types,
             )
             if isinstance(ctor, type):
                 return ctor
         base = _resolve_expr(
             val, env, cls_obj=cls_obj, owner_cls=owner_cls,
-            local_env=local_env, receiver_names=receiver_names, local_types=local_types,
+            local_env=local_env, receiver_names=receiver_names,
+            local_types=local_types, fixture_attr_types=fixture_attr_types,
         )
         if isinstance(base, type):
             return base
         if base is not None and not inspect.ismodule(base) and not _is_mock(base):
             return type(base)
     if inspect.ismethod(callee):
-        self_obj = getattr(callee, "__self__", None)
+        self_obj = _static_attr(callee, "__self__", None)
         if isinstance(self_obj, type):
             return self_obj
         if self_obj is not None and not _is_mock(self_obj):
@@ -768,32 +898,14 @@ def _resolve_call_owner_cls(
     return cls_obj
 
 
-def _is_skip_exception(obj) -> bool:
-    if obj is None or _is_mock(obj):
-        return False
-    if isinstance(obj, unittest.SkipTest):
-        return True
-    return isinstance(obj, type) and issubclass(obj, unittest.SkipTest)
-
-
-def _is_skip_callable(obj) -> bool:
-    if obj is None or _is_mock(obj):
-        return False
-    if isinstance(obj, (functools.partial, functools.partialmethod)):
-        return _is_skip_callable(obj.func)
-    cur = _unwrap_callable(obj)
-    return _in_identity(cur, SKIP_CALLABLES)
-
-
-def _eval_const_strings(expr, const_strs: dict[str, set[str]], *, env=None, cls_obj=None, local_env=None) -> set[str] | None:
-    """Resolve an AST expression to its finite set of concrete string values, or None if dynamic."""
+def _eval_const_strings(expr, const_strs: dict[str, set[str]], *, env=None, cls_obj=None, local_env=None, receiver_names=()) -> set[str] | None:
     if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
         return {expr.value}
     if isinstance(expr, ast.Name) and expr.id in const_strs:
         return set(const_strs[expr.id])
     if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
-        left = _eval_const_strings(expr.left, const_strs, env=env, cls_obj=cls_obj, local_env=local_env)
-        right = _eval_const_strings(expr.right, const_strs, env=env, cls_obj=cls_obj, local_env=local_env)
+        left = _eval_const_strings(expr.left, const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names)
+        right = _eval_const_strings(expr.right, const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names)
         if left is not None and right is not None and len(left) * len(right) <= 64:
             return {a + b for a in left for b in right}
         return None
@@ -803,7 +915,7 @@ def _eval_const_strings(expr, const_strs: dict[str, set[str]], *, env=None, cls_
             if isinstance(part, ast.Constant) and isinstance(part.value, str):
                 acc = {s + part.value for s in acc}
             elif isinstance(part, ast.FormattedValue) and part.format_spec is None and part.conversion == -1:
-                inner = _eval_const_strings(part.value, const_strs, env=env, cls_obj=cls_obj, local_env=local_env)
+                inner = _eval_const_strings(part.value, const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names)
                 if inner is None or len(acc) * len(inner) > 64:
                     return None
                 acc = {a + b for a in acc for b in inner}
@@ -811,57 +923,79 @@ def _eval_const_strings(expr, const_strs: dict[str, set[str]], *, env=None, cls_
                 return None
         return acc
     if isinstance(expr, ast.Attribute) and env is not None:
-        resolved = _resolve_expr(expr, env, cls_obj=cls_obj, local_env=local_env)
+        resolved = _resolve_expr(expr, env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names)
         if isinstance(resolved, str):
             return {resolved}
     return None
 
 
-def _collect_const_strings(fn_node, env, cls_obj, local_env, receiver_names) -> dict[str, set[str]]:
-    """Collect local variables bound to finite sets of constant strings (assignments & for-loops)."""
-    const_strs: dict[str, set[str]] = {}
-    # Seed from simple assignments and for-loop iterables (e.g. `for m, p in [('get', ...), ('post', ...)]`
-    # or `for name in cls._TOGETHER:`).
+def _seed_iter_strings(target, seq, const_strs: dict[str, set[str]]):
+    """Extract constant string sets from a concrete Python sequence or AST sequence into `const_strs`."""
+    if isinstance(target, ast.Name):
+        vals = set()
+        for item in seq:
+            if isinstance(item, str):
+                vals.add(item)
+            elif isinstance(item, ast.Constant) and isinstance(item.value, str):
+                vals.add(item.value)
+            else:
+                return
+        if vals:
+            const_strs.setdefault(target.id, set()).update(vals)
+    elif isinstance(target, (ast.Tuple, ast.List)):
+        slots = [set() for _ in target.elts]
+        ok_slots = [True] * len(target.elts)
+        for item in seq:
+            if isinstance(item, (ast.Tuple, ast.List)):
+                sub_items = item.elts
+            elif isinstance(item, (tuple, list)):
+                sub_items = item
+            else:
+                return
+            if len(sub_items) != len(slots):
+                return
+            for idx, sub in enumerate(sub_items):
+                if isinstance(sub, str):
+                    slots[idx].add(sub)
+                elif isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                    slots[idx].add(sub.value)
+                else:
+                    ok_slots[idx] = False
+        for t_elt, ok_s, vals in zip(target.elts, ok_slots, slots):
+            if ok_s and vals and isinstance(t_elt, ast.Name):
+                const_strs.setdefault(t_elt.id, set()).update(vals)
+
+
+def _collect_const_strings(
+    fn_node, env, cls_obj, local_env, receiver_names, *, seed_params: dict[str, set[str]] | None = None
+) -> dict[str, set[str]]:
+    """Collect local variables bound to finite sets of constant strings (assignments, tuple tables, and `_testMethodName`)."""
+    const_strs: dict[str, set[str]] = {k: set(v) for k, v in (seed_params or {}).items()}
+    case_ctor_args: dict[str, list[ast.AST]] = {}
+
     for node in ast.walk(fn_node):
         if isinstance(node, ast.For):
-            iter_val = None
             if isinstance(node.iter, (ast.List, ast.Tuple, ast.Set)):
-                iter_val = node.iter.elts
-            elif isinstance(node.iter, ast.Attribute):
+                _seed_iter_strings(node.target, node.iter.elts, const_strs)
+            elif isinstance(node.iter, (ast.Attribute, ast.Name)):
                 resolved_iter = _resolve_expr(
                     node.iter, env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names,
                 )
-                if isinstance(resolved_iter, (tuple, list, set, frozenset)) and all(isinstance(x, str) for x in resolved_iter):
-                    if isinstance(node.target, ast.Name):
-                        const_strs.setdefault(node.target.id, set()).update(resolved_iter)
-            if iter_val is not None:
-                if isinstance(node.target, ast.Name):
-                    vals = set()
-                    ok = True
-                    for elt in iter_val:
-                        if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
-                            vals.add(elt.value)
-                        else:
-                            ok = False
-                            break
-                    if ok and vals:
-                        const_strs.setdefault(node.target.id, set()).update(vals)
-                elif isinstance(node.target, (ast.Tuple, ast.List)):
-                    slots = [set() for _ in node.target.elts]
-                    ok_slots = [True] * len(node.target.elts)
-                    for elt in iter_val:
-                        if not isinstance(elt, (ast.Tuple, ast.List)) or len(elt.elts) != len(slots):
-                            ok_slots = [False] * len(slots)
-                            break
-                        for idx, sub in enumerate(elt.elts):
-                            if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
-                                slots[idx].add(sub.value)
-                            else:
-                                ok_slots[idx] = False
-                    for t_elt, ok_s, vals in zip(node.target.elts, ok_slots, slots):
-                        if ok_s and vals and isinstance(t_elt, ast.Name):
-                            const_strs.setdefault(t_elt.id, set()).update(vals)
-    # Fixed-point over local string assignments (skipping variables overwritten by non-strings).
+                if isinstance(resolved_iter, (tuple, list, set, frozenset)):
+                    _seed_iter_strings(node.target, resolved_iter, const_strs)
+        elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and node.value.args:
+            # Track `case = cls(name)` so `case._testMethodName` resolves generically from `name`.
+            ctor_expr = node.value.func
+            ctor_resolved = _resolve_expr(ctor_expr, env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names)
+            is_tc_ctor = (
+                (isinstance(ctor_resolved, type) and issubclass(ctor_resolved, unittest.TestCase))
+                or (isinstance(ctor_expr, ast.Name) and ctor_expr.id in receiver_names and cls_obj is not None)
+            )
+            if is_tc_ctor:
+                for t in node.targets:
+                    if isinstance(t, ast.Name):
+                        case_ctor_args.setdefault(t.id, []).append(node.value.args[0])
+
     non_const_names = set()
     changed = True
     while changed:
@@ -877,13 +1011,24 @@ def _collect_const_strings(fn_node, env, cls_obj, local_env, receiver_names) -> 
                 continue
             if not targets:
                 continue
-            # Also track `name = case._testMethodName` where `case = cls(loop_var)`.
-            res = _eval_const_strings(val, const_strs, env=env, cls_obj=cls_obj, local_env=local_env)
-            if res is None and isinstance(val, ast.Attribute) and val.attr == "_testMethodName":
-                if cls_obj is not None and hasattr(cls_obj, "_TOGETHER"):
-                    tog = getattr(cls_obj, "_TOGETHER", None)
-                    if isinstance(tog, (tuple, list)) and all(isinstance(x, str) for x in tog):
-                        res = set(tog)
+            res = _eval_const_strings(val, const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names)
+            if (
+                res is None
+                and isinstance(val, ast.Attribute)
+                and val.attr == "_testMethodName"
+                and isinstance(val.value, ast.Name)
+                and val.value.id in case_ctor_args
+            ):
+                acc = set()
+                ok = True
+                for arg_expr in case_ctor_args[val.value.id]:
+                    part = _eval_const_strings(arg_expr, const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names)
+                    if part is None:
+                        ok = False
+                        break
+                    acc.update(part)
+                if ok and acc:
+                    res = acc
             for name in targets:
                 if name in non_const_names:
                     continue
@@ -896,129 +1041,6 @@ def _collect_const_strings(fn_node, env, cls_obj, local_env, receiver_names) -> 
                         const_strs.setdefault(name, set()).update(res)
                         changed = True
     return const_strs
-
-
-def _expr_is_skip_exception(
-    expr, env, cls_obj, owner_cls, local_env, receiver_names, local_types, skip_exc_vars, cache, seen_ret
-) -> bool:
-    if expr is None:
-        return False
-    if isinstance(expr, (ast.List, ast.Tuple, ast.Set)):
-        return any(
-            _expr_is_skip_exception(
-                elt, env, cls_obj, owner_cls, local_env, receiver_names, local_types, skip_exc_vars, cache, seen_ret
-            )
-            for elt in expr.elts
-        )
-    target = expr.func if isinstance(expr, ast.Call) else expr
-    if named(target) == "SkipTest":
-        return True
-    if isinstance(target, ast.Name) and target.id in skip_exc_vars:
-        return True
-    resolved = _resolve_expr(
-        target, env, cls_obj=cls_obj, owner_cls=owner_cls,
-        local_env=local_env, receiver_names=receiver_names, local_types=local_types,
-    )
-    if _is_skip_exception(resolved):
-        return True
-    if isinstance(expr, ast.Call) and resolved is not None and not isinstance(resolved, type) and not _is_mock(resolved):
-        src = _safe_getsourcefile(_callable_entry(resolved))
-        if src is not None and _is_project_source(Path(src), cache.tree):
-            if _may_return_skip_exception(resolved, cls_obj, cache, seen_ret):
-                return True
-    return False
-
-
-def _may_return_skip_exception(func_obj, cls_obj, cache: _FileAstCache, seen_ret: set) -> bool:
-    """Return True (fail-closed) if `func_obj` can return a SkipTest class/instance or is unreadable."""
-    entry = _callable_entry(func_obj)
-    if entry is None or _is_mock(entry):
-        return True
-    code = _static_attr(entry, "__code__", None)
-    if code is None:
-        return True
-    key = (id(code), id(cls_obj))
-    if key in seen_ret:
-        return False
-    seen_ret.add(key)
-    nodes = cache.function_nodes(entry)
-    if not nodes:
-        return True
-    env = getattr(entry, "__globals__", {})
-    for fn_node in nodes:
-        local_env = _local_imports(fn_node)
-        param_names = _fn_param_names(fn_node)
-        skip_exc_vars = _collect_local_skip_exceptions(
-            fn_node, env, cls_obj, None, local_env, param_names, {}, cache, seen_ret,
-        )
-        exprs = [fn_node.body] if isinstance(fn_node, ast.Lambda) else [
-            n.value for n in ast.walk(fn_node) if isinstance(n, ast.Return) and n.value is not None
-        ]
-        for expr in exprs:
-            target = expr.func if isinstance(expr, ast.Call) else expr
-            if named(target) == "SkipTest":
-                return True
-            if isinstance(target, ast.Name) and target.id in skip_exc_vars:
-                return True
-            resolved = _resolve_expr(target, env, cls_obj=cls_obj, local_env=local_env, receiver_names=param_names)
-            if _is_skip_exception(resolved):
-                return True
-            if isinstance(expr, ast.Call) and resolved is not None and not isinstance(resolved, type):
-                if _may_return_skip_exception(resolved, cls_obj, cache, seen_ret):
-                    return True
-            if resolved is None:
-                return True
-    return False
-
-
-def _collect_local_skip_exceptions(
-    fn_node, env, cls_obj, owner_cls, local_env, receiver_names, local_types, cache: _FileAstCache, seen_ret: set
-) -> set[str]:
-    """Fixed-point collection of local names (and defaults) bound to SkipTest, subclasses, or SkipTest factories."""
-    skip_vars = set()
-    # Parameter default values: e.g. `def test_m(self, exc=unittest.SkipTest("x")): raise exc`
-    for pname, default_expr in _fn_param_defaults(fn_node).items():
-        if _expr_is_skip_exception(
-            default_expr, env, cls_obj, owner_cls, local_env, receiver_names, local_types, skip_vars, cache, seen_ret
-        ):
-            skip_vars.add(pname)
-    changed = True
-    while changed:
-        changed = False
-        for node in ast.walk(fn_node):
-            if isinstance(node, ast.ClassDef):
-                if node.name in skip_vars:
-                    continue
-                for base in node.bases:
-                    if named(base) == "SkipTest" or (isinstance(base, ast.Name) and base.id in skip_vars):
-                        skip_vars.add(node.name)
-                        changed = True
-                        break
-                    resolved = _resolve_expr(
-                        base, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                        local_env=local_env, receiver_names=receiver_names, local_types=local_types,
-                    )
-                    if _is_skip_exception(resolved):
-                        skip_vars.add(node.name)
-                        changed = True
-                        break
-            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
-                val = node.value
-                if val is None:
-                    continue
-                targets = (
-                    _target_names(node.target)
-                    if isinstance(node, ast.AnnAssign)
-                    else {n for t in node.targets for n in _target_names(t)}
-                )
-                if not targets or targets <= skip_vars:
-                    continue
-                if _expr_is_skip_exception(
-                    val, env, cls_obj, owner_cls, local_env, receiver_names, local_types, skip_vars, cache, seen_ret
-                ):
-                    skip_vars.update(targets)
-                    changed = True
-    return skip_vars
 
 
 def _expr_targets_testcase_or_unittest(
@@ -1046,86 +1068,7 @@ def _expr_targets_testcase_or_unittest(
     return False
 
 
-def _getattr_expr_is_skip_callable(
-    call_node, env, cls_obj, owner_cls, local_env, receiver_names, testcase_receivers, local_types, const_strs
-) -> bool:
-    """Return True if `getattr(obj, attr)` resolves to a skip callable or dynamically targets a TestCase/unittest."""
-    if len(call_node.args) < 2:
-        return True
-    obj_expr, attr_expr = call_node.args[0], call_node.args[1]
-    attr_strs = _eval_const_strings(attr_expr, const_strs, env=env, cls_obj=cls_obj, local_env=local_env)
-    if attr_strs is not None:
-        return any(s in {"skipTest", "SkipTest"} or s in SKIP_NAMES for s in attr_strs)
-    return _expr_targets_testcase_or_unittest(
-        obj_expr, env, cls_obj, owner_cls, local_env, testcase_receivers, local_types,
-    )
-
-
-def _collect_local_skip_callables(
-    fn_node, env, cls_obj, owner_cls, local_env, receiver_names, testcase_receivers, local_types, const_strs
-) -> tuple[set[str], set[str]]:
-    """Fixed-point collection of local names and receiver attributes bound to skipTest (or aliases thereof)."""
-    skip_calls = set()
-    skip_attrs = set()
-
-    def _val_is_skip_call(val) -> bool:
-        if isinstance(val, ast.Attribute) and (val.attr == "skipTest" or val.attr in skip_attrs):
-            return True
-        if isinstance(val, ast.Name) and val.id in skip_calls:
-            return True
-        if isinstance(val, ast.Call):
-            fn_name = named(val.func)
-            if fn_name == "getattr":
-                return _getattr_expr_is_skip_callable(
-                    val, env, cls_obj, owner_cls, local_env, receiver_names, testcase_receivers, local_types, const_strs,
-                )
-            if fn_name in {"partial", "partialmethod"} and val.args:
-                if _val_is_skip_call(val.args[0]):
-                    return True
-        resolved = _resolve_expr(
-            val, env, cls_obj=cls_obj, owner_cls=owner_cls,
-            local_env=local_env, receiver_names=receiver_names, local_types=local_types,
-        )
-        return _is_skip_callable(resolved)
-
-    for pname, default_expr in _fn_param_defaults(fn_node).items():
-        if _val_is_skip_call(default_expr):
-            skip_calls.add(pname)
-
-    changed = True
-    while changed:
-        changed = False
-        for node in ast.walk(fn_node):
-            if isinstance(node, ast.Call) and named(node.func) == "setattr" and len(node.args) >= 3:
-                attr_strs = _eval_const_strings(node.args[1], const_strs, env=env, cls_obj=cls_obj, local_env=local_env)
-                if _val_is_skip_call(node.args[2]):
-                    if attr_strs:
-                        for attr_name in attr_strs:
-                            if attr_name not in skip_attrs:
-                                skip_attrs.add(attr_name)
-                                changed = True
-                continue
-            if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
-                continue
-            val = node.value
-            if not _val_is_skip_call(val):
-                continue
-            raw_targets = [node.target] if isinstance(node, ast.AnnAssign) else list(node.targets)
-            for t in raw_targets:
-                if isinstance(t, ast.Attribute):
-                    if t.attr not in skip_attrs:
-                        skip_attrs.add(t.attr)
-                        changed = True
-                else:
-                    names = _target_names(t)
-                    if not names <= skip_calls:
-                        skip_calls.update(names)
-                        changed = True
-    return skip_calls, skip_attrs
-
-
 def _collect_local_types(fn_node, env, cls_obj, owner_cls, local_env, receiver_names) -> dict[str, type]:
-    """Track `x = SomeClass(...)` local bindings so `x.method(...)` can be traced."""
     local_types = {}
     for node in ast.walk(fn_node):
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
@@ -1147,15 +1090,57 @@ def _collect_local_types(fn_node, env, cls_obj, owner_cls, local_env, receiver_n
     return local_types
 
 
+def _collect_fixture_attr_types(fixtures, cls_obj, cache: _FileAstCache) -> dict[str, object]:
+    """Track `self.<attr> = SomeClass(...)` and `cls.<attr> = mod_or_cls` bindings inside fixtures."""
+    attr_types = {}
+    for fixture in fixtures:
+        if fixture is None:
+            continue
+        for layer in _iter_callable_layers(fixture, tree=cache.tree):
+            entry = _callable_entry(layer)
+            if entry is None or _is_mock(entry):
+                continue
+            env = _static_attr(entry, "__globals__", {})
+            if not isinstance(env, dict):
+                continue
+            for fn_node in cache.function_nodes(entry):
+                local_env = _local_imports(fn_node, cache)
+                param_names = _fn_param_names(fn_node)
+                for node in ast.walk(fn_node):
+                    if not isinstance(node, ast.Assign):
+                        continue
+                    bound = None
+                    if isinstance(node.value, ast.Call):
+                        resolved = _resolve_expr(
+                            node.value.func, env, cls_obj=cls_obj, owner_cls=cls_obj,
+                            local_env=local_env, receiver_names=param_names,
+                        )
+                        if isinstance(resolved, type):
+                            bound = resolved
+                    else:
+                        resolved = _resolve_expr(
+                            node.value, env, cls_obj=cls_obj, owner_cls=cls_obj,
+                            local_env=local_env, receiver_names=param_names,
+                        )
+                        if isinstance(resolved, type) or inspect.ismodule(resolved):
+                            bound = resolved
+                    if bound is not None:
+                        for t in node.targets:
+                            if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id in param_names[:1]:
+                                attr_types[t.attr] = bound
+    return attr_types
+
+
 def _return_classes_of(func_obj, cls_obj, cache: _FileAstCache) -> list[type]:
-    """Return concrete classes constructed and returned by a project-local factory function."""
     classes = []
     entry = _callable_entry(func_obj)
-    if entry is None:
+    if entry is None or _is_mock(entry):
         return classes
-    env = getattr(entry, "__globals__", {})
+    env = _static_attr(entry, "__globals__", {})
+    if not isinstance(env, dict):
+        return classes
     for fn_node in cache.function_nodes(entry):
-        local_env = _local_imports(fn_node)
+        local_env = _local_imports(fn_node, cache)
         exprs = [fn_node.body] if isinstance(fn_node, ast.Lambda) else [
             n.value for n in ast.walk(fn_node) if isinstance(n, ast.Return) and n.value is not None
         ]
@@ -1169,10 +1154,10 @@ def _return_classes_of(func_obj, cls_obj, cache: _FileAstCache) -> list[type]:
 
 def _closure_env(func_obj) -> dict:
     entry = _callable_entry(func_obj)
-    if entry is None:
+    if entry is None or _is_mock(entry):
         return {}
-    code = getattr(entry, "__code__", None)
-    closure = getattr(entry, "__closure__", None)
+    code = _static_attr(entry, "__code__", None)
+    closure = _static_attr(entry, "__closure__", None)
     if code is None or not closure:
         return {}
     out = {}
@@ -1193,13 +1178,7 @@ def _mock_has_skip_side_effect(obj, cls_obj, cache: _FileAstCache, visited: set)
         return False
     if se is None:
         return False
-    if _is_skip_exception(se) or _is_skip_callable(se):
-        return True
-    if isinstance(se, (list, tuple, set)):
-        return any(_is_skip_exception(x) or _is_skip_callable(x) for x in se)
-    if callable(se) and not _is_mock(se):
-        return _body_or_callees_skip(se, cls_obj, cache, visited)
-    return False
+    return _value_has_skip(se, cls_obj, cache, visited)
 
 
 def _partial_has_skip(obj, cls_obj, cache: _FileAstCache, visited: set, *, check_skip_decorators: bool = False) -> bool:
@@ -1210,157 +1189,137 @@ def _partial_has_skip(obj, cls_obj, cache: _FileAstCache, visited: set, *, check
     if check_skip_decorators and _in_identity(_unwrap_callable(obj.func), SKIP_DECORATORS):
         return True
     for arg in (*obj.args, *(obj.keywords.values() if obj.keywords else ())):
-        if _is_skip_exception(arg) or _is_skip_callable(arg):
-            return True
-        if _is_mock(arg) and _mock_has_skip_side_effect(arg, cls_obj, cache, visited):
+        if _value_has_skip(arg, cls_obj, cache, visited, check_skip_decorators=check_skip_decorators):
             return True
     return _body_or_callees_skip(obj.func, cls_obj, cache, visited, check_skip_decorators=check_skip_decorators)
 
 
-def _side_effect_expr_skips(
-    se_expr, env, cls_obj, owner_cls, local_env, receiver_names, local_types, skip_exc_vars, skip_call_vars,
-    cache: _FileAstCache, visited: set, seen_ret: set,
+def _class_hooks_skip(
+    cls_val: type, cache: _FileAstCache, visited: set, *, check_skip_decorators: bool = False
 ) -> bool:
-    if _expr_is_skip_exception(
-        se_expr, env, cls_obj, owner_cls, local_env, receiver_names, local_types, skip_exc_vars, cache, seen_ret
-    ):
+    """Inspect protocol/lifecycle hooks (`__new__`, `__init__`, `__enter__`, `__call__`, etc.) on a project-local class."""
+    if not isinstance(cls_val, type):
+        return False
+    if _is_skip_exception(cls_val):
         return True
-    if isinstance(se_expr, ast.Name) and se_expr.id in skip_call_vars:
-        return True
-    if isinstance(se_expr, ast.Attribute) and se_expr.attr == "skipTest":
-        return True
-    if isinstance(se_expr, ast.Lambda):
-        if _inspect_ast_node_for_skips(
-            se_expr, env, cls_obj, None, cache, visited,
-            enclosing_env=local_env, enclosing_types=local_types,
-        ):
+    if not _is_project_obj(cls_val, cache.tree):
+        return False
+    cache_key = (id(cls_val), check_skip_decorators)
+    if cache_key in cache._class_skip_cache:
+        return cache._class_skip_cache[cache_key]
+    cache._class_skip_cache[cache_key] = False
+    for hook_name in CLASS_PROTOCOL_HOOKS:
+        if issubclass(cls_val, unittest.TestCase) and hook_name in ("__init__", "__call__"):
+            continue
+        hook = _static_attr(cls_val, hook_name, None)
+        if hook is None or hook is _static_attr(object, hook_name, None):
+            continue
+        if _is_skip_callable(hook):
+            cache._class_skip_cache[cache_key] = True
             return True
-    if isinstance(se_expr, (ast.List, ast.Tuple, ast.Set)):
-        return any(
-            _side_effect_expr_skips(
-                elt, env, cls_obj, owner_cls, local_env, receiver_names, local_types,
-                skip_exc_vars, skip_call_vars, cache, visited, seen_ret,
-            )
-            for elt in se_expr.elts
-        )
-    resolved = _resolve_expr(
-        se_expr, env, cls_obj=cls_obj, owner_cls=owner_cls,
-        local_env=local_env, receiver_names=receiver_names, local_types=local_types,
-    )
-    if _is_skip_exception(resolved) or _is_skip_callable(resolved):
-        return True
-    if resolved is not None and callable(resolved) and not isinstance(resolved, type) and not _is_mock(resolved):
-        if _body_or_callees_skip(resolved, cls_obj, cache, visited):
+        if _body_or_callees_skip(hook, cls_val, cache, visited, check_skip_decorators=check_skip_decorators):
+            cache._class_skip_cache[cache_key] = True
             return True
     return False
 
 
-def _returns_safe_exception_container(func_obj, cls_obj, cache: _FileAstCache, visited: set) -> bool:
-    """True when a project-local helper returns a dict/list whose values are only None,
-    concrete non-SkipTest exceptions, or caught `except Exception` variables (and does not skip)."""
-    entry = _callable_entry(func_obj)
-    if entry is None or _is_mock(entry):
+def _value_has_skip(
+    val,
+    cls_obj,
+    cache: _FileAstCache,
+    visited: set,
+    *,
+    check_skip_decorators: bool = False,
+    fixture_attr_types: dict[str, object] | None = None,
+    depth: int = 0,
+    seen_containers: set | None = None,
+) -> bool:
+    """Clean structural check: does a resolved runtime value represent or reach a skip/SkipTest?"""
+    if val is None or depth > 4:
         return False
-    nodes = cache.function_nodes(entry)
-    if not nodes:
+    if _is_skip_callable(val) or _is_skip_exception(val):
+        return True
+    if check_skip_decorators and _in_identity(_unwrap_callable(val), SKIP_DECORATORS):
+        return True
+    if _is_mock(val):
+        return _mock_has_skip_side_effect(val, cls_obj, cache, visited)
+    if isinstance(val, (functools.partial, functools.partialmethod)):
+        return _partial_has_skip(val, cls_obj, cache, visited, check_skip_decorators=check_skip_decorators)
+    if isinstance(val, property):
+        for accessor in (val.fget, val.fset, val.fdel):
+            if accessor is not None and _body_or_callees_skip(
+                accessor, cls_obj, cache, visited, check_skip_decorators=check_skip_decorators
+            ):
+                return True
         return False
-    if _body_or_callees_skip(entry, cls_obj, cache, visited):
-        return False
-    env = getattr(entry, "__globals__", {})
-    for fn_node in nodes:
-        local_env = _local_imports(fn_node)
-        param_names = _fn_param_names(fn_node)
-        except_vars = {
-            n.name for n in ast.walk(fn_node)
-            if isinstance(n, ast.ExceptHandler) and n.name
-        }
-        returns = [n.value for n in ast.walk(fn_node) if isinstance(n, ast.Return) and n.value is not None]
-        if not returns:
+    if isinstance(val, type):
+        return _class_hooks_skip(val, cache, visited, check_skip_decorators=check_skip_decorators)
+    if isinstance(val, (list, tuple, set, frozenset)):
+        if seen_containers is None:
+            seen_containers = set()
+        if id(val) in seen_containers:
             return False
-        for ret in returns:
-            if not isinstance(ret, ast.Name):
-                return False
-            cname = ret.id
-            saw_init = False
-            for n in ast.walk(fn_node):
-                if isinstance(n, ast.Assign):
-                    for t in n.targets:
-                        if isinstance(t, ast.Name) and t.id == cname:
-                            saw_init = True
-                            if isinstance(n.value, ast.DictComp):
-                                v = n.value.value
-                                if not _expr_is_safe_exc_or_none(v, env, cls_obj, local_env, param_names, except_vars):
-                                    return False
-                            elif isinstance(n.value, ast.Dict):
-                                if not all(_expr_is_safe_exc_or_none(v, env, cls_obj, local_env, param_names, except_vars) for v in n.value.values):
-                                    return False
-                            elif isinstance(n.value, ast.List):
-                                if not all(_expr_is_safe_exc_or_none(v, env, cls_obj, local_env, param_names, except_vars) for v in n.value.elts):
-                                    return False
-                            else:
-                                return False
-                        elif isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id == cname:
-                            if not _expr_is_safe_exc_or_none(n.value, env, cls_obj, local_env, param_names, except_vars):
-                                return False
-            if not saw_init:
-                return False
-    return True
-
-
-def _expr_is_safe_exc_or_none(expr, env, cls_obj, local_env, param_names, except_vars) -> bool:
-    if isinstance(expr, ast.Constant) and expr.value is None:
-        return True
-    if isinstance(expr, ast.Name) and expr.id in except_vars:
-        return True
-    if isinstance(expr, ast.IfExp):
-        return (
-            _expr_is_safe_exc_or_none(expr.body, env, cls_obj, local_env, param_names, except_vars)
-            and _expr_is_safe_exc_or_none(expr.orelse, env, cls_obj, local_env, param_names, except_vars)
-        )
-    if isinstance(expr, ast.Call):
-        res = _resolve_expr(expr.func, env, cls_obj=cls_obj, local_env=local_env, receiver_names=param_names)
-        if isinstance(res, type) and issubclass(res, BaseException) and not issubclass(res, unittest.SkipTest):
-            return True
+        seen_containers.add(id(val))
+        for idx, elt in enumerate(val):
+            if idx >= MAX_CONTAINER_ITEMS:
+                break
+            if _value_has_skip(
+                elt, cls_obj, cache, visited,
+                check_skip_decorators=check_skip_decorators, depth=depth + 1, seen_containers=seen_containers,
+            ):
+                return True
+        return False
+    if isinstance(val, (dict, types.MappingProxyType)):
+        if seen_containers is None:
+            seen_containers = set()
+        if id(val) in seen_containers:
+            return False
+        seen_containers.add(id(val))
+        for idx, item_val in enumerate(val.values()):
+            if idx >= MAX_CONTAINER_ITEMS:
+                break
+            if _value_has_skip(
+                item_val, cls_obj, cache, visited,
+                check_skip_decorators=check_skip_decorators, depth=depth + 1, seen_containers=seen_containers,
+            ):
+                return True
+        return False
+    if callable(val) and not inspect.ismodule(val):
+        has_wrapped = _static_attr(val, "__wrapped__", None) is not None
+        if not has_wrapped and _is_stdlib_or_builtin(val):
+            return False
+        if has_wrapped or _is_project_obj(val, cache.tree):
+            for layer in _iter_callable_layers(val, tree=cache.tree):
+                if _body_or_callees_skip(
+                    layer, cls_obj, cache, visited,
+                    check_skip_decorators=check_skip_decorators,
+                    fixture_attr_types=fixture_attr_types,
+                ):
+                    return True
     return False
 
 
-def _match_tainted_call_args(call_node, target_fn_node, skip_exc_vars, skip_call_vars,
-                             env, cls_obj, owner_cls, local_env, receiver_names, local_types,
-                             cache: _FileAstCache, seen_ret: set, is_bound_method: bool) -> tuple[frozenset[str], frozenset[str]]:
-    """Map caller arguments that carry a SkipTest exception or skipTest callable onto callee parameter names."""
+def _match_const_str_args(
+    call_node, target_fn_node, const_strs, env, cls_obj, local_env, receiver_names, *, is_bound_method: bool
+) -> dict[str, set[str]]:
+    """Propagate concrete string arguments from caller to callee so `getattr(self, f'_floor_{key}')` resolves."""
     pos_params = [a.arg for a in (*target_fn_node.args.posonlyargs, *target_fn_node.args.args)]
     if is_bound_method and pos_params:
         pos_params = pos_params[1:]
-    tainted_exc = set()
-    tainted_call = set()
+    out: dict[str, set[str]] = {}
     for idx, arg in enumerate(call_node.args):
-        if isinstance(arg, ast.Starred):
+        if isinstance(arg, ast.Starred) or idx >= len(pos_params):
             continue
-        pname = pos_params[idx] if idx < len(pos_params) else (target_fn_node.args.vararg.arg if target_fn_node.args.vararg else None)
-        if pname is None:
-            continue
-        if _expr_is_skip_exception(arg, env, cls_obj, owner_cls, local_env, receiver_names, local_types, skip_exc_vars, cache, seen_ret):
-            tainted_exc.add(pname)
-        if (
-            (isinstance(arg, ast.Attribute) and arg.attr == "skipTest")
-            or (isinstance(arg, ast.Name) and arg.id in skip_call_vars)
-            or _is_skip_callable(_resolve_expr(arg, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                                               local_env=local_env, receiver_names=receiver_names, local_types=local_types))
-        ):
-            tainted_call.add(pname)
+        vals = _eval_const_strings(arg, const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names)
+        if vals:
+            out[pos_params[idx]] = vals
     for kw in call_node.keywords:
         if kw.arg is None:
             continue
-        if _expr_is_skip_exception(kw.value, env, cls_obj, owner_cls, local_env, receiver_names, local_types, skip_exc_vars, cache, seen_ret):
-            tainted_exc.add(kw.arg)
-        if (
-            (isinstance(kw.value, ast.Attribute) and kw.value.attr == "skipTest")
-            or (isinstance(kw.value, ast.Name) and kw.value.id in skip_call_vars)
-            or _is_skip_callable(_resolve_expr(kw.value, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                                               local_env=local_env, receiver_names=receiver_names, local_types=local_types))
-        ):
-            tainted_call.add(kw.arg)
-    return frozenset(tainted_exc), frozenset(tainted_call)
+        vals = _eval_const_strings(kw.value, const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names)
+        if vals:
+            out[kw.arg] = vals
+    return out
 
 
 def _inspect_ast_node_for_skips(
@@ -1376,20 +1335,26 @@ def _inspect_ast_node_for_skips(
     enclosing_env: dict | None = None,
     enclosing_types: dict | None = None,
     testcase_receivers: frozenset[str] | None = None,
-    tainted_exc_params: frozenset[str] = frozenset(),
-    tainted_call_params: frozenset[str] = frozenset(),
-    class_skip_attrs: frozenset[str] = frozenset(),
+    fixture_attr_types: dict[str, type] | None = None,
+    const_str_params: dict[str, set[str]] | None = None,
 ) -> bool:
     local_env = {}
     if enclosing_env:
         local_env.update(enclosing_env)
     if closure_env:
         local_env.update(closure_env)
-    local_env.update(_local_imports(fn_node))
+    local_env.update(_local_imports(fn_node, cache))
+
     param_names = _fn_param_names(fn_node)
     if testcase_receivers is not None:
         tc_receivers = testcase_receivers
-    elif owner_cls is not None and cls_obj is not None and issubclass(cls_obj, unittest.TestCase) and param_names:
+    elif (
+        owner_cls is not None
+        and cls_obj is not None
+        and issubclass(cls_obj, unittest.TestCase)
+        and param_names
+        and not _is_staticmethod_node(fn_node, owner_cls)
+    ):
         tc_receivers = frozenset({param_names[0]})
     else:
         tc_receivers = frozenset()
@@ -1399,98 +1364,57 @@ def _inspect_ast_node_for_skips(
     local_types.update(
         _collect_local_types(fn_node, env, cls_obj, owner_cls, local_env, receiver_names)
     )
-    const_strs = _collect_const_strings(fn_node, env, cls_obj, local_env, receiver_names)
-    seen_ret = set()
-    skip_exc_vars = _collect_local_skip_exceptions(
-        fn_node, env, cls_obj, owner_cls, local_env, receiver_names, local_types, cache, seen_ret,
+    const_strs = _collect_const_strings(
+        fn_node, env, cls_obj, local_env, receiver_names, seed_params=const_str_params,
     )
-    skip_exc_vars.update(tainted_exc_params)
-    skip_call_vars, skip_attrs = _collect_local_skip_callables(
-        fn_node, env, cls_obj, owner_cls, local_env, receiver_names, tc_receivers, local_types, const_strs,
-    )
-    skip_call_vars.update(tainted_call_params)
-    skip_attrs.update(class_skip_attrs)
 
-    except_vars = {
-        n.name for n in ast.walk(fn_node)
-        if isinstance(n, ast.ExceptHandler) and n.name
-    }
-    caught_containers = set()
-    for n in ast.walk(fn_node):
-        if (
-            isinstance(n, ast.Call)
-            and isinstance(n.func, ast.Attribute)
-            and n.func.attr in {"append", "put", "add"}
-            and isinstance(n.func.value, ast.Name)
-            and any(isinstance(arg, ast.Name) and arg.id in except_vars for arg in n.args)
-        ):
-            caught_containers.add(n.func.value.id)
-    # Track attributes populated from helpers that only return safe caught-exception containers
-    # (e.g., `cls._outcomes = _run_together(cls)` in `test_overlay_release.py`).
-    safe_exc_attrs = set()
-    for n in ast.walk(fn_node):
-        if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call):
-            for t in n.targets:
-                if isinstance(t, ast.Attribute):
-                    helper = _resolve_expr(
-                        n.value.func, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                        local_env=local_env, receiver_names=receiver_names, local_types=local_types,
-                    )
-                    if helper is not None and _returns_safe_exception_container(helper, cls_obj, cache, visited):
-                        safe_exc_attrs.add(t.attr)
-    for n in ast.walk(fn_node):
-        if isinstance(n, ast.Assign):
-            val = n.value
-            if (
-                (isinstance(val, ast.Name) and val.id in caught_containers)
-                or (isinstance(val, ast.Subscript) and isinstance(val.value, ast.Name) and val.value.id in caught_containers)
-                or (isinstance(val, ast.Subscript) and isinstance(val.value, ast.Attribute) and val.value.attr in safe_exc_attrs)
-            ):
-                for t in n.targets:
-                    except_vars.update(_target_names(t))
-    # Track local variables whose EVERY assignment is provably None, a caught
-    # non-SkipTest exception, or a concrete non-SkipTest exception class.
-    var_rhs: dict[str, list[ast.AST]] = {}
-    for n in ast.walk(fn_node):
-        if isinstance(n, ast.Assign):
-            for t in n.targets:
-                if isinstance(t, ast.Name):
-                    var_rhs.setdefault(t.id, []).append(n.value)
-        elif isinstance(n, ast.AnnAssign) and n.value is not None and isinstance(n.target, ast.Name):
-            var_rhs.setdefault(n.target.id, []).append(n.value)
-    safe_exc_vars = set(except_vars) - skip_exc_vars
-    changed = True
-    while changed:
-        changed = False
-        for var_name, exprs in var_rhs.items():
-            if var_name in safe_exc_vars or var_name in skip_exc_vars:
-                continue
-            all_safe = True
-            for expr in exprs:
-                if isinstance(expr, ast.Constant) and expr.value is None:
-                    continue
-                if isinstance(expr, ast.Name) and expr.id in safe_exc_vars:
-                    continue
-                if isinstance(expr, ast.Subscript) and isinstance(expr.value, ast.Attribute) and expr.value.attr in safe_exc_attrs:
-                    continue
-                if isinstance(expr, ast.Call):
-                    res = _resolve_expr(
-                        expr.func, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                        local_env=local_env, receiver_names=receiver_names, local_types=local_types,
-                    )
-                    if isinstance(res, type) and issubclass(res, BaseException) and not issubclass(res, unittest.SkipTest):
-                        continue
-                all_safe = False
-                break
-            if all_safe:
-                safe_exc_vars.add(var_name)
-                changed = True
+    # Track simple local aliases (e.g. `engaged = SomeClass._engaged_card`) and tuple-pair bindings for `getattr(*pair)`.
+    local_pair_bindings: dict[str, list[tuple[ast.AST, ast.AST]]] = {}
+    for child in ast.walk(fn_node):
+        if isinstance(child, ast.Assign):
+            resolved_rhs = _resolve_expr(
+                child.value, env, cls_obj=cls_obj, owner_cls=owner_cls,
+                local_env=local_env, receiver_names=receiver_names,
+                local_types=local_types, fixture_attr_types=fixture_attr_types,
+            )
+            if resolved_rhs is not None:
+                for t in child.targets:
+                    if isinstance(t, ast.Name) and t.id not in local_env:
+                        local_env[t.id] = resolved_rhs
+            # Extract static 2-tuples (or IfExp of 2-tuples) for `getattr(*where)`.
+            branches = [child.value.body, child.value.orelse] if isinstance(child.value, ast.IfExp) else [child.value]
+            if all(isinstance(b, (ast.Tuple, ast.List)) and len(b.elts) == 2 for b in branches):
+                pairs = [(b.elts[0], b.elts[1]) for b in branches]
+                for t in child.targets:
+                    if isinstance(t, ast.Name):
+                        local_pair_bindings.setdefault(t.id, []).extend(pairs)
+
+    # Collect Call.func nodes that carry constant string args so we inspect them WITH those args (not twice).
+    call_funcs_with_str_args: set[int] = set()
+    for child in _walk_value_nodes(fn_node):
+        if isinstance(child, ast.Call):
+            has_str_arg = any(
+                not isinstance(a, ast.Starred)
+                and _eval_const_strings(a, const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names) is not None
+                for a in child.args
+            ) or any(
+                kw.arg is not None
+                and _eval_const_strings(kw.value, const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names) is not None
+                for kw in child.keywords
+            )
+            if has_str_arg:
+                call_funcs_with_str_args.add(id(child.func))
+
     local_nested_funcs = {}
+    nested_param_names = set(param_names)
     for child in ast.walk(fn_node):
         if child is fn_node:
             continue
         if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
             local_nested_funcs.setdefault(child.name, []).append(child)
+            nested_param_names.update(_fn_param_names(child))
+        elif isinstance(child, ast.Lambda):
+            nested_param_names.update(_fn_param_names(child))
         elif isinstance(child, ast.Assign) and isinstance(child.value, ast.Lambda):
             for t in child.targets:
                 if isinstance(t, ast.Name):
@@ -1498,271 +1422,244 @@ def _inspect_ast_node_for_skips(
         elif isinstance(child, ast.AnnAssign) and isinstance(child.value, ast.Lambda) and isinstance(child.target, ast.Name):
             local_nested_funcs.setdefault(child.target.id, []).append(child.value)
 
-    for node in ast.walk(fn_node):
-        # Direct mutation of unittest skip flags (e.g., fn.__unittest_skip__ = True).
-        if isinstance(node, ast.Assign):
-            for t in node.targets:
-                if isinstance(t, ast.Attribute) and t.attr in SKIP_ATTRS:
-                    return True
-
-        if isinstance(node, ast.Raise) and node.exc is not None:
-            exc = node.exc
-            exc_target = exc.func if isinstance(exc, ast.Call) else exc
-            if named(exc_target) == "SkipTest":
+    def _check_getattr_pair(obj_expr, attr_expr) -> bool:
+        attr_strs = _eval_const_strings(
+            attr_expr, const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names,
+        )
+        if attr_strs is not None:
+            if any(s in FORBIDDEN_SKIP_NAMES or s in SKIP_ATTRS or s in SKIP_NAMES for s in attr_strs):
                 return True
-            if isinstance(exc_target, ast.Name) and exc_target.id in skip_exc_vars:
-                return True
-            if isinstance(exc, ast.Call) and isinstance(exc.func, ast.Name) and exc.func.id in local_nested_funcs:
-                for nested in local_nested_funcs[exc.func.id]:
-                    nested_exprs = [nested.body] if isinstance(nested, ast.Lambda) else [
-                        n.value for n in ast.walk(nested) if isinstance(n, ast.Return) and n.value is not None
-                    ]
-                    for ret_expr in nested_exprs:
-                        rt = ret_expr.func if isinstance(ret_expr, ast.Call) else ret_expr
-                        if named(rt) == "SkipTest" or (isinstance(rt, ast.Name) and rt.id in skip_exc_vars):
-                            return True
-                        r_res = _resolve_expr(
-                            rt, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                            local_env=local_env, receiver_names=receiver_names, local_types=local_types,
-                        )
-                        if _is_skip_exception(r_res) or r_res is None:
-                            return True
-            resolved = _resolve_expr(
-                exc_target, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                local_env=local_env, receiver_names=receiver_names, local_types=local_types,
-            )
-            if _is_skip_exception(resolved):
-                return True
-            if isinstance(exc, ast.Call) and resolved is not None and not isinstance(resolved, type):
-                if _may_return_skip_exception(resolved, cls_obj, cache, seen_ret):
-                    return True
-            if resolved is None and not (isinstance(exc_target, ast.Name) and exc_target.id in safe_exc_vars):
-                is_caught_reraise = (
-                    isinstance(exc_target, ast.Subscript)
-                    and (
-                        (isinstance(exc_target.value, ast.Name) and exc_target.value.id in caught_containers)
-                        or (isinstance(exc_target.value, ast.Attribute) and exc_target.value.attr in safe_exc_attrs)
-                    )
-                )
-                is_safe_helper_param = (
-                    owner_cls is None
-                    and isinstance(exc_target, ast.Name)
-                    and exc_target.id in param_names
-                    and exc_target.id not in skip_exc_vars
-                )
-                if not is_caught_reraise and not is_safe_helper_param:
-                    return True
-
-        if isinstance(node, ast.Call):
-            if named(node.func) == "skipTest":
-                return True
-            if isinstance(node.func, ast.Name) and node.func.id in skip_call_vars:
-                return True
-            if isinstance(node.func, ast.Attribute) and node.func.attr in skip_attrs:
-                return True
-            # Fail closed on dynamic code execution: eval(), exec().
-            if isinstance(node.func, ast.Name) and node.func.id in {"eval", "exec"}:
-                return True
-            # side_effect=SkipTest(...) on patch / Mock / MagicMock / AsyncMock calls.
-            for kw in node.keywords:
-                if kw.arg == "side_effect":
-                    if _side_effect_expr_skips(
-                        kw.value, env, cls_obj, owner_cls, local_env, receiver_names, local_types,
-                        skip_exc_vars, skip_call_vars, cache, visited, seen_ret,
-                    ):
-                        return True
-            # Dynamic getattr(obj, attr)(...): resolve statically when possible, fail closed on skip/TestCase targets.
-            if isinstance(node.func, ast.Call) and named(node.func.func) == "getattr":
-                ga_call = node.func
-                if _getattr_expr_is_skip_callable(
-                    ga_call, env, cls_obj, owner_cls, local_env, receiver_names, tc_receivers, local_types, const_strs
-                ):
-                    return True
-                if len(ga_call.args) >= 2:
-                    attr_strs = _eval_const_strings(ga_call.args[1], const_strs, env=env, cls_obj=cls_obj, local_env=local_env)
-                    obj_expr = ga_call.args[0]
-                    if attr_strs is None:
-                        if any(isinstance(a, ast.Name) and a.id in tc_receivers for a in node.args):
-                            return True
-                    else:
-                        target_owner = None
-                        if isinstance(obj_expr, ast.Name) and obj_expr.id in tc_receivers:
-                            target_owner = cls_obj
-                        elif isinstance(obj_expr, ast.Name) and obj_expr.id in local_types:
-                            target_owner = local_types[obj_expr.id]
-                        elif isinstance(obj_expr, ast.Call):
-                            ctor = _resolve_expr(
-                                obj_expr.func, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                                local_env=local_env, receiver_names=receiver_names, local_types=local_types,
-                            )
-                            if isinstance(ctor, type):
-                                target_owner = ctor
-                            elif (
-                                isinstance(obj_expr.func, ast.Name)
-                                and obj_expr.func.id in param_names
-                                and cls_obj is not None
-                            ):
-                                target_owner = cls_obj
-                        if target_owner is not None:
-                            for attr_name in attr_strs:
-                                target_method = getattr(target_owner, attr_name, None)
-                                if _is_skip_callable(target_method):
-                                    return True
-                                if target_method is not None and _body_or_callees_skip(
-                                    target_method, target_owner, cache, visited,
-                                    check_skip_decorators=check_skip_decorators,
-                                    class_skip_attrs=frozenset(skip_attrs),
-                                ):
-                                    return True
-            # setattr(x, "__unittest_skip__", ...)
-            if named(node.func) == "setattr" and len(node.args) >= 2:
-                attr_strs = _eval_const_strings(node.args[1], const_strs, env=env, cls_obj=cls_obj, local_env=local_env)
-                if attr_strs and any(s in SKIP_ATTRS for s in attr_strs):
-                    return True
-            if check_skip_decorators and named(node.func) in SKIP_NAMES:
-                return True
-
-            # Nested local helper call (`helper()` or `gate_lambda()`).
-            if isinstance(node.func, ast.Name) and node.func.id in local_nested_funcs:
-                for nested in local_nested_funcs[node.func.id]:
-                    t_exc, t_call = _match_tainted_call_args(
-                        node, nested, skip_exc_vars, skip_call_vars,
-                        env, cls_obj, owner_cls, local_env, receiver_names, local_types, cache, seen_ret,
-                        is_bound_method=False,
-                    )
-                    if _inspect_ast_node_for_skips(
-                        nested, env, cls_obj, None, cache, visited,
-                        check_skip_decorators=check_skip_decorators,
-                        enclosing_env=local_env, enclosing_types=local_types,
-                        testcase_receivers=tc_receivers,
-                        tainted_exc_params=t_exc, tainted_call_params=t_call,
-                        class_skip_attrs=frozenset(skip_attrs),
-                    ):
-                        return True
-
-            callee = _resolve_expr(
-                node.func, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                local_env=local_env, receiver_names=receiver_names, local_types=local_types,
-            )
-            if _is_skip_callable(callee):
-                return True
-            if check_skip_decorators and _in_identity(callee, SKIP_DECORATORS):
-                return True
-            if _is_mock(callee) and _mock_has_skip_side_effect(callee, cls_obj, cache, visited):
-                return True
-
-            # Cleanup callbacks registered via addCleanup / addClassCleanup / addModuleCleanup.
-            if named(node.func) in CLEANUP_METHODS and node.args:
-                cb_arg = node.args[0]
-                if isinstance(cb_arg, ast.Name) and cb_arg.id in skip_call_vars:
-                    return True
-                if isinstance(cb_arg, ast.Attribute) and (cb_arg.attr == "skipTest" or cb_arg.attr in skip_attrs):
-                    return True
-                if isinstance(cb_arg, ast.Lambda):
-                    if _inspect_ast_node_for_skips(
-                        cb_arg, env, cls_obj, None, cache, visited,
-                        check_skip_decorators=check_skip_decorators,
-                        enclosing_env=local_env, enclosing_types=local_types,
-                        testcase_receivers=tc_receivers,
-                        class_skip_attrs=frozenset(skip_attrs),
-                    ):
-                        return True
-                cb = _resolve_expr(
-                    cb_arg, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                    local_env=local_env, receiver_names=receiver_names, local_types=local_types,
-                )
-                if _is_skip_callable(cb):
-                    return True
-                if cb is not None and _body_or_callees_skip(
-                    cb, cls_obj, cache, visited, check_skip_decorators=check_skip_decorators,
-                    class_skip_attrs=frozenset(skip_attrs),
-                ):
-                    return True
-
-            # Direct callable-object constructor invocation: `Gate()(self)` or `Gate().check(self)`
-            if isinstance(node.func, ast.Call):
+            target_owner = None
+            if isinstance(obj_expr, ast.Name) and obj_expr.id in tc_receivers:
+                target_owner = cls_obj
+            elif isinstance(obj_expr, ast.Name) and obj_expr.id in local_types:
+                target_owner = local_types[obj_expr.id]
+            elif isinstance(obj_expr, ast.Call):
                 ctor = _resolve_expr(
-                    node.func.func, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                    local_env=local_env, receiver_names=receiver_names, local_types=local_types,
+                    obj_expr.func, env, cls_obj=cls_obj, owner_cls=owner_cls,
+                    local_env=local_env, receiver_names=receiver_names,
+                    local_types=local_types, fixture_attr_types=fixture_attr_types,
                 )
                 if isinstance(ctor, type):
-                    for attr in ("__init__", "__call__"):
-                        method = getattr(ctor, attr, None)
-                        if method is not None and _body_or_callees_skip(
-                            method, ctor, cache, visited, check_skip_decorators=check_skip_decorators,
-                            class_skip_attrs=frozenset(skip_attrs),
-                        ):
-                            return True
+                    target_owner = ctor
+                elif isinstance(obj_expr.func, ast.Name) and obj_expr.func.id in param_names and cls_obj is not None:
+                    target_owner = cls_obj
+            else:
+                obj_res = _resolve_expr(
+                    obj_expr, env, cls_obj=cls_obj, owner_cls=owner_cls,
+                    local_env=local_env, receiver_names=receiver_names,
+                    local_types=local_types, fixture_attr_types=fixture_attr_types,
+                )
+                if isinstance(obj_res, type) or inspect.ismodule(obj_res):
+                    target_owner = obj_res
+                elif obj_res is not None and not _is_mock(obj_res):
+                    target_owner = type(obj_res)
+            if target_owner is not None:
+                for attr_name in attr_strs:
+                    target_member = _safe_module_attr(target_owner, attr_name, None)
+                    if target_member is not None and _value_has_skip(
+                        target_member,
+                        target_owner if isinstance(target_owner, type) else cls_obj,
+                        cache, visited, check_skip_decorators=check_skip_decorators,
+                    ):
+                        return True
+            return False
+        return _expr_targets_testcase_or_unittest(
+            obj_expr, env, cls_obj, owner_cls, local_env, tc_receivers, local_types
+        )
+
+    for node in _walk_value_nodes(fn_node):
+        # Rule S1: Any direct or aliased reference to skipTest, SkipTest, unittest skip flags, or unsafe __subclasses__.
+        if isinstance(node, ast.Name):
+            if node.id in FORBIDDEN_SKIP_NAMES:
+                return True
+            if id(node) not in call_funcs_with_str_args:
+                resolved = _resolve_expr(
+                    node, env, cls_obj=cls_obj, owner_cls=owner_cls,
+                    local_env=local_env, receiver_names=receiver_names,
+                    local_types=local_types, fixture_attr_types=fixture_attr_types,
+                )
+                if resolved is not None and _value_has_skip(
+                    resolved, cls_obj, cache, visited, check_skip_decorators=check_skip_decorators
+                ):
+                    return True
+
+        elif isinstance(node, ast.Attribute):
+            if node.attr in FORBIDDEN_SKIP_NAMES or node.attr in SKIP_ATTRS:
+                return True
+            if node.attr == "__subclasses__":
+                sub_base = _resolve_expr(
+                    node.value, env, cls_obj=cls_obj, owner_cls=owner_cls,
+                    local_env=local_env, receiver_names=receiver_names,
+                    local_types=local_types, fixture_attr_types=fixture_attr_types,
+                )
+                is_safe_project_sub = (
+                    isinstance(sub_base, type)
+                    and _is_project_obj(sub_base, cache.tree)
+                    and not issubclass(sub_base, (unittest.SkipTest, unittest.TestCase))
+                )
+                is_safe_nested_param = (
+                    isinstance(node.value, ast.Name)
+                    and node.value.id in nested_param_names
+                    and not any(
+                        isinstance(other, ast.Name) and other.id in {"BaseException", "Exception", "object"}
+                        for other in _walk_value_nodes(fn_node)
+                    )
+                )
+                if not is_safe_project_sub and not is_safe_nested_param:
+                    return True
+            if node.attr == "__getattribute__":
+                if _expr_targets_testcase_or_unittest(
+                    node.value, env, cls_obj, owner_cls, local_env, tc_receivers, local_types
+                ):
+                    return True
+            if id(node) not in call_funcs_with_str_args:
+                resolved = _resolve_expr(
+                    node, env, cls_obj=cls_obj, owner_cls=owner_cls,
+                    local_env=local_env, receiver_names=receiver_names,
+                    local_types=local_types, fixture_attr_types=fixture_attr_types,
+                )
+                if resolved is not None:
+                    target_owner = _resolve_call_owner_cls(
+                        node, resolved, env, cls_obj, owner_cls, local_env, receiver_names, local_types, fixture_attr_types
+                    )
+                    if _value_has_skip(
+                        resolved, target_owner, cache, visited,
+                        check_skip_decorators=check_skip_decorators,
+                        fixture_attr_types=fixture_attr_types if target_owner is cls_obj else None,
+                    ):
+                        return True
+
+        elif isinstance(node, ast.Call):
+            fn_name = named(node.func)
+            # Fail closed on dynamic code execution.
+            if isinstance(node.func, ast.Name) and node.func.id in {"eval", "exec", "compile"}:
+                return True
+            if check_skip_decorators and fn_name in SKIP_NAMES:
+                return True
+
+            # Dynamic attribute lookup: getattr / inspect.getattr_static / __getattribute__ / attrgetter / methodcaller.
+            callee_resolved = _resolve_expr(
+                node.func, env, cls_obj=cls_obj, owner_cls=owner_cls,
+                local_env=local_env, receiver_names=receiver_names,
+                local_types=local_types, fixture_attr_types=fixture_attr_types,
+            )
+            is_getattr_call = (
+                not isinstance(node.func, ast.Call)
+                and (
+                    fn_name == "getattr"
+                    or callee_resolved is getattr
+                    or callee_resolved is inspect.getattr_static
+                )
+            )
+            if is_getattr_call:
+                if len(node.args) == 1 and isinstance(node.args[0], ast.Starred) and isinstance(node.args[0].value, ast.Name):
+                    pairs = local_pair_bindings.get(node.args[0].value.id)
+                    if not pairs:
+                        return True
+                    if any(_check_getattr_pair(o, a) for o, a in pairs):
+                        return True
+                elif len(node.args) < 2:
+                    return True
+                else:
+                    if _check_getattr_pair(node.args[0], node.args[1]):
+                        return True
+
+            if callee_resolved in (operator.attrgetter, operator.methodcaller):
+                for arg in node.args:
+                    astr = _eval_const_strings(arg, const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names)
+                    if astr is None or any(
+                        part in FORBIDDEN_SKIP_NAMES or part in SKIP_ATTRS or part in SKIP_NAMES
+                        for s in astr for part in s.split(".")
+                    ):
+                        return True
+
+            # setattr setting skip attributes or replacing skipTest.
+            if fn_name == "setattr" and len(node.args) >= 2:
+                attr_strs = _eval_const_strings(
+                    node.args[1], const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names,
+                )
+                if attr_strs and any(s in SKIP_ATTRS or s in FORBIDDEN_SKIP_NAMES for s in attr_strs):
+                    return True
+
+            # Call via returned factory class: `make_gate().check(...)`.
             if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Call):
                 ctor = _resolve_expr(
                     node.func.value.func, env, cls_obj=cls_obj, owner_cls=owner_cls,
-                    local_env=local_env, receiver_names=receiver_names, local_types=local_types,
+                    local_env=local_env, receiver_names=receiver_names,
+                    local_types=local_types, fixture_attr_types=fixture_attr_types,
                 )
-                if isinstance(ctor, type):
-                    init_fn = getattr(ctor, "__init__", None)
-                    if init_fn is not None and _body_or_callees_skip(
-                        init_fn, ctor, cache, visited, check_skip_decorators=check_skip_decorators,
-                        class_skip_attrs=frozenset(skip_attrs),
-                    ):
-                        return True
-                elif ctor is not None and not _is_mock(ctor):
+                if ctor is not None and not isinstance(ctor, type) and not _is_mock(ctor):
                     for ret_cls in _return_classes_of(ctor, cls_obj, cache):
-                        ret_method = getattr(ret_cls, node.func.attr, None)
-                        if ret_method is not None and _body_or_callees_skip(
-                            ret_method, ret_cls, cache, visited, check_skip_decorators=check_skip_decorators,
-                            class_skip_attrs=frozenset(skip_attrs),
+                        if _class_hooks_skip(ret_cls, cache, visited, check_skip_decorators=check_skip_decorators):
+                            return True
+                        ret_method = _safe_module_attr(ret_cls, node.func.attr, None)
+                        if ret_method is not None and _value_has_skip(
+                            ret_method, ret_cls, cache, visited, check_skip_decorators=check_skip_decorators
                         ):
                             return True
 
-            if callee is not None and not _is_mock(callee):
-                callee_cls = _resolve_call_owner_cls(
-                    node.func, callee, env, cls_obj, owner_cls, local_env, receiver_names, local_types,
-                )
-                if isinstance(callee, type):
-                    init_fn = getattr(callee, "__init__", None)
-                    if init_fn is not None and init_fn is not object.__init__:
-                        if _body_or_callees_skip(
-                            init_fn, callee, cache, visited, check_skip_decorators=check_skip_decorators,
-                            class_skip_attrs=frozenset(skip_attrs),
-                        ):
-                            return True
+            # Inspect callee with propagated constant string arguments (e.g. `self._drive("no_silent_suffering")`).
+            if callee_resolved is not None and not _is_mock(callee_resolved):
+                if isinstance(callee_resolved, type):
+                    if id(node.func) in call_funcs_with_str_args and _class_hooks_skip(
+                        callee_resolved, cache, visited, check_skip_decorators=check_skip_decorators
+                    ):
+                        return True
                 else:
+                    callee_cls = _resolve_call_owner_cls(
+                        node.func, callee_resolved, env, cls_obj, owner_cls, local_env, receiver_names, local_types, fixture_attr_types
+                    )
                     is_bound = isinstance(node.func, ast.Attribute) and (
-                        inspect.ismethod(callee)
-                        or (callee_cls is not None and getattr(callee_cls, node.func.attr, None) is not None
+                        inspect.ismethod(callee_resolved)
+                        or (callee_cls is not None and _safe_module_attr(callee_cls, node.func.attr, None) is not None
                             and not isinstance(_static_attr(callee_cls, node.func.attr, None), staticmethod))
                     )
-                    for layer in _iter_callable_layers(callee, tree=cache.tree):
-                        t_exc = frozenset()
-                        t_call = frozenset()
-                        layer_nodes = cache.function_nodes(layer)
-                        if layer_nodes:
-                            t_exc, t_call = _match_tainted_call_args(
-                                node, layer_nodes[0], skip_exc_vars, skip_call_vars,
-                                env, cls_obj, owner_cls, local_env, receiver_names, local_types,
-                                cache, seen_ret, is_bound_method=is_bound,
-                            )
-                        if _body_or_callees_skip(
-                            layer, callee_cls, cache, visited, check_skip_decorators=check_skip_decorators,
-                            tainted_exc_params=t_exc, tainted_call_params=t_call,
-                            class_skip_attrs=frozenset(skip_attrs) if callee_cls is cls_obj else frozenset(),
-                        ):
-                            return True
-            elif callee is None:
-                # Fail closed if an unresolved callable inside a TestCase method is
-                # explicitly handed the TestCase receiver (`self`/`cls`), excluding
-                # already-verified safe `getattr(...)()` calls and nested local functions.
+                    if _is_skip_callable(callee_resolved):
+                        return True
+                    if check_skip_decorators and _in_identity(_unwrap_callable(callee_resolved), SKIP_DECORATORS):
+                        return True
+                    has_wrapped = _static_attr(callee_resolved, "__wrapped__", None) is not None
+                    if has_wrapped or _is_project_obj(callee_resolved, cache.tree):
+                        for layer in _iter_callable_layers(callee_resolved, tree=cache.tree):
+                            layer_nodes = cache.function_nodes(layer)
+                            str_args = {}
+                            if layer_nodes:
+                                str_args = _match_const_str_args(
+                                    node, layer_nodes[0], const_strs, env, cls_obj, local_env, receiver_names,
+                                    is_bound_method=is_bound,
+                                )
+                            if (str_args or id(node.func) in call_funcs_with_str_args) and _body_or_callees_skip(
+                                layer, callee_cls, cache, visited,
+                                check_skip_decorators=check_skip_decorators,
+                                fixture_attr_types=fixture_attr_types if callee_cls is cls_obj else None,
+                                const_str_params=str_args or None,
+                            ):
+                                return True
+
+            # Dynamic `getattr(obj, attr)(...)` where `attr` was dynamic and `self` is passed as an argument.
+            if isinstance(node.func, ast.Call) and named(node.func.func) == "getattr" and len(node.func.args) >= 2:
+                attr_strs = _eval_const_strings(
+                    node.func.args[1], const_strs, env=env, cls_obj=cls_obj, local_env=local_env, receiver_names=receiver_names,
+                )
+                if attr_strs is None and any(isinstance(a, ast.Name) and a.id in tc_receivers for a in node.args):
+                    return True
+
+            # Unresolved callable handed the TestCase receiver (`self`/`cls`) fails closed
+            # (excluding verified `getattr(...)()`, nested local functions, and helper callback params).
+            if callee_resolved is None:
                 is_verified_getattr = isinstance(node.func, ast.Call) and named(node.func.func) == "getattr"
+                is_local_nested = isinstance(node.func, ast.Name) and node.func.id in local_nested_funcs
+                is_helper_param = isinstance(node.func, ast.Name) and node.func.id in param_names and node.func.id not in tc_receivers
                 if (
                     tc_receivers
                     and not is_verified_getattr
-                    and any(
-                        isinstance(arg, ast.Name) and arg.id in tc_receivers
-                        for arg in node.args
-                    )
-                    and not (isinstance(node.func, ast.Name) and node.func.id in local_nested_funcs)
+                    and not is_local_nested
+                    and not is_helper_param
+                    and any(isinstance(arg, ast.Name) and arg.id in tc_receivers for arg in node.args)
                 ):
                     return True
+
     return False
 
 
@@ -1773,9 +1670,8 @@ def _body_or_callees_skip(
     visited: set,
     *,
     check_skip_decorators: bool = False,
-    tainted_exc_params: frozenset[str] = frozenset(),
-    tainted_call_params: frozenset[str] = frozenset(),
-    class_skip_attrs: frozenset[str] = frozenset(),
+    fixture_attr_types: dict[str, type] | None = None,
+    const_str_params: dict[str, set[str]] | None = None,
 ) -> bool:
     if func_obj is None:
         return False
@@ -1793,7 +1689,8 @@ def _body_or_callees_skip(
     code = _static_attr(entry, "__code__", None)
     if code is None:
         return False
-    key = (id(code), id(cls_obj), check_skip_decorators, tainted_exc_params, tainted_call_params, class_skip_attrs)
+    str_key = tuple(sorted((k, frozenset(v)) for k, v in (const_str_params or {}).items()))
+    key = (id(code), id(cls_obj), check_skip_decorators, str_key)
     if key in visited:
         return False
     visited.add(key)
@@ -1802,10 +1699,12 @@ def _body_or_callees_skip(
     if not fn_nodes:
         return False
 
-    env = getattr(entry, "__globals__", {})
+    env = _static_attr(entry, "__globals__", {})
+    if not isinstance(env, dict):
+        env = {}
     closure_bindings = _closure_env(entry)
     owner_cls = None
-    if cls_obj is not None:
+    if isinstance(cls_obj, type):
         for base in cls_obj.__mro__:
             raw = base.__dict__.get(code.co_name)
             if raw is not None and any(
@@ -1820,16 +1719,14 @@ def _body_or_callees_skip(
             fn_node, env, cls_obj, owner_cls, cache, visited,
             check_skip_decorators=check_skip_decorators,
             closure_env=closure_bindings,
-            tainted_exc_params=tainted_exc_params,
-            tainted_call_params=tainted_call_params,
-            class_skip_attrs=class_skip_attrs,
+            fixture_attr_types=fixture_attr_types,
+            const_str_params=const_str_params,
         ):
             return True
     return False
 
 
 def _module_binding_is_skip_decorator(name: str, mod, cache: _FileAstCache, seen_names: set) -> bool:
-    """Check if a module-level name was bound via a skip decorator call (e.g., `maybe = skipIf(False, ...)`)."""
     if name in seen_names:
         return False
     seen_names.add(name)
@@ -1861,43 +1758,33 @@ def _module_binding_is_skip_decorator(name: str, mod, cache: _FileAstCache, seen
 
 
 def _decorator_skips_or_unreadable(decorator, mod, cls_obj, cache: _FileAstCache, visited: set) -> bool:
-    """Return True if a decorator is a skip/expectedFailure decorator, wraps one, or is unreadable."""
     mod_env = vars(mod) if mod is not None else {}
     if named(decorator) in SKIP_NAMES:
         return True
     if isinstance(decorator, ast.Call):
         for kw in decorator.keywords:
             if kw.arg == "side_effect":
-                if _side_effect_expr_skips(
-                    kw.value, mod_env, cls_obj, None, {}, (), {}, set(), set(), cache, visited, set()
+                if _inspect_ast_node_for_skips(
+                    kw.value, mod_env, cls_obj, None, cache, visited, check_skip_decorators=True
                 ):
                     return True
     target = decorator.func if isinstance(decorator, ast.Call) else decorator
     if isinstance(target, ast.Lambda):
-        if _inspect_ast_node_for_skips(
+        return _inspect_ast_node_for_skips(
             target, mod_env, cls_obj, None, cache, visited, check_skip_decorators=True
-        ):
-            return True
-        return False
+        )
     if isinstance(target, ast.Name) and mod is not None:
         if _module_binding_is_skip_decorator(target.id, mod, cache, set()):
             return True
     resolved = _resolve_expr(target, mod_env, cls_obj=cls_obj)
     if resolved is None:
-        # Unresolved dynamic decorator expression: fail closed.
         return True
     if _in_identity(resolved, SKIP_DECORATORS):
         return True
     if _has_runtime_skip(resolved, tree=cache.tree):
         return True
     if isinstance(resolved, type):
-        for attr in ("__init__", "__call__", "__get__"):
-            fn = getattr(resolved, attr, None)
-            if fn is not None and _body_or_callees_skip(
-                fn, resolved, cache, visited, check_skip_decorators=True
-            ):
-                return True
-        return False
+        return _class_hooks_skip(resolved, cache, visited, check_skip_decorators=True)
     for layer in _iter_callable_layers(resolved, tree=cache.tree):
         if _body_or_callees_skip(layer, cls_obj, cache, visited, check_skip_decorators=True):
             return True
@@ -1918,7 +1805,7 @@ def _is_readable_or_trusted_layer(layer, tree: Path) -> bool:
         return False
     if _in_identity(entry, STDLIB_NOOP_FIXTURES) or _is_trusted_wrapper(entry) or _is_stdlib_or_builtin(entry):
         return True
-    mod = getattr(entry, "__module__", "") or ""
+    mod = _static_attr(entry, "__module__", "") or ""
     if mod in {"unittest.case", "unittest.async_case"}:
         return True
     code = _static_attr(entry, "__code__", None)
@@ -1929,30 +1816,6 @@ def _is_readable_or_trusted_layer(layer, tree: Path) -> bool:
         return False
     path = Path(src)
     return path.is_file() and _is_project_source(path, tree)
-
-
-def _collect_fixture_skip_attrs(fixtures, cls_obj, cache: _FileAstCache) -> frozenset[str]:
-    """Collect any `self.<attr> = self.skipTest` attribute aliases assigned inside class fixtures."""
-    attrs = set()
-    for fixture in fixtures:
-        if fixture is None:
-            continue
-        for layer in _iter_callable_layers(fixture, tree=cache.tree):
-            entry = _callable_entry(layer)
-            if entry is None or _is_mock(entry):
-                continue
-            env = getattr(entry, "__globals__", {})
-            for fn_node in cache.function_nodes(entry):
-                local_env = _local_imports(fn_node)
-                param_names = _fn_param_names(fn_node)
-                tc_receivers = frozenset({param_names[0]}) if param_names else frozenset()
-                local_types = _collect_local_types(fn_node, env, cls_obj, cls_obj, local_env, param_names)
-                const_strs = _collect_const_strings(fn_node, env, cls_obj, local_env, param_names)
-                _, found_attrs = _collect_local_skip_callables(
-                    fn_node, env, cls_obj, cls_obj, local_env, param_names, tc_receivers, local_types, const_strs,
-                )
-                attrs.update(found_attrs)
-    return frozenset(attrs)
 
 
 def _has_any_skip(cls_obj, cls_node, method_node, live_fn, mod, cache: _FileAstCache) -> bool:
@@ -1970,7 +1833,6 @@ def _has_any_skip(cls_obj, cls_node, method_node, live_fn, mod, cache: _FileAstC
     if any(_decorator_skips_or_unreadable(d, mod, cls_obj, cache, visited) for d in method_node.decorator_list):
         return True
 
-    # Inspect the ENTIRE MRO including cls_obj itself (skipping stdlib bases).
     for base in cls_obj.__mro__:
         if base in (unittest.TestCase, unittest.IsolatedAsyncioTestCase, object):
             continue
@@ -1984,26 +1846,21 @@ def _has_any_skip(cls_obj, cls_node, method_node, live_fn, mod, cache: _FileAstC
         ):
             return True
 
-    # Collect setup and teardown fixtures (both bound and raw class descriptors, e.g. partialmethod).
     fixture_names = ("setUp", "setUpClass", "tearDown", "tearDownClass")
     if issubclass(cls_obj, unittest.IsolatedAsyncioTestCase):
         fixture_names = (*fixture_names, "asyncSetUp", "asyncTearDown")
     fixtures = []
     for fname in fixture_names:
-        val = getattr(cls_obj, fname, None)
-        raw_val = _static_attr(cls_obj, fname, None)
+        val = _safe_module_attr(cls_obj, fname, None)
         if val is not None:
             fixtures.append(val)
-        if raw_val is not None and raw_val is not val:
-            fixtures.append(raw_val)
     for mfname in ("setUpModule", "tearDownModule"):
-        mval = getattr(mod, mfname, None)
+        mval = _safe_module_attr(mod, mfname, None)
         if mval is not None:
             fixtures.append(mval)
 
-    class_skip_attrs = _collect_fixture_skip_attrs(fixtures, cls_obj, cache)
+    fixture_attr_types = _collect_fixture_attr_types(fixtures, cls_obj, cache)
 
-    # Inspect every layer of the live test callable (and raw descriptor if distinct).
     test_roots = [live_fn]
     if raw_method is not None and raw_method is not live_fn:
         test_roots.append(raw_method)
@@ -2013,10 +1870,9 @@ def _has_any_skip(cls_obj, cls_node, method_node, live_fn, mod, cache: _FileAstC
                 return True
             if not _is_readable_or_trusted_layer(layer, cache.tree):
                 return True
-            if _body_or_callees_skip(layer, cls_obj, cache, visited, class_skip_attrs=class_skip_attrs):
+            if _body_or_callees_skip(layer, cls_obj, cache, visited, fixture_attr_types=fixture_attr_types):
                 return True
 
-    # Inspect every setup and teardown fixture across its full wrapper chain.
     for fixture in fixtures:
         if fixture is None:
             continue
@@ -2028,24 +1884,18 @@ def _has_any_skip(cls_obj, cls_node, method_node, live_fn, mod, cache: _FileAstC
                 return True
             if not _is_readable_or_trusted_layer(layer, cache.tree):
                 return True
-            if _body_or_callees_skip(layer, cls_obj, cache, visited, class_skip_attrs=class_skip_attrs):
+            if _body_or_callees_skip(layer, cls_obj, cache, visited, fixture_attr_types=fixture_attr_types):
                 return True
     return False
 
 
 def _wrapper_calls_name(fn_node, name: str) -> bool:
-    """True when `fn_node` invokes `name(...)`, `self.<name>(...)`, or passes `name` to a call."""
+    """True only when `fn_node` invokes `name(...)` or `self.<name>(...)` directly as an ast.Call callee."""
     for n in ast.walk(fn_node):
         if isinstance(n, ast.Call):
             if isinstance(n.func, ast.Name) and n.func.id == name:
                 return True
             if isinstance(n.func, ast.Attribute) and n.func.attr == name:
-                return True
-            if any(
-                (isinstance(arg, ast.Name) and arg.id == name)
-                or (isinstance(arg, ast.Attribute) and arg.attr == name)
-                for arg in n.args
-            ):
                 return True
     return False
 
@@ -2089,7 +1939,6 @@ def _live_reaches_annotated_method(
                 queue.append(raw.func)
             continue
 
-        # Trusted stdlib wrappers (@patch, @lru_cache, @wraps on trusted modules) expose __wrapped__.
         wrapped = _static_attr(raw, "__wrapped__", None) or (
             _static_attr(fn, "__wrapped__", None) if fn is not None else None
         )
@@ -2098,7 +1947,6 @@ def _live_reaches_annotated_method(
                 queue.append(wrapped)
             continue
 
-        # Callable-class decorator instances: follow attributes actually invoked by __call__ (or __get__).
         if _is_callable_instance(raw):
             call_fn = _unwrap_callable(_static_attr(type(raw), "__call__", None))
             get_fn = _unwrap_callable(_static_attr(type(raw), "__get__", None))
@@ -2124,8 +1972,6 @@ def _live_reaches_annotated_method(
                         queue.append(val)
             continue
 
-        # Project-local wrapper functions (with or without @functools.wraps): only follow closure cells
-        # that the wrapper body actually calls or passes into a call (preventing dead-reference spoofs).
         target = fn if fn is not None else raw
         t_code = _static_attr(target, "__code__", None)
         closure = _static_attr(target, "__closure__", None)
@@ -2147,8 +1993,34 @@ def _live_reaches_annotated_method(
     return False
 
 
+def _is_real_coroutine_runner(func_expr, env, local_env, cache: _FileAstCache) -> bool:
+    resolved = _resolve_expr(func_expr, env, local_env=local_env)
+    if resolved is asyncio.run:
+        return True
+    if resolved is not None and _is_project_obj(resolved, cache.tree):
+        return False
+    if isinstance(func_expr, ast.Attribute) and func_expr.attr in COROUTINE_RUNNER_NAMES:
+        if resolved is None:
+            return True
+        return _is_stdlib_or_builtin(resolved)
+    if resolved is not None and _is_stdlib_or_builtin(resolved):
+        return _static_attr(resolved, "__name__", None) in COROUTINE_RUNNER_NAMES
+    return False
+
+
+def _expr_calls_any_target(expr, target_names: set[str], coro_vars: set[str]) -> bool:
+    if isinstance(expr, ast.Name) and expr.id in coro_vars:
+        return True
+    if isinstance(expr, ast.Call):
+        if isinstance(expr.func, ast.Name) and expr.func.id in target_names:
+            return True
+        if isinstance(expr.func, ast.Attribute) and expr.func.attr in target_names:
+            return True
+    return False
+
+
 def _sync_wrapper_runs_coroutine(live_fn, raw_method, method_node, cache: _FileAstCache) -> bool:
-    """Confirm a sync wrapper over `async def test_*` actually executes the coroutine via an event-loop runner."""
+    """Confirm a sync wrapper over `async def test_*` passes `fn(...)` to a real coroutine runner."""
     queue = collections.deque([live_fn])
     if raw_method is not None and raw_method is not live_fn:
         queue.append(raw_method)
@@ -2163,18 +2035,34 @@ def _sync_wrapper_runs_coroutine(live_fn, raw_method, method_node, cache: _FileA
             continue
         if inspect.iscoroutinefunction(entry):
             continue
-        env = getattr(entry, "__globals__", {})
+        env = _static_attr(entry, "__globals__", {})
+        if not isinstance(env, dict):
+            env = {}
         closure_bindings = _closure_env(entry)
+        target_names = {
+            name for name, val in closure_bindings.items()
+            if callable(val) and not isinstance(val, type) and not _is_stdlib_or_builtin(val)
+        }
+        if _is_callable_instance(raw):
+            try:
+                for attr_name, val in vars(raw).items():
+                    if callable(val) and not isinstance(val, type) and not _is_stdlib_or_builtin(val):
+                        target_names.add(attr_name)
+            except TypeError:
+                pass
         for fn_node in cache.function_nodes(entry):
             local_env = dict(closure_bindings)
-            local_env.update(_local_imports(fn_node))
+            local_env.update(_local_imports(fn_node, cache))
+            coro_vars = set()
             for n in ast.walk(fn_node):
-                if isinstance(n, ast.Call):
-                    if named(n.func) in COROUTINE_RUNNER_NAMES:
-                        return True
-                    resolved = _resolve_expr(n.func, env, local_env=local_env)
-                    if resolved is not None and getattr(resolved, "__name__", None) in COROUTINE_RUNNER_NAMES:
-                        return True
+                if isinstance(n, ast.Assign) and _expr_calls_any_target(n.value, target_names, coro_vars):
+                    for t in n.targets:
+                        coro_vars.update(_target_names(t))
+            for n in ast.walk(fn_node):
+                if isinstance(n, ast.Call) and n.args:
+                    if _is_real_coroutine_runner(n.func, env, local_env, cache):
+                        if any(_expr_calls_any_target(arg, target_names, coro_vars) for arg in n.args):
+                            return True
         if isinstance(raw, (functools.partial, functools.partialmethod)):
             queue.append(raw.func)
         elif _is_callable_instance(raw):
@@ -2191,8 +2079,23 @@ def _sync_wrapper_runs_coroutine(live_fn, raw_method, method_node, cache: _FileA
     return False
 
 
-def _is_unexecuted_generator(live_fn, raw_method) -> bool:
-    """True if calling the live test method produces a generator or async generator."""
+def _node_has_direct_yield(fn_node) -> bool:
+    """True when `fn_node` itself yields (ignoring nested defs/lambdas/classes)."""
+    queue = collections.deque(fn_node.body)
+    while queue:
+        cur = queue.popleft()
+        if isinstance(cur, (ast.Yield, ast.YieldFrom)):
+            return True
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            continue
+        queue.extend(ast.iter_child_nodes(cur))
+    return False
+
+
+def _is_unexecuted_generator(live_fn, raw_method, method_node=None) -> bool:
+    """True if the annotated test or any unwrapped callable layer produces a generator/async generator."""
+    if method_node is not None and _node_has_direct_yield(method_node):
+        return True
     queue = collections.deque([live_fn])
     if raw_method is not None and raw_method is not live_fn:
         queue.append(raw_method)
@@ -2212,7 +2115,7 @@ def _is_unexecuted_generator(live_fn, raw_method) -> bool:
         wrapped = _static_attr(raw, "__wrapped__", None) or (
             _static_attr(fn, "__wrapped__", None) if fn is not None else None
         )
-        if wrapped is not None and (_is_trusted_wrapper(raw) or _is_stdlib_or_builtin(raw)):
+        if wrapped is not None and id(wrapped) not in seen:
             queue.append(wrapped)
     return False
 
@@ -2220,9 +2123,9 @@ def _is_unexecuted_generator(live_fn, raw_method) -> bool:
 def _has_overridden_run(cls_obj) -> bool:
     is_async = issubclass(cls_obj, unittest.IsolatedAsyncioTestCase)
     base_cls = unittest.IsolatedAsyncioTestCase if is_async else unittest.TestCase
-    for hook in ("run", "__call__", "_callTestMethod", "_callSetUp", "_callTearDown", "_callCleanup", "doCleanups"):
-        expected = getattr(base_cls, hook, None)
-        actual = getattr(cls_obj, hook, None)
+    for hook in ("run", "__call__", "__init__", "_callTestMethod", "_callSetUp", "_callTearDown", "_callCleanup", "doCleanups"):
+        expected = _static_attr(base_cls, hook, None)
+        actual = _static_attr(cls_obj, hook, None)
         if expected is not None and actual is not expected:
             return True
     return False
@@ -2233,7 +2136,6 @@ def _concrete_test_classes(cls_obj, method_name: str, collected: set) -> list[ty
         return []
     if issubclass(cls_obj, unittest.TestCase):
         return [cls_obj] if (cls_obj, method_name) in collected else []
-    # Mixin class: accept when inherited by one or more collected TestCase subclasses.
     matches = sorted(
         {
             sub_cls
@@ -2271,7 +2173,7 @@ def test_references(tree):
                 first_where = attached[0][2]
                 if cls_shadowed or method_shadowed:
                     raise ValueError(f"{first_where}: a shadowed test method cannot supply an acceptance marker")
-                declared_cls = getattr(mod, cls_node.name, None)
+                declared_cls = _safe_module_attr(mod, cls_node.name, None)
                 concrete_classes = _concrete_test_classes(declared_cls, method_node.name, collected)
                 if not concrete_classes:
                     raise ValueError(f"{first_where}: marker is not immediately before a collected unittest method")
@@ -2280,11 +2182,11 @@ def test_references(tree):
                         raise ValueError(
                             f"{first_where}: a skipped test or overridden TestCase.run cannot supply an acceptance marker"
                         )
-                    live_fn = getattr(cls_obj, method_node.name, None)
+                    live_fn = _safe_module_attr(cls_obj, method_node.name, None)
                     raw_method = _static_attr(cls_obj, method_node.name, None)
                     if _has_runtime_skip(cls_obj, tree=tree) or _has_runtime_skip(live_fn, tree=tree):
                         raise ValueError(f"{first_where}: a skipped test cannot supply an acceptance marker")
-                    if _is_unexecuted_generator(live_fn, raw_method):
+                    if _is_unexecuted_generator(live_fn, raw_method, method_node):
                         raise ValueError(
                             f"{first_where}: a generator test method cannot supply an acceptance marker"
                         )
