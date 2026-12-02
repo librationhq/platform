@@ -25,7 +25,7 @@ _BARE_UTC_Z_END = re.compile(r"(?:UTC|Z)$", re.I | re.ASCII)
 _UTC_OFFSET = re.compile(rf"UTC\s*{_OFFSET}$", re.I | re.ASCII)
 _BAD_ZONE = (
     rf"(?!Z\s+{_OFFSET}(?=$|[\s,/]))"
-    rf"(?:UTC|GMT|Z)\s*(?:[+−-]+\s+\d(?:[^\s,/=:'\"({{\[]|:(?=\d))*|[+−-](?:[^\s,/=:'\"({{\[]|:(?=\d))*)"
+    rf"(?:UTC|GMT|Z)\s*(?:[+−\uff0d-]+\s+\d(?:[^\s,/=:'\"({{\[]|:(?=\d))*|[+−\uff0d-](?:[^\s,/=:'\"({{\[]|:(?=\d))*)"
     rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))"
 )
 _CLOCK_LABEL = re.compile(r"\b(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
@@ -44,7 +44,7 @@ _TOKEN = re.compile(
     rf"(?P<quoted>{_QUOTED})|(?P<unclosed>['\"][\s\S]*)|"
     rf"""(?P<word>{_COMPOUND_NAME})(?=$|[\s,:=/'"])|"""
     rf"(?P<assign>(?:\s*[:=])+)|(?P<separator>[,/])|"
-    rf"(?P<other>(?:{_DATE}T|\d{{1,2}}:\d|[+−-]+\d{{1,2}}:\d)(?:[^\s,/({{[:='\"]|:(?=\d))*|[^\s,/({{[:='\"]+)",
+    rf"(?P<other>(?:{_DATE}T|\d{{1,2}}:\d|(?:\.+(?:(?:UTC|GMT|Z)\s*)?)?[+−\uff0d-]+\d{{1,2}}:\d)(?:[^\s,/({{[:='\"]|:(?=\d))*|[^\s,/({{[:='\"]+)",
     re.I | re.ASCII,
 )
 _JSON = json.JSONDecoder(object_pairs_hook=list)  # preserves duplicate keys
@@ -297,17 +297,92 @@ def _clock(text):
 
 _ZONE_ABBREVS = frozenset({
     "GMT", "EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT",
-    "CET", "CEST", "IST", "BST", "JST",
+    "AST", "ADT", "HST", "HDT", "AKST", "AKDT", "NST", "NDT",
+    "CET", "CEST", "EET", "EEST", "WET", "WEST", "BST", "IST",
+    "JST", "KST", "HKT", "SGT", "PKT", "MSK", "BRT", "ART",
+    "AEST", "AEDT", "ACST", "ACDT", "AWST", "NZST", "NZDT",
+    "SAST", "CAT", "EAT", "WAT", "ICT", "WIB", "WITA", "WIT",
+    "PHT", "CHST", "SST",
 })
+_IANA_AREAS = frozenset({
+    "africa", "america", "antarctica", "arctic", "asia", "atlantic",
+    "australia", "brazil", "canada", "chile", "etc", "europe",
+    "indian", "mexico", "pacific", "us",
+})
+_UPPER_TZ_ABBREV = re.compile(r"^[A-Z]{2,4}T$")
 _ZONE_LIKE_OTHER = re.compile(
-    rf"^(?:[+−-]|(?:UTC|Z|{'|'.join(sorted(_ZONE_ABBREVS))})(?![A-Za-z_]))",
+    rf"^\.*(?:[+−\uff0d-]|(?:UTC|GMT|Z|{'|'.join(sorted(_ZONE_ABBREVS))})(?![A-Za-z_]))",
     re.I | re.ASCII,
 )
+_QUOTED_ZONE_OTHER = re.compile(
+    rf"^\.*(?:[+−\uff0d-]\d+(?::\d+)*\.*|(?:UTC|GMT|Z)\s*[+−\uff0d-]\d*(?::\d+)*\.*)$",
+    re.I | re.ASCII,
+)
+_IANA_ZONE_STR = re.compile(
+    rf"^(?:{'|'.join(sorted(_IANA_AREAS))})/[A-Za-z0-9_+−-]+(?:/[A-Za-z0-9_+−-]+)?$",
+    re.I | re.ASCII,
+)
+_ZONE_OPAQUE_KEY = re.compile(r"""^(?:["']\s*)?(?:utc|gmt|z)(?:\s*["'])?\s*[:=]""", re.I | re.ASCII)
+
+
+def _is_tz_abbrev(raw):
+    upper = raw.upper()
+    if upper in _ZONE_ABBREVS:
+        return True
+    return bool(_UPPER_TZ_ABBREV.match(raw)) and raw.lower() not in (_LABELS | {"via"})
+
+
+def _is_real_assignment(tokens, idx):
+    """Return True only when `tokens[idx]` is followed by `assign` AND a non-separator value token."""
+    return (
+        idx + 2 < len(tokens)
+        and tokens[idx + 1][0] == "assign"
+        and tokens[idx + 2][0] != "separator"
+    )
+
+
+def _is_quoted_zone_token(raw):
+    inner = _strip_quotes(raw)
+    if not inner:
+        return False
+    if inner.startswith("(") and inner.endswith(")"):
+        inner = inner[1:-1].strip()
+    if not inner or any(ch in inner for ch in ",{}[]"):
+        return False
+    if _CLOCK_LABEL.match(inner):
+        return False
+    return bool(
+        re.fullmatch(_BASE_ZONE, inner, re.I | re.ASCII)
+        or re.fullmatch(_BAD_ZONE, inner, re.I | re.ASCII)
+        or _QUOTED_ZONE_OTHER.fullmatch(inner)
+        or _is_tz_abbrev(inner)
+        or _IANA_ZONE_STR.fullmatch(inner)
+    )
+
+
+def _iana_zone_end(tokens, idx):
+    """Return the index past an IANA timezone sequence like `America/New_York`, or None."""
+    if idx + 2 >= len(tokens):
+        return None
+    if tokens[idx][0] != "word" or tokens[idx][1].lower() not in _IANA_AREAS:
+        return None
+    if tokens[idx + 1] != ("separator", "/"):
+        return None
+    if tokens[idx + 2][0] not in ("word", "other", "unknown"):
+        return None
+    end = idx + 3
+    if (
+        end + 1 < len(tokens)
+        and tokens[end] == ("separator", "/")
+        and tokens[end + 1][0] in ("word", "other", "unknown")
+    ):
+        end += 2
+    return end
 
 
 def _is_bad_zone_continuation(tok):
     return (
-        (tok[0] == "other" and tok[1][:1] in "+−-")
+        (tok[0] == "other" and tok[1][:1] in "+−\uff0d-")
         or (tok[0] == "unknown" and tok[1].startswith("("))
     )
 
@@ -318,14 +393,14 @@ def _is_bad_zone_pair(tokens, idx):
         and tokens[idx][0] == "word"
         and tokens[idx][1].upper() in ("UTC", "GMT", "Z")
         and _is_bad_zone_continuation(tokens[idx + 1])
-        and (idx + 2 >= len(tokens) or tokens[idx + 2][0] != "assign")
+        and not _is_real_assignment(tokens, idx + 1)
     )
 
 
 def _is_well_formed_zone(tokens, idx):
     if idx >= len(tokens):
         return False
-    if idx + 1 < len(tokens) and tokens[idx + 1][0] == "assign":
+    if _is_real_assignment(tokens, idx):
         return False
     tok_kind, tok_raw = tokens[idx]
     if tok_kind == "annotation":
@@ -335,64 +410,128 @@ def _is_well_formed_zone(tokens, idx):
     return False
 
 
+def _consume_dangling_assign(tokens, idx):
+    """Consume a trailing dangling `:` / `=` that has no following non-separator value token."""
+    if idx < len(tokens) and tokens[idx][0] == "assign" and (
+        idx + 1 >= len(tokens) or tokens[idx + 1][0] == "separator"
+    ):
+        return idx + 1
+    return idx
+
+
 def _zone_like_tail_end(tokens, start):
-    """If any zone-like malformed fragment, timezone abbreviation, or unattached
-    well-formed zone/offset follows a clock's own zone in the same item (before
-    any separator, JSON structure, quoted receipt, or supported label), return
-    the index past that zone tail; otherwise return None."""
+    """If any zone-like malformed fragment, timezone abbreviation, IANA zone,
+    quoted zone/offset, or unattached well-formed zone/offset follows a clock's
+    own zone in the same item (before any separator, JSON structure, real
+    unsupported key/assignment, non-zone quoted receipt, or supported label),
+    return the index past that zone tail; otherwise return None."""
     j = start
     saw_bad = False
     while j < len(tokens):
         if _is_bad_zone_pair(tokens, j):
             saw_bad = True
-            j += 2
+            j = _consume_dangling_assign(tokens, j + 2)
             continue
-        if j + 1 < len(tokens) and tokens[j + 1][0] == "assign":
+        if _is_real_assignment(tokens, j):
             break
+        iana_end = _iana_zone_end(tokens, j)
+        if iana_end is not None and not _is_real_assignment(tokens, iana_end - 1):
+            saw_bad = True
+            j = _consume_dangling_assign(tokens, iana_end)
+            continue
         tok_kind, tok_raw = tokens[j]
         if (
             tok_kind == "unknown"
             or (tok_kind == "other" and bool(_ZONE_LIKE_OTHER.match(tok_raw)))
-            or (tok_kind == "word" and tok_raw.upper() in _ZONE_ABBREVS)
-        ):
-            saw_bad = True
-            j += 1
-            continue
-        if saw_bad and _is_well_formed_zone(tokens, j):
-            j += 1
-            continue
-        break
-    if saw_bad:
-        return j
-    # Scan the rest of the same item for an unattached well-formed zone/offset
-    # (e.g. after `UTC:`, `EST`, or intervening non-label tokens).
-    k = start
-    last_zone_end = None
-    while k < len(tokens):
-        tok_kind, tok_raw = tokens[k]
-        if tok_kind in ("separator", "object", "array", "quoted", "unclosed", "instant"):
-            break
-        if tok_kind == "key" and tok_raw in _LABELS:
-            break
-        if tok_kind == "word" and tok_raw.lower() in _LABELS:
-            break
-        if _is_bad_zone_pair(tokens, k):
-            last_zone_end = k + 2
-            k += 2
-            continue
-        if _is_well_formed_zone(tokens, k):
-            last_zone_end = k + 1
-            k += 1
-            continue
-        if (
-            (k + 1 >= len(tokens) or tokens[k + 1][0] != "assign")
-            and (
-                (tok_kind == "other" and bool(_ZONE_LIKE_OTHER.match(tok_raw)))
-                or (tok_kind == "word" and tok_raw.upper() in _ZONE_ABBREVS)
+            or (tok_kind == "word" and _is_tz_abbrev(tok_raw))
+            or (tok_kind == "quoted" and _is_quoted_zone_token(tok_raw))
+            or (
+                tok_kind == "key"
+                and (tok_raw in ("utc", "gmt", "z") or _is_tz_abbrev(tok_raw))
+                and (j + 1 >= len(tokens) or tokens[j + 1][0] == "separator")
+            )
+            or (
+                tok_kind == "opaque_key"
+                and bool(_ZONE_OPAQUE_KEY.match(tok_raw))
+                and (j + 1 >= len(tokens) or tokens[j + 1][0] == "separator")
             )
         ):
-            last_zone_end = k + 1
+            saw_bad = True
+            j = _consume_dangling_assign(tokens, j + 1)
+            continue
+        if _is_well_formed_zone(tokens, j) and (
+            saw_bad or (j + 1 < len(tokens) and tokens[j + 1][0] == "assign")
+        ):
+            saw_bad = True
+            j = _consume_dangling_assign(tokens, j + 1)
+            continue
+        break
+    # Scan the rest of the same item for any additional unattached zone/offset or
+    # malformed zone fragment (e.g. after `UTC:`, `Z::`, or intervening non-label
+    # words), while stopping BEFORE explicit unsupported keys/assignments (`via:`,
+    # `UTC-04 =`, `(UTC) =`) so the main loop sets `in_unsupported = True` cleanly.
+    k = j if saw_bad else start
+    last_zone_end = j if saw_bad else None
+    while k < len(tokens):
+        tok_kind, tok_raw = tokens[k]
+        if tok_kind in ("separator", "object", "array", "unclosed", "instant"):
+            break
+        if tok_kind == "quoted":
+            if not _is_real_assignment(tokens, k) and _is_quoted_zone_token(tok_raw):
+                k = _consume_dangling_assign(tokens, k + 1)
+                last_zone_end = k
+                continue
+            if not _strip_quotes(tok_raw):
+                k += 1
+                continue
+            break
+        if tok_kind == "key":
+            dangling = k + 1 >= len(tokens) or tokens[k + 1][0] == "separator"
+            if dangling and (tok_raw in ("utc", "gmt", "z") or _is_tz_abbrev(tok_raw)):
+                k += 1
+                last_zone_end = k
+                continue
+            if tok_raw in _LABELS or tok_raw not in ("utc", "gmt", "z"):
+                break
             k += 1
+            continue
+        if tok_kind == "opaque_key":
+            if _ZONE_OPAQUE_KEY.match(tok_raw):
+                dangling = k + 1 >= len(tokens) or tokens[k + 1][0] == "separator"
+                k += 1
+                if dangling:
+                    last_zone_end = k
+                continue
+            break
+        if tok_kind == "word" and tok_raw.lower() in (_LABELS | {"via"}):
+            break
+        if _is_real_assignment(tokens, k):
+            break
+        if tok_kind == "assign":
+            if k + 1 < len(tokens) and tokens[k + 1][0] != "separator":
+                break
+            k += 1
+            continue
+        iana_end = _iana_zone_end(tokens, k)
+        if iana_end is not None and not _is_real_assignment(tokens, iana_end - 1):
+            k = _consume_dangling_assign(tokens, iana_end)
+            last_zone_end = k
+            continue
+        if _is_bad_zone_pair(tokens, k):
+            k = _consume_dangling_assign(tokens, k + 2)
+            last_zone_end = k
+            continue
+        if _is_well_formed_zone(tokens, k):
+            k = _consume_dangling_assign(tokens, k + 1)
+            last_zone_end = k
+            continue
+        if (
+            tok_kind == "unknown"
+            or (tok_kind == "other" and bool(_ZONE_LIKE_OTHER.match(tok_raw)))
+            or (tok_kind == "word" and _is_tz_abbrev(tok_raw))
+        ):
+            k = _consume_dangling_assign(tokens, k + 1)
+            last_zone_end = k
             continue
         k += 1
     return last_zone_end
@@ -505,11 +644,20 @@ class _Receipt:
             # A zone annotation belongs to its clock, including a quoted
             # clock or an opaque value bound by an unsupported label.
             orig_raw = raw
+            quoted_has_clock = False
+            if kind == "quoted" and label is None and not clocks_only:
+                stripped_q = _strip_quotes(orig_raw)
+                if _CLOCK_LABEL.match(stripped_q):
+                    quoted_has_clock = True
+                elif _CLOCK_LABEL.search(stripped_q):
+                    sub_q = _Receipt(self.vocabulary)
+                    sub_q.text(_unquote(orig_raw))
+                    quoted_has_clock = bool(sub_q.instants or sub_q.invalid)
             attach_zone = (
                 kind != "quoted"
                 or label is not None
                 or clocks_only
-                or bool(_CLOCK_LABEL.search(_strip_quotes(raw)))
+                or quoted_has_clock
             )
             while attach_zone and i < len(tokens):
                 tok_kind, tok_raw = tokens[i]
@@ -529,7 +677,7 @@ class _Receipt:
                 kind not in ("unknown", "unclosed")
                 and (
                     label in _CLOCK_LABELS
-                    or (label is None and (clocks_only or (kind == "quoted" and bool(_CLOCK_LABEL.search(_strip_quotes(orig_raw))))))
+                    or (label is None and (clocks_only or (kind == "quoted" and quoted_has_clock)))
                 )
             )
             bad_tail = _zone_like_tail_end(tokens, i) if is_clock_value else None
