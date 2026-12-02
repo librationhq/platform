@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -27,29 +28,33 @@ class _NodeStreamWorker:
     def __init__(self, parser_path: Path) -> None:
         self._parser_path = parser_path
         self._lock = threading.Lock()
-        self._proc: subprocess.Popen[str] | None = None
+        self._proc: subprocess.Popen[bytes] | None = None
+        self._rx_buf = bytearray()
 
-    def _start(self) -> subprocess.Popen[str]:
+    def _start(self) -> subprocess.Popen[bytes]:
         child_env = {k: v for k, v in os.environ.items() if k != "CONSOLE_PANEL_MAX_BRANCHES"}
         proc = subprocess.Popen(
             ["node", str(self._parser_path), "--stream"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
-            bufsize=1,
+            bufsize=0,
             env=child_env,
         )
         self._proc = proc
+        self._rx_buf.clear()
         return proc
 
-    def _ensure(self) -> subprocess.Popen[str]:
+    def _ensure(self) -> subprocess.Popen[bytes]:
         if self._proc is None or self._proc.poll() is not None:
+            if self._proc is not None:
+                self._close_streams(self._proc)
+                self._proc = None
             return self._start()
         return self._proc
 
     @staticmethod
-    def _close_streams(proc: subprocess.Popen[str]) -> None:
+    def _close_streams(proc: subprocess.Popen[bytes]) -> None:
         for stream in (proc.stdin, proc.stdout, proc.stderr):
             if stream is not None and not stream.closed:
                 try:
@@ -61,6 +66,7 @@ class _NodeStreamWorker:
         with self._lock:
             proc = self._proc
             self._proc = None
+            self._rx_buf.clear()
             if proc is None:
                 return
             try:
@@ -89,7 +95,7 @@ class _NodeStreamWorker:
         req = dict(payload)
         if max_branches is not None:
             req["maxBranches"] = max_branches
-        wire = json.dumps(req) + "\n"
+        wire = (json.dumps(req) + "\n").encode("utf-8")
         cmd = ["node", str(self._parser_path), "--stream"]
         with self._lock:
             last_err = ""
@@ -97,16 +103,36 @@ class _NodeStreamWorker:
                 proc = self._ensure()
                 assert proc.stdin is not None and proc.stdout is not None
                 timed_out = False
+                line = ""
                 try:
                     proc.stdin.write(wire)
                     proc.stdin.flush()
-                    ready, _, _ = select.select([proc.stdout], [], [], timeout)
-                    if not ready:
-                        timed_out = True
-                        last_err = f"console_panel_text.cjs stream worker timed out after {timeout:.1f}s"
-                        line = ""
-                    else:
-                        line = proc.stdout.readline()
+                    deadline = time.monotonic() + timeout
+                    fd = proc.stdout.fileno()
+                    while True:
+                        nl = self._rx_buf.find(b"\n")
+                        if nl != -1:
+                            raw_line = bytes(self._rx_buf[:nl])
+                            del self._rx_buf[: nl + 1]
+                            line = raw_line.decode("utf-8")
+                            break
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            timed_out = True
+                            last_err = f"console_panel_text.cjs stream worker timed out after {timeout:.1f}s"
+                            line = ""
+                            break
+                        ready, _, _ = select.select([fd], [], [], remaining)
+                        if not ready:
+                            timed_out = True
+                            last_err = f"console_panel_text.cjs stream worker timed out after {timeout:.1f}s"
+                            line = ""
+                            break
+                        chunk = os.read(fd, 65536)
+                        if not chunk:
+                            line = ""
+                            break
+                        self._rx_buf.extend(chunk)
                 except (BrokenPipeError, OSError, ValueError) as exc:
                     last_err = str(exc)
                     line = ""
@@ -123,7 +149,7 @@ class _NodeStreamWorker:
                     proc.kill()
                 if not timed_out and proc.stderr is not None and not proc.stderr.closed:
                     try:
-                        stderr_text = proc.stderr.read()
+                        stderr_text = proc.stderr.read().decode("utf-8", errors="replace")
                     except OSError:
                         pass
                 last_err = stderr_text or last_err or "console_panel_text.cjs stream worker exited unexpectedly"
@@ -134,6 +160,7 @@ class _NodeStreamWorker:
                     proc.wait(timeout=1)
                 self._close_streams(proc)
                 self._proc = None
+                self._rx_buf.clear()
                 if attempt == 1:
                     return subprocess.CompletedProcess(cmd, 1, "", last_err)
             return subprocess.CompletedProcess(cmd, 1, "", last_err)
@@ -2496,6 +2523,339 @@ class PanelPlacement(unittest.TestCase):
                 res = self._run_reader_cli({"fixtures/Example.tsx": fail_closed_cases[label]})
                 self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in CLI: {res.stdout}")
                 self.assertIn("unsupported", res.stderr)
+
+    def test_r11_six_positive_allowlist_invariants_and_p3_worker_guards(self):
+        """R11 positive-allowlist invariants (6 [P1] classes) + [P3] stream worker hygiene."""
+        detected_cases = {
+            "R11-3 aliased ref.current el.text": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { useRef, useEffect } from 'react'\n"
+                        "export function Example() {\n"
+                        "  const ref = useRef<HTMLAnchorElement>(null)\n"
+                        "  useEffect(() => { const el = ref.current; if (el) el.text = 'Why this notice, in your words' }, [])\n"
+                        "  return <a ref={ref} />\n"
+                        "}\n"
+                    ),
+                },
+                "Why this notice, in your words",
+            ),
+            "R11-3 aliased ref.current el.label": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { useRef, useEffect } from 'react'\n"
+                        "export function Example() {\n"
+                        "  const ref = useRef<HTMLOptionElement>(null)\n"
+                        "  useEffect(() => { const el = ref.current; if (el) el.label = 'Why this notice, in your words' }, [])\n"
+                        "  return <option ref={ref} />\n"
+                        "}\n"
+                    ),
+                },
+                "Why this notice, in your words",
+            ),
+            "R11-4 FunctionDeclaration reducer local binding": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { useReducer } from 'react'\n"
+                        "function myReducer() { const x = 'Why this notice, in your words'; return x }\n"
+                        "export function Example() { const [m] = useReducer(myReducer, ''); return <p>{m}</p> }\n"
+                    ),
+                },
+                "Why this notice, in your words",
+            ),
+            "R11-4 useMemo local let reassignment": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { useMemo } from 'react'\n"
+                        "export function Example() {\n"
+                        "  const m = useMemo(() => { let x = ''; x = 'Why this notice, in your words'; return x }, [])\n"
+                        "  return <p>{m}</p>\n"
+                        "}\n"
+                    ),
+                },
+                "Why this notice, in your words",
+            ),
+            "R11-4 useState lazy init local let reassignment": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { useState } from 'react'\n"
+                        "export function Example() {\n"
+                        "  const [m] = useState(() => { let x = ''; x = 'Why this notice, in your words'; return x })\n"
+                        "  return <p>{m}</p>\n"
+                        "}\n"
+                    ),
+                },
+                "Why this notice, in your words",
+            ),
+            "R11-5 cross-file as const Textarea & Span": (
+                {
+                    "fixtures/tags.ts": (
+                        "export const Textarea = 'textarea' as const\n"
+                        "export const Span = 'span' as const\n"
+                    ),
+                    "fixtures/Example.tsx": (
+                        "import { Textarea, Span } from './tags'\n"
+                        "export function Example() {\n"
+                        "  return <div><Textarea value='Why this notice, in your words' />"
+                        "<p>the read answered with <Span>no record</Span></p></div>\n"
+                        "}\n"
+                    ),
+                },
+                "Why this notice, in your words",
+            ),
+            "R11-5 object-member as const Tags.Textarea & Tags.Span": (
+                {
+                    "fixtures/Example.tsx": (
+                        "const Tags = { Textarea: 'textarea' as const, Span: 'span' as const }\n"
+                        "export function Example() {\n"
+                        "  return <div><Tags.Textarea value='Why this notice, in your words' />"
+                        "<p>the read answered with <Tags.Span>no record</Tags.Span></p></div>\n"
+                        "}\n"
+                    ),
+                },
+                "the read answered with no record",
+            ),
+            "R11-6 export let Example reassigned": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export let Example: () => string\n"
+                        "Example = () => 'Why this notice, in your words'\n"
+                    ),
+                },
+                "Why this notice, in your words",
+            ),
+            "R11-6 exported ObjectLiteralExpression component property": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export const Panel = { Body: () => 'Why this notice, in your words' }\n"
+                    ),
+                },
+                "Why this notice, in your words",
+            ),
+            "R11-6 nested .map() over literal .map() item": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example() {\n"
+                        "  return <div>{[{ items: ['no record'] }].map((g, i) => "
+                        "g.items.map((s, j) => <p key={`${i}-${j}`}>the read answered with {s}</p>))}</div>\n"
+                        "}\n"
+                    ),
+                },
+                "the read answered with no record",
+            ),
+            "R11-6 nested destructured .map() over literal .map() item": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example() {\n"
+                        "  return <div>{[{ items: ['no record'] }].map(({ items }, i) => "
+                        "items.map((s, j) => <p key={`${i}-${j}`}>the read answered with {s}</p>))}</div>\n"
+                        "}\n"
+                    ),
+                },
+                "the read answered with no record",
+            ),
+        }
+        for label, (sources, expected_phrase) in detected_cases.items():
+            with self.subTest(r11_detected=label):
+                res = self._run_reader(sources)
+                self.assertEqual(res.returncode, 0, f"{label}: {res.stderr}")
+                counts = json.loads(res.stdout)["fixtures/Example.tsx"]
+                self.assertGreaterEqual(counts.get(expected_phrase, 0), 1, f"{label}: {counts}")
+
+        fail_closed_cases = {
+            "R11-1 array destructuring assignment innerHTML": (
+                "import { useRef, useEffect } from 'react'\n"
+                "export function Example() {\n"
+                "  const ref = useRef<HTMLDivElement>(null)\n"
+                "  useEffect(() => { if (ref.current) [ref.current.innerHTML] = ['<p>Why this notice, in your words</p>'] }, [])\n"
+                "  return <div ref={ref} />\n"
+                "}\n"
+            ),
+            "R11-1 object destructuring assignment textContent": (
+                "import { useRef, useEffect } from 'react'\n"
+                "export function Example() {\n"
+                "  const ref = useRef<HTMLDivElement>(null)\n"
+                "  useEffect(() => { if (ref.current) ({ a: ref.current.textContent } = { a: 'Why this notice, in your words' }) }, [])\n"
+                "  return <div ref={ref} />\n"
+                "}\n"
+            ),
+            "R11-1 non-declaration for-of target": (
+                "import { useRef, useEffect } from 'react'\n"
+                "export function Example() {\n"
+                "  const ref = useRef<HTMLDivElement>(null)\n"
+                "  useEffect(() => { if (ref.current) for (ref.current.innerHTML of ['<p>Why this notice, in your words</p>']) {} }, [])\n"
+                "  return <div ref={ref} />\n"
+                "}\n"
+            ),
+            "R11-1 non-declaration for-in target": (
+                "export function Example(ref: any) { for (ref.current.textContent in { a: 1 }) {} return <div /> }\n"
+            ),
+            "R11-2 standalone setM.bind(null)": (
+                "import { useState } from 'react'\n"
+                "export function Example() {\n"
+                "  const [m, setM] = useState('')\n"
+                "  const put = setM.bind(null)\n"
+                "  return <button onClick={() => put('Why this notice, in your words')}>{m}</button>\n"
+                "}\n"
+            ),
+            "R11-2 standalone Function.prototype.bind.call(setM, null)": (
+                "import { useState } from 'react'\n"
+                "export function Example() {\n"
+                "  const [m, setM] = useState('')\n"
+                "  const put = Function.prototype.bind.call(setM, null)\n"
+                "  return <button onClick={() => put('Why this notice, in your words')}>{m}</button>\n"
+                "}\n"
+            ),
+            "R11-2 const assign = Object.assign": (
+                "export function Example(ref: any) {\n"
+                "  const assign = Object.assign\n"
+                "  assign(ref.current, { innerHTML: '<p>Why this notice, in your words</p>' })\n"
+                "  return <div />\n"
+                "}\n"
+            ),
+            "R11-2 destructuring Object": (
+                "export function Example(ref: any) {\n"
+                "  const { assign } = Object\n"
+                "  assign(ref.current, { innerHTML: '<p>Why this notice, in your words</p>' })\n"
+                "  return <div />\n"
+                "}\n"
+            ),
+            "R11-3 document.defaultView escape": (
+                "import { useRef, useEffect } from 'react'\n"
+                "export function Example() {\n"
+                "  const ref = useRef<HTMLDivElement>(null)\n"
+                "  useEffect(() => { const w = document.defaultView as any; "
+                "if (w && ref.current) w.Reflect.set(ref.current, 'innerHTML', '<p>Why this notice, in your words</p>') }, [])\n"
+                "  return <div ref={ref} />\n"
+                "}\n"
+            ),
+            "R11-3 ownerDocument escape": (
+                "export function Example(el: HTMLElement) { const d = el.ownerDocument; return <div data-x={Boolean(d)} /> }\n"
+            ),
+            "R11-3 aliased atob": (
+                "export function Example() { const dec = atob; return <p>{dec('V2h5')}</p> }\n"
+            ),
+            "R11-3 aliased String.fromCharCode": (
+                "export function Example() { const f = String.fromCharCode; return <p>{f(65)}</p> }\n"
+            ),
+            "R11-3 aliased ref.current arbitrary property write": (
+                "import { useRef, useEffect } from 'react'\n"
+                "export function Example() {\n"
+                "  const ref = useRef<any>(null)\n"
+                "  useEffect(() => { const el = ref.current; if (el) el.customSlot = 'x' }, [])\n"
+                "  return <div ref={ref} />\n"
+                "}\n"
+            ),
+            "R11-4 ArrayBindingPattern useCallback updater": (
+                "import { useState, useCallback } from 'react'\n"
+                "export function Example() {\n"
+                "  const [m, setM] = useState('')\n"
+                "  const [next] = [useCallback(() => 'Why this notice, in your words', [])]\n"
+                "  return <button onClick={() => setM(next)}>{m}</button>\n"
+                "}\n"
+            ),
+            "R11-4 shorthand prop box.fn in useState": (
+                "import { useState } from 'react'\n"
+                "const fn = () => 'Why this notice, in your words'\n"
+                "export function Example() { const box = { fn }; const [m] = useState(box.fn); return <p>{m}</p> }\n"
+            ),
+            "R11-4 array element fns[0] in useState": (
+                "import { useState } from 'react'\n"
+                "export function Example() { const fns = [() => 'Why this notice, in your words']; "
+                "const [m] = useState(fns[0]); return <p>{m}</p> }\n"
+            ),
+            "R11-4 Object.assign callable in useState": (
+                "import { useState } from 'react'\n"
+                "const fn = Object.assign(() => 'Why this notice, in your words', { tag: 1 })\n"
+                "export function Example() { const [m] = useState(fn); return <p>{m}</p> }\n"
+            ),
+            "R11-4 PascalCase state hook owner returning variable pair": (
+                "import { useState } from 'react'\n"
+                "function Holder() { const [m, setM] = useState(''); const pair = [m, (v: string) => setM(v)] as const; return pair }\n"
+                "export function Example() { const [m, put] = Holder(); "
+                "return <button onClick={() => put('Why this notice, in your words')}>{m}</button> }\n"
+            ),
+            "R11-5 cloneElement partial unresolved branch": (
+                "import { cloneElement } from 'react'\n"
+                "function makeBox() { return <textarea /> }\n"
+                "export function Example() {\n"
+                "  const el = false ? <div /> : makeBox()\n"
+                "  return cloneElement(el as any, { value: 'Why this notice, in your words' })\n"
+                "}\n"
+            ),
+            "R11-6 unresolved PascalCase destructured export": (
+                "declare function getParts(): { Example: () => string }\n"
+                "export const { Example } = getParts()\n"
+            ),
+            "R11-6 stringBranches side-effecting ternary condition": (
+                "export function Example() {\n"
+                "  const x: string[] = []\n"
+                "  return <div><p>{`${x.push('Why this notice, in your words') ? '' : ''}`}</p>"
+                "<ul>{x.map((s, i) => <li key={i}>{s}</li>)}</ul></div>\n"
+                "}\n"
+            ),
+            "R11-6 stringBranches side-effecting && guard": (
+                "export function Example() {\n"
+                "  const x: string[] = []\n"
+                "  return <div><p>{`${x.push('Why this notice, in your words') && ''}`}</p>"
+                "<ul>{x.map((s, i) => <li key={i}>{s}</li>)}</ul></div>\n"
+                "}\n"
+            ),
+            "R11-6 nested .map() dynamic key over literal .map() item": (
+                "export function Example({ k }: { k: string }) {\n"
+                "  return <div>{[{ items: ['no record'] }].map((g: any, i) => "
+                "g[k].map((s: string, j: number) => <p key={`${i}-${j}`}>the read answered with {s}</p>))}</div>\n"
+                "}\n"
+            ),
+        }
+        for label, body in fail_closed_cases.items():
+            with self.subTest(r11_stream_fail_closed=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn("unsupported", res.stderr)
+
+        for label in (
+            "R11-1 array destructuring assignment innerHTML",
+            "R11-2 standalone setM.bind(null)",
+            "R11-3 document.defaultView escape",
+            "R11-4 PascalCase state hook owner returning variable pair",
+            "R11-5 cloneElement partial unresolved branch",
+            "R11-6 stringBranches side-effecting ternary condition",
+        ):
+            with self.subTest(r11_cli_fail_closed=label):
+                res = self._run_reader_cli({"fixtures/Example.tsx": fail_closed_cases[label]})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in CLI: {res.stdout}")
+                self.assertIn("unsupported", res.stderr)
+
+        # [P3] Stream worker hygiene: dead worker between calls closes old streams cleanly,
+        # and a stalled partial line without '\n' honors the deadline without blocking.
+        worker = _NodeStreamWorker(ROOT / PARSER)
+        try:
+            r1 = worker.run({"sources": {"fixtures/A.tsx": "export const A = () => <p>ok</p>"}, "protectedWords": [], "attributes": []})
+            self.assertEqual(r1.returncode, 0)
+            assert worker._proc is not None
+            worker._proc.kill()
+            worker._proc.wait(timeout=2)
+            r2 = worker.run({"sources": {"fixtures/A.tsx": "export const A = () => <p>ok</p>"}, "protectedWords": [], "attributes": []})
+            self.assertEqual(r2.returncode, 0)
+        finally:
+            worker.close()
+        with tempfile.TemporaryDirectory() as td:
+            stall_js = Path(td) / "stall_partial.cjs"
+            stall_js.write_text(
+                "process.stdin.on('data', () => { process.stdout.write('{\"ok\":true'); setTimeout(() => {}, 10000); });\n",
+                encoding="utf-8",
+            )
+            stall_worker = _NodeStreamWorker(stall_js)
+            try:
+                t0 = time.monotonic()
+                res = stall_worker.run({"sources": {}, "protectedWords": [], "attributes": []}, timeout=0.35)
+                elapsed = time.monotonic() - t0
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn("timed out", res.stderr)
+                self.assertLess(elapsed, 3.0)
+            finally:
+                stall_worker.close()
 
 
 if __name__ == "__main__":
