@@ -322,7 +322,7 @@ _IANA_ZONE_STR = re.compile(
     rf"^(?:{'|'.join(sorted(_IANA_AREAS))})/[A-Za-z0-9_+−-]+(?:/[A-Za-z0-9_+−-]+)?$",
     re.I | re.ASCII,
 )
-_ZONE_OPAQUE_KEY = re.compile(r"""^(?:["']\s*)?(?:utc|gmt|z)(?:\s*["'])?\s*[:=]""", re.I | re.ASCII)
+_ZONE_OPAQUE_KEY_PREFIX = re.compile(r"^(.*?)\s*[:=]", re.I | re.ASCII)
 
 
 def _is_tz_abbrev(raw):
@@ -341,23 +341,89 @@ def _is_real_assignment(tokens, idx):
     )
 
 
-def _is_quoted_zone_token(raw):
-    inner = _strip_quotes(raw)
-    if not inner:
+def _is_zone_opaque_key(raw, vocabulary_lower=frozenset(), *, _depth=0):
+    m = _ZONE_OPAQUE_KEY_PREFIX.match(raw)
+    if not m:
         return False
-    if inner.startswith("(") and inner.endswith(")"):
-        inner = inner[1:-1].strip()
+    lhs = m.group(1).strip()
+    return _is_zone_text(lhs, vocabulary_lower, _depth=_depth + 1)
+
+
+def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0):
+    """Return True iff `text` (after stripping outer quotes) tokenizes into non-empty zone-like tokens only."""
+    if _depth > 4:
+        return False
+    inner = _strip_quotes(text)
     if not inner or any(ch in inner for ch in ",{}[]"):
         return False
     if _CLOCK_LABEL.match(inner):
         return False
-    return bool(
-        re.fullmatch(_BASE_ZONE, inner, re.I | re.ASCII)
-        or re.fullmatch(_BAD_ZONE, inner, re.I | re.ASCII)
-        or _QUOTED_ZONE_OTHER.fullmatch(inner)
-        or _is_tz_abbrev(inner)
-        or _IANA_ZONE_STR.fullmatch(inner)
-    )
+    sub = _tokens(inner)
+    if not sub:
+        return False
+    saw_zone = False
+    idx = 0
+    while idx < len(sub):
+        iana_end = _iana_zone_end(sub, idx)
+        if iana_end is not None:
+            saw_zone = True
+            idx = iana_end
+            continue
+        if _is_bad_zone_pair(sub, idx):
+            saw_zone = True
+            idx += 2
+            continue
+        k, r = sub[idx]
+        if k == "assign":
+            idx += 1
+            continue
+        if k == "annotation":
+            saw_zone = True
+            idx += 1
+            continue
+        if k == "unknown":
+            if r.startswith("(") and r.endswith(")"):
+                if not _is_zone_text(r[1:-1], vocabulary_lower, _depth=_depth + 1):
+                    return False
+            elif not (re.fullmatch(_BAD_ZONE, r, re.I | re.ASCII) or _ZONE_LIKE_OTHER.match(r)):
+                return False
+            saw_zone = True
+            idx += 1
+            continue
+        if k == "other" and _ZONE_LIKE_OTHER.match(r):
+            saw_zone = True
+            idx += 1
+            continue
+        if (
+            k == "word"
+            and r.lower() not in (_LABELS | vocabulary_lower)
+            and (r.upper() in ("UTC", "GMT", "Z") or _is_tz_abbrev(r))
+        ):
+            saw_zone = True
+            idx += 1
+            continue
+        if (
+            k == "key"
+            and r not in (_LABELS | vocabulary_lower)
+            and (r in ("utc", "gmt", "z") or _is_tz_abbrev(r) or _is_zone_text(r, vocabulary_lower, _depth=_depth + 1))
+        ):
+            saw_zone = True
+            idx += 1
+            continue
+        if k == "opaque_key" and _is_zone_opaque_key(r, vocabulary_lower, _depth=_depth + 1):
+            saw_zone = True
+            idx += 1
+            continue
+        if k == "quoted" and _is_zone_text(r, vocabulary_lower, _depth=_depth + 1):
+            saw_zone = True
+            idx += 1
+            continue
+        return False
+    return saw_zone
+
+
+def _is_quoted_zone_token(raw, vocabulary_lower=frozenset()):
+    return _is_zone_text(raw, vocabulary_lower)
 
 
 def _iana_zone_end(tokens, idx):
@@ -397,144 +463,154 @@ def _is_bad_zone_pair(tokens, idx):
     )
 
 
-def _is_well_formed_zone(tokens, idx):
-    if idx >= len(tokens):
-        return False
-    if _is_real_assignment(tokens, idx):
-        return False
+def _would_set_in_unsupported(tokens, idx, vocabulary_lower):
+    """Return True iff executing `tokens[idx]` in the main loop (at top level) sets `in_unsupported = True`."""
     tok_kind, tok_raw = tokens[idx]
-    if tok_kind == "annotation":
+    if tok_kind == "key":
+        return tok_raw not in _LABELS
+    if tok_kind in ("opaque_key", "assign"):
         return True
-    if tok_kind == "word" and tok_raw.upper() in ("UTC", "Z"):
-        return not _is_bad_zone_pair(tokens, idx)
+    if idx + 1 < len(tokens) and tokens[idx + 1][0] == "assign":
+        return True
+    if _is_bad_zone_pair(tokens, idx):
+        return False
+    if tok_kind in ("word", "quoted"):
+        name = _unquote(tok_raw)
+        lowered = name.lower()
+        if lowered not in (_LABELS | vocabulary_lower) and re.fullmatch(_COMPOUND_NAME, name, re.I | re.ASCII):
+            return True
     return False
 
 
-def _consume_dangling_assign(tokens, idx):
-    """Consume a trailing dangling `:` / `=` that has no following non-separator value token."""
-    if idx < len(tokens) and tokens[idx][0] == "assign" and (
-        idx + 1 >= len(tokens) or tokens[idx + 1][0] == "separator"
-    ):
-        return idx + 1
-    return idx
+def _is_zone_lhs(tokens, idx, vocabulary_lower):
+    """Return True if `tokens[idx]` itself is a zone-like LHS token before `assign`."""
+    tok_kind, tok_raw = tokens[idx]
+    if tok_kind == "annotation":
+        return True
+    if tok_kind == "unknown":
+        return _is_zone_text(tok_raw, vocabulary_lower)
+    if tok_kind == "other":
+        return bool(_ZONE_LIKE_OTHER.match(tok_raw))
+    if tok_kind == "word":
+        return tok_raw.upper() in ("UTC", "GMT", "Z") or _is_tz_abbrev(tok_raw)
+    if tok_kind == "quoted":
+        return _is_quoted_zone_token(tok_raw, vocabulary_lower)
+    return False
 
 
-def _zone_like_tail_end(tokens, start):
-    """If any zone-like malformed fragment, timezone abbreviation, IANA zone,
-    quoted zone/offset, or unattached well-formed zone/offset follows a clock's
-    own zone in the same item (before any separator, JSON structure, real
-    unsupported key/assignment, non-zone quoted receipt, or supported label),
-    return the index past that zone tail; otherwise return None."""
+def _is_zone_value_at(tokens, idx, vocabulary_lower):
+    """Return True if `tokens[idx]` starts a zone-like value (used for zone-key / zone-assign RHS)."""
+    if idx >= len(tokens):
+        return False
+    if _iana_zone_end(tokens, idx) is not None or _is_bad_zone_pair(tokens, idx):
+        return True
+    tok_kind, tok_raw = tokens[idx]
+    if tok_kind == "annotation":
+        return True
+    if tok_kind == "unknown":
+        return _is_zone_text(tok_raw, vocabulary_lower)
+    if tok_kind == "other":
+        return bool(_ZONE_LIKE_OTHER.match(tok_raw))
+    if tok_kind == "word":
+        return tok_raw.upper() in ("UTC", "GMT", "Z") or _is_tz_abbrev(tok_raw)
+    if tok_kind == "quoted":
+        return _is_quoted_zone_token(tok_raw, vocabulary_lower)
+    return False
+
+
+def _zone_like_tail_end(tokens, start, vocabulary_lower=frozenset()):
+    """Check whether a malformed/contradictory zone tail follows a clock value at `start`.
+
+    Enforces prefix monotonicity by construction:
+    - Pure non-key zone tokens that would NOT set `in_unsupported = True` standalone
+      are consumed (returning `j > start`, refusing the clock and keeping order invariance).
+    - Zone-named keys, dangling zone assigns, zone-key + zone-value pairs, bare TZ words,
+      IANA zones, and quoted zone identifiers that WOULD set `in_unsupported = True`
+      refuse the clock by returning `start` (leaving `i = start` so the main loop executes
+      them normally and sets `in_unsupported = True`).
+    - Non-zone bare words, non-zone keys/assignments, and zone-LHS assignments with
+      non-zone RHS return `None` (keeping the bound clock and letting the main loop run).
+    """
+    if start >= len(tokens):
+        return None
+    # Phase 1: consume pure non-unsupported zone tokens only.
     j = start
     saw_bad = False
     while j < len(tokens):
+        if _would_set_in_unsupported(tokens, j, vocabulary_lower):
+            break
         if _is_bad_zone_pair(tokens, j):
             saw_bad = True
-            j = _consume_dangling_assign(tokens, j + 2)
-            continue
-        if _is_real_assignment(tokens, j):
-            break
-        iana_end = _iana_zone_end(tokens, j)
-        if iana_end is not None and not _is_real_assignment(tokens, iana_end - 1):
-            saw_bad = True
-            j = _consume_dangling_assign(tokens, iana_end)
+            j += 2
             continue
         tok_kind, tok_raw = tokens[j]
         if (
             tok_kind == "unknown"
             or (tok_kind == "other" and bool(_ZONE_LIKE_OTHER.match(tok_raw)))
-            or (tok_kind == "word" and _is_tz_abbrev(tok_raw))
-            or (tok_kind == "quoted" and _is_quoted_zone_token(tok_raw))
-            or (
-                tok_kind == "key"
-                and (tok_raw in ("utc", "gmt", "z") or _is_tz_abbrev(tok_raw))
-                and (j + 1 >= len(tokens) or tokens[j + 1][0] == "separator")
-            )
-            or (
-                tok_kind == "opaque_key"
-                and bool(_ZONE_OPAQUE_KEY.match(tok_raw))
-                and (j + 1 >= len(tokens) or tokens[j + 1][0] == "separator")
-            )
+            or (tok_kind == "quoted" and _is_quoted_zone_token(tok_raw, vocabulary_lower))
         ):
             saw_bad = True
-            j = _consume_dangling_assign(tokens, j + 1)
+            j += 1
             continue
-        if _is_well_formed_zone(tokens, j) and (
-            saw_bad or (j + 1 < len(tokens) and tokens[j + 1][0] == "assign")
-        ):
-            saw_bad = True
-            j = _consume_dangling_assign(tokens, j + 1)
+        if saw_bad and tok_kind == "annotation":
+            j += 1
             continue
         break
-    # Scan the rest of the same item for any additional unattached zone/offset or
-    # malformed zone fragment (e.g. after `UTC:`, `Z::`, or intervening non-label
-    # words), while stopping BEFORE explicit unsupported keys/assignments (`via:`,
-    # `UTC-04 =`, `(UTC) =`) so the main loop sets `in_unsupported = True` cleanly.
-    k = j if saw_bad else start
-    last_zone_end = j if saw_bad else None
-    while k < len(tokens):
-        tok_kind, tok_raw = tokens[k]
-        if tok_kind in ("separator", "object", "array", "unclosed", "instant"):
-            break
-        if tok_kind == "quoted":
-            if not _is_real_assignment(tokens, k) and _is_quoted_zone_token(tok_raw):
-                k = _consume_dangling_assign(tokens, k + 1)
-                last_zone_end = k
-                continue
-            if not _strip_quotes(tok_raw):
-                k += 1
-                continue
-            break
-        if tok_kind == "key":
-            dangling = k + 1 >= len(tokens) or tokens[k + 1][0] == "separator"
-            if dangling and (tok_raw in ("utc", "gmt", "z") or _is_tz_abbrev(tok_raw)):
-                k += 1
-                last_zone_end = k
-                continue
-            if tok_raw in _LABELS or tok_raw not in ("utc", "gmt", "z"):
-                break
-            k += 1
-            continue
-        if tok_kind == "opaque_key":
-            if _ZONE_OPAQUE_KEY.match(tok_raw):
-                dangling = k + 1 >= len(tokens) or tokens[k + 1][0] == "separator"
-                k += 1
-                if dangling:
-                    last_zone_end = k
-                continue
-            break
-        if tok_kind == "word" and tok_raw.lower() in (_LABELS | {"via"}):
-            break
-        if _is_real_assignment(tokens, k):
-            break
-        if tok_kind == "assign":
-            if k + 1 < len(tokens) and tokens[k + 1][0] != "separator":
-                break
-            k += 1
-            continue
-        iana_end = _iana_zone_end(tokens, k)
-        if iana_end is not None and not _is_real_assignment(tokens, iana_end - 1):
-            k = _consume_dangling_assign(tokens, iana_end)
-            last_zone_end = k
-            continue
-        if _is_bad_zone_pair(tokens, k):
-            k = _consume_dangling_assign(tokens, k + 2)
-            last_zone_end = k
-            continue
-        if _is_well_formed_zone(tokens, k):
-            k = _consume_dangling_assign(tokens, k + 1)
-            last_zone_end = k
-            continue
-        if (
-            tok_kind == "unknown"
-            or (tok_kind == "other" and bool(_ZONE_LIKE_OTHER.match(tok_raw)))
-            or (tok_kind == "word" and _is_tz_abbrev(tok_raw))
-        ):
-            k = _consume_dangling_assign(tokens, k + 1)
-            last_zone_end = k
-            continue
-        k += 1
-    return last_zone_end
+    if saw_bad:
+        return j
+
+    # Phase 2: leading empty quote `""` followed by a pure zone token (e.g. `"" -05:00`).
+    tok_kind, tok_raw = tokens[start]
+    if tok_kind == "quoted" and not _strip_quotes(tok_raw):
+        if start + 1 < len(tokens) and not _would_set_in_unsupported(tokens, start + 1, vocabulary_lower):
+            if _is_bad_zone_pair(tokens, start + 1):
+                return start + 3
+            nk, nr = tokens[start + 1]
+            if (
+                nk == "annotation"
+                or nk == "unknown"
+                or (nk == "other" and bool(_ZONE_LIKE_OTHER.match(nr)))
+                or (nk == "quoted" and _is_quoted_zone_token(nr, vocabulary_lower))
+            ):
+                return start + 2
+        return None
+
+    # Phase 3: zone-contradicting tokens that WOULD set `in_unsupported = True` ->
+    # refuse the clock AND leave `i = start` so the main loop sets `in_unsupported = True`.
+    if tok_kind == "key":
+        if tok_raw not in (_LABELS | vocabulary_lower) and _is_zone_text(tok_raw, vocabulary_lower):
+            dangling = start + 1 >= len(tokens) or tokens[start + 1][0] == "separator"
+            if dangling or _is_zone_value_at(tokens, start + 1, vocabulary_lower):
+                return start
+        return None
+    if tok_kind == "opaque_key":
+        if _is_zone_opaque_key(tok_raw, vocabulary_lower):
+            dangling = start + 1 >= len(tokens) or tokens[start + 1][0] == "separator"
+            if dangling or _is_zone_value_at(tokens, start + 1, vocabulary_lower):
+                return start
+        return None
+    if start + 1 < len(tokens) and tokens[start + 1][0] == "assign":
+        if _is_zone_lhs(tokens, start, vocabulary_lower):
+            if not _is_real_assignment(tokens, start) or _is_zone_value_at(tokens, start + 2, vocabulary_lower):
+                return start
+        return None
+    iana_end = _iana_zone_end(tokens, start)
+    if iana_end is not None:
+        if _is_real_assignment(tokens, iana_end - 1) and not _is_zone_value_at(tokens, iana_end + 1, vocabulary_lower):
+            return None
+        return start
+    if tok_kind == "word" and (
+        _is_tz_abbrev(tok_raw)
+        or (
+            tok_raw.upper() in ("UTC", "GMT", "Z")
+            and start + 1 < len(tokens)
+            and _is_bad_zone_continuation(tokens[start + 1])
+        )
+    ):
+        return start
+    if tok_kind == "quoted" and _is_quoted_zone_token(tok_raw, vocabulary_lower):
+        return start
+    return None
 
 
 class _Receipt:
@@ -545,6 +621,7 @@ class _Receipt:
         self.instants = set()
         self.invalid = False
         self.partial = False
+        self.saw_clock_claim = False
 
     def channel(self, value):
         if isinstance(value, str):
@@ -555,6 +632,7 @@ class _Receipt:
         self.invalid = True
 
     def clock(self, value):
+        self.saw_clock_claim = True
         claim = _clock(value)
         if claim is None:
             self.partial = True
@@ -566,11 +644,13 @@ class _Receipt:
 
     def text(self, text, *, clocks_only=False):
         if clocks_only and re.fullmatch(r"""[\s,/'"]*""", text):
+            self.saw_clock_claim = True
             self.invalid = True
             return
         tokens = _tokens(_unquote(text))
         if not tokens:
             if clocks_only:
+                self.saw_clock_claim = True
                 self.invalid = True
             return
         if all(kind == "separator" for kind, _ in tokens):
@@ -625,6 +705,8 @@ class _Receipt:
                 if kind == "object" and label is None and not clocks_only:
                     self.object(raw)
                 elif (not clocks_only and label in _CHANNEL_LABELS) or label in _CLOCK_LABELS:
+                    if label in _CLOCK_LABELS:
+                        self.saw_clock_claim = True
                     self.invalid = True
                     in_unsupported = False
                 else:
@@ -652,7 +734,7 @@ class _Receipt:
                 elif _CLOCK_LABEL.search(stripped_q):
                     sub_q = _Receipt(self.vocabulary)
                     sub_q.text(_unquote(orig_raw))
-                    quoted_has_clock = bool(sub_q.instants or sub_q.invalid)
+                    quoted_has_clock = sub_q.saw_clock_claim
             attach_zone = (
                 kind != "quoted"
                 or label is not None
@@ -675,13 +757,15 @@ class _Receipt:
                 i += 1
             is_clock_value = (
                 kind not in ("unknown", "unclosed")
+                and not (kind == "quoted" and not _strip_quotes(raw))
                 and (
                     label in _CLOCK_LABELS
                     or (label is None and (clocks_only or (kind == "quoted" and quoted_has_clock)))
                 )
             )
-            bad_tail = _zone_like_tail_end(tokens, i) if is_clock_value else None
+            bad_tail = _zone_like_tail_end(tokens, i, self.vocabulary_lower) if is_clock_value else None
             if bad_tail is not None:
+                self.saw_clock_claim = True
                 i = bad_tail
                 self.partial = True
                 if clocks_only:
@@ -701,6 +785,7 @@ class _Receipt:
                     inner = _unquote(raw)
                     if not inner:
                         if clocks_only:
+                            self.saw_clock_claim = True
                             self.invalid = True
                         else:
                             self.partial = True
@@ -721,6 +806,7 @@ class _Receipt:
             if name in _CHANNEL_LABELS:
                 self.channel(value)
             elif name in _CLOCK_LABELS:
+                self.saw_clock_claim = True
                 if isinstance(value, str):
                     sub = _Receipt(self.vocabulary)
                     sub.text(value, clocks_only=True)

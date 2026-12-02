@@ -855,10 +855,8 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             with self.subTest(bad_contradiction=bad_contradiction):
                 obs = u7_receipt.recognize(bad_contradiction, CHANNELS)
                 self.assertTrue(obs["invalid"] or not obs["instants"], obs)
-        # Refusing a malformed-zone+offset tail preserves field-order invariance with independent receipts.
+        # Refusing a pure non-key malformed-zone+offset tail preserves field-order invariance with independent receipts.
         for tail_case in (
-            f"received: {STAMP} UTC-5 Z",
-            f"received: {STAMP} (UTC -5:00) Z",
             f"received: {STAMP} UTC (-5:00) -05:00",
             f"received: {STAMP} UTC+00:00 UTC-5 (UTC-05:00)",
         ):
@@ -868,6 +866,21 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             with self.subTest(tail_case=tail_case):
                 self.assertEqual(u7_receipt.recognize(fwd, CHANNELS), expected)
                 self.assertEqual(u7_receipt.recognize(rev, CHANNELS), expected)
+        # Bare trailing `Z` after a malformed zone sets in_unsupported on its own, so forward suppresses
+        # the trailing JSON item (prefix monotonicity) while both orders refuse the trailed clock.
+        for bare_z_tail in (
+            f"received: {STAMP} UTC-5 Z",
+            f"received: {STAMP} (UTC -5:00) Z",
+        ):
+            with self.subTest(bare_z_tail=bare_z_tail):
+                self.assertEqual(
+                    u7_receipt.recognize(f'{bare_z_tail}, {{"channel": "member_sms"}}', CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+                self.assertEqual(
+                    u7_receipt.recognize(f'{{"channel": "member_sms"}}, {bare_z_tail}', CHANNELS),
+                    {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": False},
+                )
 
         # Side-Kick R4 [P1] #1: glued <label>"..." values after explicit keys never split or leak claims.
         for glued_kv, expected in (
@@ -927,10 +940,6 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             "GMT-05:00",
             "GMT+05:00",
             "GMT -05:00",
-            "EST",
-            "PST",
-            "UTC: -05:00",
-            "foo -05:00",
         ):
             for extra in ("", " -05:00"):
                 obs = u7_receipt.recognize(f"received: {STAMP} {bad_zone}{extra}", CHANNELS)
@@ -946,6 +955,27 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 with self.subTest(bad_zone=bad_zone, tail=tail):
                     self.assertEqual(u7_receipt.recognize(fwd, CHANNELS), expected)
                     self.assertEqual(u7_receipt.recognize(rev, CHANNELS), expected)
+        # Bare TZ words (`EST`, `PST`) and zone-key + zone-value pairs (`UTC: -05:00`) refuse the
+        # trailed clock and leave the unsupported token for the main loop (prefix monotonicity).
+        for zone_key_tail in ("EST", "PST", "UTC: -05:00"):
+            for extra in ("", " -05:00"):
+                with self.subTest(zone_key_tail=zone_key_tail, extra=extra):
+                    self.assertEqual(
+                        u7_receipt.recognize(f"received: {STAMP} {zone_key_tail}{extra}", CHANNELS),
+                        {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                    )
+            for tail in ('{"channel": "member_sms"}', '"channel: member_sms"'):
+                with self.subTest(zone_key_tail=zone_key_tail, tail=tail):
+                    self.assertEqual(
+                        u7_receipt.recognize(f"received: {STAMP} {zone_key_tail}, {tail}", CHANNELS),
+                        {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                    )
+        # Non-zone bare word (`foo -05:00`) is an unsupported label; it keeps the bound clock and
+        # suppresses following comma-listed items (prefix monotonicity).
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} foo -05:00, {{"channel": "member_sms"}}', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
         # Non-zone key-value assignments after a valid clock remain valid and suppress their values.
         self.assertEqual(
             u7_receipt.recognize(f"received: {STAMP} (UTC) = via", CHANNELS),
@@ -983,20 +1013,24 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertTrue(obs["invalid"] or not obs["instants"], obs)
 
     def test_round5_unsupported_key_barrier_dangling_assign_quoted_and_iana_zones(self):
-        # Side-Kick R6 [P1] #1: explicit unsupported keys/assignments after a clock never get
-        # swallowed by _zone_like_tail_end; they keep the bound clock and suppress listed claims.
+        # Side-Kick R6 [P1] #1 & R7 [P1] #1: non-zone unsupported keys/bare words/non-zone-RHS
+        # assignments keep the bound clock and suppress listed claims (strict prefix monotonicity).
         for case in (
             f'received: {STAMP} via: -05:00, {{"channel": "member_sms"}}',
             f'received: {STAMP} via: UTC, {{"received": "{LATER}"}}',
             f'received: {STAMP} via: -05:00, "channel: member_sms"',
             f'received: {STAMP} via: member_web UTC, {{"channel": "member_sms"}}',
-            f'received: {STAMP} UTC-04 = -05:00, {{"channel": "member_sms"}}',
-            f'received: {STAMP} (UTC) = -05:00, {{"channel": "member_sms"}}',
             f'"received: {STAMP}" via: -05:00, {{"channel": "member_sms"}}',
             f'received: {STAMP} via -05:00, {{"channel": "member_sms"}}',
             f'received: {STAMP} "via": -05:00, {{"channel": "member_sms"}}',
             f'received: {STAMP} via:: -05:00, {{"channel": "member_sms"}}',
             f'received: {STAMP} note: -05:00, {{"channel": "member_sms"}}',
+            f'received: {STAMP} t -05:00, {{"channel": "member_sms"}}',
+            f'received: {STAMP} via.channel -05:00, {{"channel": "member_sms"}}',
+            f'received: {STAMP} via-1 -05:00, {{"channel": "member_sms"}}',
+            f'received: {STAMP} via[0] -05:00, {{"channel": "member_sms"}}',
+            f'received: {STAMP} channel-1 -05:00, {{"channel": "member_sms"}}',
+            f'received: {STAMP} received.at -05:00, {{"channel": "member_sms"}}',
             f'received: {STAMP} EST = member_web, {{"channel": "member_sms"}}',
             f'received: {STAMP} EST: member_web, {{"channel": "member_sms"}}',
         ):
@@ -1006,10 +1040,47 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                     {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
                 )
 
-        # Side-Kick R6 [P1] #2a/b/c & [P2] #2: dangling trailing :/=, UTC:/UTC:: + unknown,
-        # quoted zone/offset, leading '.', non-enumerated TZ abbrevs, IANA zones, and fullwidth
-        # minus all refuse the trailed clock and remain field-order invariant across commas.
-        for bad_tail in (
+        # Pure non-key zone tails refuse the trailed clock AND stay field-order invariant across commas.
+        for pure_tail in (
+            '"-05:00"',
+            '"UTC-05:00"',
+            "'-05:00'",
+            '"" -05:00',
+            '"UTC (-05:00)"',
+            '"UTC (-05:00)" -05:00',
+            '"Z (-05:00)"',
+            '"UTC-05:00 -05:00"',
+            '"(UTC-05:00) -05:00"',
+            '"-05:00:"',
+            '"UTC: -05:00"',
+            ".UTC-05:00",
+            ".-05:00",
+            "\uff0d05:00",
+            "UTC\uff0d05:00",
+        ):
+            with self.subTest(standalone_pure_tail=pure_tail):
+                self.assertEqual(
+                    u7_receipt.recognize(f"received: {STAMP} {pure_tail}", CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+            for partner in ('{"channel": "member_sms"}', '"channel: member_sms"'):
+                fwd = f"received: {STAMP} {pure_tail}, {partner}"
+                rev = f"{partner}, received: {STAMP} {pure_tail}"
+                expected = {
+                    "coverage": "partial", "channels": ["member_sms"],
+                    "instants": [], "invalid": False,
+                }
+                with self.subTest(pure_tail=pure_tail, partner=partner):
+                    self.assertEqual(u7_receipt.recognize(fwd, CHANNELS), expected)
+                    self.assertEqual(u7_receipt.recognize(rev, CHANNELS), expected)
+
+        # Side-Kick R7 [P1] #1 & #2: zone keys, dangling zone assigns, zone-key + zone-value pairs,
+        # bare TZ words, IANA zones, and quoted zone identifiers refuse the trailed clock AND leave
+        # the token for the main loop (`in_unsupported = True`), suppressing trailing listed items.
+        for monotone_zone_tail in (
+            "utc: -05:00",
+            "utc: UTC",
+            "z: -05:00",
             "UTC-05:00:",
             "UTC-05:00=",
             "UTC-05:00 :",
@@ -1017,45 +1088,62 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             "(UTC-05:00) :",
             "-05:00:",
             "-05:00 :",
+            '"-05:00":',
+            '"UTC-05:00":',
+            '"(UTC-05:00)":',
+            '"UTC-5":',
+            "'-05:00':",
             '"Z":',
             "EST:",
             "UTC: UTC-5",
             "UTC: UTC-05:00.",
             "UTC:: -05:00",
             "UTC == -05:00",
+            "UTC-05:00: -05:00",
+            "(UTC) : -05:00",
+            "(UTC-05:00): -05:00",
+            "-05:00: -05:00",
+            "UTC-04 = -05:00",
+            "(UTC) = -05:00",
+            "UTC (UTC-05:00): -05:00",
             '"Z" -05:00',
-            '"-05:00"',
-            '"UTC-05:00"',
-            "'-05:00'",
-            '"" -05:00',
-            ".UTC-05:00",
-            ".-05:00",
             "AST",
             "HST",
             "AEST",
             "America/New_York",
             "Europe/London",
-            "\uff0d05:00",
-            "UTC\uff0d05:00",
         ):
-            with self.subTest(standalone_bad_tail=bad_tail):
+            with self.subTest(standalone_monotone_tail=monotone_zone_tail):
                 self.assertEqual(
-                    u7_receipt.recognize(f"received: {STAMP} {bad_tail}", CHANNELS),
+                    u7_receipt.recognize(f"received: {STAMP} {monotone_zone_tail}", CHANNELS),
                     {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
                 )
-            for partner in ('{"channel": "member_sms"}', '"channel: member_sms"'):
-                fwd = f"received: {STAMP} {bad_tail}, {partner}"
-                rev = f"{partner}, received: {STAMP} {bad_tail}"
-                expected = {
-                    "coverage": "partial", "channels": ["member_sms"],
-                    "instants": [], "invalid": False,
-                }
-                with self.subTest(bad_tail=bad_tail, partner=partner):
-                    self.assertEqual(u7_receipt.recognize(fwd, CHANNELS), expected)
-                    self.assertEqual(u7_receipt.recognize(rev, CHANNELS), expected)
+            for partner in ('{"channel": "member_sms"}', '"channel: member_sms"', f'{{"received": "{LATER}"}}'):
+                fwd = f"received: {STAMP} {monotone_zone_tail}, {partner}"
+                with self.subTest(monotone_zone_tail=monotone_zone_tail, partner=partner):
+                    self.assertEqual(
+                        u7_receipt.recognize(fwd, CHANNELS),
+                        {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                    )
+
+        # Quoted-identifier bindings (`"Z" "..."`, `"utc" {...}`) and empty clock (`received: ""`)
+        # preserve strict prefix monotonicity and invalid=True on empty clocks.
+        for quoted_bind in (
+            f'received: "{STAMP}" "Z" "channel: member_sms"',
+            f'received: "{STAMP}" "utc" {{"channel": "member_sms"}}',
+        ):
+            with self.subTest(quoted_bind=quoted_bind):
+                self.assertEqual(
+                    u7_receipt.recognize(quoted_bind, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+        self.assertEqual(
+            u7_receipt.recognize(f'received: "" "Z", "received: {LATER}"', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [], "invalid": True},
+        )
 
         # Non-zone quoted receipt after a clock is never swallowed, and quoted `via: at ...`
-        # without an actual clock keeps its channel when followed by a stray zone annotation.
+        # without an actual clock keeps its channel (and invalid channel flags, R7 [P2] #1).
         self.assertEqual(
             u7_receipt.recognize(f'received: {STAMP} "channel: member_sms"', CHANNELS),
             {"coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
@@ -1064,6 +1152,49 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             u7_receipt.recognize('"channel: member_sms, via: at member_web" (UTC+00:00)', CHANNELS),
             {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": False},
         )
+        self.assertEqual(
+            u7_receipt.recognize('"channel: member_sms, channel: via, via: at member_web" (UTC+00:00)', CHANNELS),
+            {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": True},
+        )
+
+    def test_round8_prefix_injection_monotonicity_property(self):
+        rng = random.Random(14198)
+        prefixes = (
+            f"received: {STAMP}",
+            f'received: "{STAMP}"',
+            f"at {STAMP}",
+            'received: ""',
+        )
+        heads = (
+            "utc:", "z:", "UTC:", "Z:", "utc::", "utc ==", '"utc":', "'-05:00':",
+            '"-05:00":', '"UTC-05:00":', "UTC-05:00:", "UTC-05:00=", "(UTC-05:00):",
+            "UTC-04 =", "(UTC) :", "via:", "via", "t", "via-1", "via.channel",
+            "via[0]", "channel-1", "received.at", '"Z"', '"utc"', "UTC-05:00.",
+            "UTC-5", "UTC (-5:00)", ".UTC-05:00", '"-05:00"', '"UTC (-05:00)"',
+        )
+        mids = ("", "-05:00", "UTC", "UTC-5", "member_web", '"channel: member_sms"', '{"channel": "member_sms"}')
+        trailers = ("", ', {"channel": "member_sms"}', ', "channel: member_sms"', f', {{"received": "{LATER}"}}')
+        for _ in range(1500):
+            pref = rng.choice(prefixes)
+            h = rng.choice(heads)
+            m = rng.choice(mids)
+            tail = (f"{h} {m}" if m else h) + rng.choice(trailers)
+            full = f"{pref} {tail}"
+            if len(full) > 256:
+                continue
+            r_pre = u7_receipt.recognize(pref, CHANNELS)
+            r_tail = u7_receipt.recognize(tail, CHANNELS)
+            r_full = u7_receipt.recognize(full, CHANNELS)
+            self.assertLessEqual(
+                set(r_full["channels"]),
+                set(r_pre["channels"]) | set(r_tail["channels"]),
+                f"channel leak on {full!r}: pre={r_pre}, tail={r_tail}, full={r_full}",
+            )
+            self.assertLessEqual(
+                set(r_full["instants"]),
+                set(r_pre["instants"]) | set(r_tail["instants"]),
+                f"instant leak on {full!r}: pre={r_pre}, tail={r_tail}, full={r_full}",
+            )
 
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
