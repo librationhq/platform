@@ -157,7 +157,7 @@ class BlockingShapes(Plant):
 class OpenShapes(Plant):
     @unittest.expectedFailure
     def test_a_ruled_sentence_held_in_a_constant_is_refused(self):
-        """EXPECTED_FAILURE: the placement reader resolves an identifier bound to a string constant, in the screen or in a console module it imports (declared residual: a sentence assembled from a variable).
+        """EXPECTED_FAILURE: #447, the placement reader resolves an identifier bound to a string constant, in the screen or in a console module it imports (declared residual: a sentence assembled from a variable).
         EXPECTED_FAILURE_PATH: packages/spine/tests/console_panel_text.cjs
         EXPECTED_FAILURE_PATH: packages/spine/tests/test_console_panel_sentences.py
         """
@@ -175,7 +175,7 @@ class OpenShapes(Plant):
 
     @unittest.expectedFailure
     def test_a_ruled_sentence_built_from_parts_the_reader_does_not_join_is_refused(self):
-        """EXPECTED_FAILURE: the placement reader joins text across a named Fragment, an inline component, an array child and a parenthesised concatenation, as it joins across <>, inline tags and a flat concatenation.
+        """EXPECTED_FAILURE: #447, the placement reader joins text across a named Fragment, an inline component, an array child and a parenthesised concatenation, as it joins across <>, inline tags and a flat concatenation.
         EXPECTED_FAILURE_PATH: packages/spine/tests/console_panel_text.cjs
         """
         self.cases({
@@ -198,7 +198,7 @@ class OpenShapes(Plant):
 
     @unittest.expectedFailure
     def test_a_ruled_sentence_as_a_submit_inputs_face_is_refused(self):
-        """EXPECTED_FAILURE: the attribute list read for placement covers the displayed face of a button-type input, its value.
+        """EXPECTED_FAILURE: #447, the attribute list read for placement covers the displayed face of a button-type input, its value.
         EXPECTED_FAILURE_PATH: packages/spine/tests/test_console_panel_sentences.py
         """
         self.cases({
@@ -209,7 +209,7 @@ class OpenShapes(Plant):
 
     @unittest.expectedFailure
     def test_a_ruled_sentence_from_a_component_outside_the_console_folder_is_refused(self):
-        """EXPECTED_FAILURE: the placement scan reads the components a console screen renders from outside web/src/console.
+        """EXPECTED_FAILURE: #447, the placement scan reads the components a console screen renders from outside web/src/console.
         EXPECTED_FAILURE_PATH: packages/spine/tests/test_console_panel_sentences.py
         """
         def outside():
@@ -222,7 +222,7 @@ class OpenShapes(Plant):
 
     @unittest.expectedFailure
     def test_a_ruled_sentence_with_an_invisible_character_is_refused(self):
-        """EXPECTED_FAILURE: the placement reader strips format characters such as U+200B before it compares wording.
+        """EXPECTED_FAILURE: #447, the placement reader strips format characters such as U+200B before it compares wording.
         EXPECTED_FAILURE_PATH: packages/spine/tests/console_panel_text.cjs
         """
         self.cases({
