@@ -369,6 +369,67 @@ _FLAT_MISS_WORK_ORDER = ("no work order is readable for that id from this "
                          "campus. This refusal does not say which, "
                          "deliberately.")
 
+#: **NO CONSOLE ACT SEALS A REAL PERSON'S CONTACT DETAILS** (issue 1116;
+#: DD-024 in `DELEGATED_DECISIONS.md`). What an act seals goes into the
+#: campus's append-only record and every export of it, and nothing can take
+#: it back; so each operator-typed text below passes `pii.non_fictional_pii`
+#: before the act's connection opens, and a caught value is REFUSED, never
+#: redacted. The sentence is the contact attempt's own, with only its
+#: subject changed; it names the field and the kinds, never the value.
+_PERSON_DATA_REFUSED = (
+    "{subject} was refused: it holds non-fictional person-data ({kinds}); "
+    "this is a fictional-only system (@example.edu / 555-01xx only), and a "
+    "person's contact details must never be sealed into the record")
+
+#: act -> field -> subject. DRAFT (DD-024): each subject but the attempt's
+#: is the field's label as the console shows it to the operator, quoted from
+#: the panel that posts the act (`web/src/console/`). The attempt keeps its
+#: own subject, so its sentence is byte for byte the one it always said.
+_PERSON_DATA_SUBJECTS = {
+    "console_contact_attempted": {"reason": "the attempt's reason"},
+    "console_handoff_confirmed": {
+        "reason": "'How you know the person was handed off, in your words'"},
+    "console_discharge_audience": {
+        "reason": "'Why these people are no longer owed a notice, in your "
+                  "words'"},
+    "console_resolve_notice": {
+        "reason": "'Why the matter is over, in your words'"},
+    "console_approve_notice": {"reason": "'Why this notice, in your words'"},
+    "console_reject_notice": {
+        "reason": "'Why you are refusing, in your words'"},
+    "console_resolve_escalation": {
+        "reason": "'How you reached them, in your words'"},
+    "console_readmit_quarantined": {
+        "reason": "'Why this should not have been destroyed, in your words'"},
+    "console_throw_freeze": {
+        "reason": "'Why this campus stops, in your words'"},
+    "console_lift_freeze": {
+        "reason": "'Why it is safe to send again, in your words'"},
+    "console_assign_card": {"assignee_ref": "'The seat that takes it'"},
+    "console_reassign_assignment": {
+        "assignee_ref": "'The seat that takes it now'",
+        "reason": "'Why this passes to another seat, in your words'"},
+}
+
+
+def _refuse_person_data(act: str, values) -> None:
+    """THE ONE JUDGMENT AT THE CONSOLE'S DOORS (DD-024). `values` is the
+    act's body (a model, read in its declared field order) or a mapping in
+    that order; the first named field holding non-fictional person-data is
+    refused 422 with a string detail, before any connection opens. A field
+    with no subject is not read here (`test_console_person_data_belt`'s
+    table names each one and why)."""
+    subjects = _PERSON_DATA_SUBJECTS[act]
+    for field, value in dict(values).items():
+        if field not in subjects or value is None:
+            continue
+        dirty = non_fictional_pii(value)
+        if dirty:
+            raise HTTPException(
+                status_code=422,
+                detail=_PERSON_DATA_REFUSED.format(
+                    subject=subjects[field], kinds=", ".join(dirty)))
+
 
 # ponytail: `app.py` has the identical pair. It is not imported from there
 # because `app.py` imports THIS module, and the cycle is worse than six lines
@@ -916,6 +977,7 @@ def console_readmit_quarantined(
                    "the defect behind it is cured. A report re-admitted with "
                    "no account is a machine's judgment overruled on nobody's "
                    "stated grounds")
+    _refuse_person_data("console_readmit_quarantined", body)
     with _conn() as conn:
         try:
             return readmit_quarantined(
@@ -1181,6 +1243,7 @@ def console_handoff_confirmed(
     text a deflection — but a named human's own recorded attempt,
     `POST /cards/{id}/contact-attempted`, below; this door then applies to
     it unchanged.)"""
+    _refuse_person_data("console_handoff_confirmed", body)
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         try:
@@ -1247,15 +1310,7 @@ def console_contact_attempted(
     # an invisible reason, then person-data, named by KIND and never echoed.
     if not has_visible_character(body.reason):
         raise HTTPException(status_code=422, detail=ATTEMPT_WITHOUT_REASON)
-    dirty = non_fictional_pii(body.reason)
-    if dirty:
-        raise HTTPException(
-            status_code=422,
-            detail=("the attempt's reason was refused: it holds "
-                    f"non-fictional person-data ({', '.join(dirty)}); this "
-                    "is a fictional-only system (@example.edu / 555-01xx "
-                    "only), and a person's contact details must never be "
-                    "sealed into the record"))
+    _refuse_person_data("console_contact_attempted", body)
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         try:
@@ -1638,6 +1693,7 @@ def console_discharge_audience(
             detail="a discharge carries its reason — 'why these people are "
                    "no longer owed a notice' is the whole of what this seal "
                    "records")
+    _refuse_person_data("console_discharge_audience", body)
     with _conn() as conn:
         try:
             return discharge_audience(
@@ -1893,6 +1949,7 @@ def console_resolve_notice(
             status_code=422,
             detail="a resolution carries its reason — an ending nobody can "
                    "explain is an ending nobody can appeal")
+    _refuse_person_data("console_resolve_notice", body)
     with _conn() as conn:
         try:
             return resolve_notice(
@@ -1984,6 +2041,7 @@ def console_approve_notice(
             detail="§5.6 has the approval carry a RECORDED REASON — an "
                    "approval with no reason is a signature with nothing "
                    "above it")
+    _refuse_person_data("console_approve_notice", body)
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
@@ -2093,6 +2151,7 @@ def console_reject_notice(
             detail="a refusal carries its reason — the covenant owes the "
                    "drafter the reason their notice was refused, and a "
                    "refusal nobody can explain is one nobody can appeal")
+    _refuse_person_data("console_reject_notice", body)
     with _conn() as conn:
         try:
             # The act's own answer, plus the witnessed name so the surface can
@@ -2350,6 +2409,7 @@ def console_resolve_escalation(
                    "person was reached, or why the obligation is closed. A "
                    "task that closes with no account is a person taken off "
                    "the queue on somebody's word alone")
+    _refuse_person_data("console_resolve_escalation", body)
     with _conn() as conn:
         try:
             return resolve_restore_reach_task(
@@ -2523,6 +2583,8 @@ def _move_switch(*, frozen: bool, reason: str,
                    "refuses control characters at the schema, and this reason "
                    "is read back on a standing row beside the human who "
                    "typed it")
+    _refuse_person_data("console_throw_freeze" if frozen
+                        else "console_lift_freeze", {"reason": reason})
     with _conn() as conn:
         with conn.cursor() as cur:
             row = _campus_switch(cur, tenant_id)
@@ -3363,6 +3425,7 @@ def console_assign_card(
     human, a typed reason — not a write that quietly wins), or a §5.9
     TERMINAL card, to which live work cannot be handed.
     """
+    _refuse_person_data("console_assign_card", body)
     tenant_id = os.environ["SPINE_TENANT_ID"]
     now = datetime.now(timezone.utc)
     with _conn() as conn:
@@ -3549,6 +3612,7 @@ def console_reassign_assignment(
                     "assignee's closure is part of the record, and a "
                     "closure nobody can explain is one nobody can answer "
                     "for"))
+    _refuse_person_data("console_reassign_assignment", body)
     now = datetime.now(timezone.utc)
     with _conn() as conn:
         with conn.cursor() as cur:
