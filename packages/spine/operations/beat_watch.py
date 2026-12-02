@@ -70,8 +70,10 @@ import math
 import os
 from pathlib import Path
 import re
+import signal
 import sqlite3
 import sys
+import threading
 import time
 from uuid import UUID, uuid4, uuid5
 
@@ -226,6 +228,39 @@ def lifetime_lock(config, initializing=False):
         handle.close()  # never unlink/recreate the held inode
 
 
+@contextmanager
+def _defer_sigint():
+    """Defer SIGINT across a short atomic SQLite write/commit so an interrupt
+    cannot abort DELETE-mode commit/rollback and leave a hot journal behind.
+    Only active on the main thread when SIGINT has a callable handler; SIGTERM
+    and SIGKILL are never intercepted."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    previous = signal.getsignal(signal.SIGINT)
+    if not callable(previous):
+        yield
+        return
+    deferred = []
+
+    def _capture(signum, frame):
+        deferred.append((signum, frame))
+
+    signal.signal(signal.SIGINT, _capture)
+    unblock = False
+    if hasattr(signal, 'pthread_sigmask'):
+        prev_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+        unblock = signal.SIGINT not in prev_mask
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous)
+        if unblock:
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
+    if deferred:
+        previous(*deferred[-1])
+
+
 class Journal:
     """One append-only event stream with explicit short FULL-sync commits."""
     def __init__(self, config, readonly=False):
@@ -251,14 +286,16 @@ class Journal:
         self.conn.close()
 
     def append(self, events):
-        self.conn.execute('BEGIN IMMEDIATE')
-        try:
-            for kind, data in events:
-                self.conn.execute('INSERT INTO events(kind,data) VALUES (?,?)', (kind, canonical(data)))
-            self.conn.execute('COMMIT')
-        except BaseException:
-            self.conn.execute('ROLLBACK')
-            raise
+        with _defer_sigint():
+            try:
+                self.conn.execute('BEGIN IMMEDIATE')
+                for kind, data in events:
+                    self.conn.execute('INSERT INTO events(kind,data) VALUES (?,?)', (kind, canonical(data)))
+                self.conn.execute('COMMIT')
+            except BaseException:
+                if self.conn.in_transaction:
+                    self.conn.execute('ROLLBACK')
+                raise
 
     def events(self):
         return [dict(sequence=n, kind=k, data=json.loads(d)) for n, k, d in

@@ -327,5 +327,155 @@ class StoppedBeatAlarmEndToEnd(StoppedBeatAlarmEndToEndFixture, unittest.TestCas
 
 
 
+class BeatWatchJournalInterrupt(unittest.TestCase):
+    """SIGINT arriving during Journal.append() must finish the atomic SQLite
+    commit, deliver KeyboardInterrupt without calling end_mark(), and leave the
+    journal cleanly readable by `beat_watch export` (?mode=ro)."""
+
+    def test_sigint_during_journal_append_commits_atomically_and_export_stays_readable(self):
+        import io
+        import tempfile
+        from contextlib import redirect_stdout
+        from packages.spine.operations import beat_watch as bw
+
+        for trigger_sql in ("BEGIN IMMEDIATE", "INSERT", "COMMIT"):
+            with self.subTest(trigger_sql=trigger_sql), tempfile.TemporaryDirectory(prefix="bw-sigint-") as td:
+                cfg_raw = dict(
+                    observer_id="fictional-sigint-obs",
+                    tenant_id=tenant_id(0x64),
+                    configured_generation="fictional-gen-1",
+                    enabled=True,
+                    expected_since="2026-01-01T00:00:00+00:00",
+                    mode="observation_only",
+                    state_dir=td,
+                    policy=dict(
+                        policy_id="fictional-sigint-v1",
+                        poll_seconds=0.15,
+                        stale_seconds=2.5,
+                        corroboration_seconds=0.4,
+                        startup_grace_seconds=3.0,
+                        clock_tolerance_seconds=0.3,
+                        connect_timeout_seconds=1,
+                        statement_timeout_seconds=1,
+                        io_timeout_seconds=0.4,
+                        retry_seconds=0.2,
+                        max_attempts=4,
+                        alert_unavailable=True,
+                    ),
+                )
+                cfg_path = pathlib.Path(td) / "config.json"
+                cfg_path.write_text(json.dumps(cfg_raw), encoding="utf-8")
+                cfg = bw.load_config(cfg_path)
+                bw.initialize(cfg)
+
+                journal = bw.Journal(cfg)
+                real_conn = journal.conn
+
+                class InterruptingConn:
+                    def __getattr__(self, name):
+                        return getattr(real_conn, name)
+
+                    def execute(self, sql, *args):
+                        result = real_conn.execute(sql, *args)
+                        if sql.startswith(trigger_sql):
+                            os.kill(os.getpid(), signal.SIGINT)
+                        return result
+
+                journal.conn = InterruptingConn()
+                before_handler = signal.getsignal(signal.SIGINT)
+                try:
+                    with self.assertRaises(KeyboardInterrupt):
+                        journal.append([("run_start", {"run_id": f"run-{trigger_sql}", "config": cfg.snapshot()})])
+                finally:
+                    real_conn.close()
+
+                self.assertIs(signal.getsignal(signal.SIGINT), before_handler)
+                self.assertFalse((pathlib.Path(td) / "journal.sqlite-journal").exists())
+
+                ro = bw.Journal(cfg, readonly=True)
+                try:
+                    exported = ro.export()
+                finally:
+                    ro.close()
+                self.assertEqual([r["run_id"] for r in exported["runs"]], [f"run-{trigger_sql}"])
+
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = bw.main(["export", "--config", str(cfg_path)])
+                self.assertEqual(rc, 0)
+                self.assertEqual([r["run_id"] for r in json.loads(buf.getvalue())["runs"]],
+                                 [f"run-{trigger_sql}"])
+
+    def test_sigint_during_run_journal_append_does_not_call_end_mark(self):
+        import tempfile
+        from packages.spine.operations import beat_watch as bw
+
+        with tempfile.TemporaryDirectory(prefix="bw-sigint-run-") as td:
+            cfg_raw = dict(
+                observer_id="fictional-sigint-run",
+                tenant_id=tenant_id(0x65),
+                configured_generation="fictional-gen-1",
+                enabled=True,
+                expected_since="2026-01-01T00:00:00+00:00",
+                mode="observation_only",
+                state_dir=td,
+                policy=dict(
+                    policy_id="fictional-sigint-v1",
+                    poll_seconds=0.15,
+                    stale_seconds=2.5,
+                    corroboration_seconds=0.4,
+                    startup_grace_seconds=3.0,
+                    clock_tolerance_seconds=0.3,
+                    connect_timeout_seconds=1,
+                    statement_timeout_seconds=1,
+                    io_timeout_seconds=0.4,
+                    retry_seconds=0.2,
+                    max_attempts=4,
+                    alert_unavailable=True,
+                ),
+            )
+            cfg_path = pathlib.Path(td) / "config.json"
+            cfg_path.write_text(json.dumps(cfg_raw), encoding="utf-8")
+            cfg = bw.load_config(cfg_path)
+            bw.initialize(cfg)
+
+            real_append = bw.Journal.append
+            fired = False
+
+            def interrupting_append(self_j, events):
+                nonlocal fired
+                real_conn = self_j.conn
+
+                class OneShotCommitInterrupt:
+                    def __getattr__(self, name):
+                        return getattr(real_conn, name)
+
+                    def execute(self, sql, *args):
+                        nonlocal fired
+                        res = real_conn.execute(sql, *args)
+                        if not fired and sql == "COMMIT":
+                            fired = True
+                            os.kill(os.getpid(), signal.SIGINT)
+                        return res
+
+                self_j.conn = OneShotCommitInterrupt()
+                try:
+                    return real_append(self_j, events)
+                finally:
+                    self_j.conn = real_conn
+
+            with (mock.patch.object(bw.Journal, "append", interrupting_append),
+                  mock.patch.object(bw, "end_mark") as mock_end_mark):
+                with self.assertRaises(KeyboardInterrupt):
+                    bw.run(cfg, samples=1, dsn=UNAVAILABLE_LOCAL_DSN)
+                mock_end_mark.assert_not_called()
+
+            self.assertFalse((pathlib.Path(td) / "journal.sqlite-journal").exists())
+            import io
+            from contextlib import redirect_stdout
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(bw.main(["export", "--config", str(cfg_path)]), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
