@@ -10,10 +10,115 @@ import unittest
 
 WEB = Path(__file__).resolve().parents[3] / "web"
 ENTRY = "src/chromium.target.mjs"
+# The first-reply deadline a test passes where a real browser starts cold on a shared hosted runner (issue 1349: a
+# first reply at 8048 ms failed the product's 8000 ms). The product's own default stays 8000.
+COLD_RUNNER_DEADLINE_MS = 30000
+
+# A fictional browser for the passed-deadline tests. Its mode is its file name. Every start, `--version` included,
+# goes to its trace, so a test can show that nothing started. Times are by its own clock, from its own start.
+#   answers-at-8500  answers Target.createTarget 8500 ms after it started; on Browser.close it exits once that
+#                    answer is written
+#   answers-at-7000  answers Target.createTarget 7000 ms after it started; exits at once on Browser.close
+#   answers-at-once  answers Target.createTarget at once and any later request 7500 ms after it got it; on
+#                    Browser.close it answers and exits
+#   silent           answers nothing and stays alive until it is stopped
+PASSED_DEADLINE_BROWSER = r'''#!/usr/bin/env node
+const fs = require('node:fs');
+const mode = require('node:path').basename(__filename);
+fs.appendFileSync(__filename + '.trace', (process.argv.includes('--version') ? '--version' : 'launch') + '\n');
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0); }
+const write = (message) => fs.writeSync(4, JSON.stringify(message) + '\0');
+const firstAt = {'answers-at-8500': 8500, 'answers-at-7000': 7000, 'answers-at-once': 0}[mode];
+let input = '', firstWritten = false, closeId = null;
+const close = (id) => { write({id, result: {}}); process.exit(0); };
+fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
+  input += part;
+  let end;
+  while ((end = input.indexOf('\0')) !== -1) {
+    const {id, method} = JSON.parse(input.slice(0, end));
+    input = input.slice(end + 1);
+    fs.appendFileSync(__filename + '.trace', method + '\n');
+    if (mode === 'silent') continue;
+    if (method === 'Target.createTarget') {
+      setTimeout(() => {
+        write({id, result: {targetId: 'fictional'}});
+        firstWritten = true;
+        if (closeId !== null) close(closeId);
+      }, Math.max(0, firstAt - performance.now()));
+    } else if (method === 'Browser.close') {
+      if (mode === 'answers-at-7000') process.exit(0);
+      if (mode === 'answers-at-8500' && !firstWritten) closeId = id;
+      else close(id);
+    } else {
+      setTimeout(() => write({id, result: {}}), 7500);
+    }
+  }
+});
+'''
+
+# The exported function, called as a module caller would: argv[1] is a JSON spec (command; deadlineMs when the call
+# passes the option; second, a request the caller sends once the target is open). Prints one JSON line.
+CALL_THE_FUNCTION = r'''
+import { withChromiumTarget } from './src/chromium.target.mjs'
+const spec = JSON.parse(process.argv[1])
+const useTarget = async (_directory, send, _target, record) => {
+  if (!spec.second) return { record }
+  try {
+    await send(spec.second, {})
+    return { record, second: 'answered' }
+  } catch (error) {
+    return { record, second: error.message }
+  }
+}
+try {
+  const out = Object.hasOwn(spec, 'deadlineMs')
+    ? await withChromiumTarget(spec.command, useTarget, { deadlineMs: spec.deadlineMs })
+    : await withChromiumTarget(spec.command, useTarget)
+  console.log(JSON.stringify({ result: 'resolved', ...out }))
+} catch (error) {
+  console.log(JSON.stringify({ result: 'rejected', name: error.constructor.name, message: error.message,
+    startup: error.startup ?? null }))
+}
+'''
 
 
 class ChromiumStartup(unittest.TestCase):
-    def probe(self, folder, executable=None):
+    def fictional_browser(self, folder, mode):
+        browser = folder / mode
+        browser.write_text(PASSED_DEADLINE_BROWSER, encoding="utf-8")
+        browser.chmod(0o700)
+        return browser
+
+    def started(self, browser):
+        """What the fictional browser recorded of its starts and requests; [] when it never started."""
+        trace = browser.parent / (browser.name + ".trace")
+        return trace.read_text().splitlines() if trace.exists() else []
+
+    def assert_deadline_record(self, startup, passed, message):
+        """The checks every record of this module gets: the deadline it reports, and a timer that never fired
+        early (a timer cannot fire before its time, so load cannot reverse this; 1 ms allows for rounding)."""
+        self.assertEqual(startup["method"], "Target.createTarget", message)
+        self.assertEqual(startup["deadlineMs"], 8000 if passed is None else passed, message)
+        if startup["deadlineExpired"]:
+            self.assertGreaterEqual(startup["elapsedMs"], startup["deadlineMs"] - 1, message)
+
+    def call_the_function(self, folder, spec):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node is required for Chromium startup qualification")
+        env = {"PATH": os.environ["PATH"], "TMPDIR": str(folder)}
+        run = subprocess.run([node, "--input-type=module", "-e", CALL_THE_FUNCTION, json.dumps(spec)], cwd=WEB,
+                             env=env, capture_output=True, text=True, timeout=18)
+        self.assertEqual(run.stderr, "", "Unexpected output from the exported function's caller")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        lines = run.stdout.splitlines()
+        self.assertEqual(len(lines), 1, run.stdout)
+        out = json.loads(lines[0])
+        if out.get("startup") or out.get("record"):
+            self.assert_deadline_record(out.get("startup") or out["record"], spec.get("deadlineMs"), out)
+        self.assertEqual(list(folder.glob("libration-wcag-*")), [], "Owned profile remained after the call")
+        return out
+
+    def probe(self, folder, executable=None, deadline=None):
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node is required for Chromium startup qualification")
         env = {k: os.environ[k] for k in ("PATH", "CI", "LIBRATION_REQUIRE_BROWSER", "LIBRATION_BROWSER_SHELL",
@@ -21,7 +126,12 @@ class ChromiumStartup(unittest.TestCase):
         env["TMPDIR"] = str(folder)
         if executable:
             env["LIBRATION_BROWSER_SHELL"] = str(executable)
-        run = subprocess.run([node, ENTRY], cwd=WEB, env=env, capture_output=True, text=True, timeout=18)
+        # Passed nothing, the bound stays 18 s: a default that silently grew turns red. Passed a value, the bound
+        # leaves 30 s beyond it for the version probes (5 s each), the three 1 s shutdown waits and the profile's
+        # removal, so a hung browser still ends in the module's own record.
+        arguments, timeout = ([], 18) if deadline is None else ([f"--deadline-ms={deadline}"], deadline / 1000 + 30)
+        run = subprocess.run([node, ENTRY, *arguments], cwd=WEB, env=env, capture_output=True, text=True,
+                             timeout=timeout)
         self.assertFalse(bool(run.stderr), "Unexpected Chromium startup output")
         record = json.loads(run.stdout)
         if run.returncode == 3:
@@ -49,7 +159,9 @@ class ChromiumStartup(unittest.TestCase):
             self.assertTrue(type(phase["parsedFrames"]) is int and phase["parsedFrames"] >= 0)
         late = pipe["lateFirstReplyMs"]
         self.assertTrue(late is None or (type(late) is int and late >= 0))
-        self.assertTrue(startup["method"] == "Target.createTarget" and startup["deadlineMs"] == 8000)
+        self.assertTrue(startup["method"] == "Target.createTarget"
+                        and startup["deadlineMs"] == (8000 if deadline is None else deadline), record)
+        self.assert_deadline_record(startup, deadline, record)
         self.assertTrue(startup["outcome"] in {"reply", "deadline", "reply-pipe-closed", "launch-failed",
                                               "unreadable-reply", "command-rejected", "invalid-reply",
                                               "process-exited", "startup-error"})
@@ -60,8 +172,9 @@ class ChromiumStartup(unittest.TestCase):
 
     def test_installed_chromium_opens_a_target_and_removes_its_profile(self):
         with tempfile.TemporaryDirectory(prefix="startup-real-") as directory:
-            code, startup = self.probe(Path(directory))
+            code, startup = self.probe(Path(directory), deadline=COLD_RUNNER_DEADLINE_MS)
         self.assertEqual(code, 0, startup)
+        self.assertEqual(startup["deadlineMs"], COLD_RUNNER_DEADLINE_MS, startup)
         self.assertEqual(startup["outcome"], "reply")
         self.assertTrue(startup["replyPipe"]["beforeOutcome"]["receivedBytes"])
         self.assertGreaterEqual(startup["replyPipe"]["beforeOutcome"]["parsedFrames"], 1)
@@ -126,7 +239,7 @@ class ChromiumStartup(unittest.TestCase):
                 encoding="utf-8",
             )
             browser.chmod(0o700)
-            code, startup = self.probe(folder, browser)
+            code, startup = self.probe(folder, browser, deadline=COLD_RUNNER_DEADLINE_MS)
         self.assertEqual(code, 1)
         self.assertEqual(startup["exitCode"], 19)
         self.assertFalse(startup["deadlineExpired"])
@@ -167,7 +280,8 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
                 shell = folder / mode
                 shell.write_text(fixture, encoding="utf-8")
                 shell.chmod(0o700)
-                code, startup = self.probe(folder, shell)
+                code, startup = self.probe(folder, shell,
+                                           deadline=COLD_RUNNER_DEADLINE_MS if mode == "timely" else None)
                 pipe = startup["replyPipe"]
                 for phase, expected in (("beforeOutcome", before), ("duringShutdown", after)):
                     self.assertEqual((pipe[phase]["receivedBytes"], pipe[phase]["parsedFrames"]), expected)
@@ -181,3 +295,126 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
                     self.assertIsNone(pipe["lateFirstReplyMs"])
                 self.assertEqual((folder / (mode + ".trace")).read_text().splitlines(),
                                  ["Target.createTarget", "Browser.close"])
+
+    def test_the_deadline_the_caller_passes_governs_the_first_reply(self):
+        # Rows 1 and 2 are the only real-time races of this module. Row 1's gap: a reply about 8.5 s after the
+        # browser started against 30 s, about 21 s. Row 2's: a 1 s timer against a reply about 7 s after the
+        # browser started, about 6 s. Row 3 is the real test's own setting on a browser that never answers.
+        rows = (("answers-at-8500", COLD_RUNNER_DEADLINE_MS), ("answers-at-7000", 1000),
+                ("silent", COLD_RUNNER_DEADLINE_MS))
+        for mode, deadline in rows:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory(prefix="startup-passed-") as directory:
+                folder = Path(directory)
+                browser = self.fictional_browser(folder, mode)
+                code, startup = self.probe(folder, browser, deadline=deadline)
+                self.assertEqual(startup["deadlineMs"], deadline, startup)
+                if mode == "answers-at-8500":
+                    self.assertEqual((code, startup["outcome"], startup["deadlineExpired"]), (0, "reply", False), startup)
+                    self.assertGreater(startup["firstReplyMs"], 8000, startup)
+                    self.assertIsNone(startup["replyPipe"]["lateFirstReplyMs"], startup)
+                    self.assertEqual(self.started(browser), ["--version", "launch", "Target.createTarget",
+                                                             "Browser.close"])
+                elif mode == "answers-at-7000":
+                    self.assertEqual((code, startup["outcome"], startup["deadlineExpired"]), (1, "deadline", True), startup)
+                    self.assertIsNone(startup["firstReplyMs"], startup)
+                else:
+                    self.assertEqual((code, startup["outcome"], startup["deadlineExpired"]), (1, "deadline", True), startup)
+                    self.assertEqual((startup["firstReplyMs"], startup["replyPipeClosedMs"], startup["exitCode"]),
+                                     (None, None, None), startup)
+                    self.assertEqual(startup["replyPipe"], {"beforeOutcome": {"receivedBytes": False, "parsedFrames": 0},
+                                                            "duringShutdown": {"receivedBytes": False, "parsedFrames": 0},
+                                                            "lateFirstReplyMs": None})
+                    trace = self.started(browser)
+                    self.assertEqual((trace.count("launch"), trace.count("Target.createTarget")), (1, 1), trace)
+
+    def test_the_probe_refuses_an_argument_it_cannot_honour_and_starts_nothing(self):
+        # Each refusal the entry declares, its whole sentence, and the arguments that must earn it. A refusal the
+        # entry adds later fails here until its row is written.
+        refusals = {
+            "unknown-argument": (
+                "The startup probe takes no argument other than --deadline-ms=N.",
+                (["--deadline"], ["--deadline-ms-extra=5"], ["30000"], ["--DEADLINE-MS=30000"], [""],
+                 ["-deadline-ms=30000"], ["--deadline_ms=30000"], ["--deadline-ms=30000", "--verbose"],
+                 ["--verbose", "--deadline-ms=30000"], ["--deadline-ms=30000", "--deadline-ms=30000", "--x"])),
+            "repeated-argument": (
+                "The startup probe takes --deadline-ms=N once at most.",
+                (["--deadline-ms=30000", "--deadline-ms=30000"], ["--deadline-ms=30000", "--deadline-ms=abc"],
+                 ["--deadline-ms=1", "--deadline-ms"], ["--deadline-ms", "--deadline-ms"])),
+            "invalid-deadline": (
+                "A first-reply deadline is a whole number of milliseconds from 1 to 120000, in plain decimal digits.",
+                tuple([f"--deadline-ms={value}"] for value in (
+                    "0", "00", "-1", "+1", "1.5", "3e4", "1e3", "030000", "abc", "", "120001", "2147483648",
+                    "99999999999999999999", " 30000", "30000 ", "0x10", "30_000", "３００００",
+                    "30000\n")) + (["--deadline-ms"],)),
+        }
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node is required for Chromium startup qualification")
+        declared = subprocess.run(
+            [node, "--input-type=module", "-e", "import { probeRefusals } from './src/chromium.target.mjs';"
+             " console.log(JSON.stringify(probeRefusals))"], cwd=WEB, capture_output=True, text=True, timeout=18)
+        self.assertEqual((declared.returncode, declared.stderr), (0, ""), declared.stdout)
+        self.assertEqual(json.loads(declared.stdout), {key: sentence for key, (sentence, _) in refusals.items()})
+        for refusal, (sentence, cases) in refusals.items():
+            for arguments in cases:
+                with self.subTest(refusal=refusal, arguments=arguments), \
+                        tempfile.TemporaryDirectory(prefix="startup-refused-") as directory:
+                    folder = Path(directory)
+                    browser = self.fictional_browser(folder, "answers-at-once")
+                    env = {"PATH": os.environ["PATH"], "TMPDIR": str(folder), "LIBRATION_BROWSER_SHELL": str(browser)}
+                    run = subprocess.run([node, ENTRY, *arguments], cwd=WEB, env=env, capture_output=True,
+                                         text=True, timeout=18)
+                    self.assertEqual(run.stderr, "")
+                    self.assertEqual(run.stdout, json.dumps({"outcome": "arguments-refused", "refusal": refusal,
+                                                             "reason": sentence}, separators=(",", ":")) + "\n")
+                    self.assertEqual(run.returncode, 2)
+                    self.assertEqual(self.started(browser), [], "A refusal started the browser")
+                    self.assertEqual(sorted(p.name for p in folder.iterdir()), [browser.name],
+                                     "A refusal wrote into its folder")
+
+    def test_an_accepted_bound_is_reported_as_passed(self):
+        # Witnessed by the reported deadline: at 1 ms whether the reply or the timer comes first is a race.
+        for deadline in (1, 120000):
+            with self.subTest(deadline=deadline), tempfile.TemporaryDirectory(prefix="startup-bound-") as directory:
+                folder = Path(directory)
+                browser = self.fictional_browser(folder, "answers-at-once")
+                code, startup = self.probe(folder, browser, deadline=deadline)
+                self.assertEqual(startup["deadlineMs"], deadline, startup)
+                self.assertEqual(code, 0 if startup["outcome"] == "reply" else 1, startup)
+                self.assertIn(startup["outcome"], ("reply", "deadline"), startup)
+                self.assertEqual(self.started(browser)[:3], ["--version", "launch", "Target.createTarget"])
+
+    def test_the_exported_function_refuses_a_deadline_before_it_makes_its_folder(self):
+        sentence = ("A first-reply deadline is a whole number of milliseconds from 1 to 120000, "
+                    "in plain decimal digits.")
+        for value in (0, -1, 1.5, 120001, 2147483648, 1e21, None, True, "30000", "030000", [30000], {}):
+            with self.subTest(value=value), tempfile.TemporaryDirectory(prefix="startup-call-") as directory:
+                folder = Path(directory)
+                browser = self.fictional_browser(folder, "answers-at-once")
+                out = self.call_the_function(folder, {"command": str(browser), "deadlineMs": value})
+                self.assertEqual(out, {"result": "rejected", "name": "RangeError", "message": sentence,
+                                       "startup": None})
+                self.assertEqual(self.started(browser), [], "A refused deadline started the browser")
+                self.assertEqual(sorted(p.name for p in folder.iterdir()), [browser.name],
+                                 "A refused deadline made a folder")
+
+    def test_the_exported_function_without_the_option_keeps_the_products_default(self):
+        with tempfile.TemporaryDirectory(prefix="startup-call-") as directory:
+            folder = Path(directory)
+            browser = self.fictional_browser(folder, "answers-at-once")
+            out = self.call_the_function(folder, {"command": str(browser)})
+        record = out.get("record") or out["startup"]
+        self.assertEqual(record["deadlineMs"], 8000, out)
+
+    def test_a_passed_deadline_governs_every_request_of_its_session(self):
+        # The browser answers the first request at once (a 4 s gap) and the next 7.5 s after it got it: a timer
+        # that kept 8000 for later requests would read that answer (a 3.5 s gap).
+        with tempfile.TemporaryDirectory(prefix="startup-call-") as directory:
+            folder = Path(directory)
+            browser = self.fictional_browser(folder, "answers-at-once")
+            out = self.call_the_function(folder, {"command": str(browser), "deadlineMs": 4000,
+                                                  "second": "Page.navigate"})
+            trace = self.started(browser)
+        self.assertEqual((out["result"], out["record"]["outcome"], out["record"]["deadlineMs"]),
+                         ("resolved", "reply", 4000), out)
+        self.assertEqual(out["second"], "Chromium did not answer Page.navigate.", out)
+        self.assertEqual(trace, ["launch", "Target.createTarget", "Page.navigate", "Browser.close"])
