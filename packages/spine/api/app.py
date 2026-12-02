@@ -31,6 +31,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
                       field_validator, model_serializer, model_validator)
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from packages.spine import appeal, ride_back
@@ -550,6 +551,11 @@ def deflection_rendered(report_id: uuid.UUID,
 
     An ID or status receipt is not authority, including on retries. Possession
     proves neither human perception nor acknowledgment.
+
+    (Issue 690: where the seal has nothing left to write, its answer,
+    `already_sealed`, is given before any lock, by `_seal_deflection`'s
+    lock-free read. Everything else still waits for the card's row, as
+    before, and is answered once the seal is written or refused.)
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if (body is None or receipt_door.read(body.render_token, tenant_id,
@@ -558,7 +564,42 @@ def deflection_rendered(report_id: uuid.UUID,
     return _seal_deflection(tenant_id, report_id)
 
 
-def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
+#: The seal's facts, spelled once for its lock-free read and its locked path
+#: (issue 690): the live §5.8 holds a render may confirm (`contact_attempted`
+#: is STILL one, M5a, ruling ④), and the one of them the seal advances.
+_SEAL_LIVE = ("engaged", "contact_attempted")
+_SEAL_ADVANCES = "engaged"
+#: The seals staged on the card, any surface: the locked path's own count.
+_SEALS_ON = ("SELECT count(*) FROM spine.event_staging "
+             "WHERE tenant_id = {tenant} AND card_id = {card} "
+             "AND literal = 'redirect.deflection_sealed'")
+#: The same facts in ONE statement that takes no lock: the report's card, its
+#: overlay, the report's channel, and the card's staged seals.
+_SEAL_FACTS = ("SELECT r.card_id, c.overlay, r.source_channel, ("
+               + _SEALS_ON.format(tenant="r.tenant_id", card="r.card_id")
+               + ") FROM spine.reports r "
+               "JOIN spine.cards c ON c.tenant_id = r.tenant_id "
+               "AND c.card_id = r.card_id "
+               "WHERE r.tenant_id = %s AND r.report_id = %s")
+
+
+def _nothing_to_seal(source_channel: str, overlay: str, seals: int) -> bool:
+    """The seal has nothing to write: a `member_web` report, a seal already
+    staged on its card (0131 keeps staged rows for good), and a live overlay
+    the seal cannot advance (today `contact_attempted` alone). An `engaged`
+    card with a seal (sealed before M5a) still advances; a report of another
+    channel, or a card with no live hold, is still refused under the lock."""
+    return (source_channel == MEMBER_WEB_CHANNEL and seals > 0
+            and overlay in _SEAL_LIVE and overlay != _SEAL_ADVANCES)
+
+
+class _CardHeld(Exception):
+    """Another session holds the card's row: NOWAIT's refusal. Nothing was
+    written and nothing failed; the form seals after her page (issue 690)."""
+
+
+def _seal_deflection(tenant_id: str, report_id: uuid.UUID, *,
+                     nowait: bool = False) -> DeflectionSealOut:
     """The surface confirms the §5.8 deflection RENDERED to the reporter —
     only then does `redirect.deflection_sealed` stage (a seal for an
     unshown surface would be a false event). One seal per card, held
@@ -568,100 +609,124 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
     the card carries no live deflection. Only reports created by member_web
     intake are compatible. Callers must first establish either the public
     callback's render capability or the receipt page's admitted emergency
-    contest. This private function is not a public route."""
+    contest. This private function is not a public route.
+
+    (Issue 690.) First one statement with no lock reads the same facts;
+    where they show nothing to write (`_nothing_to_seal`), the answer is
+    `already_sealed` and no row is asked for. Otherwise the locked path
+    runs, `_seal_locked`. With `nowait` (the form on her receipt page
+    only), the card's row is asked for without waiting: where another
+    session holds it, `_CardHeld` is raised and nothing is written."""
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
-        with conn.transaction():
-            with conn.cursor() as cur:
+            cur.execute(_SEAL_FACTS, (tenant_id, report_id))
+            facts = cur.fetchone()
+        if facts is not None:
+            _, overlay, source_channel, seals = facts
+            if _nothing_to_seal(source_channel, overlay, seals):
+                return DeflectionSealOut(sealed=True, already_sealed=True)
+        try:
+            return _seal_locked(conn, tenant_id, report_id, nowait=nowait)
+        except psycopg.errors.LockNotAvailable:
+            if not nowait:
+                raise
+            raise _CardHeld() from None
+
+
+def _seal_locked(conn, tenant_id: str, report_id: uuid.UUID, *,
+                 nowait: bool = False) -> DeflectionSealOut:
+    """`_seal_deflection`'s locked path on `conn`, whose tenant is set: the
+    card's row FOR UPDATE, the decisions and the writes, one transaction."""
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT r.card_id, c.overlay, r.source_channel "
+                "FROM spine.reports r "
+                "JOIN spine.cards c ON c.tenant_id = r.tenant_id "
+                "AND c.card_id = r.card_id "
+                "WHERE r.tenant_id = %s AND r.report_id = %s "
+                "FOR UPDATE OF c" + (" NOWAIT" if nowait else ""),
+                (tenant_id, report_id))
+            row = cur.fetchone()
+            if row is None:
+                raise HTTPException(404, "unknown report")
+            card_id, overlay, source_channel = row
+            if source_channel != MEMBER_WEB_CHANNEL:
+                raise HTTPException(
+                    409, "This endpoint cannot confirm a web deflection "
+                         "for this report.")
+            # `contact_attempted` is STILL the live §5.8 hold (M5a,
+            # ruling ④): a re-confirmed render after the advance
+            # below must answer already_sealed, never a false 409 —
+            # the deflection genuinely rendered, twice.
+            if overlay not in _SEAL_LIVE:
+                raise HTTPException(
+                    409, "no live deflection on this card — sealing "
+                         "it would be a false event")
+            cur.execute(_SEALS_ON.format(tenant="%s", card="%s"),
+                        (tenant_id, card_id))
+            seals = cur.fetchone()[0]
+            if _nothing_to_seal(source_channel, overlay, seals):
+                return DeflectionSealOut(sealed=True, already_sealed=True)
+            already = seals > 0
+            if not already:
                 cur.execute(
-                    "SELECT r.card_id, c.overlay, r.source_channel "
-                    "FROM spine.reports r "
-                    "JOIN spine.cards c ON c.tenant_id = r.tenant_id "
-                    "AND c.card_id = r.card_id "
-                    "WHERE r.tenant_id = %s AND r.report_id = %s "
-                    "FOR UPDATE OF c",
-                    (tenant_id, report_id))
-                row = cur.fetchone()
-                if row is None:
-                    raise HTTPException(404, "unknown report")
-                card_id, overlay, source_channel = row
-                if source_channel != MEMBER_WEB_CHANNEL:
-                    raise HTTPException(
-                        409, "This endpoint cannot confirm a web deflection "
-                             "for this report.")
-                # `contact_attempted` is STILL the live §5.8 hold (M5a,
-                # ruling ④): a re-confirmed render after the advance
-                # below must answer already_sealed, never a false 409 —
-                # the deflection genuinely rendered, twice.
-                if overlay not in ("engaged", "contact_attempted"):
-                    raise HTTPException(
-                        409, "no live deflection on this card — sealing "
-                             "it would be a false event")
-                import json
+                    "INSERT INTO spine.event_staging (tenant_id, "
+                    "card_id, literal, payload) VALUES "
+                    "(%s, %s, 'redirect.deflection_sealed', %s)",
+                    (tenant_id, card_id, json.dumps({
+                        "surface": "member_web",
+                        "report_ref": str(report_id),
+                        "_actor": {"type": "system_job",
+                                   "ref": "member_web_surface"}})))
+            # ── RULING ④'s MACHINE HALF (M5a): the confirmed render
+            # IS the contact attempt — the surface genuinely showed
+            # the person the 911 guidance, and the machine records
+            # exactly what it did, nothing more. The CAS is the
+            # dedup (engaged → contact_attempted fires exactly once
+            # per engagement; seal and advance commit in ONE
+            # transaction, so no crash can split them — the window
+            # the already-sealed path actually heals is the DEPLOY
+            # boundary: a card sealed before M5a sits at `engaged`
+            # and advances the next time the surface re-confirms;
+            # there is no backfill, said plainly). The card stays
+            # under a LIVE hold either way — only a named human's
+            # handoff-confirmed (triage/release.py) releases it.
+            #
+            # NARROWED FROM §5.8's OWN SRC, disclosed (the M5a
+            # door's #5): the statespec's contact_attempted text
+            # says "retrying on the seeded cadence/ladder — the
+            # wait is a named floor-4 clock member." M5a ships ONE
+            # attempt (ruling ④'s "Auto-attempt" re-scopes the
+            # count) and NO floor-4 clock for a card parked at
+            # contact_attempted — the retry cadence and the clock
+            # member are OWED, docketed in the M5a banner. And the
+            # per-card deflection_sealed dedup above would deny a
+            # SECOND engagement its own seal if a reengage performer
+            # ever lands (REFINEMENT maps overlay_reengage →
+            # redirect.deflection_sealed; "each engagement seals its
+            # own deflection") — no such performer exists today;
+            # that day, this dedup must become per-engagement.
+            cur.execute(
+                "UPDATE spine.cards SET overlay = 'contact_attempted' "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND overlay = %s",
+                (tenant_id, card_id, _SEAL_ADVANCES))
+            if cur.rowcount == 1:
                 cur.execute(
-                    "SELECT count(*) FROM spine.event_staging "
-                    "WHERE tenant_id = %s AND card_id = %s "
-                    "AND literal = 'redirect.deflection_sealed'",
-                    (tenant_id, card_id))
-                already = cur.fetchone()[0] > 0
-                if not already:
-                    cur.execute(
-                        "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES "
-                        "(%s, %s, 'redirect.deflection_sealed', %s)",
-                        (tenant_id, card_id, json.dumps({
-                            "surface": "member_web",
-                            "report_ref": str(report_id),
-                            "_actor": {"type": "system_job",
-                                       "ref": "member_web_surface"}})))
-                # ── RULING ④'s MACHINE HALF (M5a): the confirmed render
-                # IS the contact attempt — the surface genuinely showed
-                # the person the 911 guidance, and the machine records
-                # exactly what it did, nothing more. The CAS is the
-                # dedup (engaged → contact_attempted fires exactly once
-                # per engagement; seal and advance commit in ONE
-                # transaction, so no crash can split them — the window
-                # the already-sealed path actually heals is the DEPLOY
-                # boundary: a card sealed before M5a sits at `engaged`
-                # and advances the next time the surface re-confirms;
-                # there is no backfill, said plainly). The card stays
-                # under a LIVE hold either way — only a named human's
-                # handoff-confirmed (triage/release.py) releases it.
-                #
-                # NARROWED FROM §5.8's OWN SRC, disclosed (the M5a
-                # door's #5): the statespec's contact_attempted text
-                # says "retrying on the seeded cadence/ladder — the
-                # wait is a named floor-4 clock member." M5a ships ONE
-                # attempt (ruling ④'s "Auto-attempt" re-scopes the
-                # count) and NO floor-4 clock for a card parked at
-                # contact_attempted — the retry cadence and the clock
-                # member are OWED, docketed in the M5a banner. And the
-                # per-card deflection_sealed dedup above would deny a
-                # SECOND engagement its own seal if a reengage performer
-                # ever lands (REFINEMENT maps overlay_reengage →
-                # redirect.deflection_sealed; "each engagement seals its
-                # own deflection") — no such performer exists today;
-                # that day, this dedup must become per-engagement.
-                cur.execute(
-                    "UPDATE spine.cards SET overlay = 'contact_attempted' "
-                    "WHERE tenant_id = %s AND card_id = %s "
-                    "AND overlay = 'engaged'",
-                    (tenant_id, card_id))
-                if cur.rowcount == 1:
-                    cur.execute(
-                        "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES "
-                        "(%s, %s, 'redirect.contact_attempted', %s)",
-                        (tenant_id, card_id, json.dumps({
-                            "surface": "member_web",
-                            "report_ref": str(report_id),
-                            "_actor": {"type": "system_job",
-                                       "ref": "member_web_surface"}})))
-                if already:
-                    return DeflectionSealOut(sealed=True,
-                                             already_sealed=True)
+                    "INSERT INTO spine.event_staging (tenant_id, "
+                    "card_id, literal, payload) VALUES "
+                    "(%s, %s, 'redirect.contact_attempted', %s)",
+                    (tenant_id, card_id, json.dumps({
+                        "surface": "member_web",
+                        "report_ref": str(report_id),
+                        "_actor": {"type": "system_job",
+                                   "ref": "member_web_surface"}})))
+            if already:
+                return DeflectionSealOut(sealed=True,
+                                         already_sealed=True)
     return DeflectionSealOut(sealed=True)
 
 
@@ -741,13 +806,21 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     A database fault on the seal's own connection still answers the
     deflection page: the appeal stays filed, nothing is sealed, and the
     card stays `engaged`, unsealed. That is the state of a member page
-    whose render never confirmed (ruling 246's lane), which J6's unlanded
-    pass 1c closes (door 5063's round-7 A1). The lesser case, a fault
+    whose render never confirmed (ruling 246's lane), which J6's ~~unlanded~~
+    pass 1c closes (door 5063's round-7 A1; landed, `triage/handoff.py`'s
+    `_UNRENDERED_ENGAGED`). The lesser case, a fault
     during `status` after the contest committed, answers MB-1's outage
     page, whose safety line leads, and leaves the card the same way.
     (2026-11-30, issue 1063: where her card could not be held, the seal is
     made on the emergency card her contest was born on, and a refused seal
-    is said at ERROR, never passed silently.)"""
+    is said at ERROR, never passed silently.)
+    (Issue 690: ~~the route seals that render exactly as the member page's
+    callback does~~ the seal's facts are first read without a lock, and
+    where nothing is left to write her page is sent at once. Otherwise her
+    card's row is asked for without waiting: free, the seal is written as
+    the member page's callback writes it, then her page is sent; held by
+    another session, her page is sent at once and the seal is written right
+    after it, in this request's after-response work, waiting for the row.)"""
     # `req`, not `request`: test_notice_templates.OnlyReader matches source text
     req = request
     fields = parse_qs((await req.body()).decode("utf-8", "replace"))
@@ -802,33 +875,71 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
             # her contest was born on, `appeal._born_emergency`)
             born = out.get("emergency")
             sealed_on = born["report_id"] if born else report_id
+            card = born["card_id"] if born else st.card_id
+            # (issue 690) her card's row is asked for without waiting: where
+            # another session holds it, her page is sent at once and the
+            # seal is written right after it (`_seal_after_page`)
             try:
-                _seal_deflection(tenant_id, uuid.UUID(sealed_on))
+                _seal_deflection(tenant_id, uuid.UUID(sealed_on), nowait=True)
+            except _CardHeld:
+                return HTMLResponse(page, headers=dict(_PAGE_HEADERS),
+                                    background=BackgroundTask(
+                                        _seal_after_page, tenant_id,
+                                        sealed_on, card))
             except HTTPException as exc:
-                # ~~pass   # nothing live to seal (a closed card): never
-                # false~~ (issue 1063): a closed card's emergency is born
-                # held now, so a refusal here is never passed silently. The
-                # seal stays unwritten (a false one is never written), she
-                # is still told 911, and it is said at ERROR, by status and
-                # card only, never her words or her receipt; her appeal,
-                # its hit sealed, leads the appeals read for its holder.
-                logging.getLogger(__name__).error(
-                    "receipt door: the seal was refused (%s) on card %s",
-                    exc.status_code, born["card_id"] if born else st.card_id)
+                _seal_refused(exc, card)
             except psycopg.Error as exc:
-                # the seal's own database failed (door 5063's round-7 A1): a
-                # dropped seal never costs her the guidance; logged, by class
-                # and card only, as the contest's catch above is (door
-                # 5064's round-8 A1) — never her words or her receipt
-                # (issue 1063, A-2: ~~`st.card_id`~~ the card whose seal
-                # failed: the born emergency card, where there is one)
-                logging.getLogger(__name__).warning(
-                    "receipt door: the seal failed (%s) on card %s",
-                    type(exc).__name__, born["card_id"] if born else st.card_id)
+                _seal_failed(exc, card)
         return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
     return HTMLResponse(receipt_door.render(st),
                         status_code=200 if body is not None else 422,
                         headers=dict(_PAGE_HEADERS))
+
+
+def _seal_after_page(tenant_id: str, sealed_on: str, card: str) -> None:
+    """(Issue 690.) The form's seal where her card's row was held when her
+    page was composed: run in her request's own after-response work, once
+    her page is sent, on a connection of its own (her contest has
+    committed). Its transaction begins at once and waits for the row inside
+    it, so the seal's staged moment is no later than the wait's start; the
+    same locked path as the member page's, with no bound, no retry and no
+    sleep. Nothing escapes: a refusal is said at ERROR, anything else as the
+    seal's failure at WARNING, by status or class and card only."""
+    try:
+        with _conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant_id,))
+            _seal_locked(conn, tenant_id, uuid.UUID(sealed_on))
+    except HTTPException as exc:
+        _seal_refused(exc, card)
+    except Exception as exc:  # noqa: BLE001 — after her page: said, never raised
+        _seal_failed(exc, card)
+
+
+def _seal_refused(exc: HTTPException, card) -> None:
+    # ~~pass   # nothing live to seal (a closed card): never
+    # false~~ (issue 1063): a closed card's emergency is born
+    # held now, so a refusal here is never passed silently. The
+    # seal stays unwritten (a false one is never written), she
+    # is still told 911, and it is said at ERROR, by status and
+    # card only, never her words or her receipt; her appeal,
+    # its hit sealed, leads the appeals read for its holder.
+    logging.getLogger(__name__).error(
+        "receipt door: the seal was refused (%s) on card %s",
+        exc.status_code, card)
+
+
+def _seal_failed(exc: Exception, card) -> None:
+    # the seal's own database failed (door 5063's round-7 A1): a
+    # dropped seal never costs her the guidance; logged, by class
+    # and card only, as the contest's catch above is (door
+    # 5064's round-8 A1) — never her words or her receipt
+    # (issue 1063, A-2: ~~`st.card_id`~~ the card whose seal
+    # failed: the born emergency card, where there is one)
+    logging.getLogger(__name__).warning(
+        "receipt door: the seal failed (%s) on card %s",
+        type(exc).__name__, card)
 
 
 @app.get("/api/console/queue", response_model=QueuePage,
