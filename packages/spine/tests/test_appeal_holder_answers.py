@@ -624,7 +624,9 @@ class Contested(_Campus):
         her ride-back No). Every literal the census finds
         a production site sealing as human is in one of the two sets (its
         tooth two), so this is every kind. FIXTURE: each act staged on her
-        card in a seat's name, unfolded; the routing is the public entry."""
+        card in a seat's name, unfolded (`appeal.answered` by the seat's
+        answer route to her earlier contest, since #696); the routing is the
+        public entry."""
         from packages.spine.store.fold import HUMAN_ACT_LITERALS
         from packages.spine.tests import test_human_act_actor as census
         classified = HUMAN_ACT_LITERALS | census.MIXED_ACTOR_LITERALS
@@ -658,9 +660,27 @@ class Contested(_Campus):
         for literal in kinds:
             with self.subTest(literal=literal):
                 mine = self._report(f"c10-{literal}")
-                self._stage_act(mine["card_id"], literal,
-                                census._HUMAN_ACT_PAYLOADS.get(literal, {}),
-                                {"type": "human", "ref": OPS})
+                if literal == "appeal.answered":
+                    # (#696: ~~staged alone~~: an `appeal.answered` commits
+                    # only with the answered appeal it names, so it is staged
+                    # as the product stages it: her first contest, held by
+                    # the seat, answered through the seat's route, the row
+                    # and its act in one transaction; her contest below is
+                    # her second, an appeal of its own)
+                    first = self._contest(mine, "The first look was wrong.")
+                    self.assertEqual(self._row(first["appeal_id"])[1], OPS,
+                                     "fixture: her first contest not held")
+                    self.assertEqual(
+                        self._answer(OPS, first["appeal_id"]).status_code,
+                        200, "fixture: her first contest not answered")
+                    self.assertEqual(
+                        len(self._staged(first["appeal_id"], literal)), 1,
+                        "fixture: no sealed answer staged")
+                else:
+                    self._stage_act(
+                        mine["card_id"], literal,
+                        census._HUMAN_ACT_PAYLOADS.get(literal, {}),
+                        {"type": "human", "ref": OPS})
                 contest = self._contest(mine)
                 self.assertEqual(self._row(contest["appeal_id"])[1], OKAFOR,
                                  f"a seat's {literal} on her card did not "
