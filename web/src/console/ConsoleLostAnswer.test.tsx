@@ -321,8 +321,9 @@ type Box = HTMLInputElement | HTMLSelectElement
 const box = (c: HTMLElement, id: string) => c.querySelector(`[id="${id}"]`) as Box | null
 const set = (el: Box, value: string) => { fireEvent.change(el, { target: { value } }) }
 
+/** Long enough for any hold to have committed, measured off the drawn clock. */
 function outlast(ms: number) {
-  return new Promise((r) => setTimeout(r, 2 * ms))
+  return new Promise((r) => setTimeout(r, ms === FREEZE_HOLD_MS ? 2 * FREEZE_HOLD_MS : 2 * HOLD_MS))
 }
 
 // ── the forms: every act form the world mounts, each a decided row ──────
@@ -875,7 +876,7 @@ describe('issue 941 — F10: the not-known mark is set before the in-flight mark
       seen.observe(c, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] })
       await act(async () => { w.held[0].settle('drop') })
       await waitFor(() => expect(said(f.scope(c))[0]).toBe(NK1))
-      await act(async () => { await outlast(10) })
+      await act(async () => { await outlast(HOLD_MS) })
       seen.disconnect()
       expect(armed, `${f.name}: armed between the in-flight mark and the not-known mark`).toEqual([])
     }, 30000)
