@@ -454,6 +454,14 @@ class TheRoleCannotAnswerHer(_Seal):
             self._refused(lambda: self._write(
                 self.conn, aid, acts=[act(aid, None)]), aid)
             self._untouched(aid)
+        # (round two, on main 015b92fd: a guard that judged only an appeal
+        # with a card passed every row above, since each of them stages an
+        # act and the act's own guard refused it; this is the floors' leg's
+        # own write, the row of an appeal with no card answered alone)
+        with self.subTest(differs="her appeal has no card, and no act"):
+            aid, _ = self._appeal("b-no-card-bare", card=False)
+            self._refused(lambda: self._write(self.conn, aid, acts=[]), aid)
+            self._untouched(aid)
         self._untouched(other)
         with self.subTest(differs="nothing: the lawful row"):
             aid, card = self._appeal("b-lawful")
