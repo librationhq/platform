@@ -103,7 +103,14 @@ GLOBALS = {
            # same class as send_policy and provider_health. No tenant rows,
            # no person data, ever: a provider name, a vendor model id, a
            # version label, a price and a cite.
-           "spine.ai_model_routing", "spine.ai_model_prices"}
+           "spine.ai_model_routing", "spine.ai_model_prices",
+           # ai_monthly_usage (0153, issue #463): shared UTC-month platform
+           # token totals per (utc_month, provider, model_id) so spine_app
+           # (NOSUPERUSER NOBYPASSRLS) can evaluate the shared spend breaker
+           # without SECURITY DEFINER or cross-tenant row reads. No tenant_id,
+           # no report/card ids, no person data — same platform-breaker class
+           # as provider_health (0066, Q-14).
+           "spine.ai_monthly_usage"}
 #: `spine.send_freeze_episodes` (0083) is NOT here, and the Q-25 door is why:
 #: the table carries a tenant_id, so exempting it from RLS to make the
 #: GLOBAL half readable would have unpoliced every campus's half too. It is

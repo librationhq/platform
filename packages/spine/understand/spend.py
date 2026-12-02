@@ -83,6 +83,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import math
 
 
@@ -105,12 +106,24 @@ def _month_window(now: datetime) -> tuple[datetime, datetime]:
     return start, nxt
 
 
-def _ceiling(conn) -> tuple[float, float, float] | None:
-    """The ratified ceiling and its seeded price basis, as
+def _parse_policy_decimal(raw: object, field: str) -> Decimal:
+    if raw is None or isinstance(raw, bool):
+        raise ValueError(f"ai_spend_ceiling.{field} must be finite and non-negative")
+    try:
+        value = Decimal(str(raw))
+    except (InvalidOperation, ValueError, TypeError) as exc:
+        raise ValueError(f"ai_spend_ceiling.{field} must be finite and non-negative") from exc
+    if not value.is_finite() or value < 0:
+        raise ValueError("ai_spend_ceiling policy values must be finite and non-negative")
+    return value
+
+
+def _ceiling(conn) -> tuple[Decimal, Decimal, Decimal] | None:
+    """The ratified ceiling and its seeded price basis, as exact Decimals
     `(usd_month, usd_per_mtok_in, usd_per_mtok_out)` — or `None` when no
     `ai_spend_ceiling` row exists. The `send_policy_value_is_typed`
-    constraint (0080) has already guaranteed all three keys are present
-    and numeric on any row that exists, so the cast is total."""
+    constraint (0080) guarantees all three keys are present and numeric on
+    any row that exists; parsing with Decimal avoids IEEE-754 boundary drift."""
     with conn.cursor() as cur:
         cur.execute(
             "SELECT value->>'usd_month', value->>'usd_per_mtok_in', "
@@ -119,10 +132,11 @@ def _ceiling(conn) -> tuple[float, float, float] | None:
         row = cur.fetchone()
     if row is None:
         return None
-    values = (float(row[0]), float(row[1]), float(row[2]))
-    if not all(math.isfinite(v) and v >= 0.0 for v in values):
-        raise ValueError("ai_spend_ceiling policy values must be finite and non-negative")
-    return values
+    return (
+        _parse_policy_decimal(row[0], "usd_month"),
+        _parse_policy_decimal(row[1], "usd_per_mtok_in"),
+        _parse_policy_decimal(row[2], "usd_per_mtok_out"),
+    )
 
 
 _PRICED_RUNS = """SELECT a.tenant_id,
@@ -139,6 +153,20 @@ _PRICED_RUNS = """SELECT a.tenant_id,
     WHERE a.created_at >= %s AND a.created_at < %s"""
 
 
+_SHARED_PRICED_USAGE = """SELECT
+        coalesce(u.tokens_in, 0) / 1e6 * coalesce(p.usd_per_mtok_in, %s::numeric)
+      + coalesce(u.tokens_out, 0) / 1e6 * coalesce(p.usd_per_mtok_out, %s::numeric) AS usd
+    FROM spine.ai_monthly_usage u
+    LEFT JOIN LATERAL (
+        SELECT usd_per_mtok_in, usd_per_mtok_out
+        FROM spine.ai_model_prices
+        WHERE authority = 'FOUNDER_RATIFIED' AND u.provider IS NOT NULL
+          AND provider = u.provider AND model_id = u.model_id
+        ORDER BY ratified_at DESC, price_id DESC LIMIT 1
+    ) p ON true
+    WHERE u.utc_month = %s"""
+
+
 class SpendScopeUnavailable(RuntimeError):
     """The connection's row-level scope cannot witness a platform ceiling."""
 
@@ -150,7 +178,7 @@ class MonthSpend:
 
 
 def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
-                  rate_in: float, rate_out: float) -> float:
+                  rate_in: Decimal | float, rate_out: Decimal | float) -> float:
     """`tenant_id`'s spend in `[start, nxt)`, priced PER ROW (D-094, 0105):
     a run whose `provider` is set and whose `(provider, model_id)` carries a
     FOUNDER_RATIFIED `ai_model_prices` row (latest `ratified_at` wins, id as
@@ -192,22 +220,27 @@ def month_spend(conn, *, tenant_id: str,
                 now: datetime | None = None) -> MonthSpend | None:
     """Campus subtotal and shared U-pipeline breaker state from one read.
 
-    The operator sees only the campus amount and a coarse shared state.
-    If row security hides rows from the connection, the shared state is
-    unknown. No cross-tenant amount or run provenance leaves this query.
+    Reads the caller's campus subtotal from RLS-scoped `spine.ai_runs` and
+    evaluates the shared UTC-month ceiling boolean against the tenant-free
+    global rollup `spine.ai_monthly_usage` (0153), so `spine_app`
+    (NOSUPERUSER NOBYPASSRLS) can enforce the platform breaker without
+    SECURITY DEFINER and without exposing cross-tenant rows or totals.
     """
     start, end = _month_window(_resolve_now(now))
+    utc_month = start.strftime("%Y-%m")
     ceiling = _ceiling(conn)
     if ceiling is None:
         return None
     ceiling_usd, rate_in, rate_out = ceiling
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT coalesce(sum(usd) FILTER (WHERE tenant_id = %s), 0), "
-            "CASE WHEN row_security_active('spine.ai_runs'::regclass) "
-            "THEN NULL ELSE coalesce(sum(usd), 0) >= %s::numeric END "
-            "FROM (" + _PRICED_RUNS + ") priced",
-            (tenant_id, ceiling_usd, rate_in, rate_out, start, end),
+            "SELECT "
+            "(SELECT coalesce(sum(usd), 0) FROM (" + _PRICED_RUNS +
+            " AND a.tenant_id = %s) campus), "
+            "(SELECT coalesce(sum(usd), 0) >= %s::numeric FROM (" +
+            _SHARED_PRICED_USAGE + ") shared)",
+            (rate_in, rate_out, start, end, tenant_id,
+             ceiling_usd, rate_in, rate_out, utc_month),
         )
         row = cur.fetchone()
     if row is None:

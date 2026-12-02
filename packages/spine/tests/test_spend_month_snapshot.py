@@ -1,4 +1,6 @@
 """Fictional UTC month and shared spend breaker witnesses without a database listener."""
+from __future__ import annotations
+
 from contextlib import nullcontext
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -19,6 +21,7 @@ class _Ledger:
         self.full_visibility = full_visibility
         self.spend_result = spend_result
         self.windows = []
+        self.last_params = None
 
     def cursor(self):
         return nullcontext(self)
@@ -30,15 +33,21 @@ class _Ledger:
         if ("FROM spine.ai_runs a" not in sql or
                 "a.created_at >= %s AND a.created_at < %s" not in sql):
             raise AssertionError("Expected a half-open month spend query")
+        self.last_params = params
         if self.spend_result is not ...:
             self.result = self.spend_result
             return
-        if "row_security_active" in sql:
-            tenant, ceiling, _, _, start, end = params
+        if "FROM spine.ai_monthly_usage u" in sql:
+            if "a.tenant_id = %s" not in sql:
+                raise AssertionError("Expected campus subquery to scope by tenant_id")
+            rate_in, rate_out, start, end, tenant, ceiling, _, _, utc_month = params
+            if utc_month != start.strftime("%Y-%m"):
+                raise AssertionError(f"UTC month mismatch: {utc_month} != {start:%Y-%m}")
             self.windows.append((tenant, start, end))
             local = sum(amount for who, at, amount in self.rows
                         if who == tenant and start <= at < end)
-            total = sum(amount for _, at, amount in self.rows if start <= at < end)
+            total = sum(amount for _, at, amount in self.rows
+                        if at.astimezone(timezone.utc).strftime("%Y-%m") == utc_month)
             self.result = (local, total >= ceiling if self.full_visibility else None)
         else:
             if "a.tenant_id = %s" not in sql:
@@ -173,12 +182,34 @@ class SpendMonthSnapshotTest(unittest.TestCase):
                 with self.assertRaises(spend.SpendScopeUnavailable):
                     spend.spend_this_month_usd(ledger, tenant_id=TENANT, now=now)
 
-        for bad_policy in (("-1", "3.0", "15.0"), ("NaN", "3.0", "15.0"),
-                           ("200", "Infinity", "15.0")):
+        for bad_policy in (
+            ("-1", "3.0", "15.0"),
+            ("NaN", "3.0", "15.0"),
+            ("200", "Infinity", "15.0"),
+            (None, "3.0", "15.0"),
+            ("200", None, "15.0"),
+            ("200", "3.0", None),
+            (True, "3.0", "15.0"),
+            ("not-a-number", "3.0", "15.0"),
+        ):
             ledger = _Ledger(policy=bad_policy)
             with self.subTest(bad_policy=bad_policy):
                 with self.assertRaises(ValueError):
                     spend.spend_ceiling_reached(ledger, tenant_id=TENANT, now=now)
+
+    def test_policy_values_parse_as_exact_decimals_without_float_drift(self):
+        now = datetime(2026, 11, 15, tzinfo=timezone.utc)
+        ledger = _Ledger(
+            [(TENANT, now, Decimal("0.3"))],
+            policy=("0.3", "0.1", "0.2"),
+        )
+        self.assertTrue(spend.spend_ceiling_reached(ledger, tenant_id=TENANT, now=now))
+        rate_in, rate_out, _, _, _, ceiling, _, _, _ = ledger.last_params
+        self.assertEqual((ceiling, rate_in, rate_out),
+                         (Decimal("0.3"), Decimal("0.1"), Decimal("0.2")))
+        self.assertIsInstance(ceiling, Decimal)
+        self.assertIsInstance(rate_in, Decimal)
+        self.assertIsInstance(rate_out, Decimal)
 
 
 if __name__ == "__main__":
