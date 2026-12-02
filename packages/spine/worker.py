@@ -2225,9 +2225,22 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # beat reports them as one organ (`page_delivery.merge_passes`).
     from packages.spine import page_delivery  # ponytail: local; the import block is a hot file
 
+    # ONE FINDING PER ROUND (#946; the founder's answer R4 A): one judgment
+    # for the whole beat, handed to every call of page delivery in it, on
+    # the handed budget's clock (else the process's) and the worker's stop.
+    # Made inside the organ, so a fault in making it is the organ's error,
+    # never the beat's; kept by nothing past this beat.
+    judgment = []
+
     def deliver_pages():
+        if not judgment:
+            judgment.append(page_delivery.Judgment(
+                clock=(send_budget.clock if send_budget is not None
+                       else time.monotonic),
+                stop=_stop_requested))
         return page_delivery.beat(conn, tenant_id=tenant_id,
-                                  wire=sms_adapter, now=now)
+                                  wire=sms_adapter, now=now,
+                                  judgment=judgment[0])
     organ("page_delivery", deliver_pages, merge=page_delivery.merge_passes)
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,

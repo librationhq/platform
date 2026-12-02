@@ -146,13 +146,15 @@ class AStreamOfApprovals(_Campus):
 
 
 class PagesTheWireCannotReach(_Campus):
-    @unittest.expectedFailure
     def test_A2_owed_pages_the_wire_cannot_reach_cost_a_beat_a_BOUNDED_wait(self):
-        """EXPECTED_FAILURE: #946, page delivery, which the budget does not hold, tries the wire once for every owed page in each of its two passes, so with the wire black-holed a beat waits out the connect deadline twice for every owed page, and the residents' sends, the human clocks and a stop all wait behind it
-        EXPECTED_FAILURE_PATH: packages/spine/page_delivery.py
-        EXPECTED_FAILURE_PATH: packages/spine/worker.py
+        """#946, cured by #1530 (a down provider bounds the on-call's page tries: one finding per round). Page
+        delivery, which the budget does not hold, tried the wire once for every owed page in each of its two
+        passes, so with the wire black-holed a beat waited out the connect deadline twice for every owed page, and
+        the residents' sends, the human clocks and a stop all waited behind it. The test now holds the cure: on a
+        black-holed wire one beat waits out the connect deadline at most once per pass for owed pages, and no
+        owed page gets an attempt row.
 
-        OPEN: the condition is a wire whose connect black-holes (macOS's held, never-listening port, which the
+        Was OPEN: the condition is a wire whose connect black-holes (macOS's held, never-listening port, which the
         change's own F16 witness uses as "nothing listens"; a real provider's outage at #550); on Linux a refused
         connect costs nothing. Four pages are owed and the wire's every connect waits out the product's 5 s connect
         deadline (on the budget's virtual clock), writing nothing. The notice drive keeps its own rule: once the
@@ -160,7 +162,7 @@ class PagesTheWireCannotReach(_Campus):
         delivery keeps a bound of the same kind, at most one connect deadline per pass on a wire it has found
         unreachable. Run undecorated on a42e916f: eight tries in one beat (two passes of four), the resident's
         first try 20 s after the beat began on the virtual clock, behind four page tries that could not leave;
-        every page created while the wire is down stays owed and adds two more waits to every later beat."""
+        every page created while the wire was down stayed owed and added two more waits to every later beat."""
         clock = VirtualClock()
         wire = BlackHole(clock)
         pages = [wc.breach_page(self.conn) for _ in range(4)]
