@@ -471,6 +471,14 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
     card's `stale_pending` clears ONLY when its last open task closes —
     two open clocks are two debts, and paying one does not pay the other.
 
+    (Issue 844, third round.) An answer to a last-inch refusal's follow-up
+    answers only what OPENED it: in this same transaction, after the task
+    row and BEFORE the advisory lock below, `restore_reach.reopen_riders`
+    locks the card and opens one new follow-up for every refused notice
+    that rode the answered one, so the clear below sees it open and a close
+    in the same breath is held. It catches nothing: if it fails, the answer
+    is not written. Every other kind's answer is as before.
+
     **UNDER A RACE, TOO (issue #1095).** After the task row is answered,
     and before the clearing statement, two locks, in this order:
       1. a transaction-scoped advisory lock on the campus and the card, so
@@ -490,10 +498,56 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
     The clearing statement decides; the locking read's own answer does not.
     Nothing is locked before the task row is answered, and a repeat or
     unknown answer takes no lock (the refusal comes first). On a card with
-    another open clock the answer locks nothing of the card's, as before.
+    another open clock an answer of any other kind locks nothing of the
+    card's, as before; an answer to a refusal's follow-up has locked it in
+    its reopen (issue 844).
     The limit: a reporter's later No (card first, then its clock) beside a
     seat answering the card's ONLY open `ride_back_negatives` clock can
     still deadlock, as it could before (issue #1126).
+
+    **READ COMMITTED, SET HERE (issue 844, round four).** The first
+    statement sets the transaction READ COMMITTED, as `_tell_refusal`,
+    `open_restore_reach_tasks` and `resolve_restore_reach_task` do: each
+    statement after a wait must read what committed during it (the reopen's
+    rider read after the card lock, the clearing statement after either
+    lock). A caller whose connection runs REPEATABLE READ is answered at
+    READ COMMITTED; a caller whose REPEATABLE READ snapshot is already taken
+    is refused by PostgreSQL ("SET TRANSACTION ISOLATION LEVEL must be
+    called before any query") and nothing is written.
+
+    **THE LOCK ORDER OF EVERY FUNCTION THAT TOUCHES A CARD AND ITS CLOCKS**
+    (each lock held to its transaction's end):
+      - this answer, of any kind but a refusal's follow-up: the task row;
+        the advisory lock on (campus, card); the card, only when no other
+        open clock is visible (the locking read, the clearing statement);
+      - this answer to a refusal's follow-up (`restore_reach.REFUSED_KIND`):
+        the task row; the card, always (`reopen_riders`); the advisory lock;
+        then the same two statements, on a card it already holds;
+      - `open_task`, and the sweep's `_open`: the new clock's place in the
+        unique index of open clocks (it waits on an answer in flight to the
+        same kind on the same card), then the card (the flag's UPDATE);
+      - `ride_back.answer` (a reporter's later No): the card (`FOR
+        UPDATE`), its ask, then `open_task`;
+      - `living_audience._observe`: the card, then its notice
+        (`lock_notice_parent`, under a 250 ms lock timeout: it yields), then
+        `open_task`;
+      - `restore_reach._tell_refusal` (the sweep's refusal): the card, then
+        its notice, then the notice's salt row; it reads the open follow-up
+        with no row lock, and only when none is open opens one
+        (`_open_follow_up`: `open_task`).
+    Why no cycle closes among them: no act waits on a refusal's open
+    follow-up row (the sweep reads it plainly and rides it). An answer waits
+    on the card either in the reopen, holding no advisory lock, or in the
+    locking read and the clearing statement, only when no other open clock
+    is visible: never while a refusal's answer is in flight on that card,
+    whose task is still visible open. An opener waits on an answer's task
+    row only for its own kind, and only the reporter's No holds the card
+    while it does (issue #1126's limit, above). The reopen's card lock goes
+    BEFORE the advisory lock because, after it, a cycle closes: the No holds
+    the card and waits on a seat's answer to the card's open
+    `ride_back_negatives` clock, that answer waits on the advisory lock,
+    and the refusal's answer holds the advisory lock and waits on the card
+    (`test_last_inch_refused_lock_order`, R4).
     """
     if not has_visible_character(actor_ref):
         raise ValueError(
@@ -506,13 +560,14 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
             "how silence wins twice")
     with conn.transaction():
         with conn.cursor() as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "UPDATE spine.escalation_tasks SET resolved_at = now(), "
                 "resolved_by = %s, resolution_note = %s "
                 "WHERE tenant_id = %s AND task_id = %s "
                 "  AND resolved_at IS NULL "
-                "RETURNING card_id",
+                "RETURNING card_id, kind",
                 (actor_ref, reason, tenant_id, task_id))
             row = cur.fetchone()
             if row is None:
@@ -520,7 +575,15 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
                     f"no OPEN escalation task {task_id!r} in this campus — "
                     "it may be already answered, or not exist. Nothing was "
                     "written")
-            card_id = row[0]
+            card_id, kind = row
+            # issue 844: a function-level import, because restore_reach
+            # imports this module at its top. The reopen locks the card
+            # BEFORE the advisory lock: the lock order above says why.
+            from packages.spine.notify import restore_reach
+            if kind == restore_reach.REFUSED_KIND and card_id is not None:
+                restore_reach.reopen_riders(cur, tenant_id=tenant_id,
+                                            task_id=task_id,
+                                            card_id=str(card_id))
             if card_id is not None:
                 cur.execute(
                     "SELECT pg_advisory_xact_lock(hashtextextended("

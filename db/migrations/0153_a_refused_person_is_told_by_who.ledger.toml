@@ -1,0 +1,10 @@
+# Issue 844, third round: a refused person is told by who. 0153 adds
+# spine.last_inch_refusal_salts (one random salt per notice the last-inch
+# sweep refused, the key of the commitments its seals carry), its row guard
+# and its TRUNCATE guard (two ENABLE ALWAYS triggers, 0152's
+# a_last_inch_holding_is_kept pair as precedent) and its row-level security
+# (one ENABLE). It removes, replaces and gives no privilege on anything, so it
+# declares no weakening and no widening.
+weakenings = []
+always_triggers = 2
+enable_rls = 1

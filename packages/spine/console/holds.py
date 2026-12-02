@@ -95,6 +95,8 @@ from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.correction import RETURN_HOLDS, correction_holds
 from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
+from packages.spine.notify.owed import resolve_holder
+from packages.spine.notify.restore_reach import REFUSED_KIND
 from packages.spine.ride_back import holds_rows
 from packages.spine.route.apply import waiting_alarm_holds
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT, OVERLAY_LIVE
@@ -152,6 +154,21 @@ class NoticeHold(BaseModel):
     state: str
 
 
+class RefusedNotice(BaseModel):
+    """One notice sealed against a `last_inch_refused` follow-up (issue
+    844): the last-inch sweep could not read or classify its people. Ids, a
+    machine word and a count; never a person."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    notice_id: str
+    #: `notify/restore_reach.py::REFUSAL_CODES`, raw.
+    code: str
+    #: The largest count of people refused sealed for this notice and code;
+    #: None for an unreadable signed audience, which names nobody.
+    people: int | None
+
+
 class TaskHold(BaseModel):
     """One OPEN escalation on this card — floor 4's quiet veto, which
     `stale_blocks_terminals` (0115) enforces at the store."""
@@ -163,6 +180,14 @@ class TaskHold(BaseModel):
     #: registries, so raw is its lawful rendering and no map entry is owed.
     kind: str
     opened_at: datetime
+    #: Issue 844, for a `last_inch_refused` follow-up only (empty or null
+    #: for every other kind): each notice sealed against it, oldest seal
+    #: first, read from the seals; and the seat that holds it NOW,
+    #: `owed.resolve_holder` for the notice whose seal opened it, resolved
+    #: at this read.
+    refused: list[RefusedNotice] = []
+    holder: str | None = None
+    basis: str | None = None
 
 
 class CorrectionHold(BaseModel):
@@ -354,6 +379,23 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             "ORDER BY opened_at", (tenant_id, wanted))
         open_tasks = [TaskHold(task_id=str(t), kind=k, opened_at=o)
                       for t, k, o in cur.fetchall()]
+        for task in open_tasks:
+            if task.kind != REFUSED_KIND:
+                continue
+            cur.execute(
+                "SELECT payload->>'notice_id', payload->>'code', "
+                "  max((payload->>'people')::bigint), min(staging_seq) "
+                "FROM spine.event_staging WHERE tenant_id = %s "
+                "AND card_id = %s AND literal = 'report.stale_escalated' "
+                "AND payload->>'kind' = %s AND payload->>'task_id' = %s "
+                "GROUP BY 1, 2 ORDER BY 4",
+                (tenant_id, wanted, REFUSED_KIND, task.task_id))
+            sealed = cur.fetchall()
+            task.refused = [RefusedNotice(notice_id=n, code=c, people=p)
+                            for n, c, p, _seq in sealed]
+            if sealed:
+                task.holder, task.basis = resolve_holder(
+                    cur, tenant_id=tenant_id, notice_id=sealed[0][0])
         waits = [RestHold(**w) for w in rest_holds(
             cur, tenant_id=tenant_id, card_id=wanted)]
         asks = [RideBackHold(**a) for a in holds_rows(cur, tenant_id,

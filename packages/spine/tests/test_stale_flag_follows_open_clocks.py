@@ -367,6 +367,38 @@ class StaleFlagFollowsOpenClocks(la._Campus, unittest.TestCase):
             ).fetchone()[0]))
         return card, asks[1]
 
+    def _refused_in(self, card, owner=loop.SEAT):
+        """A notice on `card` whose signed audience the last-inch sweep
+        cannot read (an approval naming no readable snapshot), ended by
+        rows on an audience slot of its own, as
+        `test_last_inch_refused.py` builds its arm (a): the next beat's
+        sweep tells it on a `last_inch_refused` follow-up (issue 844)."""
+        idx = self.conn.execute(
+            "SELECT coalesce(max(audience_idx) + 1, 0) FROM spine.audiences "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (CAMPUS, card)).fetchone()[0]
+        self.conn.execute(
+            "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, "
+            "status) VALUES (%s,%s,%s,'unserved')", (CAMPUS, card, idx))
+        approval = str(self.conn.execute(
+            "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
+            "reason, rendering_hash, artifact) VALUES (%s,%s,%s,"
+            "'the outage affects the hall',%s,%s::jsonb) "
+            "RETURNING approval_id",
+            (CAMPUS, card, loop.SEAT, b"\x00",
+             json.dumps({"snapshot_id": "stale-flag-not-a-snapshot"}))
+        ).fetchone()[0])
+        notice = str(self.conn.execute(
+            "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+            "state, owner_ref, approval_id, expiry, harm_correction) VALUES "
+            "(%s,%s,%s,'dispatch_expired',%s,%s,clock_timestamp(),false) "
+            "RETURNING notice_id", (CAMPUS, card, idx, owner, approval)
+        ).fetchone()[0])
+        self.conn.execute(
+            "UPDATE spine.audiences SET status = 'served' WHERE tenant_id = "
+            "%s AND card_id = %s AND audience_idx = %s", (CAMPUS, card, idx))
+        return notice
+
     # ── the acts, through their public entries ───────────────────────────
     def _seat(self, handle):
         if handle not in self.sessions:
@@ -567,7 +599,15 @@ class StaleFlagFollowsOpenClocks(la._Campus, unittest.TestCase):
             self.__class__._living_used += 1
             return self._living_card(place), None
 
+        def refused():
+            # issue 844: the sweep's one writer of a refusal's follow-up
+            card = self._card("received", report=True)
+            self._refused_in(card)
+            return card, None
+
         return {
+            ("packages/spine/notify/restore_reach.py", "_open_follow_up"):
+                (refused, sweep_drive, {}, "last_inch_refused"),
             ("packages/spine/escalation.py", "_open"):
                 (sweep, sweep_drive, {}, "card_waiting_received"),
             ("packages/spine/ride_back.py", "answer"):
