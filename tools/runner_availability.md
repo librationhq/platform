@@ -69,10 +69,42 @@ must come from the same collection, at or after the deadline and no later than t
 GitHub can report an online and idle runner even while no job is assigned. The diagnostic reports that
 state without attributing a cause. [GitHub routing rules](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#routing-precedence-for-self-hosted-runners)
 
+## Collect one observation
+
+Run the operator collector from a separately trusted checkout, on a machine independent of the
+trial Mac. It needs a previously approved policy with the actual group and runner IDs. Select
+the run and attempt independently. The collector makes the exact-attempt jobs GET and the
+latest-run GET in that order using an authorized wrapper with repository **Actions (read)**.
+If an existing wrapper already has organization **Self-hosted runners (read)** for the selected
+group, add `--inventory-app "$inventory_app"` to read that group first. Without this option
+the collector makes zero organization requests. Denial, stale inventory or a different runner
+produces `inventory: null`. The queue can still establish that no assignment was observed.
+[Sourced fields and GitHub endpoints](#policy-and-collection)
+
+```sh
+set -eu
+umask 077
+python3 -I tools/runner_availability_collect.py --gh-app "$repo_app" \
+  --policy "$policy" --run-id "$run_id" --attempt "$attempt" > "$out/sample.pending"
+mv "$out/sample.pending" "$out/sample.json"
+evaluated_at=$(jq -er .evaluated_at "$out/sample.json")
+python3 -I tools/runner_availability.py --policy "$policy" --run-id "$run_id" \
+  --attempt "$attempt" --evaluated-at "$evaluated_at" "$out/sample.json"
+```
+
+Use a fresh private output directory per observation. The collector validates the supplied policy,
+uses the GitHub response Dates and records the observer's UTC time after the final read. Both
+queue responses must be ordered and at most sixty seconds old. A successful export exits zero;
+an unverifiable queue exits two with an empty standard output. The separate reader emits the
+diagnostic on exit one. Job steps, logs, actor details, credentials and candidate code are outside
+the sample. The approved wrappers belong only to the trusted collector. The collector has no
+polling, notification or deduplication state. Actual timing and delivery need the trials below.
+
 ## Reproduce and qualify
 
 ```sh
 python3.14 tools/runner_availability_test.py -v
+python3.14 tools/runner_availability_collect_test.py -v
 ```
 
 The tests use fictional data through the public command. Before using it for delivery, independently
