@@ -804,7 +804,9 @@ describe('a retired page is told as retired, and waits for nobody', () => {
     // the quiet re-read after the refusal
     await waitFor(() => expect(gets()).toHaveLength(before + 1),
                   { timeout: HOLD_MS * 4 })
-    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
+    // settle: one drawn clock's wait, so a re-read the act should not make
+    // would have been made and answered
+    await new Promise((r) => setTimeout(r, HOLD_MS))
     expect(words(container.querySelector('.escact .refused'))).toBe(said)
     expect(container.textContent).toContain('Hold to acknowledge the page')
   })
@@ -895,7 +897,9 @@ describe('a retired page is told as retired, and waits for nobody', () => {
     fireEvent.pointerDown(btn)
     await waitFor(() => expect(words(container.querySelector('.escact .refused')))
       .toBe(ended.detail), { timeout: HOLD_MS * 4 })
-    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
+    // settle: one drawn clock's wait, so a re-read the act should not make
+    // would have been made and answered
+    await new Promise((r) => setTimeout(r, HOLD_MS))
     expect(asked).toHaveBeenCalledTimes(1)
     expect(posts(calls)).toHaveLength(1)
     expect(calls.filter((c) => !c.init || c.init.method !== 'POST'))
