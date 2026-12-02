@@ -251,15 +251,9 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 96,
+            len(self.surfaces), 95,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (95→96 on 2026-12-02, for "
-            "issue #463's 0153_shared_ai_monthly_usage_rollup: "
-            "spine.ai_monthly_usage, global tenant-free UTC-month token "
-            "rollup per (utc_month, provider, model_id) for the shared spend "
-            "breaker under spine_app; no tenant_id, no person data, no grant "
-            "to any matrix role — 0153 writes no GRANT, and spine_app's "
-            "reach rides 0116's DEFAULT PRIVILEGES. Before: 94→95 on 2026-12-01, measured "
+            "view entered or left the system. (94→95 on 2026-12-01, measured "
             "on the merge of main 2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: "
             "spine.last_inch_holders, which seat holds a last-inch "

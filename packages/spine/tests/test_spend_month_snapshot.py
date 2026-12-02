@@ -1,4 +1,4 @@
-"""Fictional UTC month and shared spend breaker witnesses without a database listener."""
+"""Fictional per-campus UTC month spend breaker witnesses without a database listener."""
 from __future__ import annotations
 
 from contextlib import nullcontext
@@ -11,14 +11,17 @@ from packages.spine.understand import contracts, pipeline, spend
 
 
 TENANT = "00000000-0000-4000-8000-000000000013"
+OTHER_TENANT = "00000000-0000-4000-8000-000000000014"
 
 
 class _Ledger:
     def __init__(self, rows=(), *, policy=("200", "3.0", "15.0"),
-                 full_visibility=True, spend_result=...):
+                 session_tenant=TENANT, session_error: Exception | None = None,
+                 spend_result=...):
         self.rows = rows
         self.policy = policy
-        self.full_visibility = full_visibility
+        self.session_tenant = session_tenant
+        self.session_error = session_error
         self.spend_result = spend_result
         self.windows = []
         self.last_params = None
@@ -27,37 +30,32 @@ class _Ledger:
         return nullcontext(self)
 
     def execute(self, sql, params=()):
+        if "SELECT spine.current_tenant()" in sql:
+            if self.session_error is not None:
+                raise self.session_error
+            self.result = (self.session_tenant,)
+            return
         if "FROM spine.send_policy" in sql:
             self.result = self.policy
             return
         if ("FROM spine.ai_runs a" not in sql or
-                "a.created_at >= %s AND a.created_at < %s" not in sql):
-            raise AssertionError("Expected a half-open month spend query")
+                "a.created_at >= %s AND a.created_at < %s" not in sql or
+                "a.tenant_id = %s" not in sql):
+            raise AssertionError("Expected a tenant-scoped half-open month spend query")
+        if "ai_monthly_usage" in sql:
+            raise AssertionError("Option B per-campus reader must never query ai_monthly_usage")
         self.last_params = params
         if self.spend_result is not ...:
             self.result = self.spend_result
             return
-        if "FROM spine.ai_monthly_usage u" in sql:
-            if "a.tenant_id = %s" not in sql:
-                raise AssertionError("Expected campus subquery to scope by tenant_id")
-            if "pg_catalog.row_security_active('spine.ai_monthly_usage'::regclass)" not in sql:
-                raise AssertionError("Expected fail-closed row_security_active guard in SQL")
-            rate_in, rate_out, start, end, tenant, ceiling, _, _, utc_month = params
-            if utc_month != f"{start.year:04d}-{start.month:02d}":
-                raise AssertionError(f"UTC month mismatch: {utc_month}")
-            self.windows.append((tenant, start, end))
-            local = sum(amount for who, at, amount in self.rows
-                        if who == tenant and start <= at < end)
-            total = sum(amount for _, at, amount in self.rows
-                        if (lambda u: f"{u.year:04d}-{u.month:02d}")(at.astimezone(timezone.utc)) == utc_month)
-            self.result = (local, total >= ceiling if self.full_visibility else None)
-        else:
-            if "a.tenant_id = %s" not in sql:
-                raise AssertionError("Expected an explicitly scoped campus read")
-            _, _, start, end, tenant = params
-            self.windows.append((tenant, start, end))
-            self.result = (sum(amount for who, at, amount in self.rows
-                               if who == tenant and start <= at < end),)
+        _, _, start, end, tenant = params
+        self.windows.append((tenant, start, end))
+        matching = [amount for who, at, amount in self.rows
+                    if who == tenant and start <= at < end]
+        if any(amount < 0 for amount in matching):
+            self.result = (None,)
+            return
+        self.result = (sum(matching, Decimal("0")),)
 
     def fetchone(self):
         return self.result
@@ -69,7 +67,7 @@ class SpendMonthSnapshotTest(unittest.TestCase):
         ledger = _Ledger([
             (TENANT, month_end - timedelta(microseconds=1), Decimal("200")),
             (TENANT, month_end, Decimal("7")),
-            ("fictional-other-campus", month_end, Decimal("3")),
+            (OTHER_TENANT, month_end, Decimal("3")),
         ])
         local = timezone(timedelta(hours=5, minutes=30))
         before = (month_end - timedelta(microseconds=1)).astimezone(local)
@@ -83,22 +81,41 @@ class SpendMonthSnapshotTest(unittest.TestCase):
             (TENANT, month_end, datetime(2026, 12, 1, tzinfo=timezone.utc)),
         ])
 
-    def test_spend_from_two_fictional_campuses_shares_one_ceiling(self):
+    def test_spend_from_two_fictional_campuses_stays_isolated_per_campus(self):
         now = datetime(2026, 11, 15, tzinfo=timezone.utc)
-        ledger = _Ledger([
+        # Combined total ($210) exceeds $200, but each campus stays below its own $200 ceiling.
+        under_rows = [
             (TENANT, now, Decimal("120")),
-            ("fictional-other-campus", now, Decimal("90")),
-        ])
-        self.assertTrue(spend.spend_ceiling_reached(ledger, tenant_id=TENANT, now=now))
-        self.assertEqual(spend.spend_this_month_usd(ledger, tenant_id=TENANT, now=now), 120.0)
+            (OTHER_TENANT, now, Decimal("90")),
+        ]
+        ledger_a = _Ledger(under_rows, session_tenant=TENANT)
+        ledger_b = _Ledger(under_rows, session_tenant=OTHER_TENANT)
+        self.assertEqual(spend.month_spend(ledger_a, tenant_id=TENANT, now=now),
+                         spend.MonthSpend(amount_usd=120.0, reached=False))
+        self.assertFalse(spend.spend_ceiling_reached(ledger_a, tenant_id=TENANT, now=now))
+        self.assertEqual(spend.month_spend(ledger_b, tenant_id=OTHER_TENANT, now=now),
+                         spend.MonthSpend(amount_usd=90.0, reached=False))
+        self.assertFalse(spend.spend_ceiling_reached(ledger_b, tenant_id=OTHER_TENANT, now=now))
 
-    def test_pipeline_abstains_for_the_shared_ceiling_before_the_provider(self):
+        # Campus A reaching $200 trips Campus A while Campus B stays open.
+        over_rows = [
+            (TENANT, now, Decimal("200")),
+            (OTHER_TENANT, now, Decimal("90")),
+        ]
+        ledger_a_over = _Ledger(over_rows, session_tenant=TENANT)
+        ledger_b_open = _Ledger(over_rows, session_tenant=OTHER_TENANT)
+        self.assertEqual(spend.month_spend(ledger_a_over, tenant_id=TENANT, now=now),
+                         spend.MonthSpend(amount_usd=200.0, reached=True))
+        self.assertTrue(spend.spend_ceiling_reached(ledger_a_over, tenant_id=TENANT, now=now))
+        self.assertFalse(spend.spend_ceiling_reached(ledger_b_open, tenant_id=OTHER_TENANT, now=now))
+
+    def test_pipeline_abstains_at_per_campus_ceiling_before_the_provider(self):
         now = datetime.now(timezone.utc)
         ledger = _Ledger([
-            (TENANT, now, Decimal("120")),
-            ("fictional-other-campus", now, Decimal("80")),
-        ])
-        call = Mock(side_effect=AssertionError("no provider use at the shared ceiling"))
+            (TENANT, now, Decimal("200")),
+            (OTHER_TENANT, now, Decimal("10")),
+        ], session_tenant=TENANT)
+        call = Mock(side_effect=AssertionError("no provider use at the campus ceiling"))
 
         def seal(_, tenant, card, step, output, *args, **kwargs):
             return step, output
@@ -125,11 +142,23 @@ class SpendMonthSnapshotTest(unittest.TestCase):
         self.assertEqual(terminal.call_args.args[3], "understand.pipeline_degraded")
         self.assertEqual(terminal.call_args.kwargs["route"], "triage_review")
 
-    def test_a_restricted_ledger_cannot_be_treated_as_unspent_budget(self):
-        ledger = _Ledger(full_visibility=False)
-        with self.assertRaises(spend.SpendScopeUnavailable):
-            spend.spend_ceiling_reached(ledger, tenant_id=TENANT)
-        self.assertIsNone(spend.month_spend(ledger, tenant_id=TENANT).reached)
+    def test_missing_malformed_or_mismatched_session_tenant_fails_closed(self):
+        now = datetime(2026, 11, 15, tzinfo=timezone.utc)
+        for label, ledger in (
+            ("unset", _Ledger([(TENANT, now, Decimal("250"))], session_tenant=None)),
+            ("mismatched", _Ledger([(TENANT, now, Decimal("250"))], session_tenant=OTHER_TENANT)),
+            ("malformed_cast", _Ledger(
+                [(TENANT, now, Decimal("250"))],
+                session_error=RuntimeError("invalid input syntax for type uuid"),
+            )),
+        ):
+            with self.subTest(session=label):
+                with self.assertRaises(ValueError):
+                    spend.month_spend(ledger, tenant_id=TENANT, now=now)
+                with self.assertRaises(ValueError):
+                    spend.spend_this_month_usd(ledger, tenant_id=TENANT, now=now)
+                with self.assertRaises(ValueError):
+                    spend.spend_ceiling_reached(ledger, tenant_id=TENANT, now=now)
 
     def test_december_to_january_utc_rollover_with_negative_offset(self):
         new_year = datetime(2027, 1, 1, tzinfo=timezone.utc)
@@ -172,27 +201,27 @@ class SpendMonthSnapshotTest(unittest.TestCase):
     def test_malformed_ledger_readings_and_policy_values_fail_closed(self):
         now = datetime(2026, 11, 15, tzinfo=timezone.utc)
         for bad_row in (
-            None, (), (Decimal("10"),), (Decimal("10"), False, "extra"),
-            "bad-scalar", (None, False), ("not-a-number", False), (True, False),
-            (Decimal("10"), 0), (Decimal("10"), "false"),
-            (Decimal("NaN"), False), (Decimal("Infinity"), False),
+            None, (), (Decimal("10"), Decimal("20")), "bad-scalar",
+            (None,), ("not-a-number",), (True,),
+            (Decimal("-0.01"),), (Decimal("NaN"),),
+            (Decimal("Infinity"),), (Decimal("-Infinity"),),
         ):
             ledger = _Ledger(spend_result=bad_row)
             with self.subTest(bad_row=bad_row):
                 with self.assertRaises(spend.SpendScopeUnavailable):
-                    spend.spend_ceiling_reached(ledger, tenant_id=TENANT, now=now)
-
-        for bad_campus in (
-            None, (), (Decimal("10"), Decimal("20")), "bad-scalar",
-            (None,), ("not-a-number",), (True,),
-            (Decimal("NaN"),), (Decimal("-Infinity"),),
-        ):
-            ledger = _Ledger(spend_result=bad_campus)
-            with self.subTest(bad_campus=bad_campus):
+                    spend.month_spend(ledger, tenant_id=TENANT, now=now)
                 with self.assertRaises(spend.SpendScopeUnavailable):
                     spend.spend_this_month_usd(ledger, tenant_id=TENANT, now=now)
+                with self.assertRaises(spend.SpendScopeUnavailable):
+                    spend.spend_ceiling_reached(ledger, tenant_id=TENANT, now=now)
+
+        # Negative corrupt row fails closed even when masked by a larger positive row.
+        corrupt_ledger = _Ledger([(TENANT, now, Decimal("50")), (TENANT, now, Decimal("-1"))])
+        with self.assertRaises(spend.SpendScopeUnavailable):
+            spend.spend_ceiling_reached(corrupt_ledger, tenant_id=TENANT, now=now)
 
         for bad_policy in (
+            (), ("200", "3.0"), ("200", "3.0", "15.0", "extra"), "bad-scalar",
             ("-1", "3.0", "15.0"),
             ("NaN", "3.0", "15.0"),
             ("200", "Infinity", "15.0"),
@@ -211,25 +240,24 @@ class SpendMonthSnapshotTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             spend._ceiling(_Ledger(policy=("1e400", "3.0", "15.0")))
 
-        # Four-digit zero-padded UTC month formatting holds for years < 1000.
-        early = datetime(999, 1, 15, tzinfo=timezone.utc)
-        early_ledger = _Ledger([(TENANT, early, Decimal("5"))])
-        self.assertFalse(spend.spend_ceiling_reached(early_ledger, tenant_id=TENANT, now=early))
-        self.assertEqual(early_ledger.last_params[-1], "0999-01")
-
-    def test_policy_values_parse_as_exact_decimals_without_float_drift(self):
+    def test_policy_and_boundary_compare_as_exact_decimals_without_float_drift(self):
         now = datetime(2026, 11, 15, tzinfo=timezone.utc)
-        ledger = _Ledger(
-            [(TENANT, now, Decimal("0.3"))],
+        ledger_at = _Ledger(
+            [(TENANT, now, Decimal("0.1")), (TENANT, now, Decimal("0.2"))],
             policy=("0.3", "0.1", "0.2"),
         )
-        self.assertTrue(spend.spend_ceiling_reached(ledger, tenant_id=TENANT, now=now))
-        rate_in, rate_out, _, _, _, ceiling, _, _, _ = ledger.last_params
-        self.assertEqual((ceiling, rate_in, rate_out),
-                         (Decimal("0.3"), Decimal("0.1"), Decimal("0.2")))
-        self.assertIsInstance(ceiling, Decimal)
+        self.assertTrue(spend.spend_ceiling_reached(ledger_at, tenant_id=TENANT, now=now))
+        rate_in, rate_out, _, _, _ = ledger_at.last_params
+        self.assertEqual((rate_in, rate_out), (Decimal("0.1"), Decimal("0.2")))
         self.assertIsInstance(rate_in, Decimal)
         self.assertIsInstance(rate_out, Decimal)
+
+        # Just below $200 by 1e-16 (rounds to 200.0 as float, still < 200 as Decimal).
+        ledger_just_under = _Ledger(
+            [(TENANT, now, Decimal("199.9999999999999999"))],
+            policy=("200", "3.0", "15.0"),
+        )
+        self.assertFalse(spend.spend_ceiling_reached(ledger_just_under, tenant_id=TENANT, now=now))
 
 
 if __name__ == "__main__":

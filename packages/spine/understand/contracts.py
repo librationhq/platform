@@ -161,7 +161,7 @@ class Abstained(BaseModel):
     **`spend_ceiling` IS A BUDGET, NOT A WIRE FACT.** Every cause above is
     about a step that was attempted, or the provider's health, or the
     runner's own thread pool. `spend_ceiling` is none of those: the model
-    was NOT called because the shared UTC calendar month's recorded spend reached
+    was NOT called because this tenant's calendar-month spend has reached
     the ratified ceiling (0080, slate I). It is deliberately its own word
     and not `breaker_open`, because a human triaging a budget-stopped card
     — "raise the ceiling, or wait for the month to reset" — must tell it

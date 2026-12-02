@@ -97,13 +97,6 @@ GLOBAL_TABLES = {
     # pinning exists), and NO PERSON DATA, ever: a provider name, a vendor
     # model id, a version label, a price, a cite. Reviewed, not convenient.
     "spine.ai_model_routing", "spine.ai_model_prices",
-    # ai_monthly_usage added at 0153 (issue #463): shared UTC-month platform
-    # token rollup per (utc_month, provider, model_id) so spine_app
-    # (NOSUPERUSER NOBYPASSRLS) can evaluate the monthly spend breaker
-    # without SECURITY DEFINER or cross-tenant row reads. No tenant_id, no
-    # card/report ids, no person data — same platform-breaker class as
-    # provider_health (0066, Q-14). Reviewed, not convenient.
-    "spine.ai_monthly_usage",
 }
 
 _CREATE = re.compile(

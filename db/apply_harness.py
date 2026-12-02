@@ -103,21 +103,7 @@ GLOBALS = {
            # same class as send_policy and provider_health. No tenant rows,
            # no person data, ever: a provider name, a vendor model id, a
            # version label, a price and a cite.
-           "spine.ai_model_routing", "spine.ai_model_prices",
-           # ai_monthly_usage (0153, issue #463): shared UTC-month platform
-           # token totals per (utc_month, provider, model_id) so spine_app
-           # (NOSUPERUSER NOBYPASSRLS) can evaluate the shared spend breaker
-           # without SECURITY DEFINER. No tenant_id, no report/card ids, no
-           # person data — same platform-breaker class as provider_health
-           # (0066, Q-14). Direct INSERT/UPDATE is refused by ENABLE ALWAYS
-           # trigger ai_monthly_usage_is_monotone (pg_trigger_depth() < 2);
-           # disclosed ceilings: (a) DB role spine_app holds SELECT per 0116
-           # and can subtract its own ai_runs, while HTTP returns only caller
-           # subtotal + boolean; (b) SECURITY INVOKER pg_temp-trigger ceiling
-           # allows a session with CREATE ON TEMP to reach depth 2; (c) ENABLE
-           # ALWAYS on ai_runs requires excluding ai_monthly_usage from
-           # data-only pg_restore/logical-replication replays.
-           "spine.ai_monthly_usage"}
+           "spine.ai_model_routing", "spine.ai_model_prices"}
 #: `spine.send_freeze_episodes` (0083) is NOT here, and the Q-25 door is why:
 #: the table carries a tenant_id, so exempting it from RLS to make the
 #: GLOBAL half readable would have unpoliced every campus's half too. It is
@@ -684,116 +670,6 @@ def probe_0138_role_zone_name():
     print("• 0138: actual app-role zone INSERTs admit NULL, printable ASCII "
           "boundaries and length64; empty/65/DEL/control/whitespace/Unicode "
           "refuse by operator_roles_zone_is_a_name; fixture writes roll back.")
-
-
-def probe_0153_shared_ai_monthly_usage():
-    """0153's laws, live (#463): cross-campus rollup as spine_app, zero-token
-    short-circuit, negative-token refusal, direct INSERT/UPDATE refusal as
-    spine_app (including INT8_MAX bricking DoS), monotonicity & key
-    immutability at trigger depth 2, and ENABLE ALWAYS delete/truncate/replica
-    refusals.
-
-    Disclosed ceilings (see 0153 header):
-      - SECURITY INVOKER pg_temp-trigger ceiling: pg_trigger_depth() < 2 stops
-        all direct DML without SECURITY DEFINER while preserving 0116's S/I/U
-        access matrix, but a session holding CREATE ON TEMP can still invoke
-        INSERT/UPDATE from a pg_temp table trigger at trigger depth 2.
-      - ENABLE ALWAYS pg_restore / logical-replication double-count ceiling:
-        exclude spine.ai_monthly_usage from data-only restores so replayed
-        spine.ai_runs inserts rebuild totals once.
-    """
-    other = "00000000-0000-4000-8000-000000000153"
-    psql(f"INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic)"
-         f" VALUES ('{other}', 'spend-153-other', 'Spend 153 Other (synthetic)', true)"
-         f" ON CONFLICT DO NOTHING;")
-    c1 = psql(f"INSERT INTO spine.cards (tenant_id) VALUES ('{TENANT}') RETURNING card_id;",
-              tenant=TENANT)
-    c2 = psql(f"INSERT INTO spine.cards (tenant_id) VALUES ('{other}') RETURNING card_id;",
-              tenant=other)
-
-    # (1) Cross-campus rollup via spine.ai_runs inserts under spine_app.
-    run_sql = (
-        "INSERT INTO spine.ai_runs (tenant_id, card_id, step, model_id, "
-        "model_version, prompt_hash, input_refs, output, tokens_in, "
-        "tokens_out, provider, created_at) VALUES "
-        "('{t}', '{c}', 'u1', 'probe-153', 'v', '\\x00'::bytea, '[]', '{{}}', "
-        "{tin}, {tout}, NULL, '{ts}');"
-    )
-    psql(run_sql.format(t=TENANT, c=c1, tin=100, tout=200, ts="2001-01-15 00:00:00+00"),
-         tenant=TENANT, user="spine_app")
-    psql(run_sql.format(t=other, c=c2, tin=300, tout=400, ts="2001-01-16 00:00:00+00"),
-         tenant=other, user="spine_app")
-    got = psql("SELECT tokens_in || '|' || tokens_out FROM spine.ai_monthly_usage "
-               "WHERE utc_month = '2001-01' AND provider IS NULL AND model_id = 'probe-153';",
-               tenant=TENANT, user="spine_app")
-    assert got == "400|600", f"0153: expected cross-campus rollup 400|600, got {got!r}"
-
-    # (2) Zero-token short-circuit creates no bucket row; negative tokens refuse.
-    psql(run_sql.format(t=TENANT, c=c1, tin=0, tout=0, ts="2001-02-15 00:00:00+00"),
-         tenant=TENANT, user="spine_app")
-    zero_count = psql("SELECT count(*) FROM spine.ai_monthly_usage "
-                      "WHERE utc_month = '2001-02' AND model_id = 'probe-153';",
-                      tenant=TENANT, user="spine_app")
-    assert zero_count == "0", f"0153: zero-token run created rollup row ({zero_count!r})"
-    for tin, tout in ((-1, 0), (0, -1)):
-        psql(run_sql.format(t=TENANT, c=c1, tin=tin, tout=tout, ts="2001-02-16 00:00:00+00"),
-             tenant=TENANT, user="spine_app", expect_fail=True,
-             named="spine.ai_runs token counts cannot be negative")
-
-    # (3) Direct INSERT / upward INT8_MAX UPDATE / downward UPDATE as spine_app refuse.
-    psql("INSERT INTO spine.ai_monthly_usage (utc_month, provider, model_id, "
-         "tokens_in, tokens_out) VALUES ('2001-03', NULL, 'probe-153', 100, 200);",
-         tenant=TENANT, user="spine_app", expect_fail=True,
-         named="maintained solely by spine.ai_runs inserts")
-    psql("UPDATE spine.ai_monthly_usage SET tokens_out = 9223372036854775807 "
-         "WHERE utc_month = '2001-01' AND model_id = 'probe-153';",
-         tenant=TENANT, user="spine_app", expect_fail=True,
-         named="maintained solely by spine.ai_runs inserts")
-    psql("UPDATE spine.ai_monthly_usage SET tokens_out = 0 "
-         "WHERE utc_month = '2001-01' AND model_id = 'probe-153';",
-         tenant=TENANT, user="spine_app", expect_fail=True,
-         named="maintained solely by spine.ai_runs inserts")
-
-    # (4) DELETE, TRUNCATE, and replica-mode direct UPDATE refuse (ENABLE ALWAYS).
-    psql("DELETE FROM spine.ai_monthly_usage WHERE utc_month = '2001-01' "
-         "AND model_id = 'probe-153';",
-         user="postgres", expect_fail=True, named="cannot be deleted or truncated")
-    psql("TRUNCATE spine.ai_monthly_usage;",
-         user="postgres", expect_fail=True, named="cannot be deleted or truncated")
-    psql("BEGIN; SET LOCAL session_replication_role = replica; "
-         "UPDATE spine.ai_monthly_usage SET tokens_out = 0 "
-         "WHERE utc_month = '2001-01' AND model_id = 'probe-153'; ROLLBACK;",
-         user="postgres", expect_fail=True,
-         named="maintained solely by spine.ai_runs inserts")
-    psql("BEGIN; SET LOCAL session_replication_role = replica; "
-         "DELETE FROM spine.ai_monthly_usage WHERE utc_month = '2001-01' "
-         "AND model_id = 'probe-153'; ROLLBACK;",
-         user="postgres", expect_fail=True, named="cannot be deleted or truncated")
-
-    # (5) Monotonicity and bucket-key immutability hold even at trigger depth 2.
-    for body, expected_msg in (
-        ("UPDATE spine.ai_monthly_usage SET tokens_out = 0 "
-         "WHERE utc_month = '2001-01' AND model_id = 'probe-153';",
-         "monotone non-decreasing"),
-        ("UPDATE spine.ai_monthly_usage SET utc_month = '2001-04' "
-         "WHERE utc_month = '2001-01' AND model_id = 'probe-153';",
-         "bucket keys cannot be rewritten"),
-    ):
-        psql("BEGIN; CREATE TEMP TABLE pg_temp._p153 (x int); "
-             "CREATE FUNCTION pg_temp._p153_fn() RETURNS trigger LANGUAGE plpgsql AS $$ "
-             f"BEGIN {body} RETURN NEW; END $$; "
-             "CREATE TRIGGER _p153_trg AFTER INSERT ON pg_temp._p153 "
-             "FOR EACH ROW EXECUTE FUNCTION pg_temp._p153_fn(); "
-             "INSERT INTO pg_temp._p153 VALUES (1); ROLLBACK;",
-             user="postgres", expect_fail=True, named=expected_msg)
-
-    still = psql("SELECT tokens_in || '|' || tokens_out FROM spine.ai_monthly_usage "
-                 "WHERE utc_month = '2001-01' AND provider IS NULL AND model_id = 'probe-153';",
-                 tenant=TENANT, user="spine_app")
-    assert still == "400|600", f"0153: rollup mutated after refused tampers ({still!r})"
-    print("• 0153: spine_app rolls up cross-campus ai_runs, short-circuits zero tokens, "
-          "refuses negative tokens, direct INSERT/UPDATE (including INT8_MAX), "
-          "non-monotone/rekey updates, and ENABLE ALWAYS DELETE/TRUNCATE/replica tampers.")
 
 
 def wait_for_spine(runner=run, pause=time.sleep) -> bool:
@@ -3324,7 +3200,6 @@ def main() -> int:
         probe_0135_ri_rechecks()
         probe_0137_operator_roles()
         probe_0138_role_zone_name()
-        probe_0153_shared_ai_monthly_usage()
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

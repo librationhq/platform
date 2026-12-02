@@ -1719,10 +1719,19 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # prompt and the list the seam demands back are one answer, not two.
     on_the_list = {n for n, _ in campus_list(conn, graph_release)}
 
-    # At pass admission, consult recorded spend for the UTC calendar month
-    # under ruling 255(a). At the ceiling the entire pass goes to a named
-    # human, with no model call and a sealed spend_ceiling cause. Recorded
-    # spend can still advance as previously started work finishes.
+    # BEFORE ANY MODEL CALL — THE SPEND CEILING. A pass that would push
+    # this tenant's calendar-month model spend to or past the ratified
+    # ceiling (0080, slate I) does not run: it abstains WHOLE, every step
+    # `Abstained(cause="spend_ceiling")`, sealed `pipeline_degraded` and
+    # routed to a named human — the exact shape the provider-health
+    # breaker uses, for the same reason (the machine binds its own power,
+    # then tells a person). Checked ONCE: a monthly total does not cross
+    # the ceiling between one step of a single pass and the next, and the
+    # abstained rows carry NO tokens, so they add nothing to the sum that
+    # gates the next pass. This gate sits AFTER `enter_understanding`, so
+    # the card is already off `received`; the seal below moves it on to
+    # `triage_review` rather than stranding it in `understanding` — the
+    # very trap the unratified-release line above still falls into.
     if spend_ceiling_reached(conn, tenant_id=tenant_id):
         # `ai_runs.prompt_hash` is NOT NULL, so even a step that was
         # never called seals the prompt it would have been asked. With a
