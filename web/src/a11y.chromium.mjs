@@ -49,8 +49,72 @@ function installedShells(cache, depth = 0) {
   })
 }
 
+// The caller passes the version check's time limit in this variable, in whole milliseconds, beside the other browser
+// settings it passes. When it passes none, the check has no limit of its own: the caller's limit on the driver bounds it.
+export const versionDeadlineVariable = 'LIBRATION_BROWSER_VERSION_DEADLINE_MS'
+
+function passedVersionDeadline(env) {
+  const passed = env[versionDeadlineVariable]
+  if (passed === undefined) return { limitMs: undefined }
+  const limitMs = /^[1-9][0-9]*$/.test(passed) ? Number(passed) : NaN
+  return Number.isSafeInteger(limitMs) ? { limitMs } : { refused: true }
+}
+
+// What a version check printed, quoted and cut to a bounded length.
+function printed(text) {
+  const bound = 200
+  return JSON.stringify(text.length > bound ? `${text.slice(0, bound)}...` : text)
+}
+
+// How a version check that gave no version ended: words for the driver's own reader (they name the command and quote
+// what the browser printed), and a driver-owned diagnostic for the member reporter (no browser output, no path).
+function versionCheckFailure(command, limitMs, result) {
+  const stdout = result.stdout ?? ''
+  const stderr = result.stderr ?? ''
+  const code = result.error && (Object.hasOwn(osConstants.errno, result.error.code) ? result.error.code : 'unknown error')
+  if (code === 'ETIMEDOUT') {
+    return {
+      words: `Chromium version check ran past its limit: ${command} --version did not answer within ${limitMs} ms.`,
+      diagnostic: `Chromium version check ran past its limit of ${limitMs} ms.`,
+    }
+  }
+  if (code) {
+    return {
+      words: `Chromium version check failed: ${command} --version could not run (${code}).`,
+      diagnostic: `Chromium version check could not run (${code}).`,
+    }
+  }
+  if (result.signal) {
+    return {
+      words: `Chromium version check failed: ${command} --version was killed by ${result.signal}.`,
+      diagnostic: `Chromium version check was killed by ${result.signal}.`,
+    }
+  }
+  if (result.status !== 0) {
+    return {
+      words: `Chromium version check failed: ${command} --version exited with status ${result.status}`
+        + ` (stderr ${printed(stderr)}, stdout ${printed(stdout)}).`,
+      diagnostic: `Chromium version check exited with status ${result.status}: ${startupClass(stderr)}.`,
+    }
+  }
+  return {
+    words: `Chromium version check failed: ${command} --version answered without a version: ${printed(stdout)}.`,
+    diagnostic: 'Chromium version check answered without a version.',
+  }
+}
+
+// `unavailable` only when no candidate could be started at all: each is not there or cannot be executed. Any other
+// end of a candidate's version check is a failure in its own words, which no mode skips.
 export function findChromium(env = process.env) {
   const required = Boolean(env.CI || env.LIBRATION_REQUIRE_BROWSER === '1')
+  const { limitMs, refused } = passedVersionDeadline(env)
+  if (refused) {
+    return {
+      required,
+      error: `${versionDeadlineVariable} must be a whole number of milliseconds.`,
+      diagnostics: ['Chromium version check limit was refused.'],
+    }
+  }
   const configured = env.LIBRATION_BROWSER_SHELL || env.CHROME_BIN
   const cache = env.PLAYWRIGHT_BROWSERS_PATH
   const cached = cache && !configured
@@ -60,14 +124,27 @@ export function findChromium(env = process.env) {
       .flatMap(entry => installedShells(join(cache, entry.name)))
     : []
   const commands = configured ? [configured] : [...cached, 'google-chrome', 'chromium', 'chromium-browser']
+  const failures = []
   for (const command of commands) {
-    const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: 5000, env: { PATH: env.PATH } })
-    if (result.status === 0 && /(?:Chrome(?: for Testing)?|Chromium)\s+\d/.test(result.stdout)) {
+    // At the limit Node kills the check with SIGKILL: a process can ignore SIGTERM, and the check would wait for it.
+    const result = spawnSync(command, ['--version'], {
+      encoding: 'utf8', timeout: limitMs, killSignal: 'SIGKILL', env: { PATH: env.PATH },
+    })
+    if (result.error?.code === 'ENOENT' || result.error?.code === 'EACCES') continue
+    if (!result.error && result.status === 0 && /(?:Chrome(?: for Testing)?|Chromium)\s+\d/.test(result.stdout)) {
       return { required, command, version: result.stdout.trim() }
+    }
+    failures.push(versionCheckFailure(command, limitMs, result))
+  }
+  if (failures.length) {
+    return {
+      required,
+      error: failures.map(failure => failure.words).join(' '),
+      diagnostics: failures.map(failure => failure.diagnostic),
     }
   }
   const search = cache && !configured ? ` under ${cache} and on PATH` : ''
-  return { required, error: `Chromium unavailable${search} (tried ${commands.join(', ')})` }
+  return { required, unavailable: true, error: `Chromium unavailable${search} (tried ${commands.join(', ')})` }
 }
 
 async function bundleFixture(entryName) {
@@ -461,11 +538,13 @@ function rendererFailure(result, reportRules) {
 async function auditServer(pages, reportRules) {
   const browser = findChromium()
   if (browser.error) {
-    if (browser.required) {
-      if (reportRules) throw new BrowserDiagnostic('Chromium unavailable in required mode.')
-      throw new Error(browser.error)
+    // Only a browser that is not there at all may skip, and only where none is required.
+    if (browser.unavailable && !browser.required) {
+      return { unavailable: reportRules ? 'Chromium unavailable.' : browser.error }
     }
-    return { unavailable: reportRules ? 'Chromium unavailable.' : browser.error }
+    if (!reportRules) throw new Error(browser.error)
+    if (browser.unavailable) throw new BrowserDiagnostic('Chromium unavailable in required mode.')
+    throw new AggregateError(browser.diagnostics.map(text => new BrowserDiagnostic(text)), browser.error)
   }
   const rows = []
   const names = Object.keys(pages)
