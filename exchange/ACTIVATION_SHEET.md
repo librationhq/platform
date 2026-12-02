@@ -362,7 +362,7 @@
 
 ## Fictional database connection
 
-On your dedicated fictional PostgreSQL cluster, run `python3 infra/fictional_role.py --database <database-name>` with the schema-owner connection in `SPINE_MIGRATE_DATABASE_URL`. Set the `spine_app` password privately on your device. Seat the fictional app and worker connection as `SPINE_DATABASE_URL` for `spine_app`. Keep the schema-owner connection with the migration step. The runtime can assume the reduced console reader for its read transaction.
+On your dedicated fictional PostgreSQL cluster (where the stock `postgres` maintenance database holds no tenant data and no other connectable user or custom template database exists besides the named fictional database, stock `template0`/`template1`, and RDS's `rdsadmin`), run `python3 infra/fictional_role.py --database <database-name>` with the non-superuser `CREATEROLE NOBYPASSRLS` schema-owner connection (matching Gate A AWS RDS PostgreSQL 18 `spine_master`) in `SPINE_MIGRATE_DATABASE_URL`. Set the `spine_app` password privately on your device. Seat the fictional app and worker connection as `SPINE_DATABASE_URL` for `spine_app`. Keep the schema-owner connection with the migration step. The runtime can assume the reduced console reader for its read transaction while `spine.tenants` retains `FORCE ROW LEVEL SECURITY`.
 
 ## The placeholders — filled when each unit lands
 
