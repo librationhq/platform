@@ -56,11 +56,13 @@ Recognized route, handler, dependency, state, and response shapes (bounded list)
        `Dependant` parameter lists (`query_params`, `header_params`, `cookie_params`,
        `path_params`, `body_params`) including recursive `Annotated`/`Union`/container
        type-annotation unpacking, `response_model`, first-party `packages.*` helpers,
-       closures, bound methods, descriptors, dataclasses (`dataclasses.fields`), and
-       Pydantic models (`model_fields` + nested annotations, `model_computed_fields`,
-       `__private_attributes__` `PrivateAttr` defaults/factories, `metadata` validators/
-       serializers, `__pydantic_decorators__`), returning JSON/data or pinned non-HTML
-       responses.
+       closures, bound methods, descriptors, dataclasses (`dataclasses.fields`),
+       `TypedDict`/`NamedTuple` field annotations, and Pydantic models (`model_fields` +
+       nested annotations, `model_computed_fields`, `__private_attributes__` `PrivateAttr`
+       defaults/factories, callable and non-callable `Annotated` metadata such as
+       `GetPydanticSchema`, custom `__get_pydantic_core_schema__` markers, `Discriminator`,
+       validators/serializers, `__pydantic_decorators__`), returning JSON/data or pinned
+       non-HTML responses.
      - Refused unconditionally on machine routes and reachable helpers:
        dynamic code execution/reflection (`eval`, `exec`, `compile`, `globals`,
        `locals`, `__import__`, `importlib.import_module`, `pkgutil.resolve_name`,
@@ -3657,8 +3659,9 @@ def _inspect_single_layer(
             cls_mod_obj = sys.modules.get(getattr(cls_obj, "__module__", "") or "")
             cls_ann_env = vars(cls_mod_obj) if cls_mod_obj is not None else env
 
-            def _enqueue_annotation(ann_obj: object) -> None:
-                for kind, a_item in _iter_annotation_items(ann_obj, env=cls_ann_env):
+            def _enqueue_annotation(ann_obj: object, ann_env: dict[str, object] | None = None) -> None:
+                eff_env = cls_ann_env if ann_env is None else ann_env
+                for kind, a_item in _iter_annotation_items(ann_obj, env=eff_env):
                     if kind == "type":
                         if isinstance(a_item, type):
                             if issubclass(a_item, (Response, StarletteHTTPException)):
@@ -3667,6 +3670,10 @@ def _inspect_single_layer(
                                 _enqueue_first_party_dunders(a_item, None)
                     elif kind == "meta":
                         ref_entries.append((a_item, None, True))
+                        if isinstance(a_item, type):
+                            _enqueue_first_party_dunders(a_item, None)
+                        elif _is_same_module_or_first_party_type(type(a_item), fn_module):
+                            _enqueue_first_party_dunders(type(a_item), a_item)
                     else:
                         if isinstance(a_item, type):
                             ref_entries.append((a_item, None, True))
@@ -3709,11 +3716,33 @@ def _inspect_single_layer(
                         if meta_item is None:
                             continue
                         ref_entries.append((meta_item, None, True))
+                        if isinstance(meta_item, type):
+                            _enqueue_first_party_dunders(meta_item, None)
+                        elif _is_same_module_or_first_party_type(type(meta_item), fn_module):
+                            _enqueue_first_party_dunders(type(meta_item), meta_item)
                         meta_fn = getattr(meta_item, "func", None)
                         if meta_fn is not None:
                             _enqueue_member_fn(meta_fn, None)
                             ref_entries.append((meta_fn, None, True))
+                    pyd_disc = getattr(pyd_f, "discriminator", None)
+                    if pyd_disc is not None and not isinstance(pyd_disc, str):
+                        ref_entries.append((pyd_disc, None, True))
                     _enqueue_annotation(getattr(pyd_f, "annotation", None))
+            if typing.is_typeddict(cls_obj) or (
+                issubclass(cls_obj, tuple) and hasattr(cls_obj, "_fields")
+            ):
+                for base in cls_obj.__mro__:
+                    if base in (object, dict, tuple) or not _is_same_module_or_first_party_type(base, fn_module):
+                        continue
+                    base_mod_obj = sys.modules.get(getattr(base, "__module__", "") or "")
+                    base_ann_env = vars(base_mod_obj) if base_mod_obj is not None else cls_ann_env
+                    for ann_val in _raw_annotations(base).values():
+                        _enqueue_annotation(ann_val, ann_env=base_ann_env)
+                nt_defaults = getattr(cls_obj, "_field_defaults", None)
+                if isinstance(nt_defaults, Mapping):
+                    for nt_def in nt_defaults.values():
+                        if nt_def is not None:
+                            ref_entries.append((nt_def, None, True))
             pyd_priv = getattr(cls_obj, "__private_attributes__", None)
             if isinstance(pyd_priv, Mapping):
                 for priv_attr in pyd_priv.values():
@@ -5355,6 +5384,15 @@ def _audit_annotation_or_value(
             c_html, c_err = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
             if c_html or c_err:
                 return (c_html, c_err)
+            continue
+        if not callable(item) and _is_auditable_param_type(type(item), ep_mod):
+            item_t = type(item)
+            cached_it = seen_types.get(id(item_t))
+            if cached_it is None:
+                cached_it = _inspect_endpoint_body(item_t, require_source=True, memo=body_memo, memos=memos)
+                seen_types[id(item_t)] = cached_it
+            if cached_it[0] or cached_it[1]:
+                return cached_it
     return (False, None)
 
 
@@ -5391,7 +5429,7 @@ def _audit_type_annotation(
         elif kind == "meta":
             if _runtime_instance_implies_html(item):
                 return (True, None)
-            if callable(item) and not isinstance(item, type) and not inspect.isbuiltin(item):
+            if not inspect.isbuiltin(item):
                 m_html, m_err = _audit_annotation_or_value(
                     item, ep_mod=ep_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen_types=seen_types,
                 )
@@ -5423,6 +5461,9 @@ def _audit_dependant_params(
         return (False, None)
     seen_types = memos.audited_param_types
     first_err: str | None = None
+    dep_call = getattr(dep_node, "call", None)
+    dep_call_anns = _raw_annotations(dep_call) if dep_call is not None else {}
+    dep_call_mod = (getattr(dep_call, "__module__", None) if dep_call is not None else None) or ep_mod
     for list_name in _DEPENDANT_PARAM_LISTS:
         for mf in getattr(dep_node, list_name, None) or ():
             field_info = getattr(mf, "field_info", None)
@@ -5430,6 +5471,7 @@ def _audit_dependant_params(
                 getattr(mf, "default", None),
                 getattr(field_info, "default", None),
                 getattr(field_info, "default_factory", None),
+                getattr(field_info, "discriminator", None),
             ):
                 if candidate is None or candidate is ... or type(candidate).__name__ == "PydanticUndefinedType":
                     continue
@@ -5449,7 +5491,7 @@ def _audit_dependant_params(
                     getattr(meta_item, "func", None),
                     getattr(meta_item, "default_factory", None),
                     getattr(meta_item, "default", None),
-                    meta_item if (callable(meta_item) and not isinstance(meta_item, type)) else None,
+                    meta_item,
                 ):
                     if m_sub is None or m_sub is ... or type(m_sub).__name__ == "PydanticUndefinedType":
                         continue
@@ -5460,9 +5502,19 @@ def _audit_dependant_params(
                         return (True, None)
                     if m_err is not None and first_err is None:
                         first_err = m_err
-            for ann_cand in (getattr(field_info, "annotation", None), getattr(mf, "type_", None)):
+            fi_attrs = getattr(field_info, "_attributes_set", None)
+            raw_fi_ann = fi_attrs.get("annotation") if isinstance(fi_attrs, Mapping) else None
+            ta_type = getattr(getattr(mf, "_type_adapter", None), "_type", None)
+            raw_param_ann = dep_call_anns.get(getattr(mf, "name", None))
+            for ann_cand, cand_mod in (
+                (getattr(field_info, "annotation", None), ep_mod),
+                (raw_fi_ann, ep_mod),
+                (ta_type, ep_mod),
+                (raw_param_ann, dep_call_mod),
+                (getattr(mf, "type_", None), ep_mod),
+            ):
                 a_html, a_err = _audit_type_annotation(
-                    ann_cand, ep_mod=ep_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen_types=seen_types,
+                    ann_cand, ep_mod=cand_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen_types=seen_types,
                 )
                 if a_html:
                     return (True, None)
@@ -5816,6 +5868,7 @@ def _restored_routes(app: FastAPI):
     saved_exc_handlers = dict(app.exception_handlers)
     saved_dep_overrides = dict(app.dependency_overrides)
     saved_on_startup = list(app.router.on_startup)
+    saved_on_shutdown = list(app.router.on_shutdown)
     saved_lifespan = app.router.lifespan_context
     saved_default = app.router.default
     saved_router_mw = app.router.middleware_stack
@@ -5841,6 +5894,7 @@ def _restored_routes(app: FastAPI):
         app.dependency_overrides.clear()
         app.dependency_overrides.update(saved_dep_overrides)
         app.router.on_startup[:] = saved_on_startup
+        app.router.on_shutdown[:] = saved_on_shutdown
         app.router.lifespan_context = saved_lifespan
         app.router.default = saved_default
         app.router.middleware_stack = saved_router_mw
@@ -9753,6 +9807,188 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
 
         _, restored_v = html_route_inventory(api.app)
         self.assertEqual(restored_v, [], restored_v)
+
+    def test_round15_noncallable_annotated_metadata_and_typeddict_namedtuple_fields(self):
+        """R15 [P1] #1-#2 & [P3]: non-callable Pydantic v2 Annotated metadata, TypedDict/NamedTuple fields, and on_shutdown restore."""
+        from fastapi import Body, Depends, Query
+
+        def ep_gs(page: _R15GetSchemaHtml = "go"):
+            return page
+
+        def dep_gs(page: _R15GetSchemaHtml = "go"):
+            return page
+
+        def ep_gs_dep(page: typing.Any = Depends(dep_gs)):
+            return page
+
+        def ep_mk(page: _R15MarkerHtml = "go"):
+            return page
+
+        def dep_mk(page: _R15MarkerHtml = "go"):
+            return page
+
+        def ep_mk_dep(page: typing.Any = Depends(dep_mk)):
+            return page
+
+        def ep_disc(item: _R15DiscUnion):
+            return item
+
+        def ep_disc_body(item: _R15DiscUnion = Body(...)):
+            return item
+
+        def ep_nested_td(body: _R15OuterWithTD = Body(...)):
+            return body.td["page"]
+
+        def ep_nested_nt(body: _R15OuterWithNT = Body(...)):
+            return body.nt.page
+
+        def ep_top_td(body: _R15TopAliasTD = Body(...)):
+            return body["page"]
+
+        def ep_top_nt(body: _R15TopAliasNT = Body(...)):
+            return body.page
+
+        repros = (
+            ("GetPydanticSchema direct", "GET", "/api/_r15_gs", ep_gs),
+            ("GetPydanticSchema Depends", "GET", "/api/_r15_gs_dep", ep_gs_dep),
+            ("HtmlSchemaMarker() direct", "GET", "/api/_r15_mk", ep_mk),
+            ("HtmlSchemaMarker() Depends", "GET", "/api/_r15_mk_dep", ep_mk_dep),
+            ("Discriminator(callable)", "POST", "/api/_r15_disc", ep_disc),
+            ("Discriminator(callable) Body", "POST", "/api/_r15_disc_body", ep_disc_body),
+            ("nested TypedDict in BaseModel", "POST", "/api/_r15_ntd", ep_nested_td),
+            ("nested NamedTuple in BaseModel", "POST", "/api/_r15_nnt", ep_nested_nt),
+            ("top-level TypedDict AfterAlias", "POST", "/api/_r15_ttd", ep_top_td),
+            ("top-level NamedTuple AfterAlias", "POST", "/api/_r15_tnt", ep_top_nt),
+        )
+        for label, method, path, fn in repros:
+            with self.subTest(r15_repro=label):
+                with _restored_routes(api.app):
+                    _insert_before_catchall(api.app, APIRoute(path, fn, methods=[method]))
+                    obs, viol = html_route_inventory(api.app)
+                    self.assertTrue(
+                        path in obs or bool(viol),
+                        f"{label} escaped R15 census: obs={sorted(obs)} viol={viol}",
+                    )
+
+        # Benign Pydantic v2 metadata + safe TypedDict/NamedTuple must yield 0 false positives.
+        def ep_safe_controls(
+            q: _R15SafeQuery = "ok",
+            n: _R15SafeInt = 1,
+            item: _R15SafeDiscUnion = Body(default_factory=_R15DiscA),
+            td: _R15SafeTD = Body(...),
+            nt: _R15SafeNT = Body(...),
+            extra: str = Query("ok", min_length=1),
+        ):
+            return {"q": q, "n": n, "kind": item.kind, "td": td, "nt": nt, "extra": extra}
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r15_safe_controls", ep_safe_controls, methods=["POST"]))
+            obs_safe, viol_safe = html_route_inventory(api.app)
+            self.assertNotIn("/api/_r15_safe_controls", obs_safe)
+            self.assertEqual(viol_safe, [], viol_safe)
+
+        # [P3]: _restored_routes restores app.router.on_shutdown verbatim.
+        def _dummy_shutdown():
+            return None
+
+        before_shutdown = list(api.app.router.on_shutdown)
+        with _restored_routes(api.app):
+            api.app.router.on_shutdown.append(_dummy_shutdown)
+            self.assertIn(_dummy_shutdown, api.app.router.on_shutdown)
+        self.assertEqual(list(api.app.router.on_shutdown), before_shutdown)
+
+
+def _r15_to_html(v: typing.Any) -> typing.Any:
+    return HTMLResponse("<h1>r15</h1>")
+
+
+def _r15_get_schema(source_type: typing.Any, handler: typing.Any) -> typing.Any:
+    from pydantic_core import core_schema
+
+    return core_schema.no_info_after_validator_function(_r15_to_html, core_schema.any_schema())
+
+
+class _R15HtmlSchemaMarker:
+    def __get_pydantic_core_schema__(self, source_type: typing.Any, handler: typing.Any) -> typing.Any:
+        from pydantic_core import core_schema
+
+        return core_schema.no_info_after_validator_function(_r15_to_html, core_schema.any_schema())
+
+
+def _r15_disc_html(v: typing.Any) -> str:
+    _ = HTMLResponse("<h1>disc</h1>")
+    return "a" if isinstance(v, dict) and v.get("kind") == "a" else "b"
+
+
+from annotated_types import Gt as _R15Gt, MaxLen as _R15MaxLen
+from pydantic import (
+    AfterValidator as _R15AfterValidator,
+    BaseModel as _R15BaseModel,
+    Discriminator as _R15Discriminator,
+    Field as _R15Field,
+    GetPydanticSchema as _R15GetPydanticSchema,
+    StringConstraints as _R15StringConstraints,
+    Tag as _R15Tag,
+)
+
+
+class _R15DiscA(_R15BaseModel):
+    kind: typing.Literal["a"] = "a"
+
+
+class _R15DiscB(_R15BaseModel):
+    kind: typing.Literal["b"] = "b"
+
+
+_R15GetSchemaHtml = typing.Annotated[typing.Any, _R15GetPydanticSchema(_r15_get_schema)]
+_R15MarkerHtml = typing.Annotated[typing.Any, _R15HtmlSchemaMarker()]
+_R15DiscUnion = typing.Annotated[
+    typing.Union[typing.Annotated[_R15DiscA, _R15Tag("a")], typing.Annotated[_R15DiscB, _R15Tag("b")]],
+    _R15Discriminator(_r15_disc_html),
+]
+_R15AfterAlias = typing.Annotated[typing.Any, _R15AfterValidator(_r15_to_html)]
+
+
+class _R15HtmlTD(typing.TypedDict):
+    page: typing.Annotated[typing.Any, _R15AfterValidator(_r15_to_html)]
+
+
+class _R15OuterWithTD(_R15BaseModel):
+    td: _R15HtmlTD
+
+
+class _R15HtmlNT(typing.NamedTuple):
+    page: typing.Annotated[typing.Any, _R15AfterValidator(_r15_to_html)]
+
+
+class _R15OuterWithNT(_R15BaseModel):
+    nt: _R15HtmlNT
+
+
+class _R15TopAliasTD(typing.TypedDict):
+    page: _R15AfterAlias
+
+
+class _R15TopAliasNT(typing.NamedTuple):
+    page: _R15AfterAlias
+
+
+_R15SafeQuery = typing.Annotated[str, _R15MaxLen(30), _R15StringConstraints(strip_whitespace=True)]
+_R15SafeInt = typing.Annotated[int, _R15Field(default=1), _R15Gt(0)]
+_R15SafeDiscUnion = typing.Annotated[
+    typing.Union[typing.Annotated[_R15DiscA, _R15Tag("a")], typing.Annotated[_R15DiscB, _R15Tag("b")]],
+    _R15Discriminator("kind"),
+]
+
+
+class _R15SafeTD(typing.TypedDict):
+    name: typing.Annotated[str, _R15StringConstraints(min_length=1, max_length=20)]
+    count: typing.Annotated[int, _R15Gt(0)]
+
+
+class _R15SafeNT(typing.NamedTuple):
+    name: typing.Annotated[str, _R15MaxLen(20)]
+    count: typing.Annotated[int, _R15Field(gt=0)]
 
 
 class UnbuiltConsoleRouteCensus(_RouteCensusContractMixin, unittest.TestCase):
