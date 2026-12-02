@@ -25,9 +25,10 @@ _BARE_UTC_Z_END = re.compile(r"(?:UTC|Z)$", re.I | re.ASCII)
 _UTC_OFFSET = re.compile(rf"UTC\s*{_OFFSET}$", re.I | re.ASCII)
 _BAD_ZONE = (
     rf"(?!Z\s+{_OFFSET}(?=$|[\s,/]))"
-    rf"(?:UTC|Z)\s*[+−-]+(?:\s*\d+(?:[.:]\d+)*)?(?=$|[\s,/=)\]}}]|:(?!\d))"
+    rf"(?:UTC|GMT|Z)\s*(?:[+−-]+\s+\d(?:[^\s,/=:'\"({{\[]|:(?=\d))*|[+−-](?:[^\s,/=:'\"({{\[]|:(?=\d))*)"
+    rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))"
 )
-_CLOCK_LABEL = re.compile(r"(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
+_CLOCK_LABEL = re.compile(r"\b(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
 _QUOTED = r"""(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')"""
 # Quoted values and complete timestamps are single tokens, including their
 # decimal commas. A closing quote can only close the value that opened it.
@@ -49,12 +50,15 @@ _TOKEN = re.compile(
 _JSON = json.JSONDecoder(object_pairs_hook=list)  # preserves duplicate keys
 
 
+_ASCII_SPACE = " \t\n\r\f\v"
+
+
 def _is_delim(ch):
-    return ch.isspace() or ch in ",/:="
+    return ch in _ASCII_SPACE or ch in ",/:="
 
 
 def _is_key_sep(ch):
-    return ch.isspace() or ch in ",/"
+    return ch in _ASCII_SPACE or ch in ",/"
 
 
 def _skip_quoted(text, pos):
@@ -291,6 +295,16 @@ def _clock(text):
         return set(), True
 
 
+_ZONE_ABBREVS = frozenset({
+    "GMT", "EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT",
+    "CET", "CEST", "IST", "BST", "JST",
+})
+_ZONE_LIKE_OTHER = re.compile(
+    rf"^(?:[+−-]|(?:UTC|Z|{'|'.join(sorted(_ZONE_ABBREVS))})(?![A-Za-z_]))",
+    re.I | re.ASCII,
+)
+
+
 def _is_bad_zone_continuation(tok):
     return (
         (tok[0] == "other" and tok[1][:1] in "+−-")
@@ -302,7 +316,7 @@ def _is_bad_zone_pair(tokens, idx):
     return (
         idx + 1 < len(tokens)
         and tokens[idx][0] == "word"
-        and tokens[idx][1].upper() in ("UTC", "Z")
+        and tokens[idx][1].upper() in ("UTC", "GMT", "Z")
         and _is_bad_zone_continuation(tokens[idx + 1])
         and (idx + 2 >= len(tokens) or tokens[idx + 2][0] != "assign")
     )
@@ -321,13 +335,13 @@ def _is_well_formed_zone(tokens, idx):
     return False
 
 
-def _bad_zone_tail_end(tokens, start):
-    """If `tokens[start:]` begins with unread malformed zone fragment(s)
-    followed by a well-formed zone/offset before any separator or assignment,
-    return the index past that entire zone tail; otherwise return None."""
+def _zone_like_tail_end(tokens, start):
+    """If any zone-like malformed fragment, timezone abbreviation, or unattached
+    well-formed zone/offset follows a clock's own zone in the same item (before
+    any separator, JSON structure, quoted receipt, or supported label), return
+    the index past that zone tail; otherwise return None."""
     j = start
     saw_bad = False
-    saw_zone_after_bad = False
     while j < len(tokens):
         if _is_bad_zone_pair(tokens, j):
             saw_bad = True
@@ -336,16 +350,52 @@ def _bad_zone_tail_end(tokens, start):
         if j + 1 < len(tokens) and tokens[j + 1][0] == "assign":
             break
         tok_kind, tok_raw = tokens[j]
-        if tok_kind == "unknown" or (tok_kind == "other" and tok_raw[:1] in "+−-"):
+        if (
+            tok_kind == "unknown"
+            or (tok_kind == "other" and bool(_ZONE_LIKE_OTHER.match(tok_raw)))
+            or (tok_kind == "word" and tok_raw.upper() in _ZONE_ABBREVS)
+        ):
             saw_bad = True
             j += 1
             continue
         if saw_bad and _is_well_formed_zone(tokens, j):
-            saw_zone_after_bad = True
             j += 1
             continue
         break
-    return j if saw_zone_after_bad else None
+    if saw_bad:
+        return j
+    # Scan the rest of the same item for an unattached well-formed zone/offset
+    # (e.g. after `UTC:`, `EST`, or intervening non-label tokens).
+    k = start
+    last_zone_end = None
+    while k < len(tokens):
+        tok_kind, tok_raw = tokens[k]
+        if tok_kind in ("separator", "object", "array", "quoted", "unclosed", "instant"):
+            break
+        if tok_kind == "key" and tok_raw in _LABELS:
+            break
+        if tok_kind == "word" and tok_raw.lower() in _LABELS:
+            break
+        if _is_bad_zone_pair(tokens, k):
+            last_zone_end = k + 2
+            k += 2
+            continue
+        if _is_well_formed_zone(tokens, k):
+            last_zone_end = k + 1
+            k += 1
+            continue
+        if (
+            (k + 1 >= len(tokens) or tokens[k + 1][0] != "assign")
+            and (
+                (tok_kind == "other" and bool(_ZONE_LIKE_OTHER.match(tok_raw)))
+                or (tok_kind == "word" and tok_raw.upper() in _ZONE_ABBREVS)
+            )
+        ):
+            last_zone_end = k + 1
+            k += 1
+            continue
+        k += 1
+    return last_zone_end
 
 
 class _Receipt:
@@ -482,7 +532,7 @@ class _Receipt:
                     or (label is None and (clocks_only or (kind == "quoted" and bool(_CLOCK_LABEL.search(_strip_quotes(orig_raw))))))
                 )
             )
-            bad_tail = _bad_zone_tail_end(tokens, i) if is_clock_value else None
+            bad_tail = _zone_like_tail_end(tokens, i) if is_clock_value else None
             if bad_tail is not None:
                 i = bad_tail
                 self.partial = True

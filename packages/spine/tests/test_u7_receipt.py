@@ -244,15 +244,17 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertEqual(u7_receipt.recognize(unsupported, CHANNELS), {
                     "coverage": "partial", "channels": [], "instants": [], "invalid": False,
                 })
-        # Trailing malformed UTC offset must not fabricate a +00:00 annotation or false conflict.
-        self.assertEqual(
-            u7_receipt.recognize("received: 2026-08-14T02:15:00Z UTC -5:00", CHANNELS),
-            {"coverage": "partial", "channels": [], "instants": ["2026-08-14T02:15:00Z"], "invalid": False},
-        )
-        self.assertEqual(
-            u7_receipt.recognize("received: 2026-08-14T02:15:00-05:00 UTC -5:00", CHANNELS),
-            {"coverage": "partial", "channels": [], "instants": ["2026-08-14T07:15:00Z"], "invalid": False},
-        )
+        # Any trailing malformed zone-like fragment after a clock's own zone leaves the
+        # field partial with no valid instant and without fabricating a false conflict.
+        for trailed_clock in (
+            "received: 2026-08-14T02:15:00Z UTC -5:00",
+            "received: 2026-08-14T02:15:00-05:00 UTC -5:00",
+        ):
+            with self.subTest(trailed_clock=trailed_clock):
+                self.assertEqual(
+                    u7_receipt.recognize(trailed_clock, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
 
     def test_utc_z_keys_and_glued_objects_arrays_and_keys_never_spill_claims(self):
         for spoof in (
@@ -756,25 +758,25 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertEqual(u7_receipt.recognize(fwd, CHANNELS), expected)
                 self.assertEqual(u7_receipt.recognize(rev, CHANNELS), expected)
 
-        # Side-Kick P1 #2b: malformed space-separated timestamps and trailing zone fragments do not
-        # poison subsequent JSON or quoted receipts across commas, matching reversed order.
-        for malformed_prefix, expected_instants in (
-            ("received: 2026-08-14 02:1530.5Z", []),
-            ("received: 20260814T02:1530.5Z", []),
-            ("received: 2026-08-14 02:15:00 UTC -5:00", []),
-            (f"received: {STAMP} UTC -5:00", [STAMP]),
-            (f"received: {STAMP} UTC-5", [STAMP]),
-            (f"received: {STAMP} UTC-5:00", [STAMP]),
-            (f"received: {STAMP} UTC -05:00:00", [STAMP]),
-            (f"received: {STAMP} Z-05:00", [STAMP]),
-            (f"received: {STAMP} -5:00", []),
+        # Side-Kick P1 #2b: malformed space-separated timestamps and trailing zone fragments refuse
+        # the trailed clock and do not poison subsequent JSON or quoted receipts across commas.
+        for malformed_prefix in (
+            "received: 2026-08-14 02:1530.5Z",
+            "received: 20260814T02:1530.5Z",
+            "received: 2026-08-14 02:15:00 UTC -5:00",
+            f"received: {STAMP} UTC -5:00",
+            f"received: {STAMP} UTC-5",
+            f"received: {STAMP} UTC-5:00",
+            f"received: {STAMP} UTC -05:00:00",
+            f"received: {STAMP} Z-05:00",
+            f"received: {STAMP} -5:00",
         ):
             for tail in ('{"channel": "member_sms"}', '"channel: member_sms"'):
                 fwd = f"{malformed_prefix}, {tail}"
                 rev = f"{tail}, {malformed_prefix}"
                 expected = {
                     "coverage": "partial", "channels": ["member_sms"],
-                    "instants": expected_instants, "invalid": False,
+                    "instants": [], "invalid": False,
                 }
                 with self.subTest(fwd=fwd):
                     self.assertEqual(u7_receipt.recognize(fwd, CHANNELS), expected)
@@ -889,8 +891,8 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             with self.subTest(glued_kv=glued_kv):
                 self.assertEqual(u7_receipt.recognize(glued_kv, CHANNELS), expected)
 
-        # Side-Kick R4 [P1] #2: malformed parenthesized and non-colon UTC/Z trailing zone fragments
-        # never trigger sticky in_unsupported across commas (field-order invariant).
+        # Side-Kick R4 [P1] #2 & R5 [P1]: malformed parenthesized, non-colon, and trailing-punctuation
+        # UTC/Z zone fragments refuse the trailed clock and never trigger sticky in_unsupported across commas.
         for bad_zone in (
             "UTC (-5:00)",
             "Z (-5:00)",
@@ -905,24 +907,73 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             "UTC--05:00",
             "UTC-05:00.5",
             "Z-05:00.5",
+            "UTC-05:00.",
+            "UTC\u221205:00.",
+            "UTC+05:00.",
+            "Z-05:00.",
+            "UTC-5.",
+            "UTC-05:00;",
+            "UTC-05:00!",
+            "UTC-05:00?",
+            "UTC-05:00)",
+            "UTC-05:00]",
+            "UTC-05:00}",
+            "Z -05:00)",
+            "UTC.",
+            "Z.",
+            "-05:00.",
+            "UTC-05:00(foo)",
+            "UTC-05:00foo",
+            "GMT-05:00",
+            "GMT+05:00",
+            "GMT -05:00",
+            "EST",
+            "PST",
+            "UTC: -05:00",
+            "foo -05:00",
         ):
+            for extra in ("", " -05:00"):
+                obs = u7_receipt.recognize(f"received: {STAMP} {bad_zone}{extra}", CHANNELS)
+                with self.subTest(bad_zone=bad_zone, extra=extra):
+                    self.assertEqual(obs, {"coverage": "partial", "channels": [], "instants": [], "invalid": False})
             for tail in ('{"channel": "member_sms"}', '"channel: member_sms"'):
                 fwd = f"received: {STAMP} {bad_zone}, {tail}"
                 rev = f"{tail}, received: {STAMP} {bad_zone}"
                 expected = {
                     "coverage": "partial", "channels": ["member_sms"],
-                    "instants": [STAMP], "invalid": False,
+                    "instants": [], "invalid": False,
                 }
                 with self.subTest(bad_zone=bad_zone, tail=tail):
                     self.assertEqual(u7_receipt.recognize(fwd, CHANNELS), expected)
                     self.assertEqual(u7_receipt.recognize(rev, CHANNELS), expected)
-
-        # Side-Kick R4 [P2]: stray zone annotation after a quoted non-clock receipt keeps the channel,
-        # while a quoted receipt carrying a clock still refuses contradictory trailing zone annotations.
+        # Non-zone key-value assignments after a valid clock remain valid and suppress their values.
         self.assertEqual(
-            u7_receipt.recognize('"channel: member_sms" (UTC+00:00)', CHANNELS),
-            {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": False},
+            u7_receipt.recognize(f"received: {STAMP} (UTC) = via", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
         )
+        self.assertEqual(
+            u7_receipt.recognize("received: 2026-08-14T02:15:00-05:00 UTC-04 = member_web", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": ["2026-08-14T07:15:00Z"], "invalid": False},
+        )
+
+        # Side-Kick R4 [P2] & R5 [P2]: stray zone annotation after a quoted non-clock receipt keeps
+        # the channel (including words ending in 'at' like 'cat'), _is_delim aligns with ASCII space,
+        # and a quoted receipt carrying a clock still refuses contradictory trailing zone annotations.
+        for quoted_non_clock in (
+            '"channel: member_sms" (UTC+00:00)',
+            '"channel: member_sms, via: cat foo" (UTC+00:00)',
+        ):
+            with self.subTest(quoted_non_clock=quoted_non_clock):
+                self.assertEqual(
+                    u7_receipt.recognize(quoted_non_clock, CHANNELS),
+                    {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": False},
+                )
+        for nbsp_case in ('via\u00a0{"channel": "member_sms"}', 'channel:\u00a0"member_sms"'):
+            with self.subTest(nbsp_case=nbsp_case):
+                self.assertEqual(
+                    u7_receipt.recognize(nbsp_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
         for quoted_clock_contradiction in (
             f'"member_sms received {STAMP}" (UTC-05:00)',
             f'"channel: member_sms, received: {STAMP}" (UTC-05:00)',
