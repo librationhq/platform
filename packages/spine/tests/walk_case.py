@@ -152,8 +152,8 @@ def _scan(text):
     """The source with every comment blanked, and every string and template
     literal: (start, end, value), a template's `${...}` parts replaced by
     `{}`. A quote opens a literal only where an expression may start (after
-    one of `(,=:?[{!&|+;`, or `return`), so an apostrophe in JSX text is
-    text."""
+    one of `(,=:?[{!&|+;`, an arrow's `=>` (#812), or `return`), so an
+    apostrophe in JSX text is text."""
     code, lits = list(text), []
     i, n = 0, len(text)
 
@@ -162,6 +162,7 @@ def _scan(text):
         while j >= 0 and text[j] in " \t\r\n":
             j -= 1
         return j < 0 or text[j] in _LEADS_AN_EXPRESSION or \
+            text[max(0, j - 1):j + 1] == "=>" or \
             text[max(0, j - 5):j + 1] == "return"
 
     def blank(a, b):

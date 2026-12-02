@@ -155,7 +155,8 @@ NEGATIVE = [
     ("a literal bound in one function, a name spelled the same fetched in "
      "another",
      "function O() {\n  const url = '/api/walk/o'\n  return url\n}\n"
-     "function O2(url: string) {\n  return fetch(url)\n}\n",
+     "function O2(url: string) {\n  return fetch(url)\n}\n"
+     "function O3() {\n  return fetch(url)\n}\n",
      []),
     ("a read hook's name reused as another function's parameter",
      "function P() {\n  const read = useConsoleRead()\n"
@@ -201,6 +202,22 @@ NEGATIVE = [
      "function Y() {\n  const fetch = (u: string) => u\n"
      "  fetch('/api/walk/cc')\n}\n",
      []),
+    ("a function whose fetch of its url sits in a nested function",
+     "function later(url: string) {\n"
+     "  return () => fetch(url, { method: 'PATCH' })\n}\n"
+     "export function Y2() {\n  later('/api/walk/la')\n}\n",
+     []),
+]
+
+#: (row, source, its whole list of calls): limits of the narrow read
+#: itself, which the old read did not admit either.
+LIMITS = [
+    ("a component that fetches another url than its own prop",
+     "function Shows({ url }: { url: string }) {\n"
+     "  const go = (url: string) => fetch(url, { method: 'DELETE' })\n"
+     "  return <code onClick={() => go('/api/walk/sx')}>{url}</code>\n}\n"
+     "export function Y3() {\n  return <Shows url={'/api/walk/sh'} />\n}\n",
+     []),
 ]
 
 #: (row, source, every literal read wide): the two checks that read wide.
@@ -215,6 +232,9 @@ WIDE = [
      ["/api/walk/ee"]),
     ("a route in a comment is no literal",
      "// fetch('/api/walk/ff')\n/* '/api/walk/gg' */\nconst y = 1\n", []),
+    ("a route an arrow returns",
+     "const r = (id: string) => '/api/walk/ar/' + id\n",
+     ["/api/walk/ar/{}"]),
     ("calls and members as operands",
      "const p = route(id) + '/api/walk/hh/' + a.b + `/x/${c}`\n",
      ["{}/api/walk/hh/{}/x/{}"]),
@@ -237,6 +257,12 @@ class TheParseReadsOnlyWhatAFetchReceives(unittest.TestCase):
                 self.assertEqual(sorted(case.screen_calls(source)),
                                  sorted(calls))
 
+    def test_each_limit_of_the_narrow_read(self):
+        for row, source, calls in LIMITS:
+            with self.subTest(row):
+                self.assertEqual(sorted(case.screen_calls(source)),
+                                 sorted(calls))
+
     def test_the_wide_reading_names_every_literal(self):
         for row, source, literals in WIDE:
             with self.subTest(row):
@@ -248,6 +274,47 @@ class TheParseReadsOnlyWhatAFetchReceives(unittest.TestCase):
     def test_a_source_whose_brackets_do_not_pair_calls_nothing(self):
         self.assertEqual(case.screen_calls(
             "function A() {\n  fetch('/api/walk/a')\n"), [])
+
+
+class TheScreensStepAlone(unittest.TestCase):
+    """Step 0s's own code (`CompletionWalk.test_01_...`), driven alone on
+    the app object with no database, on the tree as it stands with one
+    screen's source changed: each check that reads wide fails on its own
+    words, naming what it read."""
+
+    app = api.app
+
+    def step_with(self, file, added):
+        def read(path, *args, **kwargs):
+            text = _read_text(path, *args, **kwargs)
+            return text + added if path.name == file else text
+        with mock.patch.object(pathlib.Path, "read_text", read):
+            with self.assertRaises(AssertionError) as got:
+                walk.CompletionWalk.\
+                    test_01_the_screens_the_result_names_are_the_ones_on_main(
+                        self)
+        return str(got.exception)
+
+    def test_a_named_screen_naming_a_route_the_app_takes_under_no_method(self):
+        said = self.step_with("Ledger.tsx", (
+            "\nexport const NEVER = (id: string) => '/api/console/cards/' + "
+            "id + '/never-taken'\n"))
+        self.assertIn("a screen calls a route the app does not take", said)
+        self.assertIn("web/src/console/Ledger.tsx: a literal "
+                      "/api/console/cards/{}/never-taken", said)
+
+    def test_a_screenless_act_named_only_in_a_display_prop(self):
+        said = self.step_with("Quarantine.tsx", (
+            "\nexport function Shown({ cardId }: { cardId: string }) {\n"
+            "  return <CopyText url={`/api/console/cards/${cardId}"
+            "/confessions`} />\n}\n"))
+        self.assertIn("a screen now offers a confession (#638): give its "
+                      "step a keyboard row", said)
+
+    def test_a_screenless_act_assembled_by_plus(self):
+        said = self.step_with("Ledger.tsx", _SHOWN)
+        self.assertIn("a screen now offers a correction (#638): give its "
+                      "step a keyboard row", said)
 
 
 # ── the refusal: one table, no database ────────────────────────────────────
@@ -320,8 +387,8 @@ class TheRefusalHeldToTheWalksOwnWords(unittest.TestCase):
              _served(_with(_REFUSAL_P, _REFUSAL_P + "<!-- " + h[
                  "report id"].replace("-", "").upper() + " -->")),
              ["her report id, whole, in the page"]),
-            ("a part of her receipt, percent-encoded",
-             _served(_with("<body ", "<body data-x=%51m9va2luZy1h ")),
+            ("a part of her receipt, each character percent-encoded",
+             _served(_with("<body ", "<body data-x=%51%6D%39%76%61%32%6C%75 ")),
              ["her receipt, in part, in the page"]),
             ("her reporter ref respelt", _served(_with(
                 _REFUSAL_P, _REFUSAL_P + "<!-- WALK MEMBER at EXAMPLE -->")),
