@@ -51,8 +51,13 @@ FETCH: none. No git command here talks to a remote, and the API is never asked f
 so no walled object can arrive through this tool. A head the clone lacks is "not checkable here": whoever runs it
 fetches the heads first, with a filter that brings no blob.
 
-MAIN is the clone's `refs/remotes/origin/main` or an ancestor of it, or the tool refuses (nothing is fetched to
-check): main's road/tier.py and road/attack_status.py run in this process.
+MAIN: the ledger holds only for the main it names, read at the time it names. `--main` must BE GitHub's main, read
+with one GET of `branches/main` (a commit id, no blob or tree) when the run starts and again when it ends, and the
+clone's own `refs/remotes/origin/main`; otherwise the tool refuses. An ancestor is a past main, and a past main can
+prove "on main" for work main has since reverted, so it is refused. A GET that fails or answers no commit id is a
+refusal, never an assumption; a main that moves between the two reads is a refusal too. Nothing is fetched to check.
+This is checked before main's road/tier.py and road/attack_status.py run in this process. A later main may hold more
+or less than the ledger says: run it again.
 
 A FAULT IS ONE ROW'S. A pull request that cannot be read, or that moves while the ledger is read, is "not checkable
 here" and changes no other row. A source that could not be read for a successor (comments, checks) is listed
@@ -65,7 +70,7 @@ approval's. `mergeable` is GitHub's answer at the last read: it says null while 
 sets it to work, so "unknown" means it still had none.
 
 OUTPUT: a Markdown ledger and a JSON file holding the same rows, with counts per fate, stamped
-with main's commit and the read time passed in (the logic never reads the wall clock). The output depends on what
+with main's commit and the read time passed in, and the sentence saying they hold for that main only (the logic never reads the wall clock). The output depends on what
 GitHub answers, the commits and that time alone. Titles, bodies, branch and path names are an author's text: in the
 Markdown each is escaped character by character, in the JSON it is data; none is executed or followed. (Main's own
 road/tier.py and road/attack_status.py ARE run, from main's commit; nothing of a pull request is.)
@@ -147,6 +152,16 @@ class Reader:
             last = now
         raise RuntimeError(f"the list of open pull requests did not settle in {READS} reads")
 
+    def main_head(self):
+        """GitHub's main: its commit id, from one GET of branches/main. -> the id; RuntimeError when it cannot say."""
+        try:
+            sha = _get(self.t.get(f"repos/{self.repo}/branches/main"), "commit", "sha")
+        except Exception:
+            sha = None
+        if not isinstance(sha, str) or not HEX40.fullmatch(sha):
+            raise RuntimeError("GitHub's main could not be read: the ledger names no main it did not read")
+        return sha
+
     def pull(self, number):
         return self.t.get(f"repos/{self.repo}/pulls/{int(number)}")
 
@@ -212,12 +227,11 @@ class Git:
     def root(self, commit):
         return self.run("rev-parse", "--verify", "--end-of-options", f"{commit}^{{tree}}").stdout.decode().strip()
 
-    def on_origin_main(self, sha):
-        """Is `sha` the clone's refs/remotes/origin/main, or an ancestor of it? (Nothing is fetched.)"""
+    def is_origin_main(self, sha):
+        """Is `sha` the clone's refs/remotes/origin/main itself? An ancestor is a past main. (Nothing is fetched.)"""
         tip = self.run("-C", self.clone, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}",
                        env=self.plain, check=False).stdout.decode().strip()
-        return bool(HEX40.fullmatch(tip)) and (sha == tip or self.run("merge-base", "--is-ancestor", sha, tip,
-                                                                       check=False).returncode == 0)
+        return bool(HEX40.fullmatch(tip)) and sha == tip
 
     def merge_bases(self, a, b):
         done = self.run("merge-base", "--all", a, b, check=False)
@@ -554,8 +568,11 @@ def build(reader, git, main, read_at, workers=8):
     read = _when(read_at)
     if not HEX40.fullmatch(main or "") or not git.commit(main):
         raise ValueError("--main must be a full commit id present in the clone")
-    if not git.on_origin_main(main):
-        raise ValueError("--main must be the clone's origin/main or an ancestor of it: its road code runs here")
+    if reader.main_head() != main:
+        raise ValueError("--main must be GitHub's main, read now: the ledger holds only for the main it names")
+    if not git.is_origin_main(main):
+        raise ValueError("--main must be the clone's own origin/main, not an ancestor of it: a past main proves "
+                         "nothing of main now")
     pulls, nameless = reader.open_pulls()
     codex = [p for p in pulls if _codex(p)]
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
@@ -565,11 +582,15 @@ def build(reader, git, main, read_at, workers=8):
         ledger = Ledger(reader, git, main, read, pulls, pool)
         rows = [ledger.row(p) for p in codex]
         rows = [ledger.settle(p, row, answer) for p, row, answer in zip(codex, rows, ask())]
+    if reader.main_head() != main:
+        raise RuntimeError("GitHub's main moved while the ledger was read: run the tool again")
     if nameless:
         ledger.not_read.add(f"{nameless} listed pull request(s) without a number")
     rows.sort(key=lambda r: (ORDER[r["fate"]], not r["journey"], r["number"]))
     return dict(repo=reader.repo, main=main, read_at=read_at, total=len(rows),
                 counts={f: sum(r["fate"] == f for r in rows) for f in FATES}, not_read=sorted(ledger.not_read),
+                holds_for=f"It holds only for main {main}, GitHub's main at the start and the end of this run, read at "
+                          f"{read_at}: a later main may hold more or less.",
                 rows=rows)
 
 
@@ -606,6 +627,8 @@ def render_md(ledger):
         "change.",
         "",
         "Counts: " + ", ".join(f"{f} {c[f]}" for f in FATES) + f"; total {ledger['total']}.",
+        "",
+        md(ledger["holds_for"], 2000),
         *(["", f"Not read: {md('; '.join(ledger['not_read']), 2000)}."] if ledger["not_read"] else []),
         "",
         "| PR | title | fate | evidence | successor | draft | mergeable | age (days) |",

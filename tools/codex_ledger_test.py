@@ -111,6 +111,8 @@ class FakeGitHub:
 
     def __init__(self):
         self.pulls, self.comments, self.issues, self.instead = [], {}, {}, {}
+        self.github_main = None  # GitHub's main, when a test sets it; else the run's --main (see run_ledger)
+        self.run_main = None
         self.before = lambda path: None
         self.runs, self.statuses, self.calls, self.mergeable_later = {}, {}, [], {}
 
@@ -141,6 +143,8 @@ class FakeGitHub:
         def page(items):
             per, n = int(q.get("per_page", 30)), int(q.get("page", 1))
             return items[(n - 1) * per: n * per]
+        if rest == ["branches", "main"]:
+            return {"name": "main", "commit": {"sha": self.github_main or self.run_main}}
         if rest == ["pulls"]:
             want = q.get("state", "open")
             listed = sorted((p for p in self.pulls if want == "all" or p["state"] == want),
@@ -181,6 +185,8 @@ class LedgerCase(unittest.TestCase):
     def run_ledger(self, main, *extra, read_at=READ_AT, transport=None, origin_main=True):
         if origin_main:
             self.repo.git("update-ref", "refs/remotes/origin/main", main if origin_main is True else origin_main)
+        if isinstance(self.gh, FakeGitHub):
+            self.gh.run_main = main
         out_md, out_json = self.dir / "ledger.md", self.dir / "ledger.json"
         argv = ["--clone", self.repo.root, "--main", main, "--read-at", read_at, "--out-md", str(out_md),
                 "--out-json", str(out_json), *extra]
@@ -725,19 +731,56 @@ class Output(LedgerCase):
         self.run_ledger(main, read_at="2026-11-22T12:00:00+00:00")
         self.assertEqual(self.data["rows"][0]["age_days"], 1)
 
-    def test_main_must_be_on_the_clones_origin_main(self):
-        """Seen in round 1: main's road code runs in-process, so --main must be the clone's origin/main or an
-        ancestor of it; nothing is fetched to check."""
+    def test_main_must_be_githubs_main_and_the_clones_origin_main(self):
+        """#1406 round 1: a past main proves "on main" for work main has since reverted. So --main must BE GitHub's
+        main, read at the start and the end of the run, and the clone's own origin/main; an ancestor is a past main
+        and is refused (it was taken before). Main's road code also runs in-process, so this is checked first."""
         self.gh.add_pull(140, self.land(self.root, {"tools/a.py": b"a = 40\n"}), "codex/any")
         later = self.land(self.root, {"README.md": b"main moved on\n"})
-        self.run_ledger(self.root, origin_main=later)  # an ancestor: taken
         aside = self.land(self.root, {"road/tier.py": b"raise SystemExit('not main')\n"})
-        for name, kwargs in (("off main", dict(origin_main=later)), ("no origin/main", dict(origin_main=False))):
+        cases = (("an ancestor of origin/main: a past main", self.root, dict(origin_main=later), None),
+                 ("off main", aside, dict(origin_main=later), None),
+                 ("no origin/main", aside, dict(origin_main=False), None),
+                 ("GitHub's main is another", self.root, {}, later),
+                 ("GitHub's main is another, and its road code is not run", aside, {}, later))
+        for name, main, kwargs, github in cases:
             with self.subTest(name), self.assertRaisesRegex(ValueError, "--main must be"):
+                self.gh.github_main = github
                 if name == "no origin/main":
                     subprocess.run(["git", "-C", self.repo.root, "update-ref", "-d", "refs/remotes/origin/main"],
                                    env=GIT_ENV, check=True)
-                self.run_ledger(aside, **kwargs)
+                self.run_ledger(main, **kwargs)
+        self.gh.github_main = None
+        self.run_ledger(later)  # the same main everywhere: taken
+
+    def test_githubs_main_is_read_never_assumed(self):
+        """The GET of GitHub's main fails or answers no commit: no ledger. It moves before the run ends: no ledger."""
+        self.gh.add_pull(141, self.land(self.root, {"tools/a.py": b"a = 41\n"}), "codex/any")
+        for name, answer in (("an error", RuntimeError("fictional outage")), ("not found", L.NotFound("x")),
+                             ("no commit", {"name": "main"}), ("not an id", {"commit": {"sha": "main"}})):
+            with self.subTest(name), self.assertRaisesRegex(RuntimeError, "GitHub's main"):
+                self.gh.instead = {"branches/main": answer}
+                self.run_ledger(self.root)
+        self.gh.instead = {}
+        later, reads = self.land(self.root, {"README.md": b"main moved on\n"}), []
+
+        def before(path):
+            if path.startswith("repos/librationhq/platform/branches/main"):
+                reads.append(path)
+                if len(reads) == 2:  # the read at the end of the run: main has moved meanwhile
+                    self.gh.github_main = later
+        self.gh.before = before
+        with self.assertRaisesRegex(RuntimeError, "GitHub's main moved while the ledger was read"):
+            self.run_ledger(self.root)
+        self.assertEqual(len(reads), 2)
+
+    def test_the_ledger_says_which_main_it_holds_for(self):
+        self.gh.add_pull(142, self.land(self.root, {"tools/a.py": b"a = 42\n"}), "codex/any")
+        self.run_ledger(self.root, read_at="2030-01-01T00:00:00Z")
+        said = (f"It holds only for main {self.root}, GitHub's main at the start and the end of this run, read at "
+                "2030-01-01T00:00:00Z: a later main may hold more or less.")
+        self.assertEqual(self.data["holds_for"], said)
+        self.assertIn(L.md(said, 2000), self.md)
 
     def test_the_read_time_is_plain_in_the_markdown(self):
         """The P3 note: inside a code span an entity is shown as it is written, so only a plain time is taken."""
@@ -938,7 +981,8 @@ class Transport(LedgerCase):
         answers.write_text(json.dumps({
             "repos/librationhq/platform/pulls?state=open&sort=created&direction=asc&per_page=100&page=1": self.gh.pulls,
             "repos/librationhq/platform/issues/120/comments?per_page=100&page=1": [],
-            "repos/librationhq/platform/pulls/120": self.gh.pulls[0]}))
+            "repos/librationhq/platform/pulls/120": self.gh.pulls[0],
+            "repos/librationhq/platform/branches/main": {"name": "main", "commit": {"sha": self.root}}}))
         log = self.dir / "gh.log"
         stub = self.dir / "gh"
         stub.write_text(f"#!{sys.executable}\nimport json, sys\nopen({str(log)!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
