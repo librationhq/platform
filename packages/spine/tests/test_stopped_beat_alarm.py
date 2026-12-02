@@ -268,6 +268,46 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.assertEqual(len(self.pages("escalation_task")), 1)
         self.assertEqual(self.pages("observer_silent"), [])
 
+    def test_observer_silent_and_stopped_beat_pages_enforce_the_fictional_campus_check(self):
+        """Breaks 11 & 12: neither observer_silent nor stopped_beat writes a page
+        for a campus whose synthetic flag is false, and both write one once the
+        same campus is synthetic."""
+        self.campus(tenant_id(0x63), roster=False)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.tenants SET synthetic = false, "
+                "observer_run_id = gen_random_uuid(), "
+                "observer_looked_at = now() - interval '5 minutes', "
+                "observer_look_again_by = now() - interval '1 minute' "
+                "WHERE tenant_id = %s", (self.tenant,))
+        conn = self.session()
+        out = paging.sweep_pages(conn, tenant_id=self.tenant,
+                                 window_at=lambda _m: "business_hours")
+        self.assertNotIn("observer_silent_pages", out, out)
+        self.assertEqual(self.pages("observer_silent"), [])
+        stopped = paging.page_stopped_beat(
+            conn, tenant_id=self.tenant,
+            episode_id="00000000-0000-4000-8000-0000a1a0f063",
+            reason="no_completed_beat_recorded",
+            opened_at="2026-11-04T00:00:00+00:00")
+        self.assertEqual(stopped, {"unconfigured": "oncall_contact"})
+        self.assertEqual(self.pages("stopped_beat"), [])
+
+        # Control: the exact same campus pages both once synthetic is true.
+        self.conn.execute("UPDATE spine.tenants SET synthetic = true WHERE tenant_id = %s",
+                          (self.tenant,))
+        out_syn = paging.sweep_pages(conn, tenant_id=self.tenant,
+                                     window_at=lambda _m: "business_hours")
+        self.assertEqual(out_syn.get("observer_silent_pages"), 1, out_syn)
+        self.assertEqual(len(self.pages("observer_silent")), 1)
+        stopped_syn = paging.page_stopped_beat(
+            conn, tenant_id=self.tenant,
+            episode_id="00000000-0000-4000-8000-0000a1a0f063",
+            reason="no_completed_beat_recorded",
+            opened_at="2026-11-04T00:00:00+00:00")
+        self.assertEqual(stopped_syn, {"stopped_beat_pages": 1})
+        self.assertEqual(len(self.pages("stopped_beat")), 1)
+
 
 class StoppedBeatAlarmEndToEnd(StoppedBeatAlarmEndToEndFixture, unittest.TestCase):
     """On the seeded campus, through the console's own routes."""

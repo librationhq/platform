@@ -84,6 +84,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from uuid import UUID, uuid5
 
 from packages.spine.escalation import APPEAL_KIND
 from packages.spine.record_requests import (
@@ -339,19 +340,37 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     _guarded('record requests, no shield seat', _no_seat_arm)
 
     # The observer's deadline applies at any hour. Serialize with its
-    # mark so a concurrent look or clean exit cannot stale an old snapshot.
+    # mark (FOR NO KEY UPDATE, so open requests holding a FK key-share lock on
+    # spine.tenants do not block the page lane) so a concurrent look or clean
+    # exit cannot stale an old snapshot. Once a page exists for the run and the
+    # observer has looked since (sent_at < observer_looked_at), a later silence
+    # pages under uuid5(run_id, lapsed_deadline).
     def _observer_silent_arm():
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT observer_run_id, observer_look_again_by FROM spine.tenants "
+                    "SELECT observer_run_id, observer_looked_at, observer_look_again_by "
+                    "FROM spine.tenants "
                     "WHERE tenant_id = %s AND synthetic AND observer_run_id IS NOT NULL "
-                    "AND observer_look_again_by < now() FOR UPDATE", (tenant_id,))
+                    "AND observer_look_again_by < now() FOR NO KEY UPDATE", (tenant_id,))
                 silent = cur.fetchone()
+                subject_id = None
+                if silent is not None:
+                    run_id, looked_at, look_again_by = silent
+                    subject_id = str(run_id)
+                    cur.execute(
+                        "SELECT sent_at FROM spine.pages "
+                        "WHERE tenant_id = %s AND subject_kind = 'observer_silent' "
+                        "  AND subject_id = %s",
+                        (tenant_id, subject_id))
+                    first = cur.fetchone()
+                    if first is not None and looked_at is not None and first[0] < looked_at:
+                        deadline = look_again_by.astimezone(timezone.utc).isoformat()
+                        subject_id = str(uuid5(UUID(str(run_id)), deadline))
             if silent is not None:
-                run_id, look_again_by = silent
+                _run_id, _looked_at, look_again_by = silent
                 n = _page(conn, tenant_id=tenant_id, subject_kind="observer_silent",
-                          subject_id=str(run_id), card_id=None, contact_ref=contact_ref,
+                          subject_id=subject_id, card_id=None, contact_ref=contact_ref,
                           channel=channel, ack_minutes=ack_minutes,
                           extra={"look_again_by": look_again_by.isoformat()})
                 if n:

@@ -644,7 +644,8 @@ def probe_stopped_beat_pages():
          expect_fail=True, named="pages_subject_kind_check", user="postgres")
     for kind in ("stopped_beat", "observer_silent", "escalation_task",
                  "fold_quarantine", "restore_reach_high_need",
-                 "record_request_unanswered", "record_request_flood"):
+                 "appeal_unanswered", "record_request_unanswered",
+                 "record_request_flood"):
         got = psql("BEGIN; SET LOCAL ROLE spine_app; "
                    + page(kind, "00000000-0000-4000-8000-00000000b136")
                    + " SELECT count(*) FROM spine.pages WHERE tenant_id = "

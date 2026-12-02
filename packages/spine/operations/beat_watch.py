@@ -33,8 +33,9 @@ WHAT ENDS THE RUN AND WHAT DOES NOT: every failure of the page lane (the import,
 the connection, the mark, the writer, the pass) is journaled by its type in an
 `alarm` event, claims nothing and is tried again on the next observation; the
 observations and the fictional receiver messages carry on. A journal failure
-still exits 3 and an invalid port outcome still exits 5. A refused mark also
-stops that observation's page: one session, in order.
+still exits 3 and an invalid port outcome still exits 5. The mark write runs
+in its own try block, so a refused mark (such as a lock on spine.tenants) is
+journaled without stopping that observation's page or delivery pass.
 KNOWN LIMITS, stated so a reader does not infer more:
   * under either send-freeze switch the alarm's page is a page: it is written
     and held by name at `_attempt`, nothing reaches the wire, and so a stopped
@@ -540,23 +541,37 @@ def _stop_subject(view, episode):
     # of entries into a stopped reason if such restores ever matter.
     def utc(mark):
         return mark and datetime.fromisoformat(mark).astimezone(timezone.utc).isoformat()
+    opened = next(e['sequence'] for e in view['events'] if e['kind'] == 'episode_open'
+                  and e['data']['episode_id'] == episode['episode_id'])
     if episode['reason'] in STOPPED_REASONS:
         first = utc(episode['opening_mark'])
     else:
-        opened = next(e['sequence'] for e in view['events'] if e['kind'] == 'episode_open'
-                      and e['data']['episode_id'] == episode['episode_id'])
         first = next((utc(o['sample']['mark']) for o in view['observations']
                       if o['sequence'] > opened and o['decision']['reason'] in STOPPED_REASONS), None)
     mark = utc(view['observations'][-1]['sample']['mark'])
-    return episode['episode_id'] if mark == first else str(uuid5(UUID(episode['episode_id']), str(mark)))
+    if mark == first:
+        return episode['episode_id'], episode['opened_at']
+    first_at_mark = next(
+        (o for o in view['observations']
+         if o['sequence'] > opened
+         and o['decision']['reason'] in STOPPED_REASONS
+         and utc(o['sample']['mark']) == mark),
+        view['observations'][-1],
+    )
+    stop_started_at = (first_at_mark['sample'].get('db_time')
+                       or first_at_mark['sample'].get('wall_started_at')
+                       or episode['opened_at'])
+    return str(uuid5(UUID(episode['episode_id']), str(mark))), stop_started_at
 
 
 def alarm(journal, config, run_id, dsn, wire):
     """After an observation: stamp the mark; while the open episode's current
     reason is a stopped beat, write its page and run one delivery pass.
-    Journals what it did (counts and names only) whenever an episode is
-    stopped or a write failed. Everything the lane can raise stays inside the
-    record: the watching outlives the lane it reports through."""
+    The mark write is isolated in its own try block so a refused mark (for
+    example a lock on spine.tenants) does not skip writing the page or running
+    the delivery pass. Journals what it did (counts and names only) whenever an
+    episode is stopped or a write failed. Everything the lane can raise stays
+    inside the record: the watching outlives the lane it reports through."""
     if config.mode != 'fictional_local' or not config.enabled:
         return
     view = journal.export()
@@ -573,24 +588,43 @@ def alarm(journal, config, run_id, dsn, wire):
         # independent, so even a lane that cannot import is only a journal row.
         from packages.spine import page_delivery, paging
         with write_connection(config, dsn) as conn:
-            with conn.cursor() as cur:
-                assert_session_tenant(cur, config.tenant_id)
-                cur.execute('UPDATE spine.tenants SET observer_run_id = %s, observer_looked_at = now(), '
-                            'observer_look_again_by = now() + make_interval(secs => %s) '
-                            'WHERE tenant_id = %s AND synthetic RETURNING tenant_id',
-                            (run_id, look_again_seconds(config.policy), config.tenant_id))
-                stamped = cur.fetchone() is not None
-            record['mark'] = 'stamped' if stamped else 'not_written'
-            if not stamped:
-                record['failure'] = 'fictional_campus_not_writable'
-            if stopped and stamped:
-                page = paging.page_stopped_beat(conn, tenant_id=config.tenant_id,
-                                                episode_id=_stop_subject(view, episode),
-                                                reason=record['reason'], opened_at=episode['opened_at'])
-                record['page'] = ('written' if page.get('stopped_beat_pages') == 1 else
-                                  'exists' if 'stopped_beat_pages' in page else
-                                  'unconfigured: ' + page['unconfigured'])
-                record['delivery'] = page_delivery.beat(conn, tenant_id=config.tenant_id, wire=wire)
+            try:
+                with conn.cursor() as cur:
+                    assert_session_tenant(cur, config.tenant_id)
+                    cur.execute('UPDATE spine.tenants SET observer_run_id = %s, observer_looked_at = now(), '
+                                'observer_look_again_by = now() + make_interval(secs => %s) '
+                                'WHERE tenant_id = %s AND synthetic RETURNING tenant_id',
+                                (run_id, look_again_seconds(config.policy), config.tenant_id))
+                    stamped = cur.fetchone() is not None
+                record['mark'] = 'stamped' if stamped else 'not_written'
+                if not stamped:
+                    record['failure'] = 'fictional_campus_not_writable'
+            except Exception as exc:  # noqa: BLE001 — by type only; a refused mark must not skip the page
+                record['mark'] = 'failed'
+                record['failure'] = type(exc).__name__
+            if stopped and record['mark'] != 'not_written':
+                subject_id, opened_at = _stop_subject(view, episode)
+
+                def _page_and_deliver(target_conn):
+                    page = paging.page_stopped_beat(target_conn, tenant_id=config.tenant_id,
+                                                    episode_id=subject_id,
+                                                    reason=record['reason'], opened_at=opened_at)
+                    record['page'] = ('written' if page.get('stopped_beat_pages') == 1 else
+                                      'exists' if 'stopped_beat_pages' in page else
+                                      'unconfigured: ' + page['unconfigured'])
+                    record['delivery'] = page_delivery.beat(target_conn, tenant_id=config.tenant_id, wire=wire)
+
+                try:
+                    unusable = (isinstance(conn, psycopg.Connection) and
+                                (conn.closed or conn.broken or
+                                 conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE))
+                    if unusable:
+                        with write_connection(config, dsn) as fresh:
+                            _page_and_deliver(fresh)
+                    else:
+                        _page_and_deliver(conn)
+                except Exception as exc:  # noqa: BLE001 — by type only, never its text; tried again next look
+                    record['failure'] = type(exc).__name__
     except Exception as exc:  # noqa: BLE001 — by type only, never its text; tried again next look
         record['failure'] = type(exc).__name__
     if record['failure'] and stopped and record['page'] is None:
