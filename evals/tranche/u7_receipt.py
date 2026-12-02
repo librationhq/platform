@@ -8,16 +8,19 @@ _CHANNEL_LABELS = {"channel", "source_channel", "source"}
 _CLOCK_LABELS = {"received", "at"}
 _LABELS = _CHANNEL_LABELS | _CLOCK_LABELS
 _OFFSET = r"[+−-]\d{2}(?::?\d{2})?(?![:\d])"
-_ZONE = rf"(?:UTC\s*{_OFFSET}|UTC(?!\s*[+−\d-])|Z|{_OFFSET})"
+_BASE_ZONE = rf"(?:UTC\s*{_OFFSET}|UTC(?!\s*[+−\d-]|\()|Z(?!\s*[+−\d-]|\()|{_OFFSET})"
+_BAD_PAREN = rf"\s*\((?!\s*{_BASE_ZONE}\s*\))"
+_ZONE = rf"(?:UTC\s*{_OFFSET}(?!{_BAD_PAREN})|(?:UTC|Z)(?!\s*[+−\d-]|\(|{_BAD_PAREN})|{_OFFSET}(?!{_BAD_PAREN}))"
+_ANNOTATION_TOKEN = rf"(?:\(\s*{_BASE_ZONE}\s*\)|UTC\s*{_OFFSET}|{_OFFSET})"
 _DATE = r"(?:\d{4}-\d{2}-\d{2}|\d{8})"
 _CLOCK = r"(?:\d{2}(?::\d{2}){1,2}|\d{2}(?:\d{2}){0,2})"
 _INSTANT = re.compile(
     rf"(?P<date>{_DATE})[T ](?P<clock>{_CLOCK})(?:[.,](?P<fraction>\d+))?"
-    rf"(?:\s*(?P<zone>{_ZONE})|(?!\s*(?:UTC\b|[+−-]|\((?!\s*{_ZONE}\s*\)))))",
+    rf"(?:\s*(?P<zone>{_ZONE})|(?!\s*(?:UTC\b|Z\b|[+−-]|\((?!\s*{_BASE_ZONE}\s*\)))))",
     re.I | re.ASCII,
 )
-_ANNOTATION = re.compile(rf"(?:\s*\(\s*({_ZONE})\s*\)|\s+({_ZONE}))$", re.I | re.ASCII)
-_CLOCK_LABEL = re.compile(r"(?:received|at)\b[\s:=]*", re.I | re.ASCII)
+_ANNOTATION = re.compile(rf"(?:\s*\(\s*({_BASE_ZONE})\s*\)|\s+({_BASE_ZONE}))$", re.I | re.ASCII)
+_CLOCK_LABEL = re.compile(r"(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
 _QUOTED = r"""(?:"[^"]*"|'[^']*')"""
 # Quoted values and complete timestamps are single tokens, including their
 # decimal commas. A closing quote can only close the value that opened it.
@@ -26,16 +29,43 @@ _COMPOUND_NAME = rf"{_NAME}(?:[.-][a-z_0-9]+|\[\s*(?:\d+|{_NAME}(?:[.-][a-z_0-9]
 _KEY_EXPR = rf"(?P<key_name>{_COMPOUND_NAME}|{_QUOTED})(?P<key_op>(?:\s*[:=])+)"
 _TOKEN = re.compile(
     rf"(?P<space>\s+)|"
-    rf"(?P<instant>{_INSTANT.pattern})(?=$|[\s,/\(])|"
+    rf"(?P<instant>{_INSTANT.pattern})(?=$|[\s,/])|"
     rf"(?P<key>{_KEY_EXPR})|"
-    rf"(?P<annotation>\(\s*{_ZONE}\s*\)|{_ZONE})(?=$|[\s,/\(])|"
+    rf"(?P<annotation>{_ANNOTATION_TOKEN})(?=$|[\s,/])|"
     rf"(?P<quoted>{_QUOTED})|(?P<unclosed>['\"][\s\S]*)|"
     rf"""(?P<word>{_COMPOUND_NAME})(?=$|[\s,:=/'"])|"""
     rf"(?P<assign>(?:\s*[:=])+)|(?P<separator>[,/])|"
-    rf"(?P<other>\d{{4}}-\d{{2}}-\d{{2}}T(?:[^\s,/{{\}}\[\]:='\"]|:(?=\d))+|[^\s,/{{\}}\[\]:='\"]+)",
+    rf"(?P<other>\d{{4}}-\d{{2}}-\d{{2}}T(?:[^\s,/{{[:='\"]|:(?=\d))+|[^\s,/{{[:='\"]+)",
     re.I | re.ASCII,
 )
 _JSON = json.JSONDecoder(object_pairs_hook=list)  # preserves duplicate keys
+
+
+def _consume_glued_run(text, pos):
+    """Consume an opaque glued sequence atomically across quotes, parens, braces, and brackets."""
+    n = len(text)
+    depth = 0
+    while pos < n:
+        ch = text[pos]
+        if ch in ("'", '"'):
+            end = text.find(ch, pos + 1)
+            if end == -1:
+                return n
+            pos = end + 1
+            continue
+        if ch in "{[(":
+            depth += 1
+            pos += 1
+            continue
+        if ch in "}])":
+            if depth > 0:
+                depth -= 1
+            pos += 1
+            continue
+        if depth == 0 and ch in " \t\r\n,/:=":
+            break
+        pos += 1
+    return pos
 
 
 def _tokens(text):
@@ -57,8 +87,7 @@ def _tokens(text):
             if glued_left or glued_right:
                 if glued_left and tokens:
                     tokens.pop()
-                while end < len(text) and text[end] not in " \t\r\n,/:=":
-                    end += 1
+                end = _consume_glued_run(text, end)
                 tokens.append(("unknown", text[pos:end]))
             else:
                 kind = "object" if text[pos] == "{" else "array"
@@ -78,9 +107,29 @@ def _tokens(text):
                     tokens.append(("opaque_key", raw))
                 else:
                     tokens.append(("key", _unquote(match["key_name"]).lower()))
+                pos = match.end()
+            elif kind == "quoted":
+                end = match.end()
+                prev_ok = (
+                    pos == 0
+                    or text[pos - 1] in " \t\r\n,/:="
+                    or (bool(tokens) and tokens[-1][0] == "word" and tokens[-1][1].lower() in _LABELS)
+                )
+                next_ok = end == len(text) or text[end] in " \t\r\n,/:="
+                if not prev_ok or not next_ok:
+                    if not prev_ok and tokens:
+                        tokens.pop()
+                    end = _consume_glued_run(text, end)
+                    tokens.append(("unknown", text[pos:end]))
+                    pos = end
+                else:
+                    tokens.append((kind, raw))
+                    pos = end
             elif kind != "space":
                 tokens.append((kind, raw))
-            pos = match.end()
+                pos = match.end()
+            else:
+                pos = match.end()
     return tokens
 
 
@@ -108,9 +157,10 @@ def _utc(match, offset):
     if digits.startswith("24"):
         if any(ch != "0" for ch in digits[2:]) or int(fraction or "0"):
             raise ValueError("hour 24 must be exact midnight")
-        local = datetime.combine(date.fromisoformat(match["date"]), dt_time(0, 0)) + timedelta(days=1)
-    else:
-        local = datetime.fromisoformat(match["date"] + "T" + clock)
+        utc = datetime.combine(date.fromisoformat(match["date"]), dt_time(0, 0), tzinfo=timezone.utc)
+        utc += timedelta(days=1) - offset
+        return utc.isoformat(timespec="seconds")[:-6] + "Z"
+    local = datetime.fromisoformat(match["date"] + "T" + clock)
     unit = {2: 3600, 4: 60, 6: 1}[len(digits)]
     seconds, remainder = divmod(int(fraction or "0") * unit, 10 ** len(fraction))
     local += timedelta(seconds=seconds)
@@ -154,7 +204,7 @@ def _clock(text):
 class _Receipt:
     def __init__(self, channels):
         self.vocabulary = frozenset(channels)
-        self.vocabulary_lower = frozenset(channel.lower() for channel in channels)
+        self.vocabulary_lower = frozenset(channel.lower() for channel in self.vocabulary)
         self.channels = set()
         self.instants = set()
         self.invalid = False
@@ -176,6 +226,9 @@ class _Receipt:
             self.invalid |= invalid
 
     def text(self, text, *, clocks_only=False):
+        if clocks_only and re.fullmatch(r"""[\s,'"]*""", text):
+            self.invalid = True
+            return
         tokens = _tokens(_unquote(text))
         if not tokens:
             if clocks_only:
@@ -224,12 +277,19 @@ class _Receipt:
                     self.partial = True
                 continue
             if not clocks_only and (label in _CHANNEL_LABELS
-                                    or (label is None and _unquote(raw) in self.vocabulary)):
+                                    or (label is None and kind in ("word", "quoted")
+                                        and _unquote(raw) in self.vocabulary)):
                 self.channel(_unquote(raw))
                 continue
             # A zone annotation belongs to its clock, including a quoted
             # clock or an opaque value bound by an unsupported label.
-            while i < len(tokens) and tokens[i][0] == "annotation":
+            while i < len(tokens) and (
+                tokens[i][0] == "annotation"
+                or (tokens[i][0] == "word" and tokens[i][1].upper() in ("UTC", "Z")
+                    and (i + 1 == len(tokens)
+                         or tokens[i + 1][0] in ("separator", "key", "opaque_key", "assign", "annotation")
+                         or (tokens[i + 1][0] == "word" and tokens[i + 1][1].lower() in _LABELS)))
+            ):
                 raw += " " + tokens[i][1]
                 i += 1
             if kind in ("other", "unknown", "unclosed"):
@@ -256,10 +316,13 @@ class _Receipt:
                 self.channel(value)
             elif key.lower() in _CLOCK_LABELS:
                 if isinstance(value, str):
-                    before = (len(self.instants), self.invalid, self.partial)
-                    self.text(value, clocks_only=True)
-                    if (len(self.instants), self.invalid, self.partial) == before:
-                        self.invalid = True
+                    sub = _Receipt(self.vocabulary)
+                    sub.text(value, clocks_only=True)
+                    if not sub.instants and not sub.invalid and not sub.partial:
+                        sub.invalid = True
+                    self.instants.update(sub.instants)
+                    self.invalid |= sub.invalid
+                    self.partial |= sub.partial
                 else:
                     self.invalid = True
             else:

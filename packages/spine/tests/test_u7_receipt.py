@@ -1,4 +1,5 @@
 """Pure-Python unit tests for evals.tranche.u7_receipt.recognize (no database)."""
+import random
 import time
 import unittest
 
@@ -41,6 +42,7 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             ("2026-08-14T24:00:00+02:00", "2026-08-14T22:00:00Z"),
             ("2026-08-14T24:00:00-02:00", "2026-08-15T02:00:00Z"),
             ("20260814T240000+0200", "2026-08-14T22:00:00Z"),
+            ("9999-12-31T24:00:00+02:00", "9999-12-31T22:00:00Z"),
         ):
             with self.subTest(good=good):
                 self.assertEqual(u7_receipt.recognize(good, CHANNELS), {
@@ -318,6 +320,98 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             u7_receipt.recognize(sample, CHANNELS)
             elapsed_ms = (time.perf_counter() - started) * 1000
             self.assertLess(elapsed_ms, 50.0, f"slow recognize ({elapsed_ms:.2f} ms) on {sample[:40]!r}")
+
+    def test_stray_closers_glued_json_duplicate_json_clocks_and_key_order_invariance(self):
+        # P1 #1: stray '}'/']' and glued JSON objects/arrays never crash or spill claims.
+        for text, expected_channels in (
+            ("}", []),
+            ("]", []),
+            ("member_sms }", ["member_sms"]),
+            ("member_sms ]", ["member_sms"]),
+            ('{"received": "}"}', []),
+            ('{"channel":"member_sms"}{"channel":"member_web"}', []),
+            ('["member_sms"]["member_web"]', []),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(u7_receipt.recognize(text, CHANNELS), {
+                    "coverage": "partial", "channels": expected_channels, "instants": [], "invalid": False,
+                })
+
+        # P1 #2: agreeing duplicate JSON clocks remain valid; partial JSON clocks are key-order invariant.
+        for agreeing in (
+            f'{{"channel": "member_sms", "received": "{STAMP}", "at": "{STAMP}"}}',
+            f'{{"channel": "member_sms", "received": "{STAMP}", "at": "2026-08-13T21:15:00-05:00"}}',
+        ):
+            with self.subTest(agreeing=agreeing):
+                self.assertEqual(u7_receipt.recognize(agreeing, CHANNELS), {
+                    "coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False,
+                })
+        first_order = u7_receipt.recognize('{"via": "0", "received": "2026-08-14T02:15:00 UTC -5:00"}', CHANNELS)
+        second_order = u7_receipt.recognize('{"received": "2026-08-14T02:15:00 UTC -5:00", "via": "0"}', CHANNELS)
+        self.assertEqual(first_order, {"coverage": "partial", "channels": [], "instants": [], "invalid": False})
+        self.assertEqual(first_order, second_order)
+
+    def test_utc_z_parenthesized_or_spaced_offsets_and_glued_claims_fail_closed(self):
+        # P1 #3: UTC/Z parenthesized or spaced-offset backtracking never fabricates UTC+0 or zoneless invalid.
+        for bad_zone in (
+            "2026-08-14T02:15:00 UTC(-5:00)",
+            '{"received": "2026-08-14T02:15:00 UTC(-5:00)"}',
+            "2026-08-14T02:15:00 UTC (-5:00)",
+            "2026-08-14T02:15:00 Z -5:00",
+            "2026-08-14T02:15:00Z(-5:00)",
+            "2026-08-14T02:15:00Z (UTC -5:00)",
+            "2026-08-14T02:15:00 UTC(-05:00)",
+            "2026-08-14T02:15:00 Z(-05:00)",
+            "2026-08-14T02:15:00 Z-05:00",
+        ):
+            with self.subTest(bad_zone=bad_zone):
+                self.assertEqual(u7_receipt.recognize(bad_zone, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # P1 #4 & P2 #1 & P2 #2: glued runs, space-delimited utc/z, glued quotes/parens, malformed _CLOCK_LABEL.
+        for spoof in (
+            '{"via":1}"0,member_web"',
+            "utc member_web",
+            "z member_web",
+            "Z 2026-08-14T03:15:00-05:00",
+            'via("member_web")',
+            f'via("{LATER}")',
+            'via."member_web"',
+            '0"member_web"',
+            f'received: "received==={STAMP}"',
+            f'received: "at:=:={STAMP}"',
+            '"member_sms"member_web',
+            'member_sms"member_web"',
+            f'"{STAMP}"member_web',
+        ):
+            with self.subTest(spoof=spoof):
+                self.assertEqual(u7_receipt.recognize(spoof, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+                paired = f"channel: member_sms, received: {STAMP}, {spoof}"
+                self.assertEqual(u7_receipt.recognize(paired, CHANNELS), {
+                    "coverage": "partial", "channels": ["member_sms"],
+                    "instants": [STAMP], "invalid": False,
+                })
+
+        # P3 #1: one-shot generator channels vocabulary must not be exhausted before vocabulary_lower.
+        gen = (name for name in ("member_sms", "member_web"))
+        self.assertEqual(u7_receipt.recognize(f"member_sms {STAMP}", gen), {
+            "coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False,
+        })
+
+    def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
+        rng = random.Random(773)
+        atoms = [
+            "member_sms", "member_web", "via", "channel", "received", "at", "UTC", "Z",
+            "2026-08-14T02:15:00", "2026-08-14T24:00:00", "-05:00", "-5:00", "+02:00",
+            "{", "}", "[", "]", "(", ")", '"', "'", ":", "=", ",", "/", " ", ".", "0", "\n",
+        ]
+        for _ in range(2000):
+            sample = "".join(rng.choices(atoms, k=rng.randint(1, 14)))[:256]
+            result = u7_receipt.recognize(sample, CHANNELS)
+            self.assertIn(result["coverage"], ("complete", "partial", "unavailable"))
 
 
 if __name__ == "__main__":
