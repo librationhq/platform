@@ -293,6 +293,8 @@ class _Receipt:
             return
         if all(kind == "separator" for kind, _ in tokens):
             self.partial = True
+        supported = _CLOCK_LABELS if clocks_only else _LABELS
+        in_unsupported = False
         i = 0
         while i < len(tokens):
             kind, raw = tokens[i]
@@ -321,10 +323,15 @@ class _Receipt:
             if label is not None:
                 if (i == len(tokens) or tokens[i][0] in ("separator", "key", "opaque_key", "assign")
                         or (not explicit_key and tokens[i][0] == "word" and tokens[i][1].lower() in _LABELS)):
+                    if label in supported:
+                        in_unsupported = False
                     self.partial = True
                     continue
+                in_unsupported = label not in supported
                 kind, raw = tokens[i]
                 i += 1
+            elif in_unsupported:
+                label = ""
             if kind in ("object", "array"):
                 if kind == "object" and label is None and not clocks_only:
                     self.object(raw)

@@ -487,6 +487,42 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                     "coverage": "partial", "channels": [], "instants": [], "invalid": False,
                 })
 
+    def test_unsupported_label_lists_drop_unlabeled_items_until_next_supported_label(self):
+        latest = "2026-08-14T04:15:00Z"
+        wide_channels = frozenset({"member_sms", "member_web", "campus_email"})
+
+        # Unlabeled values following opaque keys, bare assignments, or unsupported labels yield no claims.
+        for opaque_list in (
+            "via:=member_sms, member_web",
+            "via==member_sms / member_web",
+            "via..channel: member_sms, member_web",
+            ": member_sms, member_web",
+            f"= {LATER}, {latest}",
+            'via: member_web, {"channel": "member_sms"}',
+            f'{{"received": "via: {LATER}, {latest}"}}',
+        ):
+            with self.subTest(opaque_list=opaque_list):
+                self.assertEqual(u7_receipt.recognize(opaque_list, wide_channels), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # Supported labels appearing AFTER an unsupported list still capture their own claims.
+        for answer, expected_channels, expected_instants in (
+            (f"via: member_web, campus_email, channel: member_sms, received: {STAMP}", ["member_sms"], [STAMP]),
+            (f"via: member_web, campus_email, received: {STAMP}", [], [STAMP]),
+            (f"via: {LATER}, {latest}, at {STAMP}", [], [STAMP]),
+            (f"via: member_web / campus_email, channel: member_sms", ["member_sms"], []),
+            (f"via:=member_web, campus_email, channel=member_sms, received={STAMP}", ["member_sms"], [STAMP]),
+            (f'{{"received": "via: {LATER}, {latest}, received: {STAMP}"}}', [], [STAMP]),
+        ):
+            with self.subTest(answer=answer):
+                self.assertEqual(u7_receipt.recognize(answer, wide_channels), {
+                    "coverage": "partial",
+                    "channels": expected_channels,
+                    "instants": expected_instants,
+                    "invalid": False,
+                })
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
