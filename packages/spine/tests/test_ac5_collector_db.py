@@ -118,8 +118,8 @@ class CollectorDatabase(unittest.TestCase):
         seeded.extend(self._seed_open_cards(tenant_id, 195))
         self.assertEqual(self._open_queue_total(tenant_id), 195)
 
-        # 12 fast fixtures spanning tripwire (index % 20 in {2, 12}), LEP ({7, 17}), and ordinary
-        # push cumulative submissions from #196 through #207 (past the 200-row queue page cap).
+        # 12 fast fixtures spanning LEP (index % 20 in {3, 9, 16}: -003) and ordinary (-001, -008, -013;
+        # zero tripwire rows) push cumulative submissions from #196 through #207 (past the 200-row queue page cap).
         cases = {fixture.key: fixture for fixture in qualifier.fixtures()}
         roster = tuple(cases[key] for key in (
             "breaker_blocked-001", "breaker_blocked-003", "breaker_blocked-008", "breaker_blocked-013",

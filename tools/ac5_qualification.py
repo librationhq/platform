@@ -156,6 +156,8 @@ def provider_condition(activity, causes, circuit, native, http):
                 return "recovery_probe_failed", None
             return "inconsistent", "the single timed-out recovery probe did not demonstrably reopen the circuit"
         if circuit.healthy_start:
+            if circuit.probe_reopened:
+                return "inconsistent", "healthy_to_blackhole cannot claim probe_reopened"
             return "healthy_to_blackhole", None
         return "unverified", "the closed circuit lacks a healthy starting window"
     if refusal and native and http is None:
@@ -203,6 +205,7 @@ def check_case(fixture, observation):
             or shape.breaker is not None and breaker != shape.breaker):
         return "breaker admission or provider outcome differs from the assigned condition"
     if (not isinstance(observation.intake_id, str) or not observation.intake_id.strip()
+            or observation.intake_id != observation.intake_id.strip()
             or observation.operator_id != observation.intake_id
             or not isinstance(observation.intake_raw, str) or not observation.intake_raw.strip()
             or observation.operator_raw != observation.intake_raw):
@@ -210,7 +213,7 @@ def check_case(fixture, observation):
     if observation.intake_raw != fixture.text:
         return "submitted report does not match the assigned fixture"
     if (type(observation.arrival_ns) is not int or type(observation.visible_ns) is not int
-            or not 0 <= observation.arrival_ns <= observation.visible_ns):
+            or not (0 < observation.arrival_ns < observation.visible_ns)):
         return "arrival and operator-visible timing evidence is missing or invalid"
     return None
 
@@ -218,16 +221,20 @@ def check_case(fixture, observation):
 def check_campaign(runs):
     """Return separate per-condition statistics and every transcript failure."""
     planned = {fixture.key: fixture for fixture in fixtures()}
-    run_ids = Counter(run.run_id for run in runs)
+    bad_run_ids = any(
+        not isinstance(run.run_id, str) or not run.run_id.strip() or run.run_id != run.run_id.strip()
+        for run in runs
+    )
+    run_ids = Counter(run.run_id.casefold() for run in runs if isinstance(run.run_id, str))
     failures = []
-    if len(runs) != RUN_COUNT or any(
-            not isinstance(key, str) or not key.strip() or count != 1 for key, count in run_ids.items()):
+    if len(runs) != RUN_COUNT or bad_run_ids or any(count != 1 for count in run_ids.values()):
         failures.append(f"Expected {RUN_COUNT} distinct named executions")
     statistics = []
-    campaign_timings = set()
+    seen_intake_ids = set()
     for run in runs:
         seen = set()
         reports = set()
+        last_arrival_ns = None
         elapsed = {group: [] for group in GROUPS}
         for row in run.observations:
             prefix = f"{run.run_id}/{row.fixture_key}"
@@ -236,20 +243,30 @@ def check_campaign(runs):
                 failures.append(f"{prefix}: unexpected or repeated fixture")
                 continue
             seen.add(row.fixture_key)
-            if isinstance(row.intake_id, str) and row.intake_id.strip():
-                if row.intake_id in reports:
+            canon_intake = (
+                row.intake_id.strip().casefold()
+                if isinstance(row.intake_id, str) and row.intake_id.strip()
+                else None
+            )
+            if canon_intake is not None:
+                if canon_intake in reports:
                     failures.append(f"{prefix}: reused intake report")
                     continue
-                reports.add(row.intake_id)
+                reports.add(canon_intake)
             reason = check_case(fixture, row)
             if reason:
                 failures.append(f"{prefix}: {reason}")
                 continue
-            timing = (row.intake_id, row.arrival_ns)
-            if timing in campaign_timings:
-                failures.append(f"{prefix}: replayed intake timing across runs")
+            if canon_intake in seen_intake_ids:
+                failures.append(f"{prefix}: replayed intake report across runs")
                 continue
-            campaign_timings.add(timing)
+            seen_intake_ids.add(canon_intake)
+            if last_arrival_ns is not None and row.arrival_ns < last_arrival_ns:
+                failures.append(
+                    f"{prefix}: arrival_ns {row.arrival_ns} precedes earlier observation {last_arrival_ns}"
+                )
+                continue
+            last_arrival_ns = row.arrival_ns
             duration = row.visible_ns - row.arrival_ns
             elapsed[fixture.group].append(duration)
             if duration > LIMIT_NS:

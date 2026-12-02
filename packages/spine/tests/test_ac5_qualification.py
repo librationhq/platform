@@ -252,3 +252,98 @@ class AC5Qualification(unittest.TestCase):
                     )
                     self.assertEqual(reply.returncode, 2)
                     self.assertIn("Invalid AC-5 transcript", reply.stderr)
+
+    def test_timestamp_shifted_replay_across_runs_fails_closed(self):
+        # Cures R2 [P1]: copying 1 execution into runs 2 & 3 with +1ns/+2ns shifts cannot pass.
+        one = self.runs[0]
+        shifted_runs = [
+            one,
+            ac5.Run(
+                "fictional-run-shifted-2",
+                tuple(replace(r, arrival_ns=r.arrival_ns + 1, visible_ns=r.visible_ns + 1)
+                      for r in one.observations),
+            ),
+            ac5.Run(
+                "fictional-run-shifted-3",
+                tuple(replace(r, arrival_ns=r.arrival_ns + 2, visible_ns=r.visible_ns + 2)
+                      for r in one.observations),
+            ),
+        ]
+        stats, failures = ac5.check_campaign(shifted_runs)
+        self.assertEqual(sum(g["timed"] for g in stats), 260)
+        self.assertEqual(sum("replayed intake report across runs" in f for f in failures), 520)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "shifted.json"
+            write_transcript(path, shifted_runs)
+            reply = subprocess.run(
+                [sys.executable, ac5.__file__, "--observations", str(path)],
+                text=True, capture_output=True,
+            )
+        self.assertEqual(reply.returncode, 1)
+
+    def test_whitespace_padded_ids_and_mixed_case_uuid_duplicates_fail_closed(self):
+        # Cures R2 [P2] #1: reject leading/trailing whitespace and casefold UUID duplicates.
+        first = self.runs[0].observations[0]
+        last = self.runs[-1].observations[-1]
+        fixture = ac5.fixtures()[-1]
+
+        # 1. Leading/trailing whitespace in intake_id
+        for bad_id in (f" {last.intake_id}", f"{last.intake_id} "):
+            with self.subTest(intake_id=bad_id):
+                self.assertIsNotNone(ac5.check_case(fixture, replace(last, intake_id=bad_id, operator_id=bad_id)))
+
+        # 2. Leading/trailing whitespace or case-variant duplicate in run_id
+        for bad_run_id in (" fictional-run-3", "fictional-run-3 ", self.runs[0].run_id.upper()):
+            with self.subTest(run_id=bad_run_id):
+                bad_runs = [*self.runs[:-1], replace(self.runs[-1], run_id=bad_run_id)]
+                _, failures = ac5.check_campaign(bad_runs)
+                self.assertTrue(any("Expected 3 distinct named executions" in f for f in failures), failures)
+
+        # 3. Mixed-case UUID duplicate within a run AND across runs
+        uid_lower = "00000000-0000-4000-8000-00000000abcd"
+        uid_upper = uid_lower.upper()
+        obs_run0 = list(self.runs[0].observations)
+        obs_run0[0] = replace(obs_run0[0], intake_id=uid_lower, operator_id=uid_lower)
+        # Within-run case-variant duplicate
+        obs_run0_dup = [*obs_run0[:-1], replace(obs_run0[-1], intake_id=uid_upper, operator_id=uid_upper)]
+        _, within_failures = ac5.check_campaign([replace(self.runs[0], observations=tuple(obs_run0_dup)), *self.runs[1:]])
+        self.assertTrue(any("reused intake report" in f for f in within_failures), within_failures)
+        # Across-run case-variant duplicate (with different timestamp)
+        obs_run2 = [*self.runs[2].observations[:-1], replace(
+            self.runs[2].observations[-1],
+            intake_id=uid_upper, operator_id=uid_upper,
+            arrival_ns=first.arrival_ns + 999_999_999,
+            visible_ns=first.arrival_ns + 1_999_999_999,
+        )]
+        _, across_failures = ac5.check_campaign([
+            replace(self.runs[0], observations=tuple(obs_run0)),
+            self.runs[1],
+            replace(self.runs[2], observations=tuple(obs_run2)),
+        ])
+        self.assertTrue(any("replayed intake report across runs" in f for f in across_failures), across_failures)
+
+    def test_zero_duration_zero_arrival_and_backwards_arrival_timestamps_fail_closed(self):
+        # Cures R2 [P2] #2: 0 < arrival_ns < visible_ns and non-decreasing within-run arrival_ns.
+        last = self.runs[-1].observations[-1]
+        fixture = ac5.fixtures()[-1]
+        self.assertIsNotNone(ac5.check_case(fixture, replace(last, arrival_ns=0, visible_ns=10)))
+        self.assertIsNotNone(ac5.check_case(fixture, replace(last, visible_ns=last.arrival_ns)))
+
+        # Backwards within-run arrival_ns (still positive and < visible_ns)
+        self.replace_last_report(arrival_ns=last.arrival_ns - 5_000_000, visible_ns=last.arrival_ns - 4_000_000)
+        stats, failures = ac5.check_campaign(self.runs)
+        self.assertEqual(stats[-1]["timed"], 19)
+        self.assertTrue(any("precedes earlier observation" in f for f in failures), failures)
+
+    def test_healthy_to_blackhole_refuses_probe_reopened_true(self):
+        # Cures R2 [P3]: healthy_to_blackhole with probe_reopened=True is inconsistent.
+        first = self.runs[0].observations[0]
+        outcome, problem = ac5.provider_condition(
+            first.provider_activity,
+            first.pipeline_causes,
+            ac5.CircuitEvidence(("closed", "half_open"), (False,), True, True),
+            first.native_refusals,
+            first.http_status,
+        )
+        self.assertEqual(outcome, "inconsistent")
+        self.assertIn("probe_reopened", problem)

@@ -73,8 +73,8 @@ class CollectorRoutes(unittest.TestCase):
                     self.drop.add(candidate)
                     break
                 self.completed.append(candidate)
-        card_id = str(uuid.UUID(int=len(self.rows) + 1))
-        report_id = str(uuid.UUID(int=len(self.rows) + 501))
+        card_id = str(uuid.uuid4())
+        report_id = str(uuid.uuid4())
         self.submitted.append(content_text)
         tier = priority_of(content_text)
         self.rows[card_id] = {"card_id": card_id, "report_id": report_id,
@@ -276,6 +276,46 @@ class CollectorRoutes(unittest.TestCase):
             health = ac5_collector.ObservedHealth("failed_probe")
             self.assertGreater(health.offset, ac5_collector.BREAKER["open_seconds"])
             self.assertEqual(health.admit(), (True, True))
+
+    def test_upfront_queue_cap_counts_backlog_waiting_reports(self):
+        # Cures R2 [P2] #3: open_total + backlog.waiting >= QUEUE_PAGE_CAP refuses upfront.
+        def fake_queue(total, waiting):
+            return QueuePage(
+                rows=[], total=total,
+                backlog={"waiting": waiting, "waiting_tripwire": 0,
+                         "waiting_deferred": 0, "oldest_enqueued_at": None},
+            )
+
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.side_effect = [(True,), (OPERATOR_ID,)]
+        with (
+            patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(api, "read_queue", return_value=fake_queue(198, 2)),
+            patch.object(ac5_collector, "assert_session_tenant"),
+        ):
+            with self.assertRaisesRegex(ValueError, "already holds 198 open cards and 2 waiting backlog reports"):
+                ac5_collector.collect_database_run(
+                    "fictional-backlog-cap", taxonomy_release="issue-taxonomy/v0",
+                    pace_seconds=0.0, roster=qualifier.fixtures()[:1],
+                )
+        self.assertEqual(self.submitted, [])
+
+        # Below cap (198 + 1 = 199 < 200) proceeds to collect_run
+        cur.fetchone.side_effect = [(True,), (OPERATOR_ID,)]
+        sentinel_run = qualifier.Run("fictional-backlog-ok", ())
+        with (
+            patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(api, "read_queue", return_value=fake_queue(198, 1)),
+            patch.object(ac5_collector, "assert_session_tenant"),
+            patch.object(ac5_collector, "collect_run", return_value=sentinel_run) as mock_collect,
+        ):
+            got = ac5_collector.collect_database_run(
+                "fictional-backlog-ok", taxonomy_release="issue-taxonomy/v0",
+                pace_seconds=0.0, roster=qualifier.fixtures()[:1],
+            )
+        self.assertIs(got, sentinel_run)
+        mock_collect.assert_called_once()
 
 
 _BASELINE_CAMPAIGN_PAIR = None

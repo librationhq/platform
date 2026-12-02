@@ -357,10 +357,21 @@ def collect_database_run(
             )
         body = initial.json()
         open_total = body.get("total", len(body.get("rows", ())))
-        if open_total >= QUEUE_PAGE_CAP:
+        if type(open_total) is not int or open_total < 0:
+            raise ValueError(f"AC-5 collection refused: invalid queue total {open_total!r}")
+        backlog = body.get("backlog")
+        if backlog is None:
+            waiting = 0
+        elif isinstance(backlog, dict):
+            waiting = backlog.get("waiting", 0)
+            if type(waiting) is not int or waiting < 0:
+                raise ValueError(f"AC-5 collection refused: invalid backlog waiting count {waiting!r}")
+        else:
+            raise ValueError(f"AC-5 collection refused: invalid backlog payload {backlog!r}")
+        if open_total + waiting >= QUEUE_PAGE_CAP:
             raise ValueError(
                 f"AC-5 collection refused: fictional queue already holds {open_total} open cards "
-                f"(queue page cap is {QUEUE_PAGE_CAP})"
+                f"and {waiting} waiting backlog reports (queue page cap is {QUEUE_PAGE_CAP})"
             )
         return collect_run(
             client, run_id, drive, roster=roster, pace_seconds=pace_seconds,
