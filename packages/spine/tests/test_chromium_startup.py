@@ -205,6 +205,15 @@ class ChromiumStartup(unittest.TestCase):
         record = recorder.parent / (recorder.name + ".spawned")
         return [json.loads(line) for line in (record.read_text().splitlines() if record.exists() else [])]
 
+    def probe_failure(self, folder, executable, **arguments):
+        """How the probe helper ended the test, read here rather than let a skip pass as a subtest's skip:
+        (the exception's class name, its whole message), or None when it returned."""
+        try:
+            self.probe(folder, executable, **arguments)
+        except (AssertionError, unittest.SkipTest) as ended:
+            return (type(ended).__name__, str(ended))
+        return None
+
     def timer_recorder(self, folder):
         recorder = folder / "timers.cjs"
         recorder.write_text(TIMER_RECORDER, encoding="utf-8")
@@ -647,12 +656,11 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
                         os.environ["LIBRATION_REQUIRE_BROWSER"] = "1"
                     folder = Path(directory)
                     browser = self.version_browser(folder, mode, executable=executable)
-                    with self.assertRaises(AssertionError) as caught:
-                        self.probe(folder, browser, deadline=cold, version_deadline=limit)
+                    failure = self.probe_failure(folder, browser, deadline=cold, version_deadline=limit)
                     expected = {"outcome": "version-check-failed",
                                 "checks": [version_record(str(browser), outcome, limit, **fields)]}
-                    self.assertEqual(str(caught.exception),
-                                     "Chromium version check failed: " + json.dumps(expected, sort_keys=True))
+                    self.assertEqual(failure, ("AssertionError",
+                                               "Chromium version check failed: " + json.dumps(expected, sort_keys=True)))
                     trace = self.started(browser)
                     if outcome == "version-deadline":  # stopped at 1500 ms, perhaps before its first statement
                         self.assertIn(trace, ([], ["--version"]))
@@ -669,11 +677,10 @@ fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
                 if required:
                     os.environ["LIBRATION_REQUIRE_BROWSER"] = "1"
                 folder = Path(directory)
-                with self.assertRaises(AssertionError if required else unittest.SkipTest) as caught:
-                    self.probe(folder, folder / "absent", deadline=COLD_RUNNER_DEADLINE_MS,
-                               version_deadline=COLD_RUNNER_DEADLINE_MS)
-                self.assertEqual(str(caught.exception), "Chromium unavailable in required mode" if required
-                                 else "Chromium unavailable on this machine")
+                failure = self.probe_failure(folder, folder / "absent", deadline=COLD_RUNNER_DEADLINE_MS,
+                                             version_deadline=COLD_RUNNER_DEADLINE_MS)
+                self.assertEqual(failure, ("AssertionError", "Chromium unavailable in required mode") if required
+                                 else ("SkipTest", "Chromium unavailable on this machine"))
 
     def test_the_candidates_are_asked_in_order_each_for_its_own_answer(self):
         # Without a configured browser the probe asks google-chrome, chromium and chromium-browser on PATH, in that
