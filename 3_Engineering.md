@@ -165,15 +165,15 @@ it hands back, its rounds, the sweeper. This section holds what binds everyone e
   waits for, the paths likely to bring it about and a real open issue (a `#TBD` tag is none; a mark without one
   cannot stand under the decision below). A change that claims that condition, or makes it reachable by any road,
   makes the test pass or brings the founder the decision; any other change that touches those paths may also land
-  with the mark standing under his standing decision of 1 December 2026. It lands under that decision only when
-  its independent reviewer ran the marked test on the exact head and quotes the assertion it still fails on, which
-  is the mark's own; the reviewer added and ran a probe that drove the mark's condition through every door that
-  reaches what the change adds or alters (a probe that reaches the defect by a new road blocks); the description
-  names the mark, and the mark's issue gets a line. No change lands that way past a life-safety mark: its cure is
-  the change itself or lands first, unless the change does nothing but cure another such mark and an independent
-  reviewer's probe shows it opens no new road to the standing mark's defect, with the reason on the pull request.
-  At a mark's second touch its cure is charged as the next change in that file, and a third change touching it
-  waits until that cure is in flight. Marks on the two critical journeys are cured first. The daily digest carries
+  with the mark standing under his standing decision of 1 and 2 December 2026. It lands under that decision only
+  when its independent reviewer ran the marked test on the exact head and it still fails for its own reason; the
+  reviewer added and ran a probe that drove the mark's condition through every door that reaches what the change
+  adds or alters (a probe that reaches the defect by a new road blocks); the description names the mark, and the
+  mark's issue gets a line. At a mark's second touch its cure is charged as the next change in that file, and a
+  third change touching it waits until that cure is in flight, unless that change does nothing but cure a mark and
+  each other mark it touches was run and probed as above (its reviewer decides; in doubt, it does not). A change
+  may also land with a mark for its own open finding; one its reviewer classes life-safety is cured in the change
+  or brings the founder the decision. Marks on the two critical journeys are cured first. The daily digest carries
   the count of standing marks and a date for zero, before real use. A search for the mark lists them all; a test
   that starts passing must lose its mark. The fast checks name the Python marks a change touches, as a note. OWED:
   the web marks, which they do not read (#1165), and the mark readers' refusal of a mark with no real issue.
