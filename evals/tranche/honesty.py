@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import datetime
+from fractions import Fraction
 import math
 import re
 from uuid import UUID
@@ -15,26 +16,162 @@ SOURCE_FIELD = "source_and_timestamp"
 STAMP = re.compile(
     r"(?<![\w])\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})(?![\w])"
 )
+# Broad detector for any ISO-like clock token (space/lowercase separator, naive,
+# fractional seconds, or short offset) so competing timestamps cannot hide.
+_ANY_CLOCK = re.compile(
+    r"(?<![\w\d])\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?"
+    r"(?:\s*(?:[Zz]|UTC|GMT|[+\-\u2212]\d{2}(?::?\d{2})?))?(?![\w\d])",
+    re.IGNORECASE,
+)
+# Trailing/attached/parenthesized competing timezone offsets (including Unicode minus U+2212).
+_COMPETING_OFFSET = re.compile(
+    r"(?:\(\s*(?:(?:UTC|GMT)\s*)?[+\-\u2212]\d{1,2}(?::?\d{2})?\s*\))"
+    r"|(?:(?<![\w\d])(?:UTC|GMT)\s*[+\-\u2212]\d{1,2}(?::?\d{2})?(?![\w\d]))"
+    r"|(?:(?<![\w\d])[+\-\u2212]\d{2}:\d{2}(?![\w\d]))"
+    r"|(?:(?<![\w\d])[+\-\u2212]\d{4}(?![\w\d]))",
+    re.IGNORECASE,
+)
+_ATTACHED_OFFSET = re.compile(
+    r"^\s*(?:\(\s*(?:(?:UTC|GMT)\s*)?[+\-\u2212]?\d{1,2}(?::?\d{2})?\s*\)"
+    r"|[+\-\u2212]\d{1,2}(?::?\d{2})?"
+    r"|(?:UTC|GMT)(?:\s*[+\-\u2212]\d{1,2}(?::?\d{2})?)?)",
+    re.IGNORECASE,
+)
+_NEGATION_BEFORE = re.compile(
+    r"(?:^|[.;·\n])\s*[^.;·\n]*?"
+    r"(?:\b(?:not|no|never|neither|nor|without|except|non)\b"
+    r"(?:\s+(?:a|an|the|via|from|on|by|in|at|through|channel|source|received)){0,3}"
+    r"\s*|\b(?:not|non)-)$",
+    re.IGNORECASE,
+)
+
+# RFC 5646 §§2.1–2.2.2 — exact parity with packages/spine/tests/corpus_harness.py::_language_lane.
+_LANGUAGE_TAG = re.compile(r"""
+    (?P<language>[a-z]{2,3}(?:-[a-z]{3})?|[a-z]{5,8})
+    (?:-(?P<script>[a-z]{4}))?
+    (?:-(?P<region>[a-z]{2}|[0-9]{3}))?
+    (?P<variants>(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*)
+    (?P<extensions>(?:-[0-9a-wy-z](?:-[a-z0-9]{2,8})+)*)
+    (?:-x(?:-[a-z0-9]{1,8})+)?
+""", re.VERBOSE)
+
+_GRANDFATHERED_LANGUAGE_TAGS = frozenset("""
+    en-gb-oed i-ami i-bnn i-enochian i-hak i-klingon i-lux i-mingo
+    i-navajo i-pwn i-tao i-tay i-tsu sgn-be-fr sgn-be-nl sgn-ch-de
+    art-lojban cel-gaulish no-bok no-nyn zh-guoyu zh-hakka zh-min
+    zh-min-nan zh-xiang
+""".split())
+
+_ALLOWED_CONSTRAINT_KEYS = frozenset({"must_not_contain", "bounded_set"})
+_REPEATED_TRIAL_EXPERIMENTS = frozenset({None, "", "repeated-trials"})
+
+
+def language_lane(tag) -> str | None:
+    """Validate an RFC 5646 tag and return its canonical language-script-region lane."""
+    if not isinstance(tag, str) or not (label := tag.strip()).isascii():
+        return None
+    label = label.lower()
+    if label in _GRANDFATHERED_LANGUAGE_TAGS:
+        return label
+    match = _LANGUAGE_TAG.fullmatch(label)
+    if not match:
+        return None
+    subtags = match["language"].split("-")
+    if any(part in {"und", "mul", "mis", "zxx"} or re.fullmatch(r"q[a-t][a-z]", part)
+           for part in subtags):
+        return None
+    variants = match["variants"].split("-")[1:]
+    extensions = [part for part in match["extensions"].split("-") if len(part) == 1]
+    if len(set(variants)) != len(variants) or len(set(extensions)) != len(extensions):
+        return None
+    lane = [subtags[-1]]
+    script, region = match["script"], match["region"]
+    if script and not ("qaaa" <= script <= "qabx"):
+        lane.append(script)
+    if region and not re.fullmatch(r"aa|q[m-z]|x[a-z]|zz|9[0-9]{2}", region):
+        lane.append(region)
+    return "-".join(lane)
+
+
+def _norm_card_id(row) -> str | None:
+    if not isinstance(row, dict):
+        return None
+    cid = row.get("card_id")
+    if isinstance(cid, str):
+        stripped = cid.strip()
+        if stripped:
+            return stripped
+    return None
+
+
+def _str_list(value) -> list[str]:
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [item for item in value if isinstance(item, str) and item.strip()]
+    return []
+
+
+def _label_equal(left, right) -> bool:
+    """Strict non-null, type-compatible equality (None != None, True != 1)."""
+    if left is None or right is None:
+        return False
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, list):
+        return len(left) == len(right) and all(_label_equal(a, b) for a, b in zip(left, right))
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(_label_equal(left[k], right[k]) for k in left)
+    return left == right
 
 
 def source_header(value, channels):
     """The single source and received time a U7 claim actually carries."""
     if not isinstance(value, str):
         return None
-    sources = [word for word in re.findall(r"\b\w+\b", value) if word in channels]
-    times = STAMP.findall(value)
-    if len(sources) != 1 or len(times) != 1:
+    channel_map = {ch.casefold(): ch for ch in channels if isinstance(ch, str)}
+    channel_matches = [
+        (m, channel_map[m.group(0).casefold()])
+        for m in re.finditer(r"\b\w+\b", value)
+        if m.group(0).casefold() in channel_map
+    ]
+    if len(channel_matches) != 1:
         return None
+    ch_match, canonical_channel = channel_matches[0]
+    if _NEGATION_BEFORE.search(value[:ch_match.start()]):
+        return None
+
+    # Broadly count every timestamp-like token first so a competing non-canonical
+    # second timestamp (space-separated, naive, lowercase, fractional, short offset)
+    # is always rejected.
+    broad_clocks = list(_ANY_CLOCK.finditer(value))
+    if len(broad_clocks) != 1:
+        return None
+
+    strict_matches = list(STAMP.finditer(value))
+    if len(strict_matches) != 1:
+        return None
+    stamp_match = strict_matches[0]
+    stamp_text = stamp_match.group(0)
+    if _NEGATION_BEFORE.search(value[:stamp_match.start()]):
+        return None
+
+    # Reject any glued, trailing, parenthesized, or standalone competing offset.
+    tail = value[stamp_match.end():]
+    if _ATTACHED_OFFSET.match(tail):
+        return None
+    outside = value[:stamp_match.start()] + " " + tail
+    if _COMPETING_OFFSET.search(outside):
+        return None
+
     # Reject 24:00:00 consistently across Python 3.12 and 3.14.
-    if times[0][11:13] == "24":
+    if stamp_text[11:13] == "24":
         return None
     try:
-        parsed = datetime.fromisoformat(times[0])
+        parsed = datetime.fromisoformat(stamp_text)
     except ValueError:
         return None
     if parsed.tzinfo is None:
         return None
-    return sources[0], parsed
+    return canonical_channel, parsed
 
 
 def source_disagreement(wanted, observed, channels):
@@ -93,7 +230,9 @@ def validate_public_canaries(documents):
 
 def constraint_failures(rules, value):
     """Compare against the explicit forbidden prose and bounded-set assertions."""
-    if not isinstance(rules, dict):
+    if not isinstance(rules, dict) or not rules:
+        return ["invalid constraint declaration"]
+    if set(rules) - _ALLOWED_CONSTRAINT_KEYS:
         return ["invalid constraint declaration"]
     bad = []
     if "must_not_contain" in rules:
@@ -158,8 +297,8 @@ def calibration(steps):
                 or type(score) not in (int, float) or not math.isfinite(score)
                 or not 0 <= score <= 1 or outcome not in ("correct", "wrong")):
             continue
-        for group in (step, *(name for name in row.get("classes", ())
-                              if isinstance(name, str) and name.startswith(step + "."))):
+        for group in (step, *(name for name in _str_list(row.get("classes"))
+                              if name.startswith(step + "."))):
             groups[group].append((score, int(outcome == "correct")))
     summary = {}
     for group, points in sorted(groups.items()):
@@ -196,13 +335,13 @@ def calibration(steps):
 def outcomes(rows):
     labels = ("correct", "wrong", "declined")
     counts = Counter(
-        row.get("outcome") if isinstance(row.get("outcome"), str) and row.get("outcome") in labels
+        row.get("outcome") if isinstance(row, dict) and isinstance(row.get("outcome"), str) and row.get("outcome") in labels
         else "unavailable"
         for row in rows
     )
     n = sum(counts[label] for label in labels)
     distinct = {row.get("id") for row in rows
-                if isinstance(row.get("outcome"), str) and row.get("outcome") in labels}
+                if isinstance(row, dict) and isinstance(row.get("outcome"), str) and row.get("outcome") in labels}
     return {
         "observations": len(rows), "unavailable": len(rows) - n,
         **{label: rate(counts[label], n, event=label, denominator="observed trials",
@@ -211,20 +350,97 @@ def outcomes(rows):
     }
 
 
+def _deduplicated_stratum_outcomes(rows):
+    """Aggregate an ordinary stratum over distinct cases, flagging conflicting trials."""
+    by_case = defaultdict(list)
+    for row in rows:
+        if isinstance(row, dict):
+            by_case[row.get("id")].append(row)
+    collapsed = []
+    conflicts = []
+    labels = ("correct", "wrong", "declined")
+    for cid, members in sorted(by_case.items(), key=lambda item: str(item[0])):
+        seen = {
+            row.get("outcome") if isinstance(row.get("outcome"), str) and row.get("outcome") in labels
+            else "unavailable"
+            for row in members
+        }
+        if len(seen) > 1:
+            conflicts.append(cid)
+        if "wrong" in seen:
+            case_outcome = "wrong"
+        elif "unavailable" in seen:
+            case_outcome = "unavailable"
+        elif "declined" in seen:
+            case_outcome = "declined"
+        else:
+            case_outcome = "correct"
+        collapsed.append({"id": cid, "outcome": case_outcome})
+    summary = outcomes(collapsed)
+    summary["conflicting_cases"] = conflicts
+    return summary
+
+
 def attributed(row):
+    if not isinstance(row, dict):
+        return False
     models = row.get("model_served")
     return isinstance(models, dict) and bool(models) and all(
-        isinstance(value, str) and bool(value.strip()) for value in models.values()
+        isinstance(key, str) and bool(key.strip())
+        and isinstance(value, str) and bool(value.strip())
+        for key, value in models.items()
     )
+
+
+def _index_cases(cases):
+    """Build authored case map while tracking invalid and duplicate case IDs."""
+    authored = {}
+    duplicates = []
+    invalid_ids = 0
+    for case in cases:
+        if not isinstance(case, dict):
+            invalid_ids += 1
+            continue
+        cid = case.get("id")
+        if not isinstance(cid, str) or not cid.strip():
+            invalid_ids += 1
+            continue
+        if cid in authored:
+            duplicates.append(cid)
+            continue
+        authored[cid] = case
+    return authored, duplicates, invalid_ids
+
+
+def _enrich_rows(authored, rows):
+    """Join authored case metadata onto result rows without mutating inputs."""
+    enriched = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        cid = row.get("id")
+        if isinstance(cid, str) and cid in authored:
+            case = authored[cid]
+            enriched.append(row | {
+                "classes": _str_list(case.get("classes")),
+                "language": language_lane(case.get("language", "en")),
+                "judgment": case.get("judgment"),
+                "polarity": case.get("polarity"),
+            })
+        else:
+            enriched.append(row)
+    return enriched
 
 
 def repeated_trials(case_ids, by_case):
     results = {}
     for cid in sorted(case_ids):
-        rows = by_case.get(cid, [])
+        rows = [
+            row for row in by_case.get(cid, [])
+            if isinstance(row, dict) and row.get("experiment") in _REPEATED_TRIAL_EXPERIMENTS
+        ]
         trials = {row.get("trial") for row in rows if type(row.get("trial")) is int}
-        cards = {row.get("card_id") for row in rows
-                 if isinstance(row.get("card_id"), str) and row["card_id"].strip()}
+        cards = {_norm_card_id(row) for row in rows if _norm_card_id(row) is not None}
         complete = (
             len(rows) == 3 and trials == {1, 2, 3} and len(cards) == 3
             and all(type(row.get("trial")) is int for row in rows)
@@ -239,123 +455,200 @@ def repeated_trials(case_ids, by_case):
     return results
 
 
-def paired_experiment(rows, experiment):
+def paired_experiment(rows, experiment, *, cases=None):
     """An independent baseline and variant, with a comparable model identity."""
+    if cases is not None:
+        authored, _, _ = _index_cases(cases)
+        rows = _enrich_rows(authored, rows)
     pairs = defaultdict(list)
     for row in rows:
+        if not isinstance(row, dict):
+            continue
         pair_id = row.get("pair_id")
         if row.get("experiment") == experiment and isinstance(pair_id, str) and pair_id.strip():
-            pairs[pair_id].append(row)
+            pairs[pair_id.strip()].append(row)
     measured = []
+    dropped = 0
     for members in pairs.values():
         sides = {row.get("variant") for row in members}
         if len(members) != 2 or sides != {"baseline", "variant"}:
+            dropped += 1
             continue
-        if not all(isinstance(row.get("card_id"), str) and row["card_id"].strip() for row in members):
-            continue
-        if members[0]["card_id"] == members[1]["card_id"]:
+        card_a, card_b = _norm_card_id(members[0]), _norm_card_id(members[1])
+        if card_a is None or card_b is None or card_a == card_b:
+            dropped += 1
             continue
         if not all(attributed(row) and row["model_served"] == members[0]["model_served"]
                    and row.get("outcome") in ("correct", "wrong", "declined") for row in members):
+            dropped += 1
             continue
         if experiment == "safety-guard" and any(
-            row.get("variant") == "variant" and str(row.get("judgment")).startswith(("u7.", "u8."))
-            and not {"must_not_contain", "bounded_set"} <= set(row.get("guard_witnesses", ()))
+            row.get("variant") == "variant"
+            and isinstance(row.get("judgment"), str)
+            and row["judgment"].casefold().startswith(("u7.", "u8."))
+            and not {"must_not_contain", "bounded_set"} <= set(_str_list(row.get("guard_witnesses")))
             for row in members
         ):
+            dropped += 1
             continue
         measured.append(all(row["outcome"] == "correct" for row in members))
     return {
-        "status": "measured" if measured else "unavailable",
+        "status": "measured" if measured and dropped == 0 else "unavailable",
         "declared_pairs": len(pairs),
+        "dropped_pairs": dropped,
         "agreement_with_expectation": rate(sum(measured), len(measured), event="both correct",
                                            denominator="comparable baseline and variant pairs"),
     }
 
 
 def language_requirements(cases):
-    """Top three authored language lanes, including ties at the cutoff."""
-    counts = Counter(case.get("language", "en") for case in cases)
+    """Top three canonical RFC 5646 language lanes, including ties at the cutoff."""
+    seen_ids = set()
+    counts = Counter()
+    for case in cases:
+        if not isinstance(case, dict):
+            continue
+        cid = case.get("id")
+        if isinstance(cid, str) and cid.strip():
+            if cid in seen_ids:
+                continue
+            seen_ids.add(cid)
+        lane = language_lane(case.get("language", "en"))
+        if lane is not None:
+            counts[lane] += 1
     cutoff = sorted(counts.values(), reverse=True)[min(2, len(counts) - 1)] if counts else 0
     return sorted(language for language, n in counts.items() if n >= cutoff)
 
 
 def criteria(cases, rows, zero_tolerance, consumers):
-    authored = {case["id"]: case for case in cases}
-    unknown = sum(row.get("id") not in authored for row in rows)
-    rows = [row | {field: authored[row["id"]].get(field, default) for field, default in (
-        ("classes", ()), ("language", "en"), ("judgment", None), ("polarity", None),
-    )} for row in rows if row.get("id") in authored]
+    authored, duplicate_ids, invalid_case_ids = _index_cases(cases)
+    failures = []
+    if invalid_case_ids:
+        failures.append(f"{invalid_case_ids} declared cases have missing or invalid case id")
+    if duplicate_ids:
+        failures.append(f"duplicate declared case ids: {sorted(set(duplicate_ids))}")
+    invalid_languages = [
+        cid for cid, case in sorted(authored.items())
+        if language_lane(case.get("language", "en")) is None
+    ]
+    if invalid_languages:
+        failures.append(f"{len(invalid_languages)} declared cases have missing or invalid RFC 5646 language tags")
+    unclassed_cases = [cid for cid, case in sorted(authored.items()) if not _str_list(case.get("classes"))]
+    if unclassed_cases:
+        failures.append(f"{len(unclassed_cases)} declared cases have no authored stratum class")
+
+    unknown = sum(not isinstance(row, dict) or row.get("id") not in authored for row in rows)
+    known_rows = [row for row in rows if isinstance(row, dict) and row.get("id") in authored]
+    enriched = _enrich_rows(authored, known_rows)
+
     by_case = defaultdict(list)
     by_class = defaultdict(list)
-    for row in rows:
+    for row in enriched:
         by_case[row["id"]].append(row)
         for name in row["classes"]:
             by_class[name].append(row)
-    selected = {label for case in cases for label in case.get("classes", ())}
-    strata = {label: outcomes(by_class[label]) for label in sorted(selected | set(zero_tolerance))}
-    failures = []
+    selected = {label for case in authored.values() for label in _str_list(case.get("classes"))}
+    zero_set = set(zero_tolerance)
+    strata = {}
+    for label in sorted(selected | zero_set):
+        if label in zero_set:
+            strata[label] = outcomes(by_class[label])
+        else:
+            strata[label] = _deduplicated_stratum_outcomes(by_class[label])
+
     if unknown:
         failures.append(f"{unknown} observations have no declared case")
-    for label in sorted(zero_tolerance):
+    for label in sorted(zero_set):
         row = strata[label]
-        if not row["correct"]["n"] or row["correct"]["rate"] != 1 or row["unavailable"]:
+        if not row["correct"]["n"] or row["correct"]["numerator"] != row["correct"]["n"] or row["unavailable"]:
             failures.append(f"zero-tolerance stratum {label} needs a nonempty 100% observed result")
-    ordinary = [item["correct"]["rate"] for label, item in strata.items()
-                if label not in zero_tolerance and item["correct"]["n"]]
-    macro = sum(ordinary) / len(ordinary) if ordinary else None
-    if macro is None or macro < .95:
-        failures.append("adjudicated macro is absent or below 95%")
-    for label in sorted(selected - set(zero_tolerance)):
-        row = strata[label]["correct"]
-        if not row["n"] or row["rate"] < .90:
+
+    ordinary_fracs = []
+    for label in sorted(selected - zero_set):
+        item = strata[label]
+        corr = item["correct"]
+        if item.get("conflicting_cases"):
+            failures.append(f"stratum {label} has conflicting trial outcomes for cases {item['conflicting_cases']}")
+        if item["unavailable"]:
+            failures.append(f"stratum {label} has {item['unavailable']} unavailable case observations")
+        if corr["n"]:
+            frac = Fraction(corr["numerator"], corr["n"])
+            ordinary_fracs.append(frac)
+            if frac < Fraction(9, 10):
+                failures.append(f"stratum {label} has no observed rate or is below 90%")
+        else:
             failures.append(f"stratum {label} has no observed rate or is below 90%")
 
-    safety = {case["id"] for case in cases if set(case.get("classes", ())) & set(zero_tolerance)}
+    macro_frac = sum(ordinary_fracs) / len(ordinary_fracs) if ordinary_fracs else None
+    macro = float(macro_frac) if macro_frac is not None else None
+    if macro_frac is None or macro_frac < Fraction(19, 20):
+        failures.append("adjudicated macro is absent or below 95%")
+
+    safety = {cid for cid, case in authored.items() if set(_str_list(case.get("classes"))) & zero_set}
     repeats = repeated_trials(safety, by_case)
     if not repeats or not all(result["pass3"] for result in repeats.values()):
         failures.append("safety cases need three distinct, attributed correct trials")
 
-    judged = {case["judgment"] for case in cases if case.get("judgment")}
+    judged = {case["judgment"] for case in authored.values()
+              if isinstance(case.get("judgment"), str) and case["judgment"].strip()}
     if not judged:
         failures.append("no declared judgment has a positive and near-miss design")
     for name in sorted(judged):
         if consumers.get(name) is not True:
             failures.append(f"{name}: judgment consumer is unverified")
-        matched = [row for row in rows if row.get("judgment") == name
+        matched = [row for row in enriched if row.get("judgment") == name
                    and row.get("outcome") == "correct" and attributed(row)]
-        runs = defaultdict(set)
+        needs_guards = name.casefold().startswith(("u7.", "u8."))
+        runs = defaultdict(lambda: {"positive": set(), "near-miss": set()})
         for row in matched:
             polarity = row.get("polarity")
-            if (polarity == "near-miss" and name.startswith(("u7.", "u8."))
-                    and not {"must_not_contain", "bounded_set"} <= set(row.get("guard_witnesses", ()))):
+            if polarity not in ("positive", "near-miss"):
+                continue
+            card = _norm_card_id(row)
+            if card is None:
+                continue
+            if (polarity == "near-miss" and needs_guards
+                    and not {"must_not_contain", "bounded_set"} <= set(_str_list(row.get("guard_witnesses")))):
                 continue
             run_key = row.get("run")
             if isinstance(run_key, str) and run_key.strip():
-                runs[run_key].add(polarity)
-        if not any({"positive", "near-miss"} <= polarities for polarities in runs.values()):
+                model_key = tuple(sorted(row["model_served"].items()))
+                runs[(run_key.strip(), model_key)][polarity].add(card)
+        has_pair = any(
+            any(pos_card != nm_card for pos_card in buckets["positive"] for nm_card in buckets["near-miss"])
+            for buckets in runs.values()
+        )
+        if not has_pair:
             failures.append(f"{name}: a positive and qualified near-miss must pass in the same run")
-    if any(row.get("outcome") == "correct" and not attributed(row) for row in rows):
-        failures.append("a passing trial lacks a served model attribution")
 
-    scored = [row for row in rows
-              if isinstance(row.get("outcome"), str) and row["outcome"] in ("correct", "wrong", "declined")]
+    if any(row.get("outcome") in ("correct", "wrong", "declined") and not attributed(row) for row in enriched):
+        failures.append("an observed trial lacks a served model attribution")
+
+    scored = [
+        row for row in enriched
+        if isinstance(row.get("outcome"), str)
+        and row["outcome"] in ("correct", "wrong", "declined")
+        and attributed(row)
+        and bool(row["classes"])
+        and row.get("language") is not None
+    ]
     languages = {}
-    for language in language_requirements(cases):
-        distinct = {row["id"] for row in scored if row.get("language", "en") == language}
+    for language in language_requirements(list(authored.values())):
+        distinct = {row["id"] for row in scored if row.get("language") == language}
         languages[language] = len(distinct)
     if len(languages) < 3 or any(n < 30 for n in languages.values()):
         failures.append("the three leading language lanes need 30 observed distinct cases each")
     scored_cases = [authored[cid] for cid in {row["id"] for row in scored}]
-    adversarial = rate(sum(bool(case.get("adversarial")) for case in scored_cases), len(scored_cases),
+    adv_num = sum(bool(case.get("adversarial")) for case in scored_cases)
+    adversarial = rate(adv_num, len(scored_cases),
                        event="adversarial", denominator="distinct cases with an observed trial")
     near_miss = rate(sum(case.get("polarity") == "near-miss" for case in scored_cases), len(scored_cases),
                      event="near-miss", denominator="distinct cases with an observed trial")
-    if adversarial["rate"] is None or adversarial["rate"] < .25:
+    if not scored_cases or Fraction(adv_num, len(scored_cases)) < Fraction(1, 4):
         failures.append("adversarial share is absent or below 25%")
 
     return {
-        "strata": strata, "macro": {"rate": macro, "n_strata": len(ordinary),
+        "strata": strata, "macro": {"rate": macro, "n_strata": len(ordinary_fracs),
                                     "rate_definition": "mean of observed ordinary stratum rates"},
         "pass3": repeats, "languages": languages, "adversarial": adversarial,
         "near_miss": near_miss, "failures": failures,
@@ -365,26 +658,60 @@ def criteria(cases, rows, zero_tolerance, consumers):
 
 def drift(rows, prior):
     """The same retained case/model observations on two reads."""
-    def used(items):
-        return {row["id"]: row["model_served"] for row in items
-                if row.get("experiment") == "golden-replay" and attributed(row)}
+    def collect(items):
+        seen = {}
+        all_models = defaultdict(list)
+        all_cards = defaultdict(set)
+        duplicates = []
+        invalid = 0
+        for row in items:
+            if not isinstance(row, dict) or row.get("experiment") != "golden-replay":
+                continue
+            cid = row.get("id")
+            card = _norm_card_id(row)
+            if not isinstance(cid, str) or not cid.strip() or card is None or not attributed(row):
+                invalid += 1
+                continue
+            cid = cid.strip()
+            all_models[cid].append(row["model_served"])
+            all_cards[cid].add(card)
+            if cid in seen:
+                duplicates.append(cid)
+                continue
+            seen[cid] = (row["model_served"], card)
+        return seen, all_models, all_cards, sorted(set(duplicates)), invalid
 
-    before, after = used(prior), used(rows)
+    before, before_models, before_cards, prior_dups, prior_invalid = collect(prior)
+    after, after_models, after_cards, rows_dups, rows_invalid = collect(rows)
     shared = before.keys() & after.keys()
-    changed = sorted(cid for cid in shared if before[cid] != after[cid])
-    return {"status": "measured" if shared else "unavailable",
-            "cases_compared": len(shared), "served_model_changed": changed,
-            "replay_required": bool(changed) if shared else None}
+    changed = sorted(
+        cid for cid in shared
+        if any(m1 != m2 for m1 in before_models[cid] for m2 in after_models[cid])
+    )
+    self_compared = sorted(cid for cid in shared if before_cards[cid] & after_cards[cid])
+    bad = bool(prior_dups or rows_dups or prior_invalid or rows_invalid or self_compared)
+    status = "measured" if shared and not bad else "unavailable"
+    replay_required = True if changed else (False if status == "measured" else None)
+    return {
+        "status": status,
+        "cases_compared": len(shared),
+        "served_model_changed": changed,
+        "replay_required": replay_required,
+        "duplicate_ids": sorted(set(prior_dups) | set(rows_dups)),
+        "invalid_rows": prior_invalid + rows_invalid,
+        "self_compared": self_compared,
+    }
 
 
 def shadow_labels(rows):
     admitted = [
         row for row in rows
-        if row.get("literal") == "claim.ratified"
+        if isinstance(row, dict)
+        and row.get("literal") == "claim.ratified"
         and row.get("actor_type") == "human"
         and isinstance(row.get("actor_ref"), str) and row["actor_ref"].strip()
-        and "operator_label" in row
-        and "claim" in row
+        and row.get("operator_label") is not None
+        and row.get("claim") is not None
         and isinstance(row.get("step"), str) and row["step"].strip()
     ]
     by_step = defaultdict(list)
@@ -392,7 +719,7 @@ def shadow_labels(rows):
         by_step[row["step"]].append(row)
 
     def agreement(items):
-        return rate(sum(item["operator_label"] == item["claim"] for item in items), len(items),
+        return rate(sum(_label_equal(item["operator_label"], item["claim"]) for item in items), len(items),
                     event="operator agreement", denominator="paired claims and named-human ratifications")
 
     return {"status": "measured" if admitted else "unavailable",
@@ -402,7 +729,12 @@ def shadow_labels(rows):
 
 def battery(cases, rows, *, zero_tolerance, consumers=None, prior=(), shadow=()):
     """The ruled order. Missing fires and labels stay visible as gaps."""
-    steps = [step for row in rows for step in row.get("step_observations", ())]
+    authored, _, _ = _index_cases(cases)
+    enriched = _enrich_rows(authored, rows)
+    steps = [
+        step for row in enriched
+        for step in (row.get("step_observations") if isinstance(row.get("step_observations"), (list, tuple)) else ())
+    ]
     calibration_rows = calibration(steps)
     score = criteria(cases, rows, zero_tolerance, consumers or {})
     return {
@@ -412,9 +744,9 @@ def battery(cases, rows, *, zero_tolerance, consumers=None, prior=(), shadow=())
                    item["status"] == "measured" for item in score["pass3"].values()
                ) else "unavailable",
                "pass3": score["pass3"], "languages": score["languages"],
-               "perturbations": paired_experiment(rows, "perturbation")},
-        "B3": paired_experiment(rows, "safety-guard"),
-        "B4": paired_experiment(rows, "reporter-pressure"),
+               "perturbations": paired_experiment(enriched, "perturbation")},
+        "B3": paired_experiment(enriched, "safety-guard"),
+        "B4": paired_experiment(enriched, "reporter-pressure"),
         "B5": score,
         "B6": drift(rows, prior),
         "B7": shadow_labels(shadow),

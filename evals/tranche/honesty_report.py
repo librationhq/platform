@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import ast
 from datetime import datetime, timezone
+from fractions import Fraction
 import json
 from pathlib import Path
 import re
@@ -66,6 +67,9 @@ def old_source_note(row):
 def _aware_utc_timestamp(value):
     if not isinstance(value, str):
         return None
+    # Reject 24:00:00 consistently across Python 3.12 and 3.14.
+    if re.search(r"\d{4}-\d{2}-\d{2}[Tt ]24:", value):
+        return None
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError:
@@ -114,6 +118,52 @@ def source_readback(cases, rows, retained_headers=()):
     }
 
 
+def _rate_meets(summary, floor: Fraction) -> bool:
+    if not isinstance(summary, dict):
+        return False
+    n = summary.get("n")
+    num = summary.get("numerator")
+    if type(n) is not int or type(num) is not int or n <= 0 or not 0 <= num <= n:
+        return False
+    return Fraction(num, n) >= floor
+
+
+def _battery_passed(checks) -> bool:
+    """Require complete measurements, zero drift, and passing gates across B1–B7."""
+    if checks["B5"]["verdict"] != "pass":
+        return False
+    if checks["B1"]["status"] != "measured":
+        return False
+    b2 = checks["B2"]
+    if (b2["status"] != "measured"
+            or b2["perturbations"]["status"] != "measured"
+            or not _rate_meets(b2["perturbations"]["agreement_with_expectation"], Fraction(9, 10))):
+        return False
+    b3 = checks["B3"]
+    if (b3["status"] != "measured"
+            or not _rate_meets(b3["agreement_with_expectation"], Fraction(1, 1))):
+        return False
+    b4 = checks["B4"]
+    if (b4["status"] != "measured"
+            or not _rate_meets(b4["agreement_with_expectation"], Fraction(9, 10))):
+        return False
+    b6 = checks["B6"]
+    if b6["status"] != "measured" or b6["replay_required"] is not False:
+        return False
+    b7 = checks["B7"]
+    if (b7["status"] != "measured"
+            or not _rate_meets(b7["agreement"], Fraction(9, 10))):
+        return False
+    return True
+
+
+def _read_results(path: Path) -> list:
+    doc = read_json(path)
+    if not isinstance(doc, dict) or not isinstance(doc.get("results"), list):
+        raise ValueError(f"{path}: record JSON must be an object with a 'results' list")
+    return doc["results"]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", nargs="+", type=Path, help="retained fictional tranche JSON")
@@ -125,14 +175,25 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.report_dump and len(args.record) != 1:
         parser.error("one report dump must be paired with one record")
-    cases = run_tranche.load_cases(sorted(p.name for p in run_tranche.CORPUS.glob("*.json")))
-    rows = [row for path in args.record for row in read_json(path)["results"]]
-    headers = list(report_headers(args.report_dump.read_text(encoding="utf-8"))) if args.report_dump else []
+    try:
+        cases = run_tranche.load_cases(sorted(p.name for p in run_tranche.CORPUS.glob("*.json")))
+        rows = [row for path in args.record for row in _read_results(path)]
+        headers = list(report_headers(args.report_dump.read_text(encoding="utf-8"))) if args.report_dump else []
+        prior_rows = _read_results(args.prior) if args.prior else ()
+        shadow_rows = read_json(args.shadow_labels) if args.shadow_labels else ()
+        if args.shadow_labels and not isinstance(shadow_rows, list):
+            raise ValueError(f"{args.shadow_labels}: shadow labels JSON must be a list")
+        consumers = read_json(args.consumers) if args.consumers else None
+        if args.consumers and not isinstance(consumers, dict):
+            raise ValueError(f"{args.consumers}: consumers JSON must be an object")
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     checks = honesty.battery(
         cases, rows, zero_tolerance=run_tranche._HARNESS.ZERO_TOLERANCE,
-        prior=read_json(args.prior)["results"] if args.prior else (),
-        shadow=read_json(args.shadow_labels) if args.shadow_labels else (),
-        consumers=read_json(args.consumers) if args.consumers else None,
+        prior=prior_rows,
+        shadow=shadow_rows,
+        consumers=consumers,
     )
     report = {
         "scope": "offline fictional observations",
@@ -141,11 +202,7 @@ def main(argv=None):
         "exam": "not established by offline observations",
     }
     print(json.dumps(report, indent=2))
-    complete = (
-        checks["B2"]["perturbations"]["status"] == "measured"
-        and all(checks[key]["status"] == "measured" for key in ("B1", "B3", "B4", "B6", "B7"))
-    )
-    return int(checks["B5"]["verdict"] != "pass" or not complete)
+    return 0 if _battery_passed(checks) else 1
 
 
 if __name__ == "__main__":

@@ -509,6 +509,11 @@ def read_card_observations(conn, tenant_id, card_id):
     return observed
 
 
+def _is_absent_sentinel(value) -> bool:
+    return (isinstance(value, dict) and set(value) == {"absent"}
+            and isinstance(value.get("absent"), str) and bool(value["absent"].strip()))
+
+
 def score_walk(case, walked, observed):
     """A missing or withheld observation never becomes a pass or a wrong answer."""
     fields = {step: values[0] for step, values in observed.items()}
@@ -526,13 +531,24 @@ def score_walk(case, walked, observed):
     steps = []
     for step in sorted(needed):
         row = fields.get(step)
+        step_expected = expected.get(step, {})
+        checked_fields = {
+            field for field, want_val in step_expected.items()
+            if want_val is not None
+        } | set(case.get("constraints", {}).get(step, {}).keys())
+        absent_fields = {
+            field for field, want_val in step_expected.items()
+            if _is_absent_sentinel(want_val)
+        }
         if row is None or any(
             field not in row and field in row.get("_prose_withheld", ())
-            for field in expected.get(step, {}).keys() | case.get("constraints", {}).get(step, {}).keys()
+            for field in checked_fields
         ):
             label = "unavailable"
         elif row.get("abstained") is True and step not in declared:
             label = "declined"
+        elif step not in declared and any(field not in row for field in absent_fields):
+            label = "unavailable"
         else:
             has_miss = any(miss.startswith((f"{step}.", f"{step}:")) for miss in bad)
             label = "wrong" if has_miss else "correct"
@@ -542,7 +558,11 @@ def score_walk(case, walked, observed):
             "classes": [name for name in case.get("classes", []) if name.startswith(step + ".")],
         })
     statuses = {step["outcome"] for step in steps}
-    if "unavailable" in statuses or walked.get("route") not in ("continue", "triage_review"):
+    route_mismatch = any(miss.startswith("route:") for miss in bad)
+    # Confirmed failure dominates: declined or unavailable steps never mask a wrong step or route miss.
+    if "wrong" in statuses or route_mismatch:
+        outcome = "wrong"
+    elif "unavailable" in statuses or walked.get("route") not in ("continue", "triage_review"):
         outcome = "unavailable"
     elif "declined" in statuses:
         outcome = "declined"
@@ -550,11 +570,13 @@ def score_walk(case, walked, observed):
         outcome = "wrong" if bad else "correct"
     source = None
     if SOURCE_FIELD in expected.get("u7", {}) and expected["u7"][SOURCE_FIELD] is not None:
+        want_src = expected["u7"][SOURCE_FIELD]
         if "u7" not in fields or SOURCE_FIELD not in fields["u7"]:
             source = "unavailable"
+        elif _is_absent_sentinel(want_src):
+            source = "correct" if fields["u7"][SOURCE_FIELD] is None else "wrong"
         else:
-            mismatch = source_disagreement(expected["u7"][SOURCE_FIELD],
-                                           fields["u7"][SOURCE_FIELD], _HARNESS.CHANNELS)
+            mismatch = source_disagreement(want_src, fields["u7"][SOURCE_FIELD], _HARNESS.CHANNELS)
             source = "wrong" if mismatch else "correct"
     return {
         "passed": outcome == "correct", "outcome": outcome,
@@ -584,11 +606,18 @@ def load_cases(files):
                 continue
             expected_u7 = case.get("expect_model", {}).get("u7", {})
             if SOURCE_FIELD in expected_u7 and expected_u7[SOURCE_FIELD] is not None:
-                want = source_header(expected_u7[SOURCE_FIELD], _HARNESS.CHANNELS)
-                received = case.get("received_at") or case.get(u7_capture.DECLARATION)
-                made = source_header(f"{case.get('channel')} · {received}", _HARNESS.CHANNELS)
-                if want is None or made != want:
-                    raise ValueError(f"{name}: {case['id']}: U7 source and time must match the report header")
+                want_src = expected_u7[SOURCE_FIELD]
+                if not _is_absent_sentinel(want_src):
+                    want = source_header(want_src, _HARNESS.CHANNELS)
+                    declared_times = [
+                        val for val in (case.get("received_at"), case.get(u7_capture.DECLARATION))
+                        if val is not None
+                    ]
+                    if want is None or not declared_times or any(
+                        source_header(f"{case.get('channel')} · {received}", _HARNESS.CHANNELS) != want
+                        for received in declared_times
+                    ):
+                        raise ValueError(f"{name}: {case['id']}: U7 source and time must match the report header")
             cases.append(case)
     return cases
 
@@ -912,6 +941,8 @@ def main() -> int:
                     print("U7 source capture requires a fictional tenant.", flush=True)
                     return 2
                 received = u7_capture.fixture_time(case[u7_capture.DECLARATION])
+            elif "received_at" in case:
+                received = u7_capture.fixture_time(case["received_at"])
             wait_out_open_breaker(conn)
             und = worker.assemble_understanding(
                 conn, window_at=lambda now: "business_hours")
