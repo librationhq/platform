@@ -678,6 +678,150 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
         )
 
+    def test_round3_assign_key_utc_offset_sticky_resets_and_json_symmetry(self):
+        latest = "2026-08-14T04:15:00Z"
+
+        # #564 Finding 1: an unquoted time before an assignment operator is the key of that assignment,
+        # not the preceding clock label's value, matching the quoted form everywhere.
+        for form in (
+            f"received: {LATER} = via",
+            f"received: {LATER} : via",
+            f"received: {LATER} := via",
+            f"received {LATER} = via",
+            f"at {LATER} = member_web",
+            f"at: {LATER} = received",
+            "received: 2026-08-14 03:15:00Z = via",
+            "channel: [] = via",
+            "received: {} = via",
+        ):
+            with self.subTest(form=form):
+                self.assertEqual(u7_receipt.recognize(form, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+                self.assertEqual(
+                    u7_receipt.recognize(f"channel: member_sms, received: {STAMP}, {form}", CHANNELS),
+                    {"coverage": "partial", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+                )
+
+        # Side-Kick P1 #1: explicit UTC<offset> annotations after unquoted Z/UTC match quoted forms,
+        # while bare -05:00 after Z and bare UTC Z still fail closed as partial.
+        for contradictory in (
+            f"received: {STAMP} UTC-05:00",
+            f"received: {STAMP} UTC\u221205:00",
+            f"received: {STAMP} UTC -05:00",
+            "received: 2026-08-14T02:15:00 UTC UTC-05:00",
+            f'{{"received": "{STAMP} UTC-05:00"}}',
+            f'received: "{STAMP} UTC-05:00"',
+        ):
+            with self.subTest(contradictory=contradictory):
+                self.assertEqual(u7_receipt.recognize(contradictory, CHANNELS), {
+                    "coverage": "complete", "channels": [], "instants": [STAMP], "invalid": True,
+                })
+        self.assertEqual(
+            u7_receipt.recognize(f"channel: member_sms, received: {STAMP} UTC-05:00", CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": True},
+        )
+        for agreeing in (
+            f"received: {STAMP} UTC+00:00",
+            "received: 2026-08-14T02:15:00 UTC UTC+00:00",
+            f'{{"received": "{STAMP} UTC+00:00"}}',
+        ):
+            with self.subTest(agreeing=agreeing):
+                self.assertEqual(u7_receipt.recognize(agreeing, CHANNELS), {
+                    "coverage": "complete", "channels": [], "instants": [STAMP], "invalid": False,
+                })
+        for still_partial in (
+            f"received: {STAMP} -05:00",
+            "received: 2026-08-14T02:15:00 UTC Z",
+            f"{STAMP} UTC-05:00",
+        ):
+            with self.subTest(still_partial=still_partial):
+                self.assertEqual(u7_receipt.recognize(still_partial, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # Side-Kick P1 #2a: recognized invalid structured values reset sticky in_unsupported order-invariantly.
+        for fwd, rev, expected in (
+            (f'via: member_web, channel: [], {{"received": "{STAMP}"}}',
+             f'{{"received": "{STAMP}"}}, channel: [], via: member_web',
+             {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": True}),
+            ('via: member_web, received: {}, {"channel": "member_sms"}',
+             '{"channel": "member_sms"}, received: {}, via: member_web',
+             {"coverage": "partial", "channels": ["member_sms"], "instants": [], "invalid": True}),
+            (f'via: member_web, channel: [], "received: {STAMP}"',
+             f'"received: {STAMP}", channel: [], via: member_web',
+             {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": True}),
+        ):
+            with self.subTest(fwd=fwd):
+                self.assertEqual(u7_receipt.recognize(fwd, CHANNELS), expected)
+                self.assertEqual(u7_receipt.recognize(rev, CHANNELS), expected)
+
+        # Side-Kick P1 #2b: malformed space-separated timestamps and trailing zone fragments do not
+        # poison subsequent JSON or quoted receipts across commas, matching reversed order.
+        for malformed_prefix, expected_instants in (
+            ("received: 2026-08-14 02:1530.5Z", []),
+            ("received: 20260814T02:1530.5Z", []),
+            ("received: 2026-08-14 02:15:00 UTC -5:00", []),
+            (f"received: {STAMP} UTC -5:00", [STAMP]),
+            (f"received: {STAMP} UTC-5", [STAMP]),
+            (f"received: {STAMP} UTC-5:00", [STAMP]),
+            (f"received: {STAMP} UTC -05:00:00", [STAMP]),
+            (f"received: {STAMP} Z-05:00", [STAMP]),
+            (f"received: {STAMP} -5:00", []),
+        ):
+            for tail in ('{"channel": "member_sms"}', '"channel: member_sms"'):
+                fwd = f"{malformed_prefix}, {tail}"
+                rev = f"{tail}, {malformed_prefix}"
+                expected = {
+                    "coverage": "partial", "channels": ["member_sms"],
+                    "instants": expected_instants, "invalid": False,
+                }
+                with self.subTest(fwd=fwd):
+                    self.assertEqual(u7_receipt.recognize(fwd, CHANNELS), expected)
+                    self.assertEqual(u7_receipt.recognize(rev, CHANNELS), expected)
+        # Malformed zone tokens used as keys before =/: still bind and suppress their values.
+        for bad_zone_key in (
+            "UTC-5 = member_web",
+            "UTC-5: member_web",
+            "z-05: member_sms, member_web",
+            "z-1-bar: member_web",
+        ):
+            with self.subTest(bad_zone_key=bad_zone_key):
+                self.assertEqual(u7_receipt.recognize(bad_zone_key, CHANNELS), {
+                    "coverage": "partial", "channels": [], "instants": [], "invalid": False,
+                })
+
+        # Side-Kick P2 #1: inside JSON clock strings, a valid received: label ends sticky in_unsupported.
+        json_fwd = f'{{"received": "via: {LATER}, received: {STAMP}, \'received: {latest}\'"}}'
+        json_rev = f'{{"received": "\'received: {latest}\', received: {STAMP}, via: {LATER}"}}'
+        self.assertEqual(u7_receipt.recognize(json_fwd, CHANNELS), {
+            "coverage": "partial", "channels": [], "instants": [STAMP, latest], "invalid": False,
+        })
+        self.assertEqual(u7_receipt.recognize(json_fwd, CHANNELS), u7_receipt.recognize(json_rev, CHANNELS))
+
+        # Side-Kick P2 #2: JSON channel strings and keys strip surrounding whitespace like free-form quotes.
+        for padded in (
+            'channel: " member_sms "',
+            '{"channel": " member_sms "}',
+            '{" channel ": " member_sms "}',
+        ):
+            with self.subTest(padded=padded):
+                self.assertEqual(u7_receipt.recognize(padded, CHANNELS), {
+                    "coverage": "complete", "channels": ["member_sms"], "instants": [], "invalid": False,
+                })
+        for invalid_chan in ('{"channel": "   "}', '{"channel": "MEMBER_SMS"}'):
+            with self.subTest(invalid_chan=invalid_chan):
+                self.assertEqual(u7_receipt.recognize(invalid_chan, CHANNELS), {
+                    "coverage": "complete", "channels": [], "instants": [], "invalid": True,
+                })
+
+        # Side-Kick P2 #3: separator-only JSON clock strings are symmetric for "," and "/".
+        for sep_json in ('{"received": ","}', '{"received": "/"}', '{"received": ", /"}', '{"received": "\'\' / \'\'"}'):
+            with self.subTest(sep_json=sep_json):
+                self.assertEqual(u7_receipt.recognize(sep_json, CHANNELS), {
+                    "coverage": "complete", "channels": [], "instants": [], "invalid": True,
+                })
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [

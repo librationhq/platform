@@ -22,6 +22,8 @@ _INSTANT = re.compile(
 )
 _ANNOTATION = re.compile(rf"(?:\s+\(\s*({_BASE_ZONE})\s*\)|\s+({_BASE_ZONE}))$", re.I | re.ASCII)
 _BARE_UTC_Z_END = re.compile(r"(?:UTC|Z)$", re.I | re.ASCII)
+_UTC_OFFSET = re.compile(rf"UTC\s*{_OFFSET}$", re.I | re.ASCII)
+_BAD_ZONE = r"(?:UTC|Z)\s*[+−-]\s*\d+(?::\d+)*(?=$|[\s,/=)\]}]|:(?!\d))"
 _CLOCK_LABEL = re.compile(r"(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
 _QUOTED = r"""(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')"""
 # Quoted values and complete timestamps are single tokens, including their
@@ -33,11 +35,12 @@ _TOKEN = re.compile(
     rf"(?P<space>\s+)|"
     rf"(?P<instant>{_INSTANT.pattern})(?=$|[\s,/])|"
     rf"(?P<annotation>{_ANNOTATION_TOKEN})(?=$|[\s,/])|"
+    rf"(?P<unknown>{_BAD_ZONE})|"
     rf"(?P<key>{_KEY_EXPR})|"
     rf"(?P<quoted>{_QUOTED})|(?P<unclosed>['\"][\s\S]*)|"
     rf"""(?P<word>{_COMPOUND_NAME})(?=$|[\s,:=/'"])|"""
     rf"(?P<assign>(?:\s*[:=])+)|(?P<separator>[,/])|"
-    rf"(?P<other>\d{{4}}-\d{{2}}-\d{{2}}T(?:[^\s,/({{[:='\"]|:(?=\d))+|[^\s,/({{[:='\"]+)",
+    rf"(?P<other>(?:{_DATE}T|\d{{1,2}}:\d|[+−-]\d{{1,2}}:\d)(?:[^\s,/({{[:='\"]|:(?=\d))*|[^\s,/({{[:='\"]+)",
     re.I | re.ASCII,
 )
 _JSON = json.JSONDecoder(object_pairs_hook=list)  # preserves duplicate keys
@@ -262,7 +265,7 @@ def _clock(text):
         if not extra:
             return None
         prefix = text[:extra.start()]
-        if extra[2] and _BARE_UTC_Z_END.search(prefix):
+        if extra[2] and not _UTC_OFFSET.fullmatch(extra[2]) and _BARE_UTC_Z_END.search(prefix):
             return None
         annotations.add(_offset(extra[1] or extra[2]))
         text = prefix
@@ -285,10 +288,12 @@ class _Receipt:
         self.partial = False
 
     def channel(self, value):
-        if isinstance(value, str) and value in self.vocabulary:
-            self.channels.add(value)
-        else:
-            self.invalid = True
+        if isinstance(value, str):
+            value = value.strip()
+            if value in self.vocabulary:
+                self.channels.add(value)
+                return
+        self.invalid = True
 
     def clock(self, value):
         claim = _clock(value)
@@ -301,7 +306,7 @@ class _Receipt:
         return True
 
     def text(self, text, *, clocks_only=False):
-        if clocks_only and re.fullmatch(r"""[\s,'"]*""", text):
+        if clocks_only and re.fullmatch(r"""[\s,/'"]*""", text):
             self.invalid = True
             return
         tokens = _tokens(_unquote(text))
@@ -343,6 +348,7 @@ class _Receipt:
                 if label not in supported:
                     in_unsupported = True
                 if (i == len(tokens) or tokens[i][0] in ("separator", "key", "opaque_key", "assign")
+                        or (i + 1 < len(tokens) and tokens[i + 1][0] == "assign")
                         or (not explicit_key and tokens[i][0] == "word" and tokens[i][1].lower() in _LABELS)):
                     self.partial = True
                     continue
@@ -355,6 +361,7 @@ class _Receipt:
                     self.object(raw)
                 elif (not clocks_only and label in _CHANNEL_LABELS) or label in _CLOCK_LABELS:
                     self.invalid = True
+                    in_unsupported = False
                 else:
                     self.partial = True
                     if clocks_only:
@@ -394,7 +401,7 @@ class _Receipt:
                 if clocks_only:
                     in_unsupported = True
             elif label in _CLOCK_LABELS:
-                if self.clock(raw) and not clocks_only:
+                if self.clock(raw):
                     in_unsupported = False
             elif label is not None:
                 self.partial = True
@@ -419,9 +426,10 @@ class _Receipt:
 
     def object(self, pairs):
         for key, value in pairs:
-            if key.lower() in _CHANNEL_LABELS:
+            name = key.strip().lower()
+            if name in _CHANNEL_LABELS:
                 self.channel(value)
-            elif key.lower() in _CLOCK_LABELS:
+            elif name in _CLOCK_LABELS:
                 if isinstance(value, str):
                     sub = _Receipt(self.vocabulary)
                     sub.text(value, clocks_only=True)
