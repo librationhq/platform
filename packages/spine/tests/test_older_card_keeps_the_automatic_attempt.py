@@ -24,10 +24,13 @@ THE WAYS IT CAN FAIL, each held below (the test that holds it in brackets):
        or contact, or its seam is not asked, or asked more than once
        [the control, and the marked test's young card]
   F-3  a card whose page never confirms is tried automatically: the seam is
-       asked for a card whose guidance nobody saw [the control's second card]
+       asked for a card whose guidance nobody saw [the control's card whose
+       page never confirms]
   F-4  one card's outcome is read or reported for another card in the same
-       beats [both tests: two cards in one pass, with different answers on
-       main in each]
+       beats [both tests: several cards in one pass, with different answers
+       on main; and every read of a card checks that the handoff it carries
+       is that card's own, so a read that carried the young card's handoff
+       for her older card cannot pass the marked test]
 
 What these tests do NOT assert, because the founder's two cures that keep
 the automatic attempt differ on it (the charge's decision 3): whether a
@@ -212,9 +215,15 @@ class OlderCardKeepsTheAutomaticAttempt(unittest.TestCase):
 
     def _read_card(self, card_id):
         """Her card's hold and handoff, whole, as the seat reads them, and
-        what the seam was asked for it."""
+        what the seam was asked for it. F-4: the handoff the read carries,
+        if any, is this card's own."""
         read = self._handoff(card_id)
         episode = read["episode"] or {}
+        if episode:
+            self.assertEqual(uuid.UUID(str(episode["card_id"])),
+                             uuid.UUID(str(card_id)),
+                             "the seat's read of one card carried another "
+                             "card's handoff")
         return {
             "overlay": read["overlay"],
             "phase": episode.get("phase"),
