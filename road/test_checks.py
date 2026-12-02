@@ -1910,7 +1910,8 @@ class Fast(Tmp):
         verdict, words = fast.check_scan(self.dir, (base, [("A", "sheets/q.md"), ("M", looks[0])], []))  # beside a real one
         self.assertEqual((verdict, words), ("FAIL", "key shape at web/src/sheets/keys.ts:1"))
         # the other walls are opened too: only the founder's own class is not
-        for path in ("road/x.py", ".github/workflows/x.yml", "3_Engineering.md", "PRODUCT_RULINGS.md", "db/apply_harness.py"):
+        for path in ("road/x.py", ".github/workflows/x.yml", "3_Engineering.md", "PRODUCT_RULINGS.md", "PROMPTS_RATIFICATION.md",
+                     "db/apply_harness.py"):
             self.assertTrue(tier.walled(tier.classify(path, m)[0]), path)  # a wall: his, or an approver's (#959)
             put(self.dir, path, f"{KEY}\n")
             self.assertEqual(fast.check_scan(self.dir, (base, [("M", path)], [])), ("FAIL", f"key shape at {path}:1"), path)

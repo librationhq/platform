@@ -291,8 +291,8 @@ this list (OWED: the deploy workflow checks it):
   role that holds it decides a change that keeps every protection a ruling gives and adds to it only after an
   independent reader's certificate in its entry (`DELEGATED_DECISIONS.md`), for him to strike until he ratifies
   it and never final by silence; a narrowing, a change to a sentence he seated, a trade between protected
-  people, a change the reader cannot certify, and anything in doubt are his. OWED: the path-map row that makes
-  `PRODUCT_RULINGS.md` his alone (his answer 20 of 1 December 2026).
+  people, a change the reader cannot certify, and anything in doubt are his. `PRODUCT_RULINGS.md` is his alone in
+  the path map (his answer 20 of 1 December 2026).
 - This file has one home, this repository. Nothing is embedded in it, sealed to it or copied from it.
 - Once a month, and after any change to a wall path, an agent of another lineage attacks the walls'
   mechanisms and nothing else. Its findings are issues marked `wall`; the orchestrator puts the open ones at the

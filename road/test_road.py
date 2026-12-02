@@ -36,8 +36,9 @@ WALLS = {
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
                  "session/harness", "session/harness/**",
                  "road/attack_identity.toml",  # the check paths that are not attacked: the founder alone
-                 "road/approval_identity.toml", "APPROVAL.md"],
-    "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
+                 "road/approval_identity.toml", "APPROVAL.md",
+                 "PRODUCT_RULINGS.md"],  # his rulings: his alone (his answer 20 of 1 December 2026)
+    "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
                    "A45_NOTICE_TEMPLATES.md", "design/console/DESIGN.md",
                    "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
                    "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
@@ -167,7 +168,7 @@ def asked(module, m, path):
 # file was) is on the list too. Read in any letter case and Unicode form, as the tier reads its walls.
 HANDED_OVER = (".github/**", "evals/run_evals.py", "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*",
                "**/.gitignore",
-               "PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md",
+               "PROMPTS_RATIFICATION.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md",
                "A44_PANEL_SENTENCES_2.md", "A45_NOTICE_TEMPLATES.md", "design/console/DESIGN.md",
                "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html", "exchange/SEATED_SENTENCES_2026-09-24.md",
                "exchange/MERGED_FLOORS_PROPOSAL.md", "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md",
@@ -178,8 +179,9 @@ HANDED_OVER = (".github/**", "evals/run_evals.py", "evals/check_pins.py", "evals
 NOT_HANDED_OVER = (".github/workflows/**", ".github/workflows", ".github/CODEOWNERS", "**/CLAUDE.md", "**/AGENTS.md",
                    "**/CLAUDE.*.md", "**/AGENTS.*.md", "**/.claude/**", "**/.mcp.json", "**/.codex/**", "**/.gitattributes",
                    "**/.lfsconfig", "**DOSSIER**", "**/.env*", "**/.env*/**", "**/.claude", "**/.codex")
-# two files the founder keeps alone by design: they ask for him and nothing else
-FOUNDER_ALONE = ("road/approval_identity.toml", "APPROVAL.md")
+# three files the founder keeps alone by design: they ask for him and nothing else (the rulings file by his answer 20 of
+# 1 December 2026; on main before #959 it asked for the suite too, and now it does not)
+FOUNDER_ALONE = ("road/approval_identity.toml", "APPROVAL.md", "PRODUCT_RULINGS.md")
 
 
 def _on(globs, path):
@@ -195,7 +197,7 @@ def _on(globs, path):
 
 def no_lighter(was, now, path):
     """True when `now` asks for what `was` asked or more; or for `was` with the founder replaced by an approval, on
-    a path of this test's own HANDED_OVER list (and of none of NOT_HANDED_OVER); or, for the two files kept by
+    a path of this test's own HANDED_OVER list (and of none of NOT_HANDED_OVER); or, for the three files kept by
     design, for the founder."""
     if now >= was:
         return True
@@ -423,8 +425,8 @@ class OnePath(unittest.TestCase):
         ("OPERATIONS.md", F, "WALL-LAW"),
         ("goal.md", F, "WALL-LAW"),
         ("docs/OPERATIONS.md", (), "PROSE"),
-        ("PRODUCT_RULINGS.md", SP, "WALL-WORDS"),  # the founder's product rulings, word for word
-        ("product_rulings.md", SP, "WALL-WORDS"),
+        ("PRODUCT_RULINGS.md", F, "WALL-LAW"),  # the founder's product rulings, word for word: his alone (answer 20)
+        ("product_rulings.md", F, "WALL-LAW"),
         ("docs/PRODUCT_RULINGS.md", (), "PROSE"),
         # a file that replaces or adds to the entry file is the entry file's wall: at the root, at depth, in any case
         ("AGENTS.override.md", F, "WALL-LAW"),   # one harness reads it INSTEAD of AGENTS.md

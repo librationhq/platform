@@ -84,6 +84,7 @@ rules = [
   { glob = "GOAL.md", class = "WALL-LAW" },        # the goal's digest: the founder's goal, not an agent's to reword
   { glob = "OPERATIONS.md", class = "WALL-LAW" },  # the orchestrator's page: it says what reaches the founder
   { glob = "APPROVAL.md", class = "WALL-LAW" },    # who approves a change, and what they check (#959)
+  { glob = "PRODUCT_RULINGS.md", class = "WALL-LAW" },  # his rulings: his alone (his answer 20 of 1 December 2026)
   # Not only the entry file: one harness reads `AGENTS.override.md` INSTEAD of `AGENTS.md`; the other loads
   # `CLAUDE.local.md` after `CLAUDE.md`. A file that replaces or adds to the entry file is the entry file's wall:
   # the name, a dot, anything, `.md`. (Not every name that begins so: a note named `claude-<x>.md` is no entry file.)
@@ -101,7 +102,6 @@ rules = [
   # sources the pinning tests read, and the pinning tests themselves (which carry the ratified bytes). A change
   # needs the suite and an approver's status (APPROVAL.md: no sentence of his moves without his word).
   { glob = "PROMPTS_RATIFICATION.md", class = "WALL-WORDS" },
-  { glob = "PRODUCT_RULINGS.md", class = "WALL-WORDS" },  # the founder's product rulings, word for word
   { glob = "A35_RATIFICATION.md", class = "WALL-WORDS" },
   { glob = "A43_PANEL_SENTENCES.md", class = "WALL-WORDS" },
   { glob = "A44_PANEL_SENTENCES_2.md", class = "WALL-WORDS" },
