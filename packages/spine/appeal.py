@@ -1630,7 +1630,14 @@ def _hold_cards(cur, tenant_id, cards) -> None:
     rows whose foreign keys take KEY SHARE on the card, which FOR SHARE
     admits), and `open_appeal` locks no existing appeal's row at all. So no
     cycle. The wait is bounded by `SETTLE_SECONDS` (`lock_timeout`, this
-    statement only), then `CardBusy`."""
+    statement only), then `CardBusy`.
+    (2026-12-02, issue 690, round three: ~~"and `open_appeal` locks no
+    existing appeal's row at all"~~: since #669 her alarm's fold reads her
+    open appeals FOR SHARE (`_same_words`). After main's locked read of her
+    card, that is this same order. Her fold on a live hold takes it with no
+    lock on her card, only where her appeal ends its transaction, so it
+    never waits for a card's row while holding it: `_fold_on_a_live_hold`'s
+    rule, given by `submit_appeal`.)"""
     if not cards:
         return
     cur.execute("SELECT current_setting('lock_timeout')")
