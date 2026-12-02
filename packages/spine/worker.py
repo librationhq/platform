@@ -923,16 +923,23 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     dispatched, refused = [], []
     over_budget = 0
     for outbox_id in _pending_items(conn, tenant_id=tenant_id):
-        # THE BUDGET (#502): an item not begun once the beat's budget is
-        # spent stays `pending`, and the next beat's fence re-validates it.
-        if budget is not None and budget.spent():
+        # **EVERY APPROVAL IS MINTED EVERY BEAT (#945; the founder's R2 A of
+        # 2 December 2026, "Queue now"), WHATEVER IS LEFT OF THE BUDGET.**
+        # The mint drives nothing (`drive=False`): its rows join the beat's
+        # one order below, so everyone on it is under the clocks queued rows
+        # have from this beat on. Its time is spent from the organ's one
+        # budget all the same, which nothing rebuilds. Only a stop is heard
+        # between items: an item not begun once a stop is asked stays
+        # `pending`, counted, and the next beat's fence re-validates it.
+        if _stop_requested():
             over_budget += 1
             continue
         try:
             out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                            claimant=claimant, adapter=adapter,
                            email_adapter=email_adapter,
-                           send_clock=send_clock, budget=budget)
+                           send_clock=send_clock, budget=budget,
+                           drive=False)
         except EpochStale as exc:
             # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
             # lost claim. It is a refusal to send, never an ending: the
@@ -989,9 +996,27 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # In this worker it is also the only door to a CASCADING notice's
     # email leg: `run_send` mints it held behind SMS, and this drives it
     # once due.
-    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
-                                email_adapter=email_adapter,
-                                send_clock=send_clock, budget=budget)
+    # **#945: AND IT IS THE BEAT'S ONE ORDER.** Every row handed to a wire on
+    # this beat is handed there, the rows minted and resumed above with
+    # every other due row: declared high-need people and the people a
+    # correction is for first, then urgent work and every routine row past
+    # its cap, then routine work, each by its due time.
+    release = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
+                               email_adapter=email_adapter,
+                               send_clock=send_clock, budget=budget)
+    # A notice minted on this beat keeps ONE entry, its `dispatched` one,
+    # which carries what the order drove or passed over for it; every other
+    # notice driven keeps its `released` entry. Matched by the mint's own
+    # `notice_id`: an entry without one is never matched.
+    minted = {d["notice_id"]: d for d in dispatched
+              if isinstance(d, dict) and d.get("notice_id") is not None}
+    released = []
+    for entry in release:
+        mine = minted.get(entry.get("notice_id"))
+        if mine is None:
+            released.append(entry)
+        else:
+            mine.update((k, v) for k, v in entry.items() if k != "notice_id")
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
@@ -1014,8 +1039,9 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # was approved for, so this organ still reports it as its error, on
     # every beat it meets one, AFTER all its work is done: `_Partial` keeps
     # the whole report beside the sentence. The sentence names each notice
-    # and the refusal's kind, never a person.
-    for entry in released:
+    # and the refusal's kind, never a person. (#945: read off the whole
+    # release, a notice minted on this beat included.)
+    for entry in release:
         if "words_refused" in entry:
             unsendable.setdefault(entry["notice_id"], entry["words_refused"])
         elif "epoch_refused" in entry:
@@ -1101,10 +1127,12 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
                 unsendable.setdefault(notice_id, refused.kind)
             out["refused"] += 1
             continue
+        # #945: the resume verifies the epoch and activates; its rows are
+        # driven in the beat's one order (`release_deferred`), on this beat.
         try:
             resume_send(conn, tenant_id=tenant_id, notice_id=notice_id,
                         adapter=adapter, email_adapter=email_adapter,
-                        send_clock=send_clock, budget=budget)
+                        send_clock=send_clock, budget=budget, drive=False)
         except EpochStale:
             out["refused"] += 1
             continue

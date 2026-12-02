@@ -133,7 +133,7 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.errors import CheckViolation, RaiseException
 
-from packages.spine.notify.cascade import plan_channels
+from packages.spine.notify.cascade import is_held_class, plan_channels
 # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
 # recomputes `artifact_hash` over the stored artifact and holds it to
 # `approvals.rendering_hash` — a second spelling of the hash here would be
@@ -657,6 +657,20 @@ NOT_ATTEMPTED_BOUND = timedelta(minutes=10)
 NOT_ATTEMPTED_PAST_BOUND = ("not attempted: the provider could not be reached "
                             "for longer than the bound")
 
+#: PROVISIONAL (#945; the founder's R1 A of 2 December 2026, "Urgent first,
+#: capped wait", with the cap kept by promotion; not yet registered: the
+#: register of provisional settings is the founder's): how long a routine row
+#: may wait before urgent work that became due after it no longer goes ahead
+#: of it (`release_deferred`'s one order: the row then takes its place among
+#: urgent work by its due time). Thirty minutes is the one ruled number about
+#: how long an ordinary person may be held (ruling 202: "Ordinary recipients
+#: are held at most 30 minutes"); there it bounds her human follow-up in a
+#: storm, here her place behind urgent work. Measured on the send clock from
+#: the moment the row became due (its hold's end, or its birth: the bound's own
+#: expression), never from the approval. It hands nobody to a human: an
+#: ordinary row past `NOT_ATTEMPTED_BOUND` under load stays owed, as before.
+ROUTINE_WAIT_CAP = timedelta(minutes=30)
+
 
 #: THE REFUSAL A ROW'S TURN EARNS when its notice has ended, or its own expiry
 #: has reached the database's clock, before the wire is asked (#483 with
@@ -714,7 +728,8 @@ def _enclosure(conn, *, tenant_id, adapters) -> None:
 
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
              adapter, email_adapter=None,
-             send_clock: datetime | None = None, budget=None) -> dict:
+             send_clock: datetime | None = None, budget=None,
+             drive: bool = True) -> dict:
     """Drive one authorized outbox item to per-person, PER-CHANNEL
     outcomes. Returns `{notice_id, accepted, failed, ambiguous, deferred,
     unroutable, suppressed, withdrawn, withheld}`.
@@ -736,7 +751,16 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     `send_clock` is the beat's send clock (`worker.beat`): the plan, the
     expiry default, the minted rows' stamps and the `deferred` count all
     read it, and a direct caller that passes none gets `wall_clock()`
-    once."""
+    once.
+
+    **`drive=False` MINTS AND DOES NOT DRIVE (#945; the founder's R2 A of 2
+    December 2026, "Queue now").** The worker mints every pending approval
+    on every beat, whatever is left of its budget, and its rows are then
+    driven in the beat's one order (`release_deferred`), with every other
+    due row. With it, this does everything it does without it, in the same
+    statements and the same order (the fence, the mint, consent at the mint,
+    the counts and the activation) except the drive: the driven counts are
+    zero here, and the worker adds what the order drove for this notice."""
     send_clock = send_clock or wall_clock()
     # N2c (door 4457 A2): the seams answer BEFORE the fence — a refused
     # pass leaves the item `pending`, the notice `approved`, no row
@@ -972,12 +996,15 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                              if her_plan[m][ch].deferred_until is not None
                              else None, send_clock, send_clock))
 
-    # ④b the wire — the shared loop `resume_send` re-enters.
+    # ④b the wire — the shared loop `resume_send` re-enters. #945: not here
+    # when the worker mints, which drives these rows in its one order.
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=card_id,
                            notice_id=notice_id,
                            adapters={"sms": adapter,
                                      "email": email_adapter},
-                           send_clock=send_clock, budget=budget)
+                           send_clock=send_clock, budget=budget) if drive \
+        else {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0,
+              "withheld": 0}
     with conn.cursor() as cur:
         # **THE BELT, RE-CUT FOR CHANNEL MULTIPLICITY.** The old line
         # subtracted ROW outcomes from a PEOPLE total — one person on two
@@ -1241,7 +1268,7 @@ def record_unsendable(conn, *, tenant_id: str, notice_id: str,
 
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   adapters, send_clock: datetime | None = None,
-                  budget=None) -> dict:
+                  budget=None, rows=None, marker=None) -> dict:
     """The wire loop: every DUE queued row → one adapter call → one
     honest outcome, each move sealed. A mid-loop freeze raises typed out
     of `_move` and leaves the remainder honestly queued for
@@ -1312,7 +1339,17 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     row is stranded `sending`.
 
     "Due" and every stamp below use `send_clock`, which each send path
-    passes; a direct caller that passes none gets `wall_clock()` once."""
+    passes; a direct caller that passes none gets `wall_clock()` once.
+
+    **THE ROWS HANDED, IN THE ORDER HANDED (#945).** `rows`, when given, is
+    the list of delivery ids the beat's one order (`release_deferred`) hands
+    this notice at this turn: only those of them that are still `queued` and
+    due now are driven, in that order, and every other row of the notice is
+    left alone. `marker` is the beat's own record of the notices whose wire
+    was found unreachable (`{notice_id: why}`), so a dead wire is tried at
+    most once per notice per beat however its rows are interleaved with
+    other notices'; without it, as for every direct caller, the marker lives
+    for this one call, as before."""
     send_clock = send_clock or wall_clock()
     wires = _declared_wires(adapters)
     _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
@@ -1344,9 +1381,16 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                     "spine.delivery_projections WHERE tenant_id = %s AND "
                     "notice_id = %s AND state = 'queued' AND "
                     "(deferred_until IS NULL OR deferred_until <= %s) "
-                    "ORDER BY recipient_ref, channel",
-                    (tenant_id, notice_id, send_clock))
+                    + ("AND delivery_id = ANY(%s::uuid[]) "
+                       if rows is not None else "")
+                    + "ORDER BY recipient_ref, channel",
+                    (tenant_id, notice_id, send_clock)
+                    + ((list(map(str, rows)),) if rows is not None else ()))
         queued = cur.fetchall()
+        if rows is not None:
+            # #945: the order handed, never this read's own.
+            turn = {str(d): i for i, d in enumerate(rows)}
+            queued.sort(key=lambda row: turn[str(row[0])])
         # arc 5b: the WITHDRAWN set, re-derived from the sealed traces the
         # signed artifact names (read at the head, `_signed_head`).
         _, _, withdrawn = _signed_audience(cur, tenant_id=tenant_id,
@@ -1380,8 +1424,10 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     subject = rendered
     # #502: once the wire could not be reached on this pass, the rows after
     # it are not tried again (each try may wait out a connect deadline); each
-    # still meets the bound below.
-    unreachable = None
+    # still meets the bound below. #945: the pass is the beat's when the
+    # beat's one order hands its own `marker`.
+    seen = {} if marker is None else marker
+    unreachable = seen.get(str(notice_id))
     for (delivery_id, recipient_ref, endpoint, page_token, channel,
          due_since) in queued:
         seam = adapters.get(channel)
@@ -1464,7 +1510,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             except SendRefused as exc:
                 refused = str(exc)
             except SendNotAttempted as exc:
-                unreachable = str(exc)
+                unreachable = seen[str(notice_id)] = str(exc)
         if wire_open is None and refused is None:
             if due_since + NOT_ATTEMPTED_BOUND <= send_clock:
                 # PAST THE BOUND: a queued row holds an ordinary person's
@@ -1566,12 +1612,17 @@ def _activate(conn, *, tenant_id, notice_id) -> None:
 
 def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
                 email_adapter=None,
-                send_clock: datetime | None = None, budget=None) -> dict:
+                send_clock: datetime | None = None, budget=None,
+                drive: bool = True) -> dict:
     """Crash schedule (i)/(ii)'s recovery: a `dispatching` notice's queued
     rows are driven to outcomes and activation completes. Refuses any
     other state loudly — an `approved` notice goes through the FENCE (a
     fresh outbox item), never around it. The drive runs on `send_clock`,
-    or on `wall_clock()` read once when a direct caller passes none."""
+    or on `wall_clock()` read once when a direct caller passes none.
+
+    `drive=False` (#945, the worker's resume): the epoch is verified and the
+    notice activated, and its rows are left to the beat's one order
+    (`release_deferred`), which drives them on the same beat."""
     send_clock = send_clock or wall_clock()
     # N2c (door 4457 A2): the seams first, before anything is read.
     _declared_wires({"sms": adapter, "email": email_adapter})
@@ -1600,7 +1651,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
                            notice_id=notice_id,
                            adapters={"sms": adapter,
                                      "email": email_adapter},
-                           send_clock=send_clock, budget=budget)
+                           send_clock=send_clock, budget=budget) if drive \
+        else {}
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     # **NO FALSE ZEROS (the door's P3).** ~~A resumer never re-computes
     # suppression — the dispatch transaction already recorded it per
@@ -1657,6 +1709,16 @@ def release_deferred(conn, *, tenant_id: str, adapter,
 
     "Due" is measured on `send_clock`, the beat's send clock, or on
     `wall_clock()` read once when a direct caller passes none.
+
+    **AND IT IS THE BEAT'S ONE ORDER (#945).** Every due row, of every
+    notice and channel, is driven in `_due_order`'s order, one row at a
+    turn through `_drive_queued`'s own per-row path. A notice's epoch and
+    then its words are asked before its first row on the beat; a refusal
+    stops that notice's rows for the beat and is recorded once; a row that
+    another driver moved first costs only that row. The return keeps one
+    entry per notice, in the order each notice was first met. (The
+    sentence that stood in the scan below, "ordered by OLDEST DUE FIRST",
+    was false: every hold-free notice tied at NULL and went by uuid.)
     """
     send_clock = send_clock or wall_clock()
     # N2c (door 4457 A2): the seams first, before the scan — an epoch
@@ -1664,67 +1726,72 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     _declared_wires({"sms": adapter, "email": email_adapter})
     _enclosure(conn, tenant_id=tenant_id,
                adapters={"sms": adapter, "email": email_adapter})
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        # Due rows only, and their notices' identities — one statement, so
-        # a notice that activates between the scan and the drive cannot
-        # strand its own rows a second time.
-        cur.execute(
-            # NULL genuinely means DUE NOW this time. `24482a8` claimed
-            # this cure and deleted a REDUNDANT clause while
-            # `deferred_until <= now()` — which NULL fails — sat one line
-            # below; the RED-first witness this cure lacked now exists
-            # and went red against that tree. Ordered by OLDEST DUE
-            # FIRST (not by uuid): the longest-waiting notice releases
-            # first, and the order is a fact a witness can arrange
-            # rather than a die roll.
-            "SELECT d.notice_id, n.card_id, "
-            "       min(d.deferred_until) AS due_since "
-            "FROM spine.delivery_projections d "
-            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
-            "  AND n.notice_id = d.notice_id "
-            "WHERE d.tenant_id = %s AND d.state = 'queued' "
-            "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
-            "  AND n.state IN ('dispatching','notice_active') "
-            "GROUP BY d.notice_id, n.card_id "
-            "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
-            (tenant_id, send_clock))
-        due = [(n, c) for n, c, _ in cur.fetchall()]
-    released = []
-    for notice_id, card_id in due:
-        # **Q-33: THE EPOCH MUST SURVIVE THE HOLD.** The fence ran hours
-        # ago; the world may have moved — a revocation, a lowered cap, a
-        # thrown freeze. Re-verify per notice, refuse LOUDLY-IN-THE-RETURN
-        # and continue: one notice's stop order must not silence another
-        # notice's morning release, and the rows stay queued because an
-        # epoch refusal is recoverable, never an ending.
+    # **ONE ORDER FOR EVERY DUE ROW (#945; the founder's R1 A, R2 A and R3
+    # A of 2 December 2026).** The worker mints every approval first and
+    # drives nothing there, so every row this beat hands to a wire is handed
+    # here, in `_due_order`'s one order, across notices and channels.
+    order, unclassified = _due_order(conn, tenant_id=tenant_id,
+                                     send_clock=send_clock)
+    released: dict[str, dict] = {}
+    asked: set[str] = set()
+    stopped: set[str] = set()
+    marker: dict[str, str] = {}
+    for delivery_id, notice_id, card_id in order:
+        if notice_id in stopped:
+            continue
         try:
-            verify_hold_epoch(conn, tenant_id=tenant_id,
-                              notice_id=str(notice_id))
-            # #873: the epoch FIRST, then the words. A notice whose words
-            # waiting never cures is recorded once on its rows and passed:
-            # one notice that cannot be sent never keeps another from being
-            # sent. Caught by its TYPE only: a database error is no refusal.
-            try:
-                check_sendable(conn, tenant_id=tenant_id,
-                               notice_id=str(notice_id))
-            except Unsendable as refused:
-                record_unsendable(conn, tenant_id=tenant_id,
-                                  notice_id=str(notice_id), refused=refused)
-                released.append({"notice_id": str(notice_id),
-                                 "words_refused": refused.kind})
-                continue
+            if notice_id not in asked:
+                asked.add(notice_id)
+                # **Q-33: THE EPOCH MUST SURVIVE THE HOLD.** The fence ran
+                # hours ago; the world may have moved — a revocation, a
+                # lowered cap, a thrown freeze. Re-verify per notice, before
+                # its first row on this beat, refuse LOUDLY-IN-THE-RETURN and
+                # continue: one notice's stop order must not silence another
+                # notice's morning release, and the rows stay queued because
+                # an epoch refusal is recoverable, never an ending.
+                verify_hold_epoch(conn, tenant_id=tenant_id,
+                                  notice_id=notice_id)
+                # #873: the epoch FIRST, then the words. A notice whose words
+                # waiting never cures is recorded once on its rows and
+                # passed: one notice that cannot be sent never keeps another
+                # from being sent. Caught by its TYPE only: a database error
+                # is no refusal.
+                try:
+                    check_sendable(conn, tenant_id=tenant_id,
+                                   notice_id=notice_id)
+                except Unsendable as refused:
+                    record_unsendable(conn, tenant_id=tenant_id,
+                                      notice_id=notice_id, refused=refused)
+                    released[notice_id] = {"notice_id": notice_id,
+                                           "words_refused": refused.kind}
+                    stopped.add(notice_id)
+                    continue
+                released[notice_id] = {
+                    "notice_id": notice_id, "accepted": 0, "failed": 0,
+                    "ambiguous": 0, "unroutable": 0, "withheld": 0}
+            # Each row through the drive's own per-row path, its own notice's
+            # words, class, consent, withdrawn set, link and card, at its own
+            # turn: only while it is still `queued` and due.
             counts = _drive_queued(conn, tenant_id=tenant_id,
-                                   card_id=str(card_id),
-                                   notice_id=str(notice_id),
+                                   card_id=card_id, notice_id=notice_id,
                                    adapters={"sms": adapter,
                                              "email": email_adapter},
-                                   send_clock=send_clock, budget=budget)
+                                   send_clock=send_clock, budget=budget,
+                                   rows=[delivery_id], marker=marker)
         except EpochStale as exc:
+            # **A LOST RACE COSTS ONE ROW (DD-049).** `_move` and the
+            # withhold raise this one type for a refusal and for a row
+            # something else moved first, so they are told apart by the
+            # row's own state, read now, never by the words: a row no longer
+            # `queued` was moved by another worker or the reconcile, and
+            # this sweep writes, seals and counts nothing for it.
+            if notice_id in released and _moved_first(
+                    conn, tenant_id=tenant_id, delivery_id=delivery_id):
+                continue
             # The refusal — whether at the head or raised by `_move`
             # mid-drive (a freeze thrown between the check and a row, or
-            # this sweep losing a CAS race to a concurrent driver) —
-            # refuses THIS notice and never the whole sweep. And it is
+            # the notice's end) — refuses THIS notice for the rest of the
+            # beat and never the whole sweep. And it is
             # written ONTO THE ROWS (`detail` is mutable; a same-state
             # UPDATE is lawful): a row refused every morning for a week
             # must not be byte-identical to one merely pending. The
@@ -1754,8 +1821,9 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                 _seal(cur, tenant_id, str(card_id),
                       "delivery.release_refused",
                       {"notice_id": str(notice_id), "reason": str(exc)})
-            released.append({"notice_id": str(notice_id),
-                             "epoch_refused": str(exc)})
+            released[notice_id] = {"notice_id": notice_id,
+                                   "epoch_refused": str(exc)}
+            stopped.add(notice_id)
             continue
         # Same no-false-zeros rule as `resume_send`: ~~suppression was
         # recorded per person in the dispatch transaction and is NOT
@@ -1766,8 +1834,105 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # same `withheld`; `suppressed` (people, whole-notice) is still
         # omitted rather than reported as 0 by a pass that sees only
         # its due rows.
-        released.append({"notice_id": str(notice_id), **counts})
-    return released
+        entry = released[notice_id]
+        for key, n in counts.items():
+            entry[key] = entry.get(key, 0) + n
+    # A notice whose need could not be read is named by its id, never by a
+    # person (#945).
+    for notice_id in unclassified:
+        if notice_id in released:
+            released[notice_id]["need_unclassifiable"] = True
+    return list(released.values())
+
+
+def _moved_first(conn, *, tenant_id, delivery_id) -> bool:
+    """Whether a row the drive was refused on has left `queued` (#945,
+    DD-049): moved by another worker, the reconcile or the notice's end
+    first. Read after the refusal; a row that is gone counts as moved."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT state FROM spine.delivery_projections "
+                    "WHERE tenant_id = %s AND delivery_id = %s",
+                    (tenant_id, delivery_id))
+        row = cur.fetchone()
+    return row is None or row[0] != "queued"
+
+
+def _due_order(conn, *, tenant_id, send_clock) -> tuple[list, list]:
+    """**THE ONE ORDER (#945; the founder's R1 A, "Urgent first, capped
+    wait", with the cap kept by promotion, and R3 A, "First, with
+    high-need", of 2 December 2026).** Every row the beat may hand to a
+    wire: `queued`, due on the send clock, of a notice that is
+    `dispatching` or `notice_active`, on this campus. Returns
+    `([(delivery_id, notice_id, card_id)], [notice ids whose need could not
+    be read])`, the rows in the order they are to be driven.
+
+      1. Every row of a declared high-need person (`restore_reach._high_need`,
+         the sealed traces' own flag) and every row of a correction
+         (`harm_correction`: its audience is the harmed people it names).
+         A notice whose need cannot be read (`UnclassifiablePerson`, caught
+         by its type: a database error is no refusal) has all its rows here,
+         and nothing is written for anyone.
+      2. Urgent work: every row of a notice whose class the quiet-hours
+         planner never holds (`cascade.is_held_class`: urgent, critical,
+         elevated, safety-adjacent, and an unclassified notice); and every
+         routine row that has waited `ROUTINE_WAIT_CAP` since it became due,
+         which takes its place among urgent work by its due time.
+      3. Every other routine row.
+
+    Within a group: the due time (`COALESCE(deferred_until, created_at)`,
+    the bound's own expression), then the approval's `approved_at` (the
+    database's clock at the approval: a tie-break only, never a wait), then
+    notice, recipient and channel. A routine row's wait is the send clock
+    minus its due time."""
+    from packages.spine.notify.restore_reach import (UnclassifiablePerson,
+                                                     _high_need)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT d.delivery_id::text, d.notice_id::text, n.card_id::text, "
+            "d.recipient_ref, d.channel, "
+            "COALESCE(d.deferred_until, d.created_at), a.approved_at, "
+            "n.urgency, n.safety_adjacent, n.harm_correction "
+            "FROM spine.delivery_projections d "
+            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+            "  AND n.notice_id = d.notice_id "
+            "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+            "  AND a.approval_id = n.approval_id "
+            "WHERE d.tenant_id = %s AND d.state = 'queued' "
+            "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
+            "  AND n.state IN ('dispatching','notice_active')",
+            (tenant_id, send_clock))
+        due = cur.fetchall()
+        owed: dict[str, set] = {}
+        harmed: dict[str, bool] = {}
+        for _, notice_id, _, ref, _, _, _, _, _, harm in due:
+            owed.setdefault(notice_id, set()).add(ref)
+            harmed[notice_id] = harm
+        first: dict[str, set | None] = {}
+        unclassified = []
+        for notice_id, refs in sorted(owed.items()):
+            if harmed[notice_id]:
+                first[notice_id] = None   # a correction: everyone it names
+                continue
+            try:
+                first[notice_id] = _high_need(cur, tenant_id, notice_id, refs)
+            except UnclassifiablePerson:
+                first[notice_id] = None
+                unclassified.append(notice_id)
+
+    def group(row):
+        _, notice_id, _, ref, _, due_at, _, urgency, safety, harm = row
+        if first[notice_id] is None or ref in first[notice_id]:
+            return 1
+        if not is_held_class(urgency=urgency, safety_adjacent=safety,
+                             harm_correction=harm):
+            return 2
+        return 2 if send_clock - due_at >= ROUTINE_WAIT_CAP else 3
+
+    due.sort(key=lambda row: (group(row), row[5],
+                              (row[6] is None, row[6] or row[5]),
+                              row[1], row[3], row[4]))
+    return [(row[0], row[1], row[2]) for row in due], unclassified
 
 
 def record_endpoint_suppression(cur, *, tenant_id: str, channel: str,
