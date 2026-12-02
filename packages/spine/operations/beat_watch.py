@@ -549,8 +549,6 @@ def _stop_subject(view, episode):
         first = next((utc(o['sample']['mark']) for o in view['observations']
                       if o['sequence'] > opened and o['decision']['reason'] in STOPPED_REASONS), None)
     mark = utc(view['observations'][-1]['sample']['mark'])
-    if mark == first:
-        return episode['episode_id'], episode['opened_at']
     first_at_mark = next(
         (o for o in view['observations']
          if o['sequence'] > opened
@@ -561,6 +559,9 @@ def _stop_subject(view, episode):
     stop_started_at = (first_at_mark['sample'].get('db_time')
                        or first_at_mark['sample'].get('wall_started_at')
                        or episode['opened_at'])
+    if mark == first:
+        opened_at = episode['opened_at'] if episode['reason'] in STOPPED_REASONS else stop_started_at
+        return episode['episode_id'], opened_at
     return str(uuid5(UUID(episode['episode_id']), str(mark))), stop_started_at
 
 
