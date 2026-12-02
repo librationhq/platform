@@ -9,6 +9,7 @@ GitHub that answers GET only. No test reads the real repository or the network. 
   NoFetch      the tool fetches anything at all (so a walled object could arrive)
   Successors   a word that is absent, negated or about something else; a retired pull request as a successor; CI
   Walls        a walled path read, fetched or named; a protected path that escapes the docket
+  Words        a file a pin of his words reads, or a retirement of more than tools and prose, off the docket
   Output       injected Markdown; counts by hand; the wall clock; the order of the rows
   Retire       a retirement proposed without its ground, or beside a hidden path
   Pages        a pull request dropped or listed twice while the pages move
@@ -178,7 +179,9 @@ class LedgerCase(unittest.TestCase):
     def land(self, parent, files):
         return self.repo.commit(parent, files)
 
-    def run_ledger(self, main, *extra, read_at=READ_AT, transport=None):
+    def run_ledger(self, main, *extra, read_at=READ_AT, transport=None, origin_main=True):
+        if origin_main:
+            self.repo.git("update-ref", "refs/remotes/origin/main", main if origin_main is True else origin_main)
         out_md, out_json = self.dir / "ledger.md", self.dir / "ledger.json"
         argv = ["--clone", self.repo.root, "--main", main, "--read-at", read_at, "--out-md", str(out_md),
                 "--out-json", str(out_json), *extra]
@@ -295,7 +298,8 @@ class Proof(LedgerCase):
                 ("the merge dropped main's change", theirs, refused),
                 ("no commit of its own", land(root, {"README.md": b"moved\n"}), root)):
             with self.subTest(name):
-                self.assertEqual(self.fates(main, {name: head})[name], "needs a successor")
+                self.assertEqual(self.fates(main, {name: head})[name],
+                                 "retire (proposed)" if name == "no commit of its own" else "needs a successor")
         self.assertEqual(self.fates(squashed, {"landed": merged})["landed"], "on main")
         wrote = self.repo.commit(theirs, {"tools/a.py": b"a = 29\n"}, parents=[feature, theirs])  # a merge's own words
         for name, a, fate in (("landed", b"a = 29\n", "on main"), ("not landed", b"a = 9\n", "needs a successor")):
@@ -505,7 +509,7 @@ class Settings(LedgerCase):
                 seen.append((words, more["env"]))
             return real(words, **more)
         with mock.patch.object(L.subprocess, "run", spy), mock.patch.dict(os.environ, {"GIT_TRACE": "0"}):
-            self.run_ledger(self.main)
+            self.run_ledger(self.main, origin_main=False)  # set up already set it: only the tool's own calls here
         self.assertGreater(len(seen), 5)
         for words, env in seen:
             self.assertEqual({k: env.get(k) for k in ("GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_NO_LAZY_FETCH",
@@ -696,18 +700,61 @@ class Walls(LedgerCase):
         self.assertFalse(rows[77]["docket"])
 
 
+class Words(LedgerCase):
+    """Round 1, finding 1: a pin of his words (WALL-WORDS at main) reads files outside its class: a folder of
+    them, a module it imports, a file it names. Each is docketed, under any fate, with the pin named; and a
+    proposed retirement goes to the docket unless every path it touches is a tool or prose."""
+    PIN = "packages/spine/tests/test_prompts.py"
+
+    def setUp(self):
+        super().setUp()
+        pin = (b"import pathlib\nREPO = pathlib.Path(__file__).resolve().parents[3]\n"
+               b"SHEETS = REPO / \"docs\" / \"words\"\nBOOK = REPO / 'notes' / 'ruled.md'\n"
+               b"from packages.spine.understand import prompts as P  # noqa: E402\n"
+               b"from packages.spine.notify.templates import (\n    NOTICE,\n)\nSTORE = \"lines.json\"\n")
+        self.base = self.land(self.root, {self.PIN: pin})
+        self.main = self.land(self.base, {"README.md": b"main moved on\n"})
+
+    def rows(self, cases, **pull):
+        for n, path in cases.items():
+            self.gh.add_pull(n, self.land(self.base, {path: f"x = {n}\n".encode()}), f"codex/w{n}", **pull)
+        return self.run_ledger(self.main)
+
+    def test_what_a_word_pin_reads_is_docketed_under_any_fate(self):
+        cases = {151: "docs/words/one.md", 152: "notes/ruled.md", 153: "packages/spine/understand/prompts.py",
+                 154: "packages/spine/notify/templates.py", 155: "tools/lines.json", 156: "docs/other.md",
+                 157: "packages/spine/understand/other.py"}
+        rows = self.rows(cases)
+        for n in (151, 152, 153, 154, 155):
+            with self.subTest(cases[n]):
+                self.assertEqual(rows[n]["fate"], "needs a successor")
+                self.assertIn(f"read by a word pin ({self.PIN}) (1)", rows[n]["docket_reasons"])
+        self.assertEqual([rows[n]["docket"] for n in (156, 157)], [False, False])
+
+    def test_a_retirement_of_more_than_tools_and_prose_goes_to_the_docket(self):
+        """When unsure, the docket: a test behind a ruling's "(+N more)", code that keeps a promise, any product file."""
+        self.gh.issues[7] = {"state": "closed"}
+        cases = {161: "packages/spine/tests/test_hidden_ruling.py", 162: "packages/spine/route/apply_more.py",
+                 163: "web/src/Other.tsx", 164: "tools/plain.py", 165: "docs/other.md"}
+        rows = self.rows(cases, body="For #7.")
+        for n, docket in ((161, True), (162, True), (163, True), (164, False), (165, False)):
+            with self.subTest(cases[n]):
+                self.assertEqual((rows[n]["fate"], rows[n]["docket"]), ("retire (proposed)", docket))
+        self.assertIn("a retirement of more than tools and prose (1)", rows[161]["docket_reasons"])
+
+
 class Output(LedgerCase):
     def test_titles_and_bodies_are_escaped(self):
         """A title is an author's text: no tag, link, table cell, mention or reference reaches the Markdown; the
         JSON keeps it exactly."""
         title = ("<img src=x onerror=alert(1)> | **bold** [link](https://example.edu/x) @someone #563 `code` "
-                 "www.example.edu \u202eevil\nnext line")
+                 "www.example.edu GH-563 \u202eevil\nnext line")
         self.gh.add_pull(81, self.land(self.root, {"tools/a.py": b"a = 8\n"}), "codex/<b>ref</b>", title=title)
         rows = self.run_ledger(self.root)
         self.assertEqual(rows[81]["title"], title)
         row = next(line for line in self.md.splitlines() if line.startswith("| #81 "))
         self.assertEqual(row.count("|"), 10)
-        for raw in ("<img", "<b>", "**", "](", "[link", "@someone", "#563", "`", "www.example", "\u202e", "https:"):
+        for raw in ("<img", "<b>", "**", "](", "[link", "@someone", "#563", "GH-563", "`", "www.example", "\u202e", "https:"):
             self.assertNotIn(raw, row)
         self.assertFalse([line for line in self.md.splitlines() if line.startswith("next line")])
 
@@ -730,6 +777,20 @@ class Output(LedgerCase):
                       "total 3. Docket: 1.", self.md)
         self.run_ledger(main, read_at="2026-11-22T12:00:00+00:00")
         self.assertEqual(self.data["rows"][0]["age_days"], 1)
+
+    def test_main_must_be_on_the_clones_origin_main(self):
+        """Seen in round 1: main's road code runs in-process, so --main must be the clone's origin/main or an
+        ancestor of it; nothing is fetched to check."""
+        self.gh.add_pull(140, self.land(self.root, {"tools/a.py": b"a = 40\n"}), "codex/any")
+        later = self.land(self.root, {"README.md": b"main moved on\n"})
+        self.run_ledger(self.root, origin_main=later)  # an ancestor: taken
+        aside = self.land(self.root, {"road/tier.py": b"raise SystemExit('not main')\n"})
+        for name, kwargs in (("off main", dict(origin_main=later)), ("no origin/main", dict(origin_main=False))):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, "--main must be"):
+                if name == "no origin/main":
+                    subprocess.run(["git", "-C", self.repo.root, "update-ref", "-d", "refs/remotes/origin/main"],
+                                   env=GIT_ENV, check=True)
+                self.run_ledger(aside, **kwargs)
 
     def test_the_read_time_is_plain_in_the_markdown(self):
         """The P3 note: inside a code span an entity is shown as it is written, so only a plain time is taken."""
@@ -756,7 +817,7 @@ class Output(LedgerCase):
         when GitHub still has no answer."""
         self.gh.add_pull(95, self.root, "codex/later")
         self.gh.add_pull(96, self.root, "codex/never")
-        self.gh.mergeable_later = {95: [None, False], 96: [None]}
+        self.gh.mergeable_later = {95: [None, False], 96: [None]}  # no change of its own: proposed for retirement
         rows = self.run_ledger(self.root)
         self.assertEqual((rows[95]["mergeable"], rows[96]["mergeable"]), ("no", "unknown"))
         self.assertRegex(self.md, r"\| #95 \|.*\| ready \| no \| 10 \|")
@@ -782,8 +843,16 @@ class Retire(LedgerCase):
         for n, title in ((111, "Fixture: probe the runner"), (112, "[fixture] a branch for the stand-in"),
                          (113, "Throw-away check of the queue")):
             self.gh.add_pull(n, self.land(self.root, {"tools/run.sh": f"echo {n}\n".encode()}), f"codex/t{n}", title=title)
+        self.gh.add_pull(114, self.land(self.root, {"tools/run.sh": b"echo 114\n"}), "codex/journey-4-probe",
+                         title="Fixture: the journey 4 probe")
+        self.gh.add_pull(115, self.land(self.root, {"tools/run.sh": b"echo 115\n"}), "codex/t115",
+                         title="Remove the throwaway cache from the appeal path")
         main = self.land(self.root, {"tools/a.py": None})
         rows = self.run_ledger(main)
+        self.assertEqual((rows[114]["fate"], rows[114]["retire_reasons"]), ("needs a successor", []))
+        self.assertIn("journey work is never proposed for retirement (its ground: the title says fixture)",
+                      rows[114]["evidence"])
+        self.assertEqual((rows[115]["fate"], rows[115]["retire_reasons"]), ("needs a successor", []))
         self.assertEqual([rows[n]["fate"] for n in (108, 109, 110)], ["needs a successor"] * 3)
         self.assertEqual([rows[n]["fate"] for n in (111, 112, 113)], ["retire (proposed)"] * 3)
         self.assertEqual(rows[101]["fate"], "retire (proposed)")
