@@ -1405,6 +1405,94 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             {"coverage": "partial", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
         )
 
+    def test_round11_json_leading_comma_zones_numeric_offset_glued_quote_and_slash_order(self):
+        # Side-Kick R10 [P1] #1: JSON clock values refuse leading annotations/quoted non-clocks
+        # and comma-separated contradictory zones.
+        for json_bad in (
+            f'{{"received": "(UTC-05:00) {STAMP}"}}',
+            f'{{"received": "UTC-05:00 {STAMP}"}}',
+            f'{{"received": "-05:00 {STAMP}"}}',
+            f'{{"received": "+05:00 {STAMP}"}}',
+            f'{{"received": "\'-05:00\' {STAMP}"}}',
+            f'{{"received": "received: (UTC-05:00) {STAMP}"}}',
+            f'{{"received": "(UTC-05:00), {STAMP}"}}',
+            f'{{"received": "{STAMP}, -05:00"}}',
+            f'{{"received": "{STAMP}, (UTC-05:00)"}}',
+            f'{{"received": "{STAMP}, UTC"}}',
+            f'{{"received": "{STAMP}, UTC-05:00"}}',
+            f'{{"received": "{STAMP}, (UTC-5)"}}',
+            f'{{"received": "\'{STAMP}\', -05:00"}}',
+        ):
+            with self.subTest(json_bad=json_bad):
+                obs = u7_receipt.recognize(json_bad, CHANNELS)
+                self.assertTrue(obs["invalid"] or not obs["instants"], obs)
+                self.assertEqual(obs["coverage"], "partial")
+
+        # Safe positive JSON controls: comma-separated multi-clocks and normal single/quoted clocks.
+        self.assertEqual(
+            u7_receipt.recognize(f'{{"received": "{STAMP}, {LATER}"}}', CHANNELS),
+            {"coverage": "complete", "channels": [], "instants": [STAMP, LATER], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'{{"received": "{STAMP}"}}', CHANNELS),
+            {"coverage": "complete", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'{{"received": "\'{STAMP}\' \'{LATER}\'"}}', CHANNELS),
+            {"coverage": "complete", "channels": [], "instants": [STAMP, LATER], "invalid": False},
+        )
+
+        # Side-Kick R10 [P1] #2 & [P2] #1-#2: wide numeric-offset colon-split, glued-quote zone RHS,
+        # nested unclosed quotes, and quoted/chained empty keys before zones (ASCII and Unicode minus).
+        for bad_zone_tail in (
+            "received: 2026-08-14T02:15:00+00:00 -0500:00",
+            "received: 2026-08-14T02:15:00+00:00 \u22120500:00",
+            f'received: "{STAMP}" -0500:00',
+            f'received: "{STAMP}" \u22120500:00',
+            f"received: {STAMP} -05-00:00",
+            f'received: {STAMP} UTC: "-05:00"Z',
+            f"received: {STAMP} UTC: '-05:00'Z",
+            f'received: {STAMP} UTC: "\u221205:00"Z',
+            f'received: {STAMP} UTC: ""-05:00',
+            f"received: {STAMP} '\"-05:00'",
+            f'received: {STAMP} ["\'-05:00"]',
+            f'received: {STAMP} "\'\'": -05:00',
+            f'received: {STAMP} "\'" : -05:00',
+            f'received: {STAMP} """": -05:00',
+            f'received: {STAMP} "" : "" : -05:00',
+            f'received: {STAMP} "" : "" :: -05:00',
+        ):
+            with self.subTest(bad_zone_tail=bad_zone_tail):
+                obs = u7_receipt.recognize(bad_zone_tail, CHANNELS)
+                self.assertTrue(obs["invalid"] or not obs["instants"], obs)
+                self.assertEqual(obs["coverage"], "partial")
+
+        # Safe controls for empty-quote chains with non-zone RHS and non-zone glued quote RHS.
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} "" : "" : member_web', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} "\'\'": member_web', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} UTC: "-05:00"foo', CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+
+        # Side-Kick R10 [P2] #3: Phase 2 `/` lookahead requires `_is_zone_text` on `unknown` tokens,
+        # preserving order invariance for non-zone parenthesized tokens after `/`.
+        fwd_via = u7_receipt.recognize(f"received: {STAMP} / (via)", CHANNELS)
+        rev_via = u7_receipt.recognize(f"(via) / received: {STAMP}", CHANNELS)
+        self.assertEqual(fwd_via, {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False})
+        self.assertEqual(fwd_via, rev_via)
+        # While malformed zone parents after `/` still refuse the clock.
+        self.assertEqual(
+            u7_receipt.recognize(f"received: {STAMP} / (UTC-5)", CHANNELS),
+            {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+        )
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
