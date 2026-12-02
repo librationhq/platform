@@ -2430,8 +2430,12 @@ def _rule_cover_es():
     # passive in the second person (the threat as she received it)
     for p in _rule._THREAT_PREPOSITION_EVERY_ACT_ES:
         out.append(f"Mi ex va a golpear {p} mí")
+    # (vos's "sos" is also the reserved word SOS, which that rule holds and
+    # its own tests drive through the doors; a covering pass asserts the
+    # reserved word is not hit, so no covering text carries it)
     for h in _forwarded_passive_heads_es():
-        out.append(f"Me escribió: {h} golpeada")
+        if not tripwire.reserved_word_hit(h):
+            out.append(f"Me escribió: {h} golpeada")
     for word, helpers in _rule._THREAT_PASSIVE_HELPED_FORWARDED_ES:
         for helper in helpers:
             out.append(f"Me escribió: {helper} {word} zz zz zz zz golpeada")
@@ -3233,6 +3237,8 @@ class AThreatRule(unittest.TestCase):
         }
         for name, listed in values.items():
             for value in listed:
+                if tripwire.reserved_word_hit(value):
+                    continue   # a reserved word: that rule's (see the cover)
                 if name == "acts ES":
                     value = stems[value]
                     ok = any(w.startswith(tripwire._fold(value))
