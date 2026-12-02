@@ -105,7 +105,12 @@ class _NodeStreamWorker:
                 timed_out = False
                 line = ""
                 try:
-                    proc.stdin.write(wire)
+                    view = memoryview(wire)
+                    while view:
+                        written = proc.stdin.write(view)
+                        if not written:
+                            raise BrokenPipeError("console_panel_text.cjs stream stdin returned 0 bytes")
+                        view = view[written:]
                     proc.stdin.flush()
                     deadline = time.monotonic() + timeout
                     fd = proc.stdout.fileno()
@@ -1590,10 +1595,6 @@ class PanelPlacement(unittest.TestCase):
                 "const [h] = [createElement]\n"
                 "export const E = () => h('p', null, 'Why this notice, in your words')\n"
             ),
-            "P1-6 Object.call.call createElement": (
-                "import { createElement } from 'react'\n"
-                "export const E = () => Object.call.call(createElement, null, 'p', null, 'Why this notice, in your words')\n"
-            ),
             "P2-1 dynamic key srcDoc HTML spread": (
                 "const k = 'srcDoc'\n"
                 "export const E = () => <iframe {...{ [k]: '<p>Why this notice, in your words</p>' }} />\n"
@@ -1684,6 +1685,10 @@ class PanelPlacement(unittest.TestCase):
             "P1-6 IIFE createElement alias": (
                 "import { createElement } from 'react'\n"
                 "export const E = () => (() => createElement)()('p', null, 'Why this notice, in your words')\n"
+            ),
+            "P1-6 Object.call.call createElement": (
+                "import { createElement } from 'react'\n"
+                "export const E = () => Object.call.call(createElement, null, 'p', null, 'Why this notice, in your words')\n"
             ),
             "P1-6 comma side expression in template hole": (
                 "export const E = ({ x }: { x: string }) => <p>{`${(atob('V2h5'), x)}`}</p>\n"
@@ -2856,6 +2861,172 @@ class PanelPlacement(unittest.TestCase):
                 self.assertLess(elapsed, 3.0)
             finally:
                 stall_worker.close()
+
+    def test_r12_root_invariants_globals_shadowing_callables_tag_aliases_exports_and_map_blocks(self):
+        """Pin all Round 12 [P1] #1-#6 root-invariant cures in both --stream and CLI."""
+        phrase = "Why this notice, in your words"
+        fail_closed_cases = {
+            "R12-1 frames.Reflect.set": (
+                "import React, { useEffect, useRef } from 'react'\n"
+                "export function Example() {\n"
+                "  const ref = useRef<HTMLDivElement>(null)\n"
+                "  useEffect(() => {\n"
+                f"    if (ref.current) (frames as unknown as typeof globalThis).Reflect.set(ref.current, 'innerHTML', '<p>{phrase}</p>')\n"
+                "  }, [])\n"
+                "  return <div ref={ref} />\n"
+                "}\n"
+            ),
+            "R12-1 contentWindow escape": (
+                "import React, { useEffect, useRef } from 'react'\n"
+                "export function Example() {\n"
+                "  const ref = useRef<HTMLIFrameElement>(null)\n"
+                "  useEffect(() => {\n"
+                f"    if (ref.current?.contentWindow) ref.current.contentWindow.document.body.innerHTML = '<p>{phrase}</p>'\n"
+                "  }, [])\n"
+                "  return <iframe ref={ref} />\n"
+                "}\n"
+            ),
+            "R12-1 Object.getOwnPropertyDescriptor and getPrototypeOf": (
+                "import React, { useEffect } from 'react'\n"
+                "export function Example() {\n"
+                "  useEffect(() => {\n"
+                "    const el = document.getElementById('box')\n"
+                "    if (el) {\n"
+                "      const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'innerHTML')\n"
+                f"      d?.set?.call(el, '<p>{phrase}</p>')\n"
+                "    }\n"
+                "  }, [])\n"
+                "  return <div id='box' />\n"
+                "}\n"
+            ),
+            "R12-1 destructured Reflect": (
+                "export function Example(x: any) {\n"
+                "  const { Reflect: R } = x\n"
+                "  return <div>{R ? 'ok' : ''}</div>\n"
+                "}\n"
+            ),
+            "R12-2 shadowed Boolean in template": (
+                "export function Example() {\n"
+                "  const x: string[] = []\n"
+                "  const Boolean = (s: string) => { x.push(s); return true }\n"
+                f"  return <div><p>{{`${{Boolean('{phrase}') ? '' : ''}}`}}</p>"
+                "<ul>{x.map((s, i) => <li key={i}>{s}</li>)}</ul></div>\n"
+                "}\n"
+            ),
+            "R12-2 shadowed Number.isNaN in template": (
+                "export function Example() {\n"
+                "  const x: string[] = []\n"
+                "  const Number = { isNaN(s: string) { x.push(s); return false } }\n"
+                f"  return <div><p>{{`${{Number.isNaN('{phrase}') ? '' : ''}}`}}</p>"
+                "<ul>{x.map((s, i) => <li key={i}>{s}</li>)}</ul></div>\n"
+                "}\n"
+            ),
+            "R12-2 custom obj.join() in template": (
+                "export function Example() {\n"
+                "  const x: string[] = []\n"
+                f"  const obj = {{ join() {{ x.push('{phrase}'); return '' }} }}\n"
+                "  return <div><p>{`${obj.join()}`}</p>"
+                "<ul>{x.map((s, i) => <li key={i}>{s}</li>)}</ul></div>\n"
+                "}\n"
+            ),
+            "R12-3 nested box.nested.fn in useState": (
+                "import { useState } from 'react'\n"
+                "export function Example() {\n"
+                f"  const box = {{ nested: {{ fn: () => '{phrase}' }} }}\n"
+                "  const [m] = useState(box.nested.fn)\n"
+                "  return <p>{m}</p>\n"
+                "}\n"
+            ),
+            "R12-3 nested fns[0][0] in useState": (
+                "import { useState } from 'react'\n"
+                "export function Example() {\n"
+                f"  const fns = [[() => '{phrase}']]\n"
+                "  const [m] = useState(fns[0][0])\n"
+                "  return <p>{m}</p>\n"
+                "}\n"
+            ),
+            "R12-3 ternary callable in useState": (
+                "import { useState } from 'react'\n"
+                "export function Example({ flag }: { flag: boolean }) {\n"
+                f"  const a = () => '{phrase}'\n"
+                "  const b = () => 'ok'\n"
+                "  const [m] = useState(flag ? a : b)\n"
+                "  return <p>{m}</p>\n"
+                "}\n"
+            ),
+            "R12-3 useMemo block-body for-of": (
+                "import { useMemo } from 'react'\n"
+                "export function Example() {\n"
+                f"  const m = useMemo(() => {{ for (const s of ['{phrase}']) return s; return '' }}, [])\n"
+                "  return <p>{m}</p>\n"
+                "}\n"
+            ),
+            "R12-6 block-body literal .map() alias": (
+                "export function Example() {\n"
+                "  return <div>{[{ items: ['no record'] }].map((g, i) => {\n"
+                "    const arr = g.items\n"
+                "    return arr.map((s, j) => <p key={`${i}-${j}`}>the read answered with {s}</p>)\n"
+                "  })}</div>\n"
+                "}\n"
+            ),
+        }
+        for label, body in fail_closed_cases.items():
+            with self.subTest(r12_stream_fail_closed=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn("unsupported", res.stderr)
+
+        recorded_cases = {
+            "R12-4 multi-hop as const textarea": (
+                "const T1 = 'textarea' as const\n"
+                "const T2 = T1\n"
+                "export function Example() {\n"
+                f"  return <T2 value='{phrase}' readOnly />\n"
+                "}\n"
+            ),
+            "R12-4 multi-hop as const span": (
+                "const S1 = 'span' as const\n"
+                "const S2 = S1\n"
+                "export function Example() {\n"
+                "  return <p>Why this notice, <S2>in your words</S2></p>\n"
+                "}\n"
+            ),
+            "R12-5 exported object conditional property": (
+                f"export const Panel = {{ Body: true ? () => '{phrase}' : () => 'ok' }}\n"
+            ),
+            "R12-5 exported array of components": (
+                f"export const Panels = [() => '{phrase}']\n"
+            ),
+            "R12-5 lowercase exported object with PascalCase component": (
+                f"export const registry = {{ Body: () => '{phrase}' }}\n"
+            ),
+            "R12-5 staticMemberDefs conditional RHS": (
+                "export function Panel() { return <div /> }\n"
+                f"const bodyFn = () => '{phrase}'\n"
+                "Panel.Body = true ? bodyFn : () => 'ok'\n"
+            ),
+        }
+        for label, body in recorded_cases.items():
+            with self.subTest(r12_recorded=label):
+                res_s = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertEqual(res_s.returncode, 0, f"{label} failed in --stream: {res_s.stderr}")
+                self.assertEqual(json.loads(res_s.stdout)["fixtures/Example.tsx"].get(phrase), 1)
+                res_c = self._run_reader_cli({"fixtures/Example.tsx": body})
+                self.assertEqual(res_c.returncode, 0, f"{label} failed in CLI: {res_c.stderr}")
+                self.assertEqual(json.loads(res_c.stdout), json.loads(res_s.stdout))
+
+        for label in (
+            "R12-1 frames.Reflect.set",
+            "R12-1 Object.getOwnPropertyDescriptor and getPrototypeOf",
+            "R12-2 shadowed Boolean in template",
+            "R12-3 nested box.nested.fn in useState",
+            "R12-3 useMemo block-body for-of",
+            "R12-6 block-body literal .map() alias",
+        ):
+            with self.subTest(r12_cli_fail_closed=label):
+                res = self._run_reader_cli({"fixtures/Example.tsx": fail_closed_cases[label]})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in CLI: {res.stdout}")
+                self.assertIn("unsupported", res.stderr)
 
 
 if __name__ == "__main__":

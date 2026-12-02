@@ -126,6 +126,8 @@ const GUARDED_OBJECT_METHODS = new Set([
   'create',
   'fromEntries',
 ])
+const ALLOWED_OBJECT_METHODS = new Set(['hasOwn', 'keys', 'values', 'entries', 'is', 'freeze'])
+const FORBIDDEN_DOM_WINDOW_PROPS = new Set(['defaultView', 'ownerDocument', 'contentWindow', 'contentDocument'])
 const DOM_TEXT_METHODS = new Set(['append', 'prepend', 'after', 'before', 'replaceChildren', 'replaceWith'])
 const DOM_FORBIDDEN_METHODS = new Set([
   'appendChild',
@@ -157,7 +159,7 @@ const DOM_FORBIDDEN_METHODS = new Set([
   'importNode',
 ])
 const ALLOWED_WINDOW_PROPS = new Set(['addEventListener', 'removeEventListener', 'location'])
-const GLOBAL_OBJECT_NAMES = new Set(['globalThis', 'window', 'self'])
+const GLOBAL_OBJECT_NAMES = new Set(['globalThis', 'window', 'self', 'frames', 'top', 'parent', 'opener', 'global'])
 const FORBIDDEN_GLOBAL_MEMBERS = new Set([
   'eval',
   'Function',
@@ -813,6 +815,8 @@ function scan(file, text) {
   const allowedReflectNodes = new Set()
   const allowedIndirectNodes = new Set()
   const checkedObjectHelperNodes = new Set()
+  const localDeclaredNames = new Set()
+  const localCallableContainers = new Set()
   const localCallableNames = new Set()
   const importedConsoleHooks = new Map()
   const consoleHookLocalDecls = new Map()
@@ -896,13 +900,10 @@ function scan(file, text) {
 
   function isGlobalNamed(expr, name) {
     const node = unwrapExpression(expr)
-    if (ts.isIdentifier(node)) return node.text === name
+    if (ts.isIdentifier(node)) return node.text === name && !localDeclaredNames.has(name)
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
       const obj = unwrapExpression(node.expression)
-      if (
-        ts.isIdentifier(obj) &&
-        (obj.text === 'globalThis' || obj.text === 'window' || obj.text === 'self')
-      ) {
+      if (ts.isIdentifier(obj) && GLOBAL_OBJECT_NAMES.has(obj.text) && !localDeclaredNames.has(obj.text)) {
         return memberName(node) === name
       }
     }
@@ -1581,6 +1582,7 @@ function scan(file, text) {
   }
 
   function recordFormatterLocalDecl(name, isTopLevel) {
+    localDeclaredNames.add(name)
     if (name === 'checkedLedger') {
       checkedLedgerDecls.count += 1
       if (!isTopLevel || checkedLedgerDecls.count > 1) checkedLedgerDecls.shadowed = true
@@ -1686,6 +1688,53 @@ function scan(file, text) {
     return false
   }
 
+  function exprContainsCallable(expr, seen = new Set()) {
+    if (!expr) return false
+    const u = unwrapExpression(expr)
+    if (seen.has(u)) return false
+    seen.add(u)
+    if (exprMayBeCallable(u)) return true
+    if (ts.isIdentifier(u)) {
+      if (localCallableNames.has(u.text) || localCallableContainers.has(u.text)) return true
+      return false
+    }
+    if (ts.isObjectLiteralExpression(u)) {
+      for (const prop of u.properties) {
+        if (ts.isMethodDeclaration(prop) || ts.isGetAccessorDeclaration(prop) || ts.isSetAccessorDeclaration(prop)) {
+          return true
+        }
+        if (ts.isPropertyAssignment(prop) && exprContainsCallable(prop.initializer, seen)) return true
+        if (ts.isShorthandPropertyAssignment(prop) && exprContainsCallable(prop.name, seen)) return true
+        if (ts.isSpreadAssignment(prop) && exprContainsCallable(prop.expression, seen)) return true
+      }
+      return false
+    }
+    if (ts.isArrayLiteralExpression(u)) {
+      for (const el of u.elements) {
+        if (ts.isSpreadElement(el)) {
+          if (exprContainsCallable(el.expression, seen)) return true
+        } else if (exprContainsCallable(el, seen)) {
+          return true
+        }
+      }
+      return false
+    }
+    if (ts.isConditionalExpression(u)) {
+      return exprContainsCallable(u.whenTrue, seen) || exprContainsCallable(u.whenFalse, seen)
+    }
+    if (ts.isBinaryExpression(u)) {
+      const op = u.operatorToken.kind
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) return exprContainsCallable(u.right, seen)
+      if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
+        return exprContainsCallable(u.left, seen) || exprContainsCallable(u.right, seen)
+      }
+    }
+    if (ts.isPropertyAccessExpression(u) || ts.isElementAccessExpression(u)) {
+      return exprContainsCallable(u.expression, seen)
+    }
+    return false
+  }
+
   function collectBindingPattern(pattern, initExpr, isTopLevel) {
     const initObj = initExpr ? unwrapExpression(initExpr) : undefined
     if (initObj && ts.isIdentifier(initObj) && (GLOBAL_OBJECT_NAMES.has(initObj.text) || initObj.text === 'Object')) {
@@ -1715,6 +1764,12 @@ function scan(file, text) {
           : ts.isIdentifier(binding.name)
             ? binding.name.text
             : undefined
+        if (
+          propKey &&
+          (FORBIDDEN_GLOBAL_MEMBERS.has(propKey) || propKey === 'Object' || FORBIDDEN_DOM_WINDOW_PROPS.has(propKey))
+        ) {
+          failUnsupported(binding, 'forbidden member destructuring', propKey)
+        }
         if (isReactInit && !propKey) allStaticReactProps = false
         if (propKey === 'defaultView' || propKey === 'ownerDocument') {
           failUnsupported(binding, 'destructuring of DOM window/document escape property', propKey)
@@ -1758,6 +1813,9 @@ function scan(file, text) {
             }
             if (exprMayBeCallable(rhs)) {
               localCallableNames.add(binding.name.text)
+            }
+            if (exprContainsCallable(rhs)) {
+              localCallableContainers.add(binding.name.text)
             }
             const list = componentDefs.get(binding.name.text) ?? []
             list.push(rhs)
@@ -1829,6 +1887,9 @@ function scan(file, text) {
               }
               if (exprMayBeCallable(rhs)) {
                 localCallableNames.add(el.name.text)
+              }
+              if (exprContainsCallable(rhs)) {
+                localCallableContainers.add(el.name.text)
               }
               if (lhsContainsCurrentProp(rhs)) {
                 refCurrentAliases.add(el.name.text)
@@ -1923,6 +1984,7 @@ function scan(file, text) {
       } else {
         if (node.importClause?.name) {
           const localName = node.importClause.name.text
+          localDeclaredNames.add(localName)
           if (localName === 'checkedLedger') checkedLedgerDecls.shadowed = true
           if (targetMod) {
             importedConsoleComponents.set(localName, { targetRelFile: targetMod.relFile, exportName: 'default' })
@@ -1932,6 +1994,7 @@ function scan(file, text) {
         }
         const bindings = node.importClause?.namedBindings
         if (bindings && ts.isNamespaceImport(bindings)) {
+          localDeclaredNames.add(bindings.name.text)
           if (targetMod) {
             importedConsoleNamespaces.set(bindings.name.text, targetMod.relFile)
           } else {
@@ -1941,6 +2004,7 @@ function scan(file, text) {
           for (const spec of bindings.elements) {
             const imported = (spec.propertyName ?? spec.name).text
             const localName = spec.name.text
+            localDeclaredNames.add(localName)
             if (localName === 'checkedLedger') checkedLedgerDecls.shadowed = true
             const allowedMods = FORMATTER_IMPORTS.get(imported)
             if (allowedMods && resolvedMod && allowedMods.has(resolvedMod)) {
@@ -2017,6 +2081,9 @@ function scan(file, text) {
           if (exprMayBeCallable(unwrappedInit)) {
             localCallableNames.add(node.name.text)
           }
+          if (exprContainsCallable(unwrappedInit)) {
+            localCallableContainers.add(node.name.text)
+          }
           if (lhsContainsCurrentProp(unwrappedInit)) {
             refCurrentAliases.add(node.name.text)
           }
@@ -2039,6 +2106,9 @@ function scan(file, text) {
         if (exprMayBeCallable(node.right)) {
           localCallableNames.add(lhs.text)
         }
+        if (exprContainsCallable(node.right)) {
+          localCallableContainers.add(lhs.text)
+        }
         if (lhsContainsCurrentProp(node.right)) {
           refCurrentAliases.add(lhs.text)
         }
@@ -2051,6 +2121,10 @@ function scan(file, text) {
           list.push(node.right)
           staticMemberDefs.set(key, list)
         }
+        const chain = extractMemberChain(lhs)
+        if (ts.isIdentifier(chain.root) && exprContainsCallable(node.right)) {
+          localCallableContainers.add(chain.root.text)
+        }
       }
     } else if (ts.isCallExpression(node)) {
       const assignArgs = isObjectAssignCall(node)
@@ -2058,7 +2132,12 @@ function scan(file, text) {
         const target = unwrapExpression(assignArgs[0])
         if (ts.isIdentifier(target)) {
           for (const src of assignArgs.slice(1)) {
-            if (src) recordObjectAssignMembers(target.text, src)
+            if (src) {
+              recordObjectAssignMembers(target.text, src)
+              if (exprContainsCallable(src)) {
+                localCallableContainers.add(target.text)
+              }
+            }
           }
         }
       }
@@ -2189,6 +2268,20 @@ function scan(file, text) {
     return true
   }
 
+  function isJoinReceiverSafe(expr) {
+    if (!isBenignRuntimeLeaf(expr)) return false
+    const { root } = extractMemberChain(expr)
+    if (ts.isIdentifier(root)) {
+      if (localCallableNames.has(root.text) || localCallableContainers.has(root.text)) return false
+      const defs = componentDefs.get(root.text) ?? []
+      for (const def of defs) {
+        const uDef = unwrapExpression(def)
+        if (ts.isObjectLiteralExpression(uDef) || exprContainsCallable(uDef)) return false
+      }
+    }
+    return true
+  }
+
   function isBenignSideExpr(expr) {
     const node = ts.skipOuterExpressions(expr)
     if (isBenignRuntimeLeaf(node) || ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
@@ -2227,6 +2320,7 @@ function scan(file, text) {
       }
       if (
         ts.isIdentifier(callee) &&
+        !localDeclaredNames.has(callee.text) &&
         (callee.text === 'Boolean' || callee.text === 'isFinite' || callee.text === 'isNaN') &&
         args.every((a) => !a || isBenignSideExpr(a))
       ) {
@@ -2244,7 +2338,7 @@ function scan(file, text) {
       if (
         (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
         memberName(callee) === 'join' &&
-        isBenignRuntimeLeaf(callee.expression) &&
+        isJoinReceiverSafe(callee.expression) &&
         (args.length === 0 || !args[0] || isNullishLiteral(args[0]) || isBenignRuntimeLeaf(args[0]))
       ) {
         return true
@@ -2286,6 +2380,7 @@ function scan(file, text) {
       }
       if (
         ts.isIdentifier(callee) &&
+        !localDeclaredNames.has(callee.text) &&
         (callee.text === 'Boolean' || callee.text === 'isFinite' || callee.text === 'isNaN') &&
         args.every((a) => !a || isBenignSideExpr(a))
       ) {
@@ -2303,7 +2398,7 @@ function scan(file, text) {
       if (
         (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
         memberName(callee) === 'join' &&
-        isBenignRuntimeLeaf(callee.expression) &&
+        isJoinReceiverSafe(callee.expression) &&
         (args.length === 0 || !args[0] || isNullishLiteral(args[0]) || isBenignRuntimeLeaf(args[0]))
       ) {
         return true
@@ -3095,9 +3190,17 @@ function scan(file, text) {
             lowerNames.push(branch.join('').toLowerCase())
           }
         }
-        return
+        return true
       }
       const u = unwrapExpression(tagExpr)
+      if (
+        isFunctionExpr(u) ||
+        ts.isFunctionDeclaration(u) ||
+        ts.isClassDeclaration(u) ||
+        ts.isClassExpression(u)
+      ) {
+        return false
+      }
       if (
         ts.isIdentifier(u) &&
         u.text !== fragment &&
@@ -3111,22 +3214,18 @@ function scan(file, text) {
           if (defsMap.has(u.text)) {
             let matchedStr = false
             for (const def of defsMap.get(u.text)) {
-              const b = stringBranches(def)
-              if (b && b.length) {
+              if (collectTagName(def, seenIds, curModCtx)) {
                 matchedStr = true
-                collectTagName(def, seenIds, curModCtx)
               }
             }
-            if (matchedStr) return
+            if (matchedStr) return true
           }
           if (!curModCtx && importedConsoleComponents.has(u.text)) {
             const { targetRelFile, exportName } = importedConsoleComponents.get(u.text)
             const resolved = resolveModuleExportExpr(targetRelFile, exportName, new Set())
             if (resolved?.node && !resolved.node.unresolvedExport) {
-              const b = stringBranches(resolved.node)
-              if (b && b.length) {
-                collectTagName(resolved.node, seenIds, resolved.modCtx)
-                return
+              if (collectTagName(resolved.node, seenIds, resolved.modCtx)) {
+                return true
               }
             }
           }
@@ -3142,10 +3241,8 @@ function scan(file, text) {
               const targetRelFile = importedConsoleNamespaces.get(base.text)
               const resolved = resolveModuleExportExpr(targetRelFile, prop, new Set())
               if (resolved?.node && !resolved.node.unresolvedExport) {
-                const b = stringBranches(resolved.node)
-                if (b && b.length) {
-                  collectTagName(resolved.node, seenIds, resolved.modCtx)
-                  return
+                if (collectTagName(resolved.node, seenIds, resolved.modCtx)) {
+                  return true
                 }
               }
             }
@@ -3154,12 +3251,8 @@ function scan(file, text) {
               const resolved = resolveModuleExportExpr(targetRelFile, exportName, new Set())
               if (resolved?.node && !resolved.node.unresolvedExport) {
                 const mem = resolveStaticMemberOnDef(unwrapExpression(resolved.node), prop)
-                if (mem) {
-                  const b = stringBranches(mem)
-                  if (b && b.length) {
-                    collectTagName(mem, seenIds, resolved.modCtx)
-                    return
-                  }
+                if (mem && collectTagName(mem, seenIds, resolved.modCtx)) {
+                  return true
                 }
               }
             }
@@ -3167,28 +3260,23 @@ function scan(file, text) {
             let matchedStr = false
             for (const def of defsMap.get(base.text) ?? []) {
               const mem = resolveStaticMemberOnDef(unwrapExpression(def), prop)
-              if (mem) {
-                const b = stringBranches(mem)
-                if (b && b.length) {
-                  matchedStr = true
-                  collectTagName(mem, seenIds, curModCtx)
-                }
+              if (mem && collectTagName(mem, seenIds, curModCtx)) {
+                matchedStr = true
               }
             }
             if (!curModCtx) {
               for (const rhs of staticMemberDefs.get(`${base.text}.${prop}`) ?? []) {
-                const b = stringBranches(rhs)
-                if (b && b.length) {
+                if (collectTagName(rhs, seenIds, null)) {
                   matchedStr = true
-                  collectTagName(rhs, seenIds, null)
                 }
               }
             }
-            if (matchedStr) return
+            if (matchedStr) return true
           }
         }
       }
       hasDynamic = true
+      return false
     }
     for (const tag of list) {
       collectTagName(tag, new Set())
@@ -3609,6 +3697,9 @@ function scan(file, text) {
           if (!rets.length) failUnsupported(cb, 'JSX child .map() callback without return')
           const prevEnv = activeParamEnv
           const nextEnv = buildMapParamEnv(callee.expression, cbNode)
+          if ((nextEnv || activeParamEnv) && cbNode.body && ts.isBlock(cbNode.body)) {
+            failUnsupported(cbNode.body, 'block-body callback in literal .map()')
+          }
           if (nextEnv) activeParamEnv = nextEnv
           try {
             for (const ret of rets) {
@@ -3621,7 +3712,7 @@ function scan(file, text) {
           visit(cb)
           return [[null]]
         }
-        if (method === 'join' && isBenignRuntimeLeaf(callee.expression)) {
+        if (method === 'join' && isJoinReceiverSafe(callee.expression)) {
           if (wasIndirect) failUnsupported(child, 'indirect .join() invocation in JSX child')
           if (hasDynamicArgs) failUnsupported(child, 'dynamic spread in JSX child .join()')
           for (const extra of extraVisited) if (extra) visit(extra)
@@ -4103,12 +4194,28 @@ function scan(file, text) {
     return [[null]]
   }
 
-  function isCallableReference(node) {
+  function isCallableReference(node, seen = new Set()) {
+    if (!node) return false
     const u = unwrapExpression(node)
+    if (seen.has(u)) return false
+    seen.add(u)
+    if (isFunctionExpr(u) || ts.isFunctionDeclaration(u) || ts.isMethodDeclaration(u) || ts.isClassExpression(u)) {
+      return true
+    }
     if (isReactHookCall(u, 'useCallback')) return true
     const assignArgs = isObjectAssignCall(u)
-    if (assignArgs && assignArgs[0] && (isFunctionExpr(assignArgs[0]) || isCallableReference(assignArgs[0]))) {
+    if (assignArgs && assignArgs[0] && isCallableReference(assignArgs[0], seen)) {
       return true
+    }
+    if (ts.isConditionalExpression(u)) {
+      return isCallableReference(u.whenTrue, seen) || isCallableReference(u.whenFalse, seen)
+    }
+    if (ts.isBinaryExpression(u)) {
+      const op = u.operatorToken.kind
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) return isCallableReference(u.right, seen)
+      if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
+        return isCallableReference(u.left, seen) || isCallableReference(u.right, seen)
+      }
     }
     if (ts.isIdentifier(u)) {
       return (
@@ -4118,34 +4225,53 @@ function scan(file, text) {
       )
     }
     if (ts.isPropertyAccessExpression(u) || ts.isElementAccessExpression(u)) {
-      const base = unwrapExpression(u.expression)
-      const prop = memberName(u)
-      if (ts.isIdentifier(base) && useMemoVars.has(base.text)) return true
-      if (ts.isIdentifier(base)) {
-        const defs = componentDefs.get(base.text) ?? []
-        for (const def of defs) {
-          const uDef = unwrapExpression(def)
-          if (ts.isElementAccessExpression(u) && ts.isArrayLiteralExpression(uDef)) {
-            for (const el of uDef.elements) {
-              if (ts.isSpreadElement(el) || exprMayBeCallable(el)) return true
+      const { root, path, hasDynamicKey } = extractMemberChain(u)
+      if (ts.isIdentifier(root) && useMemoVars.has(root.text)) return true
+      if (ts.isIdentifier(root)) {
+        let frontier = [...(componentDefs.get(root.text) ?? [])]
+        for (let stepIdx = 0; stepIdx < path.length; stepIdx++) {
+          const step = path[stepIdx]
+          const nextFrontier = []
+          for (const cur of frontier) {
+            const uCur = unwrapExpression(cur)
+            if (ts.isIdentifier(uCur) && componentDefs.has(uCur.text)) {
+              for (const aliasDef of componentDefs.get(uCur.text)) {
+                if (!seen.has(aliasDef)) {
+                  frontier.push(aliasDef)
+                }
+              }
             }
-          }
-          if (prop) {
-            const mem = resolveStaticMemberOnDef(uDef, prop)
-            if (
-              mem &&
-              (exprMayBeCallable(mem) || ts.isMethodDeclaration(mem) || ts.isFunctionDeclaration(mem))
-            ) {
+            if (ts.isArrayLiteralExpression(uCur)) {
+              if (step !== undefined && /^\d+$/.test(step)) {
+                const idx = Number(step)
+                const exp = expandArrayElements(uCur.elements, [])
+                if (exp.hasDynamic) return true
+                if (exp.elements[idx]) nextFrontier.push(exp.elements[idx])
+              } else {
+                for (const el of uCur.elements) {
+                  if (ts.isSpreadElement(el) || exprContainsCallable(el)) return true
+                }
+              }
+            } else if (step !== undefined) {
+              const mem = resolveStaticMemberOnDef(uCur, step)
+              if (mem) nextFrontier.push(mem)
+            } else if (exprContainsCallable(uCur)) {
               return true
             }
           }
-        }
-        if (prop) {
-          const assigned = staticMemberDefs.get(`${base.text}.${prop}`) ?? []
-          for (const rhs of assigned) {
-            if (exprMayBeCallable(rhs) || ts.isFunctionDeclaration(rhs)) return true
+          if (stepIdx === 0 && step !== undefined) {
+            for (const rhs of staticMemberDefs.get(`${root.text}.${step}`) ?? []) {
+              nextFrontier.push(rhs)
+            }
           }
+          frontier = nextFrontier
         }
+        for (const leaf of frontier) {
+          if (isCallableReference(leaf, seen)) return true
+        }
+        if (hasDynamicKey && localCallableContainers.has(root.text)) return true
+      } else if (exprContainsCallable(u.expression)) {
+        return true
       }
     }
     return false
@@ -4557,7 +4683,18 @@ function scan(file, text) {
     const fn = unwrapExpression(fnExpr)
     if (!fn.body || !ts.isBlock(fn.body)) return
     function scanLocals(n) {
-      if (ts.isFunctionLike(n) || ts.isClassLike(n)) return
+      if (ts.isFunctionLike(n) || ts.isClassLike(n)) {
+        failUnsupported(n, `nested function/class inside ${label} block body`)
+      }
+      if (ts.isForOfStatement(n) || ts.isForInStatement(n)) {
+        failUnsupported(n, `for-of/for-in loop inside ${label} block body`)
+      }
+      if (ts.isTryStatement(n) || ts.isThrowStatement(n)) {
+        failUnsupported(n, `try/throw statement inside ${label} block body`)
+      }
+      if (ts.isCallExpression(n) && !isBenignSideExpr(n)) {
+        failUnsupported(n, `non-allowlisted call inside ${label} block body`, calleeName(n.expression) || 'anonymous')
+      }
       if (ts.isVariableDeclaration(n) && n.initializer) {
         checkStateValue(n.initializer, `${label} local binding`, false)
       } else if (ts.isBinaryExpression(n) && isAssignmentOp(n.operatorToken.kind)) {
@@ -4908,17 +5045,27 @@ function scan(file, text) {
       if (prop === 'prototype' && !allowedProtoNodes.has(node)) {
         failUnsupported(node, 'prototype property access')
       }
-      if (prop === 'defaultView' || prop === 'ownerDocument') {
+      if (prop && FORBIDDEN_DOM_WINDOW_PROPS.has(prop)) {
         failUnsupported(node, 'DOM window/document escape property access', prop)
+      }
+      if (prop && (FORBIDDEN_GLOBAL_MEMBERS.has(prop) || prop === 'Object')) {
+        failUnsupported(node, 'forbidden global or Object member access', prop)
       }
       if (prop && FORBIDDEN_DECODE_CALLS.has(prop)) {
         failUnsupported(node, 'dynamic string decoding member access', prop)
       }
-      if (ts.isIdentifier(obj) && obj.text === 'Object' && prop && GUARDED_OBJECT_METHODS.has(prop)) {
-        const parent = node.parent
-        const isDirectCall = ts.isCallExpression(parent) && parent.expression === node
-        if (!isDirectCall) {
-          failUnsupported(node, 'escaped Object helper reference', `Object.${prop}`)
+      if (ts.isIdentifier(obj) && obj.text === 'Object') {
+        if (!prop) {
+          failUnsupported(node, 'dynamic Object member access')
+        }
+        if (GUARDED_OBJECT_METHODS.has(prop)) {
+          const parent = node.parent
+          const isDirectCall = ts.isCallExpression(parent) && parent.expression === node
+          if (!isDirectCall) {
+            failUnsupported(node, 'escaped Object helper reference', `Object.${prop}`)
+          }
+        } else if (!ALLOWED_OBJECT_METHODS.has(prop)) {
+          failUnsupported(node, 'non-allowlisted Object static member', `Object.${prop}`)
         }
       }
       if (ts.isIdentifier(obj) && GLOBAL_OBJECT_NAMES.has(obj.text)) {
@@ -5462,28 +5609,28 @@ function scan(file, text) {
   function inspectExportedComponents() {
     if (!modRecord) return
     const inspectedObjs = new Set()
-    function inspectExportedObjectLiteral(objLit) {
+    const inspectedExportNodes = new Set()
+    function inspectExportedObjectLiteral(objLit, onlyPascalOrCallable = false) {
       if (inspectedObjs.has(objLit)) return
       inspectedObjs.add(objLit)
       for (const prop of objLit.properties) {
         if (ts.isPropertyAssignment(prop)) {
+          const { names } = propertyNames(prop.name)
+          const hasPascalKey = names.some((n) => /^[A-Z]/.test(n))
           const val = unwrapExpression(prop.initializer)
-          if (
-            isFunctionExpr(val) ||
-            ts.isClassExpression(val) ||
-            ts.isCallExpression(val) ||
-            ts.isObjectLiteralExpression(val)
-          ) {
-            inspectExportedNode(val, false, undefined)
-          } else if (ts.isIdentifier(val) && localCallableNames.has(val.text)) {
-            for (const def of componentDefs.get(val.text) ?? []) {
-              inspectExportedNode(def, false, undefined)
-            }
+          if (onlyPascalOrCallable && !hasPascalKey && !exprContainsCallable(val)) {
+            if (!ts.isObjectLiteralExpression(val) && !ts.isArrayLiteralExpression(val)) continue
           }
+          inspectExportedNode(val, false, undefined, onlyPascalOrCallable && !hasPascalKey)
         } else if (ts.isShorthandPropertyAssignment(prop)) {
-          if (localCallableNames.has(prop.name.text)) {
+          const hasPascalKey = /^[A-Z]/.test(prop.name.text)
+          if (
+            localCallableNames.has(prop.name.text) ||
+            localCallableContainers.has(prop.name.text) ||
+            hasPascalKey
+          ) {
             for (const def of componentDefs.get(prop.name.text) ?? []) {
-              inspectExportedNode(def, false, undefined)
+              inspectExportedNode(def, false, prop.name.text, onlyPascalOrCallable && !hasPascalKey)
             }
           }
         } else if (ts.isMethodDeclaration(prop)) {
@@ -5492,30 +5639,25 @@ function scan(file, text) {
           }
         } else if (ts.isGetAccessorDeclaration(prop)) {
           for (const ret of getterExpressions(prop)) {
-            inspectExportedNode(ret, false, undefined)
+            inspectExportedNode(ret, false, undefined, onlyPascalOrCallable)
           }
         } else if (ts.isSpreadAssignment(prop)) {
-          const target = unwrapExpression(prop.expression)
-          if (ts.isObjectLiteralExpression(target)) {
-            inspectExportedObjectLiteral(target)
-          } else if (ts.isIdentifier(target) && componentDefs.has(target.text)) {
-            for (const def of componentDefs.get(target.text)) {
-              const uDef = unwrapExpression(def)
-              if (ts.isObjectLiteralExpression(uDef)) inspectExportedObjectLiteral(uDef)
-            }
-          }
+          inspectExportedNode(prop.expression, false, undefined, onlyPascalOrCallable)
         }
       }
     }
-    function inspectExportedNode(expNode, isDefault, expName) {
+    function inspectExportedNode(expNode, isDefault, expName, onlyPascalOrCallable = false) {
       if (!expNode) return
       if (expNode.unresolvedExport) {
         failUnsupported(expNode.unresolvedExport, 'unresolved exported component', expName || 'default')
       }
       const u = unwrapExpression(expNode)
+      if (inspectedExportNodes.has(u)) return
+      inspectedExportNodes.add(u)
       if (
         ts.isFunctionDeclaration(u) ||
         isFunctionExpr(u) ||
+        ts.isMethodDeclaration(u) ||
         ts.isClassDeclaration(u) ||
         ts.isClassExpression(u)
       ) {
@@ -5531,11 +5673,67 @@ function scan(file, text) {
         return
       }
       if (ts.isObjectLiteralExpression(u)) {
-        inspectExportedObjectLiteral(u)
+        inspectExportedObjectLiteral(u, onlyPascalOrCallable)
         return
       }
+      if (ts.isArrayLiteralExpression(u)) {
+        for (const el of u.elements) {
+          if (ts.isSpreadElement(el)) {
+            inspectExportedNode(el.expression, false, expName, onlyPascalOrCallable)
+          } else {
+            inspectExportedNode(el, false, expName, onlyPascalOrCallable)
+          }
+        }
+        return
+      }
+      if (ts.isConditionalExpression(u)) {
+        inspectExportedNode(u.whenTrue, false, expName, onlyPascalOrCallable)
+        inspectExportedNode(u.whenFalse, false, expName, onlyPascalOrCallable)
+        return
+      }
+      if (ts.isBinaryExpression(u)) {
+        const op = u.operatorToken.kind
+        if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+          inspectExportedNode(u.right, false, expName, onlyPascalOrCallable)
+          return
+        }
+        if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
+          inspectExportedNode(u.left, false, expName, onlyPascalOrCallable)
+          inspectExportedNode(u.right, false, expName, onlyPascalOrCallable)
+          return
+        }
+      }
+      if (ts.isIdentifier(u)) {
+        if (componentDefs.has(u.text)) {
+          for (const def of componentDefs.get(u.text)) {
+            inspectExportedNode(def, false, u.text, onlyPascalOrCallable)
+          }
+          return
+        }
+        if (onlyPascalOrCallable) return
+      }
+      if (ts.isPropertyAccessExpression(u) || ts.isElementAccessExpression(u)) {
+        const base = unwrapExpression(u.expression)
+        const prop = memberName(u)
+        if (ts.isIdentifier(base) && prop) {
+          let resolvedAny = false
+          for (const def of componentDefs.get(base.text) ?? []) {
+            const mem = resolveStaticMemberOnDef(unwrapExpression(def), prop)
+            if (mem) {
+              resolvedAny = true
+              inspectExportedNode(mem, false, `${base.text}.${prop}`, onlyPascalOrCallable)
+            }
+          }
+          for (const rhs of staticMemberDefs.get(`${base.text}.${prop}`) ?? []) {
+            resolvedAny = true
+            inspectExportedNode(rhs, false, `${base.text}.${prop}`, onlyPascalOrCallable)
+          }
+          if (resolvedAny) return
+        }
+        if (onlyPascalOrCallable) return
+      }
       if (!isDefault) {
-        // Non-component top-level data constants (numeric/boolean/string/array literals
+        // Non-component top-level data constants (numeric/boolean/string literals
         // and createContext declarations) are preserved cleanly, including OpenShape #1 constants.
         if (
           isNullishLiteral(u) ||
@@ -5544,11 +5742,12 @@ function scan(file, text) {
           u.kind === ts.SyntaxKind.FalseKeyword ||
           ts.isStringLiteralLike(u) ||
           ts.isNoSubstitutionTemplateLiteral(u) ||
-          ts.isArrayLiteralExpression(u) ||
+          staticString(u) !== undefined ||
           isCreateContextCall(u)
         ) {
           return
         }
+        if (onlyPascalOrCallable && !exprContainsCallable(u)) return
         for (const ret of componentReturnExprsFromExpr(u, new Set(), null, true)) {
           inspectComponentReturn(ret)
         }
@@ -5568,36 +5767,44 @@ function scan(file, text) {
       inspectExportedNode(modRecord.defaultExport, true, 'default')
     }
     for (const [expName, expEntry] of modRecord.namedExports.entries()) {
-      if (!/^[A-Z]/.test(expName)) continue
+      const isPascalExport = /^[A-Z]/.test(expName)
       const targets = new Set()
       let localRefName = expName
       if (expEntry && expEntry.localRef) {
         localRefName = expEntry.localRef
         for (const d of modRecord.localDefs.get(localRefName) ?? []) targets.add(d)
         for (const d of componentDefs.get(localRefName) ?? []) targets.add(d)
-        if (!targets.size) {
+        if (isPascalExport && !targets.size) {
           failUnsupported(source, 'unresolved exported component reference', expName)
         }
       } else if (expEntry && expEntry.unresolvedExport) {
         for (const d of componentDefs.get(expName) ?? []) targets.add(d)
-        if (!targets.size) {
+        if (isPascalExport && !targets.size) {
           failUnsupported(expEntry.unresolvedExport, 'unresolved exported component', expName)
         }
       } else if (expEntry) {
         targets.add(expEntry)
         for (const d of componentDefs.get(expName) ?? []) targets.add(d)
       }
-      for (const target of targets) {
-        inspectExportedNode(target, false, expName)
+      if (isPascalExport) {
+        for (const target of targets) {
+          inspectExportedNode(target, false, expName, false)
+        }
+      } else {
+        for (const target of targets) {
+          const uT = unwrapExpression(target)
+          if (ts.isObjectLiteralExpression(uT) || ts.isArrayLiteralExpression(uT)) {
+            inspectExportedNode(uT, false, expName, true)
+          }
+        }
       }
       const memberPrefix = `${localRefName}.`
       for (const [k, rhsList] of staticMemberDefs.entries()) {
         if (!k.startsWith(memberPrefix)) continue
+        const propPart = k.slice(memberPrefix.length)
+        if (!isPascalExport && !/^[A-Z]/.test(propPart)) continue
         for (const rhs of rhsList) {
-          const uRhs = unwrapExpression(rhs)
-          if (isFunctionExpr(uRhs) || ts.isClassExpression(uRhs) || ts.isMethodDeclaration(uRhs)) {
-            inspectExportedNode(uRhs, false, k)
-          }
+          inspectExportedNode(rhs, false, k, !isPascalExport)
         }
       }
     }
