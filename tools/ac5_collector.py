@@ -192,6 +192,16 @@ def _with_disposition(window, receipt, states, receipts):
         yield snapshot
 
 
+def _json_object(response):
+    if not response.is_success:
+        return None
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    return body if isinstance(body, dict) else None
+
+
 def _sample_page(client, receipts, evidence_window):
     # Timestamp the HTTP response before the second source read. The two
     # separate snapshots bound the queue read even if it used another clock.
@@ -200,8 +210,14 @@ def _sample_page(client, receipts, evidence_window):
         response = client.get(QUEUE)
         at = time.monotonic_ns()
         after = read()
-    rows = response.json()["rows"] if response.is_success else []
-    page = tuple((row["report_id"], row["intake_rank"]) for row in rows) if response.is_success else None
+    body = _json_object(response)
+    raw_rows = body.get("rows") if body is not None else None
+    valid_rows = (
+        isinstance(raw_rows, list)
+        and all(isinstance(row, dict) and "report_id" in row and "intake_rank" in row for row in raw_rows)
+    )
+    rows = raw_rows if valid_rows else []
+    page = tuple((row["report_id"], row["intake_rank"]) for row in rows) if valid_rows else None
     target = receipts[-1].report_id
     captured = {item.report_id for item in receipts}
     # Store both reads `(before, after)` for each prior receipt on the page so
@@ -269,7 +285,7 @@ def collect_run(
             arrival = time.monotonic_ns()
             deadline = time.monotonic() + observation_seconds
             response = client.post(INTAKE, json={"content_text": fixture.text})
-            data = response.json() if response.is_success else {}
+            data = _json_object(response) or {}
             if (data.get("disposition") != "admitted"
                     or not data.get("card_id") or not data.get("report_id")):
                 observations.append(Observation(
@@ -400,13 +416,31 @@ def _retire_card(
         )
 
 
-# A gate or outage summary can change the queue obligation at a different
-# time from the assigned U1 step. Keep the two evidence sources distinct.
+# Bind the assigned pass's committed event to the exact staging_id read by
+# `_COMMITTED_SOURCE`: `understand.abstained` for a native refusal, and the
+# matching `understand.pipeline_degraded` row staged by that pass for an outage.
 _ASSIGNED_STEP = """
 SELECT CASE a.output->>'cause' WHEN 'refusal' THEN 'native_refusal' ELSE 'outage' END,
-       s.staging_id::text
+       CASE a.output->>'cause' WHEN 'refusal' THEN s.staging_id::text ELSE d.staging_id::text END
 FROM spine.ai_runs a
 JOIN spine.event_staging s ON (s.tenant_id, s.card_id) = (a.tenant_id, a.card_id)
+LEFT JOIN LATERAL (
+    SELECT deg.staging_id
+    FROM spine.event_staging deg
+    WHERE (deg.tenant_id, deg.card_id) = (a.tenant_id, a.card_id)
+      AND deg.staging_seq > s.staging_seq
+      AND deg.literal = 'understand.pipeline_degraded'
+      AND deg.payload->'_actor'->>'type' = 'system_job'
+      AND deg.payload->'_actor'->>'ref' = 'understand.pipeline'
+      AND deg.payload->'cause' ? (a.output->>'cause')
+      AND (deg.payload->'cause' ? 'breaker_open'
+           OR (deg.payload->'cause' ?| ARRAY['transport_error','first_progress','hard_timeout',
+                                             'not_dispatched','card_deadline']
+               AND (deg.payload->>'gated_at_u1' = 'true'
+                    OR jsonb_array_length(deg.payload->'steps_degraded') >= 4)))
+    ORDER BY deg.staging_seq ASC
+    LIMIT 1
+) d ON a.output->>'cause' <> 'refusal'
 WHERE a.tenant_id = %s AND a.card_id = %s AND a.run_id = %s AND a.step = 'u1'
   AND a.input_refs @> jsonb_build_array('report:' || %s::text)
   AND a.output->>'cause' IN ('refusal', 'breaker_open', 'first_progress', 'hard_timeout', 'transport_error')
@@ -414,6 +448,7 @@ WHERE a.tenant_id = %s AND a.card_id = %s AND a.run_id = %s AND a.step = 'u1'
   AND s.payload->>'cause' = a.output->>'cause'
   AND s.payload->>'ai_run_id' = a.run_id::text
   AND s.payload->'_actor'->>'type' = 'ai_run' AND s.payload->'_actor'->>'ref' = a.run_id::text
+  AND (a.output->>'cause' = 'refusal' OR d.staging_id IS NOT NULL)
 """
 
 # Read committed base records independently of the public console projection.
@@ -533,7 +568,11 @@ def collect_database_run(
             raise ValueError(
                 f"AC-5 collection could not read operator queue (HTTP {initial.status_code})"
             )
-        body = initial.json()
+        body = _json_object(initial)
+        if body is None:
+            raise ValueError(
+                f"AC-5 collection could not parse operator queue JSON (HTTP {initial.status_code})"
+            )
         open_total = body.get("total", len(body.get("rows", ())))
         if type(open_total) is not int or open_total < 0:
             raise ValueError(f"AC-5 collection refused: invalid queue total {open_total!r}")

@@ -23,22 +23,27 @@ class VisiblePageObligation(unittest.TestCase):
                                      {r.intake_id: r.priority for r in rows})
 
     def test_all_possible_provider_states_determine_the_owed_rank_on_either_page(self):
-        # The SQL triage order for pending, committed outage and committed refusal.
-        lanes = {"ordinary": (3, 3, 1), "tripwire": (1, 1, 1), "lep": (3, 2, 1)}
-        for lane, ranks in lanes.items():
-            run = self.runs[lane]
-            target = run.observations[-1]
-            facts = (("pending", None), ("outage", "fictional-earlier-outage"), target.assigned_evidence)
-            for left in (None, 0, 1, 2):
-                for right in (None, 0, 1, 2):
-                    earliest = 0 if left is None else left
-                    latest = 2 if right is None else right
-                    if earliest > latest:
-                        continue
-                    possible = set(ranks[earliest:latest + 1])
-                    evidence = (facts[left] if left is not None else None,
-                                facts[right] if right is not None else None)
-                    for phase in ("poll", "actionable"):
+        # Pre-landing non-actionable polls owe rank_before_floor on pending;
+        # Ruling 264 owes LEP rank 2 from its first actionable landing onward
+        # (1 once a native refusal commits).
+        phase_lanes = {
+            "poll": {"ordinary": (3, 3, 1), "tripwire": (1, 1, 1), "lep": (3, 2, 1)},
+            "actionable": {"ordinary": (3, 3, 1), "tripwire": (1, 1, 1), "lep": (2, 2, 1)},
+        }
+        for phase, lanes in phase_lanes.items():
+            for lane, ranks in lanes.items():
+                run = self.runs[lane]
+                target = run.observations[-1]
+                facts = (("pending", None), ("outage", "fictional-earlier-outage"), target.assigned_evidence)
+                for left in (None, 0, 1, 2):
+                    for right in (None, 0, 1, 2):
+                        earliest = 0 if left is None else left
+                        latest = 2 if right is None else right
+                        if earliest > latest:
+                            continue
+                        possible = set(ranks[earliest:latest + 1])
+                        evidence = (facts[left] if left is not None else None,
+                                    facts[right] if right is not None else None)
                         for displayed in (1, 2, 3):
                             with self.subTest(lane=lane, left=left, right=right, phase=phase, displayed=displayed):
                                 page = sorted(((key, displayed if key == target.intake_id else old)

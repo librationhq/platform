@@ -274,7 +274,11 @@ def _is_nonempty_stripped_str(value):
     return isinstance(value, str) and bool(value.strip()) and value == value.strip()
 
 
-def _grade_page(page, prefix, expected, compared, rank_pairs):
+_NONACTIONABLE_POLL_BASES = frozenset({"received", "understanding"})
+
+
+def _grade_page(page, prefix, expected, compared, rank_pairs, *,
+                effective_ranks=None, credit_comparisons=True):
     """Grade one public queue GET: every row must be sorted by effective rank.
 
     Check the fixture-specific rank only for the campaign receipts on this page.
@@ -299,19 +303,26 @@ def _grade_page(page, prefix, expected, compared, rank_pairs):
                             f"at rank {rank} behind rank {lowest}")
         lowest = max(lowest, rank)
 
-    campaign = {key: rank for key, rank in seen.items()
-                if key in expected and expected[key] == {rank}}
-    ranks = set(campaign.values())
-    if 3 in ranks:
-        compared.update(key for key, rank in campaign.items() if rank < 3)
-    rank_pairs.update((a, b) for a in ranks for b in ranks if a < b)
+    if credit_comparisons:
+        campaign = {key: rank for key, rank in seen.items()
+                    if key in expected and expected[key] == {rank}}
+        ranks = set(campaign.values())
+        if 3 in ranks:
+            compared.update(
+                key for key, rank in campaign.items()
+                if rank < 3 and (effective_ranks is None or rank == effective_ranks.get(key))
+            )
+        rank_pairs.update((a, b) for a in ranks for b in ranks if a < b)
     return failures
 
 
-def _owed_rank(fixture, condition):
+def _owed_rank(fixture, condition, *, landed=False):
     if fixture.priority == "tripwire" or condition == "native_refusal":
         return 1
-    if condition == "pending":
+    # Ruling 264: once an LEP card is actionable on the queue (first actionable
+    # landing onward), it owes rank 2 (or 1 once a native refusal commits),
+    # never rank 3 behind earlier ordinary reports.
+    if condition == "pending" and not (landed and fixture.priority == "lep"):
         return fixture.rank_before_floor
     return {"tripwire": 1, "lep": 2, "ordinary": 3}[fixture.priority]
 
@@ -376,13 +387,16 @@ def check_priority(run, reports, *, chronology=None):
             failures.append(f"{prefix}: missing or invalid first actionable queue page or ranks")
         required = 2 if fixture.group == "model_refusal" else 1
 
-        def obligation(report_id, report_fixture, phase, displayed):
+        def obligation(report_id, report_fixture, phase, displayed, *, landed):
             bound = chronology.by_receipt.get(report_id, {}).get((index, phase))
             if bound is None:
                 failures.append(f"{prefix}: unknown order, unavailable source chronology")
                 bound = ac5_chronology.Bounds(0, 2, False, True)
             levels = range(bound.minimum, bound.maximum + 1)
-            owed = {level: _owed_rank(report_fixture, ac5_chronology.CONDITIONS[level]) for level in levels}
+            owed = {
+                level: _owed_rank(report_fixture, ac5_chronology.CONDITIONS[level], landed=landed)
+                for level in levels
+            }
             allowed_ranks = frozenset(owed.values())
             if len(allowed_ranks) > 1:
                 context = f" for waiting {report_id}" if report_id != row.intake_id else ""
@@ -412,9 +426,14 @@ def check_priority(run, reports, *, chronology=None):
                 failures.append(f"{prefix}: invalid receipt on the public queue page")
                 return None
             observed = {}
+            observed_effective = {}
             for report_id, displayed in page:
                 if report_id in settled:
-                    _, observed[report_id] = obligation(report_id, settled[report_id], phase, displayed)
+                    prior_fixture = settled[report_id]
+                    _, observed[report_id] = obligation(
+                        report_id, prior_fixture, phase, displayed, landed=True,
+                    )
+                    observed_effective[report_id] = prior_fixture.effective_rank
             own_ranks = [rank for report_id, rank in page if valid_intake and report_id == row.intake_id]
             verified_rank = None
             if poll is not None and (own_ranks or poll.current is not None):
@@ -422,26 +441,39 @@ def check_priority(run, reports, *, chronology=None):
                 if (not own_ranks or not valid_intake or not _is_nonempty_stripped_str(row.intake_card_id)
                         or not isinstance(current, (tuple, list)) or len(current) != 4
                         or tuple(current[:2]) != (row.intake_id, row.intake_card_id)
-                        or not _is_nonempty_stripped_str(current[2]) or current[3] is not False):
+                        or current[2] not in _NONACTIONABLE_POLL_BASES or current[3] is not False):
                     failures.append(f"{prefix}: unknown order, earlier poll lacks a matching nonactionable receipt")
+            ranks_owed = frozenset()
             if own_ranks or completed:
                 displayed = own_ranks[0] if len(own_ranks) == 1 else None
-                bound, ranks_owed = obligation(row.intake_id, fixture, phase, displayed)
-                if completed and bound.maximum == 0:
-                    failures.append(f"{prefix}: missing committed condition on the post-pass page")
-                if own_ranks:
-                    observed[row.intake_id] = ranks_owed
-                    # A genuinely higher, persistent source can already establish a
-                    # promotion. A different event of the same kind does not date
-                    # the assigned event to this earlier GET.
-                    if (type(displayed) is int and ranks_owed == {displayed}
-                            and (bound.assigned_proven or bound.minimum > required)):
-                        verified_rank = displayed
-            failures.extend(_grade_page(page, prefix, observed, compared, rank_pairs))
+                if valid_intake:
+                    bound, ranks_owed = obligation(
+                        row.intake_id, fixture, phase, displayed, landed=(poll is None),
+                    )
+                    if completed and bound.maximum == 0:
+                        failures.append(f"{prefix}: missing committed condition on the post-pass page")
+                    if own_ranks:
+                        observed[row.intake_id] = ranks_owed
+                        observed_effective[row.intake_id] = fixture.effective_rank
+                        # A genuinely higher, persistent source can already establish a
+                        # promotion. A different event of the same kind does not date
+                        # the assigned event to this earlier GET.
+                        if (type(displayed) is int and ranks_owed == {displayed}
+                                and (bound.assigned_proven or bound.minimum > required)):
+                            verified_rank = displayed
+                else:
+                    failures.append(f"{prefix}: unknown order, unavailable source chronology")
+            failures.extend(_grade_page(
+                page, prefix, observed, compared, rank_pairs,
+                effective_ranks=observed_effective,
+                credit_comparisons=(poll is None),
+            ))
             if completed:
                 disposition = _disposition(row, visible=bool(own_ranks))
                 if disposition == "overlap":
                     failures.append(f"{prefix}: unknown order, card revision overlapped the post-pass page")
+                elif disposition is None:
+                    failures.append(f"{prefix}: unknown order, missing or invalid post-pass card disposition")
                 elif not own_ranks and not (disposition == "terminal" and earned_rank is not None
                                             and ranks_owed == {earned_rank}):
                     failures.append(f"{prefix}: unknown order, missing post-pass receipt without a verified "
@@ -694,7 +726,10 @@ def main(argv=None):
     print(json.dumps({**details, "ruling": RULE, "statistics": statistics, "failures": failures,
                       "queue_order": queue_order, "approved_host_performance": "unevaluated"},
                      indent=2))
-    return int(bool(failures))
+    return int(
+        bool(failures)
+        or any(s["missing_reads"] > 0 for s in details.get("source_chronology", ()))
+    )
 
 
 if __name__ == "__main__":

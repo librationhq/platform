@@ -363,6 +363,8 @@ class CollectorRoutes(unittest.TestCase):
         self.assertIn(f"expected effective rank 1 for {row.intake_id}, observed 2", failures[0])
 
     def test_lep_lands_before_outage_then_earns_rank_two_on_a_fresh_page(self):
+        # Ruling 264: an LEP card that lands on its deadline owes rank 2 from
+        # its first actionable page onward; landing at rank 3 must fail.
         ordinary, smoke, lep = qualifier.fixtures()[:3]
         sampled = Event()
         original = ac5_collector._operator_landing
@@ -385,7 +387,10 @@ class CollectorRoutes(unittest.TestCase):
         row = run.observations[-1]
         self.assertEqual(dict(zip(row.observed_queue, row.observed_ranks))[row.intake_id], 3)
         self.assertEqual(dict(row.after_pass)[row.intake_id], 2)
-        self.assertEqual(qualifier.check_priority(run, {r.intake_id: r.priority for r in run.observations}), [])
+        failures = qualifier.check_priority(run, {r.intake_id: r.priority for r in run.observations})
+        self.assertEqual(failures, [
+            f"{run.run_id}/{lep.key}: expected effective rank 2 for {row.intake_id}, observed 3",
+        ])
 
     def test_committed_step_overlapping_the_exact_queue_get_leaves_order_unknown(self):
         first = qualifier.fixtures()[:3]
@@ -417,7 +422,16 @@ class CollectorRoutes(unittest.TestCase):
                     yield read
             else:
                 self.assertTrue(ready.wait(3))
-                yield lambda: {r.report_id: self.step_store.get(r.report_id, ("pending", None)) for r in receipts}
+
+                def steps():
+                    return {r.report_id: self.step_store.get(r.report_id, ("pending", None)) for r in receipts}
+
+                def disposition(target):
+                    row = self.rows.get(target.card_id)
+                    if row and row["report_id"] == target.report_id:
+                        return row["report_id"], row["card_id"], row["base"], str(row.revision)
+
+                yield ac5_collector.SourceReader(steps, disposition)
 
         with patch.object(api, "read_queue", side_effect=queue):
             run = ac5_collector.collect_run(self.client, "fictional-overlap", drive,
@@ -691,6 +705,161 @@ class CollectorRoutes(unittest.TestCase):
             )
         self.assertIs(got, sentinel_run)
         mock_collect.assert_called_once()
+
+    def test_source_chronology_cli_exits_nonzero_when_missing_reads_exist(self):
+        import io
+        from contextlib import redirect_stdout
+        base_runs = list(shared_baseline_runs())
+        third = ac5_collector.collect_run(self.client, "fictional-missing-read-cli", self.drive, poll_seconds=0.001)
+        stripped = replace(third.observations[0], landing_evidence=(None, None))
+        mutated = replace(third, observations=(stripped, *third.observations[1:]))
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "missing.json"
+            ac5_collector.write_transcript(path, [*base_runs, mutated])
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = qualifier.main(["--observations", str(path), "--source-chronology"])
+        self.assertEqual(rc, 1)
+        payload = __import__("json").loads(buf.getvalue())
+        self.assertGreater(payload["source_chronology"][-1]["missing_reads"], 0)
+
+    def test_nonactionable_poll_and_sub_effective_rank_never_credit_comparisons(self):
+        ordinary, tripwire, lep = qualifier.fixtures()[:3]
+        refused_lep = next(f for f in qualifier.fixtures()
+                           if f.group == "model_refusal" and f.priority == "lep")
+        run = ac5_collector.collect_run(
+            self.client, "fictional-comparison-bypasses", self.drive,
+            roster=(ordinary, tripwire, lep, refused_lep), poll_seconds=0.001,
+        )
+        r0, r1, r2, r3 = run.observations
+        reports = {r.intake_id: r.priority for r in run.observations}
+
+        # (a) Tripwire shared with ordinary ONLY on a non-actionable received poll,
+        # isolated on actionable landing and later pages -> must NOT credit comparison.
+        poll = qualifier.PollPage(
+            r1.arrival_ns,
+            ((r1.intake_id, 1), (r0.intake_id, 3)),
+            (("pending", None), ("pending", None)),
+            {r0.intake_id: r0.landing_evidence},
+            (r1.intake_id, r1.intake_card_id, "received", False),
+        )
+        isolated_tripwire = replace(
+            r1, polling_pages=(poll,),
+            observed_queue=(r1.intake_id,), observed_ranks=(1,), prior_sources={},
+        )
+        r2_no_t = replace(
+            r2,
+            observed_queue=tuple(k for k in r2.observed_queue if k != r1.intake_id),
+            observed_ranks=tuple(rk for k, rk in zip(r2.observed_queue, r2.observed_ranks) if k != r1.intake_id),
+            prior_sources={k: v for k, v in (r2.prior_sources or {}).items() if k != r1.intake_id},
+            after_pass=tuple((k, rk) for k, rk in r2.after_pass if k != r1.intake_id),
+            after_prior_sources={k: v for k, v in (r2.after_prior_sources or {}).items() if k != r1.intake_id},
+        )
+        r3_no_t = replace(
+            r3,
+            observed_queue=tuple(k for k in r3.observed_queue if k != r1.intake_id),
+            observed_ranks=tuple(rk for k, rk in zip(r3.observed_queue, r3.observed_ranks) if k != r1.intake_id),
+            prior_sources={k: v for k, v in (r3.prior_sources or {}).items() if k != r1.intake_id},
+            after_pass=tuple((k, rk) for k, rk in r3.after_pass if k != r1.intake_id),
+            after_prior_sources={k: v for k, v in (r3.after_prior_sources or {}).items() if k != r1.intake_id},
+        )
+        failures_a = qualifier.check_priority(
+            replace(run, observations=(r0, isolated_tripwire, r2_no_t, r3_no_t), priority=()),
+            reports,
+        )
+        self.assertTrue(
+            any(f"missing priority comparison for {r1.intake_id}" in msg for msg in failures_a),
+            failures_a,
+        )
+
+        # (b) model_refusal LEP (effective_rank=1) shown beside ordinary ONLY at outage
+        # rank 2 on landing, isolated as a singleton at rank 1 on after_pass -> must fail.
+        outage = ("outage", "fictional-early-outage-r3")
+        r3_outage_then_singleton = replace(
+            r3,
+            polling_pages=(),
+            observed_queue=(r1.intake_id, r3.intake_id, r2.intake_id, r0.intake_id),
+            observed_ranks=(1, 2, 2, 3),
+            landing_evidence=(outage, outage),
+            after_pass=((r3.intake_id, 1),),
+            after_prior_sources={},
+        )
+        failures_b = qualifier.check_priority(
+            replace(run, observations=(r0, r1, r2, r3_outage_then_singleton), priority=()),
+            reports,
+        )
+        self.assertTrue(
+            any(f"missing priority comparison for {r3.intake_id}" in msg for msg in failures_b),
+            failures_b,
+        )
+
+    def test_malformed_after_dispositions_unhashable_intake_forged_poll_base_and_bad_json_fail_closed(self):
+        ordinary, tripwire, lep = qualifier.fixtures()[:3]
+        run = ac5_collector.collect_run(
+            self.client, "fictional-p1-3-p2", self.drive,
+            roster=(ordinary, tripwire, lep), poll_seconds=0.001,
+        )
+        r0, r1, r2 = run.observations
+        reports = {r.intake_id: r.priority for r in run.observations}
+
+        # [P1]-3: malformed/missing/wrong-card after_dispositions & whitespace intake_card_id
+        # fail closed even when own_ranks is non-empty on after_pass.
+        for label, mutated_r2 in (
+            ("missing_dispositions", replace(r2, after_dispositions=None)),
+            ("empty_dispositions", replace(r2, after_dispositions=())),
+            ("wrong_card_disposition", replace(r2, after_dispositions=(
+                (r2.intake_id, "wrong-card", "triage_review", "1"),
+                (r2.intake_id, "wrong-card", "triage_review", "1"),
+            ))),
+            ("whitespace_card_id", replace(r2, intake_card_id=" " + r2.intake_card_id)),
+        ):
+            with self.subTest(case=label):
+                failures = qualifier.check_priority(
+                    replace(run, observations=(r0, r1, mutated_r2), priority=()),
+                    reports,
+                )
+                self.assertTrue(
+                    any("missing or invalid post-pass card disposition" in msg for msg in failures),
+                    failures,
+                )
+
+        # [P2]-1: unhashable row.intake_id with after_pass present fails closed without TypeError.
+        bad_intake = replace(r2, intake_id=["unhashable-id"])
+        failures_unhashable = qualifier.check_priority(
+            replace(run, observations=(r0, r1, bad_intake), priority=()),
+            reports,
+        )
+        self.assertTrue(failures_unhashable)
+
+        # [P2]-2: forged actionable base in poll.current[2] fails closed.
+        for forged_base in ("triage_review", "triaged", "closed_not_campus", "bogus_base"):
+            with self.subTest(forged_base=forged_base):
+                bad_poll = qualifier.PollPage(
+                    r2.arrival_ns,
+                    ((r2.intake_id, 3),),
+                    (("pending", None), ("pending", None)),
+                    {},
+                    (r2.intake_id, r2.intake_card_id, forged_base, False),
+                )
+                failures_poll = qualifier.check_priority(
+                    replace(run, observations=(r0, r1, replace(r2, polling_pages=(bad_poll,))), priority=()),
+                    reports,
+                )
+                self.assertTrue(
+                    any("earlier poll lacks a matching nonactionable receipt" in msg for msg in failures_poll),
+                    failures_poll,
+                )
+
+        # [P2]-3: truncated/malformed HTTP 200 JSON in _sample_page does not raise JSONDecodeError.
+        fake_response = MagicMock(is_success=True)
+        fake_response.json.side_effect = __import__("json").JSONDecodeError("truncated", "{", 1)
+        fake_client = MagicMock()
+        fake_client.get.return_value = fake_response
+        _at, rows, page, _ev, _prior = ac5_collector._sample_page(
+            fake_client, [ac5_collector.Receipt("c-1", "r-1")], ac5_collector._unavailable_evidence,
+        )
+        self.assertEqual(rows, [])
+        self.assertIsNone(page)
 
 
 _BASELINE_CAMPAIGN_PAIR = None
