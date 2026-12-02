@@ -4,13 +4,14 @@ import { readdirSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { constants as osConstants, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'vite'
 import axe from 'axe-core'
 
 // Only messages constructed from these driver-owned categories reach the member reporter.
-class BrowserDiagnostic extends Error {}
+export class BrowserDiagnostic extends Error {}
 
 class PageAuditError extends Error {
   constructor(name, pageIndex, width, cause) {
@@ -110,20 +111,42 @@ function startupClass(stderr) {
 // Its private CDP pipe also sets the exact CSS viewport without an iframe.
 function chromiumPipe(child, onEvent) {
   const pending = new Map()
+  const decoder = new StringDecoder('utf8')
   let input = ''
   let stderr = ''
   let sequence = 0
   let lastMethod = 'launch'
   let answered = false
   let pipeClosed = false
+  let decoderFlushed = false
+  let pipeCloseTimer
   let failure
+  const hasActivePending = () => [...pending.values()].some(call => call.method !== 'Browser.close')
   function stop(error) {
     failure ??= error
+    clearTimeout(pipeCloseTimer)
+    pipeCloseTimer = undefined
     for (const { reject, timer } of pending.values()) {
       clearTimeout(timer)
       reject(failure)
     }
     pending.clear()
+  }
+  function schedulePipeClosureFailure() {
+    if (failure || pipeCloseTimer) return
+    if (!input.length && !hasActivePending()) return
+    // Give Node a brief window to deliver child stderr and exit status first,
+    // without waiting 20s if the browser closed fd 4 while staying alive.
+    pipeCloseTimer = setTimeout(() => {
+      pipeCloseTimer = undefined
+      if (failure) return
+      if (input.length) {
+        stop(new BrowserDiagnostic('Chromium returned an unreadable DevTools message.'))
+      } else if (hasActivePending()) {
+        stop(new BrowserDiagnostic(`Chromium did not answer ${lastMethod} (DevTools pipe closed before the process exited).`))
+      }
+    }, 150)
+    pipeCloseTimer.unref()
   }
   child.stderr.setEncoding('utf8').on('data', chunk => {
     stderr = (stderr + chunk).slice(-8192)
@@ -133,47 +156,76 @@ function chromiumPipe(child, onEvent) {
     stop(new BrowserDiagnostic(`Chromium could not launch (${code}).`))
   })
   // A pipe may close before Node delivers the child's stderr and status.
-  // Report the result on child close, after its stdio streams have drained.
-  const notePipeClosure = () => { pipeClosed = true }
+  // Report the result on child close when the process exits, or fail fast if it stays up.
+  const notePipeClosure = () => {
+    pipeClosed = true
+    schedulePipeClosureFailure()
+  }
+  const noteReplyPipeEnd = () => {
+    pipeClosed = true
+    if (!decoderFlushed) {
+      decoderFlushed = true
+      input += decoder.end()
+    }
+    schedulePipeClosureFailure()
+  }
   child.stdio[3].on('error', notePipeClosure)
   child.stdio[4].on('error', notePipeClosure)
-  child.stdio[4].once('close', notePipeClosure)
+  child.stdio[4].once('end', noteReplyPipeEnd)
+  child.stdio[4].once('close', noteReplyPipeEnd)
   child.once('close', (code, signal) => {
     const status = signal ? `signal ${signal}` : `exit ${code}`
     const phase = answered ? 'audit' : 'startup'
     const category = answered ? 'DevTools connection closed' : startupClass(stderr)
     stop(new BrowserDiagnostic(`Chromium ${phase} failed at ${lastMethod} (${status}): ${category}.`))
   })
-  child.stdio[4].setEncoding('utf8')
   child.stdio[4].on('data', (chunk) => {
     if (failure) return
-    input += chunk
-    let end
-    while ((end = input.indexOf('\0')) !== -1) {
-      let message
-      try {
-        message = JSON.parse(input.slice(0, end))
-      } catch {
-        stop(new BrowserDiagnostic('Chromium returned an unreadable DevTools message.'))
-        return
+    try {
+      input += decoder.write(chunk)
+      let end
+      while ((end = input.indexOf('\0')) !== -1) {
+        const message = JSON.parse(input.slice(0, end))
+        input = input.slice(end + 1)
+        if (typeof message !== 'object' || message === null || Array.isArray(message)) {
+          stop(new BrowserDiagnostic('Chromium returned an unreadable DevTools message.'))
+          return
+        }
+        const { id, method, error, result } = message
+        if (id === undefined) {
+          if (typeof method !== 'string' || !method) {
+            stop(new BrowserDiagnostic('Chromium returned an unreadable DevTools message.'))
+            return
+          }
+          onEvent?.(message)
+          continue
+        }
+        if (!Number.isInteger(id)) {
+          stop(new BrowserDiagnostic('Chromium returned an unreadable DevTools message.'))
+          return
+        }
+        const call = pending.get(id)
+        if (!call) continue
+        if (error === undefined && (typeof result !== 'object' || result === null || Array.isArray(result))) {
+          stop(new BrowserDiagnostic('Chromium returned an unreadable DevTools message.'))
+          return
+        }
+        answered = true
+        pending.delete(id)
+        clearTimeout(call.timer)
+        if (error !== undefined) {
+          if (typeof error === 'object' && error !== null && !Array.isArray(error)
+              && typeof error.message === 'string') {
+            call.reject(new Error(error.message || 'DevTools command failed.'))
+          } else {
+            call.reject(new BrowserDiagnostic('DevTools command failed.'))
+          }
+        } else {
+          call.resolve(result)
+        }
       }
-      input = input.slice(end + 1)
-      if (typeof message !== 'object' || message === null || Array.isArray(message)) {
-        stop(new BrowserDiagnostic('Chromium returned an unreadable DevTools message.'))
-        return
-      }
-      const { id, error, result } = message
-      if (id === undefined) {
-        onEvent?.(message)
-        continue
-      }
-      const call = pending.get(id)
-      if (!call) continue
-      answered = true
-      pending.delete(id)
-      clearTimeout(call.timer)
-      if (error) call.reject(new Error(error.message))
-      else call.resolve(result)
+    } catch {
+      stop(new BrowserDiagnostic('Chromium returned an unreadable DevTools message.'))
     }
   })
   return (method, params, sessionId) => new Promise((resolve, reject) => {
@@ -190,7 +242,8 @@ function chromiumPipe(child, onEvent) {
       reject(new BrowserDiagnostic(`Chromium did not answer ${method}${category}.`))
     }, 20000)
     if (method === 'Browser.close') timer.unref()
-    pending.set(id, { resolve, reject, timer })
+    pending.set(id, { method, resolve, reject, timer })
+    if (pipeClosed && method !== 'Browser.close') schedulePipeClosureFailure()
     child.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0')
   })
 }
@@ -264,8 +317,16 @@ async function withChromium(command, audit) {
     }
     const send = chromiumPipe(child, onEvent)
     shutdown = () => closeChromium(child, closed, send)
-    const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
-    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
+    const created = await send('Target.createTarget', { url: 'about:blank' })
+    if (typeof created.targetId !== 'string' || !created.targetId) {
+      throw new BrowserDiagnostic('Chromium first reply did not identify a target.')
+    }
+    const targetId = created.targetId
+    const attached = await send('Target.attachToTarget', { targetId, flatten: true })
+    if (typeof attached.sessionId !== 'string' || !attached.sessionId) {
+      throw new BrowserDiagnostic('Chromium did not identify a target session.')
+    }
+    const sessionId = attached.sessionId
     const session = (method, params) => send(method, params, sessionId)
     await session('Network.enable')
     await session('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] })
@@ -318,6 +379,9 @@ async function readDocumentBytes(session, network, { frameId, loaderId, url }) {
     }
   }
   const resource = await session('Page.getResourceContent', { frameId, url })
+  if (typeof resource.content !== 'string') {
+    throw new BrowserDiagnostic('Chromium did not return document content.')
+  }
   return Buffer.from(resource.content, resource.base64Encoded ? 'base64' : 'utf8')
 }
 
@@ -331,7 +395,7 @@ async function loadAuditPage(session, file, html, width, dark) {
   })
   const url = pathToFileURL(file).href
   const { errorText, frameId, loaderId } = await session('Page.navigate', { url })
-  if (errorText) throw new Error(errorText)
+  if (errorText) throw new Error(typeof errorText === 'string' ? errorText : 'Navigation failed.')
   await pollPage(session, `location.href === ${JSON.stringify(url)} && document.readyState === "complete"`)
   return { frameId, loaderId, url }
 }
@@ -339,8 +403,9 @@ async function loadAuditPage(session, file, html, width, dark) {
 async function pollPage(session, expression) {
   const deadline = Date.now() + 25000
   while (Date.now() < deadline) {
-    const { result } = await session('Runtime.evaluate', { expression, returnByValue: true })
-    if (result.value) return result.value
+    const evaluated = await session('Runtime.evaluate', { expression, returnByValue: true })
+    const value = evaluated.result && typeof evaluated.result === 'object' ? evaluated.result.value : undefined
+    if (value) return value
     await delay(50)
   }
   throw new BrowserDiagnostic('Chromium did not return a completed accessibility audit.')
@@ -350,6 +415,9 @@ export async function runChromium(command, html, width, dark = false) {
   return withChromium(command, async (directory, session) => {
     await loadAuditPage(session, join(directory, 'spa.html'), html, width, dark)
     const output = await pollPage(session, 'document.querySelector("#browser-audit")?.textContent')
+    if (typeof output !== 'string') {
+      throw new BrowserDiagnostic('Chromium returned an unreadable audit result.')
+    }
     return JSON.parse(decodeURIComponent(output))
   })
 }
@@ -399,12 +467,12 @@ async function auditServer(pages, reportRules) {
     }
     return { unavailable: reportRules ? 'Chromium unavailable.' : browser.error }
   }
-  const { code } = await bundleFixture('./a11y.server.fixture.ts')
   const rows = []
   const names = Object.keys(pages)
   await withChromium(browser.command, async (directory, session, network) => {
-    // Install the bundled tester once for this session's isolated world. Each
-    // navigation still creates a fresh document and runs its own complete audit.
+    // Bundle and install the isolated tester only after Chromium attaches a
+    // target session so startup/pipe failures fail fast without Vite work.
+    const { code } = await bundleFixture('./a11y.server.fixture.ts')
     const worldName = 'libration-fixture-audit'
     await session('Page.enable')
     await session('Page.addScriptToEvaluateOnNewDocument', { source: code, worldName })
@@ -417,14 +485,21 @@ async function auditServer(pages, reportRules) {
           const bytes = await readDocumentBytes(session, network, navigated)
           const sha256 = createHash('sha256').update(bytes).digest('hex')
           const { executionContextId } = await session('Page.createIsolatedWorld', { frameId: navigated.frameId, worldName })
-          const { result, exceptionDetails } = await session('Runtime.evaluate', {
+          const evaluated = await session('Runtime.evaluate', {
             expression: `window.auditServerPage(${JSON.stringify(name)}, ${width})`,
             contextId: executionContextId, returnByValue: true, awaitPromise: true,
           })
+          const { result, exceptionDetails } = evaluated
           if (exceptionDetails) {
-            throw new Error(exceptionDetails.exception?.description?.split('\n')[0] ?? 'Unknown renderer error.')
+            const description = exceptionDetails?.exception?.description
+            const detail = typeof description === 'string' && description
+              ? description.split('\n')[0]
+              : 'Unknown renderer error.'
+            throw new Error(detail)
           }
-          if (!result.value) throw new BrowserDiagnostic('Chromium returned no audit result.')
+          if (!result || typeof result !== 'object' || !result.value || typeof result.value !== 'object') {
+            throw new BrowserDiagnostic('Chromium returned no audit result.')
+          }
           if (result.value.auditFailure) throw rendererFailure(result.value, reportRules)
           if (result.value.surface !== name || result.value.width !== width) {
             throw new BrowserDiagnostic('The server page census returned an unexpected page or width.')

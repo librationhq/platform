@@ -35,8 +35,8 @@ ASK_TOKEN = "a" * record_requests.TOKEN_LENGTH
 ISSUER = "https://campus-login.example.edu"
 
 
-# Named responses from the 31-state fixture qualified on the original member audit,
-# plus the four `/ask` member-door routes added in #948.
+# Named responses from the 32 receipt/notice/email states (including
+# dispatch_expired) plus the 8 `/ask` member-door states (40 pages / 80 audits).
 KNOWN_MEMBER_PAGES = {
     "receipt status", "receipt contest empty", "receipt contest accepted", "receipt with two contests",
     "receipt unrouted", "receipt routed", "receipt done", "receipt closed_verified",
@@ -44,7 +44,8 @@ KNOWN_MEMBER_PAGES = {
     "receipt returned", "receipt missing place", "receipt refused", "receipt unavailable",
     "unanchored appeal receipt", "receipt emergency contest admitted", "receipt emergency contest queued",
     "report API appeal refusal", "notice active", "notice expired", "notice state notice_resolved",
-    "notice state expired", "notice state withdrawn", "notice state rejected", "notice state unknown",
+    "notice state expired", "notice state withdrawn", "notice state rejected",
+    "notice state dispatch_expired", "notice state unknown",
     "notice reply form", "notice reply recorded", "email opt-out confirmation", "email opt-out recorded",
     "ask form", "ask empty refusal", "ask filed", "ask emergency filed",
     "ask status waiting", "ask refused", "ask report empty refusal", "ask report sent",
@@ -162,6 +163,8 @@ createReadStream(null, { fd: 3, encoding: "utf8" }).on("data", chunk => {
     const { id, method, params } = JSON.parse(input.slice(0, end));
     input = input.slice(end + 1);
     let result = {};
+    if (method === "Target.createTarget") result = { targetId: "fictional-target" };
+    if (method === "Target.attachToTarget") result = { sessionId: "fictional-session" };
     if (method === "Page.getResourceContent") result = { content: "<title>Fictional page</title>" };
     if (method === "Runtime.evaluate") {
       result = params.expression.startsWith("window.auditServerPage")
@@ -592,8 +595,9 @@ class ServerAccessibilityPages(unittest.TestCase):
         self.collect()
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node is required to run the accessibility audit")
-        # 62 real document audits share a browser. Leave room for them on the
-        # two-core hosted fast runner, while bounding both the process and CDP calls.
+        # 80 real document audits (40 pages at two widths) share a browser. Leave
+        # room for them on the two-core hosted fast runner, while bounding both
+        # the process and CDP calls.
         try:
             run = subprocess.run(
                 [node, "src/a11y.chromium.mjs", "--server", "--member-report"],
