@@ -83,9 +83,12 @@ PW = "meridian-sandbox"
 #: FIXTURE: how many minutes beyond the clock the older card was made
 OLDER_BY = 8
 #: the beats after her page confirms within which a young card reaches its
-#: first contact (two on main: discovery, then the seam); one more is given
-#: so a cure that re-enters the ladder a beat later is not refused for it
-LADDER_BEATS = 3
+#: first contact: discovery, then the seam (on main, and on either cure,
+#: which leave a young card's road as it is)
+YOUNG_BEATS = 2
+#: the beats given her older card: one more than a young card's, so a cure
+#: that brings it back to the ladder a beat later is not refused for that
+LADDER_BEATS = YOUNG_BEATS + 1
 
 
 def _calm(tag):
@@ -280,9 +283,9 @@ class OlderCardKeepsTheAutomaticAttempt(unittest.TestCase):
         self.assertEqual(rendered.status_code, 200, rendered.text)
         self.assertTrue(rendered.json()["sealed"], rendered.text)
 
-    def _drive(self, cases):
+    def _drive(self, cases, beats):
         """`cases`: {name: (older, her page confirms)}. Every card engaged;
-        ONE beat; the pages that confirm, confirm; then up to `LADDER_BEATS`
+        ONE beat; the pages that confirm, confirm; then up to `beats`
         beats, all cards in the same beats. Returns {name: outcome}: for a
         card whose page confirmed, its outcome read after the first beat at
         which the seam had been asked for it (else after the last beat); for
@@ -300,7 +303,7 @@ class OlderCardKeepsTheAutomaticAttempt(unittest.TestCase):
             if confirms:
                 self._confirms(report)
         seen = {}
-        for _ in range(LADDER_BEATS):
+        for _ in range(beats):
             self._beat()
             for name, ((_, card), confirms) in engaged.items():
                 if confirms and name not in seen:
@@ -315,16 +318,19 @@ class OlderCardKeepsTheAutomaticAttempt(unittest.TestCase):
 
     # ── the control: passes on main ──────────────────────────────────────
     def test_a_young_card_her_alarm_engages_is_tried_automatically_once_her_page_confirms(self):
-        """F-2, F-3, F-4. Two young cards, each a calm report her alarm
-        engages, in the same beats: one whose page confirms after the first
-        beat reaches the automatic ladder and its seam is asked once, for
-        the first ratified contact; one whose page never confirms is asked
-        nothing and stays engaged. Green on main."""
+        """F-2, F-3, F-4. Three young cards, each a calm report her alarm
+        engages, in the same beats: two whose pages confirm after the first
+        beat each reach the automatic ladder within `YOUNG_BEATS` beats, and
+        the seam is asked once for each, for the first ratified contact;
+        one whose page never confirms is asked nothing and stays engaged.
+        Green on main."""
         got = self._drive({"confirmed": (False, True),
-                           "never_confirmed": (False, False)})
-        self.assertEqual(got["confirmed"], self._on_the_ladder(),
-                         "a young card her alarm engaged and her page "
-                         "confirmed was not tried automatically")
+                           "confirmed_too": (False, True),
+                           "never_confirmed": (False, False)}, YOUNG_BEATS)
+        for name in ("confirmed", "confirmed_too"):
+            self.assertEqual(got[name], self._on_the_ladder(),
+                             f"a young card her alarm engaged and her page "
+                             f"confirmed ({name}) was not tried automatically")
         never = got["never_confirmed"]
         self.assertEqual((never["overlay"], never["attempts"], never["asked"]),
                          ("engaged", [], []),
@@ -347,7 +353,8 @@ class OlderCardKeepsTheAutomaticAttempt(unittest.TestCase):
         EXPECTED_FAILURE_PATH: packages/spine/triage/handoff.py
         EXPECTED_FAILURE_PATH: packages/spine/triage/release.py
         """
-        got = self._drive({"older": (True, True), "young": (False, True)})
+        got = self._drive({"older": (True, True), "young": (False, True)},
+                          LADDER_BEATS)
         self.assertEqual(got["young"], self._on_the_ladder(),
                          "fixture: the young card in the same beats was not "
                          "tried automatically")
