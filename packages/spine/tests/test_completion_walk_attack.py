@@ -43,12 +43,7 @@ class TheCureAttackedRoundThree(unittest.TestCase):
         self.assertTrue(state.startswith("FAILED"),
                         f"step {step} printed {state!r}: {said}")
 
-    @unittest.expectedFailure
     def test_R1_a_refused_page_that_carries_her_status(self):
-        """EXPECTED_FAILURE: #812, the walk holds in its own words what a refused page may show, so a refusal that carries her report's status fails step R1.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_completion_walk.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/walk_case.py
-        """
         self.assertIn("R1", _APPLIED3, "the break did not reach the door")
         self.assertRed("R1", "a stranger reads her report's status on the "
                        "refused page; the walk compares each refusal only "
