@@ -979,21 +979,23 @@ def _routine_literal_value(literal: str) -> str:
 
 
 # Characters browsers and JSX ignore or hide inside words (zero-width spaces,
-# joiners, soft hyphens, BOM, bidi controls, and Hangul fillers).
+# joiners, soft hyphens, BOM, bidi controls, Braille blank, and Hangul fillers).
 _INVISIBLE_WORDING = frozenset(
     "\u00ad\u034f\u061c\u115f\u1160\u180e"
     "\u200b\u200c\u200d\u200e\u200f"
     "\u2060\u2061\u2062\u2063\u2064"
-    "\u3164\ufeff\uffa0"
+    "\u2800\u3164\ufeff\uffa0"
 )
 _QUOTE_FOLD = str.maketrans({
     "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"',
-    "\u2014": "-", "\u2013": "-", "\u2212": "-",
+    "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-",
+    "\u2014": "-", "\u2015": "-", "\u2212": "-",
 })
 
 
 def _is_invisible_wording_char(ch: str) -> bool:
-    return ch in _INVISIBLE_WORDING or unicodedata.category(ch) == "Cf"
+    cat = unicodedata.category(ch)
+    return ch in _INVISIBLE_WORDING or cat == "Cf" or (cat == "Cc" and not ch.isspace())
 
 
 def _is_boundary_char(ch: str) -> bool:
@@ -1016,11 +1018,12 @@ def _held_keys(text: str) -> set[str]:
     """Canonical wording keys for held/seated comparison.
 
     Decodes HTML entities (e.g. `&#32;`, `&nbsp;`, `&#x200b;`, `&hellip;`,
-    `&#45;`), folds curly quotes and dash variants, collapses Unicode
-    whitespace (including NBSP), and normalizes invisible/format characters so
-    zero-width characters cannot disguise held wording inside or between words.
+    `&#45;`), folds NFKC compatibility forms (including fullwidth letters),
+    curly quotes and dash variants, collapses Unicode whitespace (including
+    NBSP), and normalizes invisible/format/control characters so zero-width or
+    control characters cannot disguise held wording inside or between words.
     """
-    decoded = html.unescape(text).translate(_QUOTE_FOLD)
+    decoded = unicodedata.normalize("NFKC", html.unescape(text)).translate(_QUOTE_FOLD)
     stripped = "".join(ch for ch in decoded if not _is_invisible_wording_char(ch))
     spaced = "".join(" " if _is_invisible_wording_char(ch) else ch for ch in decoded)
     return {flat(stripped).casefold(), flat(spaced).casefold()}
@@ -1036,6 +1039,22 @@ _JS_LITERAL = re.compile(
     r"|`(?P<bt>(?:[^`\\]|\\.)*)`"
 )
 _SIGNIN_SECTION = re.compile(r'<section className="card signin"[^>]*>.*?</section>', re.S)
+_SHELL_COMPONENT = re.compile(
+    r"(?:^|\n)\s*(?:export\s+(?:default\s+)?)?"
+    r"(?:function\s+(?:SignIn|FreezeSwitch|ThisSeat|ConsoleShell|SessionRead)\b"
+    r"|(?:const|let|var)\s+(?:SignIn|FreezeSwitch|ThisSeat|ConsoleShell|SessionRead)\b(?:\s*:\s*[^=\n]+)?\s*=)"
+)
+_SIGNIN_DEF = re.compile(
+    r"(?:^|\n)\s*(?:export\s+(?:default\s+)?)?"
+    r"(?:function\s+SignIn\b|(?:const|let|var)\s+SignIn\b(?:\s*:\s*[^=\n]+)?\s*=)"
+)
+_NEXT_TOP_DECL = re.compile(
+    r"\n(?:export\s+(?:default\s+)?)?(?:function|const|let|var|type|interface|class)\s+"
+)
+_LATE_COMPONENT = re.compile(
+    r"(?:^|\n)\s*(?:export\s+(?:default\s+)?)?"
+    r"(?:function\s+LateDisposition\b|(?:const|let|var)\s+LateDisposition\b(?:\s*:\s*[^=\n]+)?\s*=)"
+)
 
 
 def _clean_phrase(text: str) -> str:
@@ -1053,8 +1072,17 @@ def _split_sentences(text: str) -> list[str]:
     return out
 
 
+def _word_norm(text: str) -> str:
+    """Fold NFKC compatibility forms and collapse non-alphanumeric separators
+    (hyphens, double-dashes, commas, whitespace) into single spaces while
+    preserving combining marks (category M*)."""
+    decoded = unicodedata.normalize("NFKC", html.unescape(text)).translate(_QUOTE_FOLD)
+    no_invis = "".join(ch for ch in decoded if not _is_invisible_wording_char(ch))
+    return flat("".join(" " if _is_boundary_char(ch) else ch for ch in no_invis)).casefold()
+
+
 def _compact_wording(text: str) -> str:
-    decoded = html.unescape(text).translate(_QUOTE_FOLD)
+    decoded = unicodedata.normalize("NFKC", html.unescape(text)).translate(_QUOTE_FOLD)
     stripped = "".join(ch for ch in decoded if not _is_invisible_wording_char(ch))
     return "".join(ch for ch in stripped if ch.isalnum()).casefold()
 
@@ -1216,6 +1244,10 @@ def routine_docket_view(name: str, text: str) -> str:
     """
     if name not in (SHELL, "LateDisposition.tsx"):
         return text
+    # Strip comments before locating components, sections, or released slots so
+    # comments mentioning `function SignIn` or `<section ...>` can neither crash
+    # nor unscope component bounds.
+    text = _COMMENTS.sub(" ", text)
     # The release applies to routine copy. A label cannot claim a seated
     # sentence or a still-held docket entry even when it occupies a routine
     # position. This comparison happens before substituting the position.
@@ -1225,6 +1257,8 @@ def routine_docket_view(name: str, text: str) -> str:
             registered.add(entry)
     held: set[str] = set()
     held_multi: set[str] = set()
+    held_norm: set[str] = set()
+    held_norm_multi: set[str] = set()
     held_compact: set[str] = set()
     held_compact_multi: set[str] = set()
     for entry in registered:
@@ -1239,6 +1273,11 @@ def routine_docket_view(name: str, text: str) -> str:
                 if len(re.findall(r"[A-Za-z]+", stripped_key)) >= 2:
                     held_multi.add(stripped_key)
                     is_multi = True
+            norm = _word_norm(words)
+            if norm:
+                held_norm.add(norm)
+                if len(norm.split()) >= 2:
+                    held_norm_multi.add(norm)
             compact = _compact_wording(words)
             if compact:
                 held_compact.add(compact)
@@ -1268,6 +1307,13 @@ def routine_docket_view(name: str, text: str) -> str:
                         if _is_boundary_char(before) and _is_boundary_char(after):
                             return True
                         idx = key.find(phrase, idx + 1)
+            norm = _word_norm(cand)
+            if norm and norm not in allow_live:
+                if norm in held_norm:
+                    return True
+                padded = f" {norm} "
+                if any(f" {phrase} " in padded for phrase in held_norm_multi):
+                    return True
             if _has_invisible_wording_char(cand):
                 compact = _compact_wording(cand)
                 if compact in held_compact or any(phrase in compact for phrase in held_compact_multi):
@@ -1323,18 +1369,25 @@ def routine_docket_view(name: str, text: str) -> str:
         # Scope all SignIn card slots (S03, S05–S10, S23–S25) strictly to the
         # SignIn `<section className="card signin">...</section>` span so a
         # released slot pattern can never be transplanted into ThisSeat or
-        # FreezeSwitch. Synthetic button-only test snippets fall back to `text`.
+        # FreezeSwitch. Multi-component / full-shell modules fail closed when
+        # `SignIn` or its section count drifts; only single-fragment synthetic
+        # button snippets run against `text`.
         sections = list(_SIGNIN_SECTION.finditer(text))
-        full_shell = bool(re.search(r"\bfunction\s+SignIn\b", text))
+        signin_defs = list(_SIGNIN_DEF.finditer(text))
+        full_shell = bool(_SHELL_COMPONENT.search(text) or re.search(r"(?:^|\n)\s*export\s+", text))
+        if len(sections) > 1:
+            raise AssertionError(f"{SHELL}: expected at most 1 SignIn card section, found {len(sections)}")
         if full_shell:
             if len(sections) != 1:
                 raise AssertionError(f"{SHELL}: expected 1 SignIn card section, found {len(sections)}")
-            signin_def = re.search(r"\bfunction\s+SignIn\b", text)
-            next_def = re.search(r"\n(?:export\s+)?function\s+", text[signin_def.end():])
-            signin_end = signin_def.end() + next_def.start() if next_def else len(text)
+            if len(signin_defs) != 1:
+                raise AssertionError(f"{SHELL}: expected 1 SignIn component definition, found {len(signin_defs)}")
+            signin_def = signin_defs[0]
+            next_def = _NEXT_TOP_DECL.search(text, signin_def.end())
+            signin_end = next_def.start() if next_def else len(text)
             if not (signin_def.start() <= sections[0].start() and sections[0].end() <= signin_end):
-                raise AssertionError(f"{SHELL}: SignIn card section moved outside function SignIn")
-        scoped = sections[0] if len(sections) == 1 else None
+                raise AssertionError(f"{SHELL}: SignIn card section moved outside SignIn")
+        scoped = sections[0] if sections else None
         card = scoped.group(0) if scoped else text
 
         def signin_slot(pattern: str, value: str, **kwargs) -> None:
@@ -1375,9 +1428,20 @@ def routine_docket_view(name: str, text: str) -> str:
         for following in ("session.at", "read.error"):
             slot(r'<p className="escrefused" role="status"><b>(?P<slot>[^<>{}]+)</b> — \{'
                  + re.escape(following), "routine read prefix")
-        # L92/93 name these two regions. All the obligations inside remain.
-        slot(r'<section className="holds" aria-label="(?P<slot>[^"{}<>]+)"',
-             "routine disposition region", expected=2)
+        # L92/93 name these two regions. Anchor each to its own branch in the
+        # full component so dropping one `aria-label` cannot free a quota for
+        # an extra `<section className="holds" aria-label="...">` elsewhere.
+        full_late = bool(_LATE_COMPONENT.search(text) or re.search(r"(?:^|\n)\s*export\s+", text))
+        if full_late:
+            slot(r'<section className="holds" aria-label="(?P<slot>[^"{}<>]+)">'
+                 r'\s*<p className="escrefused" role="status"><b>routine read prefix</b> — \{session\.at',
+                 "routine disposition region", expected=1)
+            slot(r'<section className="holds" aria-label="(?P<slot>[^"{}<>]+)">'
+                 r'\s*\{read\.error\s*&&\s*<p className="escrefused" role="status"><b>routine read prefix</b> — \{read\.error',
+                 "routine disposition region", expected=1)
+        else:
+            slot(r'<section className="holds" aria-label="(?P<slot>[^"{}<>]+)"',
+                 "routine disposition region", expected=1)
         for collection in ("audiences", "work_orders"):
             slot(r'<h3>(?P<slot>[^<>{}]+)</h3>\s*\{data\.' + collection + r'\.length',
                  f"routine {collection} heading")
@@ -1923,6 +1987,33 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
              "SANDBOX."),
             ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
              "not yet - no human has signed this notice"),
+            # Round-4 hardening: Cc controls in JS literals, Braille blank,
+            # Unicode dashes (U+2010..U+2012, U+2015), double-dash, hyphenated
+            # words, internal commas, and NFKC fullwidth letters.
+            (SHELL, "<button type=\"submit\">{{state === 'sending' ? 'Opening…' : '{}'}}</button>",
+             r"Hold to stop every\x00send"),
+            (SHELL, "<button type=\"submit\">{{state === 'sending' ? 'Opening…' : '{}'}}</button>",
+             r"Ho\x01ld to stop every\x7fsend"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Hold\u2800to\u2800stop\u2800every\u2800send"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Ho\u2800ld to stop every send"),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "not yet \u2010 no human has signed this notice"),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "not yet \u2011 no human has signed this notice"),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "not yet \u2012 no human has signed this notice"),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "not yet \u2015 no human has signed this notice"),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "not yet -- no human has signed this notice"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Hold-to-stop-every-send"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "Hold, to stop, every send"),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "\uff28\uff4f\uff4c\uff44 to stop every send"),
         )
         for name, element, words in examples:
             with self.subTest(surface=name, words=words), self.assertRaisesRegex(AssertionError, "wording"):
@@ -2124,8 +2215,12 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
     def test_a_duplicated_released_slot_cannot_smuggle_prose_into_another_region(self):
         """A released slot pattern may only match its own slot count inside
         SignIn; transplanting a SignIn `<label htmlFor="op-handle">` into
-        ThisSeat (even while tweaking SignIn's own label) must fail."""
+        ThisSeat (even while tweaking SignIn's own label) must fail. Locates
+        S06 strictly by JSX slot regex, never by its released spelling."""
         shell_src = source(SHELL)
+        late_src = source("LateDisposition.tsx")
+        handle_label_re = re.compile(r'<label\s+htmlFor="op-handle"\s*>[^<>{}]+</label>')
+        self.assertEqual(1, len(handle_label_re.findall(shell_src)))
         target = '<span className="k">Sends</span>'
         self.assertGreaterEqual(shell_src.count(target), 2)
         smuggled = shell_src.replace(
@@ -2140,29 +2235,109 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # Even if SignIn's own label is rewritten with trailing whitespace (`>`)
         # to keep global count == 1, the transplanted label stays visible AND
         # the held word `Sends` inside SignIn is refused.
-        transplanted = smuggled.replace(
-            '<label htmlFor="op-handle">Operator handle</label>',
-            '<label htmlFor="op-handle" >Sends</label>',
+        held_signin, n_held = handle_label_re.subn(
+            '<label htmlFor="op-handle" >Sends</label>', shell_src, count=1,
+        )
+        self.assertEqual(1, n_held)
+        transplanted = held_signin.replace(
+            target,
+            '<label htmlFor="op-handle">Every appeal on this campus has been answered.</label>',
             1,
         )
         with self.assertRaisesRegex(AssertionError, "wording"):
             routine_docket_view(SHELL, transplanted)
-        transplanted_safe_signin = smuggled.replace(
-            '<label htmlFor="op-handle">Operator handle</label>',
-            '<label htmlFor="op-handle" >User ID</label>',
+        safe_signin, n_safe = handle_label_re.subn(
+            '<label htmlFor="op-handle" >User ID</label>', shell_src, count=1,
+        )
+        self.assertEqual(1, n_safe)
+        transplanted_safe_signin = safe_signin.replace(
+            target,
+            '<label htmlFor="op-handle">Every appeal on this campus has been answered.</label>',
             1,
         )
         viewed_safe = routine_docket_view(SHELL, transplanted_safe_signin)
         self.assertIn("Every appeal on this campus has been answered.", human_strings(viewed_safe))
-        # Duplicating a slot inside SignIn itself still fails on count > 1.
-        doubled_inside = shell_src.replace(
-            '<label htmlFor="op-handle">Operator handle</label>',
-            '<label htmlFor="op-handle">Operator handle</label>'
-            '<label htmlFor="op-handle">Extra prose inside sign-in</label>',
+        # Lawful single-line and multiline S06 edits pass cleanly AND duplicating
+        # either renamed S06 inside SignIn still fails on count > 1.
+        allowed = surface_fragments()
+        for renamed in (
+            '<label htmlFor="op-handle">User ID</label>',
+            '<label htmlFor="op-handle">\n  User\n  ID\n</label>',
+        ):
+            lawfully_edited, n_ok = handle_label_re.subn(renamed, shell_src, count=1)
+            self.assertEqual(1, n_ok)
+            unapproved = [
+                s for s in human_strings(routine_docket_view(SHELL, lawfully_edited))
+                if s not in SHELL_DOCKET and s not in allowed.get(SHELL, frozenset())
+            ]
+            self.assertEqual([], unapproved)
+            doubled_inside, n_dup = handle_label_re.subn(
+                lambda m: m.group(0) + '<label htmlFor="op-handle">Extra prose inside sign-in</label>',
+                lawfully_edited,
+                count=1,
+            )
+            self.assertEqual(1, n_dup)
+            with self.assertRaisesRegex(AssertionError, "matched 2 times"):
+                routine_docket_view(SHELL, doubled_inside)
+        # Comments mentioning `function SignIn` or `<section className="card signin">`
+        # must neither crash nor unscope `SignIn`.
+        commented = "// Note about function SignIn and <section className=\"card signin\"></section>\n" + shell_src
+        unapproved_commented = [
+            s for s in human_strings(routine_docket_view(SHELL, commented))
+            if s not in SHELL_DOCKET and s not in allowed.get(SHELL, frozenset())
+        ]
+        self.assertEqual([], unapproved_commented)
+        # Arrow-component `const SignIn = (...) => {` remains strictly scoped,
+        # and adding a second `<section className="card signin">` fails closed
+        # rather than falling back to unscoped full-file `text`.
+        arrow_shell = re.sub(
+            r"\bfunction\s+SignIn\s*\(",
+            "const SignIn = (",
+            shell_src,
+            count=1,
+        )
+        self.assertNotEqual(arrow_shell, shell_src)
+        arrow_smuggled = arrow_shell.replace(
+            target,
+            '<label htmlFor="op-password">Every appeal on this campus has been answered.</label>',
             1,
         )
-        with self.assertRaisesRegex(AssertionError, "matched 2 times"):
-            routine_docket_view(SHELL, doubled_inside)
+        self.assertIn(
+            "Every appeal on this campus has been answered.",
+            human_strings(routine_docket_view(SHELL, arrow_smuggled)),
+        )
+        arrow_with_comment_section = (
+            "// <section className=\"card signin\"></section>\n" + arrow_smuggled
+        )
+        self.assertIn(
+            "Every appeal on this campus has been answered.",
+            human_strings(routine_docket_view(SHELL, arrow_with_comment_section)),
+        )
+        arrow_second_section = arrow_smuggled.replace(
+            target,
+            '<section className="card signin"></section>' + target,
+            1,
+        )
+        with self.assertRaisesRegex(AssertionError, "SignIn card section"):
+            routine_docket_view(SHELL, arrow_second_section)
+        # LateDisposition.tsx: dropping aria-label from the signed-out section
+        # and inserting an extra `<section className="holds" aria-label="...">`
+        # inside the main section must NOT pass via a shared expected=2 quota.
+        signed_out_re = re.compile(
+            r'<section className="holds" aria-label="[^"{}<>]+">(\s*<p className="escrefused" role="status"><b>[^<>{}]+</b> — \{session\.at)'
+        )
+        late_transplanted, n_late = signed_out_re.subn(
+            r'<section className="holds">\1', late_src, count=1,
+        )
+        self.assertEqual(1, n_late)
+        late_transplanted = late_transplanted.replace(
+            "<summary>",
+            '<section className="holds" aria-label="Every appeal on this campus has been answered."></section><summary>',
+            1,
+        )
+        late_scanned = tuple(human_strings(routine_docket_view("LateDisposition.tsx", late_transplanted)))
+        self.assertNotEqual(LATE_DISPOSITION_PENDING, late_scanned)
+        self.assertIn("Every appeal on this campus has been answered.", late_scanned)
 
     def test_the_SCAN_would_SEE_a_sentence_nobody_ratified(self):
         """**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong

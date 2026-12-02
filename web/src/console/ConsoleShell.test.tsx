@@ -1456,7 +1456,7 @@ const LATCH_REFUSAL = 'this deployment requires campus single sign-on, but its i
 /** The retirement, as the server words it (`session.py::_PASSWORD_RETIRED`),
  *  held to the server the same way. */
 const RETIREMENT = 'the sandbox password retired when this campus crossed to its identity provider (T1, founder ruling C3-1c, 2026-08-13). Sign in at /api/console/session/oidc/start — the seat is the same; only the proof of who you are moved.'
-/** The console's own routine status branches (#447 released S09/S10 wording):
+/** The console's own routine status branches (issue 447 released S09/S10 wording):
  *  symbolic expectations keep the tests proving which branch rendered without
  *  pinning released routine copy. */
 const CONSOLE_REFUSAL = Symbol('console-refusal')
@@ -1496,10 +1496,10 @@ function refusals(): [string | null, string | null, number][] {
 }
 
 /** Captured live S09 (401 refusal) and S10 (rejected-fetch generic failure)
- *  strings, read once from the rendered component so every `#1111` test
+ *  strings, read once from the rendered component so every issue 1111 test
  *  asserts exact string equality without hardcoding released prose. */
 let consoleStatus: { refusal: string; error: string } | null = null
-const VISIBLE_LETTER = /[\p{L}]/u
+const VISIBLE_LETTER = /(?!\p{Default_Ignorable_Code_Point})\p{L}/u
 
 async function ensureConsoleStatus(): Promise<{ refusal: string; error: string }> {
   if (consoleStatus) return consoleStatus
@@ -1527,7 +1527,7 @@ async function ensureConsoleStatus(): Promise<{ refusal: string; error: string }
       expect(spoken).toMatch(VISIBLE_LETTER)
       expect(spoken).not.toMatch(/^\s*$/)
       expect(spoken).not.toBe('sign-in refused')
-      expect(spoken).not.toBe('Failed to fetch')
+      expect(spoken).not.toContain('Failed to fetch')
       expect(spoken).not.toContain('[object Object]')
     }
     expect(refusal).not.toBe(error)
@@ -1707,6 +1707,10 @@ describe('issue 1111 — the sign-in says what the server said', () => {
 
   it('expectRefusals distinguishes CONSOLE_REFUSAL from CONSOLE_ERROR and rejects invisible-only or raw details', () => {
     const status = consoleStatus!
+    expect('\u3164').not.toMatch(VISIBLE_LETTER)
+    expect('\u115f').not.toMatch(VISIBLE_LETTER)
+    expect('\uffa0').not.toMatch(VISIBLE_LETTER)
+    expect('a').toMatch(VISIBLE_LETTER)
     expect(() => expectRefusals([['status', '\u3164', 0]], [['status', CONSOLE_ERROR, 0]])).toThrow()
     expect(() => expectRefusals([['status', '\u200b', 0]], [['status', CONSOLE_ERROR, 0]])).toThrow()
     expect(() => expectRefusals([['status', 'Failed to fetch', 0]], [['status', CONSOLE_ERROR, 0]])).toThrow()
