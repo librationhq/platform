@@ -60,7 +60,7 @@ def rootfs(path, kind, leaked_root):
 def stand_ins(helper_mode, helper_uid, leaked_root):
     def execute(*args, **_):
         name = str(args[0])
-        if name == "/usr/bin/mmdebstrap" and len(args) > 2:
+        if recipe.MMDEBSTRAP in args and len(args) > 2:
             rootfs(Path(args[-2]), "workload" if "bash,git" in " ".join(map(str, args)) else "guest", leaked_root)
         elif "mke2fs" in args and "-d" in args:
             if args[:3] != ("/usr/bin/env", "LC_ALL=C.UTF-8", "mke2fs"):

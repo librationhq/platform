@@ -366,29 +366,40 @@ def run(*args, **kwargs):
 
 
 def populate_ext4(archive_path, disk, execute, *options):
-    # libarchive converts UTF-8 PAX paths to the process locale during tar import.
+    # libarchive may normalize a PAX name or link target while converting from UTF-8.
+    # Require the producer's per-member binary marker before importing those bytes.
+    with tarfile.open(archive_path, "r:") as archive:
+        for member in archive:
+            headers = member.pax_headers
+            if any(not headers.get(key, "").isascii() for key in ("path", "linkpath")):
+                checked(headers.get("hdrcharset") == "BINARY" and "hdrcharset" not in archive.pax_headers,
+                        "non-ASCII guest path or link target lacks a per-member binary PAX header")
     execute("/usr/bin/env", "LC_ALL=C.UTF-8", "mke2fs", "-t", "ext4", "-F", "-q",
             *options, "-d", archive_path, disk)
 
 
 def filesystem_preflight(stage, execute=run):
-    """Check that ext4 tar import preserves a UTF-8 guest filename and its metadata."""
-    filename = "ordinary-λ-file"
+    """Prove that byte-distinct guest names keep their own contents and identity."""
+    files = {"caf\u00e9.txt": b"fictional swan\n", "cafe\u0301.txt": b"fictional wren\n"}
     archive_path = stage / "preflight.tar"
-    contents = b"fictional guest filesystem fixture\n"
-    with tarfile.open(archive_path, "w") as archive:
-        member = tarfile.TarInfo(filename)
-        member.uid = member.gid = 1000
-        member.mode = 0o600
-        member.size = len(contents)
-        archive.addfile(member, io.BytesIO(contents))
+    with tarfile.open(archive_path, "w", format=tarfile.PAX_FORMAT) as archive:
+        for name, contents in files.items():
+            member = tarfile.TarInfo(name)
+            member.pax_headers["hdrcharset"] = "BINARY"
+            member.uid = member.gid = 1000
+            member.mode = 0o600
+            member.size = len(contents)
+            archive.addfile(member, io.BytesIO(contents))
     disk = stage / "preflight.raw"
     with disk.open("xb") as file:
         file.truncate(16 * 1024**2)
     populate_ext4(archive_path, disk, execute)
-    info = execute("debugfs", "-R", f"stat /{filename}", disk, text=True, capture_output=True).stdout
-    checked(re.search(r"\bUser:\s+1000\s+Group:\s+1000\b", info) and re.search(r"\bMode:\s+0600\b", info),
-            "builder ext4 tool did not preserve the guest file identity")
+    for name, contents in files.items():
+        info = execute("debugfs", "-R", f"stat /{name}", disk, text=True, capture_output=True).stdout
+        checked(re.search(r"\bUser:\s+1000\s+Group:\s+1000\b", info) and re.search(r"\bMode:\s+0600\b", info),
+                "builder ext4 tool did not preserve the guest file identity")
+        data = execute("debugfs", "-R", f"cat /{name}", disk, capture_output=True).stdout
+        checked(data == contents, "builder ext4 tool changed a guest filename or its contents")
     execute("e2fsck", "-fn", disk)
     archive_path.unlink()
     disk.unlink()
@@ -417,7 +428,9 @@ def build_root(kind, stage, inputs, output, pins, execute):
                         'os.execvp("chroot", ["chroot", *sys.argv[1:]])'])
     customize = shlex.join(["/usr/bin/env", "-i", "HOME=/root", "PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                             "LC_ALL=C", "/bin/sh", transfer + "/build-root.sh", kind, pins["kernel_release"]])
-    execute(MMDEBSTRAP, "--mode=unshare", "--architectures=arm64", "--variant=minbase", "--format=tar",
+    # GNU tar writes the final guest archive. Ask it to label its pathname bytes at the source.
+    prefix = ("/usr/bin/env", "TAR_OPTIONS=--pax-option=hdrcharset:=BINARY") if kind == "guest" else ()
+    execute(*prefix, MMDEBSTRAP, "--mode=unshare", "--architectures=arm64", "--variant=minbase", "--format=tar",
         '--aptopt=Acquire::AllowInsecureRepositories "false"', '--aptopt=APT::Get::AllowUnauthenticated "false"',
         f"--include={include}", f'--customize-hook=mkdir -m 0700 "$1{transfer}"', f"--customize-hook={copy_in}",
         f'--customize-hook={enter} "$1" {customize}', f'--customize-hook=rm -r "$1{transfer}"',
