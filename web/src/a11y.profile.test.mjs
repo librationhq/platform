@@ -9,7 +9,7 @@ import test from 'node:test'
 import axe from 'axe-core'
 import { JSDOM } from 'jsdom'
 import ts from 'typescript'
-import { BrowserDiagnostic, commandDeadlineVariable, runChromium } from './a11y.chromium.mjs'
+import { BrowserDiagnostic, commandDeadlineVariable, findChromium, runChromium, versionDeadlineVariable } from './a11y.chromium.mjs'
 
 // The subprocess answers only the DevTools commands used by runChromium.
 // Its trace distinguishes a second audit from retrying profile removal.
@@ -532,7 +532,9 @@ console.log('Chromium 159.0.0.0')
 `, { mode: 0o700 })
   const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
   const expectedWords = `${commandDeadlineVariable} must be a whole number of milliseconds.\n`
-  for (const bad of ['', '0', '-1', '1.5', '5s', '9007199254740992']) {
+  const maxTimeoutMs = 0x7fffffff
+  const overflowTimeoutMs = 0x80000000
+  for (const bad of ['', '0', '-1', '1.5', '5s', String(overflowTimeoutMs), '9007199254740992']) {
     const run = spawnSync(process.execPath, [driver, '--server'], {
       env: {
         PATH: process.env.PATH,
@@ -549,25 +551,54 @@ console.log('Chromium 159.0.0.0')
     assert.equal(run.stdout, '')
     assert.equal(run.stderr, expectedWords)
   }
-  const member = spawnSync(process.execPath, [driver, '--server', '--member-report'], {
+  for (const bad of ['0', String(overflowTimeoutMs)]) {
+    const member = spawnSync(process.execPath, [driver, '--server', '--member-report'], {
+      env: {
+        PATH: process.env.PATH,
+        TMPDIR: owned,
+        LIBRATION_BROWSER_SHELL: command,
+        [commandDeadlineVariable]: bad,
+      },
+      input: JSON.stringify({ fixture: '<title>Fictional page</title>' }),
+      encoding: 'utf8',
+      timeout: 15000,
+    })
+    assert.ifError(member.error)
+    assert.equal(member.status, 1)
+    assert.equal(member.stderr, '')
+    assert.deepEqual(JSON.parse(member.stdout), {
+      browserErrors: ['Chromium command limit was refused.'],
+      failures: [],
+    })
+  }
+  await assert.rejects(
+    runChromium(command, '<title>Fictional page</title>', 320, false, { commandTimeoutMs: overflowTimeoutMs }),
+    error => error instanceof BrowserDiagnostic && error.message === 'Chromium command limit was refused.',
+  )
+  const badVersion = await findChromium({
+    PATH: process.env.PATH,
+    LIBRATION_BROWSER_SHELL: command,
+    [versionDeadlineVariable]: String(overflowTimeoutMs),
+  })
+  assert.equal(badVersion.error, `${versionDeadlineVariable} must be a whole number of milliseconds.`)
+  assert.deepEqual(badVersion.diagnostics, ['Chromium version check limit was refused.'])
+  await assert.rejects(fs.stat(command + '.asked'), { code: 'ENOENT' })
+
+  const maxAccepted = spawnSync(process.execPath, [driver, '--server', '--member-report'], {
     env: {
       PATH: process.env.PATH,
       TMPDIR: owned,
       LIBRATION_BROWSER_SHELL: command,
-      [commandDeadlineVariable]: '0',
+      [versionDeadlineVariable]: String(maxTimeoutMs),
+      [commandDeadlineVariable]: String(maxTimeoutMs),
     },
     input: JSON.stringify({ fixture: '<title>Fictional page</title>' }),
     encoding: 'utf8',
     timeout: 15000,
   })
-  assert.ifError(member.error)
-  assert.equal(member.status, 1)
-  assert.equal(member.stderr, '')
-  assert.deepEqual(JSON.parse(member.stdout), {
-    browserErrors: ['Chromium command limit was refused.'],
-    failures: [],
-  })
-  await assert.rejects(fs.stat(command + '.asked'), { code: 'ENOENT' })
+  assert.ifError(maxAccepted.error)
+  assert.equal(maxAccepted.stderr, '', '0x7fffffff must not emit TimeoutOverflowWarning on stderr')
+  await fs.stat(command + '.asked')
 })
 
 test('pollPage fails fast on renderer exceptionDetails and honors commandTimeoutMs when load stalls', async t => {
@@ -694,4 +725,89 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
   assert.ok(helperPid !== null, 'helper child should have started')
   assert.equal(helperAlive, false, 'closeChromium must reap stubborn process-group helpers')
   assert.deepEqual(profiles, [], 'driver must remove its temporary profile after reaping helper')
+})
+
+test('probeVersion drainTimer reaps non-detached helper children on exit 0 and exit 3', async t => {
+  const owned = await fs.mkdtemp(join(tmpdir(), 'libration-version-drain-reap-'))
+  t.after(() => fs.rm(owned, { recursive: true, force: true }))
+
+  for (const [label, exitCode, outputLine] of [
+    ['exit-0', 0, 'console.log("Chromium 159.0.0.0")'],
+    ['exit-3', 3, 'process.stderr.write("fictional version error\\n")'],
+  ]) {
+    await t.test(label, async () => {
+      const command = join(owned, `version-helper-${label}`)
+      const helperPidFile = command + '.helper.pid'
+      await fs.writeFile(command, `#!/usr/bin/env node
+const { spawn } = require('node:child_process')
+const { writeFileSync } = require('node:fs')
+const helper = spawn(process.execPath, [
+  '-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)",
+], { stdio: ['ignore', 'inherit', 'inherit'] })
+writeFileSync(${JSON.stringify(helperPidFile)}, String(helper.pid))
+${outputLine}
+process.exit(${exitCode})
+`, { mode: 0o700 })
+
+      let helperPid = null
+      try {
+        const result = await findChromium({
+          PATH: process.env.PATH,
+          LIBRATION_BROWSER_SHELL: command,
+          [versionDeadlineVariable]: '5000',
+        })
+        if (exitCode === 0) {
+          assert.equal(result.command, command)
+          assert.equal(result.version, 'Chromium 159.0.0.0')
+        } else {
+          assert.match(result.error, /exited with status 3/)
+        }
+        const pidText = await fs.readFile(helperPidFile, 'utf8')
+        helperPid = Number(pidText)
+        assert.ok(Number.isInteger(helperPid) && helperPid > 0, 'helper child should have started')
+        // Allow the OS briefly to finish reaping the SIGKILLed non-detached child.
+        const deadline = performance.now() + 1000
+        while (processAlive(helperPid) && performance.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 15))
+        }
+        assert.equal(processAlive(helperPid), false, `probeVersion drainTimer must reap non-detached helper on ${label}`)
+      } finally {
+        if (helperPid !== null && processAlive(helperPid)) {
+          process.kill(helperPid, 'SIGKILL')
+        }
+      }
+    })
+  }
+})
+
+test('CLI main-module guard executes when invoked through a symlinked path', async t => {
+  const owned = await fs.mkdtemp(join(tmpdir(), 'libration-driver-symlink-'))
+  t.after(() => fs.rm(owned, { recursive: true, force: true }))
+  const target = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
+  const link = join(owned, 'driver-link.mjs')
+  await fs.symlink(target, link)
+
+  const usage = spawnSync(process.execPath, [link], {
+    env: { PATH: process.env.PATH, TMPDIR: owned },
+    encoding: 'utf8',
+    timeout: 15000,
+  })
+  assert.ifError(usage.error)
+  assert.equal(usage.status, 2)
+  assert.equal(usage.stdout, '')
+  assert.equal(usage.stderr, 'Usage: a11y.chromium.mjs --server [--member-report]\n')
+
+  const member = spawnSync(process.execPath, [link, '--server', '--member-report'], {
+    env: { PATH: owned, TMPDIR: owned, LIBRATION_REQUIRE_BROWSER: '1' },
+    input: JSON.stringify({ fixture: '<title>Fictional symlink</title>' }),
+    encoding: 'utf8',
+    timeout: 15000,
+  })
+  assert.ifError(member.error)
+  assert.equal(member.status, 1)
+  assert.equal(member.stderr, '')
+  assert.deepEqual(JSON.parse(member.stdout), {
+    browserErrors: ['Chromium unavailable in required mode.'],
+    failures: [],
+  })
 })

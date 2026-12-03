@@ -306,20 +306,22 @@ class BrowserVersionCheck(unittest.TestCase):
         return path
 
     def audit(self, *, browser=None, required=True, member_report=False, limit=COLD_RUNNER_VERSION_DEADLINE_MS,
-              timeout=60):
+              command_limit=None, path=None, cwd=WEB, timeout=60):
         """Run the driver's entry; return (exit status, what it printed for the reader of that mode)."""
-        env = {"PATH": str(self.bin), "TMPDIR": str(self.folder)}
+        env = {"PATH": str(self.bin) if path is None else path, "TMPDIR": str(self.folder)}
         if browser is not None:
             env["LIBRATION_BROWSER_SHELL"] = str(browser)
         if required:
             env["LIBRATION_REQUIRE_BROWSER"] = "1"
         if limit is not None:
             env[VERSION_DEADLINE_VARIABLE] = str(limit)
+        if command_limit is not None:
+            env[COMMAND_DEADLINE_VARIABLE] = str(command_limit)
         try:
             run = subprocess.run(
-                [str(self.bin / "node"), "src/a11y.chromium.mjs", "--server",
+                [str(self.bin / "node"), str(WEB / "src/a11y.chromium.mjs"), "--server",
                  *(["--member-report"] if member_report else [])],
-                cwd=WEB, input=json.dumps({"fixture": "<!doctype html><title>Fictional page</title>"}),
+                cwd=cwd, input=json.dumps({"fixture": "<!doctype html><title>Fictional page</title>"}),
                 env=env, encoding="utf-8", capture_output=True, timeout=timeout)
         finally:
             # A browser left by a check that did not end is stopped here, by the pid it wrote.
@@ -392,14 +394,117 @@ class BrowserVersionCheck(unittest.TestCase):
     def test_a_limit_that_is_not_a_whole_number_of_milliseconds_is_refused_before_any_browser_is_asked(self):
         browser = self.browser("fictional-chromium", 'require("node:fs").writeFileSync(__filename + ".asked", "");\n'
                                + ANSWERS)
+        overflow_limit = str(0x80000000)
         words = f"{VERSION_DEADLINE_VARIABLE} must be a whole number of milliseconds.\n"
-        for limit in ("", "0", "-1", "1.5", "5s", " 30000", "9007199254740992", "99999999999999999999"):
+        for limit in ("", "0", "-1", "1.5", "5s", " 30000", overflow_limit, "9007199254740992", "99999999999999999999"):
             with self.subTest(limit=limit):
                 self.assertEqual(self.audit(browser=browser, required=False, limit=limit, timeout=30), (1, words))
-        with self.subTest(member_report=True):
-            self.assertEqual(self.audit(browser=browser, member_report=True, limit="0", timeout=30), (1, {
-                "browserErrors": ["Chromium version check limit was refused."], "failures": []}))
+        for limit in ("0", overflow_limit):
+            with self.subTest(member_report=True, limit=limit):
+                self.assertEqual(self.audit(browser=browser, member_report=True, limit=limit, timeout=30), (1, {
+                    "browserErrors": ["Chromium version check limit was refused."], "failures": []}))
+        cmd_words = f"{COMMAND_DEADLINE_VARIABLE} must be a whole number of milliseconds.\n"
+        with self.subTest(command_limit=overflow_limit):
+            self.assertEqual(
+                self.audit(browser=browser, required=False, command_limit=overflow_limit, timeout=30),
+                (1, cmd_words),
+            )
+        with self.subTest(member_report=True, command_limit=overflow_limit):
+            self.assertEqual(
+                self.audit(browser=browser, member_report=True, command_limit=overflow_limit, timeout=30),
+                (1, {"browserErrors": ["Chromium command limit was refused."], "failures": []}),
+            )
         self.assertEqual(list(self.bin.glob("*.asked")) + list(self.bin.glob("*.launched")), [])
+
+    def test_max_32bit_timeout_limits_are_accepted_without_overflow_warning(self):
+        browser = self.browser("fictional-chromium", ANSWERS)
+        max_limit = 0x7FFFFFFF
+        with self.subTest(mode="required"):
+            code, said = self.audit(
+                browser=browser, required=True, limit=max_limit, command_limit=max_limit, timeout=30
+            )
+            self.assertEqual((code, said), (1, STARTED + "\n"))
+            self.assertNotIn("TimeoutOverflowWarning", said)
+            self.assertTrue((self.bin / "fictional-chromium.launched").exists())
+        with self.subTest(mode="member-report"):
+            code, report = self.audit(
+                browser=browser, member_report=True, limit=max_limit, command_limit=max_limit, timeout=30
+            )
+            self.assertEqual((code, report), (1, {"browserErrors": [STARTED], "failures": []}))
+
+    def test_present_executable_failing_with_eacces_or_empty_path_segment_never_skips(self):
+        # (a) 0o700 script whose #! interpreter is 0o600 (EACCES) must fail in all modes.
+        interp = self.folder / "fictional-interpreter"
+        interp.write_text("#!/bin/sh\n", encoding="utf-8")
+        interp.chmod(0o600)
+        script = self.bin / "chromium"
+        script.write_text(f"#!{interp}\n", encoding="utf-8")
+        script.chmod(0o700)
+        self.assertTrue(script.is_file() and os.access(script, os.X_OK))
+        self.assertFalse(os.access(interp, os.X_OK))
+        for browser_arg, label in ((script, str(script)), (None, "chromium")):
+            expected = f"Chromium version check failed: {label} --version could not run (EACCES).\n"
+            for required in (False, True):
+                with self.subTest(case="eacces-interpreter", via=label, required=required):
+                    self.assertEqual(self.audit(browser=browser_arg, required=required), (1, expected))
+            with self.subTest(case="eacces-interpreter", via=label, member_report=True):
+                self.assertEqual(
+                    self.audit(browser=browser_arg, member_report=True),
+                    (1, {"browserErrors": ["Chromium version check could not run (EACCES)."], "failures": []}),
+                )
+
+        # (b) PATH collision: 0o600 file before OR after a 0o700 missing-#! file.
+        dir_nonexec = self.folder / "path-nonexec"
+        dir_nonexec.mkdir()
+        nonexec = dir_nonexec / "chromium"
+        nonexec.write_text("#!/usr/bin/env node\n" + ANSWERS + "\n", encoding="utf-8")
+        nonexec.chmod(0o600)
+
+        dir_missing = self.folder / "path-missing-interp"
+        dir_missing.mkdir()
+        missing_interp = self.folder / "missing-fictional-interpreter"
+        broken = dir_missing / "chromium"
+        broken.write_text(f"#!{missing_interp}\n", encoding="utf-8")
+        broken.chmod(0o700)
+
+        for order, path_value in (
+            ("nonexec-first", f"{dir_nonexec}{os.pathsep}{dir_missing}"),
+            ("broken-first", f"{dir_missing}{os.pathsep}{dir_nonexec}"),
+        ):
+            for required in (False, True):
+                with self.subTest(case="path-collision", order=order, required=required):
+                    code, said = self.audit(required=required, path=path_value)
+                    self.assertEqual(code, 1, f"broken PATH candidate skipped: {said!r}")
+                    self.assertFalse(said.startswith("Chromium unavailable"), said)
+                    self.assertIn("chromium --version could not run (", said)
+            with self.subTest(case="path-collision", order=order, member_report=True):
+                code, report = self.audit(member_report=True, path=path_value)
+                self.assertEqual(code, 1)
+                self.assertEqual(report["failures"], [])
+                self.assertEqual(len(report["browserErrors"]), 1)
+                self.assertRegex(report["browserErrors"][0], r"^Chromium version check could not run \((?:EACCES|ENOENT)\)\.$")
+
+        # (c) Empty PATH segment (meaning CWD `.` on POSIX) with present 0o700 ./chromium missing #!.
+        cwd_dir = self.folder / "cwd-with-broken-chromium"
+        cwd_dir.mkdir()
+        cwd_chromium = cwd_dir / "chromium"
+        cwd_chromium.write_text(f"#!{missing_interp}\n", encoding="utf-8")
+        cwd_chromium.chmod(0o700)
+        empty_bin = self.folder / "empty-bin"
+        empty_bin.mkdir()
+        empty_segment_path = f"{os.pathsep}{empty_bin}"
+        expected_enoent = "Chromium version check failed: chromium --version could not run (ENOENT).\n"
+        for required in (False, True):
+            with self.subTest(case="empty-path-segment", required=required):
+                self.assertEqual(
+                    self.audit(required=required, path=empty_segment_path, cwd=cwd_dir),
+                    (1, expected_enoent),
+                )
+        with self.subTest(case="empty-path-segment", member_report=True):
+            self.assertEqual(
+                self.audit(member_report=True, path=empty_segment_path, cwd=cwd_dir),
+                (1, {"browserErrors": ["Chromium version check could not run (ENOENT)."], "failures": []}),
+            )
 
     def test_all_candidate_failures_are_kept_in_driver_output_and_member_report(self):
         self.browser("google-chrome", EXITS_3)

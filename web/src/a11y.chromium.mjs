@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { accessSync, constants as fsConstants, readdirSync, statSync } from 'node:fs'
+import { accessSync, constants as fsConstants, readdirSync, realpathSync, statSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { constants as osConstants, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -54,6 +54,7 @@ function installedShells(cache, depth = 0) {
 export const versionDeadlineVariable = 'LIBRATION_BROWSER_VERSION_DEADLINE_MS'
 export const commandDeadlineVariable = 'LIBRATION_BROWSER_COMMAND_DEADLINE_MS'
 const DEFAULT_COMMAND_DEADLINE_MS = 30000
+const MAX_TIMEOUT_MS = 0x7fffffff
 const VERSION_OUTPUT_LIMIT_BYTES = 1024 * 1024
 const VERSION_PIPE_DRAIN_GRACE_MS = 50
 
@@ -61,7 +62,7 @@ function parsePositiveMs(env, variableName, defaultMs) {
   const passed = env[variableName]
   if (passed === undefined) return { limitMs: defaultMs }
   const limitMs = /^[1-9][0-9]*$/.test(passed) ? Number(passed) : NaN
-  return Number.isSafeInteger(limitMs) ? { limitMs } : { refused: true }
+  return Number.isSafeInteger(limitMs) && limitMs <= MAX_TIMEOUT_MS ? { limitMs } : { refused: true }
 }
 
 function killProcessGroup(child, signal) {
@@ -107,8 +108,9 @@ function isPresentExecutable(command, pathEnv) {
   if (command.includes('/') || (process.platform === 'win32' && command.includes('\\'))) {
     return isExecutableFile(command)
   }
-  for (const dir of (pathEnv ?? '').split(delimiter)) {
-    if (!dir) continue
+  if (pathEnv === undefined) return false
+  for (const entry of pathEnv.split(delimiter)) {
+    const dir = entry || '.'
     if (isExecutableFile(join(dir, command))) return true
   }
   return false
@@ -195,6 +197,7 @@ function probeVersion(command, limitMs, env) {
       // to flush, without waiting or timing out if a detached descendant keeps stdio open.
       drainTimer = setTimeout(() => {
         if (settled) return
+        killProcessGroup(child, 'SIGKILL')
         child.stdout?.destroy()
         child.stderr?.destroy()
         child.unref()
@@ -286,8 +289,10 @@ export async function findChromium(env = process.env) {
   const failures = []
   for (const command of commands) {
     const result = await probeVersion(command, limitMs, env)
-    if (result.error?.code === 'EACCES') continue
-    if (result.error?.code === 'ENOENT' && !isPresentExecutable(command, env.PATH)) continue
+    if ((result.error?.code === 'EACCES' || result.error?.code === 'ENOENT')
+        && !isPresentExecutable(command, env.PATH)) {
+      continue
+    }
     if (!result.error && result.status === 0 && /(?:Chrome(?: for Testing)?|Chromium)\s+\d/.test(result.stdout)) {
       return { required, command, version: result.stdout.trim() }
     }
@@ -691,7 +696,7 @@ async function pollPage(
 ) {
   const deadline = performance.now() + timeoutMs
   while (true) {
-    const remainingMs = Math.ceil(deadline - performance.now())
+    const remainingMs = Math.min(timeoutMs, Math.ceil(deadline - performance.now()))
     if (remainingMs <= 0) break
     const evaluated = await session('Runtime.evaluate', { expression, returnByValue: true }, Math.max(1, remainingMs))
     if (evaluated.exceptionDetails) {
@@ -709,7 +714,7 @@ async function pollPage(
 export async function runChromium(command, html, width, dark = false, { commandTimeoutMs } = {}) {
   const effectiveTimeoutMs = commandTimeoutMs === undefined
     ? parsePositiveMs(process.env, commandDeadlineVariable, DEFAULT_COMMAND_DEADLINE_MS)
-    : (Number.isSafeInteger(commandTimeoutMs) && commandTimeoutMs > 0
+    : (Number.isSafeInteger(commandTimeoutMs) && commandTimeoutMs > 0 && commandTimeoutMs <= MAX_TIMEOUT_MS
       ? { limitMs: commandTimeoutMs }
       : { refused: true })
   if (effectiveTimeoutMs.refused) {
@@ -846,7 +851,16 @@ async function auditServer(pages, reportRules, env = process.env) {
   return { pages: names, observations, failures, diagnostics }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+function isMainModule() {
+  if (!process.argv[1]) return false
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return process.argv[1] === fileURLToPath(import.meta.url)
+  }
+}
+
+if (isMainModule()) {
   if (process.argv[2] === '--server') {
     let input = ''
     for await (const chunk of process.stdin) input += chunk
