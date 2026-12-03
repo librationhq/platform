@@ -2905,6 +2905,17 @@ class Workflows(Tmp):
             result = subprocess.run([sys.executable, os.path.join(HERE, witness)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_runner_product_guest_ext4_import(self):
+        witness = os.path.join(HERE, "runner/guest-image/test_recipe.py")
+        result = subprocess.run([sys.executable, witness,
+                                 "ImageRecipeTests.test_filesystem_preflight_verifies_the_imported_utf8_path",
+                                 "ImageRecipeTests.test_guest_archive_member_scope_and_single_volume_end",
+                                 "ImageRecipeTests.test_hosted_linux_round_trips_a_utf8_guest_path_in_ext4"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        if sys.platform == "linux" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+            self.assertIn("Pass 5: Checking group summary information", result.stdout)
+
     def test_runner_product_guest_build_waits_for_exact_selection(self):
         text = workflow("runner-guest-image.yml")
         trigger = text.split('\n"on":\n', 1)[1].split("\n\n", 1)[0]
