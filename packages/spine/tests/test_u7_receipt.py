@@ -1,4 +1,5 @@
 """Pure-Python unit tests for evals.tranche.u7_receipt.recognize (no database)."""
+import json
 import random
 import time
 import unicodedata
@@ -3032,6 +3033,213 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertEqual(obs["instants"], [STAMP], obs)
                 self.assertFalse(obs["invalid"], obs)
                 self.assertEqual(recognize_uncapped(case), obs)
+
+    def test_r21_dos_json_pair_xml_unicode_parity_and_p2_hardening(self):
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+
+        def recognize_uncapped(value):
+            receipt = u7_receipt._Receipt(CHANNELS)
+            receipt.text(value)
+            return receipt.result("partial" if receipt.partial else "complete")
+
+        # Structural invariant: _FULLWIDTH_ASCII_TABLE preserves 1-to-1 string length for source-slice mapping.
+        for cp, mapped in u7_receipt._FULLWIDTH_ASCII_TABLE.items():
+            if isinstance(mapped, str):
+                self.assertEqual(len(mapped), 1, f"U+{cp:04X} -> {mapped!r}")
+
+        # Side-Kick R20 [P1] #1 (1a/1b/1c/1d): O(n) algorithmic DoS cures.
+        s_1b_d9 = "Z" + "[Z.Z]" * 15 + "[x]:"
+        for _ in range(9):
+            s_1b_d9 = f"<tz[{json.dumps(s_1b_d9)}]:"
+        s_1b_d6 = "Z" + "[Z.Z]" * 11 + "[x]:"
+        for _ in range(6):
+            s_1b_d6 = f"<tz[{json.dumps(s_1b_d6)}]:"
+        r21_dos_cases = (
+            ("1a_nested_arr_2000", f"received: {STAMP} " + "[" * 2000 + '"x"' + "]" * 2000, False, [STAMP]),
+            (
+                "1a_nested_tz_1800_pair",
+                f"received: {STAMP} " + "[" + "[" * 1800 + '"tz"' + "]" * 1800 + ', "x"]',
+                False,
+                [STAMP],
+            ),
+            ("1b_lt_tz_d9_uncapped", f"received: {STAMP} {s_1b_d9}", False, [STAMP]),
+            ("1b_lt_tz_d6_capped", f"received: {STAMP} {s_1b_d6}", True, [STAMP]),
+            ("1c_xml_unclosed_650", f"received: {STAMP} " + "<tz>- " * 650, False, []),
+            ("1d_xml_quote_950", f"received: {STAMP} '<tz>" + '<a\\"' * 950 + "</tz>'", False, [STAMP]),
+            (
+                "1c_nested_xml_300_fail",
+                f"received: {STAMP} " + "<tz>-05:00 " * 300 + "member_web" + " </tz>" * 300,
+                False,
+                [],
+            ),
+        )
+        for name, payload, capped, expected_instants in r21_dos_cases:
+            with self.subTest(dos=name):
+                if capped:
+                    self.assertLessEqual(len(payload), 256)
+                t0 = time.perf_counter()
+                obs = u7_receipt.recognize(payload, CHANNELS) if capped else recognize_uncapped(payload)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertEqual(obs["instants"], expected_instants, obs)
+                self.assertLess(elapsed_ms, 50.0, f"slow {name} ({elapsed_ms:.2f} ms)")
+
+        # Side-Kick R20 [P1] #2: JSON pair-array zone-keys & fullwidth/Unicode container arrays.
+        for p1_2_tail in (
+            '["UTC", "05:00"]',
+            '["UTC", 5]',
+            '["UTC", "0500"]',
+            '["GMT", "05:00"]',
+            '["EST", "05:00"]',
+            '["Z", "05:00"]',
+            '["UTC-05", "00"]',
+            '["America/New_York", "05:00"]',
+            '["Etc/GMT-5", "00"]',
+            '["tz", "UTC", "05:00"]',
+            r'"[\"UTC\", \"05:00\"]"',
+            '["UTC", ["05:00"]]',
+            '["UTC", [5]]',
+            "\uff3b\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff3d",
+            "\uff3b\uff02UTC\uff02\uff0c \uff0205:00\uff02\uff3d",
+            "\uff5b\uff02tz\uff02\uff1a \uff02-05:00\uff02\uff5d",
+            "\u3014\uff02tz\uff02\uff0c \uff02-05:00\uff02\u3015",
+            "\ufe5d\uff02tz\uff02\ufe50 \uff02-05:00\uff02\ufe5e",
+        ):
+            case = f"received: {STAMP} {p1_2_tail}"
+            with self.subTest(p1_2=p1_2_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Side-Kick R20 [P1] #3: XML meta-tag evasions (source-slice span, glued siblings, trailing noise, `/`, attrs + leaves, nested non-meta).
+        for p1_3_tail in (
+            '<tz value="-05:00" /><tz>EST</tz>',
+            '<tz value="-05:00"/>.',
+            '<tz xml:tz="-05:00"/>',
+            '<tz value=America/New_York/>',
+            '<tz value="-05:00">member_web</tz>',
+            '<tz><span>-05:00</span></tz>',
+            '<tz><span><i>-05:00</i></span></tz>',
+            '<tz value="0500"/>',
+            '<tz offset="0500"/>',
+            '<tz xml:tz="0500"/>',
+            '<tz value=-05:00/>',
+            '<tz>member_web</tz><tz value="-05:00"/>',
+            '"<tz value=\\"-05:00\\"/>."',
+            '\ufe64tz value="-05:00"/\ufe65',
+        ):
+            case = f"received: {STAMP} {p1_3_tail}"
+            with self.subTest(p1_3=p1_3_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Side-Kick R20 [P1] #4: Python 3.14.10 vs 3.12.16 Unicode 16.0 digit parity (Garay Digit Zero U+10D40)
+        # while preserving fullwidth ASCII digits U+FF10..U+FF19.
+        g0 = "\U00010d40"
+        for garay_tail in (
+            f'tz["{g0 * 4}"]',
+            f"TZ: {g0 * 4}",
+            f"<tz>{g0 * 4}</tz>",
+            f'["tz", "{g0 * 4}"]',
+            f"America/New_York{g0}: 00",
+        ):
+            case = f"received: {STAMP} {garay_tail}"
+            with self.subTest(garay=garay_tail):
+                obs = u7_receipt.recognize(case, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(case), obs)
+
+        for fw_digit_tail in (
+            'tz["\uff10\uff15\uff10\uff10"]',
+            "TZ: \uff10\uff15\uff10\uff10",
+            "<tz>\uff10\uff15\uff10\uff10</tz>",
+            '["tz", "\uff10\uff15\uff10\uff10"]',
+        ):
+            case = f"received: {STAMP} {fw_digit_tail}"
+            with self.subTest(fw_digit=fw_digit_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Side-Kick R20 [P2] #1-#3: single-quoted \uXXXX, stray leading closers/punct, Unicode bracket/quote/Small-Form siblings.
+        for p2_tail in (
+            r"'\u002d05:00'",
+            r"'\u0041merica'/New_York",
+            r"'\u0054Z' -05:00",
+            '>"tz": -05:00',
+            "]tz: -05:00",
+            ")tz: -05:00",
+            ".tz: -05:00",
+            "\u300e-05:00\u300f",
+            "\u3014-05:00\u3015",
+            "\u3016-05:00\u3017",
+            "\u3018-05:00\u3019",
+            "\u301a-05:00\u301b",
+            "\uff5f-05:00\uff60",
+            "\uff62-05:00\uff63",
+            "\u201e-05:00\u201d",
+            "\u201a-05:00\u2019",
+            "\u27e8-05:00\u27e9",
+            "\ufe59-05:00\ufe5a",
+            "\ufe5b-05:00\ufe5c",
+            "\ufe5d-05:00\ufe5e",
+            "\ufe64-05:00\ufe65",
+            "TZ\ufe55 -05:00",
+            "TZ\ufe66 -05:00",
+        ):
+            case = f"received: {STAMP} {p2_tail}"
+            with self.subTest(p2=p2_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Safe controls (including R20 [P1] #3 XML ID/code false-refusal fixes & pair-array safe controls).
+        for safe_r21 in (
+            '<tz id="1234"/>',
+            '<tz id="2026" value="member_web"/>',
+            '<tz code="0001"/>',
+            '<tz id="1000" name="member_web"/>',
+            '<tz id="1"/>',
+            '<tz id="0500"/>',
+            '<tz><span>member_web</span></tz>',
+            '<tz><span><i>member_web</i></span></tz>',
+            '<tz xml:lang="en" value="member_web"/>',
+            '["UTC", "member_web"]',
+            '["America/New_York", "member_web"]',
+            '["UTC", "1"]',
+            '["UTC", "05:00", "member_web"]',
+            "\uff3b\uff02tz\uff02\uff0c \uff02member_web\uff02\uff3d",
+            "\uff5b\uff02tz\uff02\uff1a \uff02member_web\uff02\uff5d",
+            r"'\u006dember_web'",
+            r"'\u0054Z' member_web",
+            '>"tz": member_web',
+            "]tz: member_web",
+            ")tz: member_web",
+            ".tz: member_web",
+            "\u300enote\u300f",
+            "\u3014note\u3015",
+            "\u27e8item\u27e9",
+            "TZ\ufe55 member_web",
+        ):
+            case = f"received: {STAMP} {safe_r21}"
+            with self.subTest(safe_r21=safe_r21[:64]):
+                obs = u7_receipt.recognize(case, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(case), obs)
+
+        # Prefix-monotonicity spot checks for new XML/fullwidth/single-quote spans before `, channel: member_web`.
+        for mono_tail in (
+            '<tz value="-05:00" /><tz>EST</tz>, channel: member_web',
+            '<tz value="-05:00">member_web</tz>, channel: member_web',
+            '<tz><span>-05:00</span></tz>, channel: member_web',
+            "\uff3b\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff3d, channel: member_web",
+            "\uff3b\uff02tz\uff02\uff0c \uff020500\uff02\uff3d, channel: member_web",
+            r"'\u0054Z' -05:00, channel: member_web",
+            '>"tz": -05:00, channel: member_web',
+        ):
+            with self.subTest(mono=mono_tail):
+                r_full = u7_receipt.recognize(f"received: {STAMP} {mono_tail}", CHANNELS)
+                r_tail = u7_receipt.recognize(mono_tail, CHANNELS)
+                self.assertEqual(r_full["instants"], [], r_full)
+                self.assertEqual(r_full["channels"], r_tail["channels"], (r_full, r_tail))
 
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
