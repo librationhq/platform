@@ -28,6 +28,7 @@ class SignedExport:
     def _use_fixture(cls):
         cls.addClassCleanup(cls.fixture_class.tearDownClass)
         cls.fixture = cls.fixture_class()
+        cls._pending_export_seals = set()
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         cls.directory = Path(folder.name)
@@ -35,15 +36,57 @@ class SignedExport:
         cls.signer = staticmethod(local_tsa_signer(folder.name))
         cls.ca = cls.directory / "ca.crt"
 
+    def _other_export_seal_cards(self, card):
+        card_id = str(card)
+        pending = type(self)._pending_export_seals
+        unanchored = {}
+        for cid, literal, as_of, already_anchored in self.fixture._q(
+            "SELECT e.card_id, e.literal, e.payload->>'as_of', "
+            "  EXISTS ("
+            "    SELECT 1 FROM spine.events prior "
+            "    JOIN spine.card_merkle pm "
+            "      ON pm.tenant_id = prior.tenant_id AND pm.card_id = prior.card_id "
+            "      AND pm.event_id = prior.event_id "
+            "    WHERE prior.tenant_id = e.tenant_id AND prior.card_id = e.card_id "
+            "      AND prior.literal = 'access.export_generated' "
+            "      AND prior.payload->>'as_of' = e.payload->>'as_of'"
+            "  ) "
+            "FROM spine.events e "
+            "LEFT JOIN spine.card_merkle m "
+            "  ON m.tenant_id = e.tenant_id AND m.card_id = e.card_id "
+            "  AND m.event_id = e.event_id "
+            "WHERE e.tenant_id = %s AND e.card_id IS NOT NULL "
+            "  AND e.card_id <> %s AND m.event_id IS NULL "
+            "ORDER BY e.card_id, e.seq",
+            fixtures.T, card_id,
+        ):
+            unanchored.setdefault(str(cid), []).append((literal, as_of, bool(already_anchored)))
+        # Drop seals already anchored outside `_export` (e.g. by `worker._seal`).
+        pending.difference_update(
+            {pair for pair in pending if pair[0] != card_id and pair[0] not in unanchored}
+        )
+        return [
+            cid for cid, rows in unanchored.items()
+            if len(rows) == len({as_of for _, as_of, _ in rows})
+            and all(
+                literal == "access.export_generated"
+                and as_of is not None
+                and not already_anchored
+                and (cid, as_of) in pending
+                for literal, as_of, already_anchored in rows
+            )
+        ]
+
     def _export(self, card, *, failure=None):
         fixture = self.fixture
         self.assertEqual(fold_staging(fixture.conn, tenant_id=fixtures.T)["quarantined"], 0)
-        # Match production worker._seal(): anchor every card with newly folded events
-        # (including prior exported cards that received E10.2 access.export_generated)
-        # before signing the tenant checkpoint.
-        unanchored = worker._unanchored_cards(fixture.conn, tenant_id=fixtures.T)
-        for cid in (unanchored if card in unanchored else [*unanchored, card]):
+        # Anchor the exported card, and on any other card admit only the
+        # `access.export_generated` seal left by an earlier `_export`, so an
+        # unrelated unanchored event on another card still fails merkle.
+        pending = type(self)._pending_export_seals
+        for cid in (*self._other_export_seal_cards(card), card):
             checkpoint_card(fixture.conn, tenant_id=fixtures.T, card_id=cid, sign=self.signer)
+            pending.difference_update({pair for pair in pending if pair[0] == str(cid)})
         checkpoint_tenant(fixture.conn, tenant_id=fixtures.T, sign=self.signer)
         seq, digest = fixture._q(
             "SELECT head_seq, head_hash FROM spine.chain_state WHERE tenant_id=%s", fixtures.T,
@@ -52,6 +95,8 @@ class SignedExport:
         fixture._sign_in()
         response = fixture.client.get(f"/api/console/cards/{card}/export")
         self.assertEqual(response.status_code, 200, response.text)
+        bundle = response.json()
+        pending.add((str(card), bundle["checkpoints"][-1]["checkpoint_id"]))
         path = self.directory / "proof.json"
         path.write_bytes(response.content)
         skeptic = subprocess.run(
@@ -69,7 +114,7 @@ class SignedExport:
         if failure is not None:
             self.assertTrue(any(line.startswith(f"RED [{failure}]:")
                                 for line in skeptic.stdout.splitlines()), skeptic.stdout)
-        return response.json()["events"], skeptic.stdout, internal.detail
+        return bundle["events"], skeptic.stdout, internal.detail
 
 
 class AttestationExport(SignedExport):
