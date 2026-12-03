@@ -127,8 +127,9 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
             futures = {name: pool.submit(fn) for name, fn in jobs}
             cls._results = {name: fut.result() for name, fut in futures.items()}
 
-    def _check_required_browser(self, result, *, member_report=False):
+    def _check_required_browser(self, key, *, member_report=False):
         self.assertIsNotNone(self._node, "Node is required to run the accessibility audit")
+        result = self._results[key]
         self.assertEqual(result.returncode, 1, result.stderr)
         if member_report:
             self.assertEqual(result.stderr, "")
@@ -147,21 +148,21 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
     def test_required_chromium_classifies_startup_failure_without_raw_stderr(self):
         for _diagnostic, category in _STARTUP_CASES:
             with self.subTest(category=category):
-                observed = self._check_required_browser(self._results[f"startup:{category}"])
+                observed = self._check_required_browser(f"startup:{category}")
                 self.assertIn(
                     f"Chromium startup failed at Target.getTargets (exit 23): {category}.", observed
                 )
                 self.assertNotIn("/not-for-output", observed)
 
     def test_required_chromium_distinguishes_a_disconnect_after_its_first_reply(self):
-        observed = self._check_required_browser(self._results["disconnect"])
+        observed = self._check_required_browser("disconnect")
         self.assertIn(
             "Chromium audit failed at Target.attachToTarget (exit 24): DevTools connection closed.",
             observed,
         )
 
     def test_unclassified_renderer_exception_preserves_only_requested_location(self):
-        report = self._check_required_browser(self._results["renderer"], member_report=True)
+        report = self._check_required_browser("renderer", member_report=True)
         self.assertEqual(report, {
             "browserErrors": [{"pageIndex": 0, "width": 1280, "message": "Native Chromium audit failed."}],
             "failures": [],

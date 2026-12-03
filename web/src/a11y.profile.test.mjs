@@ -290,7 +290,7 @@ describe('a11y profile and driver suite', { concurrency: 2 }, () => {
       })
     })
 
-    describe('in-process driver behavior', { concurrency: 4 }, () => {
+    describe('in-process driver behavior', { concurrency: 2 }, () => {
       test('runChromium rejects unstringifiable DevTools error with BrowserDiagnostic', async t => {
         const owned = await fs.mkdtemp(join(tmpdir(), 'libration-diag-test-'))
         t.after(() => fs.rm(owned, { recursive: true, force: true }))
@@ -564,6 +564,83 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
         ])
       })
 
+      test('pollPage translates a final-sliver Runtime.evaluate timeout into timeoutMessage and preserves pipe-close diagnostics', async t => {
+        const owned = await fs.mkdtemp(join(tmpdir(), 'libration-poll-sliver-'))
+        t.after(() => fs.rm(owned, { recursive: true, force: true }))
+        const slowStall = join(owned, 'slow-stall-on-poll')
+        const pipeCloseOnPoll = join(owned, 'pipe-close-on-poll')
+        await Promise.all([
+          fs.writeFile(slowStall, `#!/usr/bin/env node
+const { createReadStream, writeSync } = require('node:fs')
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+let firstEvalAt = null
+let input = ''
+createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
+  input += chunk
+  let end
+  while ((end = input.indexOf('\\0')) !== -1) {
+    const { id, method } = JSON.parse(input.slice(0, end))
+    input = input.slice(end + 1)
+    let result = {}
+    if (method === 'Target.getTargets') result = { targetInfos: [{ targetId: 'fictional-target', type: 'page' }] }
+    if (method === 'Target.attachToTarget') result = { sessionId: 'fictional-session' }
+    if (method === 'Runtime.evaluate') {
+      const now = performance.now()
+      firstEvalAt ??= now
+      const elapsed = now - firstEvalAt
+      // Land the penultimate reply ~56 ms before the 600 ms deadline so pollPage's
+      // 50 ms wait leaves a ~6 ms sliver shorter than the ~12 ms reply delay.
+      const gap = 544 - elapsed
+      const replyDelayMs = gap >= 12 && gap <= 74 ? Math.ceil(gap) : 12
+      setTimeout(() => {
+        try { writeSync(4, JSON.stringify({ id, result: { result: { value: false } } }) + '\\0') } catch {}
+      }, replyDelayMs)
+      continue
+    }
+    try { writeSync(4, JSON.stringify({ id, result }) + '\\0') } catch {}
+    if (method === 'Browser.close') process.exit(0)
+  }
+})
+`, { mode: 0o700 }),
+          fs.writeFile(pipeCloseOnPoll, `#!/usr/bin/env node
+const { closeSync, createReadStream, writeSync } = require('node:fs')
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+setTimeout(() => process.exit(97), 20000)
+let input = ''
+createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
+  input += chunk
+  let end
+  while ((end = input.indexOf('\\0')) !== -1) {
+    const { id, method } = JSON.parse(input.slice(0, end))
+    input = input.slice(end + 1)
+    if (method === 'Browser.close') process.exit(0)
+    let result = {}
+    if (method === 'Target.getTargets') result = { targetInfos: [{ targetId: 'fictional-target', type: 'page' }] }
+    if (method === 'Target.attachToTarget') result = { sessionId: 'fictional-session' }
+    if (method === 'Runtime.evaluate') {
+      closeSync(4)
+      continue
+    }
+    try { writeSync(4, JSON.stringify({ id, result }) + '\\0') } catch {}
+  }
+})
+`, { mode: 0o700 }),
+        ])
+
+        await Promise.all([
+          assert.rejects(
+            runChromium(slowStall, '<title>Fictional slow stall</title>', 320, false, { commandTimeoutMs: 600 }),
+            error => error instanceof BrowserDiagnostic
+              && error.message === 'Chromium did not finish loading the audit page.',
+          ),
+          assert.rejects(
+            runChromium(pipeCloseOnPoll, '<title>Fictional pipe close</title>', 320, false, { commandTimeoutMs: 2000 }),
+            error => error instanceof BrowserDiagnostic
+              && error.message === 'Chromium did not answer Runtime.evaluate (DevTools pipe closed before the process exited).',
+          ),
+        ])
+      })
+
       test('child exit cancels pipeCloseTimer so delayed stderr drain preserves startup classification', async t => {
         const owned = await fs.mkdtemp(join(tmpdir(), 'libration-exit-race-'))
         t.after(() => fs.rm(owned, { recursive: true, force: true }))
@@ -706,7 +783,7 @@ process.exit(0)
     })
   })
 
-  describe('isolated driver subprocesses', { concurrency: 4 }, () => {
+  describe('isolated driver subprocesses', { concurrency: 2 }, () => {
     test('server output preserves completed WCAG findings alongside a permanent removal failure', async t => {
       const owned = await fs.mkdtemp(join(tmpdir(), 'libration-server-profile-test-'))
       t.after(() => fs.rm(owned, { recursive: true, force: true }))
@@ -749,7 +826,7 @@ process.exit(0)
       assert.deepEqual(report.browserErrors, ['DevTools command failed.'])
     })
 
-    test('malformed DevTools frames, missing ids, and truncated pipe close fail fast without 20s hang', { concurrency: 5 }, async t => {
+    test('malformed DevTools frames, missing ids, and truncated pipe close fail fast without 20s hang', { concurrency: 3 }, async t => {
       const cases = [
         ['empty-object', `if (message.method === 'Target.getTargets') fs.writeSync(4, '{}\\0')`],
         ['non-integer-id', `if (message.method === 'Target.getTargets') fs.writeSync(4, '{"id":1.5,"result":{}}\\0')`],

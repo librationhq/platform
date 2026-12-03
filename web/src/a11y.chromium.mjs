@@ -721,7 +721,17 @@ async function pollPage(
   while (true) {
     const remainingMs = Math.min(timeoutMs, Math.ceil(deadline - performance.now()))
     if (remainingMs <= 0) break
-    const evaluated = await session('Runtime.evaluate', { expression, returnByValue: true }, Math.max(1, remainingMs))
+    const effectiveMs = Math.max(1, remainingMs)
+    let evaluated
+    try {
+      evaluated = await session('Runtime.evaluate', { expression, returnByValue: true }, effectiveMs)
+    } catch (error) {
+      if (error instanceof BrowserDiagnostic
+          && error.message === `Chromium did not answer Runtime.evaluate within ${effectiveMs} ms.`) {
+        break
+      }
+      throw error
+    }
     if (evaluated.exceptionDetails) {
       throw new BrowserDiagnostic('Chromium renderer threw while waiting for the audit page.')
     }
