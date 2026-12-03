@@ -126,7 +126,7 @@ const GUARDED_OBJECT_METHODS = new Set([
   'create',
   'fromEntries',
 ])
-const ALLOWED_OBJECT_METHODS = new Set(['hasOwn', 'keys', 'values', 'entries', 'is', 'freeze'])
+const ALLOWED_OBJECT_METHODS = new Set(['hasOwn', 'keys', 'is', 'freeze'])
 const FORBIDDEN_DOM_WINDOW_PROPS = new Set([
   'defaultView',
   'ownerDocument',
@@ -829,6 +829,10 @@ function scan(file, text) {
   const localDeclaredNames = new Set()
   const localCallableContainers = new Set()
   const localCallableNames = new Set()
+  const guaranteedFnBindings = new Set()
+  const unsafeTimerBindingNames = new Set()
+  const staticPrimitiveMaps = new Set()
+  const unsafeStaticMapNames = new Set()
   const importedConsoleHooks = new Map()
   const consoleHookLocalDecls = new Map()
   const shadowedConsoleHooks = new Set()
@@ -1746,6 +1750,62 @@ function scan(file, text) {
     return false
   }
 
+  function isSafeTimerCallbackName(name) {
+    return guaranteedFnBindings.has(name) && !unsafeTimerBindingNames.has(name)
+  }
+
+  function isPrimitiveLiteralExpr(expr) {
+    if (!expr) return false
+    const u = unwrapExpression(expr)
+    if (
+      ts.isStringLiteralLike(u) ||
+      ts.isNoSubstitutionTemplateLiteral(u) ||
+      ts.isNumericLiteral(u) ||
+      u.kind === ts.SyntaxKind.TrueKeyword ||
+      u.kind === ts.SyntaxKind.FalseKeyword ||
+      u.kind === ts.SyntaxKind.NullKeyword ||
+      u.kind === ts.SyntaxKind.UndefinedKeyword ||
+      (ts.isIdentifier(u) && u.text === 'undefined')
+    ) {
+      return true
+    }
+    if (
+      ts.isPrefixUnaryExpression(u) &&
+      (u.operator === ts.SyntaxKind.MinusToken || u.operator === ts.SyntaxKind.PlusToken)
+    ) {
+      return ts.isNumericLiteral(unwrapExpression(u.operand))
+    }
+    if (ts.isBinaryExpression(u) && u.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      return isPrimitiveLiteralExpr(u.left) && isPrimitiveLiteralExpr(u.right)
+    }
+    return false
+  }
+
+  function isStaticPrimitiveMapLiteral(expr) {
+    const u = unwrapExpression(expr)
+    if (!ts.isObjectLiteralExpression(u)) return false
+    for (const prop of u.properties) {
+      if (!ts.isPropertyAssignment(prop)) return false
+      if (
+        !(
+          ts.isIdentifier(prop.name) ||
+          ts.isStringLiteralLike(prop.name) ||
+          ts.isNumericLiteral(prop.name)
+        )
+      ) {
+        return false
+      }
+      const key = prop.name.text
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') return false
+      if (!isPrimitiveLiteralExpr(prop.initializer)) return false
+    }
+    return true
+  }
+
+  function isImmutableStaticPrimitiveMap(name) {
+    return staticPrimitiveMaps.has(name) && !unsafeStaticMapNames.has(name)
+  }
+
   function collectBindingPattern(pattern, initExpr, isTopLevel) {
     const initObj = initExpr ? unwrapExpression(initExpr) : undefined
     if (initObj && ts.isIdentifier(initObj) && (GLOBAL_OBJECT_NAMES.has(initObj.text) || initObj.text === 'Object')) {
@@ -1767,7 +1827,9 @@ function scan(file, text) {
       let allStaticReactProps = isReactInit
       for (const binding of pattern.elements) {
         const propKey = binding.propertyName
-          ? ts.isIdentifier(binding.propertyName) || ts.isStringLiteralLike(binding.propertyName)
+          ? ts.isIdentifier(binding.propertyName) ||
+            ts.isStringLiteralLike(binding.propertyName) ||
+            ts.isNumericLiteral(binding.propertyName)
             ? binding.propertyName.text
             : ts.isComputedPropertyName(binding.propertyName)
               ? staticString(binding.propertyName.expression)
@@ -1779,6 +1841,9 @@ function scan(file, text) {
           propKey &&
           (FORBIDDEN_GLOBAL_MEMBERS.has(propKey) ||
             propKey === 'Object' ||
+            propKey === 'constructor' ||
+            propKey === 'prototype' ||
+            propKey === 'location' ||
             FORBIDDEN_DOM_WINDOW_PROPS.has(propKey) ||
             FORBIDDEN_BROWSER_DIALOGS.has(propKey) ||
             FORBIDDEN_TIMER_FUNCS.has(propKey))
@@ -1795,6 +1860,8 @@ function scan(file, text) {
             : undefined
         if (ts.isIdentifier(binding.name)) {
           recordFormatterLocalDecl(binding.name.text, isTopLevel)
+          unsafeTimerBindingNames.add(binding.name.text)
+          unsafeStaticMapNames.add(binding.name.text)
           if (propKey === 'current' || (rhs && lhsContainsCurrentProp(rhs))) {
             refCurrentAliases.add(binding.name.text)
           }
@@ -1883,6 +1950,8 @@ function scan(file, text) {
           const rhs = exp.elements[i]
           if (ts.isIdentifier(el.name)) {
             recordFormatterLocalDecl(el.name.text, isTopLevel)
+            unsafeTimerBindingNames.add(el.name.text)
+            unsafeStaticMapNames.add(el.name.text)
             if (rhs) {
               const kind = factoryKindOfExpr(rhs)
               if (kind) {
@@ -1922,6 +1991,8 @@ function scan(file, text) {
           if (!ts.isBindingElement(el)) continue
           if (ts.isIdentifier(el.name)) {
             recordFormatterLocalDecl(el.name.text, isTopLevel)
+            unsafeTimerBindingNames.add(el.name.text)
+            unsafeStaticMapNames.add(el.name.text)
             if (!hookCall) unresolvedComponentBindings.add(el.name.text)
           } else if (ts.isObjectBindingPattern(el.name) || ts.isArrayBindingPattern(el.name)) {
             collectBindingPattern(el.name, undefined, isTopLevel)
@@ -1997,6 +2068,8 @@ function scan(file, text) {
         if (node.importClause?.name) {
           const localName = node.importClause.name.text
           localDeclaredNames.add(localName)
+          unsafeTimerBindingNames.add(localName)
+          unsafeStaticMapNames.add(localName)
           if (localName === 'checkedLedger') checkedLedgerDecls.shadowed = true
           if (targetMod) {
             importedConsoleComponents.set(localName, { targetRelFile: targetMod.relFile, exportName: 'default' })
@@ -2007,6 +2080,8 @@ function scan(file, text) {
         const bindings = node.importClause?.namedBindings
         if (bindings && ts.isNamespaceImport(bindings)) {
           localDeclaredNames.add(bindings.name.text)
+          unsafeTimerBindingNames.add(bindings.name.text)
+          unsafeStaticMapNames.add(bindings.name.text)
           if (targetMod) {
             importedConsoleNamespaces.set(bindings.name.text, targetMod.relFile)
           } else {
@@ -2017,6 +2092,8 @@ function scan(file, text) {
             const imported = (spec.propertyName ?? spec.name).text
             const localName = spec.name.text
             localDeclaredNames.add(localName)
+            unsafeTimerBindingNames.add(localName)
+            unsafeStaticMapNames.add(localName)
             if (localName === 'checkedLedger') checkedLedgerDecls.shadowed = true
             const allowedMods = FORMATTER_IMPORTS.get(imported)
             if (allowedMods && resolvedMod && allowedMods.has(resolvedMod)) {
@@ -2044,12 +2121,16 @@ function scan(file, text) {
     } else if (ts.isFunctionDeclaration(node) && node.name) {
       recordFormatterLocalDecl(node.name.text, isTopLevel)
       localCallableNames.add(node.name.text)
+      guaranteedFnBindings.add(node.name.text)
+      unsafeStaticMapNames.add(node.name.text)
       const list = componentDefs.get(node.name.text) ?? []
       list.push(node)
       componentDefs.set(node.name.text, list)
     } else if (ts.isClassDeclaration(node) && node.name) {
       recordFormatterLocalDecl(node.name.text, isTopLevel)
       localCallableNames.add(node.name.text)
+      unsafeTimerBindingNames.add(node.name.text)
+      unsafeStaticMapNames.add(node.name.text)
       const list = componentDefs.get(node.name.text) ?? []
       list.push(node)
       componentDefs.set(node.name.text, list)
@@ -2058,12 +2139,34 @@ function scan(file, text) {
       if (ts.isIdentifier(node.name)) {
         recordFormatterLocalDecl(node.name.text, false)
         unresolvedComponentBindings.add(node.name.text)
+        unsafeTimerBindingNames.add(node.name.text)
+        unsafeStaticMapNames.add(node.name.text)
       } else if (ts.isObjectBindingPattern(node.name) || ts.isArrayBindingPattern(node.name)) {
         collectBindingPattern(node.name, undefined, false)
       }
     } else if (ts.isVariableDeclaration(node)) {
       if (ts.isIdentifier(node.name)) {
         recordFormatterLocalDecl(node.name.text, isTopLevel)
+        const isConstDecl = Boolean(
+          node.parent &&
+            ts.isVariableDeclarationList(node.parent) &&
+            (node.parent.flags & ts.NodeFlags.Const) !== 0,
+        )
+        const initForTracking = node.initializer ? unwrapExpression(node.initializer) : undefined
+        if (
+          isConstDecl &&
+          initForTracking &&
+          (isFunctionExpr(initForTracking) || Boolean(isReactHookCall(initForTracking, 'useCallback')))
+        ) {
+          guaranteedFnBindings.add(node.name.text)
+        } else {
+          unsafeTimerBindingNames.add(node.name.text)
+        }
+        if (isConstDecl && initForTracking && isStaticPrimitiveMapLiteral(initForTracking)) {
+          staticPrimitiveMaps.add(node.name.text)
+        } else {
+          unsafeStaticMapNames.add(node.name.text)
+        }
         if (node.initializer) {
           const unwrappedInit = unwrapExpression(node.initializer)
           const kind = factoryKindOfExpr(node.initializer)
@@ -2112,6 +2215,8 @@ function scan(file, text) {
     } else if (ts.isBinaryExpression(node) && isAssignmentOp(node.operatorToken.kind)) {
       const lhs = unwrapExpression(node.left)
       if (ts.isIdentifier(lhs)) {
+        unsafeTimerBindingNames.add(lhs.text)
+        unsafeStaticMapNames.add(lhs.text)
         const list = componentDefs.get(lhs.text) ?? []
         list.push(node.right)
         componentDefs.set(lhs.text, list)
@@ -2127,6 +2232,9 @@ function scan(file, text) {
       } else if (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs)) {
         const base = unwrapExpression(lhs.expression)
         const prop = memberName(lhs)
+        if (ts.isIdentifier(base)) {
+          unsafeStaticMapNames.add(base.text)
+        }
         if (ts.isIdentifier(base) && prop) {
           const key = `${base.text}.${prop}`
           const list = staticMemberDefs.get(key) ?? []
@@ -2134,15 +2242,28 @@ function scan(file, text) {
           staticMemberDefs.set(key, list)
         }
         const chain = extractMemberChain(lhs)
-        if (ts.isIdentifier(chain.root) && exprContainsCallable(node.right)) {
-          localCallableContainers.add(chain.root.text)
+        if (ts.isIdentifier(chain.root)) {
+          unsafeStaticMapNames.add(chain.root.text)
+          if (exprContainsCallable(node.right)) {
+            localCallableContainers.add(chain.root.text)
+          }
         }
+      }
+    } else if (
+      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+      (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken)
+    ) {
+      const op = unwrapExpression(node.operand)
+      if (ts.isIdentifier(op)) {
+        unsafeTimerBindingNames.add(op.text)
+        unsafeStaticMapNames.add(op.text)
       }
     } else if (ts.isCallExpression(node)) {
       const assignArgs = isObjectAssignCall(node)
       if (assignArgs && assignArgs.length >= 2 && assignArgs[0]) {
         const target = unwrapExpression(assignArgs[0])
         if (ts.isIdentifier(target)) {
+          unsafeStaticMapNames.add(target.text)
           for (const src of assignArgs.slice(1)) {
             if (src) {
               recordObjectAssignMembers(target.text, src)
@@ -4661,8 +4782,14 @@ function scan(file, text) {
         return (node.arguments ?? []).every((a) => isBenignRefAssignExpr(a))
       }
       if (ts.isIdentifier(callee) && (callee.text === 'setTimeout' || callee.text === 'setInterval')) {
+        if ((node.arguments ?? []).some((a) => ts.isSpreadElement(a))) return false
         const first = node.arguments?.[0]
-        return Boolean(first && (isFunctionExpr(first) || (ts.isIdentifier(unwrapExpression(first)) && localCallableNames.has(unwrapExpression(first).text))))
+        return Boolean(
+          first &&
+            (isFunctionExpr(first) ||
+              (ts.isIdentifier(unwrapExpression(first)) &&
+                isSafeTimerCallbackName(unwrapExpression(first).text))),
+        )
       }
       if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'contains') {
         return (node.arguments ?? []).every((a) => isBenignRefAssignExpr(a))
@@ -5074,6 +5201,64 @@ function scan(file, text) {
     return ts.isPropertyAssignment(p) && p.initializer === node && ts.isIdentifier(p.name) && p.name.text === 'onMoved'
   }
 
+  function isAllowedDynamicElementAccess(node, obj) {
+    const p = node.parent
+    if (!p) return false
+    if (ts.isTypeOfExpression(p) && p.expression === node) {
+      return true
+    }
+    if (
+      ts.isBinaryExpression(p) &&
+      (p.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+        p.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken)
+    ) {
+      const other = p.left === node ? p.right : p.left
+      if (isPrimitiveLiteralExpr(other)) return true
+    }
+    if (ts.isIdentifier(obj) && isImmutableStaticPrimitiveMap(obj.text)) {
+      if (ts.isConditionalExpression(p) && p.whenTrue === node) {
+        const cond = unwrapExpression(p.condition)
+        const hasOwnArgs = objectStaticCall(cond, 'hasOwn')
+        if (hasOwnArgs && hasOwnArgs.length >= 2) {
+          const a0 = unwrapExpression(hasOwnArgs[0])
+          const a1 = unwrapExpression(hasOwnArgs[1])
+          const idx = unwrapExpression(node.argumentExpression)
+          if (
+            ts.isIdentifier(a0) &&
+            a0.text === obj.text &&
+            ts.isIdentifier(a1) &&
+            ts.isIdentifier(idx) &&
+            a1.text === idx.text
+          ) {
+            return true
+          }
+        }
+      }
+      if (
+        ts.isBinaryExpression(p) &&
+        p.left === node &&
+        (p.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+          p.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
+      ) {
+        const gp = p.parent
+        if (gp && ts.isJsxExpression(gp)) return true
+        if (gp && ts.isCallExpression(gp)) {
+          if (elementCall(gp) && gp.arguments.indexOf(p) >= 2) return true
+          if (gp.arguments?.[0] === p) {
+            const callee = unwrapExpression(gp.expression)
+            if (
+              ts.isIdentifier(callee) &&
+              (allStateSetters.has(callee.text) || SETTER_NAMES.has(callee.text))
+            ) {
+              return true
+            }
+          }
+        }
+      }
+    }
+    return false
+  }
+
   function verifyNoEscapedFactories(node) {
     if (ts.isImportDeclaration(node)) return
     if (ts.isExportDeclaration(node)) {
@@ -5196,6 +5381,23 @@ function scan(file, text) {
         ) {
           failUnsupported(node, 'unshadowed browser dialog reference', node.text)
         }
+        if (
+          FORBIDDEN_TIMER_FUNCS.has(node.text) &&
+          !isNonValueIdentifierPosition(node) &&
+          !isLexicallyBound(node, node.text)
+        ) {
+          const isDirectCall = ts.isCallExpression(parent) && parent.expression === node
+          if (!isDirectCall) {
+            failUnsupported(node, 'escaped timer function reference', node.text)
+          }
+        }
+        if (
+          node.text === 'location' &&
+          !isNonValueIdentifierPosition(node) &&
+          !isLexicallyBound(node, node.text)
+        ) {
+          failUnsupported(node, 'unshadowed location reference', node.text)
+        }
         if (node.text === 'Object') {
           const isDirectMember =
             (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) &&
@@ -5249,14 +5451,27 @@ function scan(file, text) {
       if (prop && FORBIDDEN_DECODE_CALLS.has(prop)) {
         failUnsupported(node, 'dynamic string decoding member access', prop)
       }
-      if (ts.isIdentifier(obj) && obj.text === 'window' && prop === 'location') {
+      if (prop === 'location') {
         const p = node.parent
-        const isSearchRead =
+        const isWindowSearchRead =
+          ts.isIdentifier(obj) &&
+          obj.text === 'window' &&
           (ts.isPropertyAccessExpression(p) || ts.isElementAccessExpression(p)) &&
           p.expression === node &&
-          memberName(p) === 'search'
-        if (!isSearchRead) {
-          failUnsupported(node, 'non-search window.location access')
+          memberName(p) === 'search' &&
+          !(
+            p.parent &&
+            ts.isBinaryExpression(p.parent) &&
+            isAssignmentOp(p.parent.operatorToken.kind) &&
+            unwrapExpression(p.parent.left) === p
+          )
+        if (!isWindowSearchRead) {
+          failUnsupported(
+            node,
+            ts.isIdentifier(obj) && obj.text === 'window'
+              ? 'non-search window.location access'
+              : 'location member access',
+          )
         }
       }
       if (ts.isIdentifier(obj) && obj.text === 'Object') {
@@ -5293,6 +5508,21 @@ function scan(file, text) {
           }
         }
       }
+      if (ts.isElementAccessExpression(node) && prop === undefined) {
+        if (!isAllowedDynamicElementAccess(node, obj)) {
+          failUnsupported(node, 'dynamic computed property access')
+        }
+      }
+    } else if (
+      ts.isBindingElement(node) &&
+      node.propertyName &&
+      ts.isComputedPropertyName(node.propertyName) &&
+      staticString(node.propertyName.expression) === undefined
+    ) {
+      ts.forEachChild(node, verifyNoEscapedFactories)
+      failUnsupported(node, 'dynamic computed property destructuring')
+    } else if (node.kind === ts.SyntaxKind.ThisKeyword) {
+      failUnsupported(node, 'this keyword expression')
     }
     ts.forEachChild(node, verifyNoEscapedFactories)
   }
@@ -5460,6 +5690,9 @@ function scan(file, text) {
         failUnsupported(node, 'logical assignment expression')
       }
     }
+    if (ts.isTaggedTemplateExpression(node) && !isStringRaw(node.tag)) {
+      failUnsupported(node, 'non-String.raw tagged template expression')
+    }
     if (ts.isNewExpression(node) || ts.isCallExpression(node)) {
       if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
         failUnsupported(node, 'dynamic import()')
@@ -5533,14 +5766,19 @@ function scan(file, text) {
                 FORBIDDEN_TIMER_FUNCS.has(memberName(branch))
               ? memberName(branch)
               : undefined
-        if (ts.isCallExpression(node) && timerName && args.length >= 1 && args[0]) {
-          const first = unwrapExpression(args[0])
-          if (
-            !isFunctionExpr(first) &&
-            !(ts.isIdentifier(first) && localCallableNames.has(first.text)) &&
-            !isNullishLiteral(first)
-          ) {
-            failUnsupported(args[0], `non-function callback in ${timerName}()`)
+        if (ts.isCallExpression(node) && timerName) {
+          if (hasDynamicArgs) {
+            failUnsupported(node, `dynamic argument spread or apply in ${timerName}()`)
+          }
+          if (args.length >= 1 && args[0]) {
+            const first = unwrapExpression(args[0])
+            if (
+              !isFunctionExpr(first) &&
+              !(ts.isIdentifier(first) && isSafeTimerCallbackName(first.text)) &&
+              !isNullishLiteral(first)
+            ) {
+              failUnsupported(args[0], `non-function callback in ${timerName}()`)
+            }
           }
         }
         if (

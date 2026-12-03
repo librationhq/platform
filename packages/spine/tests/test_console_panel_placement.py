@@ -3251,7 +3251,11 @@ class PanelPlacement(unittest.TestCase):
                     self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
                     self.assertIn("unshadowed browser dialog reference", res.stderr)
 
-        child_slot_allowed = {
+        # R17 universally closes dynamic computed destructuring keys; verify
+        # that shadowed earlier-param / named-fn-expr references still pass
+        # lexical-binding checks (no unshadowed browser dialog error) while
+        # failing closed specifically on dynamic computed property destructuring.
+        child_slot_shadowed_dynamic_destructuring = {
             "earlier param shadows later destructured param computed key": (
                 "const run = (confirm: () => string, { [confirm()]: x }: Record<string, unknown>) => x\n"
                 "export const E = () => { void run; return <div /> }\n"
@@ -3260,6 +3264,16 @@ class PanelPlacement(unittest.TestCase):
                 "const f = function confirm({ [confirm.name]: x }: Record<string, unknown>) { return [x, confirm] }\n"
                 "export const E = () => { void f; return <div /> }\n"
             ),
+        }
+        for label, body in child_slot_shadowed_dynamic_destructuring.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(r15_shadowed_dynamic_destructuring=label, mode=mode):
+                    res = runner({"fixtures/Example.tsx": body})
+                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
+                    self.assertIn("dynamic computed property destructuring", res.stderr)
+                    self.assertNotIn("unshadowed browser dialog reference", res.stderr)
+
+        child_slot_allowed = {
             "method param used inside method body": (
                 "const o = { m(confirm: () => boolean) { return confirm() } }\n"
                 "export const E = () => { void o; return <div /> }\n"
@@ -3474,6 +3488,287 @@ class PanelPlacement(unittest.TestCase):
         for label, body in allowed_cases.items():
             for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
                 with self.subTest(r16_allowed=label, mode=mode):
+                    res = runner({"fixtures/Example.tsx": body})
+                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
+                    self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+
+    def test_r17_timer_alias_spread_reassigned_dynamic_access_destructuring_tagged_this_and_location(self):
+        """Pin R17 [P1] #1-#3: bare timer alias/spread/reassigned cb, dynamic access/destructuring/tagged/this, and bare/member location."""
+        phrase = "A refusal ends this notice. It can never be signed or sent afterwards."
+        refused_cases = {
+            # [P1] #1: bare timer alias, spread timer args, reassigned/non-const timer callback
+            "bare setTimeout alias": (
+                f'export const E = () => <button onClick={{() => {{ const st = setTimeout; st("confirm(\'{phrase}\')", 0) }}}}>Go</button>\n',
+                "escaped timer function reference",
+            ),
+            "bare setInterval alias": (
+                f'export const E = () => <button onClick={{() => {{ const si = setInterval; si("alert(\'{phrase}\')", 0) }}}}>Go</button>\n',
+                "escaped timer function reference",
+            ),
+            "bare setTimeout comma expression string callback": (
+                f'export const E = () => <button onClick={{() => {{ (0, setTimeout)("confirm(\'{phrase}\')", 0) }}}}>Go</button>\n',
+                "non-function callback in setTimeout()",
+            ),
+            "bare setTimeout comma expression function callback": (
+                "export const E = () => <button onClick={() => { (0, setTimeout)(() => {}, 0) }}>Go</button>\n",
+                "escaped timer function reference",
+            ),
+            "spread setTimeout(...args)": (
+                "export const E = () => <button onClick={() => {\n"
+                f'  const args: [string, number] = ["confirm(\'{phrase}\')", 0]\n'
+                "  setTimeout(...args)\n"
+                "}}>Go</button>\n",
+                "dynamic argument spread or apply in setTimeout()",
+            ),
+            "spread setInterval(...args)": (
+                "export const E = () => <button onClick={() => {\n"
+                f'  const args: [string, number] = ["alert(\'{phrase}\')", 0]\n'
+                "  setInterval(...args)\n"
+                "}}>Go</button>\n",
+                "dynamic argument spread or apply in setInterval()",
+            ),
+            "member spread this.setTimeout(...args)": (
+                f'function onClick(this: Window) {{ const args: [string, number] = ["confirm(\'{phrase}\')", 0]; this.setTimeout(...args) }}\n'
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "dynamic argument spread or apply in setTimeout()",
+            ),
+            "reassigned let timer handler": (
+                "export const E = () => <button onClick={() => {\n"
+                "  let cb: TimerHandler = () => {}\n"
+                f'  cb = "confirm(\'{phrase}\')"\n'
+                "  setTimeout(cb, 0)\n"
+                "}}>Go</button>\n",
+                "non-function callback in setTimeout()",
+            ),
+            "non-const let timer handler": (
+                "export const E = () => <button onClick={() => {\n"
+                "  let cb = () => {}\n"
+                "  setTimeout(cb, 0)\n"
+                "}}>Go</button>\n",
+                "non-function callback in setTimeout()",
+            ),
+            "reassigned var timer handler": (
+                "export const E = () => <button onClick={() => {\n"
+                "  var cb: TimerHandler = () => {}\n"
+                f'  cb = "confirm(\'{phrase}\')"\n'
+                "  setTimeout(cb, 0)\n"
+                "}}>Go</button>\n",
+                "non-function callback in setTimeout()",
+            ),
+            "reassigned function decl timer handler": (
+                "export const E = () => <button onClick={() => {\n"
+                "  function cb() {}\n"
+                f'  ;(cb as any) = "confirm(\'{phrase}\')"\n'
+                "  setTimeout(cb, 0)\n"
+                "}}>Go</button>\n",
+                "non-function callback in setTimeout()",
+            ),
+            "conditional non-function const timer handler": (
+                "export const E = ({ flag }: { flag: boolean }) => <button onClick={() => {\n"
+                f'  const cb: TimerHandler = flag ? () => {{}} : "confirm(\'{phrase}\')"\n'
+                "  setTimeout(cb, 0)\n"
+                "}}>Go</button>\n",
+                "non-function callback in setTimeout()",
+            ),
+            # [P1] #2: dynamic ElementAccessExpression, dynamic computed destructuring, tagged templates, Object.entries/this
+            "dynamic (() => {})[k] stored and called": (
+                "export const E = () => <button onClick={() => {\n"
+                "  const k = 'constructor' as const\n"
+                "  const Fn = (() => {})[k] as FunctionConstructor\n"
+                f'  Fn("confirm(\'{phrase}\')")()\n'
+                "}}>Go</button>\n",
+                "dynamic computed property access",
+            ),
+            "dynamic event currentTarget[k] stored and called": (
+                "export function E() {\n"
+                "  window.addEventListener('click', (e: Event) => {\n"
+                "    const k = 'confirm'\n"
+                "    const ask = (e.currentTarget as any)[k]\n"
+                f"    ask('{phrase}')\n"
+                "  })\n"
+                "  return <div />\n"
+                "}\n",
+                "dynamic computed property access",
+            ),
+            "dynamic document[k].href": (
+                "export const E = () => <button onClick={() => {\n"
+                "  const k = 'location'\n"
+                f'  ;(document as any)[k].href = "javascript:confirm(\'{phrase}\')"\n'
+                "}}>Go</button>\n",
+                "dynamic computed property access",
+            ),
+            "dynamic chained read off static map": (
+                "const MAP = { a: 'ok' }\n"
+                "export const E = ({ k1, k2 }: { k1: string; k2: string }) => <button onClick={() => {\n"
+                f'  const Fn = (MAP as any)[k1][k2]; Fn("confirm(\'{phrase}\')")()\n'
+                "}}>Go</button>\n",
+                "dynamic computed property access",
+            ),
+            "dynamic read off static map escaped to variable": (
+                "const MAP = { a: 'ok' }\n"
+                "export const E = ({ k }: { k: string }) => <button onClick={() => {\n"
+                "  const v = (MAP as any)[k]; void v\n"
+                "}}>Go</button>\n",
+                "dynamic computed property access",
+            ),
+            "computed destructuring const { [k]: Fn } = () => {}": (
+                "export const E = () => <button onClick={() => {\n"
+                "  const k = 'constructor' as const\n"
+                "  const { [k]: Fn } = (() => {}) as any\n"
+                f'  Fn("confirm(\'{phrase}\')")()\n'
+                "}}>Go</button>\n",
+                "dynamic computed property destructuring",
+            ),
+            "computed destructuring const { [k]: ask } = this": (
+                "function onClick(this: any) {\n"
+                "  const k = 'confirm'\n"
+                "  const { [k]: ask } = this\n"
+                f"  ask('{phrase}')\n"
+                "}\n"
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "dynamic computed property destructuring",
+            ),
+            "static constructor destructuring": (
+                "export const E = () => <button onClick={() => {\n"
+                "  const { constructor: Fn } = (() => {}) as any\n"
+                f'  Fn("confirm(\'{phrase}\')")()\n'
+                "}}>Go</button>\n",
+                "forbidden member destructuring",
+            ),
+            "parameter computed destructuring extractor": (
+                "const steal = (k: string, { [k]: Fn }: any) => Fn\n"
+                "export const E = () => { void steal; return <div /> }\n",
+                "dynamic computed property destructuring",
+            ),
+            "dynamic tagged template win[k]`...`": (
+                "export function E() {\n"
+                "  window.addEventListener('click', (e: Event) => {\n"
+                "    const k = 'confirm'\n"
+                "    const win = e.currentTarget as any\n"
+                f"    win[k]`{phrase}`\n"
+                "  })\n"
+                "  return <div />\n"
+                "}\n",
+                "non-String.raw tagged template expression",
+            ),
+            "arbitrary tagged template fn`...`": (
+                f"export const E = ({{ tag }}: any) => <button onClick={{() => {{ tag`{phrase}` }}}}>Go</button>\n",
+                "non-String.raw tagged template expression",
+            ),
+            "Object.entries(this)": (
+                "function onClick(this: Window) {\n"
+                "  for (const [k, v] of Object.entries(this)) { if (k === 'confirm') (v as any)('x') }\n"
+                "}\n"
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "non-allowlisted Object static member",
+            ),
+            "Object.values(this)": (
+                "function onClick(this: Window) { void Object.values(this) }\n"
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "non-allowlisted Object static member",
+            ),
+            "Object.entries(e.currentTarget)": (
+                "export function E() {\n"
+                "  window.addEventListener('click', (e: Event) => { void Object.entries(e.currentTarget as any) })\n"
+                "  return <div />\n"
+                "}\n",
+                "non-allowlisted Object static member",
+            ),
+            "Object.getOwnPropertyDescriptor(this, 'confirm')": (
+                "function onClick(this: Window) { void Object.getOwnPropertyDescriptor(this, 'confirm') }\n"
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "non-allowlisted Object static member",
+            ),
+            "unguarded this alias": (
+                "function onClick(this: Window) { const w = this; void w }\n"
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "this keyword expression",
+            ),
+            # [P1] #3: bare location, this.location, document.location, destructured location, window.location.search write
+            "bare location.href assignment": (
+                f'export const E = () => <button onClick={{() => {{ location.href = "javascript:confirm(\'{phrase}\')" }}}}>Go</button>\n',
+                "unshadowed location reference",
+            ),
+            "bare location.assign call": (
+                f'export const E = () => <button onClick={{() => {{ location.assign("javascript:confirm(\'{phrase}\')") }}}}>Go</button>\n',
+                "unshadowed location reference",
+            ),
+            "bare location alias": (
+                "export const E = () => <button onClick={() => { const loc = location; void loc }}>Go</button>\n",
+                "unshadowed location reference",
+            ),
+            "this.location.href assignment": (
+                f'function onClick(this: Window) {{ this.location.href = "javascript:confirm(\'{phrase}\')" }}\n'
+                "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
+                "location member access",
+            ),
+            "document.location.href assignment": (
+                f'export const E = () => <button onClick={{() => {{ document.location.href = "javascript:confirm(\'{phrase}\')" }}}}>Go</button>\n',
+                "location member access",
+            ),
+            "destructured document location": (
+                "export const E = () => <button onClick={() => { const { location: loc } = document; void loc }}>Go</button>\n",
+                "forbidden member destructuring",
+            ),
+            "window.location.search assignment": (
+                "export const E = () => <button onClick={() => { window.location.search = '?x=1' }}>Go</button>\n",
+                "non-search window.location access",
+            ),
+        }
+        for label, (body, expected_err) in refused_cases.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(r17_refused=label, mode=mode):
+                    res = runner({"fixtures/Example.tsx": body})
+                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
+                    self.assertIn(expected_err, res.stderr)
+
+        allowed_cases = {
+            "read-only window.location.search": (
+                "export function E() {\n"
+                "  const q = new URLSearchParams(window.location.search).get('card')\n"
+                "  return <div data-q={q ?? ''} />\n"
+                "}\n"
+            ),
+            "direct setTimeout with inline arrow": (
+                "export function E() {\n"
+                "  return <button onClick={() => { setTimeout(() => {}, 0) }}>Go</button>\n"
+                "}\n"
+            ),
+            "direct setTimeout with const arrow": (
+                "export function E() {\n"
+                "  const cb = () => {}\n"
+                "  return <button onClick={() => { setTimeout(cb, 0) }}>Go</button>\n"
+                "}\n"
+            ),
+            "direct setTimeout with useCallback": (
+                "import { useCallback } from 'react'\n"
+                "export function E() {\n"
+                "  const cb = useCallback(() => {}, [])\n"
+                "  return <button onClick={() => { setTimeout(cb, 0) }}>Go</button>\n"
+                "}\n"
+            ),
+            "lexically shadowed location local": (
+                "export function E() {\n"
+                "  const location = 'north'\n"
+                "  return <p>{location}</p>\n"
+                "}\n"
+            ),
+            "safe dynamic element access patterns (typeof, ===, Object.hasOwn, static map fallback)": (
+                "import { useState } from 'react'\n"
+                "const LABELS: Record<string, string> = { ok: 'Ready' }\n"
+                "export function lookup(key: string): string | null {\n"
+                "  return Object.hasOwn(LABELS, key) ? LABELS[key] : null\n"
+                "}\n"
+                "export function E({ obj, k, state }: { obj: Record<string, unknown>; k: string; state: string }) {\n"
+                "  const [msg, setMsg] = useState('')\n"
+                "  const isStr = typeof obj[k] === 'string' && obj[k] === 'ready'\n"
+                "  return <div onClick={() => setMsg(LABELS[state] || 'done')}>{isStr && <>{LABELS[state] || state}</>}{msg}</div>\n"
+                "}\n"
+            ),
+        }
+        for label, body in allowed_cases.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(r17_allowed=label, mode=mode):
                     res = runner({"fixtures/Example.tsx": body})
                     self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
                     self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
