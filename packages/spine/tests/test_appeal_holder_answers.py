@@ -2488,6 +2488,91 @@ class LaterContestAfterSeatAct(_Campus):
             self._answer(OKAFOR, a2, "correctly_not_covered").status_code,
             200)
 
+    def test_M7_identical_calm_words_after_already_contested_seat_closes_open_new_appeal(self):  # noqa: E501
+        from packages.spine import escalation
+        self._on_call(OPS)
+        mine = self._report("m7-contested-close")
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            task = escalation.open_task(
+                cur, tenant_id=T1, card_id=mine["card_id"],
+                kind="card_waiting_owner_assigned")
+        r = self._as(OPS, "POST", f"/api/console/stale/{task}/resolve",
+                     {"reason": "Fictional: reviewed before contest."})
+        self.assertEqual(r.status_code, 200, r.text)
+        same = "Nobody checked my report."
+        first = self._contest(mine, same)
+        aid1 = first["appeal_id"]
+        self.assertEqual(self._row(aid1)[:2], ("routed", OKAFOR))
+        # Already-contested OPS later closes her report -> receipt page shows
+        # the form and submitting identical calm words opens a2, never folds.
+        self._not_campus(OPS, mine["card_id"])
+        page = self._her_page(mine["receipt"])
+        self.assertIn("say why in the form below", page)
+        self._post_form(mine["receipt"], same)
+        rows = self._q(
+            "SELECT appeal_id::text, state, routed_to, "
+            "concerns->>'description' FROM spine.appeals WHERE tenant_id = %s "
+            "AND concerns->>'report_id' = %s ORDER BY created_at, appeal_id",
+            T1, mine["report_id"])
+        self.assertEqual(len(rows), 2, f"folded after contested close: {rows}")
+        aid2, state2, held2, desc2 = rows[1]
+        self.assertEqual((aid2 != aid1, state2, held2, desc2),
+                         (True, "routed", OKAFOR, same))
+        self._refused(self._answer(OPS, aid2, "correctly_not_covered"),
+                      403, "contested", OKAFOR, False)
+        self.assertEqual(
+            self._answer(OKAFOR, aid2, "correctly_not_covered").status_code,
+            200)
+
+        # Already-contested OPS staging notice.approved after a1 opens also
+        # leaves the form active and opens a new appeal on identical words.
+        mine2 = self._report("m7-contested-notice")
+        self._not_campus(OPS, mine2["card_id"])
+        b1 = self._contest(mine2, same)["appeal_id"]
+        self.assertEqual(self._row(b1)[:2], ("routed", OKAFOR))
+        self._stage_act(mine2["card_id"], "notice.approved",
+                        {"notice_id": str(uuid.uuid4())},
+                        {"type": "human", "ref": OPS})
+        self.assertIn("say why in the form below",
+                      self._her_page(mine2["receipt"]))
+        b2 = self._contest(mine2, same)["appeal_id"]
+        self.assertNotEqual(b2, b1)
+
+    def test_M8_contested_reopen_folds_as_b2_while_holder_reopen_opens_new_contest(self):  # noqa: E501
+        self._on_call(OPS)
+        # Reopen by a seat already contested on a1 folds identical calm words
+        # (preserving test_B2_calm_words_fold_as_before).
+        mine_b2 = self._report("m8-contested-reopen")
+        calm_b2 = "The lights are still out."
+        self._not_campus(OPS, mine_b2["card_id"])
+        first_b2 = self._contest(mine_b2, calm_b2)
+        self.assertEqual(self._row(first_b2["appeal_id"])[:2],
+                         ("routed", OKAFOR))
+        r = self._as(OPS, "POST",
+                     f"/api/console/cards/{mine_b2['card_id']}/reopen",
+                     {"reason": "Fictional: reopening to inspect."})
+        self.assertEqual(r.status_code, 200, r.text)
+        again_b2 = self._contest(mine_b2, calm_b2)
+        self.assertEqual(again_b2["appeal_id"], first_b2["appeal_id"])
+
+        # Reopen by an uncontested holder opens a new contest routed past it.
+        mine_h = self._report("m8-holder-reopen")
+        calm_h = "Nobody looked into my report."
+        self._not_campus(OPS, mine_h["card_id"])
+        a1 = self._contest(mine_h, calm_h)["appeal_id"]
+        self.assertEqual(self._row(a1)[:2], ("routed", OKAFOR))
+        r2 = self._as(OKAFOR, "POST",
+                      f"/api/console/cards/{mine_h['card_id']}/reopen",
+                      {"reason": "Fictional: reopening without fix."})
+        self.assertEqual(r2.status_code, 200, r2.text)
+        a2 = self._contest(mine_h, calm_h)["appeal_id"]
+        self.assertNotEqual(a2, a1)
+        self.assertEqual(self._row(a2)[:2], ("routed", DEAN))
+        for seat in (OPS, OKAFOR):
+            self._refused(self._answer(seat, a2), 403, "contested", DEAN,
+                          False)
+        self.assertEqual(self._answer(DEAN, a2).status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

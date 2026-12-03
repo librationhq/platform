@@ -562,14 +562,20 @@ def _after_her_sql(moment: str, row_seq: str, since: str, seq: str) -> str:
 
 
 def _seat_acts_sql(card: str, since: str, seq: str, *, after: bool,
-                   skip_own_takeover: str | None = None) -> str:
+                   skip_own_takeover: str | None = None,
+                   skip_contested_reopen: bool = False) -> str:
     """Every seat act on `card` before (`after=False`) or since (`after=True`)
     the appeal at `(since, seq)` opened, across all four schema sources
     (`event_staging` human actors, `assign.assigned` assignees, mirrored
     `assignment_states`, and `escalation_tasks.resolved_by`). When
     `skip_own_takeover` is an appeal id SQL expression, a take-over of that
     open appeal itself (`appeal.routed` carrying its `appeal_id`) is not
-    counted as an act on the report."""
+    counted as an act on the report. When `skip_contested_reopen` is true,
+    a `card.reopened` by a seat already contested on that appeal is not
+    counted (`test_B2_calm_words_fold_as_before`), while every other act —
+    including `report.dispositioned`, `assign.assigned`, `notice.approved`,
+    `escalation_tasks.resolved_by`, and a reopen by an uncontested seat —
+    counts."""
     staged_order = (_after_her_sql if after else _before_her_sql)(
         "s.created_at", "s.staging_seq", since, seq)
     row_v_order = (
@@ -587,6 +593,12 @@ def _seat_acts_sql(card: str, since: str, seq: str, *, after: bool,
         f"AND (s.literal <> 'appeal.routed' "
         f"OR s.payload->>'appeal_id' IS DISTINCT FROM {skip_own_takeover}) "
         if skip_own_takeover is not None else "")
+    contested_reopen = (
+        "AND (s.literal <> 'card.reopened' OR NOT EXISTS ("
+        "  SELECT 1 FROM ("
+        + _contested_sql(card, since, seq)
+        + ") b WHERE b.handle = s.payload->'_actor'->>'ref')) "
+        if skip_contested_reopen else "")
     return (
         "SELECT s.payload->'_actor'->>'ref' AS handle "
         "FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
@@ -595,6 +607,7 @@ def _seat_acts_sql(card: str, since: str, seq: str, *, after: bool,
         "AND s.payload->'_actor'->>'type' = 'human' "
         "AND s.literal <> ALL(%(non_contested)s) "
         + own_takeover
+        + contested_reopen
         + not_quarantined
         + "UNION SELECT s.payload->>'assignee' FROM spine.event_staging s "
         f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
@@ -675,26 +688,23 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
     return _seat_acts_sql(card, since, seq, after=False)
 
 
-def _seat_acted_since_sql(card: str, since: str, seq: str, *, appeal: str,
-                          skip_contested: bool = False) -> str:
+def _seat_acted_since_sql(card: str, since: str, seq: str, *,
+                          appeal: str) -> str:
     """Whether a campus directory seat (`spine.operators`) acted on `card`
-    since `appeal` at `(since, seq)` opened (issue #809, D1 Option A),
-    ignoring a take-over of `appeal` itself (`appeal.routed` for `appeal`).
-    When `skip_contested`, acts by seats already contested on that appeal are
-    ignored (used by `_same_words` so a contested seat's reopen still folds
-    identical calm words while a fresh seat act opens a new appeal)."""
-    extra = (
-        " AND NOT EXISTS (SELECT 1 FROM ("
-        + _contested_sql(card, since, seq)
-        + ") b WHERE b.handle = k.handle)"
-        if skip_contested else "")
+    since `appeal` at `(since, seq)` opened (issue #809, D1 Option A).
+    Ignores a take-over of `appeal` itself (`appeal.routed` for `appeal`)
+    and `card.reopened` by a seat already contested on `appeal`
+    (`test_B2_calm_words_fold_as_before`). Every other act — whether by a
+    fresh seat or an already-contested seat (`report.dispositioned`,
+    `assign.assigned`, `notice.approved`, `escalation_tasks.resolved_by`,
+    etc.) — counts identically for both `_SAME_IDENTITY_OPEN` /
+    `folds_her_next_contest` and `_same_words`."""
     return (
         "EXISTS (SELECT 1 FROM ("
         + _seat_acts_sql(card, since, seq, after=True,
-                         skip_own_takeover=appeal)
+                         skip_own_takeover=appeal, skip_contested_reopen=True)
         + ") k WHERE EXISTS (SELECT 1 FROM spine.operators o "
-        "WHERE o.tenant_id = %(t)s AND o.handle = k.handle)"
-        + extra + ")")
+        "WHERE o.tenant_id = %(t)s AND o.handle = k.handle))")
 
 
 def _contests(cur, tenant_id, card_id, since, seat,
@@ -937,9 +947,10 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     # (round four's E4: ~~a.routed_to~~ the holder rule, `_HOLDER_SQL`:
     # the door's reply to a folded contest says a named human holds it only
     # while that seat is active, as her page does)
-    # (2026-12-03, issue #809: an identical calm anchored repeat skips any
-    # open appeal where a seat not already contested on it acted since it
-    # opened, so a holder's own close never swallows a repeat of her contest)
+    # (2026-12-03, issue #809: an identical calm anchored repeat applies
+    # the exact same `_seat_acted_since_sql` rule as `_SAME_IDENTITY_OPEN`
+    # / `folds_her_next_contest`, so a receipt form promised on `not-campus`
+    # is never swallowed here even when an already-contested seat acted)
     cur.execute(
         "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", a.concerns, "
         "c.overlay, a.opened_by "
@@ -951,7 +962,7 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         + ("AND NOT " + _seat_acted_since_sql(
             "a.card_id", "a.created_at",
             _opened_seq_sql("a.appeal_id::text"),
-            appeal="a.appeal_id::text", skip_contested=True)
+            appeal="a.appeal_id::text")
            + " " if report_id is not None and not hit else "")
         + "ORDER BY a.created_at, a.appeal_id"
         # #669: a seat's answer not yet committed is waited for, and an
