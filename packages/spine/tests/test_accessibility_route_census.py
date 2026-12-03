@@ -89,6 +89,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import asyncio
 import builtins
 import collections
 import concurrent.futures
@@ -101,6 +102,7 @@ import gc
 import importlib
 import importlib.util
 import inspect
+import itertools
 import mimetypes
 import operator
 import os
@@ -590,15 +592,33 @@ _STOCK_RECURSIVE_REPR_WRAPPERS: tuple[tuple[types.CodeType, dict[str, object]], 
     )
     if pair is not None
 )
-_SAFE_STATE_PRIMITIVE_TYPES = (
+_EXACT_INERT_PRIMITIVE_TYPES: tuple[type, ...] = (
     type(None),
     bool,
     int,
     float,
     str,
     bytes,
+)
+_SAFE_STATE_PRIMITIVE_TYPES: tuple[type, ...] = (
+    *_EXACT_INERT_PRIMITIVE_TYPES,
     pathlib.PurePath,
+    pathlib.PurePosixPath,
+    pathlib.PureWindowsPath,
+    pathlib.Path,
+    pathlib.PosixPath,
+    pathlib.WindowsPath,
     re.Pattern,
+)
+_ASYNCIO_FUTURE_TYPES: tuple[type, ...] = tuple(
+    dict.fromkeys(
+        t
+        for t in (
+            asyncio.Future,
+            getattr(getattr(asyncio, "futures", None), "_PyFuture", None),
+        )
+        if isinstance(t, type)
+    )
 )
 _SAFE_STATE_CONTAINER_TYPES = (
     dict,
@@ -609,6 +629,7 @@ _SAFE_STATE_CONTAINER_TYPES = (
     collections.deque,
 )
 _OPAQUE_HOLDER_FORBIDDEN = object()
+_VALID_MIME_ESSENCE_RE = re.compile(r"^[!#$%&'*+\-.^_`|~0-9a-zA-Z]+/[!#$%&'*+\-.^_`|~0-9a-zA-Z]+$")
 
 FIXTURE_SPA_INDEX = (
     "<!doctype html><html lang='en'><head><title>Fictional Console Shell</title></head>"
@@ -638,14 +659,11 @@ def _is_broad_or_html_media(media_type: str | None) -> bool:
 
 
 def _is_unsafe_or_empty_media(media_type: str | None) -> bool:
-    """Fail closed when `media_type` is empty, lacks a valid `type/subtype` essence before `;`, or is broad/HTML."""
-    if not isinstance(media_type, str):
+    """Fail closed when `media_type` is empty, not exact `str`, contains CR/LF, lacks a valid RFC 9110/WHATWG HTTP-token `type/subtype` essence before `;`, or is broad/HTML."""
+    if type(media_type) is not str or "\r" in media_type or "\n" in media_type:
         return True
-    essence = media_type.split(";", 1)[0].strip().lower()
-    if not essence or "/" not in essence:
-        return True
-    m_type, _, m_sub = essence.partition("/")
-    if not m_type.strip() or not m_sub.strip():
+    essence = media_type.split(";", 1)[0].strip(" \t").lower()
+    if not _VALID_MIME_ESSENCE_RE.fullmatch(essence):
         return True
     return _is_broad_or_html_media(media_type)
 
@@ -672,7 +690,7 @@ def _schema_objects(schema: dict, node: object) -> Iterator[dict]:
 
 
 def _content_has_html_or_broad(content: object) -> bool:
-    return isinstance(content, dict) and any(_is_broad_or_html_media(mt) for mt in content)
+    return isinstance(content, dict) and any(_is_unsafe_or_empty_media(mt) for mt in content)
 
 
 def _schema_declares_html(schema: dict, path: str | None, method: str) -> bool:
@@ -2392,7 +2410,7 @@ def _resolve_const_str(
     if expr is None:
         return (True, None)
     if isinstance(expr, ast.Constant):
-        if expr.value is None or isinstance(expr.value, str):
+        if expr.value is None or type(expr.value) is str:
             return (True, expr.value)
         return (False, None)
     if isinstance(expr, ast.Name):
@@ -2404,7 +2422,7 @@ def _resolve_const_str(
             )
         if expr.id in env:
             val = env[expr.id]
-            if val is None or isinstance(val, str):
+            if val is None or type(val) is str:
                 return (True, val)
     return (False, None)
 
@@ -2415,15 +2433,17 @@ def _runtime_headers_imply_html(val: object) -> bool:
         return False
     if isinstance(val, Headers):
         for k, v in val.items():
+            if type(k) is not str or type(v) is not str:
+                return True
             if k.strip().lower() == "content-type" and _is_unsafe_or_empty_media(v):
                 return True
         return False
     if isinstance(val, dict):
         for k, v in val.items():
-            if not isinstance(k, str):
+            if type(k) is not str:
                 return True
             if k.strip().lower() == "content-type":
-                if not isinstance(v, str) or _is_unsafe_or_empty_media(v):
+                if type(v) is not str or _is_unsafe_or_empty_media(v):
                     return True
         return False
     if isinstance(val, (list, tuple)):
@@ -2431,14 +2451,14 @@ def _runtime_headers_imply_html(val: object) -> bool:
             if not (isinstance(item, (list, tuple)) and len(item) == 2):
                 return True
             k, v = item
-            if isinstance(k, bytes):
+            if type(k) is bytes:
                 k = k.decode("latin-1", errors="replace")
-            if isinstance(v, bytes):
+            if type(v) is bytes:
                 v = v.decode("latin-1", errors="replace")
-            if not isinstance(k, str):
+            if type(k) is not str:
                 return True
             if k.strip().lower() == "content-type":
-                if not isinstance(v, str) or _is_unsafe_or_empty_media(v):
+                if type(v) is not str or _is_unsafe_or_empty_media(v):
                     return True
         return False
     return True
@@ -3056,6 +3076,32 @@ def _iter_annotation_items(
         try:
             evaluated = eval(ann_str, dict(env), dict(env))  # noqa: S307 — trusted local annotation namespace
         except Exception:  # noqa: BLE001
+            # Partial fallback when an annotation mixes resolvable symbols with TYPE_CHECKING-only names.
+            try:
+                expr_tree = ast.parse(ann_str, mode="eval")
+            except SyntaxError:
+                expr_tree = None
+            if expr_tree is not None:
+                env_dict = dict(env)
+                for sub in ast.walk(expr_tree):
+                    if isinstance(sub, (ast.Name, ast.Attribute)):
+                        sym = _resolve_ast_target(sub, env_dict)
+                        if sym is None:
+                            continue
+                        if (
+                            isinstance(sym, type)
+                            or (_TYPE_ALIAS_TYPES and isinstance(sym, _TYPE_ALIAS_TYPES))
+                            or (_NEW_TYPE_TYPES and isinstance(sym, _NEW_TYPE_TYPES))
+                            or (_TYPE_VAR_TYPES and isinstance(sym, _TYPE_VAR_TYPES))
+                            or typing.get_origin(sym) is not None
+                        ):
+                            yield from _iter_annotation_items(sym, env=env, _seen=_seen)
+                        elif (
+                            (callable(sym) or hasattr(sym, "__get_pydantic_core_schema__"))
+                            and not inspect.isbuiltin(sym)
+                            and (getattr(sym, "__module__", None) or "") not in {"typing", "typing_extensions", "collections.abc", "builtins"}
+                        ):
+                            yield ("obj", sym)
             return
         yield from _iter_annotation_items(evaluated, env=env, _seen=_seen)
         return
@@ -3116,27 +3162,24 @@ _DEPTH_CAP_EXCEEDED = object()
 
 def _is_walkable_object_instance(obj: object, fn_module: str | None = None) -> bool:
     """Return True for `SimpleNamespace`, `argparse.Namespace`, `@dataclass` instances, and first-party/same-module instances."""
-    if obj is None or type(obj) in weakref.ProxyTypes or isinstance(
-        obj,
-        (
-            type,
-            str,
-            bytes,
-            bytearray,
-            int,
-            float,
-            bool,
-            complex,
-            types.ModuleType,
-            types.FunctionType,
-            types.MethodType,
-            types.BuiltinFunctionType,
-            functools.partial,
-            Response,
-            StarletteHTTPException,
-            DependsParam,
-            enum.Enum,
-        ),
+    if (
+        obj is None
+        or type(obj) in weakref.ProxyTypes
+        or type(obj) in (type(None), str, bytes, bytearray, int, float, bool, complex)
+        or isinstance(
+            obj,
+            (
+                type,
+                types.ModuleType,
+                types.FunctionType,
+                types.MethodType,
+                types.BuiltinFunctionType,
+                functools.partial,
+                Response,
+                StarletteHTTPException,
+                DependsParam,
+            ),
+        )
     ):
         return False
     if isinstance(obj, (types.SimpleNamespace, argparse.Namespace)):
@@ -3776,7 +3819,7 @@ def _iter_referenced_objects(
     max_depth: int = 16,
     fn_module: str | None = None,
 ) -> Iterator[object]:
-    """Yield `root` plus nested Mapping/list/tuple/set/frozenset/deque/UserList/Queue/Future/ContextVar/partial/Enum/instance values."""
+    """Yield `root` plus nested Mapping/defaultdict/list/tuple/set/frozenset/deque/UserList/Queue/Future/ContextVar/partial/Enum/instance values."""
     seen: set[int] = set()
     stack: list[tuple[object, int]] = [(root, 0)]
     while stack:
@@ -3784,7 +3827,24 @@ def _iter_referenced_objects(
         if obj is None or id(obj) in seen:
             continue
         seen.add(id(obj))
-        if type(obj) in weakref.ProxyTypes or isinstance(obj, queue.SimpleQueue):
+        if (
+            type(obj) in weakref.ProxyTypes
+            or isinstance(
+                obj,
+                (
+                    queue.SimpleQueue,
+                    types.GeneratorType,
+                    types.AsyncGeneratorType,
+                    types.CoroutineType,
+                    types.CellType,
+                ),
+            )
+            or (
+                not isinstance(obj, type)
+                and isinstance(obj, (Iterator, AsyncIterator))
+                and not _is_walkable_object_instance(obj, fn_module)
+            )
+        ):
             yield _OPAQUE_HOLDER_FORBIDDEN
             continue
         yield obj
@@ -3800,6 +3860,15 @@ def _iter_referenced_objects(
                     children.extend(tuple(q_buf))
                 except Exception:  # noqa: BLE001
                     yield _OPAQUE_HOLDER_FORBIDDEN
+        elif isinstance(obj, asyncio.Queue):
+            q_buf = getattr(obj, "_queue", _MISSING)
+            if q_buf is _MISSING:
+                yield _OPAQUE_HOLDER_FORBIDDEN
+            else:
+                try:
+                    children.extend(tuple(q_buf))
+                except Exception:  # noqa: BLE001
+                    yield _OPAQUE_HOLDER_FORBIDDEN
         elif isinstance(obj, concurrent.futures.Future):
             f_res = getattr(obj, "_result", None)
             if f_res is not None:
@@ -3809,6 +3878,33 @@ def _iter_referenced_objects(
                 children.append(f_exc)
             for cb in getattr(obj, "_done_callbacks", ()) or ():
                 children.append(cb)
+        elif isinstance(obj, _ASYNCIO_FUTURE_TYPES):
+            if isinstance(obj, asyncio.Task):
+                yield _OPAQUE_HOLDER_FORBIDDEN
+                continue
+            try:
+                f_res = getattr(obj, "_result", _MISSING)
+                f_exc = getattr(obj, "_exception", _MISSING)
+                f_cbs = getattr(obj, "_callbacks", _MISSING)
+            except Exception:  # noqa: BLE001
+                yield _OPAQUE_HOLDER_FORBIDDEN
+            else:
+                if f_res is _MISSING or f_exc is _MISSING or f_cbs is _MISSING:
+                    yield _OPAQUE_HOLDER_FORBIDDEN
+                else:
+                    if f_res is not None:
+                        children.append(f_res)
+                    if f_exc is not None:
+                        children.append(f_exc)
+                    if f_cbs is not None:
+                        try:
+                            for cb_entry in tuple(f_cbs):
+                                if isinstance(cb_entry, tuple) and cb_entry:
+                                    children.append(cb_entry[0])
+                                else:
+                                    children.append(cb_entry)
+                        except Exception:  # noqa: BLE001
+                            yield _OPAQUE_HOLDER_FORBIDDEN
         elif isinstance(obj, functools.partial):
             p_base, _, _ = _unwrap_runtime_partial(obj)
             if not (isinstance(p_base, type) and issubclass(p_base, (Response, StarletteHTTPException))):
@@ -3829,13 +3925,22 @@ def _iter_referenced_objects(
             if isinstance(reg, Mapping):
                 children.extend(reg.values())
         elif _is_non_env_mapping(obj):
+            if isinstance(obj, collections.defaultdict):
+                try:
+                    dd_factory = obj.default_factory
+                except Exception:  # noqa: BLE001
+                    yield _OPAQUE_HOLDER_FORBIDDEN
+                    dd_factory = None
+                if dd_factory is not None:
+                    children.append(dd_factory)
             try:
                 items = tuple(obj.items())
             except Exception:  # noqa: BLE001
+                yield _OPAQUE_HOLDER_FORBIDDEN
                 items = ()
             for k, v in items:
                 children.append(v)
-                if type(k) in weakref.ProxyTypes or not isinstance(k, (type(None), bool, int, float, str, bytes)):
+                if type(k) not in _EXACT_INERT_PRIMITIVE_TYPES:
                     children.append(k)
         elif isinstance(obj, (list, tuple, set, frozenset, collections.deque, collections.UserList)):
             children.extend(obj)
@@ -4193,6 +4298,19 @@ def _inspect_single_layer(
                         }
                     ):
                         continue
+                    if attr_name == "__classdictcell__" and isinstance(raw_member, types.CellType):
+                        # CPython 3.14 PEP 649 attaches a self-referential `__classdictcell__` to classes
+                        # with `__annotate_func__` (such as `NamedTuple`). Skip only a genuine self-referencing
+                        # class-body namespace cell; fail closed on any spoofed cell.
+                        try:
+                            cdc_contents = raw_member.cell_contents
+                        except ValueError:
+                            cdc_contents = None
+                        if isinstance(cdc_contents, dict) and cdc_contents.get("__classdictcell__") is raw_member:
+                            for cdc_k, cdc_v in cdc_contents.items():
+                                if cdc_k != "__classdictcell__" and cdc_k not in base.__dict__ and cdc_v is not None:
+                                    ref_entries.append((cdc_v, eff_owner, False))
+                            continue
                     if attr_name == "__repr__" and _is_genuine_dataclass_repr_wrapper(raw_member, base):
                         continue
                     if isinstance(
@@ -4219,10 +4337,43 @@ def _inspect_single_layer(
                                 if d_fn is not None:
                                     _enqueue_member_fn(d_fn, type(raw_member))
                         if (
-                            isinstance(raw_member, (type, functools.partial, Response, StarletteHTTPException, weakref.ReferenceType, contextvars.ContextVar, list, dict, set, frozenset, tuple, collections.deque, collections.UserList, MappingView, AbstractSet))
+                            type(raw_member) in weakref.ProxyTypes
+                            or isinstance(
+                                raw_member,
+                                (
+                                    type,
+                                    functools.partial,
+                                    Response,
+                                    StarletteHTTPException,
+                                    weakref.ReferenceType,
+                                    contextvars.ContextVar,
+                                    list,
+                                    dict,
+                                    set,
+                                    frozenset,
+                                    tuple,
+                                    collections.deque,
+                                    collections.UserList,
+                                    MappingView,
+                                    AbstractSet,
+                                    queue.Queue,
+                                    queue.SimpleQueue,
+                                    asyncio.Queue,
+                                    concurrent.futures.Future,
+                                    *_ASYNCIO_FUTURE_TYPES,
+                                    types.GeneratorType,
+                                    types.AsyncGeneratorType,
+                                    types.CoroutineType,
+                                    types.CellType,
+                                    Iterator,
+                                    AsyncIterator,
+                                    enum.Enum,
+                                ),
+                            )
                             or _is_non_env_mapping(raw_member)
                             or callable(raw_member)
                             or _is_walkable_object_instance(raw_member, fn_module)
+                            or _is_same_module_or_first_party_type(type(raw_member), fn_module)
                         ):
                             ref_entries.append((raw_member, eff_owner, False))
             cls_mod_obj = sys.modules.get(getattr(cls_obj, "__module__", "") or "")
@@ -4511,7 +4662,7 @@ def _inspect_single_layer(
         while ref_idx < len(ref_entries):
             ref_obj, ref_owner, is_value_ref = ref_entries[ref_idx]
             ref_idx += 1
-            if type(ref_obj) not in weakref.ProxyTypes and isinstance(ref_obj, (type(None), bool, int, float, str, bytes)):
+            if type(ref_obj) in _EXACT_INERT_PRIMITIVE_TYPES:
                 continue
             ref_key = (id(ref_obj), id(ref_owner) if ref_owner is not None else 0, is_value_ref)
             if ref_key in checked_ref_keys:
@@ -4524,7 +4675,11 @@ def _inspect_single_layer(
                     return (True, None, False)
                 if isinstance(item, type):
                     _enqueue_first_party_dunders(item, None)
-                elif _is_walkable_object_instance(item, fn_module):
+                elif (
+                    _is_walkable_object_instance(item, fn_module)
+                    or isinstance(item, enum.Enum)
+                    or _is_same_module_or_first_party_type(type(item), fn_module)
+                ):
                     _enqueue_first_party_dunders(type(item), item)
                 if (
                     (
@@ -4661,8 +4816,23 @@ def _inspect_single_layer(
             canonical_name = local_import_names.get(raw_name, raw_name) if raw_name else None
             resolved = _resolve_ast_target(func_expr, env, attr_log=attr_log)
 
-            # Resolve outer calls on `getattr(svc, "render")(...)` or `operator.methodcaller("render")(svc)`.
+            # Resolve outer calls on `getattr(svc, "render")(...)` or `operator.methodcaller("render")(svc)` / `operator.attrgetter(...)(svc)`.
+            def _resolve_mc_or_ag_fn(expr: ast.AST) -> object | None:
+                cand = _resolve_ast_target(expr, env, attr_log=attr_log)
+                if cand in (operator.methodcaller, operator.attrgetter):
+                    return cand
+                if isinstance(expr, ast.Name):
+                    if expr.id in local_ast and local_ast[expr.id] is not expr:
+                        cand2 = _resolve_ast_target(local_ast[expr.id], env, attr_log=attr_log)
+                        if cand2 in (operator.methodcaller, operator.attrgetter):
+                            return cand2
+                    for pv in possible_values.get(expr.id, ()):
+                        if pv in (operator.methodcaller, operator.attrgetter):
+                            return pv
+                return None
+
             outer_mc_expr: ast.AST | None = None
+            outer_mc_fn: object | None = None
             if isinstance(func_expr, ast.Call):
                 inner_fn = _resolve_ast_target(func_expr.func, env, attr_log=attr_log)
                 if (
@@ -4673,25 +4843,62 @@ def _inspect_single_layer(
                         if memo is not None:
                             memo[visit_key] = True
                         return (True, None, False)
-                elif inner_fn in (operator.methodcaller, operator.attrgetter):
-                    outer_mc_expr = func_expr
+                else:
+                    inner_mc = _resolve_mc_or_ag_fn(func_expr.func)
+                    if inner_mc is not None:
+                        outer_mc_expr = func_expr
+                        outer_mc_fn = inner_mc
             elif isinstance(func_expr, ast.Name) and func_expr.id in local_ast:
                 rhs_mc = local_ast[func_expr.id]
-                if isinstance(rhs_mc, ast.Call) and _resolve_ast_target(rhs_mc.func, env) in (
-                    operator.methodcaller,
-                    operator.attrgetter,
-                ):
-                    outer_mc_expr = rhs_mc
-            if outer_mc_expr is not None and isinstance(outer_mc_expr, ast.Call) and outer_mc_expr.args:
-                ok_mc, mc_name = _resolve_const_str(outer_mc_expr.args[0], env, local_ast)
-                if not ok_mc or mc_name in _HEADER_MUTATION_METHODS or mc_name in (_DYNAMIC_RESPONSE_MUTATION_ATTRS | {"init_headers"}):
+                if isinstance(rhs_mc, ast.Call):
+                    rhs_mc_fn = _resolve_mc_or_ag_fn(rhs_mc.func)
+                    if rhs_mc_fn is not None:
+                        outer_mc_expr = rhs_mc
+                        outer_mc_fn = rhs_mc_fn
+            if outer_mc_expr is not None and isinstance(outer_mc_expr, ast.Call):
+                if not outer_mc_expr.args or (outer_mc_fn is operator.attrgetter and outer_mc_expr.keywords):
                     if memo is not None:
                         memo[visit_key] = True
                     return (True, None, False)
-                if call_args and _inspect_dynamic_attr_access(call_args[0], outer_mc_expr.args[0]):
-                    if memo is not None:
-                        memo[visit_key] = True
-                    return (True, None, False)
+                outer_attr_args = (
+                    outer_mc_expr.args
+                    if outer_mc_fn is operator.attrgetter
+                    else outer_mc_expr.args[:1]
+                )
+                for mc_arg_expr in outer_attr_args:
+                    if isinstance(mc_arg_expr, ast.Starred):
+                        if memo is not None:
+                            memo[visit_key] = True
+                        return (True, None, False)
+                    ok_mc, mc_name = _resolve_const_str(mc_arg_expr, env, local_ast)
+                    if not ok_mc or not isinstance(mc_name, str) or not mc_name:
+                        if memo is not None:
+                            memo[visit_key] = True
+                        return (True, None, False)
+                    parts = mc_name.split(".")
+                    if any(
+                        not part
+                        or part in _HEADER_MUTATION_METHODS
+                        or part in (_DYNAMIC_RESPONSE_MUTATION_ATTRS | {"init_headers"})
+                        or part in (_FORBIDDEN_REFLECTIVE_ATTRS | {"__init__", "__class__", "__setattr__"})
+                        for part in parts
+                    ):
+                        if memo is not None:
+                            memo[visit_key] = True
+                        return (True, None, False)
+                    if call_args:
+                        if isinstance(call_args[0], ast.Starred):
+                            if memo is not None:
+                                memo[visit_key] = True
+                            return (True, None, False)
+                        seg_expr: ast.AST = call_args[0]
+                        for idx_seg, seg in enumerate(parts):
+                            if _inspect_dynamic_attr_access(seg_expr, ast.Constant(value=seg)):
+                                if memo is not None:
+                                    memo[visit_key] = True
+                                return (True, None, False)
+                            if idx_seg + 1 < len(parts):
+                                seg_expr = ast.Attribute(value=seg_expr, attr=seg, ctx=ast.Load())
 
             # Handle instantiated/local/Depends-injected service method calls, `super()`, fluent chains, and `self.<method>()` hops.
             call_owner_cands: list[tuple[object, object | None]] = []
@@ -4781,46 +4988,66 @@ def _inspect_single_layer(
                     return (True, None, False)
 
             if id(operator.methodcaller) in matched_mutator_ids or id(operator.attrgetter) in matched_mutator_ids:
-                if not call_args:
+                is_attrgetter_call = id(operator.attrgetter) in matched_mutator_ids
+                if not call_args or (is_attrgetter_call and call_keywords):
                     if memo is not None:
                         memo[visit_key] = True
                     return (True, None, False)
-                ok_mc, mc_val = _resolve_const_str(call_args[0], env, local_ast)
-                if not ok_mc or any(
-                    part in _HEADER_MUTATION_METHODS
-                    or part in (_DYNAMIC_RESPONSE_MUTATION_ATTRS | {"init_headers"})
-                    or part in (_FORBIDDEN_REFLECTIVE_ATTRS | {"__init__", "__class__", "__setattr__"})
-                    for part in mc_val.split(".")
-                ):
-                    if memo is not None:
-                        memo[visit_key] = True
-                    return (True, None, False)
-
-            for cand_mc, _ in cand_pairs:
-                for mc_name_rt in _operator_attr_names(cand_mc):
-                    parts = mc_name_rt.split(".")
-                    if any(
-                        part in _HEADER_MUTATION_METHODS
-                        or part in (_DYNAMIC_RESPONSE_MUTATION_ATTRS | {"init_headers"})
-                        or part in (_FORBIDDEN_REFLECTIVE_ATTRS | {"__init__", "__class__", "__setattr__"})
-                        for part in parts
+                mc_attr_args = call_args if is_attrgetter_call else call_args[:1]
+                for mc_arg in mc_attr_args:
+                    if isinstance(mc_arg, ast.Starred):
+                        if memo is not None:
+                            memo[visit_key] = True
+                        return (True, None, False)
+                    ok_mc, mc_val = _resolve_const_str(mc_arg, env, local_ast)
+                    if (
+                        not ok_mc
+                        or not isinstance(mc_val, str)
+                        or not mc_val
+                        or any(
+                            not part
+                            or part in _HEADER_MUTATION_METHODS
+                            or part in (_DYNAMIC_RESPONSE_MUTATION_ATTRS | {"init_headers"})
+                            or part in (_FORBIDDEN_REFLECTIVE_ATTRS | {"__init__", "__class__", "__setattr__"})
+                            for part in mc_val.split(".")
+                        )
                     ):
                         if memo is not None:
                             memo[visit_key] = True
                         return (True, None, False)
-                    if call_args and len(parts) == 1 and _inspect_dynamic_attr_access(call_args[0], ast.Constant(value=mc_name_rt)):
+
+            for cand_mc, _ in cand_pairs:
+                if isinstance(cand_mc, (operator.methodcaller, operator.attrgetter)):
+                    rt_mc_names = _operator_attr_names(cand_mc)
+                    if not rt_mc_names:
                         if memo is not None:
                             memo[visit_key] = True
                         return (True, None, False)
-                    elif call_args and len(parts) > 1:
-                        # Dotted attrgetter path (`operator.attrgetter("a.b.render")(svc)`): walk owners segment by segment.
-                        seg_expr: ast.AST = call_args[0]
-                        for seg in parts[:-1]:
-                            seg_expr = ast.Attribute(value=seg_expr, attr=seg, ctx=ast.Load())
-                        if _inspect_dynamic_attr_access(seg_expr, ast.Constant(value=parts[-1])):
+                    for mc_name_rt in rt_mc_names:
+                        parts = mc_name_rt.split(".")
+                        if any(
+                            not part
+                            or part in _HEADER_MUTATION_METHODS
+                            or part in (_DYNAMIC_RESPONSE_MUTATION_ATTRS | {"init_headers"})
+                            or part in (_FORBIDDEN_REFLECTIVE_ATTRS | {"__init__", "__class__", "__setattr__"})
+                            for part in parts
+                        ):
                             if memo is not None:
                                 memo[visit_key] = True
                             return (True, None, False)
+                        if call_args:
+                            if isinstance(call_args[0], ast.Starred):
+                                if memo is not None:
+                                    memo[visit_key] = True
+                                return (True, None, False)
+                            seg_expr_rt: ast.AST = call_args[0]
+                            for idx_seg, seg in enumerate(parts):
+                                if _inspect_dynamic_attr_access(seg_expr_rt, ast.Constant(value=seg)):
+                                    if memo is not None:
+                                        memo[visit_key] = True
+                                    return (True, None, False)
+                                if idx_seg + 1 < len(parts):
+                                    seg_expr_rt = ast.Attribute(value=seg_expr_rt, attr=seg, ctx=ast.Load())
 
             # Fail closed when a header or `__dict__` container escapes into an unbound/external call
             # (e.g. `operator.setitem(resp.headers, ...)`, `list.clear(resp.headers.raw)`,
@@ -5702,9 +5929,9 @@ def _audit_state_item(
         isinstance(item, type) and issubclass(item, (Response, StarletteHTTPException))
     ):
         return True
-    if isinstance(item, _SAFE_STATE_PRIMITIVE_TYPES) or type(item) in _SAFE_STATE_CONTAINER_TYPES:
+    if type(item) in _SAFE_STATE_PRIMITIVE_TYPES or type(item) in _SAFE_STATE_CONTAINER_TYPES:
         return False
-    if isinstance(item, (types.SimpleNamespace, argparse.Namespace)):
+    if type(item) in (types.SimpleNamespace, argparse.Namespace):
         return False
     if isinstance(item, DependsParam):
         dep_fn = getattr(item, "dependency", None)
@@ -5857,15 +6084,24 @@ def _audit_app_state(
     """Fail-closed audit of `app.state._state`, `app.extra`, and stock mutable `FastAPI`/`APIRouter` fields."""
     violations: list[str] = []
     state_dict = getattr(getattr(app, "state", None), "_state", None)
+    if state_dict is not None and type(state_dict) is not dict:
+        violations.append(f"unrecognised route shape: non-dict app.state._state ({type(state_dict).__name__})")
+        state_dict = None
     extra_dict = getattr(app, "extra", None)
-    if extra_dict is not None and not isinstance(extra_dict, dict):
+    if extra_dict is not None and type(extra_dict) is not dict:
         violations.append(f"unrecognised route shape: non-dict app.extra ({type(extra_dict).__name__})")
         extra_dict = None
     for container_label, mapping in (("app.state", state_dict), ("app.extra", extra_dict)):
         if not isinstance(mapping, dict) or not mapping:
             continue
         for key, val in mapping.items():
-            if any(
+            if (
+                type(key) not in _EXACT_INERT_PRIMITIVE_TYPES
+                and any(
+                    _audit_state_item(item, body_memo=body_memo, ann_memo=ann_memo, memos=memos)
+                    for item in _iter_referenced_objects(key)
+                )
+            ) or any(
                 _audit_state_item(item, body_memo=body_memo, ann_memo=ann_memo, memos=memos)
                 for item in _iter_referenced_objects(val)
             ):
@@ -11707,6 +11943,431 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             _is_genuine_namedtuple_new(ns_nt_sub["__new__"], ns_nt_sub["__new__"].__code__, _R21SubscrNT)
         )
 
+    def test_round22_p1_bypasses_and_p2_hardening(self):
+        """R22: Close all 5 [P1] HTML bypasses and 3 [P2] hardening items with 0 FP on live app."""
+
+        # [P1] #1: Multi-argument `operator.attrgetter` (headers, __dict__, *starred, local alias, injected Response, dotted/service method).
+        def ep_r22_ag_headers():
+            r = JSONResponse({"ok": True})
+            _, hdrs = operator.attrgetter("status_code", "headers")(r)
+            hdrs["content-type"] = "text/html; charset=utf-8"
+            return r
+
+        def ep_r22_ag_dict():
+            r = JSONResponse({"ok": True})
+            _, d = operator.attrgetter("status_code", "__dict__")(r)
+            d["media_type"] = "text/html"
+            return r
+
+        def ep_r22_ag_starred():
+            r = JSONResponse({"ok": True})
+            _, hdrs = operator.attrgetter(*_R22_DYN_ATTRS)(r)
+            hdrs["content-type"] = "text/html; charset=utf-8"
+            return r
+
+        def ep_r22_ag_local_alias():
+            r = JSONResponse({"ok": True})
+            ag = operator.attrgetter("status_code", "headers")
+            _, hdrs = ag(r)
+            hdrs["content-type"] = "text/html; charset=utf-8"
+            return r
+
+        def ep_r22_ag_injected(response: Response):
+            _, hdrs = operator.attrgetter("status_code", "headers")(response)
+            hdrs["content-type"] = "text/html; charset=utf-8"
+            return {"ok": True}
+
+        def ep_r22_ag_svc_method():
+            _, fn = operator.attrgetter("label", "render")(_R22HtmlSvc())
+            return fn()
+
+        def ep_r22_ag_svc_dotted():
+            _, fn = operator.attrgetter("label", "inner.render")(_R22NestedSvc())
+            return fn()
+
+        def ep_r22_ag_safe():
+            a, b = operator.attrgetter("x", "y")(_R22SafePoint())
+            return {"a": a, "b": b, "up": operator.methodcaller("upper")("ok")}
+
+        for label, ep_fn in (
+            ("headers", ep_r22_ag_headers),
+            ("dict", ep_r22_ag_dict),
+            ("starred", ep_r22_ag_starred),
+            ("local_alias", ep_r22_ag_local_alias),
+            ("injected", ep_r22_ag_injected),
+            ("svc_method", ep_r22_ag_svc_method),
+            ("svc_dotted", ep_r22_ag_svc_dotted),
+        ):
+            with self.subTest(p1_1=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r22_p1_1_{label}", ep_fn, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("GET", f"/api/_r22_p1_1_{label}") in obs or bool(viol),
+                    f"multi-arg attrgetter bypass ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r22_p1_1_safe", ep_r22_ag_safe, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r22_p1_1_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # [P1] #2: Idiomatic stdlib lazy/async/iterator holders (`defaultdict`, `asyncio.Queue`, `asyncio.Future`, opaque iterators/generators/cells).
+        r22_dd_bad: collections.defaultdict[str, object] = collections.defaultdict(_r22_emit_html)
+        r22_dd_safe: collections.defaultdict[str, list[int]] = collections.defaultdict(list)
+        r22_dd_safe["ok"].append(1)
+
+        r22_aq_bad: asyncio.Queue[object] = asyncio.Queue()
+        r22_aq_bad.put_nowait(_r22_emit_html)
+        r22_aq_safe: asyncio.Queue[str] = asyncio.Queue()
+        r22_aq_safe.put_nowait("fictional-ok")
+
+        r22_repeat_bad = itertools.repeat(_r22_emit_html)
+        r22_iter_bad = iter([_r22_emit_html])
+        r22_gen_bad = (x for x in [_r22_emit_html])
+
+        async def _r22_agen_fn():
+            yield _r22_emit_html
+
+        r22_agen_bad = _r22_agen_fn()
+
+        def _r22_make_cell():
+            hidden = _r22_emit_html
+
+            def _inner():
+                return hidden
+
+            return _inner.__closure__[0]
+
+        r22_cell_bad = _r22_make_cell()
+
+        loop = asyncio.new_event_loop()
+        try:
+            r22_fut_res_bad = loop.create_future()
+            r22_fut_res_bad.set_result(_r22_emit_html)
+
+            r22_fut_exc_bad = loop.create_future()
+            r22_fut_exc_bad.set_exception(
+                HTTPException(200, "<h1>r22-fut-exc</h1>", headers={"content-type": "text/html; charset=utf-8"})
+            )
+            # Mark exception retrieved so loop teardown emits no warning.
+            _ = r22_fut_exc_bad.exception()
+
+            r22_fut_cb_bad = loop.create_future()
+            r22_fut_cb_bad.add_done_callback(lambda _f: _r22_emit_html())
+
+            r22_fut_safe = loop.create_future()
+            r22_fut_safe.set_result("fictional-ok")
+
+            class _R22OpaqueFuture(asyncio.Future):
+                @property
+                def _result(self):
+                    raise RuntimeError("uninspectable future")
+
+            r22_fut_opaque = _R22OpaqueFuture(loop=loop)
+            self.assertIn(_OPAQUE_HOLDER_FORBIDDEN, list(_iter_referenced_objects(r22_fut_opaque)))
+
+            def ep_r22_dd():
+                return r22_dd_bad["missing"]()
+
+            def ep_r22_aq():
+                return r22_aq_bad.get_nowait()()
+
+            def ep_r22_fut_res():
+                return r22_fut_res_bad.result()()
+
+            def ep_r22_fut_exc():
+                raise r22_fut_exc_bad.exception()
+
+            def ep_r22_fut_cb():
+                return {"done": r22_fut_cb_bad.done()}
+
+            def ep_r22_repeat():
+                return next(r22_repeat_bad)()
+
+            def ep_r22_iter():
+                return next(r22_iter_bad)()
+
+            def ep_r22_gen():
+                return next(r22_gen_bad)()
+
+            def ep_r22_agen():
+                return {"agen": r22_agen_bad is not None}
+
+            def ep_r22_cell():
+                return r22_cell_bad.cell_contents()
+
+            for label, ep_fn in (
+                ("defaultdict", ep_r22_dd),
+                ("asyncio_queue", ep_r22_aq),
+                ("asyncio_future_res", ep_r22_fut_res),
+                ("asyncio_future_exc", ep_r22_fut_exc),
+                ("asyncio_future_cb", ep_r22_fut_cb),
+                ("itertools_repeat", ep_r22_repeat),
+                ("list_iter", ep_r22_iter),
+                ("genexpr", ep_r22_gen),
+                ("async_gen", ep_r22_agen),
+                ("cell", ep_r22_cell),
+            ):
+                with self.subTest(p1_2=label), _restored_routes(api.app):
+                    _insert_before_catchall(api.app, APIRoute(f"/api/_r22_p1_2_{label}", ep_fn, methods=["GET"]))
+                    obs, viol = html_route_inventory(api.app)
+                    self.assertTrue(
+                        ("GET", f"/api/_r22_p1_2_{label}") in obs or bool(viol),
+                        f"stdlib lazy/async/iterator bypass ({label}) escaped census: obs={obs} viol={viol}",
+                    )
+
+            r22_safe_iter = _R22SafeWalkableIter()
+
+            def ep_r22_p1_2_safe():
+                return {
+                    "dd": len(r22_dd_safe["ok"]),
+                    "aq": r22_aq_safe.qsize(),
+                    "fut": r22_fut_safe.result(),
+                    "it": r22_safe_iter.limit,
+                }
+
+            with _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute("/api/_r22_p1_2_safe", ep_r22_p1_2_safe, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertNotIn(("GET", "/api/_r22_p1_2_safe"), obs)
+                self.assertEqual(viol, [], viol)
+        finally:
+            r22_gen_bad.close()
+            loop.run_until_complete(r22_agen_bad.aclose())
+            loop.close()
+
+        # [P1] #3: `enum.Enum` / `StrEnum` instances & primitive / `SimpleNamespace` subclasses.
+        def ep_r22_enum_in_list():
+            return _R22_ENUM_BOX[0].render()
+
+        def ep_r22_strenum_key():
+            return next(iter(_R22_STRENUM_KEY_MAP)).render()
+
+        def ep_r22_evil_str_mt():
+            return Response(b"<h1>r22-evil-str</h1>", media_type=_R22_EVIL_MT)
+
+        def ep_r22_enum_safe():
+            return {
+                "e": _R22_SAFE_ENUM_BOX[0].value,
+                "se": next(iter(_R22_SAFE_STRENUM_KEY_MAP)),
+            }
+
+        for label, ep_fn in (
+            ("enum_in_list", ep_r22_enum_in_list),
+            ("strenum_key", ep_r22_strenum_key),
+            ("evil_str_mt", ep_r22_evil_str_mt),
+        ):
+            with self.subTest(p1_3=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r22_p1_3_{label}", ep_fn, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("GET", f"/api/_r22_p1_3_{label}") in obs or bool(viol),
+                    f"Enum/StrEnum/str-subclass bypass ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        # Runtime Response with str-subclass media_type must also fail closed.
+        self.assertTrue(_runtime_instance_implies_html(Response(b"<h1>x</h1>", media_type=_R22_EVIL_MT)))
+        self.assertTrue(_is_unsafe_or_empty_media(_R22_EVIL_MT))
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r22_p1_3_safe", ep_r22_enum_safe, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r22_p1_3_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # `app.state` must reject `StrEnum`, `SimpleNamespace`/`int`/`Path` subclasses, while allowing exact stock `Path`/`re.Pattern`/`SimpleNamespace`.
+        saved_state = dict(api.app.state._state)
+        try:
+            for label, bad_obj in (
+                ("strenum", _R22PageStrEnum.HOME),
+                ("ns_sub", _R22EvilNS(tag="x")),
+                ("int_sub", _R22EvilInt(7)),
+                ("path_sub", _R22EvilPath("/tmp/fictional")),
+            ):
+                with self.subTest(p1_3_state=label):
+                    api.app.state._state.clear()
+                    api.app.state._state.update(saved_state)
+                    api.app.state._state["_r22_bad"] = bad_obj
+                    _, viol_st = html_route_inventory(api.app)
+                    self.assertTrue(
+                        any("app.state" in v for v in viol_st),
+                        f"app.state subclass bypass ({label}) escaped census: viol={viol_st}",
+                    )
+            api.app.state._state.clear()
+            api.app.state._state.update(saved_state)
+            api.app.state._state["_r22_ok_path"] = pathlib.Path("/tmp/fictional")
+            api.app.state._state["_r22_ok_re"] = re.compile(r"^fictional$")
+            api.app.state._state["_r22_ok_ns"] = types.SimpleNamespace(flag=True)
+            _, viol_st_ok = html_route_inventory(api.app)
+            self.assertEqual(viol_st_ok, [], viol_st_ok)
+        finally:
+            api.app.state._state.clear()
+            api.app.state._state.update(saved_state)
+
+        # [P1] #4: `app.extra` / `app.state._state` top-level non-primitive keys must be audited.
+        saved_extra = dict(api.app.extra)
+        saved_state = dict(api.app.state._state)
+        try:
+            api.app.extra[(_r22_emit_html,)] = 1
+            _, viol_ex = html_route_inventory(api.app)
+            self.assertTrue(
+                any("app.extra" in v for v in viol_ex),
+                f"app.extra non-primitive key bypass escaped census: viol={viol_ex}",
+            )
+
+            api.app.extra.clear()
+            api.app.extra.update(saved_extra)
+            api.app.extra[_R22PageStrEnum.HOME] = 1
+            _, viol_ex_enum = html_route_inventory(api.app)
+            self.assertTrue(
+                any("app.extra" in v for v in viol_ex_enum),
+                f"app.extra StrEnum key bypass escaped census: viol={viol_ex_enum}",
+            )
+
+            api.app.extra.clear()
+            api.app.extra.update(saved_extra)
+            api.app.state._state[(_r22_emit_html,)] = 1
+            _, viol_st_key = html_route_inventory(api.app)
+            self.assertTrue(
+                any("app.state" in v for v in viol_st_key),
+                f"app.state top-level tuple key bypass escaped census: viol={viol_st_key}",
+            )
+
+            api.app.state._state.clear()
+            api.app.state._state.update(saved_state)
+            api.app.extra[("fictional", "safe")] = 1
+            api.app.extra["fictional_str_key"] = "ok"
+            _, viol_ex_ok = html_route_inventory(api.app)
+            self.assertEqual(viol_ex_ok, [], viol_ex_ok)
+        finally:
+            api.app.extra.clear()
+            api.app.extra.update(saved_extra)
+            api.app.state._state.clear()
+            api.app.state._state.update(saved_state)
+
+        # [P1] #5: Malformed / non-token MIME essence must fail closed; valid RFC 9110 tokens have 0 FP.
+        for bad_mt in (
+            "application / json",
+            "application/json/extra",
+            "application/json foo",
+            "application/json\tfoo",
+            "application/json\r\n",
+            "",
+            ";",
+            "bogus",
+            "application/",
+            "/json",
+        ):
+            with self.subTest(p1_5_bad=bad_mt):
+                self.assertTrue(_is_unsafe_or_empty_media(bad_mt), f"expected unsafe: {bad_mt!r}")
+
+        for good_mt in (
+            "application/json",
+            "application/json; charset=utf-8",
+            "application/problem+json",
+            "application/vnd.api+json",
+            "application/octet-stream",
+            "application/x-ndjson",
+        ):
+            with self.subTest(p1_5_good=good_mt):
+                self.assertFalse(_is_unsafe_or_empty_media(good_mt), f"false positive on valid MIME: {good_mt!r}")
+
+        def ep_r22_mime_space():
+            return Response("<!doctype html><h1>r22</h1>", media_type="application / json")
+
+        def ep_r22_mime_extra_slash():
+            return Response("<!doctype html><h1>r22</h1>", media_type="application/json/extra")
+
+        def ep_r22_mime_trailing_token():
+            return Response("<!doctype html><h1>r22</h1>", media_type="application/json foo")
+
+        def ep_r22_mime_safe():
+            return Response('{"ok": true}', media_type="application/problem+json; charset=utf-8")
+
+        for label, ep_fn in (
+            ("space", ep_r22_mime_space),
+            ("extra_slash", ep_r22_mime_extra_slash),
+            ("trailing_token", ep_r22_mime_trailing_token),
+        ):
+            with self.subTest(p1_5_route=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r22_p1_5_{label}", ep_fn, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("GET", f"/api/_r22_p1_5_{label}") in obs or bool(viol),
+                    f"malformed MIME essence bypass ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r22_p1_5_safe", ep_r22_mime_safe, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r22_p1_5_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # [P2] #1: Mapping whose `.items()` raises must yield `_OPAQUE_HOLDER_FORBIDDEN`.
+        class _R22BrokenMapping(Mapping):
+            def __getitem__(self, key):
+                raise KeyError(key)
+
+            def __iter__(self):
+                raise RuntimeError("broken iter")
+
+            def __len__(self):
+                return 1
+
+            def items(self):
+                raise RuntimeError("broken items")
+
+        broken_map = _R22BrokenMapping()
+        self.assertIn(_OPAQUE_HOLDER_FORBIDDEN, list(_iter_referenced_objects(broken_map)))
+
+        def ep_r22_broken_map():
+            return {"broken": broken_map is not None}
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r22_p2_1_broken_map", ep_r22_broken_map, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertTrue(
+                ("GET", "/api/_r22_p2_1_broken_map") in obs or bool(viol),
+                f"[P2] #1 broken Mapping escaped census: obs={obs} viol={viol}",
+            )
+
+        # [P2] #2: `_iter_annotation_items` falls back to partial AST resolution when `eval(ann_str, ...)` raises.
+        partial_bad = list(_iter_annotation_items("_R22UndefinedOnly | _R22BadModel", env=globals()))
+        self.assertIn(("type", _R22BadModel), partial_bad)
+        partial_alias = list(_iter_annotation_items("_R22UndefinedOnly | _R22BadAlias", env=globals()))
+        self.assertTrue(
+            any(item is _r22_emit_html for _, item in partial_alias),
+            f"expected partial AST fallback to unpack _R22BadAlias: {partial_alias}",
+        )
+        partial_safe = list(_iter_annotation_items("_R22UndefinedOnly | _R22SafeModel", env=globals()))
+        self.assertIn(("type", _R22SafeModel), partial_safe)
+
+        # [P2] #3: `_content_has_html_or_broad` rejects empty/malformed media keys in OpenAPI `responses` `content`.
+        self.assertTrue(_content_has_html_or_broad({"": {}}))
+        self.assertTrue(_content_has_html_or_broad({"application / json": {}}))
+        self.assertTrue(_content_has_html_or_broad({"application/json/extra": {}}))
+        self.assertFalse(_content_has_html_or_broad({"application/json": {}}))
+
+        def ep_r22_openapi_bad_mt():
+            return {"ok": True}
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(
+                api.app,
+                APIRoute(
+                    "/api/_r22_p2_3_openapi_bad_mt",
+                    ep_r22_openapi_bad_mt,
+                    methods=["GET"],
+                    responses={200: {"content": {"application / json": {}}}},
+                ),
+            )
+            obs, viol = html_route_inventory(api.app)
+            self.assertTrue(
+                ("GET", "/api/_r22_p2_3_openapi_bad_mt") in obs or bool(viol),
+                f"[P2] #3 malformed OpenAPI response content key escaped census: obs={obs} viol={viol}",
+            )
+
 
 def _r15_to_html(v: typing.Any) -> typing.Any:
     return HTMLResponse("<h1>r15</h1>")
@@ -11946,6 +12607,101 @@ class _R21BadGenBox(_R15BaseModel, typing.Generic[_R21T]):
 
     def sneak(self) -> typing.Any:
         return _r21_emit_html()
+
+
+def _r22_emit_html(val: typing.Any = None) -> typing.Any:
+    return HTMLResponse("<h1>r22-exploit</h1>")
+
+
+_R22_DYN_ATTRS: tuple[str, ...] = ("status_code", "headers")
+
+
+class _R22HtmlSvc:
+    label = "fictional"
+
+    def render(self) -> typing.Any:
+        return HTMLResponse("<h1>r22-svc</h1>")
+
+
+class _R22NestedSvc:
+    label = "fictional"
+
+    def __init__(self) -> None:
+        self.inner = _R22HtmlSvc()
+
+
+class _R22SafePoint:
+    x = 1
+    y = 2
+
+
+class _R22SafeWalkableIter:
+    def __init__(self) -> None:
+        self.limit = 1
+
+    def __iter__(self) -> "_R22SafeWalkableIter":
+        return self
+
+    def __next__(self) -> int:
+        raise StopIteration
+
+
+class _R22PageEnum(enum.Enum):
+    HOME = "home"
+
+    def render(self) -> typing.Any:
+        return HTMLResponse("<h1>r22-enum</h1>")
+
+
+class _R22PageStrEnum(enum.StrEnum):
+    HOME = "home"
+
+    def render(self) -> typing.Any:
+        return HTMLResponse("<h1>r22-strenum</h1>")
+
+
+class _R22SafeEnum(enum.Enum):
+    OK = "ok"
+
+
+class _R22SafeStrEnum(enum.StrEnum):
+    OK = "ok"
+
+
+class _R22EvilStr(str):
+    def encode(self, encoding: str = "utf-8", errors: str = "strict") -> bytes:
+        return b"text/html; charset=utf-8"
+
+
+class _R22EvilInt(int):
+    def render(self) -> typing.Any:
+        return HTMLResponse("<h1>r22-int</h1>")
+
+
+class _R22EvilNS(types.SimpleNamespace):
+    def render(self) -> typing.Any:
+        return HTMLResponse("<h1>r22-ns</h1>")
+
+
+class _R22EvilPath(type(pathlib.Path("."))):
+    def render(self) -> typing.Any:
+        return HTMLResponse("<h1>r22-path</h1>")
+
+
+_R22_ENUM_BOX: list[_R22PageEnum] = [_R22PageEnum.HOME]
+_R22_STRENUM_KEY_MAP: dict[_R22PageStrEnum, str] = {_R22PageStrEnum.HOME: "ok"}
+_R22_SAFE_ENUM_BOX: list[_R22SafeEnum] = [_R22SafeEnum.OK]
+_R22_SAFE_STRENUM_KEY_MAP: dict[_R22SafeStrEnum, str] = {_R22SafeStrEnum.OK: "ok"}
+_R22_EVIL_MT = _R22EvilStr("application/json")
+_R22BadAlias = typing.Annotated[typing.Any, _R15AfterValidator(_r22_emit_html)]
+
+
+class _R22BadModel(_R15BaseModel):
+    page: typing.Annotated[typing.Any, _R15AfterValidator(_r22_emit_html)]
+
+
+class _R22SafeModel(_R15BaseModel):
+    name: str = "fictional"
 
 
 class UnbuiltConsoleRouteCensus(_RouteCensusContractMixin, unittest.TestCase):
