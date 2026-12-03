@@ -68,10 +68,13 @@ class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
     def setUpClass(cls):
         cls.run_ = walk_under(_swap_words({
             # 4b.2: her page shows another answer than the one the seat
-            # gave ("covered" told as "should have been covered")
-            "4b.2": [(appeal, "OUTCOME_WORDS", "covered",
-                      "you should have been covered, and a correction "
-                      "follows")],
+            # gave (#635, part two: ~~"covered" told as "should have been
+            # covered"~~: "the handling was wrong" told in the two strings
+            # of "the handling stands", so her page says "right" where the
+            # seat said "wrong")
+            "4b.2": [(appeal, name, appeal.HANDLING_WAS_WRONG,
+                      getattr(appeal, name)[appeal.HANDLING_STANDS])
+                     for name in ("OUTCOME_WORDS", "WHY_NOT")],
         }) + [
             mock.patch.object(session, "_resolve_operator", during(
                 "R2", _a_seat_of_another_campus_taken, _resolve_operator)),

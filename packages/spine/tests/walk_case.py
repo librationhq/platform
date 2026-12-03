@@ -108,13 +108,31 @@ DRAFT_UNHELD = "You said this was wrong."
 #: The first word of an answer on her page (`appeal.py` ANSWERED, "Answered:
 #: {outcome}."), the walk's copy.
 DRAFT_ANSWERED_LEAD = "Answered:"
-#: The answer "covered" as her page shows it (`appeal.py` ANSWERED with
+#: ~~The answer "covered" as her page shows it (`appeal.py` ANSWERED with
 #: OUTCOME_WORDS["covered"]), the walk's copy; its "why not" is the first of
-#: `DRAFT_ABOUT_A_NOTICE`.
-DRAFT_ANSWERED_COVERED = "Answered: you were covered."
+#: `DRAFT_ABOUT_A_NOTICE`. DRAFT_ANSWERED_COVERED = "Answered: you were
+#: covered."~~ (#635, part two: no step answers "covered" now.)
+#: The two answers to a contest of how her report was handled, as her page
+#: shows each after her contest (`appeal.py` ANSWERED with OUTCOME_WORDS,
+#: then WHY_NOT, at each of HANDLING_OUTCOMES), keyed by the answer's code:
+#: the walk's copies of the hand's drafts, never read from `appeal`. Step 4c
+#: gives "handling_stands", step 4b.2 "handling_was_wrong"; both steps fail
+#: when these keys are not the product's codes, so an answer added later
+#: fails them until someone decides its row here.
+DRAFT_ANSWERED_HANDLING = {
+    "handling_stands": (
+        "Answered: the way your report was handled was right. The person "
+        "who checked what you said found that your report had been handled "
+        "correctly."),
+    "handling_was_wrong": (
+        "Answered: the way your report was handled was wrong. The person "
+        "who checked what you said found that your report had been handled "
+        "wrongly."),
+}
 #: The three answers that speak of a notice (`appeal.py` WHY_NOT's
 #: "covered", "should_have_been", "correctly_not_covered"), the walk's copies
-#: of today's drafts: step 4c's promise is that her answer holds none.
+#: of today's drafts: no answer to her contest of her report's handling holds
+#: one (steps 4c and 4b.2).
 DRAFT_ABOUT_A_NOTICE = (
     "The person who checked found that our notice did reach you.",
     "The person who checked found that you should have been told, and that "

@@ -236,6 +236,12 @@ HALL, ANNEX, DESK, NOW, SEAT = (living.HALL, living.ANNEX, living.DESK,
 #: registry's campus-wide on-call role (R. Okafor), reached because SEAT, the
 #: campus's on-call, acted on the card she contests
 HOLDER = "r-okafor"
+#: (issue #635, part two) the store's refusal of "the handling stands" on a
+#: report reopened for correction or found a verdict error
+#: (`appeal.HANDLING_CORRECTED`), written out here
+HANDLING_CORRECTED = (
+    "her report was reopened for correction, or its verdict was found to be "
+    "the error, so its handling is not answered as right")
 #: The evening's reporters: two residents who write, two who text, and a
 #: visitor whose number is on no roster. All fictional.
 OKAFOR = "okafor@example.edu"
@@ -1144,7 +1150,9 @@ class JourneyOne(unittest.TestCase):
             self.assertNotIn(kept, contested.text,
                              "her read says more than the contest")
         answer = f"/api/console/appeals/{appealed.json()['appeal_id']}/answer"
-        why = {"outcome": "should_have_been",
+        # (issue #635, part two: ~~"should_have_been"~~: every refusal below
+        # is driven with the answer the holder gives)
+        why = {"outcome": "handling_was_wrong",
                "reason": "The smoke was the hall's own; the desk has it "
                          "again."}
         self.client.cookies.clear()
@@ -1167,8 +1175,41 @@ class JourneyOne(unittest.TestCase):
         shown("after the seat she contests was refused",
               page(drafted(held), routed, still, private))
         self._sign_in(HOLDER)
+        # (2026-12-01, issue #635, part two: ~~the holder answers
+        # "should_have_been"~~, an answer about a notice she never asked
+        # about. Her contest is of the not-campus close, which ⑥b found to be
+        # the verdict error and corrected. So the holder's "the handling
+        # stands" is refused on her corrected card, 409 with the store's
+        # sentence, and nothing is written; then "the handling was wrong" is
+        # the answer, and her page says so in the hand's two DRAFT sentences,
+        # written out here.)
+        aid = appealed.json()["appeal_id"]
+
+        def written():
+            # her appeal's whole row and every act staged on the campus
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT to_jsonb(a) FROM spine.appeals a WHERE "
+                            "tenant_id = %s AND appeal_id = %s", (T1, aid))
+                row = cur.fetchone()[0]
+                cur.execute("SELECT count(*) FROM spine.event_staging "
+                            "WHERE tenant_id = %s", (T1,))
+                return row, cur.fetchone()[0]
+        before = written()
+        stands = self.client.post(answer, json={**why,
+                                                "outcome": "handling_stands"})
+        self.assertEqual((stands.status_code, stands.json()),
+                         (409, {"detail": HANDLING_CORRECTED}),
+                         "the holder answered that the handling of a report "
+                         "found a verdict error stands")
+        self.assertEqual(written(), before,
+                         "a refused answer to her contest was written")
+        shown("after the holder's 'the handling stands' was refused",
+              page(drafted(held), routed, still, private))
         answered = self.client.post(answer, json=why)
-        self.assertEqual(answered.status_code, 200, answered.text)
+        self.assertEqual((answered.status_code, answered.json()),
+                         (200, {"appeal_id": aid,
+                                "outcome": "handling_was_wrong",
+                                "answered_by": HOLDER}), answered.text)
         # ~~self.client.get(mine).json() == {"state": "answered", "words":
         # held + " Answered: you should have been covered, and a correction
         # follows. " + why["reason"], "mark": DRAFT_MARK}~~ — round 5b: the
@@ -1176,11 +1217,14 @@ class JourneyOne(unittest.TestCase):
         # round 7 (ruling 263): then the outcome's seated why-not sentence,
         # written out here; the page also carries the contest form after
         # D12, which `_page_html` writes out (ruling 261)
+        # (issue #635, part two: ~~" Answered: you should have been
+        # covered, and a correction follows. The person who checked found
+        # that you should have been told, and that we did not tell you."~~)
         told = shown("once her contest is answered", page(
-            drafted(held + " Answered: you should have been covered, and a "
-                           "correction follows. The person who checked "
-                           "found that you should have been told, and that "
-                           "we did not tell you."), routed, still, private))
+            drafted(held + " Answered: the way your report was handled was "
+                           "wrong. The person who checked what you said "
+                           "found that your report had been handled "
+                           "wrongly."), routed, still, private))
         self.assertNotIn(why["reason"], told.text,
                          "her page shows the reason a seat typed")
         uncovered = self.client.post("/api/reports", json={
@@ -1281,6 +1325,16 @@ class JourneyOne(unittest.TestCase):
             self.assertIn(act, by_card[fire])
         self.assertNotIn(("appeal.answered", "human", SEAT), by_card[fire],
                          "the seat she contests answered her contest")
+        # (issue #635, part two) the stranger finds what her page said: one
+        # answer to her contest, the holder's, "the handling was wrong"
+        self.assertEqual(
+            [(e["actor_type"], e["actor_ref"], e["payload"]) for e in events
+             if e["card_id"] == fire and e["literal"] == "appeal.answered"],
+            [("human", HOLDER, {"appeal_id": aid,
+                                "outcome": "handling_was_wrong",
+                                "reason": why["reason"]})],
+            "the stranger's verified chain does not carry, once, the answer "
+            "her page shows")
         self.assertEqual(by_card[bare],
                          [("appeal.opened", "human", WREN),
                           ("appeal.routed", "system_job", "appeal.route"),
