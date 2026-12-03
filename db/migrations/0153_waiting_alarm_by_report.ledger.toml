@@ -1,0 +1,12 @@
+# Issue #841 (waiting-alarm read scoped to card): one stored generated uuid
+# column, spine.intake_overflow.contested_report_id (derived from
+# payload->'appeal'->>'report_id', NULL when drained/scrubbed), and one partial
+# index, spine.intake_overflow_waiting_alarm_by_report, on
+# (tenant_id, contested_report_id) WHERE drained_at IS NULL AND
+# priority = 'tripwire_lexicon' AND contested_report_id IS NOT NULL.
+# Zero new tables, zero triggers, zero RLS changes, zero drops, zero widenings.
+# Provisional number 0153 on this branch; re-key with the .sql file and its
+# schema_migrations version row to reserved #829 slot 0160 at landing.
+weakenings = []
+always_triggers = 0
+enable_rls = 0

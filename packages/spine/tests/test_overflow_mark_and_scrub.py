@@ -66,6 +66,9 @@ COLUMNS = {
     "payload": "SCRUBBED to {'source_channel': <lawful channel>} or {}",
     "source_channel": "kept: GENERATED from the scrubbed payload; the door "
                       "it came through, the same word spine.reports keeps",
+    "contested_report_id": "SCRUBBED to NULL: GENERATED from the payload's "
+                           "named report id (#841); NULL once drained and "
+                           "scrubbed",
     "priority": "kept: the lane the law sorted it in (ruling 172 keeps it "
                 "until removal)",
     "enqueued_at": "kept: when the queue received it (the report's own "
@@ -290,6 +293,7 @@ class OverflowMarkAndScrubTest(_Fixture):
         self.assertIsNotNone(row["drained_at"], "the row is not marked")
         self.assertEqual(row["payload"], {"source_channel": "member_web"})
         self.assertEqual(row["source_channel"], "member_web")
+        self.assertIsNone(row["contested_report_id"])
         self.assertEqual(row["priority"], "normal")
         self.assertIsNone(row["not_before"])
         self.assertEqual(row["tenant_id"], T)
@@ -707,6 +711,7 @@ class OverflowMarkAndScrubTest(_Fixture):
         row = self._row(oid)
         self.assertIsNotNone(row["drained_at"])
         self.assertEqual(row["payload"], {"source_channel": "member_web"})
+        self.assertIsNone(row["contested_report_id"])
 
     def test_a_tick_takes_no_turn_on_a_channel_holding_only_done_rows(self):
         """`worker._queued_channels` reads `ACTIVE` (F9's M5 had one
@@ -1207,6 +1212,7 @@ class QueuedContestTest(_Fixture):
         row = self._row(oid)
         self.assertIsNotNone(row["drained_at"])
         self.assertEqual(row["payload"], {"source_channel": "member_web"})
+        self.assertIsNone(row["contested_report_id"])
         text = json.dumps(row)
         for hers in (tag, contact, "2026-07-30", "evening", "appeal"):
             self.assertNotIn(hers, text, "the done row still holds it")

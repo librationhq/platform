@@ -169,9 +169,10 @@ DOOR_BUSY_REFUSAL = (
 _ALARM_WAITS_SQL = (
     "SELECT EXISTS (SELECT 1 FROM spine.intake_overflow o "
     "JOIN spine.reports r ON r.tenant_id = o.tenant_id "
-    "AND r.report_id::text = o.payload->'appeal'->>'report_id' "
+    "AND r.report_id = o.contested_report_id "
     "WHERE o.tenant_id = %s AND o.drained_at IS NULL "
-    "AND o.priority = 'tripwire_lexicon' AND o.payload ? 'appeal' "
+    "AND o.priority = 'tripwire_lexicon' "
+    "AND o.contested_report_id IS NOT NULL "
     "AND r.card_id = %s)")
 
 
