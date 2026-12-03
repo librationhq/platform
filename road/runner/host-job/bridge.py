@@ -168,6 +168,11 @@ def stop_child(child):
                 os.killpg(child.pid, signum)
             except ProcessLookupError:
                 pass
+            except PermissionError:
+                # Darwin can refuse the group signal after the child has exited.
+                if child.poll() is not None:
+                    return
+                raise
             try:
                 child.wait(timeout=5)
                 return

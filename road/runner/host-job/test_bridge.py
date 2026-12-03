@@ -327,6 +327,47 @@ with fixture_directory(bridge.SLOT, None) as slot, contextlib.redirect_stdout(io
                 self.assertFalse((self.stage / "bridge/work").exists())
                 self.assertEqual([signal.getsignal(number) for number in signals], previous)
 
+    def test_stop_permission_checks_whether_child_exited(self):
+        script = r"""
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+import os, signal, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import bridge
+
+for exit_status in (0, None):
+    for cancelled in (False, True):
+        child, watch = MagicMock(), MagicMock()
+        child.poll.side_effect = [None, exit_status]
+        denied = PermissionError("fictional stop request denied")
+        control = bridge.Cancellation()
+
+        def select(_timeout):
+            if cancelled:
+                control.request(signal.SIGINT, None)
+            return []  # ordinary deadline reached
+
+        watch.__enter__.return_value.select.side_effect = select
+        with patch.object(subprocess, "Popen", return_value=child), \
+             patch.object(bridge.selectors, "DefaultSelector", return_value=watch), \
+             patch.object(os, "killpg", side_effect=denied) as stop:
+            try:
+                bridge.child_output(["fictional-tool"], Path(sys.argv[2]), 30, control)
+            except PermissionError as error:
+                assert exit_status is None and error is denied
+            except bridge.Refusal as error:
+                assert exit_status == 0
+                assert str(error) == ("host job was interrupted" if cancelled else "installed host tool timed out")
+            else:
+                raise AssertionError("failed tool wait returned an ordinary result")
+        stop.assert_called_once_with(child.pid, signal.SIGTERM)
+        assert child.poll.call_count == 2
+        child.wait.assert_not_called()
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", script, str(HERE), str(self.stage)],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_real_child_timeout_does_not_leave_an_ordinary_exit(self):
         script = r"""
 from pathlib import Path
