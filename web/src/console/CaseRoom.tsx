@@ -927,8 +927,12 @@ export function CaseRoom(
   // column materializes when the read lands. No spinner, no skeleton.
   if (!data && !refused) return null
 
+  const shownCardId = data ? data.card_id : cardId
   return (
     <section className="caseroom">
+      <div className="escmeta">
+        <code className="mono">{shownCardId}</code>
+      </div>
       {refused && (
         // A QUIET MARK AND A REASON — never alarm (§7.3). A refused read is
         // the system behaving; the alarm register belongs to breakage alone.

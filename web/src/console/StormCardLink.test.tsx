@@ -1,0 +1,374 @@
+/** Operator Journey Seam #3 — clicking a Storm row updates ?card=<id> and
+ *  reactively mounts/switches CaseRoom, Holds, LateDisposition, and Ledger
+ *  without remounting ConsoleShell or losing in-memory session/drafts.
+ *  Fictional data only. */
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { router } from '../router'
+import { ConsoleShell } from './ConsoleShell'
+
+const NOW = new Date('2026-11-30T12:00:00.000Z')
+const AT = '2026-11-30T11:00:00.000Z'
+
+const SEAT = {
+  operator_id: '00000000-0000-4000-8000-0000000000aa',
+  handle: 'dean-rivera',
+  display_name: 'Dean Rivera',
+  tenant_id: '00000000-0000-4000-8000-000000000001',
+  seat: 'Meridian Ridge University (synthetic) · Dean Rivera',
+}
+
+const CARD_A = 'eeeeeeee-0000-4000-8000-0000000000a1'
+const CARD_B = 'eeeeeeee-0000-4000-8000-0000000000b2'
+const NOTICE_A = 'aaaaaaaa-0000-4000-8000-0000000000a1'
+const NOTICE_B = 'aaaaaaaa-0000-4000-8000-0000000000b2'
+const TASK_A = 'bbbbbbbb-0000-4000-8000-0000000000a1'
+const TASK_B = 'bbbbbbbb-0000-4000-8000-0000000000b2'
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function queueRow(cardId: string, text: string) {
+  return {
+    card_id: cardId,
+    base: 'triage_review',
+    resolve: 'none',
+    protect: 'none',
+    overlay: 'none',
+    stale_pending: false,
+    report_id: `rep-${cardId}`,
+    source_channel: 'member_web',
+    verification_tier: 'unverified',
+    intake_priority: 'normal',
+    intake_rank: 3,
+    received_at: AT,
+    occurred_at: null,
+    content_withheld: false,
+    content_text: text,
+    assist_state: 'understood',
+    floored: false,
+    card_created_at: AT,
+    content_shredded: false,
+    report_count: 1,
+  }
+}
+
+function noticesFor(cardId: string, noticeId: string, ownerRef: string) {
+  return {
+    card_id: cardId,
+    notices: [{
+      notice_id: noticeId,
+      state: 'notice_active',
+      owner_ref: ownerRef,
+      urgency: 'urgent',
+      harm_correction: false,
+      expiry: '2026-12-01T20:00:00.000Z',
+      approval: {
+        approver_ref: 'ops-lead',
+        reason: `reason for ${cardId}`,
+        approved_at: AT,
+      },
+      recipient_count: 12,
+      deliveries: [],
+      confession: null,
+      words: {
+        source: 'signed_artifact',
+        body: `Notice body for ${cardId}`,
+        refusal: null,
+        instruction: null,
+      },
+    }],
+  }
+}
+
+function holdsFor(cardId: string, taskId: string) {
+  return {
+    card_id: cardId,
+    overlay: 'none',
+    live_overlays: [],
+    unserved: [],
+    in_flight: [],
+    open_tasks: [{ task_id: taskId, kind: 'waiting_card', opened_at: AT }],
+    correction_holds: [],
+    rest_holds: [],
+  }
+}
+
+function lateFor(cardId: string, woId: string) {
+  return {
+    card_id: cardId,
+    base: 'active',
+    applicable: true,
+    holds: holdsFor(cardId, cardId === CARD_A ? TASK_A : TASK_B),
+    audiences: [],
+    work_orders: [{
+      wo_id: woId,
+      state: 'open',
+      created_at: AT,
+      local_close_causes: [],
+      abandoned: false,
+      foreign_provenance: 'unknown',
+    }],
+    last_inch: [],
+    capabilities: {
+      finalizer: 'unavailable',
+      reporter_return: 'unavailable',
+      acceptance_transfer: 'unavailable',
+      appeal: 'report_door',
+      late_proof: 'not_evaluated',
+      same_human_evaluation: 'not_evaluated',
+    },
+  }
+}
+
+function ledgerFor(cardId: string, eventId: string) {
+  return {
+    card_id: cardId,
+    entries: [{
+      event_id: eventId,
+      seq: 1,
+      literal: 'report.received',
+      actor_type: 'system',
+      actor_ref: `actor-${cardId}`,
+      actor_kind: 'machine' as const,
+      recorded_at: AT,
+    }],
+    chain: {
+      entries: 1,
+      breaks: 0,
+      first_break: null,
+      at: AT,
+      checked: ['canonical', 'chain'],
+      unchecked: ['merkle', 'timestamp', 'coverage'],
+    },
+  }
+}
+
+function mockWorld() {
+  const seen: string[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = String(input)
+    seen.push(url)
+    if (url.endsWith('/session/whoami')) return Promise.resolve(json(SEAT))
+    if (url.endsWith('/send-posture')) {
+      return Promise.resolve(json({
+        sends_open: true,
+        frozen_for_campus: false,
+        thrown_by: null,
+        reason: null,
+        at: null,
+        last_beat_at: null,
+        campus_episode: null,
+      }))
+    }
+    if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: [] }))
+    if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: [] }))
+    if (url.endsWith('/dispatch')) {
+      return Promise.resolve(json({ pages: [], assignments: [], follow_ups: [] }))
+    }
+    if (url.endsWith('/record-requests')) {
+      return Promise.resolve(json({ detail: 'no shield role' }, 403))
+    }
+    if (url.endsWith('/queue')) {
+      return Promise.resolve(json({
+        rows: [
+          queueRow(CARD_A, 'Cadwell north stairwell dark'),
+          queueRow(CARD_B, 'Hargrove east door jammed'),
+        ],
+        total: 2,
+        assist_banner: null,
+        backlog: {
+          waiting: 0,
+          waiting_tripwire: 0,
+          oldest_enqueued_at: null,
+          waiting_deferred: 0,
+        },
+      }))
+    }
+    if (url.endsWith(`/cards/${CARD_A}/notices`)) {
+      return Promise.resolve(json(noticesFor(CARD_A, NOTICE_A, 'owner-alpha')))
+    }
+    if (url.endsWith(`/cards/${CARD_B}/notices`)) {
+      return Promise.resolve(json(noticesFor(CARD_B, NOTICE_B, 'owner-beta')))
+    }
+    if (url.endsWith(`/cards/${CARD_A}/holds`)) {
+      return Promise.resolve(json(holdsFor(CARD_A, TASK_A)))
+    }
+    if (url.endsWith(`/cards/${CARD_B}/holds`)) {
+      return Promise.resolve(json(holdsFor(CARD_B, TASK_B)))
+    }
+    if (url.endsWith(`/cards/${CARD_A}/late-disposition`)) {
+      return Promise.resolve(json(lateFor(CARD_A, 'wo-alpha-1')))
+    }
+    if (url.endsWith(`/cards/${CARD_B}/late-disposition`)) {
+      return Promise.resolve(json(lateFor(CARD_B, 'wo-beta-2')))
+    }
+    if (url.includes(`/cards/${CARD_A}/ledger`)) {
+      return Promise.resolve(json(ledgerFor(CARD_A, 'ev-alpha-1')))
+    }
+    if (url.includes(`/cards/${CARD_B}/ledger`)) {
+      return Promise.resolve(json(ledgerFor(CARD_B, 'ev-beta-2')))
+    }
+    return Promise.resolve(json({ detail: `unserved ${url}` }, 404))
+  })
+  return seen
+}
+
+beforeEach(() => {
+  vi.setSystemTime(NOW)
+  window.history.replaceState({}, '', '/')
+})
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  window.history.replaceState({}, '', '/')
+})
+
+describe('Seam #3 — Storm card links and reactive ?card query in ConsoleShell', () => {
+  it('clicking Storm rows mounts and switches CaseRoom, Holds, LateDisposition, and Ledger while preserving session and drafts', async () => {
+    const seen = mockWorld()
+    router.update({ history: createMemoryHistory({ initialEntries: ['/console'] }) })
+    await router.load()
+    const { container } = render(<RouterProvider router={router} />)
+
+    // Storm renders both rows with unique accessible links carrying card_id.
+    const linkA = await screen.findByRole('link', { name: CARD_A })
+    const linkB = await screen.findByRole('link', { name: CARD_B })
+    expect(linkA.getAttribute('href')).toBe(`/console?card=${CARD_A}`)
+    expect(linkB.getAttribute('href')).toBe(`/console?card=${CARD_B}`)
+
+    // Initially no ?card is selected: none of the four card-scoped surfaces mount.
+    expect(container.querySelector('.caseroom')).toBeNull()
+    expect(container.querySelector('section[aria-label="What holds this card open"]')).toBeNull()
+    expect(container.querySelector('section[aria-label="Late disposition facts"]')).toBeNull()
+    expect(container.querySelector('.ledgrid')).toBeNull()
+
+    // Type an unsent draft into Dispatch's assign-case form before navigating.
+    const assignInput = await screen.findByLabelText('The card to assign, by its id') as HTMLInputElement
+    fireEvent.change(assignInput, { target: { value: 'draft-kept-in-memory' } })
+    expect(assignInput.value).toBe('draft-kept-in-memory')
+
+    const whoamiBefore = seen.filter((u) => u.endsWith('/session/whoami')).length
+
+    // Click Storm row A: router updates ?card=CARD_A and mounts all four panels.
+    fireEvent.click(linkA)
+
+    await waitFor(() => {
+      expect(router.state.location.searchStr).toBe(`?card=${CARD_A}`)
+      expect(container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD_A)
+      expect(container.querySelector('.caseroom')?.textContent).toContain('owner-alpha')
+      expect(container.querySelector('section[aria-label="What holds this card open"]')?.textContent)
+        .toContain(TASK_A)
+      expect(container.querySelector('section[aria-label="Late disposition facts"]')?.textContent)
+        .toContain('wo-alpha-1')
+      expect(container.querySelector('.ledgrid')?.textContent).toContain(`actor-${CARD_A}`)
+    })
+
+    // In-memory session and draft survived the SPA click.
+    expect(seen.filter((u) => u.endsWith('/session/whoami')).length).toBe(whoamiBefore)
+    expect((screen.getByLabelText('The card to assign, by its id') as HTMLInputElement).value)
+      .toBe('draft-kept-in-memory')
+
+    // Click Storm row B: all four card-scoped panels switch reactively to CARD_B.
+    fireEvent.click(linkB)
+
+    await waitFor(() => {
+      expect(router.state.location.searchStr).toBe(`?card=${CARD_B}`)
+      expect(container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD_B)
+      expect(container.querySelector('.caseroom')?.textContent).toContain('owner-beta')
+      expect(container.querySelector('.caseroom')?.textContent).not.toContain('owner-alpha')
+      expect(container.querySelector('section[aria-label="What holds this card open"]')?.textContent)
+        .toContain(TASK_B)
+      expect(container.querySelector('section[aria-label="What holds this card open"]')?.textContent)
+        .not.toContain(TASK_A)
+      expect(container.querySelector('section[aria-label="Late disposition facts"]')?.textContent)
+        .toContain('wo-beta-2')
+      expect(container.querySelector('section[aria-label="Late disposition facts"]')?.textContent)
+        .not.toContain('wo-alpha-1')
+      expect(container.querySelector('.ledgrid')?.textContent).toContain(`actor-${CARD_B}`)
+      expect(container.querySelector('.ledgrid')?.textContent).not.toContain(`actor-${CARD_A}`)
+    })
+
+    // Clearing ?card via router unmounts all four card-scoped surfaces.
+    await act(async () => {
+      await router.navigate({ href: '/console' })
+    })
+    await waitFor(() => {
+      expect(container.querySelector('.caseroom')).toBeNull()
+      expect(container.querySelector('section[aria-label="What holds this card open"]')).toBeNull()
+      expect(container.querySelector('section[aria-label="Late disposition facts"]')).toBeNull()
+      expect(container.querySelector('.ledgrid')).toBeNull()
+    })
+  })
+
+  it('falls back safely to window.location.search and popstate when ConsoleShell is mounted outside a router', async () => {
+    mockWorld()
+    window.history.replaceState({}, '', `/console?card=${CARD_A}`)
+    const { container } = render(<ConsoleShell />)
+
+    await waitFor(() => {
+      expect(container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD_A)
+      expect(container.querySelector('.caseroom')?.textContent).toContain('owner-alpha')
+    })
+
+    // Updating window.location + popstate switches reactively outside a router too.
+    act(() => {
+      window.history.pushState({}, '', `/console?card=${CARD_B}`)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+
+    await waitFor(() => {
+      expect(container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD_B)
+      expect(container.querySelector('.caseroom')?.textContent).toContain('owner-beta')
+    })
+  })
+
+  it('reacts to history back/forward, respects modified clicks, and overrides legacy window.history.replaceState on SPA navigation', async () => {
+    mockWorld()
+    window.history.replaceState({}, '', `/console?card=${CARD_A}`)
+    router.update({ history: createMemoryHistory({ initialEntries: ['/console'] }) })
+    await router.load()
+    const { container } = render(<RouterProvider router={router} />)
+
+    // Legacy replaceState seeds CARD_A even when memory history starts at /console.
+    await waitFor(() => {
+      expect(container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD_A)
+      expect(container.querySelector('.caseroom')?.textContent).toContain('owner-alpha')
+    })
+
+    // Ctrl+click on Storm link B does not hijack SPA navigation.
+    const linkB = await screen.findByRole('link', { name: CARD_B })
+    fireEvent.click(linkB, { ctrlKey: true })
+    expect(router.state.location.searchStr).toBe('')
+    expect(container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD_A)
+
+    // Plain click switches to CARD_B.
+    fireEvent.click(linkB)
+    await waitFor(() => {
+      expect(router.state.location.searchStr).toBe(`?card=${CARD_B}`)
+      expect(container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD_B)
+      expect(container.querySelector('.caseroom')?.textContent).toContain('owner-beta')
+    })
+
+    // History back returns to /console and clears all card-scoped surfaces
+    // without resurrecting stale window.location.search CARD_A.
+    act(() => {
+      router.history.back()
+    })
+    await waitFor(() => {
+      expect(router.state.location.searchStr).toBe('')
+      expect(container.querySelector('.caseroom')).toBeNull()
+      expect(container.querySelector('section[aria-label="What holds this card open"]')).toBeNull()
+      expect(container.querySelector('section[aria-label="Late disposition facts"]')).toBeNull()
+      expect(container.querySelector('.ledgrid')).toBeNull()
+    })
+  })
+})
