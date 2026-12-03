@@ -17,9 +17,45 @@ import re
 import subprocess
 import sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 KEYS = re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}"
                   r"|xox[abpr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _redact_keys(text):
+    return KEYS.sub("<redacted>", str(text))
+
+
+def _load_his():
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    import tier
+
+    path_map = tier.load_map()
+    return lambda path: tier.classify(path, path_map)[0] == "WALL-FOUNDER"
+
+
+def _confine_tree_path(tree, tree_real, p, label, *, allow_symlink):
+    safe_name = f"{label} (contains a key shape)" if KEYS.search(p) else shown(p)
+    if os.path.isabs(p):
+        raise ValueError(f"path under --tree must be relative: {safe_name}")
+    norm = os.path.normpath(p)
+    if norm in (".", "..") or norm.startswith(".." + os.sep):
+        raise ValueError(f"path escapes --tree: {safe_name}")
+    full = os.path.join(tree, p)
+    if os.path.islink(full):
+        if not allow_symlink:
+            raise ValueError(f"not a regular file under --tree (symbolic link): {safe_name}")
+        parent_real = os.path.realpath(os.path.dirname(full))
+        if parent_real != tree_real and not parent_real.startswith(tree_real + os.sep):
+            raise ValueError(f"path escapes --tree: {safe_name}")
+        return
+    if not allow_symlink and not os.path.isfile(full):
+        raise ValueError(f"not a file under --tree: {safe_name}")
+    real = os.path.realpath(full)
+    if not real.startswith(tree_real + os.sep):
+        raise ValueError(f"path escapes --tree: {safe_name}")
 
 
 def shown(text, also="\\|`"):
@@ -151,33 +187,27 @@ def main(argv=None):
                 ap.error("do not pass positional paths together with --base or --changes")
             if a.base is None and a.changes is None and not a.paths:
                 ap.error("--tree requires --base, --changes, or one or more paths")
+            tree_real = os.path.realpath(a.tree)
             if a.base is not None:
                 changes, git_msgs = _git_changes(a.tree, a.base)
+                his = _load_his()
             elif a.changes is not None:
                 changes, git_msgs = _read_changes(a.changes), []
+                for k, (_status, p) in enumerate(changes, 1):
+                    if not CONTROL.search(p):
+                        _confine_tree_path(a.tree, tree_real, p, f"changed path {k}", allow_symlink=True)
+                his = _load_his()
             else:
                 changes, git_msgs = [], []
-                tree_real = os.path.realpath(a.tree)
                 for k, p in enumerate(a.paths, 1):
                     if not p or not p.strip():
                         raise ValueError(f"path {k} must not be empty")
-                    if CONTROL.search(p):
-                        changes.append(("A", p))
-                        continue
-                    safe_name = f"path {k} (contains a key shape)" if KEYS.search(p) else shown(p)
-                    if os.path.isabs(p):
-                        raise ValueError(f"path under --tree must be relative: {safe_name}")
-                    full = os.path.join(a.tree, p)
-                    if os.path.islink(full):
-                        raise ValueError(f"not a regular file under --tree (symbolic link): {safe_name}")
-                    if not os.path.isfile(full):
-                        raise ValueError(f"not a file under --tree: {safe_name}")
-                    real = os.path.realpath(full)
-                    if real != tree_real and not real.startswith(tree_real + os.sep):
-                        raise ValueError(f"path escapes --tree: {safe_name}")
+                    if not CONTROL.search(p):
+                        _confine_tree_path(a.tree, tree_real, p, f"path {k}", allow_symlink=False)
                     changes.append(("A", p))
+                his = lambda _path: False
             messages = list(git_msgs) + list(a.message)
-            found = scan_change(a.tree, changes, messages)
+            found = scan_change(a.tree, changes, messages, his)
             path_count, msg_count = len(changes), len(messages)
         else:
             found = []
@@ -202,7 +232,7 @@ def main(argv=None):
                 found += scan_text(f"commit message {k}", m)
             path_count, msg_count = len(a.paths), len(a.message)
     except (OSError, ValueError) as exc:
-        print(f"scan.py: {shown(str(exc), '')}", file=sys.stderr)
+        print(f"scan.py: {shown(_redact_keys(exc), '')}", file=sys.stderr)
         return 2
 
     if found:

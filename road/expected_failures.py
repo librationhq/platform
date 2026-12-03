@@ -10,7 +10,7 @@ Python marks live on unittest methods in `packages/spine/tests/test*.py`:
         \"\"\"
 
 Web marks live on vitest `it.fails` / `test.fails` calls in `web/src/**/*.test.tsx`,
-read through `packages/spine/tests/web_marks.py` (TypeScript's own parser/binder):
+read through `road/web_marks.py` (TypeScript's own parser/binder):
 
     // EXPECTED_FAILURE: The fictional writer produces a receipt.
     // EXPECTED_FAILURE_PATH: web/src/console/session.ts
@@ -87,32 +87,25 @@ def _valid_path(path):
             and all(ch.isprintable() and ch not in "\\*?[]" for ch in path))
 
 
-def _load_web_marks(tree=None):
-    import importlib.util
-    import types
+def _load_web_marks():
+    """Load the canonical web-marks reader beside this module, never from candidate trees."""
+    if __package__:
+        from . import web_marks
 
-    candidates = []
-    if tree:
-        candidates.append(os.path.join(os.path.abspath(tree), "packages", "spine", "tests", "web_marks.py"))
-    candidates.append(os.path.join(REPO, "packages", "spine", "tests", "web_marks.py"))
-    wm_path = next((p for p in candidates if os.path.isfile(p)), None)
-    if wm_path is None:
-        raise RuntimeError("packages/spine/tests/web_marks.py not found: cannot read web expected-failure marks")
+        return web_marks
+    wm_path = os.path.join(HERE, "web_marks.py")
     key = os.path.realpath(wm_path)
     if key in _WEB_MARKS_CACHE:
         return _WEB_MARKS_CACHE[key]
-    if "road" not in sys.modules:
-        pkg = types.ModuleType("road")
-        pkg.__path__ = [HERE]
-        sys.modules["road"] = pkg
-    sys.modules.setdefault("road.expected_failures", sys.modules[__name__])
-    spec = importlib.util.spec_from_file_location("_road_web_marks", key)
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"cannot load {wm_path}")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    _WEB_MARKS_CACHE[key] = mod
-    return mod
+    if not os.path.isfile(wm_path):
+        raise RuntimeError("road/web_marks.py not found: cannot read web expected-failure marks")
+    sys.modules.setdefault("expected_failures", sys.modules[__name__])
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    import web_marks
+
+    _WEB_MARKS_CACHE[key] = web_marks
+    return web_marks
 
 
 def _resolve_node_modules(tree=None, node_modules=None):
@@ -130,10 +123,17 @@ def _resolve_node_modules(tree=None, node_modules=None):
     return os.path.join(REPO, "web", "node_modules")
 
 
+def _read_web_mark_records(source, path, *, tree=None, node_modules=None):
+    wm = _load_web_marks()
+    return wm.read_mark_records(source, path, node_modules=_resolve_node_modules(tree, node_modules))
+
+
 def read_web_marks(source, path, *, tree=None, node_modules=None):
     """Return web test ID -> Mark using web_marks' TypeScript parser/binder."""
-    wm = _load_web_marks(tree)
-    return wm.read_marks(source, path, node_modules=_resolve_node_modules(tree, node_modules))
+    return {
+        test_id: web.mark
+        for test_id, web in _read_web_mark_records(source, path, tree=tree, node_modules=node_modules).items()
+    }
 
 
 def _discover_python_tests(tree):
@@ -173,16 +173,24 @@ def collect_python_marks(tree, is_private=lambda path: False):
     return marks, files
 
 
-def collect_web_marks(tree, *, node_modules=None, allow_missing_web=True):
-    """Read and validate all web marks in `tree`. -> ({test_id: Mark}, {test_id: file_path})."""
+def _collect_web_mark_records(tree, is_private=lambda path: False, *, node_modules=None, allow_missing_web=True):
     if allow_missing_web and not os.path.isdir(os.path.join(tree, "web")):
-        return {}, {}
-    wm = _load_web_marks(tree)
-    found = wm.census(tree, node_modules=_resolve_node_modules(tree, node_modules))
+        return {}, {}, {}
+    wm = _load_web_marks()
+    found = wm.census(tree, node_modules=_resolve_node_modules(tree, node_modules), is_private=is_private)
     if found.refusals:
         raise ValueError("; ".join(str(r) for r in found.refusals))
     marks = {test_id: web.mark for test_id, web in found.marks.items()}
     files = {test_id: web.file for test_id, web in found.marks.items()}
+    cases = {test_id: web.cases for test_id, web in found.marks.items()}
+    return marks, files, cases
+
+
+def collect_web_marks(tree, is_private=lambda path: False, *, node_modules=None, allow_missing_web=True):
+    """Read and validate all web marks in `tree`. -> ({test_id: Mark}, {test_id: file_path})."""
+    marks, files, _cases = _collect_web_mark_records(
+        tree, is_private, node_modules=node_modules, allow_missing_web=allow_missing_web
+    )
     return marks, files
 
 
@@ -227,12 +235,15 @@ def evaluate_change(tree, start, changes, read_base, *, is_private=lambda path: 
         not is_private(p) and (p == "web" or p.startswith("web/")) for _s, p in changes
     )
     now_py, now_py_files = collect_python_marks(tree, is_private)
-    now_web, now_web_files = collect_web_marks(tree, node_modules=node_modules, allow_missing_web=not has_web)
+    now_web, now_web_files, now_web_cases = _collect_web_mark_records(
+        tree, is_private, node_modules=node_modules, allow_missing_web=not has_web
+    )
 
     before_py = {k: v for k, v in now_py.items() if now_py_files[k] not in changed}
     before_py_files = {k: now_py_files[k] for k in before_py}
     before_web = {k: v for k, v in now_web.items() if now_web_files[k] not in changed}
     before_web_files = {k: now_web_files[k] for k in before_web}
+    before_web_cases = {k: now_web_cases[k] for k in before_web}
 
     unavailable = set()
     statuses_by_path = {}
@@ -259,10 +270,11 @@ def evaluate_change(tree, start, changes, read_base, *, is_private=lambda path: 
             for k in parsed:
                 before_py_files[k] = path
         else:
-            parsed = read_web_marks(text, path, tree=tree, node_modules=node_modules)
-            before_web.update(parsed)
-            for k in parsed:
+            parsed = _read_web_mark_records(text, path, tree=tree, node_modules=node_modules)
+            for k, web in parsed.items():
+                before_web[k] = web.mark
                 before_web_files[k] = path
+                before_web_cases[k] = web.cases
 
     tree_waivers = _read_tree_waivers(tree)
     if WAIVERS_PATH in statuses_by_path and any(s[:1] != "A" for s in statuses_by_path[WAIVERS_PATH]):
@@ -284,34 +296,47 @@ def evaluate_change(tree, start, changes, read_base, *, is_private=lambda path: 
     all_marks = before_all | now_all
 
     affected = {name for name, mark in all_marks.items() if changed.intersection(mark.paths)}
-    affected.update(name for name, mark in before_all.items() if mark != now_all.get(name))
+    affected.update(
+        name for name, mark in before_all.items()
+        if mark != now_all.get(name) or before_web_cases.get(name) != now_web_cases.get(name)
+    )
     comparable = changed - unavailable
     affected.update(
         name for name, mark in now_all.items()
-        if now_files[name] in comparable and mark != before_all.get(name)
+        if now_files[name] in comparable and (
+            mark != before_all.get(name) or before_web_cases.get(name) != now_web_cases.get(name)
+        )
     )
 
     added_py = sorted(now_py.keys() - before_py.keys())
     added_web = sorted(now_web.keys() - before_web.keys())
+    expanded_web = sorted(m for m in (now_web.keys() & before_web.keys()) if now_web_cases[m] > before_web_cases[m])
     waived_py = [m for m in added_py if m in newly_waived_py]
-    waived_web = [m for m in added_web if m in newly_waived_web]
+    waived_web_ids = [m for m in sorted(set(added_web) | set(expanded_web)) if m in newly_waived_web]
+    waived_web_cases = sum(now_web_cases[m] - before_web_cases.get(m, 0) for m in waived_web_ids)
     unwaived_py = [m for m in added_py if m not in newly_waived_py]
-    unwaived_web = [m for m in added_web if m not in newly_waived_web]
+    unwaived_web = [m for m in added_web if m not in newly_waived_web] + [
+        f"{m} (cases {before_web_cases[m]}->{now_web_cases[m]})"
+        for m in expanded_web
+        if m not in newly_waived_web
+    ]
 
+    now_web_total = sum(now_web_cases.values())
+    before_web_total = sum(before_web_cases.values())
     py_excess = len(now_py) - len(waived_py) - len(before_py)
-    web_excess = len(now_web) - len(waived_web) - len(before_web)
+    web_excess = now_web_total - waived_web_cases - before_web_total
 
     words = [f"{name}: {all_marks[name].condition}" for name in sorted(affected)]
     if not words:
         words.append("none confirmed touched" if unavailable else "none touched")
 
     if unavailable:
-        words.append(f"counts: python {len(now_py)} (base unavailable), web {len(now_web)}")
+        words.append(f"counts: python {len(now_py)} (base unavailable), web {now_web_total}")
     else:
         waived_note = ""
-        if waived_py or waived_web:
-            waived_note = f" (waived: python {len(waived_py)}, web {len(waived_web)})"
-        words.append(f"counts: python {len(now_py)}/{len(before_py)}, web {len(now_web)}/{len(before_web)}{waived_note}")
+        if waived_py or waived_web_cases:
+            waived_note = f" (waived: python {len(waived_py)}, web {waived_web_cases})"
+        words.append(f"counts: python {len(now_py)}/{len(before_py)}, web {now_web_total}/{before_web_total}{waived_note}")
 
     failures = []
     if unavailable:
@@ -323,7 +348,7 @@ def evaluate_change(tree, start, changes, read_base, *, is_private=lambda path: 
         )
     if web_excess > 0:
         failures.append(
-            f"web expected-failure marks increased ({len(now_web)} > base {len(before_web)}; "
+            f"web expected-failure marks increased ({now_web_total} > base {before_web_total}; "
             f"added: {', '.join(unwaived_web)})"
         )
 
@@ -420,12 +445,14 @@ def main(argv=None):
             try:
                 is_private = _load_is_private()
                 py_marks, _ = collect_python_marks(tree, is_private)
-                web_marks, _ = collect_web_marks(tree, allow_missing_web=True)
+                _web_marks, _web_files, web_cases = _collect_web_mark_records(
+                    tree, is_private, allow_missing_web=True
+                )
                 _read_tree_waivers(tree)
             except (OSError, RuntimeError, SyntaxError, UnicodeDecodeError, ValueError) as exc:
                 print(f"expected_failures.py: {_safe_line(exc)}", file=sys.stderr)
                 return 1
-            print(f"expected_failures: python {len(py_marks)}, web {len(web_marks)}")
+            print(f"expected_failures: python {len(py_marks)}, web {sum(web_cases.values())}")
             return 0
         try:
             start, changes = _git_change(tree, a.base, a.history)
@@ -481,14 +508,13 @@ def main(argv=None):
                 source = fh.read()
             label = _label(path)
             if path.endswith(".py"):
-                marks = read_marks(source, label)
+                total += len(read_marks(source, label))
             elif path.endswith(WEB_SUFFIX):
-                marks = read_web_marks(source, label)
+                total += sum(w.cases for w in _read_web_mark_records(source, label).values())
             else:
                 if "EXPECTED_FAILURE" in source:
                     raise ValueError(f"{label}: EXPECTED_FAILURE in a script vitest does not collect (*{WEB_SUFFIX})")
-                marks = read_web_marks(source, label)
-            total += len(marks)
+                total += sum(w.cases for w in _read_web_mark_records(source, label).values())
     except (OSError, RuntimeError, SyntaxError, UnicodeDecodeError, ValueError) as exc:
         print(f"expected_failures.py: {_safe_line(exc)}", file=sys.stderr)
         return 1

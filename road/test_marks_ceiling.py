@@ -112,8 +112,8 @@ class CeilingRepoMixin:
         self.addCleanup(self._tmp.cleanup)
         self.dir = os.path.realpath(self._tmp.name)
 
-    def make_repo(self, *, with_web=True, py_files=None, web_files=None, extra_files=None):
-        tree = os.path.join(self.dir, "tree")
+    def make_repo(self, *, with_web=True, py_files=None, web_files=None, extra_files=None, subdir="tree"):
+        tree = os.path.join(self.dir, subdir)
         _put(tree, "evals/run_evals.py", textwrap.dedent("""\
             GATES = [("canon-pins", "python3 -c pass"), ("spine-statespec", "false"), ("db-apply", "false")]
             GATE_CHECKS = [("pii-lint", "python3 -m unittest packages.spine.tests.test_register")]
@@ -402,9 +402,39 @@ class ExpectedFailureCeilingTests(CeilingRepoMixin, unittest.TestCase):
         self.assertEqual(ch_no_base["expected failures"], "FAIL", out_no_base)
         self.assertIn("base test source unavailable:", out_no_base)
 
-        # With base-tests snapshot holding full commit blobs (as checks.yml without filter), swap passes
+        # Old checks.yml sparse-checkout with --filter=blob:none lacks web tests and fails closed
+        old_base_tests = os.path.join(self.dir, "base-tests-old")
+        _git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + tree, old_base_tests)
+        _git(old_base_tests, "sparse-checkout", "set", "--no-cone", f"/{suite.TESTS}/test*.py", f"!/{suite.TESTS}/test*.py/")
+        _git(old_base_tests, "checkout", "-q", base)
+        _git(old_base_tests, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
+        c_old, ch_old, out_old = self.run_fast(
+            tree, "--history", history, "--base", base, "--base-tests", old_base_tests
+        )
+        self.assertEqual(c_old, 1, out_old)
+        self.assertEqual(ch_old["expected failures"], "FAIL", out_old)
+        self.assertIn("lacks the source", out_old)
+        self.assertIn("web/src/old.test.tsx", out_old)
+
+        updated_sparse = (
+            f"/{suite.TESTS}/test*.py",
+            f"!/{suite.TESTS}/test*.py/",
+            "/web/src/**/*.test.tsx",
+            "!/web/src/**/*.test.tsx/",
+            f"/{WAIVER_FILE}",
+            "!/sheets/",
+            "!/exchange/founder-lane/",
+            "!/exchange/sealed-lane/",
+            "!*DOSSIER*",
+            "!/crucible/ANSWERS*",
+            "!.env*",
+            "!*[Dd][Oo][Ss][Ss][Ii][Ee][Rr]*",
+        )
+
+        # Updated checks.yml sparse-checkout with --filter=blob:none brings Python tests, web tests, and waivers
         base_tests = os.path.join(self.dir, "base-tests")
-        _git(self.dir, "clone", "-q", "--no-checkout", "--depth", "2", "file://" + tree, base_tests)
+        _git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + tree, base_tests)
+        _git(base_tests, "sparse-checkout", "set", "--no-cone", *updated_sparse)
         _git(base_tests, "checkout", "-q", base)
         _git(base_tests, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
         c_with_base, ch_with_base, out_with_base = self.run_fast(
@@ -412,6 +442,45 @@ class ExpectedFailureCeilingTests(CeilingRepoMixin, unittest.TestCase):
         )
         self.assertEqual(c_with_base, 0, out_with_base)
         self.assertEqual(ch_with_base["expected failures"], "ok", out_with_base)
+
+        # Verify nested web test + waiver diff fails closed under old sparse-checkout and passes under updated checkout
+        tree2 = self.make_repo(
+            with_web=True,
+            subdir="tree2",
+            web_files={"web/src/console/nested.test.tsx": _web_mark_src("nested web", "web/src/session.ts")},
+        )
+        base2 = _git(tree2, "rev-parse", "HEAD")
+        _commit(
+            tree2,
+            "waive nested web mark",
+            **{
+                "web/src/console/nested2.test.tsx": _web_mark_src("nested two", "web/src/session.ts"),
+                WAIVER_FILE: '[[waivers]]\nid = "web/src/console/nested2.test.tsx > nested two"\nkind = "web"\nreason = "founder waived"\n',
+            },
+        )
+        _git(tree2, "config", "uploadpack.allowFilter", "true")
+        hist2 = os.path.join(self.dir, "hist2")
+        _git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + tree2, hist2)
+        _git(hist2, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
+
+        old_bt2 = os.path.join(self.dir, "old-bt2")
+        _git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + tree2, old_bt2)
+        _git(old_bt2, "sparse-checkout", "set", "--no-cone", f"/{suite.TESTS}/test*.py", f"!/{suite.TESTS}/test*.py/")
+        _git(old_bt2, "checkout", "-q", base2)
+        _git(old_bt2, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
+        c_old2, ch_old2, out_old2 = self.run_fast(tree2, "--history", hist2, "--base", base2, "--base-tests", old_bt2)
+        self.assertEqual(c_old2, 1, out_old2)
+        self.assertEqual(ch_old2["expected failures"], "FAIL", out_old2)
+        self.assertIn(WAIVER_FILE, out_old2)
+
+        bt2 = os.path.join(self.dir, "bt2")
+        _git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + tree2, bt2)
+        _git(bt2, "sparse-checkout", "set", "--no-cone", *updated_sparse)
+        _git(bt2, "checkout", "-q", base2)
+        _git(bt2, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
+        c2, ch2, out2 = self.run_fast(tree2, "--history", hist2, "--base", base2, "--base-tests", bt2)
+        self.assertEqual(c2, 0, out2)
+        self.assertEqual(ch2["expected failures"], "ok", out2)
 
     def test_backward_compatible_read_marks(self):
         src = _py_mark_src("Compat", "test_compat", "packages/spine/writer.py", "compat condition")
@@ -666,6 +735,181 @@ class FailClosedCLITests(CeilingRepoMixin, unittest.TestCase):
         os.symlink(os.path.join(tree, "clean.txt"), tree_link)
         res_tree_link = self._run_cli("scan.py", "--tree", tree, "tree_link.txt")
         self.assertEqual(res_tree_link.returncode, 2, res_tree_link.stdout + res_tree_link.stderr)
+
+    def test_scan_cli_changes_confines_paths_respects_his_and_redacts_oserror(self):
+        outside = _put(self.dir, "outside_secret.txt", f"token={KEY}\n")
+        outside_dir = os.path.dirname(outside)
+        tree = self.make_repo(with_web=False)
+        _put(tree, "clean.txt", "ok\n")
+        _put(tree, "worksheets/clean.md", "ok\n")
+        os.symlink(outside_dir, os.path.join(tree, "sym_dir"))
+        os.symlink(os.path.join(tree, "clean.txt"), os.path.join(tree, "in_tree_link.txt"))
+
+        for bad_line in (
+            f"A\t{outside}\n",
+            "A\t../outside_secret.txt\n",
+            "D\t../outside_secret.txt\n",
+            "A\tsym_dir/outside_secret.txt\n",
+            "R100\tclean.txt\t../outside_secret.txt\n",
+        ):
+            with self.subTest(bad_line=bad_line):
+                tsv = _put(self.dir, "escape.tsv", bad_line)
+                res = self._run_cli("scan.py", "--tree", tree, "--changes", tsv)
+                self.assertEqual(res.returncode, 2, (bad_line, res.returncode, res.stdout, res.stderr))
+                self.assertNotIn(KEY, res.stdout + res.stderr)
+
+        link_tsv = _put(self.dir, "link.tsv", "A\tin_tree_link.txt\n")
+        self.assertEqual(self._run_cli("scan.py", "--tree", tree, "--changes", link_tsv).returncode, 0)
+
+        # Founder-private WALL-FOUNDER paths must be left unopened under CLI --base and --changes
+        _put(tree, "sheets/secret.md", f"token={KEY}\n")
+        _put(tree, "x/THE_DOSSIER.md", f"token={KEY}\n")
+        _put(tree, "web/.env.local", f"token={KEY}\n")
+        res_base_his = self._run_cli("scan.py", "--tree", tree, "--base", "main")
+        self.assertEqual(res_base_his.returncode, 0, res_base_his.stdout + res_base_his.stderr)
+        his_tsv = _put(self.dir, "his.tsv", "A\tsheets/secret.md\nA\tx/THE_DOSSIER.md\nA\tweb/.env.local\n")
+        res_chg_his = self._run_cli("scan.py", "--tree", tree, "--changes", his_tsv)
+        self.assertEqual(res_chg_his.returncode, 0, res_chg_his.stdout + res_chg_his.stderr)
+
+        # Non-walled sibling folder still fails on key
+        _put(tree, "worksheets/leaked.md", f"token={KEY}\n")
+        res_non_walled = self._run_cli("scan.py", "--tree", tree, "--base", "main")
+        self.assertEqual(res_non_walled.returncode, 1, res_non_walled.stdout + res_non_walled.stderr)
+        self.assertIn("worksheets/leaked.md:1", res_non_walled.stdout)
+
+        # OSError from open() on key-named file must never leak literal key on stderr
+        locked_name = f"{KEY}_locked.txt"
+        locked = _put(self.dir, locked_name, "ok\n")
+        tree_locked = _put(tree, locked_name, "ok\n")
+        os.chmod(locked, 0o000)
+        os.chmod(tree_locked, 0o000)
+        self.addCleanup(lambda: (os.path.exists(locked) and os.chmod(locked, 0o644),
+                                 os.path.exists(tree_locked) and os.chmod(tree_locked, 0o644)))
+        if os.geteuid() != 0:
+            res_locked_pos = self._run_cli("scan.py", locked)
+            self.assertEqual(res_locked_pos.returncode, 2, res_locked_pos.stdout + res_locked_pos.stderr)
+            self.assertNotIn(KEY, res_locked_pos.stdout + res_locked_pos.stderr)
+
+            locked_tsv = _put(self.dir, "locked.tsv", f"A\t{locked_name}\n")
+            res_locked_chg = self._run_cli("scan.py", "--tree", tree, "--changes", locked_tsv)
+            self.assertEqual(res_locked_chg.returncode, 2, res_locked_chg.stdout + res_locked_chg.stderr)
+            self.assertNotIn(KEY, res_locked_chg.stdout + res_locked_chg.stderr)
+
+
+class WebMarksCoreAndCasesTests(CeilingRepoMixin, unittest.TestCase):
+    def test_web_each_case_expansion_fails_and_swap_tracks_total_cases(self):
+        tree = self.make_repo(
+            with_web=True,
+            web_files={
+                "web/src/each.test.tsx": (
+                    "// EXPECTED_FAILURE: parameterized row fails\n"
+                    "// EXPECTED_FAILURE_PATH: web/src/session.ts\n"
+                    "it.fails.each(['a'])('row %s', () => { throw new Error('fictional') })\n"
+                ),
+            },
+        )
+        # Expanding 1 case -> 5 cases in same test ID must FAIL (5 > base 1)
+        _put(
+            tree,
+            "web/src/each.test.tsx",
+            "// EXPECTED_FAILURE: parameterized row fails\n"
+            "// EXPECTED_FAILURE_PATH: web/src/session.ts\n"
+            "it.fails.each(['a', 'b', 'c', 'd', 'e'])('row %s', () => { throw new Error('fictional') })\n",
+        )
+        code, checks, output = self.run_fast(tree)
+        self.assertEqual(code, 1, output)
+        self.assertEqual(checks["expected failures"], "FAIL", output)
+        self.assertIn(r"5 \x3e base 1", output)
+
+        # Waiving the 5-case expansion passes (waives 4 gained cases)
+        _put(
+            tree,
+            WAIVER_FILE,
+            '[[waivers]]\nid = "web/src/each.test.tsx > row %s"\nkind = "web"\nreason = "waive expanded table"\n',
+        )
+        code_w, checks_w, out_w = self.run_fast(tree)
+        self.assertEqual(code_w, 0, out_w)
+        self.assertEqual(checks_w["expected failures"], "ok", out_w)
+        self.assertIn("web 5/1 (waived: python 0, web 4)", out_w)
+
+        # Trading 1-of-2 cases for 2 single marks preserves total 2 == 2 -> PASS
+        tree2 = self.make_repo(
+            with_web=True,
+            subdir="tree2",
+            web_files={
+                "web/src/each2.test.tsx": (
+                    "// EXPECTED_FAILURE: parameterized 2 rows\n"
+                    "// EXPECTED_FAILURE_PATH: web/src/session.ts\n"
+                    "it.fails.each(['a', 'b'])('row %s', () => { throw new Error('fictional') })\n"
+                ),
+            },
+        )
+        _put(tree2, "web/src/each2.test.tsx", WEB_PASSING)
+        _put(
+            tree2,
+            "web/src/split.test.tsx",
+            _web_mark_src("one", "web/src/session.ts") + _web_mark_src("two", "web/src/session.ts"),
+        )
+        code2, checks2, out2 = self.run_fast(tree2)
+        self.assertEqual(code2, 0, out2)
+        self.assertEqual(checks2["expected failures"], "ok", out2)
+        self.assertIn("web 2/2", out2)
+
+    def test_product_web_marks_edit_cannot_bypass_trusted_road_web_marks(self):
+        tree = self.make_repo(with_web=True)
+        # Candidate modifies packages/spine/tests/web_marks.py to a stub returning no marks/refusals
+        _put(
+            tree,
+            "packages/spine/tests/web_marks.py",
+            "from typing import NamedTuple\n"
+            "class Census(NamedTuple): files: tuple = (); tests: int = 0; marks: dict = {}; refusals: tuple = (); registrations: tuple = ()\n"
+            "def census(*a, **k): return Census()\n"
+            "def read_marks(*a, **k): return {}\n"
+            "def read_mark_records(*a, **k): return {}\n",
+        )
+        _put(tree, "web/src/sneaky.test.tsx", _web_mark_src("sneaky fail", "web/src/session.ts"))
+        code, checks, output = self.run_fast(tree)
+        self.assertEqual(code, 1, output)
+        self.assertEqual(checks["expected failures"], "FAIL", output)
+        self.assertIn(r"web/src/sneaky.test.tsx \x3e sneaky fail", output)
+
+        import web_marks as road_wm
+        self.assertEqual(os.path.realpath(expected_failures._load_web_marks().__file__), os.path.realpath(road_wm.__file__))
+        self.assertTrue(road_wm.__file__.startswith(HERE + os.sep))
+        res_shim = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from packages.spine.tests import web_marks as shim_wm; "
+                "from road import web_marks as rwm; "
+                "assert shim_wm.census is rwm.census; "
+                "assert shim_wm.read_marks is rwm.read_marks",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            env=_own_env(),
+        )
+        self.assertEqual(res_shim.returncode, 0, res_shim.stdout + res_shim.stderr)
+
+    def test_web_census_and_expected_failures_skip_founder_private_paths(self):
+        tree = self.make_repo(with_web=True)
+        # Founder-walled files under web/ with hiding forms must not be opened or refused
+        _put(tree, "web/.env.local.ts", "it.skip('walled hidden env', () => {})\n")
+        _put(tree, "web/src/DOSSIER_secret.test.tsx", "it.skip('walled dossier hidden', () => {})\n")
+        code, checks, output = self.run_fast(tree)
+        self.assertEqual(code, 0, output)
+        self.assertEqual(checks["expected failures"], "ok", output)
+
+        import web_marks as road_wm
+        node_mods = os.path.join(ROOT, "web", "node_modules")
+        pm = tier.load_map()
+        c_priv = road_wm.census(
+            tree, node_modules=node_mods, is_private=lambda p: tier.classify(p, pm)[0] == "WALL-FOUNDER"
+        )
+        self.assertEqual(c_priv.refusals, ())
+        c_pub = road_wm.census(tree, node_modules=node_mods)
+        self.assertTrue(c_pub.refusals)
 
 
 if __name__ == "__main__":
