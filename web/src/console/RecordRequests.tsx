@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { hasVisibleCharacter } from './reason'
-import { useAct, useConsoleRead, useDraft } from './session'
+import { useAct, useConsoleRead, useDraft, useInFlight } from './session'
+import { useHoldConfirm } from './useHoldConfirm'
 
 // Issue 528: a person asked what the campus holds or did about her, and the
 // shield officer or its named backup answers. This panel is theirs alone:
@@ -89,114 +90,89 @@ const requestIds = (id: string) => ({ ref: `request-ref-${id}`, line: `request-l
  *  step any other way (Tab, Shift+Tab, a click elsewhere) closes it and
  *  commits nothing, and focus stays where she put it: nothing moves it (a
  *  change of context she did not ask for). A control that is not
- *  ready opens nothing. ONE in-flight state disarms both routes: while the
- *  act is being sent, by the hold or by Confirm, neither route sends it
- *  again. The step names what it will record (`records`, the panel's own
- *  label for the chosen class), above Confirm. */
+ *  ready opens nothing. ONE in-flight state (`session.ts::useInFlight`)
+ *  disarms both routes and survives remounts under the shell: while the act
+ *  is being sent, by the hold or by Confirm, neither route sends it again.
+ *  The step names what it will record (`records`, the panel's own label for
+ *  the chosen class), above Confirm. */
 function HoldToSign(
-  { ready, label, small, weight, records, named, onCommit }:
-  { ready: boolean; label: string; small: string; weight: string
+  { ready, sending, label, small, weight, records, named, onCommit }:
+  { ready: boolean; sending: boolean; label: string; small: string; weight: string
     records?: string; named: Named; onCommit: () => Promise<unknown> | void },
 ) {
   const weightId = useId()
   const [holding, setHolding] = useState(false)
-  const [confirming, setConfirming] = useState(false)
-  const [sending, setSending] = useState(false)
   const inFlight = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const held = useRef(false)
-  const control = useRef<HTMLButtonElement | null>(null)
-  const stepRef = useRef<HTMLDivElement | null>(null)
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
     setHolding(false)
   }, [])
   useEffect(() => stop, [stop])
-  useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
-  /** The one in-flight state: the act is sent once, by either route. */
-  async function send() {
-    if (inFlight.current) return
+  const step = useHoldConfirm({ ready, sending, stop })
+  const commit = () => {
+    step.markHoldCommitted()
+    stop()
+    void onCommit()
+  }
+  function start() {
+    if (!ready || sending || inFlight.current || timer.current !== null) return
+    setHolding(true)
+    timer.current = setTimeout(commit, HOLD_MS)
+  }
+  async function confirm() {
+    step.clearPointer()
+    if (!ready || sending || inFlight.current) return
     inFlight.current = true
-    setSending(true)
+    step.setSubmitting(true)
     try {
       await onCommit()
     } finally {
       inFlight.current = false
-      setSending(false)
-    }
-  }
-  const commit = () => {
-    stop()
-    held.current = true   // the click that ends this hold opens no step
-    void send()
-  }
-  function start() {
-    if (!ready || inFlight.current || timer.current !== null) return
-    setHolding(true)
-    timer.current = setTimeout(commit, HOLD_MS)
-  }
-  function openStep() {
-    if (!ready || confirming || inFlight.current) return
-    setConfirming(true)
-  }
-  /** `dismissed`: Cancel or Escape, which return focus to the hold
-   *  control; focus that left the step stays where she put it. */
-  function close(dismissed: boolean) {
-    setConfirming(false)
-    if (dismissed) control.current?.focus()
-  }
-  async function confirm() {
-    if (!ready || inFlight.current) return
-    try {
-      await send()
-    } finally {
-      close(true)
+      step.setSubmitting(false)
+      step.close(true)
     }
   }
   const confirmId = `${named.act}-confirm`
+  const busy = sending || step.submitting
   return <div className="actrow">
-    <button type="button" ref={control} id={named.act}
+    <button type="button" ref={step.control} id={named.act}
       className={`fill signhold${holding ? ' holding' : ''}`}
-      disabled={!ready} aria-labelledby={`${named.name} ${named.act}`}
+      disabled={!ready || sending} aria-labelledby={`${named.name} ${named.act}`}
       aria-describedby={named.description ? `${named.description} ${weightId}` : weightId}
-      onPointerDown={start} onPointerUp={stop} onPointerLeave={stop}
-      onPointerCancel={stop}
-      onClick={() => {
-        if (held.current) { held.current = false; return }
-        openStep()
-      }}
+      onPointerDown={() => { step.markPointerStart(); start() }}
+      onPointerUp={() => { step.markPointerEnd(); stop() }}
+      onPointerLeave={() => { step.markPointerCancel(); stop() }}
+      onPointerCancel={() => { step.markPointerCancel(); stop() }}
+      onClick={step.onHoldClick}
       onKeyDown={(ev) => {
-        if (ev.key === 'Enter') {
-          ev.preventDefault()
-          if (!ev.repeat) openStep()
-        }
+        step.onHoldEnter(ev)
         if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
       }}
       onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-      onBlur={stop}>
+      onBlur={() => { step.markPointerEnd(); stop() }}>
       {label}
       <small>{small}</small>
       <span className="holdring" data-safety-motion aria-hidden="true" />
     </button>
     <span className="wnote" id={weightId}>{weight}</span>
-    {confirming && <div role="group" aria-labelledby={`${named.name} ${confirmId}`}
+    {step.confirming && <div role="group" aria-labelledby={`${named.name} ${confirmId}`}
       aria-describedby={named.description} tabIndex={-1}
-      ref={stepRef} className="confirmstep"
-      onKeyDown={(ev) => {
-        if (ev.key === 'Escape') { ev.preventDefault(); close(true) }
-      }}
-      onBlur={(ev) => {
-        const next = ev.relatedTarget as Node | null
-        if (!next || !stepRef.current?.contains(next)) close(false)
-      }}>
+      ref={step.stepRef} className="confirmstep"
+      onPointerDown={step.onStepPointerDown}
+      onMouseDown={step.onStepMouseDown}
+      onKeyDown={step.onStepKeyDown}
+      onBlur={step.onStepBlur}>
       <small>{small}</small>{' '}
       {records && <p className="wnote">{records}</p>}
       <button type="button" id={confirmId} aria-labelledby={`${named.name} ${confirmId}`}
-        aria-describedby={named.description} disabled={sending}
+        aria-describedby={named.description} disabled={!ready}
+        aria-disabled={busy ? 'true' : undefined}
         onClick={() => { void confirm() }}>
         {CONFIRM(label)}</button>{' '}
-      <button type="button" onClick={() => { close(true) }}>{CANCEL}</button>
+      <button type="button" aria-disabled={busy ? 'true' : undefined}
+        onClick={step.onCancel}>{CANCEL}</button>
     </div>}
   </div>
 }
@@ -240,29 +216,35 @@ function valid(v: unknown): v is Listing {
 function AnswerAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
   const [choice, setChoice] = useDraft(`record-answer:${r.request_id}`)
   const answer = useAct(setChoice)
+  const url = `/api/console/record-requests/${r.request_id}/answer`
+  const [sending, once] = useInFlight(url)
   const ids = requestIds(r.request_id)
   // the label's own word is its own element, so the choice box is never in
   // its own name (the box sits inside the label)
   return <>
     <label><span id={`answer-label-${r.request_id}`}>Answer</span>{' '}
-      <select value={choice} aria-labelledby={`${ids.ref} answer-label-${r.request_id}`}
+      <select value={choice} disabled={sending}
+        aria-labelledby={`${ids.ref} answer-label-${r.request_id}`}
         aria-describedby={ids.line} onChange={e => { setChoice(e.target.value) }}>
         <option value="">Choose an answer</option>
         {CLASSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
-    <HoldToSign ready={!!choice} label="Hold to record this answer" weight={WEIGHT.answer}
+    <HoldToSign ready={!!choice} sending={sending}
+      label="Hold to record this answer" weight={WEIGHT.answer}
       records={CLASSES.find(([v]) => v === choice)?.[1]}
       small={`answered by ${by(seat)} · sealed`}
       named={{ act: `answer-${r.request_id}`, name: ids.ref, description: ids.line }}
-      onCommit={() => act(
-        `/api/console/record-requests/${r.request_id}/answer`,
-        { answer_class: choice }, `Answer recorded for ${r.reference}.`, answer)} />
+      onCommit={() => once(() => act(
+        url,
+        { answer_class: choice }, `Answer recorded for ${r.reference}.`, answer))} />
   </>
 }
 
 function PassAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
   const [reason, setReason] = useDraft(`record-pass:${r.request_id}`)
   const answer = useAct(setReason)
+  const url = `/api/console/record-requests/${r.request_id}/pass`
+  const [sending, once] = useInFlight(url)
   // The console's one law for a reason: the control arms only through the
   // shared predicate (`reason.ts`), as the server refuses a reason of only
   // invisible characters. Here the reason is a closed choice, so the
@@ -271,36 +253,41 @@ function PassAct({ r, act, seat }: { r: Request; act: Act; seat: Seat }) {
   const ids = requestIds(r.request_id)
   return <div>
     <label><span id={`pass-label-${r.request_id}`}>Reason to pass</span>{' '}
-      <select value={reason} aria-labelledby={`${ids.ref} pass-label-${r.request_id}`}
+      <select value={reason} disabled={sending}
+        aria-labelledby={`${ids.ref} pass-label-${r.request_id}`}
         aria-describedby={ids.line} onChange={e => { setReason(e.target.value) }}>
         <option value="">Choose a reason</option>
         {REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
-    <HoldToSign ready={ready} label="Hold to pass to the backup" weight={WEIGHT.pass}
+    <HoldToSign ready={ready} sending={sending}
+      label="Hold to pass to the backup" weight={WEIGHT.pass}
       small={`passed by ${by(seat)} · reason required · sealed`}
       named={{ act: `pass-${r.request_id}`, name: ids.ref, description: ids.line }}
-      onCommit={() => act(
-        `/api/console/record-requests/${r.request_id}/pass`,
-        { reason }, `Request ${r.reference} passed to the backup.`, answer)} /></div>
+      onCommit={() => once(() => act(
+        url,
+        { reason }, `Request ${r.reference} passed to the backup.`, answer))} /></div>
 }
 
 function FloodActs({ f, act, seat }: { f: Flood; act: Act; seat: Seat }) {
   const answer = useAct()
+  const url = `/api/console/record-requests/floods/${f.flood_id}/end`
+  const [sending, once] = useInFlight(url)
   return <div className="card esccard">
     <p id={`flood-line-${f.flood_id}`}>Flood {f.reference}: {f.marked} requests marked, {f.unanswered} with no answer yet.</p>
-    <HoldToSign ready label="Hold to close the flood" weight={WEIGHT.close}
+    <HoldToSign ready sending={sending}
+      label="Hold to close the flood" weight={WEIGHT.close}
       small={`closed by ${by(seat)}`}
       named={{ act: `flood-close-${f.flood_id}`, name: `flood-line-${f.flood_id}` }}
-      onCommit={() => act(
-        `/api/console/record-requests/floods/${f.flood_id}/end`,
-        { answer_all_not_a_record_request: false }, `Flood ${f.reference} closed`, answer)} />{' '}
-    <HoldToSign ready weight={WEIGHT.bulk}
+      onCommit={() => once(() => act(
+        url,
+        { answer_all_not_a_record_request: false }, `Flood ${f.reference} closed`, answer))} />{' '}
+    <HoldToSign ready sending={sending} weight={WEIGHT.bulk}
       label="Hold to close the flood and answer every marked request with no answer yet: not a record request"
       small={`answered by ${by(seat)} · sealed`}
       named={{ act: `flood-bulk-${f.flood_id}`, name: `flood-line-${f.flood_id}` }}
-      onCommit={() => act(
-        `/api/console/record-requests/floods/${f.flood_id}/end`,
-        { answer_all_not_a_record_request: true }, `Flood ${f.reference} closed`, answer)} />
+      onCommit={() => once(() => act(
+        url,
+        { answer_all_not_a_record_request: true }, `Flood ${f.reference} closed`, answer))} />
   </div>
 }
 
