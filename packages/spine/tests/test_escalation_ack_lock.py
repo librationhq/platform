@@ -13,8 +13,14 @@ Ways the unguarded ack arm fails, one test each:
   - assignment row vanishes or no longer matches card/tenant on re-read;
   - assignment deadline is extended (`== now()` or future) before `_open`;
   - lock order inside `_open`'s transaction: `spine.cards ... FOR UPDATE`
-    must precede the `spine.assignment_states` re-read, which must precede
-    `open_task` and `event_staging` writes;
+    -> plain MVCC `SELECT 1 FROM spine.escalation_tasks` (non-locking)
+    -> `spine.assignment_states` re-read -> `open_task` -> `event_staging`;
+  - an already-open `assignment_ack` task (including an uncommitted
+    in-flight `resolve_stale_task` whose pre-update committed row still
+    has `resolved_at IS NULL`) short-circuits without calling `open_task`
+    (avoiding `(card -> task)` vs `(task -> card)` deadlock);
+  - open tasks of another `kind` (or resolved `assignment_ack` tasks)
+    do not suppress opening `assignment_ack`;
   - declined guard returns 0 without calling `open_task` and without
     blocking subsequent overdue candidates in the same sweep pass;
   - positive control: a still-`assigned`, overdue row opens 1 task, sets
@@ -42,6 +48,8 @@ ASSIGNMENT_ID = "00000000-0000-4000-8000-000000000852"
 SECOND_ASSIGNMENT_ID = "00000000-0000-4000-8000-00000000085a"
 NEW_ASSIGNMENT_ID = "00000000-0000-4000-8000-000000000853"
 TASK_ID = "00000000-0000-4000-8000-000000000854"
+SECOND_TASK_ID = "00000000-0000-4000-8000-000000000855"
+OTHER_KIND_TASK_ID = "00000000-0000-4000-8000-000000000856"
 ASSIGNEE = "facilities-day-a"
 NEXT_ASSIGNEE = "facilities-night-b"
 DISPATCHER = "dispatch-moreau"
@@ -95,6 +103,19 @@ class _FakeDB:
             "acknowledged_by": acknowledged_by,
         }
 
+    def seed_task(self, *, card_id: str = CARD_ID, tenant_id: str = TENANT,
+                  kind: str = "assignment_ack", task_id: str = TASK_ID,
+                  resolved_at: datetime | None = None,
+                  in_flight_resolve: bool = False):
+        self.tasks.append({
+            "task_id": task_id,
+            "tenant_id": tenant_id,
+            "card_id": card_id,
+            "kind": kind,
+            "resolved_at": resolved_at,
+            "in_flight_resolve": in_flight_resolve,
+        })
+
 
 class _FakeCursor:
     def __init__(self, conn: "_FakeConn"):
@@ -138,6 +159,9 @@ class _FakeCursor:
         if (norm.startswith("SELECT base FROM spine.cards")
                 and norm.endswith("FOR UPDATE")):
             self._lock_card(params[0], str(params[1]))
+            return
+        if "FROM spine.escalation_tasks WHERE" in norm:
+            self._check_open_ack_task(norm, params)
             return
         if "FROM spine.assignment_states WHERE" in norm:
             self._reread_assignment(norm, params)
@@ -189,6 +213,31 @@ class _FakeCursor:
         else:
             self._rows = [(card["base"],)]
 
+    def _check_open_ack_task(self, norm: str, params: tuple) -> None:
+        if not self._conn.in_tx:
+            raise AssertionError(
+                "open-task MVCC pre-check executed outside transaction")
+        if ("FOR UPDATE" in norm or "FOR SHARE" in norm
+                or "FOR NO KEY UPDATE" in norm):
+            raise AssertionError(
+                f"escalation_tasks pre-check must be non-locking: {norm}")
+        if ("kind = 'assignment_ack'" not in norm
+                or "resolved_at IS NULL" not in norm):
+            raise AssertionError(
+                f"escalation_tasks pre-check missing kind/resolved_at filter: {norm}")
+        tenant_id, card_id = params[0], str(params[1])
+        self._db.trace.append(("check_open_ack_task", tenant_id, card_id))
+        # Plain READ COMMITTED SELECT reads committed pre-update state
+        # (`resolved_at IS NULL`) without blocking on in_flight_resolve.
+        found = any(
+            t["tenant_id"] == tenant_id
+            and t["card_id"] == card_id
+            and t["kind"] == "assignment_ack"
+            and t["resolved_at"] is None
+            for t in self._db.tasks
+        )
+        self._rows = [(1,)] if found else []
+
     def _reread_assignment(self, norm: str, params: tuple) -> None:
         if not self._conn.in_tx:
             raise AssertionError(
@@ -223,6 +272,18 @@ class _FakeCursor:
         if not self._conn.in_tx:
             raise AssertionError("task insert outside transaction")
         self._db.trace.append(("insert_task", tenant_id, card_id, kind))
+        in_flight_conflict = any(
+            t["tenant_id"] == tenant_id
+            and t["card_id"] == card_id
+            and t["kind"] == kind
+            and t["resolved_at"] is None
+            and t.get("in_flight_resolve", False)
+            for t in self._db.tasks
+        )
+        if in_flight_conflict:
+            raise RuntimeError(
+                "DeadlockDetected (40P01): card->task INSERT ON CONFLICT "
+                "waited on in-flight resolve_stale_task holding task->card")
         already_open = any(
             t["tenant_id"] == tenant_id
             and t["card_id"] == card_id
@@ -233,14 +294,16 @@ class _FakeCursor:
         if already_open:
             self._rows = []
             return
+        new_id = (SECOND_TASK_ID if self._db.tasks else TASK_ID)
         self._db.tasks.append({
-            "task_id": TASK_ID,
+            "task_id": new_id,
             "tenant_id": tenant_id,
             "card_id": card_id,
             "kind": kind,
             "resolved_at": None,
+            "in_flight_resolve": False,
         })
-        self._rows = [(TASK_ID,)]
+        self._rows = [(new_id,)]
 
     def _set_stale_pending(self, tenant_id: str, card_id: str) -> None:
         if not self._conn.in_tx:
@@ -394,6 +457,7 @@ class EscalationAckLockTests(unittest.TestCase):
             [
                 ("tx_begin",),
                 ("lock_card_for_update", TENANT, CARD_ID),
+                ("check_open_ack_task", TENANT, CARD_ID),
                 ("reread_assignment", TENANT, ASSIGNMENT_ID, CARD_ID),
                 ("insert_task", TENANT, CARD_ID, "assignment_ack"),
                 ("update_card_stale", TENANT, CARD_ID),
@@ -401,6 +465,87 @@ class EscalationAckLockTests(unittest.TestCase):
                 ("tx_commit",),
             ],
         )
+
+    def test_open_ack_task_or_inflight_resolve_short_circuits_without_open_task(
+            self):
+        for scenario, in_flight in (
+            ("already_open", False),
+            ("inflight_resolve_stale_task", True),
+        ):
+            with self.subTest(scenario=scenario):
+                db = self._seed_overdue()
+                db.seed_task(
+                    kind="assignment_ack",
+                    resolved_at=None,
+                    in_flight_resolve=in_flight,
+                )
+                with mock.patch.object(
+                    escalation,
+                    "open_task",
+                    side_effect=AssertionError(
+                        "open_task must not be called when assignment_ack "
+                        "is already open"),
+                ):
+                    out = escalation.sweep_stale(
+                        _FakeConn(db), tenant_id=TENANT)
+                self.assertEqual(out["ack_tasks"], 0)
+                self.assertEqual(len(db.tasks), 1)
+                self.assertFalse(db.cards[CARD_ID]["stale_pending"])
+                self.assertEqual(db.staged, [])
+                self.assertEqual(
+                    db.trace,
+                    [
+                        ("tx_begin",),
+                        ("lock_card_for_update", TENANT, CARD_ID),
+                        ("check_open_ack_task", TENANT, CARD_ID),
+                        ("tx_commit",),
+                    ],
+                )
+
+    def test_open_task_of_different_kind_does_not_suppress_ack_escalation(
+            self):
+        for other_kind, in_flight, resolved_at in (
+            ("card_waiting_received", False, None),
+            ("notice_draft", True, None),
+            ("assignment_ack", False, NOW - timedelta(minutes=1)),
+        ):
+            with self.subTest(other_kind=other_kind, in_flight=in_flight,
+                              resolved=resolved_at is not None):
+                db = self._seed_overdue()
+                db.seed_task(
+                    kind=other_kind,
+                    task_id=OTHER_KIND_TASK_ID,
+                    resolved_at=resolved_at,
+                    in_flight_resolve=in_flight,
+                )
+                out = escalation.sweep_stale(_FakeConn(db), tenant_id=TENANT)
+                self.assertEqual(out["ack_tasks"], 1)
+                self.assertTrue(db.cards[CARD_ID]["stale_pending"])
+                self.assertEqual(
+                    [t["kind"] for t in db.tasks],
+                    [other_kind, "assignment_ack"],
+                )
+                self.assertEqual(len(db.staged), 1)
+                self.assertEqual(
+                    db.staged[0]["payload"]["task_id"], SECOND_TASK_ID)
+                self.assertEqual(
+                    db.trace,
+                    [
+                        ("tx_begin",),
+                        ("lock_card_for_update", TENANT, CARD_ID),
+                        ("check_open_ack_task", TENANT, CARD_ID),
+                        ("reread_assignment", TENANT, ASSIGNMENT_ID, CARD_ID),
+                        ("insert_task", TENANT, CARD_ID, "assignment_ack"),
+                        ("update_card_stale", TENANT, CARD_ID),
+                        (
+                            "insert_staged",
+                            TENANT,
+                            CARD_ID,
+                            "assign.stale_escalated",
+                        ),
+                        ("tx_commit",),
+                    ],
+                )
 
     def test_declined_guard_skips_open_task_and_allows_next_candidate(self):
         db = self._seed_overdue()
@@ -468,8 +613,9 @@ class EscalationAckLockTests(unittest.TestCase):
     def test_open_backwards_compatible_without_guard(self):
         db = _FakeDB(now=NOW)
         db.seed_card(CARD_ID, base="triage_review")
+        conn = _FakeConn(db)
         opened = escalation._open(
-            _FakeConn(db),
+            conn,
             tenant_id=TENANT,
             card_id=CARD_ID,
             kind="card_waiting_triage_review",
@@ -479,6 +625,17 @@ class EscalationAckLockTests(unittest.TestCase):
         self.assertEqual(opened, 1)
         self.assertEqual(len(db.tasks), 1)
         self.assertTrue(db.cards[CARD_ID]["stale_pending"])
+        self.assertEqual(len(db.staged), 1)
+        duplicate = escalation._open(
+            conn,
+            tenant_id=TENANT,
+            card_id=CARD_ID,
+            kind="card_waiting_triage_review",
+            literal="report.stale_escalated",
+            payload={"base": "triage_review"},
+        )
+        self.assertEqual(duplicate, 0)
+        self.assertEqual(len(db.tasks), 1)
         self.assertEqual(len(db.staged), 1)
 
 

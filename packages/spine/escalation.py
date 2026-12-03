@@ -453,14 +453,26 @@ def _ack_is_still_due(cur, *, tenant_id: str, card_id: str,
     Acquires `FOR UPDATE` on `spine.cards` first to match `assign/store.py`'s
     card-first lock order (`acknowledge`, `acknowledge_on_behalf`, `reassign`,
     `assign_card`) so concurrent acts commit before the re-read runs without
-    deadlocking, then checks the card is still non-terminal and the named
-    assignment is still `'assigned'` past `ack_deadline < now()`."""
+    deadlocking. Checks `spine.escalation_tasks` with a plain non-locking
+    MVCC read before calling `open_task`, so an open `assignment_ack` task
+    (including one whose uncommitted `resolve_stale_task` waits on our card
+    lock) returns False immediately without blocking on
+    `escalation_one_open_per_kind`, then checks the named assignment is still
+    `'assigned'` past `ack_deadline < now()`."""
     cur.execute(
         "SELECT base FROM spine.cards "
         "WHERE tenant_id = %s AND card_id = %s FOR UPDATE",
         (tenant_id, card_id))
     card = cur.fetchone()
     if card is None or card[0] in _TERMINAL_BASES:
+        return False
+    cur.execute(
+        "SELECT 1 FROM spine.escalation_tasks "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "  AND kind = 'assignment_ack' AND resolved_at IS NULL "
+        "LIMIT 1",
+        (tenant_id, card_id))
+    if cur.fetchone() is not None:
         return False
     cur.execute(
         "SELECT state, ack_deadline < now() "
